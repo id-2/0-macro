@@ -1,4 +1,5 @@
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
+import { deepEqual } from '@core/util/compareUtils';
 import CaretRight from '@icon/system/regular/caret-right.svg';
 import Checks from '@icon/system/regular/checks.svg';
 import { Button, cn, Tooltip } from '@ui';
@@ -37,6 +38,7 @@ interface EmailMessageTopBarProps {
   setExpandedHeader: Setter<boolean>;
   setFocusedMessageId: (messageId: string | undefined) => void;
   onReply?: (action: EmailMessageAction) => void;
+  onSaveToKb?: () => void;
   hiddenActions?: EmailMessageAction[];
   avatar?: JSX.Element;
 }
@@ -94,16 +96,24 @@ function ExpandedDetails(props: {
   message: EmailMessage;
   readReceipt?: ReadReceipt;
 }): JSX.Element {
-  const fromRecipients = createMemo(() =>
-    props.message.from ? [props.message.from] : []
+  // Thread refreshes replace message objects; equal recipients keep their rows
+  // (and any text selected in them).
+  const byValue = { equals: deepEqual };
+  const fromRecipients = createMemo(
+    () => (props.message.from ? [props.message.from] : []),
+    undefined,
+    byValue
   );
+  const to = createMemo(() => props.message.to, undefined, byValue);
+  const cc = createMemo(() => props.message.cc, undefined, byValue);
+  const bcc = createMemo(() => props.message.bcc, undefined, byValue);
 
   return (
     <div class="mt-2.5 py-3 border-y border-ink-muted/8 flex flex-col gap-1.5 text-xs">
       <DetailRow label="From" recipients={fromRecipients()} />
-      <DetailRow label="To" recipients={props.message.to} />
-      <DetailRow label="Cc" recipients={props.message.cc} />
-      <DetailRow label="Bcc" recipients={props.message.bcc} />
+      <DetailRow label="To" recipients={to()} />
+      <DetailRow label="Cc" recipients={cc()} />
+      <DetailRow label="Bcc" recipients={bcc()} />
       <Show when={props.message.internal_date_ts}>
         <div class="text-xs text-ink-extra-muted tabular-nums mt-1.5 select-text cursor-text">
           {formatFullDate(props.message.internal_date_ts!)}
@@ -172,14 +182,16 @@ function HeaderTopRow(props: {
   message: EmailMessage;
   focused: boolean;
   onReply?: (action: EmailMessageAction) => void;
+  onSaveToKb?: () => void;
   hiddenActions?: EmailMessageAction[];
   currentUserEmail?: string;
   readReceipt?: ReadReceipt;
 }): JSX.Element {
-  const allRecipients = createMemo(() => [
-    ...props.message.to,
-    ...props.message.cc,
-  ]);
+  const allRecipients = createMemo(
+    () => [...props.message.to, ...props.message.cc],
+    undefined,
+    { equals: deepEqual }
+  );
 
   return (
     <div class="flex flex-row w-full min-w-0 flex-1 items-center gap-2 text-sm">
@@ -230,6 +242,7 @@ function HeaderTopRow(props: {
           message={props.message}
           showActions={true}
           onReply={props.onReply}
+          onSaveToKb={props.onSaveToKb}
           hiddenActions={props.hiddenActions}
         />
       </div>
@@ -294,6 +307,7 @@ export function EmailMessageTopBar(props: EmailMessageTopBarProps) {
             message={props.message}
             focused={props.focused}
             onReply={props.onReply}
+            onSaveToKb={props.onSaveToKb}
             hiddenActions={props.hiddenActions}
             currentUserEmail={userEmail()}
             readReceipt={props.readReceipt}

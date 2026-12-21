@@ -1,6 +1,7 @@
 import { type RichMessage, toBody } from '../../mentions';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
+import type { StaticAudio } from '../audio/audio';
 import type { Document } from '../documents/document';
 import type { StaticImage } from '../images/image';
 import { Channel } from './channel';
@@ -13,14 +14,14 @@ import { postToChannel } from './post';
  */
 export class Thread {
   constructor(
-    private readonly client: MacroClient,
+    private readonly client: RoxClient,
     readonly channelId: string,
     /** The id of the message this thread hangs off. */
     readonly rootId: string,
   ) {}
 
   /** A handle to the thread under the message `rootId` in `channel`. */
-  static byId(client: MacroClient, channel: Channel, rootId: string): Thread {
+  static byId(client: RoxClient, channel: Channel, rootId: string): Thread {
     return new Thread(client, channel.id, rootId);
   }
 
@@ -74,7 +75,7 @@ export class Thread {
    * @param body - Plain text, or a rich body composed with {@link msg}.
    * @param opts.images - Static images to attach, such as one from
    *   `macro.images.generate()`.
-   * @param opts.documents - Rox documents to attach as file chips, such as
+   * @param opts.documents - Macro documents to attach as file chips, such as
    *   a file from `macro.documents.upload()`.
    * @param opts.silent - Send no push, email or inbox entry to anyone,
    *   mentioned people included; the reply still appears in the thread.
@@ -84,7 +85,12 @@ export class Thread {
    */
   async reply(
     body: string | RichMessage,
-    opts?: { images?: StaticImage[]; documents?: Document[]; silent?: boolean },
+    opts?: {
+      images?: StaticImage[];
+      documents?: Document[];
+      audio?: StaticAudio[];
+      silent?: boolean;
+    },
   ): Promise<Message> {
     const id = await postToChannel(this.client, this, toBody(body), opts);
     return Message.byId(this.client, this.channelId, id);

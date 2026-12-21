@@ -1,7 +1,7 @@
-use macro_db_client::user::organization::{
+use rox_db_client::user::organization::{
     get_organization_roles_for_user, match_user_to_organization,
 };
-use macro_env_var::optional_read_env_var;
+use rox_env_var::optional_read_env_var;
 
 #[cfg(test)]
 mod test;
@@ -59,7 +59,7 @@ pub async fn create_user(
     };
     // The legacy account key is required, but a profile without a real Stripe
     // customer must leave billing absent so free team creation skips Stripe.
-    let macro_user_customer_id = stripe_customer_id
+    let rox_user_customer_id = stripe_customer_id
         .clone()
         .unwrap_or_else(|| local_stripe_customer_id(email));
 
@@ -74,14 +74,14 @@ pub async fn create_user(
 
     tracing::info!(organization_id=?organization_id, roles=?roles, "resolved organization and roles for new user");
 
-    // Create user in macrodb
-    let user_id = macro_db_client::user::create_user::create_user(
+    // Create user in roxdb
+    let user_id = rox_db_client::user::create_user::create_user(
         db,
         fusionauth_user_id,
         username,
         email,
         is_verified,
-        &macro_user_customer_id,
+        &rox_user_customer_id,
         stripe_customer_id.as_deref(),
         organization_id,
         roles,
@@ -89,11 +89,26 @@ pub async fn create_user(
     )
     .await?;
 
-    tracing::info!(user_id, "created macro user and user profile in macrodb");
+    tracing::info!(user_id, "created macro user and user profile in roxdb");
 
+    // Best-effort cleanup after `rox_user` and `"User"` have committed: a
+    // failure here must not abort onboarding and skip signup follow-ups.
     if organization_id.is_some() {
-        macro_db_client::organization::delete_organization_invitation(db.clone(), email).await?;
-        tracing::info!(organization_id=?organization_id, "deleted pending organization invitation");
+        let _ = rox_db_client::organization::delete_organization_invitation(db.clone(), email)
+            .await
+            .inspect(|_| {
+                tracing::info!(
+                    organization_id = ?organization_id,
+                    "deleted pending organization invitation"
+                );
+            })
+            .inspect_err(|e| {
+                tracing::error!(
+                    organization_id = ?organization_id,
+                    error = ?e,
+                    "unable to delete pending organization invitation after user commit"
+                );
+            });
     }
 
     Ok((user_id, organization_id))
@@ -138,8 +153,8 @@ pub async fn create_user_profile(
 
     tracing::trace!(roles=?roles, "got roles for user");
 
-    // Create user in macrodb
-    macro_db_client::user::create_user::create_user_profile(
+    // Create user in roxdb
+    rox_db_client::user::create_user::create_user_profile(
         db,
         fusionauth_user_id,
         email,
@@ -149,10 +164,10 @@ pub async fn create_user_profile(
     .await?;
 
     if organization_id.is_some() {
-        macro_db_client::organization::delete_organization_invitation(db.clone(), email).await?;
+        rox_db_client::organization::delete_organization_invitation(db.clone(), email).await?;
     }
 
-    tracing::trace!("created user in macrodb");
+    tracing::trace!("created user in roxdb");
 
     Ok(())
 }

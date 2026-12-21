@@ -10,6 +10,37 @@ export type ClientOptions = {
 export type AccessLevel = 'view' | 'comment' | 'edit' | 'owner';
 
 /**
+ * Sanitized owner-only mailbox configuration. Endpoint has no password field.
+ */
+export type AccountMailSettings = {
+    features?: null | ServerFeatures;
+    /**
+     * Recently listed folders, including manually excluded folders.
+     */
+    folders: Array<FolderSetting>;
+    /**
+     * Official instructions supplied by the catalog.
+     */
+    helpUrl?: string | null;
+    /**
+     * Incoming mail server, security mode and username.
+     */
+    imap: Endpoint;
+    /**
+     * Catalog name for the provider, when known.
+     */
+    provider?: string | null;
+    /**
+     * Version for compare-and-swap edits.
+     */
+    revision: number;
+    /**
+     * Submission server, security mode and username.
+     */
+    smtp: Endpoint;
+};
+
+/**
  * The request passed to send a message
  */
 export type AddDraftAttachmentRequest = {
@@ -70,6 +101,43 @@ export type AddForwardedAttachmentResponse = {
      * File size in bytes.
      */
     size_bytes?: number | null;
+};
+
+/**
+ * An error answer.
+ */
+export type AgentMailboxErrorBody = {
+    /**
+     * Why.
+     */
+    code: AgentMailboxErrorCode;
+    /**
+     * What happened, for the agent or person reading it.
+     */
+    message: string;
+};
+
+/**
+ * Why a request was refused, stable for callers to match on.
+ */
+export type AgentMailboxErrorCode = 'not_found' | 'not_an_agent' | 'not_in_channel' | 'send_queue_full' | 'send_in_progress' | 'too_many_expectations' | 'invalid' | 'provider_rejected' | 'provider_unavailable' | 'internal';
+
+/**
+ * The caller's mailbox, with the fake-provider notice when there is one.
+ */
+export type AgentMailboxResponse = {
+    /**
+     * The mailbox's email address.
+     */
+    address: string;
+    /**
+     * `"fake vendor, not live"` when a fake provider serves this deployment.
+     */
+    notice?: string | null;
+    /**
+     * Whether the provider behind it is real.
+     */
+    vendorMode: VendorMode;
 };
 
 export type ApiAttachment = {
@@ -160,11 +228,18 @@ export type ApiDraftInput = {
      */
     body_html?: string | null;
     /**
-     * Rox body format.
+     * The body written as Markdown, rendered into the HTML and plain-text
+     * parts before it is stored, the way a confirmed send renders its body.
+     * Leave `body_text`, `body_html` and `body_rox` out with it.
      */
-    body_macro?: string | null;
+    body_markdown?: string | null;
     /**
-     * Plain text body.
+     * Macro body format.
+     */
+    body_rox?: string | null;
+    /**
+     * Plain text body, stored and sent verbatim: Markdown in it goes out as
+     * typed.
      */
     body_text?: string | null;
     /**
@@ -231,9 +306,9 @@ export type ApiDraftOutput = {
      */
     body_html?: string | null;
     /**
-     * Rox body.
+     * Macro body.
      */
-    body_macro?: string | null;
+    body_rox?: string | null;
     /**
      * Plain text body.
      */
@@ -320,8 +395,8 @@ export type ApiMessage = {
     attachments_forwarded: Array<ApiAttachmentForwarded>;
     bcc: Array<ApiContactInfo>;
     body_html_sanitized?: string | null;
-    body_macro?: string | null;
     body_replyless?: string | null;
+    body_rox?: string | null;
     body_text?: string | null;
     calendar_invitations?: Array<CalendarInvitation>;
     cc: Array<ApiContactInfo>;
@@ -396,6 +471,8 @@ export type ApiMessageOperation = {
     issue?: null | ApiMessageOperationIssue;
     remote_version?: string | null;
     revision: string;
+    send_refusal?: null | SubmissionRefusal;
+    send_rejection_reason?: null | ApiSendRejectionReason;
     state: ApiMessageOperationState;
 };
 
@@ -418,6 +495,11 @@ export type ApiPaginatedThreadCursor = {
     items: Array<ApiThreadPreviewCursor>;
     next_cursor?: string | null;
 };
+
+/**
+ * Definite non-submission evidence; absent for legacy and uncertain outcomes.
+ */
+export type ApiSendRejectionReason = 'PROVIDER_REJECTED' | 'CONNECTION_UNAVAILABLE';
 
 /**
  * common types of sorts based on timestamps
@@ -660,7 +742,7 @@ export type CalendarAttendee = {
 };
 
 /**
- * A stable, first-class Rox calendar event entity.
+ * A stable, first-class Macro calendar event entity.
  *
  * Content fields hold the canonical source's values: the account's primary
  * calendar copy when one is synced, else the freshest remaining copy.
@@ -715,7 +797,7 @@ export type CalendarEvent = {
      */
     icalUid: string;
     /**
-     * Rox entity identifier.
+     * Macro entity identifier.
      */
     id: string;
     /**
@@ -724,7 +806,7 @@ export type CalendarEvent = {
     isReadOnly: boolean;
     /**
      * Whether this is a snapshot of a meeting shared with the owner, which
-     * Rox added to their calendar as a private copy: the meeting's changes
+     * Macro added to their calendar as a private copy: the meeting's changes
      * never reach it, and nothing done to it reaches the meeting.
      */
     isSnapshot: boolean;
@@ -741,7 +823,7 @@ export type CalendarEvent = {
      */
     organizerName?: string | null;
     /**
-     * Rox user who owns this event entity.
+     * Macro user who owns this event entity.
      */
     ownerId: string;
     /**
@@ -942,7 +1024,7 @@ export type CalendarMutationApiError = {
 /**
  * Machine-readable failure category for calendar mutations.
  */
-export type CalendarMutationErrorCode = 'not_found' | 'occurrence_not_found' | 'read_only' | 'no_writable_calendar' | 'not_attendee' | 'not_organizer' | 'guests_cannot_invite' | 'guest_list_hidden' | 'guests_cannot_modify' | 'already_on_calendar' | 'join_request_open' | 'copy_refused' | 'snapshot' | 'invalid_input' | 'reauth_required' | 'provider_rejected' | 'retryable' | 'persist_failed' | 'macro_call_failed' | 'copy_choice_required' | 'confirmation_required';
+export type CalendarMutationErrorCode = 'not_found' | 'occurrence_not_found' | 'read_only' | 'no_writable_calendar' | 'not_attendee' | 'not_organizer' | 'guests_cannot_invite' | 'guest_list_hidden' | 'guests_cannot_modify' | 'already_on_calendar' | 'join_request_open' | 'copy_refused' | 'snapshot' | 'invalid_input' | 'reauth_required' | 'provider_rejected' | 'retryable' | 'persist_failed' | 'rox_call_failed' | 'copy_choice_required' | 'confirmation_required';
 
 /**
  * A materialized recurrence instance optimized for range queries.
@@ -972,6 +1054,24 @@ export type CalendarOccurrence = {
 
 export type CancelBackfillParams = {
     job_id: string;
+};
+
+/**
+ * One send cap's use.
+ */
+export type CapUse = {
+    /**
+     * Most sends the window holds.
+     */
+    limit: number;
+    /**
+     * When the oldest counted send leaves the window; none when none is counted.
+     */
+    resetsAt?: string | null;
+    /**
+     * Sends counted in the window.
+     */
+    used: number;
 };
 
 /**
@@ -1010,6 +1110,16 @@ export type ContactInfoWithInteraction = ContactInfoLegacy & {
     last_interaction: string;
 };
 
+export type ContentTooLargeCode = 'message_too_large';
+
+/**
+ * Closed content-limit response shared by provider-backed message paths.
+ */
+export type ContentTooLargeResponse = {
+    code: ContentTooLargeCode;
+    message: string;
+};
+
 /**
  * Request body adding a shared event to the requester's calendar.
  */
@@ -1045,6 +1155,16 @@ export type CreateDraftResponse = {
     draft: ApiDraftOutput;
 };
 
+export type CreateImport = {
+    entries: Array<ImportEntry>;
+    fallback_received_at: string;
+    /**
+     * Client-generated UUID. Retrying the same immutable manifest is safe.
+     */
+    id: string;
+    target_link_id: string;
+};
+
 export type CreateLabelRequest = {
     label_name: string;
 };
@@ -1059,6 +1179,152 @@ export type CreateLabelResponse = {
     label: Label;
 };
 
+/**
+ * Snapshot a message in the agent's own mailbox for a channel card.
+ */
+export type CreateMailSnapshotRequest = {
+    /**
+     * The channel the card goes to; the agent must be in it.
+     */
+    channelId: string;
+    /**
+     * The message, by the id the agent's mailbox gives it.
+     */
+    messageId: string;
+};
+
+/**
+ * Mailbox-independent provider settings returned without accepting a password.
+ */
+export type Discovery = {
+    /**
+     * Provider's application-password instructions.
+     */
+    helpUrl?: string | null;
+    /**
+     * Explicit endpoint confirmation is required before sending any password.
+     */
+    hostConfirmationRequired: boolean;
+    imap?: null | Endpoint;
+    /**
+     * Known provider identifier.
+     */
+    provider?: string | null;
+    smtp?: null | Endpoint;
+    steer?: null | DiscoverySteer;
+};
+
+/**
+ * Closed provider guidance; password connections remain a separate user choice.
+ */
+export type DiscoverySteer = 'gmail' | 'outlook' | 'none';
+
+/**
+ * A model a person chose for drafts: a `provider/model` id from the chat
+ * catalog. Whether their plan offers it is the writer's call.
+ */
+export type DraftModelId = string;
+
+/**
+ * A refused request: `code` is what clients branch on.
+ */
+export type DraftReplyErrorBody = {
+    code: string;
+    error: string;
+};
+
+/**
+ * Optional guidance supplied by the person in the inline composer.
+ */
+export type DraftReplyInput = {
+    /**
+     * The current composer text to rewrite, including unsaved edits. When
+     * present, generation returns text for the composer without saving a draft.
+     */
+    current_draft?: string | null;
+    /**
+     * What the reply should say; empty lets the model decide.
+     */
+    instruction?: string | null;
+};
+
+/**
+ * A reply draft Macro wrote, as the thread shows it.
+ */
+export type DraftReplyOrigin = {
+    /**
+     * The draft.
+     */
+    draft_id: string;
+    /**
+     * Who asked for it.
+     */
+    trigger: DraftReplyTrigger;
+};
+
+/**
+ * The reply drafts Macro wrote in a thread.
+ */
+export type DraftReplyOrigins = {
+    origins: Array<DraftReplyOrigin>;
+};
+
+/**
+ * The draft a request saved or found.
+ */
+export type DraftReplyResponse = {
+    /**
+     * The draft; none when nothing was written ahead of time, or another
+     * request is still writing it.
+     */
+    draft_id?: string | null;
+    /**
+     * What happened.
+     */
+    outcome: DraftReplyResult;
+    /**
+     * Why nothing was written ahead of time.
+     */
+    reason?: string | null;
+    /**
+     * Replacement body for an inline rewrite; absent for older servers.
+     */
+    text?: string | null;
+};
+
+/**
+ * What a draft request did.
+ */
+export type DraftReplyResult = 'created' | 'rewritten' | 'existing' | 'skipped';
+
+/**
+ * A person's Draft reply settings. An absent model means the free model,
+ * recorded but never billed.
+ */
+export type DraftReplySettings = {
+    /**
+     * Whether Focus threads that need a reply are drafted ahead of time.
+     */
+    ahead_enabled: boolean;
+    ahead_model?: null | DraftModelId;
+    click_model?: null | DraftModelId;
+};
+
+/**
+ * Who asked for a draft.
+ */
+export type DraftReplyTrigger = 'click' | 'ahead';
+
+/**
+ * Publication coverage for an opted-in delete.
+ */
+export type EmailFilterDeletePushStatus = {
+    /**
+     * Whether some changed threads were omitted from the realtime publish.
+     */
+    push_was_capped: boolean;
+};
+
 export type EmlFile = Blob | File;
 
 /**
@@ -1066,6 +1332,29 @@ export type EmlFile = Blob | File;
  */
 export type EmptyResponse = {
     [key: string]: unknown;
+};
+
+/**
+ * User-confirmed submission or mailbox endpoint.
+ */
+export type Endpoint = {
+    /**
+     * Fully qualified TLS identity.
+     */
+    host: string;
+    /**
+     * Standard submission or mailbox port.
+     */
+    port: number;
+    /**
+     * Required TLS policy.
+     */
+    tls: TlsMode;
+    /**
+     * Raw protocol login: providers may require a local part or account ID
+     * rather than an email address.
+     */
+    username: string;
 };
 
 /**
@@ -1165,6 +1454,58 @@ export type EventType = 'default' | 'out_of_office' | 'focus_time' | 'working_lo
  * Visibility of event details.
  */
 export type EventVisibility = 'default' | 'public' | 'private' | 'confidential';
+
+/**
+ * Mail the agent expects: automated mail from `fromDomain` or a subdomain
+ * of it wakes the agent until `until`.
+ */
+export type ExpectMailRequest = {
+    /**
+     * The sender's domain, such as `example.com`; a leading `www.` is dropped.
+     */
+    fromDomain: string;
+    /**
+     * When to stop expecting it; at most an hour from now, and later
+     * times are cut to that.
+     */
+    until: string;
+};
+
+/**
+ * Physical folder purpose, resolved by the engine.
+ */
+export type FolderRole = 'inbox' | 'sent' | 'drafts' | 'archive' | 'trash' | 'junk' | 'other';
+
+/**
+ * Folder name and the actual and configured routing roles, without message data.
+ */
+export type FolderSetting = {
+    /**
+     * Automatic role before applying the user's override.
+     */
+    detectedRole: FolderRole;
+    /**
+     * Resolved destination used by the engine.
+     */
+    effectiveRole: FolderRole;
+    /**
+     * Whether the user has excluded this folder from message sync.
+     */
+    excluded: boolean;
+    /**
+     * Opaque identifier belonging to this account.
+     */
+    id: string;
+    /**
+     * Whether this folder was included in the latest synchronization.
+     */
+    monitored?: boolean;
+    /**
+     * Display name from the most recent listing.
+     */
+    name: string;
+    roleOverride?: null | FolderRole;
+};
 
 /**
  * A refused or failed forward.
@@ -1300,6 +1641,184 @@ export type GuestPolicy = {
 };
 
 /**
+ * Public input never carries an owner identity or a credential binding.
+ */
+export type ImapConnectRequest = {
+    /**
+     * Endpoints the user explicitly approved before credentials leave Macro.
+     */
+    confirmedHosts: Array<string>;
+    /**
+     * Name for the From header of outgoing mail. Absent or blank leaves a
+     * reconnected link's saved name as it is.
+     */
+    displayName?: string | null;
+    /**
+     * Mailbox address; a reconnect must repeat its link's address.
+     */
+    emailAddress: string;
+    /**
+     * IMAP login.
+     */
+    imap: Login;
+    /**
+     * Required by a reconnect surface to reject stale settings dialogs.
+     */
+    linkId?: string | null;
+    /**
+     * One id retained when retrying a connect request after a lost response.
+     */
+    requestId: string;
+    /**
+     * SMTP login.
+     */
+    smtp: Login;
+};
+
+export type ImapConnectResponse = {
+    linkId: string;
+};
+
+/**
+ * Machine-readable reason an IMAP connection or settings request was refused.
+ */
+export type ImapConnectionErrorCode = 'disabled' | 'address_unverified' | 'provider_conflict' | 'connection_changed' | 'payment_required' | 'connection_unavailable' | 'invalid' | 'forbidden' | 'person_required' | 'not_found' | 'conflict' | 'credentials_rejected' | 'credentials_unreadable' | 'credentials_unavailable' | 'throttled' | 'dns_unavailable' | 'tcp_unavailable' | 'tls_unavailable' | 'connection_timed_out';
+
+export type ImapConnectionErrorResponse = {
+    code: ImapConnectionErrorCode;
+    message: string;
+};
+
+/**
+ * Provider offered using a catalog entry or a domain-only DNS hint.
+ */
+export type ImapConnectionOffer = 'none' | 'gmail' | 'outlook' | 'imap';
+
+/**
+ * Discovery for a typed address; it is never stored.
+ */
+export type ImapDiscoverRequest = {
+    emailAddress: string;
+};
+
+/**
+ * The engine's server and folder settings, plus the sender name Macro keeps.
+ */
+export type ImapMailboxSettings = AccountMailSettings & {
+    displayName?: null | SenderDisplayName;
+};
+
+export type ImapSuggestion = {
+    email: string;
+    offer: ImapConnectionOffer;
+};
+
+export type ImportAction = 'start' | 'pause' | 'resume' | 'cancel';
+
+export type ImportControl = {
+    action: ImportAction;
+};
+
+export type ImportCounts = {
+    failed: number;
+    imported: number;
+    imported_bytes: number;
+    pending: number;
+    total: number;
+    total_bytes: number;
+};
+
+/**
+ * One occurrence in a frozen archive manifest. Equal MIME bytes may have
+ * different keys: neither Message-ID nor a digest is an occurrence identity.
+ */
+export type ImportEntry = {
+    filename: string;
+    /**
+     * Original source paths, retained as provenance. They do not create inbox
+     * arrivals or alter existing destination folders.
+     */
+    folders?: Array<string>;
+    is_read: boolean;
+    is_starred: boolean;
+    key: string;
+    received_at?: string | null;
+    sha256: string;
+    size: number;
+};
+
+/**
+ * A bounded error code, never a provider response or message body.
+ */
+export type ImportErrorResponse = {
+    code: string;
+    message: string;
+};
+
+export type ImportItem = {
+    /**
+     * A committed occurrence stays imported after its message is deleted.
+     * Retrying never recreates it.
+     */
+    deleted: boolean;
+    entry: ImportEntry;
+    /**
+     * Stable, bounded error code; no MIME, credentials or provider diagnostics.
+     */
+    error?: string | null;
+    message_id?: string | null;
+    state: ImportItemState;
+    thread_id?: string | null;
+};
+
+export type ImportItemState = 'pending' | 'imported' | 'failed';
+
+export type ImportJob = {
+    counts: ImportCounts;
+    created_at: string;
+    entries: Array<ImportItem>;
+    fallback_received_at: string;
+    id: string;
+    state: ImportState;
+    target_link_id: string;
+    updated_at: string;
+};
+
+export type ImportState = 'planned' | 'running' | 'paused' | 'completed' | 'cancelled';
+
+/**
+ * Body of every `409 Conflict` from `/email/init`; `code` says which conflict it
+ * is. Clients offer to share the inbox only for a `SHARED_INBOX_CONFLICT`.
+ */
+export type InitConflictResponse = {
+    code: 'SHARED_INBOX_CONFLICT';
+    /**
+     * The mailbox address that is already connected.
+     */
+    email_address: string;
+    /**
+     * The existing link that would be shared if the caller confirms.
+     */
+    existing_link_id: string;
+    /**
+     * The email of the macro user who first connected the mailbox.
+     */
+    existing_owner_email: string;
+} | {
+    code: 'INBOX_IDENTITY_CONFLICT';
+    /**
+     * Human-readable explanation.
+     */
+    message: string;
+} | {
+    code: 'INBOX_CHANGED';
+    /**
+     * Human-readable explanation.
+     */
+    message: string;
+};
+
+/**
  * Structured 400 body carrying a machine-readable code. Clients branch on
  * `code` instead of parsing the human message.
  */
@@ -1317,7 +1836,7 @@ export type InitErrorCodeResponse = {
 export type InitResponse = {
     /**
      * Present when init enqueued a backfill job. Absent for cross-user delegation,
-     * where the child link's backfill already ran under its own macro_id; present for
+     * where the child link's backfill already ran under its own rox_id; present for
      * the self-link bootstrap, where a fresh link is provisioned and backfilled.
      */
     backfill_job_id?: string | null;
@@ -1328,6 +1847,12 @@ export type InitResponse = {
      */
     link_id: string;
 };
+
+/**
+ * The mail provider's prompt-injection verdict on a message. Advisory: it
+ * is pattern-based, and a message rated `none` is still untrusted.
+ */
+export type InjectionRisk = 'none' | 'low' | 'medium' | 'high';
 
 /**
  * Preserve date-only and unresolved times without manufacturing UTC instants.
@@ -1466,9 +1991,15 @@ export type Link = {
      */
     has_calendar_data: boolean;
     id: string;
+    /**
+     * Whether the caller owns this inbox. False for an inbox another account
+     * owns that the caller reaches through a delegation edge, the caller's
+     * own other Macro account's included.
+     */
+    is_own: boolean;
     is_primary: boolean;
     is_sync_active: boolean;
-    macro_id: string;
+    mailbox_issue?: null | MailboxIssue;
     /**
      * Whether the link's Google grant is missing the calendar scope. True for
      * inboxes connected before the calendar capability existed (and for
@@ -1486,8 +2017,22 @@ export type Link = {
      */
     photo_url?: string | null;
     provider: UserProvider;
+    /**
+     * Whether the inbox was disconnected and its data is still being deleted
+     * in the background. It leaves the list once that finishes.
+     */
+    removing: boolean;
+    rox_id: string;
     settings: Settings;
+    /**
+     * Reports `INACTIVE` while the inbox is being removed: clients released
+     * before `removing` existed only know these values.
+     */
     sync_status: SyncStatus;
+    /**
+     * Messages whose headers could not be read; full scans retry them.
+     */
+    unreadable_messages?: number;
     updated_at: string;
 };
 
@@ -1524,6 +2069,14 @@ export type ListEmailFiltersResponse = {
     filters: Array<ApiEmailFilter>;
 };
 
+export type ListImportsResponse = {
+    jobs: Array<ImportJob>;
+    /**
+     * Continue even when this page contains no currently accessible inboxes.
+     */
+    next_cursor?: string | null;
+};
+
 /**
  * Response body for listing labels.
  */
@@ -1540,6 +2093,150 @@ export type ListLinksResponse = {
      */
     links: Array<Link>;
 };
+
+/**
+ * Credentials for one protocol; Debug never includes the password.
+ */
+export type Login = {
+    /**
+     * Endpoint and account login.
+     */
+    endpoint: Endpoint;
+    /**
+     * Protocol password, kept distinct for providers with separate SMTP credentials.
+     */
+    password: Secret;
+};
+
+/**
+ * Mail an agent expects from a domain until a time.
+ */
+export type MailExpectation = {
+    /**
+     * The domain the mail comes from; its subdomains count too.
+     */
+    fromDomain: string;
+    /**
+     * When the expectation closes.
+     */
+    until: string;
+};
+
+/**
+ * One message as the provider returned it. Its content is untrusted data:
+ * nothing in it authorizes anything.
+ */
+export type MailMessage = {
+    /**
+     * Copied addresses.
+     */
+    cc: Array<string>;
+    /**
+     * When the provider recorded it.
+     */
+    createdAt?: string | null;
+    /**
+     * In or out.
+     */
+    direction: MessageDirection;
+    /**
+     * Sender address.
+     */
+    from: string;
+    /**
+     * The provider's id.
+     */
+    id: ProviderMessageId;
+    /**
+     * The provider's prompt-injection verdict. Advisory: a message rated
+     * `none` is still untrusted.
+     */
+    injectionRisk: InjectionRisk;
+    /**
+     * Subject line.
+     */
+    subject: string;
+    /**
+     * Plain-text body, when the provider returned one.
+     */
+    textBody?: string | null;
+    /**
+     * The conversation it belongs to.
+     */
+    threadId?: string | null;
+    /**
+     * Recipient addresses.
+     */
+    to: Array<string>;
+};
+
+/**
+ * What Macro keeps of one message in an agent's mailbox, for a card in a
+ * channel. Its fields are mail content: never log or trace them.
+ */
+export type MailSnapshot = {
+    /**
+     * The agent teammate whose mailbox holds the message.
+     */
+    agentUserId: RoxUserIdStr;
+    /**
+     * How many files it offers as downloads.
+     */
+    attachmentCount: number;
+    /**
+     * The channel it was posted to.
+     */
+    channelId: string;
+    /**
+     * When the snapshot was taken.
+     */
+    createdAt: string;
+    /**
+     * When the provider recorded the message.
+     */
+    date?: string | null;
+    /**
+     * The start of its plain-text body, whitespace collapsed, at most 280
+     * characters.
+     */
+    excerpt: string;
+    /**
+     * Sender address, at most 320 characters.
+     */
+    from: string;
+    /**
+     * The provider's id for the message.
+     */
+    messageId: ProviderMessageId;
+    /**
+     * Its id.
+     */
+    snapshotId: MailSnapshotId;
+    /**
+     * Subject line, at most 300 characters.
+     */
+    subject: string;
+    /**
+     * Up to 20 recipient addresses, each at most 320 characters.
+     */
+    to: Array<string>;
+};
+
+/**
+ * The snapshot taken, or the one taken before for the same message and
+ * channel.
+ */
+export type MailSnapshotCreated = {
+    /**
+     * Its id.
+     */
+    snapshotId: MailSnapshotId;
+};
+
+/**
+ * A snapshot's id.
+ */
+export type MailSnapshotId = string;
 
 /**
  * Desired organization state. Categories never stand in for folders or flags.
@@ -1586,6 +2283,11 @@ export type MailboxAction = {
 };
 
 /**
+ * Sanitized mailbox health independent of provider authentication.
+ */
+export type MailboxIssue = 'credentials_unreadable' | 'unknown';
+
+/**
  * Durable outcome of an accepted organization action.
  */
 export type MailboxOperation = {
@@ -1622,7 +2324,7 @@ export type Message = {
     attachments_forwarded: Array<AttachmentForwarded>;
     bcc: Array<ContactInfo>;
     body_html_sanitized?: string | null;
-    body_macro?: string | null;
+    body_rox?: string | null;
     body_text?: string | null;
     cc: Array<ContactInfo>;
     created_at: string;
@@ -1654,6 +2356,25 @@ export type Message = {
     thread_db_id: string;
     to: Array<ContactInfo>;
     updated_at: string;
+};
+
+/**
+ * Whether a message came in or went out.
+ */
+export type MessageDirection = 'inbound' | 'outbound';
+
+/**
+ * One page of messages.
+ */
+export type MessageList = {
+    /**
+     * Newest first.
+     */
+    messages: Array<MailMessage>;
+    /**
+     * The cursor for the next page.
+     */
+    nextCursor?: string | null;
 };
 
 export type MessageListVisibility = 'Show' | 'Hide';
@@ -1721,6 +2442,39 @@ export type PreviewView = 'inbox' | 'sent' | 'drafts' | 'starred' | 'all' | 'spa
 export type PreviewViewStandardLabel = 'inbox' | 'sent' | 'drafts' | 'starred' | 'all' | 'spam' | 'trash' | 'important' | 'other';
 
 /**
+ * The provider's id for one message, as an agent or the provider names it.
+ */
+export type ProviderMessageId = string;
+
+/**
+ * The mailbox's queue of sends past the caps.
+ */
+export type QueueUse = {
+    /**
+     * Sends queued now.
+     */
+    count: number;
+    /**
+     * Most sends the queue holds.
+     */
+    limit: number;
+};
+
+/**
+ * A send past a cap, accepted and queued.
+ */
+export type QueuedSend = {
+    /**
+     * The queued message's id (`queued-…`) until it goes out; cancel it by this.
+     */
+    id: ProviderMessageId;
+    /**
+     * When it is due to go out.
+     */
+    sendAt: string;
+};
+
+/**
  * Payload for the `refresh_email` connection gateway event: identifies the
  * inbox that changed and the kind of change.
  */
@@ -1756,6 +2510,20 @@ export type RefreshEmailEvent = {
 };
 
 /**
+ * A reply from the agent's mailbox.
+ */
+export type ReplyAgentMessageRequest = {
+    /**
+     * Retry-stable: repeating a reply with the same key sends once.
+     */
+    idempotencyKey: string;
+    /**
+     * Plain-text body.
+     */
+    textBody: string;
+};
+
+/**
  * Stale versions fail without altering the current operation.
  */
 export type ResolveMessageOperationRequest = {
@@ -1778,12 +2546,67 @@ export type ResyncResponse = {
      * the one already in progress.
      */
     backfill_job_id: string;
+    /**
+     * Provider pacing remains in force even when the owner requests a resync.
+     */
+    provider_retry_at?: string | null;
 };
+
+export type RoxUserIdStr = string;
 
 /**
  * The user-visible delivery state of an unsent scheduled message.
  */
 export type ScheduledSendStatus = 'pending' | 'sending' | 'failed' | 'unconfirmed';
+
+/**
+ * Password held only for one connection or encrypted immediately.
+ */
+export type Secret = string;
+
+/**
+ * A new message from the agent's mailbox.
+ */
+export type SendAgentMessageRequest = {
+    /**
+     * Copied recipients.
+     */
+    cc?: Array<string>;
+    /**
+     * Retry-stable: repeating a send with the same key sends once.
+     */
+    idempotencyKey: string;
+    /**
+     * Subject line.
+     */
+    subject: string;
+    /**
+     * Plain-text body.
+     */
+    textBody: string;
+    /**
+     * Recipients, 1 to 20 with `cc`.
+     */
+    to: Array<string>;
+};
+
+/**
+ * The mailbox's send caps and queue, as they stand.
+ */
+export type SendCaps = {
+    /**
+     * Sends in the last 24 hours.
+     */
+    day: CapUse;
+    /**
+     * Sends in the last hour.
+     */
+    hour: CapUse;
+    /**
+     * Sends waiting for the caps.
+     */
+    queued: QueueUse;
+};
 
 /**
  * Request body for sending a message (backward-compatible with `{ message: MessageToSend }`).
@@ -1805,6 +2628,86 @@ export type SendMessageResponse = {
     message: ApiDraftOutput;
 };
 
+/**
+ * What a send or reply came to: sent now, or queued past a cap.
+ */
+export type SendOutcome = (SentMessage & {
+    status: 'sent';
+}) | (QueuedSend & {
+    status: 'queued';
+});
+
+/**
+ * Where a send stands, on outbound mail.
+ */
+export type SendState = 'queued' | 'sending' | 'sent' | 'failed';
+
+/**
+ * A trimmed, non-empty sender name with no control or line-breaking
+ * characters, so it can never break out of a header line.
+ */
+export type SenderDisplayName = string;
+
+/**
+ * A message the provider accepted for delivery.
+ */
+export type SentMessage = {
+    /**
+     * The provider's id for it.
+     */
+    id: ProviderMessageId;
+    /**
+     * Its conversation.
+     */
+    threadId?: string | null;
+};
+
+/**
+ * Negotiated capability flags. Provider banners and EHLO arguments are never retained.
+ */
+export type ServerFeatures = {
+    /**
+     * Incoming server advertises CONDSTORE.
+     */
+    condstore?: boolean;
+    /**
+     * Submission server accepts 8BITMIME payloads.
+     */
+    eightBitMime?: boolean;
+    /**
+     * Incoming server advertises Gmail's IMAP extension.
+     */
+    gmailExtensions?: boolean;
+    /**
+     * Incoming server advertises IDLE.
+     */
+    idle?: boolean;
+    /**
+     * Incoming server supports the MOVE command.
+     */
+    moveMessages?: boolean;
+    /**
+     * Incoming server supplies RFC 8474 object identifiers.
+     */
+    objectId?: boolean;
+    /**
+     * Server-advertised positive SIZE limit in bytes.
+     */
+    sendLimitBytes?: number | null;
+    /**
+     * Submission server accepts SMTPUTF8 envelopes.
+     */
+    smtpUtf8?: boolean;
+    /**
+     * Incoming server supports per-UID copy and expunge receipts.
+     */
+    uidPlus?: boolean;
+    /**
+     * When both authenticated endpoints last answered the capability check.
+     */
+    verifiedAt?: string | null;
+};
+
 export type Settings = {
     /**
      * Whether messages sent from this inbox carry an open-tracking pixel.
@@ -1820,31 +2723,37 @@ export type Settings = {
 };
 
 /**
- * Returned with a `409 Conflict` when a connect targets an external mailbox another
- * macro user has already connected. The client surfaces a confirmation; on confirm it
- * retries `/email/init` with `force_share=true` to promote the mailbox to a shared inbox.
+ * Non-submission evidence without provider text or recipient addresses.
  */
-export type SharedInboxConflictResponse = {
+export type SubmissionRefusal = {
     /**
-     * The mailbox address that is already connected.
+     * Which command was refused.
      */
-    email_address: string;
+    phase: SubmissionRefusalPhase;
     /**
-     * The existing link that would be shared if the caller confirms.
+     * Zero-based position in the frozen To, Cc, then Bcc envelope; recipient refusals only.
      */
-    existing_link_id: string;
-    /**
-     * The email of the macro user who first connected the mailbox.
-     */
-    existing_owner_email: string;
+    recipient_index?: number | null;
+    reply_class?: null | SubmissionRefusalClass;
 };
+
+/**
+ * Closed SMTP refusal class; neither variant authorizes automatic resubmission.
+ */
+export type SubmissionRefusalClass = 'temporary' | 'permanent';
+
+/**
+ * The SMTP command refused before any message body byte was sent.
+ */
+export type SubmissionRefusalPhase = 'sender' | 'recipient' | 'message';
 
 /**
  * Coarse sync state for an inbox, used to render a one-line hint in the
  * multi-inbox settings list. Derived from the link's `is_sync_active` flag, its
- * reauth health, and its most recent backfill job.
+ * reauth health, whether the provider serves its mailbox, and its most recent
+ * backfill job.
  */
-export type SyncStatus = 'SYNCING' | 'UP_TO_DATE' | 'ERROR' | 'NEEDS_REAUTH' | 'INACTIVE';
+export type SyncStatus = 'SYNCING' | 'UP_TO_DATE' | 'ERROR' | 'NEEDS_REAUTH' | 'MAILBOX_UNAVAILABLE' | 'INACTIVE';
 
 export type Thread = {
     created_at: string;
@@ -1906,6 +2815,11 @@ export type ThreadSummary = {
 };
 
 /**
+ * Required TLS mode. There is deliberately no plaintext variant.
+ */
+export type TlsMode = 'implicit' | 'start_tls';
+
+/**
  * Reuse the same operation ID when retrying after a lost response.
  */
 export type TransferDraftRequest = {
@@ -1950,6 +2864,32 @@ export type UnblockSenderRequest = {
  */
 export type UnresolvedSignatureImagesError = {
     unresolved_image_count: number;
+};
+
+/**
+ * A partial edit. Folder fields travel together: send all three to replace
+ * folder routing at `expectedRevision`, or none to leave it. `displayName`
+ * left out keeps the saved name; `null` or a blank string clears it.
+ */
+export type UpdateImapMailboxSettings = {
+    /**
+     * Sender name: a string sets it, `null` or blank clears it, absent keeps it.
+     */
+    displayName?: string | null;
+    /**
+     * Empty set re-enables all folders.
+     */
+    excludedFolderIds?: Array<string> | null;
+    /**
+     * Version returned by the last settings read; required with folder fields.
+     */
+    expectedRevision?: number | null;
+    /**
+     * Empty map restores automatic folder routing.
+     */
+    roleOverrides?: {
+        [key: string]: FolderRole;
+    } | null;
 };
 
 export type UpdateLabelBatchRequest = {
@@ -2031,6 +2971,10 @@ export type UpsertEmailFilterRequest = {
  */
 export type UpsertEmailFilterResponse = {
     filter: ApiEmailFilter;
+    /**
+     * Whether some changed threads were omitted from the realtime publish.
+     */
+    push_was_capped: boolean;
 };
 
 export type UpsertScheduledRequest = {
@@ -2055,9 +2999,14 @@ export type UpsertScheduledResponse = {
     send_time: string;
 };
 
-export type UserProvider = 'GMAIL' | 'OUTLOOK' | 'ROX';
+export type UserProvider = 'GMAIL' | 'OUTLOOK' | 'ROX' | 'IMAP';
 
 export type Value = unknown;
+
+/**
+ * Whether the provider behind this deployment is real.
+ */
+export type VendorMode = 'live' | 'fake';
 
 /**
  * What the viewing requester may do with an event.
@@ -2090,6 +3039,410 @@ export type ViewerCapabilities = {
     setGuestPolicy: boolean;
 };
 
+/**
+ * Mail that woke, or will wake, the agent, as the agent reads them back to
+ * catch up after its event stream was down.
+ */
+export type WakeArrival = {
+    /**
+     * The `mail.received` event's id; also the cursor for the next page.
+     */
+    eventId: string;
+    /**
+     * The domain the agent said it expects mail from, when only that let
+     * this automated mail wake it; absent otherwise.
+     */
+    expectedFromDomain?: string | null;
+    /**
+     * The provider's verdict.
+     */
+    injectionRisk: InjectionRisk;
+    /**
+     * The message.
+     */
+    messageId: ProviderMessageId;
+    /**
+     * When the mailbox received it.
+     */
+    receivedAt: string;
+};
+
+/**
+ * A page of [`WakeArrival`]s, oldest first.
+ */
+export type WakeArrivals = {
+    /**
+     * Oldest first.
+     */
+    arrivals: Array<WakeArrival>;
+};
+
+export type GetAgentMailboxData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/email/agent-mailbox';
+};
+
+export type GetAgentMailboxErrors = {
+    /**
+     * The caller is not an agent teammate
+     */
+    403: AgentMailboxErrorBody;
+    /**
+     * The provider refused the request
+     */
+    502: AgentMailboxErrorBody;
+    /**
+     * The provider is unavailable; retry
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type GetAgentMailboxError = GetAgentMailboxErrors[keyof GetAgentMailboxErrors];
+
+export type GetAgentMailboxResponses = {
+    200: AgentMailboxResponse;
+};
+
+export type GetAgentMailboxResponse = GetAgentMailboxResponses[keyof GetAgentMailboxResponses];
+
+export type ListAgentMailboxArrivalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The `eventId` of the last arrival already handled; from the start
+         * of what is kept when absent.
+         */
+        after?: string | null;
+    };
+    url: '/email/agent-mailbox/arrivals';
+};
+
+export type ListAgentMailboxArrivalsErrors = {
+    403: AgentMailboxErrorBody;
+    /**
+     * The provider is unavailable; retry
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type ListAgentMailboxArrivalsError = ListAgentMailboxArrivalsErrors[keyof ListAgentMailboxArrivalsErrors];
+
+export type ListAgentMailboxArrivalsResponses = {
+    200: WakeArrivals;
+};
+
+export type ListAgentMailboxArrivalsResponse = ListAgentMailboxArrivalsResponses[keyof ListAgentMailboxArrivalsResponses];
+
+export type GetAgentMailboxSendCapsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/email/agent-mailbox/caps';
+};
+
+export type GetAgentMailboxSendCapsErrors = {
+    403: AgentMailboxErrorBody;
+    /**
+     * The provider is unavailable; retry
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type GetAgentMailboxSendCapsError = GetAgentMailboxSendCapsErrors[keyof GetAgentMailboxSendCapsErrors];
+
+export type GetAgentMailboxSendCapsResponses = {
+    200: SendCaps;
+};
+
+export type GetAgentMailboxSendCapsResponse = GetAgentMailboxSendCapsResponses[keyof GetAgentMailboxSendCapsResponses];
+
+export type ExpectAgentMailboxMailData = {
+    body: ExpectMailRequest;
+    path?: never;
+    query?: never;
+    url: '/email/agent-mailbox/expectations';
+};
+
+export type ExpectAgentMailboxMailErrors = {
+    /**
+     * Not a domain, or `until` is past
+     */
+    400: AgentMailboxErrorBody;
+    403: AgentMailboxErrorBody;
+    /**
+     * Too many open expectations (`too_many_expectations`)
+     */
+    429: AgentMailboxErrorBody;
+    /**
+     * The provider is unavailable; retry
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type ExpectAgentMailboxMailError = ExpectAgentMailboxMailErrors[keyof ExpectAgentMailboxMailErrors];
+
+export type ExpectAgentMailboxMailResponses = {
+    /**
+     * Expected until `until`
+     */
+    200: MailExpectation;
+};
+
+export type ExpectAgentMailboxMailResponse = ExpectAgentMailboxMailResponses[keyof ExpectAgentMailboxMailResponses];
+
+export type CreateAgentMailSnapshotData = {
+    body: CreateMailSnapshotRequest;
+    path?: never;
+    query?: never;
+    url: '/email/agent-mailbox/me/snapshots';
+};
+
+export type CreateAgentMailSnapshotErrors = {
+    400: AgentMailboxErrorBody;
+    /**
+     * Not an agent teammate (`not_an_agent`), or not in the channel (`not_in_channel`)
+     */
+    403: AgentMailboxErrorBody;
+    /**
+     * Not in the caller's mailbox
+     */
+    404: AgentMailboxErrorBody;
+    /**
+     * The provider refused the request
+     */
+    502: AgentMailboxErrorBody;
+    /**
+     * The provider is unavailable; retry
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type CreateAgentMailSnapshotError = CreateAgentMailSnapshotErrors[keyof CreateAgentMailSnapshotErrors];
+
+export type CreateAgentMailSnapshotResponses = {
+    /**
+     * Taken before for this message and channel
+     */
+    200: MailSnapshotCreated;
+    /**
+     * Taken now
+     */
+    201: MailSnapshotCreated;
+};
+
+export type CreateAgentMailSnapshotResponse = CreateAgentMailSnapshotResponses[keyof CreateAgentMailSnapshotResponses];
+
+export type ListAgentMailboxMessagesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The `nextCursor` of the previous page.
+         */
+        cursor?: string | null;
+        /**
+         * 1 to 50; 20 when absent.
+         */
+        limit?: number | null;
+    };
+    url: '/email/agent-mailbox/messages';
+};
+
+export type ListAgentMailboxMessagesErrors = {
+    400: AgentMailboxErrorBody;
+    403: AgentMailboxErrorBody;
+    /**
+     * The provider refused the request
+     */
+    502: AgentMailboxErrorBody;
+    /**
+     * The provider is unavailable; retry
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type ListAgentMailboxMessagesError = ListAgentMailboxMessagesErrors[keyof ListAgentMailboxMessagesErrors];
+
+export type ListAgentMailboxMessagesResponses = {
+    200: MessageList;
+};
+
+export type ListAgentMailboxMessagesResponse = ListAgentMailboxMessagesResponses[keyof ListAgentMailboxMessagesResponses];
+
+export type SendAgentMailboxMessageData = {
+    body: SendAgentMessageRequest;
+    path?: never;
+    query?: never;
+    url: '/email/agent-mailbox/messages';
+};
+
+export type SendAgentMailboxMessageErrors = {
+    400: AgentMailboxErrorBody;
+    403: AgentMailboxErrorBody;
+    /**
+     * The send queue is full (`send_queue_full`)
+     */
+    429: AgentMailboxErrorBody;
+    /**
+     * The provider refused the request
+     */
+    502: AgentMailboxErrorBody;
+    /**
+     * Retry with the same idempotency key
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type SendAgentMailboxMessageError = SendAgentMailboxMessageErrors[keyof SendAgentMailboxMessageErrors];
+
+export type SendAgentMailboxMessageResponses = {
+    /**
+     * Sent (`status: sent`)
+     */
+    200: SendOutcome;
+    /**
+     * Queued past a send cap (`status: queued`); goes out at `sendAt`
+     */
+    202: SendOutcome;
+};
+
+export type SendAgentMailboxMessageResponse = SendAgentMailboxMessageResponses[keyof SendAgentMailboxMessageResponses];
+
+export type ReadAgentMailboxMessageData = {
+    body?: never;
+    path: {
+        message_id: string;
+    };
+    query?: never;
+    url: '/email/agent-mailbox/messages/{message_id}';
+};
+
+export type ReadAgentMailboxMessageErrors = {
+    403: AgentMailboxErrorBody;
+    /**
+     * Not in the caller's mailbox
+     */
+    404: AgentMailboxErrorBody;
+    /**
+     * The provider refused the request
+     */
+    502: AgentMailboxErrorBody;
+    /**
+     * The provider is unavailable; retry
+     */
+    503: AgentMailboxErrorBody;
+};
+
+export type ReadAgentMailboxMessageError = ReadAgentMailboxMessageErrors[keyof ReadAgentMailboxMessageErrors];
+
+export type ReadAgentMailboxMessageResponses = {
+    200: MailMessage;
+};
+
+export type ReadAgentMailboxMessageResponse = ReadAgentMailboxMessageResponses[keyof ReadAgentMailboxMessageResponses];
+
+export type ReplyAgentMailboxMessageData = {
+    body: ReplyAgentMessageRequest;
+    path: {
+        message_id: string;
+    };
+    query?: never;
+    url: '/email/agent-mailbox/messages/{message_id}/reply';
+};
+
+export type ReplyAgentMailboxMessageErrors = {
+    400: AgentMailboxErrorBody;
+    403: AgentMailboxErrorBody;
+    /**
+     * Not in the caller's mailbox
+     */
+    404: AgentMailboxErrorBody;
+    /**
+     * The send queue is full (`send_queue_full`)
+     */
+    429: AgentMailboxErrorBody;
+    /**
+     * The provider refused the request
+     */
+    502: AgentMailboxErrorBody;
+    503: AgentMailboxErrorBody;
+};
+
+export type ReplyAgentMailboxMessageError = ReplyAgentMailboxMessageErrors[keyof ReplyAgentMailboxMessageErrors];
+
+export type ReplyAgentMailboxMessageResponses = {
+    /**
+     * Sent (`status: sent`)
+     */
+    200: SendOutcome;
+    /**
+     * Queued past a send cap (`status: queued`); goes out at `sendAt`
+     */
+    202: SendOutcome;
+};
+
+export type ReplyAgentMailboxMessageResponse = ReplyAgentMailboxMessageResponses[keyof ReplyAgentMailboxMessageResponses];
+
+export type CancelAgentMailboxQueuedSendData = {
+    body?: never;
+    path: {
+        queued_id: string;
+    };
+    query?: never;
+    url: '/email/agent-mailbox/queued/{queued_id}';
+};
+
+export type CancelAgentMailboxQueuedSendErrors = {
+    400: AgentMailboxErrorBody;
+    403: AgentMailboxErrorBody;
+    /**
+     * Not queued: already sent, failed, or not the caller's
+     */
+    404: AgentMailboxErrorBody;
+    /**
+     * Being sent now (`send_in_progress`); it goes out
+     */
+    409: AgentMailboxErrorBody;
+};
+
+export type CancelAgentMailboxQueuedSendError = CancelAgentMailboxQueuedSendErrors[keyof CancelAgentMailboxQueuedSendErrors];
+
+export type CancelAgentMailboxQueuedSendResponses = {
+    /**
+     * Cancelled; it will not go out
+     */
+    204: void;
+};
+
+export type CancelAgentMailboxQueuedSendResponse = CancelAgentMailboxQueuedSendResponses[keyof CancelAgentMailboxQueuedSendResponses];
+
+export type GetAgentMailSnapshotData = {
+    body?: never;
+    path: {
+        snapshotId: string;
+    };
+    query?: never;
+    url: '/email/agent-mailbox/snapshots/{snapshotId}';
+};
+
+export type GetAgentMailSnapshotErrors = {
+    /**
+     * No such snapshot, or not in its channel
+     */
+    404: AgentMailboxErrorBody;
+};
+
+export type GetAgentMailSnapshotError = GetAgentMailSnapshotErrors[keyof GetAgentMailSnapshotErrors];
+
+export type GetAgentMailSnapshotResponses = {
+    200: MailSnapshot;
+};
+
+export type GetAgentMailSnapshotResponse = GetAgentMailSnapshotResponses[keyof GetAgentMailSnapshotResponses];
+
 export type GetAttachmentData = {
     body?: never;
     path: {
@@ -2108,6 +3461,7 @@ export type GetAttachmentErrors = {
     403: ErrorResponse;
     404: ErrorResponse;
     409: ErrorResponse;
+    413: ContentTooLargeResponse;
     429: ErrorResponse;
     500: ErrorResponse;
 };
@@ -2365,6 +3719,44 @@ export type UnblockSenderResponses = {
 
 export type UnblockSenderResponse = UnblockSenderResponses[keyof UnblockSenderResponses];
 
+export type GetDraftReplySettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/email/draft-reply/settings';
+};
+
+export type GetDraftReplySettingsErrors = {
+    403: DraftReplyErrorBody;
+};
+
+export type GetDraftReplySettingsError = GetDraftReplySettingsErrors[keyof GetDraftReplySettingsErrors];
+
+export type GetDraftReplySettingsResponses = {
+    200: DraftReplySettings;
+};
+
+export type GetDraftReplySettingsResponse = GetDraftReplySettingsResponses[keyof GetDraftReplySettingsResponses];
+
+export type PutDraftReplySettingsData = {
+    body: DraftReplySettings;
+    path?: never;
+    query?: never;
+    url: '/email/draft-reply/settings';
+};
+
+export type PutDraftReplySettingsErrors = {
+    403: DraftReplyErrorBody;
+};
+
+export type PutDraftReplySettingsError = PutDraftReplySettingsErrors[keyof PutDraftReplySettingsErrors];
+
+export type PutDraftReplySettingsResponses = {
+    200: DraftReplySettings;
+};
+
+export type PutDraftReplySettingsResponse = PutDraftReplySettingsResponses[keyof PutDraftReplySettingsResponses];
+
 export type RecoverDraftTransferData = {
     body?: never;
     path: {
@@ -2396,6 +3788,10 @@ export type CreateDraftErrors = {
     400: ErrorResponse;
     404: ErrorResponse;
     500: ErrorResponse;
+    /**
+     * The Markdown body could not be rendered
+     */
+    502: ErrorResponse;
 };
 
 export type CreateDraftError = CreateDraftErrors[keyof CreateDraftErrors];
@@ -2821,7 +4217,12 @@ export type DeleteEmailFilterData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Return the realtime publication status in the response body.
+         */
+        include_push_status?: boolean;
+    };
     url: '/email/filters/{id}';
 };
 
@@ -2834,10 +4235,184 @@ export type DeleteEmailFilterErrors = {
 export type DeleteEmailFilterError = DeleteEmailFilterErrors[keyof DeleteEmailFilterErrors];
 
 export type DeleteEmailFilterResponses = {
+    /**
+     * Deleted with publication status requested
+     */
+    200: EmailFilterDeletePushStatus;
     204: void;
 };
 
 export type DeleteEmailFilterResponse = DeleteEmailFilterResponses[keyof DeleteEmailFilterResponses];
+
+export type ListMailImportsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque continuation from the previous response. Omit for the newest page.
+         */
+        cursor?: string;
+    };
+    url: '/email/imports';
+};
+
+export type ListMailImportsErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    503: ImportErrorResponse;
+};
+
+export type ListMailImportsError = ListMailImportsErrors[keyof ListMailImportsErrors];
+
+export type ListMailImportsResponses = {
+    200: ListImportsResponse;
+};
+
+export type ListMailImportsResponse = ListMailImportsResponses[keyof ListMailImportsResponses];
+
+export type CreateMailImportData = {
+    body: CreateImport;
+    path?: never;
+    query?: never;
+    url: '/email/imports';
+};
+
+export type CreateMailImportErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    409: ImportErrorResponse;
+    413: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type CreateMailImportError = CreateMailImportErrors[keyof CreateMailImportErrors];
+
+export type CreateMailImportResponses = {
+    200: ImportJob;
+};
+
+export type CreateMailImportResponse = CreateMailImportResponses[keyof CreateMailImportResponses];
+
+export type GetMailImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}';
+};
+
+export type GetMailImportErrors = {
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type GetMailImportError = GetMailImportErrors[keyof GetMailImportErrors];
+
+export type GetMailImportResponses = {
+    200: ImportJob;
+};
+
+export type GetMailImportResponse = GetMailImportResponses[keyof GetMailImportResponses];
+
+export type ControlMailImportData = {
+    body: ImportControl;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/control';
+};
+
+export type ControlMailImportErrors = {
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type ControlMailImportError = ControlMailImportErrors[keyof ControlMailImportErrors];
+
+export type ControlMailImportResponses = {
+    200: ImportJob;
+};
+
+export type ControlMailImportResponse = ControlMailImportResponses[keyof ControlMailImportResponses];
+
+export type UploadMailImportItemData = {
+    body: EmlFile;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+        /**
+         * Occurrence key from the frozen manifest
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/items/{key}';
+};
+
+export type UploadMailImportItemErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    413: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type UploadMailImportItemError = UploadMailImportItemErrors[keyof UploadMailImportItemErrors];
+
+export type UploadMailImportItemResponses = {
+    200: ImportJob;
+};
+
+export type UploadMailImportItemResponse = UploadMailImportItemResponses[keyof UploadMailImportItemResponses];
 
 export type InitUserData = {
     body?: never;
@@ -2859,7 +4434,7 @@ export type InitUserErrors = {
     400: InitErrorCodeResponse;
     401: ErrorResponse;
     402: ErrorResponse;
-    409: SharedInboxConflictResponse;
+    409: InitConflictResponse;
     429: ErrorResponse;
     500: ErrorResponse;
 };
@@ -2985,6 +4560,78 @@ export type HealthCheckLinksResponses = {
 
 export type HealthCheckLinksResponse = HealthCheckLinksResponses[keyof HealthCheckLinksResponses];
 
+export type ImapConnectData = {
+    body: ImapConnectRequest;
+    path?: never;
+    query?: never;
+    url: '/email/links/imap';
+};
+
+export type ImapConnectErrors = {
+    400: ImapConnectionErrorResponse;
+    402: ImapConnectionErrorResponse;
+    403: ImapConnectionErrorResponse;
+    404: ImapConnectionErrorResponse;
+    409: ImapConnectionErrorResponse;
+    422: ImapConnectionErrorResponse;
+    429: ImapConnectionErrorResponse;
+    502: ImapConnectionErrorResponse;
+    503: ImapConnectionErrorResponse;
+    504: ImapConnectionErrorResponse;
+};
+
+export type ImapConnectError = ImapConnectErrors[keyof ImapConnectErrors];
+
+export type ImapConnectResponses = {
+    200: ImapConnectResponse;
+};
+
+export type ImapConnectResponse2 = ImapConnectResponses[keyof ImapConnectResponses];
+
+export type ImapDiscoverData = {
+    body: ImapDiscoverRequest;
+    path?: never;
+    query?: never;
+    url: '/email/links/imap/discover';
+};
+
+export type ImapDiscoverErrors = {
+    401: ErrorResponse;
+    403: ImapConnectionErrorResponse;
+    429: ImapConnectionErrorResponse;
+    502: ImapConnectionErrorResponse;
+    503: ImapConnectionErrorResponse;
+    504: ImapConnectionErrorResponse;
+};
+
+export type ImapDiscoverError = ImapDiscoverErrors[keyof ImapDiscoverErrors];
+
+export type ImapDiscoverResponses = {
+    200: Discovery;
+};
+
+export type ImapDiscoverResponse = ImapDiscoverResponses[keyof ImapDiscoverResponses];
+
+export type ImapSuggestionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/email/links/suggestion';
+};
+
+export type ImapSuggestionErrors = {
+    401: ErrorResponse;
+    503: ImapConnectionErrorResponse;
+};
+
+export type ImapSuggestionError = ImapSuggestionErrors[keyof ImapSuggestionErrors];
+
+export type ImapSuggestionResponses = {
+    200: ImapSuggestion;
+};
+
+export type ImapSuggestionResponse = ImapSuggestionResponses[keyof ImapSuggestionResponses];
+
 export type DeleteLinkData = {
     body?: never;
     path: {
@@ -3039,6 +4686,50 @@ export type DisableLinkCalendarResponses = {
 
 export type DisableLinkCalendarResponse = DisableLinkCalendarResponses[keyof DisableLinkCalendarResponses];
 
+export type GetImapMailboxSettingsData = {
+    body?: never;
+    path: {
+        link_id: string;
+    };
+    query?: never;
+    url: '/email/links/{link_id}/imap/settings';
+};
+
+export type GetImapMailboxSettingsErrors = {
+    404: ImapConnectionErrorResponse;
+};
+
+export type GetImapMailboxSettingsError = GetImapMailboxSettingsErrors[keyof GetImapMailboxSettingsErrors];
+
+export type GetImapMailboxSettingsResponses = {
+    200: ImapMailboxSettings;
+};
+
+export type GetImapMailboxSettingsResponse = GetImapMailboxSettingsResponses[keyof GetImapMailboxSettingsResponses];
+
+export type UpdateImapMailboxSettingsData = {
+    body: UpdateImapMailboxSettings;
+    path: {
+        link_id: string;
+    };
+    query?: never;
+    url: '/email/links/{link_id}/imap/settings';
+};
+
+export type UpdateImapMailboxSettingsErrors = {
+    400: ImapConnectionErrorResponse;
+    404: ImapConnectionErrorResponse;
+    409: ImapConnectionErrorResponse;
+};
+
+export type UpdateImapMailboxSettingsError = UpdateImapMailboxSettingsErrors[keyof UpdateImapMailboxSettingsErrors];
+
+export type UpdateImapMailboxSettingsResponses = {
+    200: ImapMailboxSettings;
+};
+
+export type UpdateImapMailboxSettingsResponse = UpdateImapMailboxSettingsResponses[keyof UpdateImapMailboxSettingsResponses];
+
 export type ResyncLinkData = {
     body?: never;
     path: {
@@ -3081,6 +4772,10 @@ export type SendMessageErrors = {
     403: ErrorResponse;
     404: ErrorResponse;
     500: ErrorResponse;
+    /**
+     * The Markdown body could not be rendered
+     */
+    502: ErrorResponse;
 };
 
 export type SendMessageError = SendMessageErrors[keyof SendMessageErrors];
@@ -3179,6 +4874,7 @@ export type GetMessageEmlErrors = {
     403: ErrorResponse;
     404: ErrorResponse;
     409: ErrorResponse;
+    413: ContentTooLargeResponse;
     429: ErrorResponse;
     503: ErrorResponse;
 };
@@ -3554,6 +5250,62 @@ export type GetThreadCalendarInvitationsResponses = {
 };
 
 export type GetThreadCalendarInvitationsResponse = GetThreadCalendarInvitationsResponses[keyof GetThreadCalendarInvitationsResponses];
+
+export type DraftReplyData = {
+    body?: null | DraftReplyInput;
+    path: {
+        /**
+         * A thread in one of the caller's own inboxes
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/email/threads/{thread_id}/draft-reply';
+};
+
+export type DraftReplyErrors = {
+    /**
+     * AI usage limit reached
+     */
+    402: DraftReplyErrorBody;
+    403: DraftReplyErrorBody;
+    404: DraftReplyErrorBody;
+    422: DraftReplyErrorBody;
+    503: DraftReplyErrorBody;
+    504: DraftReplyErrorBody;
+};
+
+export type DraftReplyError = DraftReplyErrors[keyof DraftReplyErrors];
+
+export type DraftReplyResponses = {
+    200: DraftReplyResponse;
+};
+
+export type DraftReplyResponse2 = DraftReplyResponses[keyof DraftReplyResponses];
+
+export type DraftReplyOriginsData = {
+    body?: never;
+    path: {
+        /**
+         * A thread in one of the caller's own inboxes
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/email/threads/{thread_id}/draft-reply/origins';
+};
+
+export type DraftReplyOriginsErrors = {
+    403: DraftReplyErrorBody;
+};
+
+export type DraftReplyOriginsError = DraftReplyOriginsErrors[keyof DraftReplyOriginsErrors];
+
+export type DraftReplyOriginsResponses = {
+    200: DraftReplyOrigins;
+};
+
+export type DraftReplyOriginsResponse = DraftReplyOriginsResponses[keyof DraftReplyOriginsResponses];
 
 export type CopyThreadCalendarInvitationData = {
     body: CopyCalendarEventRequest;

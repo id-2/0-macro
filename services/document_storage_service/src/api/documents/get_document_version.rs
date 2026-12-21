@@ -4,16 +4,18 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use entity_access::domain::models::EntityPermission;
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_db_client::document::get_document_version;
-use macro_db_client::user_document_view_location::get::get_user_document_view_location;
-use model::document::response::{GetDocumentResponse, GetDocumentResponseData};
-use model::response::{GenericErrorResponse, GenericResponse};
-use models_permissions::share_permission::access_level::{AccessLevel, ViewAccessLevel};
+use entity_access_core::models::EntityPermission;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use permissions_types::share_permission::access_level::{AccessLevel, ViewAccessLevel};
+use rox_db_client::document::get_document_version;
+use rox_db_client::user_document_view_location::get::get_user_document_view_location;
 use serde::Deserialize;
+use shared_types::document::response::{GetDocumentResponse, GetDocumentResponseData};
+use shared_types::response::{GenericErrorResponse, GenericResponse};
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Deserialize)]
 pub struct Params {
@@ -38,11 +40,11 @@ pub struct Params {
             (status = 500, body=GenericErrorResponse),
         )
     )]
-#[tracing::instrument(skip(db, user, access), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(db, user, access), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn handler(
     access: DocumentAccessExtractor<ViewAccessLevel, EntityAccessService, AuthorizationService>,
     State(db): State<PgPool>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(Params {
         document_id,
         document_version_id,
@@ -68,7 +70,7 @@ pub async fn handler(
 
     let view_location = match get_user_document_view_location(
         &db,
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
         &document_id,
     )
     .await

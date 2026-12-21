@@ -4,13 +4,14 @@ import {
   MobileFilterDrawer,
   useViewControlHotkeys,
 } from '@app/components/view-shell';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { EntityIcon } from '@core/component/EntityIcon';
 import FilterIcon from '@icon/system/regular/funnel-simple.svg';
 import { Accordion } from '@kobalte/core/accordion';
-import { Dropdown } from '@ui';
+import { CountBadge, Dropdown } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
-import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
+import { createMemo, createSignal, For, type JSX } from 'solid-js';
 import { selectedHomeTypes, setHomeTypeSelected } from '../core/type-selection';
 import { HOME_TYPE_FILTER_GROUPS } from '../home-facets';
 import { useHomeView } from '../home-view-context';
@@ -118,10 +119,18 @@ const FILTER_ICONS = new Map<string, () => JSX.Element>([
   ],
 ]);
 
+const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
+
 const FILTER_GROUPS = HOME_TYPE_FILTER_GROUPS.map((group) => ({
-  ...group,
+  id: group.id,
+  get label() {
+    return group.label;
+  },
   options: group.options.map((option) => ({
-    ...option,
+    id: option.id,
+    get label() {
+      return option.label;
+    },
     icon: FILTER_ICONS.get(option.id),
   })),
 }));
@@ -183,40 +192,54 @@ function useHomeFilters() {
   };
 }
 
-function FilterCountBadge(props: { count: number }) {
-  return (
-    <Show when={props.count > 0}>
-      <span class="pointer-events-none absolute -top-0.5 right-0 z-10 flex size-3 translate-x-1/2 items-center justify-center rounded-full bg-panel text-[9px] font-medium leading-none text-ink-muted">
-        {props.count}
-      </span>
-    </Show>
-  );
-}
-
 const HOME_FILTER_GROUPS: ListFilterGroup<string, string>[] = [
   {
     id: 'read',
-    label: 'Status',
+    get label() {
+      return tr('Статус', 'Status');
+    },
     selectionMode: 'single',
     defaultOptionId: 'all',
     options: [
-      { id: 'unread', label: 'Unread' },
-      { id: 'read', label: 'Read' },
-      { id: 'all', label: 'All' },
+      {
+        id: 'unread',
+        get label() {
+          return tr('Непрочитанные', 'Unread');
+        },
+      },
+      {
+        id: 'read',
+        get label() {
+          return tr('Прочитанные', 'Read');
+        },
+      },
+      {
+        id: 'all',
+        get label() {
+          return tr('Все', 'All');
+        },
+      },
     ],
   },
-  ...FILTER_GROUPS.map((group) => ({ ...group, label: 'Type' })),
+  ...FILTER_GROUPS.map((group) => ({
+    id: group.id,
+    get label() {
+      return tr('Тип', 'Type');
+    },
+    options: group.options,
+  })),
 ];
 
 export function HomeFilterDropdown() {
   const filters = useHomeFilters();
   const panel = useSplitPanelOrThrow();
   const [open, setOpen] = createSignal(false);
+  const filterLabel = () => tr('Фильтр Главной', 'Filter Home');
   useViewControlHotkeys({
     scopeId: panel.splitHotkeyScope,
     enabled: panel.isPanelActive,
     filter: {
-      description: 'Filter Home',
+      description: filterLabel(),
       run: () => {
         setOpen(true);
       },
@@ -224,32 +247,30 @@ export function HomeFilterDropdown() {
   });
 
   return (
-    <div class="relative shrink-0">
-      <ListFilterDropdown
-        label="Filter Home"
-        customTrigger={
-          <Dropdown.Trigger
-            aria-label="Filter Home"
-            tooltip="Filter Home"
-            ref={tourTarget(HOME_TOUR.filter)}
-            variant="ghost"
-            size="icon-xs"
-          >
-            <FilterIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />
-          </Dropdown.Trigger>
-        }
-        groups={HOME_FILTER_GROUPS}
-        open={open()}
-        onOpenChange={setOpen}
-        isSelected={filters.isSelected}
-        selectedIds={filters.selectedIds}
-        isGroupActive={filters.isGroupActive}
-        onSelectionChange={filters.setSelected}
-        onClear={filters.clear}
-        clearLabel="Reset filters"
-      />
-      <FilterCountBadge count={filters.activeCount()} />
-    </div>
+    <ListFilterDropdown
+      label={filterLabel()}
+      customTrigger={
+        <Dropdown.Trigger
+          aria-label={filterLabel()}
+          tooltip={filterLabel()}
+          ref={tourTarget(HOME_TOUR.filter)}
+          variant="ghost"
+          size={filters.activeCount() ? 'xs' : 'icon-xs'}
+        >
+          <FilterIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />
+          <CountBadge count={filters.activeCount()} />
+        </Dropdown.Trigger>
+      }
+      groups={HOME_FILTER_GROUPS}
+      open={open()}
+      onOpenChange={setOpen}
+      isSelected={filters.isSelected}
+      selectedIds={filters.selectedIds}
+      isGroupActive={filters.isGroupActive}
+      onSelectionChange={filters.setSelected}
+      onClear={filters.clear}
+      clearLabel={tr('Сбросить фильтры', 'Reset filters')}
+    />
   );
 }
 
@@ -258,8 +279,8 @@ export function HomeFilterDrawer() {
 
   return (
     <MobileFilterDrawer
-      triggerLabel="Filter Home"
-      label="Home filters"
+      triggerLabel={tr('Фильтр Главной', 'Filter Home')}
+      label={tr('Фильтры Главной', 'Home filters')}
       activeCount={filters.activeCount()}
       onClear={filters.clear}
     >

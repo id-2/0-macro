@@ -8,6 +8,7 @@ import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { createAutomaticReloadHold } from '@core/util/reloadForNewerBuild';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
 import ChartIcon from '@icon/system/regular/chart-bar.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
@@ -47,36 +48,53 @@ import { SchedulingMobileHeader } from './scheduling-mobile-header';
 const TABS = [
   {
     value: 'links' as const,
-    label: 'Booking links',
+    get label() {
+      return t('scheduling.tabLinks');
+    },
     icon: LinkIcon,
-    description:
-      'Create a link, set your availability, and let people book time with you.',
+    get description() {
+      return t('scheduling.tabLinksDescription');
+    },
   },
   {
     value: 'availability' as const,
-    label: 'Availability',
+    get label() {
+      return t('scheduling.tabAvailability');
+    },
     icon: ClockIcon,
-    description:
-      'Set your working hours and make exceptions for specific dates.',
+    get description() {
+      return t('scheduling.tabAvailabilityDescription');
+    },
   },
   {
     value: 'bookings' as const,
-    label: 'Bookings',
+    get label() {
+      return t('scheduling.tabBookings');
+    },
     icon: CalendarIcon,
-    description: 'Upcoming and past meetings booked through your links.',
+    get description() {
+      return t('scheduling.tabBookingsDescription');
+    },
   },
   {
     value: 'insights' as const,
-    label: 'Insights',
+    get label() {
+      return t('scheduling.tabInsights');
+    },
     icon: ChartIcon,
-    description: 'Understand how your booking links are being used.',
+    get description() {
+      return t('scheduling.tabInsightsDescription');
+    },
   },
   {
     value: 'page' as const,
-    label: 'Booking page',
+    get label() {
+      return t('scheduling.tabPage');
+    },
     icon: PageIcon,
-    description:
-      'Customize your public booking page, preview it, and share its link.',
+    get description() {
+      return t('scheduling.tabPageDescription');
+    },
   },
 ];
 
@@ -129,6 +147,10 @@ export function BookingWorkspaceView(props: {
     owners().find((item) => item.scope().id === selectedOwnerId()) ??
     owners()[0];
   const tab = () => TABS.find((item) => item.value === search.tab) ?? TABS[0];
+  const canCreate = () =>
+    !!owner()?.scope().canEdit &&
+    !owner()?.awaitingCalendar() &&
+    !owner()?.calendarPending();
   const editingSchedule = () =>
     search.tab === 'availability' && !!owner()?.schedule();
   const hasListHeader = () =>
@@ -136,9 +158,12 @@ export function BookingWorkspaceView(props: {
     (search.tab === 'links' ||
       search.tab === 'bookings' ||
       (search.tab === 'availability' && !editingSchedule()));
+  const promptReplacesList = () =>
+    !!owner()?.awaitingCalendar() &&
+    (search.tab === 'links' || search.tab === 'availability');
   let focusSearch: (() => void) | undefined;
   props.registerSearchFocus?.(() => {
-    if (!hasListHeader() || !focusSearch) return false;
+    if (!hasListHeader() || promptReplacesList() || !focusSearch) return false;
     focusSearch();
     return true;
   });
@@ -169,6 +194,7 @@ export function BookingWorkspaceView(props: {
     event.preventDefault();
     event.returnValue = '';
   };
+  createAutomaticReloadHold(hasPageChanges);
   createEffect(() => {
     if (!hasPageChanges()) return;
     window.addEventListener('beforeunload', beforeUnload);
@@ -217,7 +243,7 @@ export function BookingWorkspaceView(props: {
   };
   const create = async (opener: HTMLElement) => {
     const current = owner();
-    if (!current) return;
+    if (!current || !canCreate()) return;
     if (search.tab === 'availability') {
       current.createSchedule(opener);
       return;
@@ -230,11 +256,18 @@ export function BookingWorkspaceView(props: {
   createEffect(
     on(
       () =>
-        [search.createBookingLink, owner(), owner()?.source.profile()] as const,
-      ([requested, current, profile]) => {
+        [
+          search.createBookingLink,
+          owner(),
+          owner()?.source.profile(),
+          capabilities.canTakeBookings(),
+        ] as const,
+      ([requested, current, profile, canTakeBookings]) => {
         if (!requested || !current || !profile || !current.scope().canEdit)
           return;
+        if (!current.scope().teamId && canTakeBookings === undefined) return;
         setSearch({ createBookingLink: false, tab: 'links' });
+        if (current.awaitingCalendar()) return;
         fireAndForget(
           current.action(() => current.createEvent()),
           'scheduling'
@@ -288,67 +321,84 @@ export function BookingWorkspaceView(props: {
         onSave={() => fireAndForget(pageLeave.save(), 'scheduling')}
       />
       <ViewShell.Aside>
-        <ViewSidebar.Root aria-label="Scheduling navigation">
+        <ViewSidebar.Root
+          reorderId="scheduling"
+          aria-label={t('scheduling.schedulingNavigation')}
+        >
           <ViewSidebar.Header>
             <div class="flex min-w-0 items-center gap-1">
               <ViewSidebar.CloseButton />
-              <ViewSidebar.Title>Scheduling</ViewSidebar.Title>
+              <ViewSidebar.Title>{t('scheduling.title')}</ViewSidebar.Title>
             </div>
           </ViewSidebar.Header>
           <ViewSidebar.Content>
-            <ViewSidebar.Nav
-              aria-label="Booking calendar owner"
-              class="max-h-[calc(4*var(--sidebar-row-height)+3*var(--sidebar-row-gap))] overflow-y-auto overscroll-none touch:max-h-[calc(11rem+3*var(--sidebar-row-gap))]"
+            <ViewSidebar.Section
+              id="owner"
+              label={t('viewMenus.calendarOwner')}
+              pinned
             >
-              <For each={scopes()}>
-                {(scope) => (
-                  <ViewSidebar.Item
-                    active={selectedOwnerId() === scope.id}
-                    aria-current={
-                      selectedOwnerId() === scope.id ? 'true' : undefined
-                    }
-                    title={scope.teamId ? scope.name : t('viewMenus.personal')}
-                    disabled={isSaving()}
-                    {...pressHandlers(() => selectOwner(scope.id))}
-                  >
-                    <ViewSidebar.Icon>
-                      <Show
-                        when={selectedOwnerId() === scope.id}
-                        fallback={
-                          <Show
-                            when={scope.teamId}
-                            fallback={<UserIcon class="size-4" />}
-                          >
-                            <UsersIcon class="size-4" />
-                          </Show>
-                        }
-                      >
-                        <CheckIcon class="size-4 text-accent" />
-                      </Show>
-                    </ViewSidebar.Icon>
-                    <span class="truncate">
-                      {scope.teamId ? scope.name : 'Personal'}
-                    </span>
-                  </ViewSidebar.Item>
-                )}
-              </For>
-            </ViewSidebar.Nav>
-            <ViewSidebar.Nav aria-label="Booking tabs">
-              <For each={TABS}>
-                {(item) => (
-                  <ViewSidebar.Item
-                    active={search.tab === item.value}
-                    disabled={isSaving()}
-                    onClick={() => selectTab(item.value)}
-                  >
-                    <ViewSidebar.Icon>
-                      <item.icon />
-                    </ViewSidebar.Icon>
-                    {item.label}
-                  </ViewSidebar.Item>
-                )}
-              </For>
-            </ViewSidebar.Nav>
+              <ViewSidebar.Nav
+                aria-label={t('scheduling.bookingCalendarOwner')}
+                class="max-h-[calc(4*var(--sidebar-row-height)+3*var(--sidebar-row-gap))] overflow-y-auto overscroll-none touch:max-h-[calc(11rem+3*var(--sidebar-row-gap))]"
+              >
+                <For each={scopes()}>
+                  {(scope) => (
+                    <ViewSidebar.Item
+                      active={selectedOwnerId() === scope.id}
+                      aria-current={
+                        selectedOwnerId() === scope.id ? 'true' : undefined
+                      }
+                      title={
+                        scope.teamId ? scope.name : t('viewMenus.personal')
+                      }
+                      disabled={isSaving()}
+                      {...pressHandlers(() => selectOwner(scope.id))}
+                    >
+                      <ViewSidebar.Icon>
+                        <Show
+                          when={selectedOwnerId() === scope.id}
+                          fallback={
+                            <Show
+                              when={scope.teamId}
+                              fallback={<UserIcon class="size-4" />}
+                            >
+                              <UsersIcon class="size-4" />
+                            </Show>
+                          }
+                        >
+                          <CheckIcon class="size-4 text-accent" />
+                        </Show>
+                      </ViewSidebar.Icon>
+                      <span class="truncate">
+                        {scope.teamId ? scope.name : t('scheduling.personal')}
+                      </span>
+                    </ViewSidebar.Item>
+                  )}
+                </For>
+              </ViewSidebar.Nav>
+            </ViewSidebar.Section>
+            <ViewSidebar.Section
+              id="views"
+              label={t('viewMenus.schedulingViews')}
+              headerless
+            >
+              <ViewSidebar.Nav aria-label={t('scheduling.bookingTabs')}>
+                <For each={TABS}>
+                  {(item) => (
+                    <ViewSidebar.Item
+                      active={search.tab === item.value}
+                      disabled={isSaving()}
+                      onClick={() => selectTab(item.value)}
+                    >
+                      <ViewSidebar.Icon>
+                        <item.icon />
+                      </ViewSidebar.Icon>
+                      {item.label}
+                    </ViewSidebar.Item>
+                  )}
+                </For>
+              </ViewSidebar.Nav>
+            </ViewSidebar.Section>
           </ViewSidebar.Content>
         </ViewSidebar.Root>
       </ViewShell.Aside>
@@ -367,26 +417,26 @@ export function BookingWorkspaceView(props: {
                     ?.schedules.some(
                       (schedule) => schedule.id === owner()?.schedule()?.id
                     )
-                  ? 'Edit schedule'
-                  : 'Create schedule'
+                  ? t('scheduling.editSchedule')
+                  : t('scheduling.createSchedule')
                 : undefined
             }
             createLabel={
-              owner()?.scope().canEdit &&
+              canCreate() &&
               (search.tab === 'links' || search.tab === 'availability')
                 ? search.tab === 'links'
-                  ? 'New booking link'
-                  : 'New schedule'
+                  ? t('scheduling.newBookingLink')
+                  : t('scheduling.newSchedule')
                 : undefined
             }
             createDisabled={
               isSaving() || startingAgent() || !owner()?.source.profile()
             }
             createAgentAction={
-              <Show when={search.tab === 'links' && owner()?.scope().canEdit}>
+              <Show when={search.tab === 'links' && canCreate()}>
                 <Button
-                  aria-label="Create with agent"
-                  tooltip="Create with agent"
+                  aria-label={t('scheduling.createWithAgent')}
+                  tooltip={t('scheduling.createWithAgent')}
                   variant="ghost"
                   size="icon-md"
                   class="size-10 rounded-full"
@@ -417,12 +467,12 @@ export function BookingWorkspaceView(props: {
             list={hasListHeader()}
             actions={
               <>
-                <Show when={owner()?.scope().canEdit}>
+                <Show when={canCreate()}>
                   <Show when={search.tab === 'links'}>
-                    <HeaderActionGroup label="Booking link tools">
+                    <HeaderActionGroup label={t('scheduling.bookingLinkTools')}>
                       <ButtonGroup.Button
-                        aria-label="Create with agent"
-                        tooltip="Create with agent"
+                        aria-label={t('scheduling.createWithAgent')}
+                        tooltip={t('scheduling.createWithAgent')}
                         variant="ghost"
                         size="icon-md"
                         disabled={
@@ -442,8 +492,8 @@ export function BookingWorkspaceView(props: {
                     presentation="toolbar"
                     aria-label={
                       search.tab === 'availability'
-                        ? 'New schedule'
-                        : 'New booking link'
+                        ? t('scheduling.newSchedule')
+                        : t('scheduling.newBookingLink')
                     }
                     disabled={
                       !owner()?.source.profile() ||
@@ -455,24 +505,26 @@ export function BookingWorkspaceView(props: {
                     }
                   />
                 </Show>
-                <ListHeaderSearch
-                  label={
-                    search.tab === 'availability'
-                      ? 'Search schedules'
-                      : 'Search booking links'
-                  }
-                  value={
-                    search.tab === 'availability'
-                      ? availabilitySearch()
-                      : query()
-                  }
-                  onValueChange={(value) =>
-                    search.tab === 'availability'
-                      ? setAvailabilitySearch(value)
-                      : setQuery(value)
-                  }
-                  registerFocus={(focus) => (focusSearch = focus)}
-                />
+                <Show when={!promptReplacesList()}>
+                  <ListHeaderSearch
+                    label={
+                      search.tab === 'availability'
+                        ? t('scheduling.searchSchedules')
+                        : t('scheduling.searchLinksLabel')
+                    }
+                    value={
+                      search.tab === 'availability'
+                        ? availabilitySearch()
+                        : query()
+                    }
+                    onValueChange={(value) =>
+                      search.tab === 'availability'
+                        ? setAvailabilitySearch(value)
+                        : setQuery(value)
+                    }
+                    registerFocus={(focus) => (focusSearch = focus)}
+                  />
+                </Show>
               </>
             }
           >
@@ -530,6 +582,7 @@ export function BookingWorkspaceView(props: {
         <Show
           when={
             isTouchDevice() &&
+            !promptReplacesList() &&
             (search.tab === 'links' ||
               (search.tab === 'availability' && !editingSchedule()))
           }
@@ -538,17 +591,20 @@ export function BookingWorkspaceView(props: {
             <div class="flex min-w-0 flex-wrap items-center gap-3">
               <Show when={search.tab === 'links'}>
                 <SearchBar
-                  label="Search booking links"
-                  placeholder="Search booking links…"
+                  label={t('scheduling.searchLinksLabel')}
+                  placeholder={t('scheduling.searchLinksPlaceholder')}
                   value={query()}
                   onValueChange={setQuery}
                   class="max-w-md flex-1"
                 />
-                <Show when={owner()?.scope().canEdit}>
+                <Show when={canCreate()}>
                   <div class="ml-auto flex shrink-0 items-center gap-2 touch:hidden">
                     <Button
-                      aria-label="Create with agent"
-                      tooltip={{ content: 'Create with agent', disabled: true }}
+                      aria-label={t('scheduling.createWithAgent')}
+                      tooltip={{
+                        content: t('scheduling.createWithAgent'),
+                        disabled: true,
+                      }}
                       variant="secondary"
                       size="md"
                       disabled={
@@ -561,11 +617,14 @@ export function BookingWorkspaceView(props: {
                       }
                     >
                       <SparkleIcon class="size-4" />
-                      <span>Create with agent</span>
+                      <span>{t('scheduling.createWithAgent')}</span>
                     </Button>
                     <Button
-                      aria-label="New booking link"
-                      tooltip={{ content: 'New booking link', disabled: true }}
+                      aria-label={t('scheduling.newBookingLink')}
+                      tooltip={{
+                        content: t('scheduling.newBookingLink'),
+                        disabled: true,
+                      }}
                       variant="secondary"
                       size="md"
                       disabled={
@@ -578,24 +637,24 @@ export function BookingWorkspaceView(props: {
                       }
                     >
                       <PlusIcon class="size-4" />
-                      <span>New</span>
+                      <span>{t('scheduling.newButton')}</span>
                     </Button>
                   </div>
                 </Show>
               </Show>
               <Show when={search.tab === 'availability'}>
                 <SearchBar
-                  label="Search schedules"
-                  placeholder="Search schedules…"
+                  label={t('scheduling.searchSchedules')}
+                  placeholder={t('scheduling.searchSchedulesPlaceholder')}
                   value={availabilitySearch()}
                   onValueChange={setAvailabilitySearch}
                   class="max-w-md flex-1"
                 />
-                <Show when={owner()?.scope().canEdit}>
+                <Show when={canCreate()}>
                   <div class="ml-auto shrink-0 touch:hidden">
                     <Button
-                      aria-label="New schedule"
-                      tooltip="New schedule"
+                      aria-label={t('scheduling.newSchedule')}
+                      tooltip={t('scheduling.newSchedule')}
                       variant="secondary"
                       size="md"
                       disabled={isSaving() || !owner()?.source.profile()}
@@ -604,7 +663,7 @@ export function BookingWorkspaceView(props: {
                       }
                     >
                       <PlusIcon class="size-4" />
-                      <span>New</span>
+                      <span>{t('scheduling.newButton')}</span>
                     </Button>
                   </div>
                 </Show>
@@ -666,7 +725,7 @@ export function BookingWorkspaceView(props: {
                   <OwnerSettingsSection
                     kind="links"
                     owner={current}
-                    search={query()}
+                    search={promptReplacesList() ? '' : query()}
                   />
                 </Show>
                 <Show when={search.tab === 'availability'}>
@@ -719,7 +778,7 @@ export function BookingWorkspaceView(props: {
                       !isTouchDevice() ? (
                         <div class="flex items-center gap-2">
                           <ViewSidebar.Title caret={false}>
-                            Insights
+                            {t('scheduling.tabInsights')}
                           </ViewSidebar.Title>
                           <div class="hidden @min-[900px]/split-header:flex">
                             <OwnerBadge scope={current.scope()} />
@@ -736,7 +795,7 @@ export function BookingWorkspaceView(props: {
                     pageTitle={
                       !isTouchDevice() ? (
                         <ViewSidebar.Title caret={false}>
-                          Booking page
+                          {t('scheduling.tabPage')}
                         </ViewSidebar.Title>
                       ) : undefined
                     }

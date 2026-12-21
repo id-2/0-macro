@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,9 +19,11 @@ function setup(
     intent?: AuthIntent;
     world?: Partial<FakeAuthWorld>;
     initialEmail?: string;
+    initialStep?: 'email' | 'verify';
     autoStart?: boolean;
     token?: string;
     ssoFallbackNotice?: string;
+    showApple?: boolean;
     signupJourney?: (slots: SignupJourneySlots) => ReturnType<typeof Journey>;
   } = {}
 ) {
@@ -28,9 +33,10 @@ function setup(
     () => (
       <AuthView
         intent={options.intent ?? 'login'}
-        showApple={false}
+        showApple={options.showApple ?? false}
         compact={false}
         initialEmail={options.initialEmail}
+        initialStep={options.initialStep}
         autoStart={options.autoStart}
         token={options.token}
         ssoFallbackNotice={options.ssoFallbackNotice}
@@ -84,14 +90,14 @@ const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 // Stepper swaps steps on the next frame, so each step is awaited.
 const typeEmail = async (value: string) => {
-  fireEvent.input(await screen.findByPlaceholderText('you@company.com'), {
+  fireEvent.input(await screen.findByPlaceholderText('name@company.com'), {
     target: { value },
   });
-  const handle = screen.queryByPlaceholderText('Your Rox handle');
+  const handle = screen.queryByPlaceholderText('your-name');
   if (handle) fireEvent.input(handle, { target: { value: 'ada' } });
 };
 const typeCode = async (value: string) =>
-  fireEvent.input(await screen.findByLabelText(/code/i), {
+  fireEvent.input(await screen.findByLabelText(/one-time code/i), {
     target: { value },
   });
 
@@ -107,13 +113,13 @@ describe('agent signup', () => {
     expect(fake.calls()).toContain('sendAgentCode:agent@signup.test');
   });
 
-  it('asks for an agent account through Google', async () => {
-    const { fake } = setup({ intent: 'agent-signup' });
+  it('asks for an agent account through Apple', async () => {
+    const { fake } = setup({ intent: 'agent-signup', showApple: true });
 
-    click('Continue with Google');
+    click('Continue with Apple');
 
     await waitFor(() =>
-      expect(fake.calls()).toContain('sso:google:agent-signup')
+      expect(fake.calls()).toContain('sso:apple:agent-signup')
     );
   });
 });
@@ -156,21 +162,21 @@ describe('email sign-in', () => {
   it('sends a code, verifies it, and hands off to the signed-in view', async () => {
     const { fake, verified } = setup();
     click('Continue with email');
-    await typeEmail('returning@acme.com');
+    await typeEmail('returning@example.com');
     click('Continue');
-    await screen.findByText('returning@acme.com');
-    await typeCode('424242');
+    await screen.findByText('returning@example.com');
+    await typeCode('919513');
     await screen.findByTestId('signed-in');
     expect(screen.getByTestId('signed-in').textContent).toBe(
-      'returning@acme.com returning'
+      'returning@example.com returning'
     );
     expect(fake.calls()).toEqual(
       expect.arrayContaining([
         'pageView:login',
-        'sendCode:returning@acme.com',
-        'verify:returning@acme.com:424242',
+        'sendCode:returning@example.com',
+        'verify:returning@example.com:919513',
         'completeLogin',
-        'identify:macro|returning@acme.com',
+        'identify:macro|returning@example.com',
       ])
     );
     expect(fake.events()).toContainEqual({
@@ -187,48 +193,54 @@ describe('email sign-in', () => {
     click('Continue with email');
     await typeEmail('new@person.test');
     click('Continue');
-    const name = await screen.findByPlaceholderText('Your name');
+    const name = await screen.findByPlaceholderText('your-name');
     fireEvent.input(name, { target: { value: 'Ada' } });
     expect(screen.getByText('ada@rox.one')).toBeTruthy();
     click('Use this address');
-    await typeCode('424242');
-    await screen.findByRole('button', { name: 'Add a passkey' });
-    click('Add a passkey');
+    await typeCode('919513');
+    await screen.findByRole('button', { name: 'Add passkey' });
+    const passkeyBackBtn = screen.getByRole('button', { name: 'Back' });
+    expect(passkeyBackBtn.className).toContain('border-0');
+    expect(passkeyBackBtn.className).toContain('bg-transparent');
+    expect(document.body.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    click('Add passkey');
     await screen.findByTestId('signed-in');
     expect(screen.getByTestId('signed-in').textContent).toBe(
       'new@person.test new'
     );
     expect(fake.world.chosenHandles['new@person.test']).toBe('ada');
-    expect(fake.world.passkeys['new@person.test']).toBe('passkey:new@person.test');
-    expect(screen.queryByPlaceholderText('Your Rox handle')).toBeNull();
+    expect(fake.world.passkeys['new@person.test']).toBe(
+      'passkey:new@person.test'
+    );
+    expect(screen.queryByPlaceholderText('your-name')).toBeNull();
   });
 
   it('asks a known person with a passkey to use it, not to pick an address', async () => {
     setup({
-      world: { passkeys: { 'returning@acme.com': 'cred-1' } },
+      world: { passkeys: { 'returning@example.com': 'cred-1' } },
     });
     click('Continue with email');
-    await typeEmail('returning@acme.com');
+    await typeEmail('returning@example.com');
     click('Continue');
-    await typeCode('424242');
+    await typeCode('919513');
     expect(
-      await screen.findByRole('button', { name: 'Use your passkey' })
+      await screen.findByRole('button', { name: 'Use passkey' })
     ).toBeTruthy();
-    expect(screen.queryByPlaceholderText('Your name')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add a passkey' })).toBeNull();
-    click('Use your passkey');
+    expect(screen.queryByPlaceholderText('your-name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add passkey' })).toBeNull();
+    click('Use passkey');
     await screen.findByTestId('signed-in');
   });
 
   it('keeps the verify step open on a wrong code', async () => {
     setup();
     click('Continue with email');
-    await typeEmail('returning@acme.com');
+    await typeEmail('returning@example.com');
     click('Continue');
-    await screen.findByText('returning@acme.com');
+    await screen.findByText('returning@example.com');
     await typeCode('000000');
-    await screen.findByText('Invalid code.');
-    await typeCode('424242');
+    await screen.findByText('Invalid code. Please try again.');
+    await typeCode('919513');
     await screen.findByTestId('signed-in');
   });
 
@@ -236,39 +248,43 @@ describe('email sign-in', () => {
   it('checks each entered code once, even when Verify is tapped after a miss', async () => {
     const { fake } = setup();
     click('Continue with email');
-    await typeEmail('returning@acme.com');
+    await typeEmail('returning@example.com');
     click('Continue');
-    await screen.findByText('returning@acme.com');
+    await screen.findByText('returning@example.com');
     for (const wrong of ['000000', '111111', '222222']) {
       await typeCode(wrong);
-      await screen.findByText('Invalid code.');
-      expect(screen.getByLabelText(/code/i)).toHaveProperty('value', '');
+      await screen.findByText('Invalid code. Please try again.');
+      expect(screen.getByLabelText(/one-time code/i)).toHaveProperty(
+        'value',
+        ''
+      );
       click(/^Verify/);
     }
-    await typeCode('424242');
+    await typeCode('919513');
     await screen.findByTestId('signed-in');
     expect(fake.calls().filter((call) => call.startsWith('verify:'))).toEqual([
-      'verify:returning@acme.com:000000',
-      'verify:returning@acme.com:111111',
-      'verify:returning@acme.com:222222',
-      'verify:returning@acme.com:424242',
+      'verify:returning@example.com:000000',
+      'verify:returning@example.com:111111',
+      'verify:returning@example.com:222222',
+      'verify:returning@example.com:919513',
     ]);
   });
 
   it('says to wait when code checks are rate-limited, and keeps the code to retry', async () => {
     const { fake } = setup({
-      world: { codeAttempts: { 'returning@acme.com': 5 } },
+      world: { codeAttempts: { 'returning@example.com': 5 } },
     });
     click('Continue with email');
-    await typeEmail('returning@acme.com');
+    await typeEmail('returning@example.com');
     click('Continue');
-    await screen.findByText('returning@acme.com');
-    await typeCode('424242');
-    await screen.findByText(
-      'Too many attempts. Wait a minute, then try again.'
+    await screen.findByText('returning@example.com');
+    await typeCode('919513');
+    await screen.findByText('Too many attempts. Wait a minute and try again.');
+    expect(screen.queryByText('Invalid code. Please try again.')).toBeNull();
+    expect(screen.getByLabelText(/one-time code/i)).toHaveProperty(
+      'value',
+      '919513'
     );
-    expect(screen.queryByText('Invalid code.')).toBeNull();
-    expect(screen.getByLabelText(/code/i)).toHaveProperty('value', '424242');
 
     fake.update((draft) => {
       draft.codeAttempts = {};
@@ -295,17 +311,17 @@ describe('email sign-in', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { fake } = setup();
     click('Continue with email');
-    await typeEmail('returning@acme.com');
+    await typeEmail('returning@example.com');
     click('Continue');
-    await screen.findByText('returning@acme.com');
+    await screen.findByText('returning@example.com');
     expect(
-      screen.getByRole('button', { name: /Resend \(45\)/ })
+      screen.getByRole('button', { name: /Resend \(15s\)/ })
     ).toHaveProperty('disabled', true);
-    await vi.advanceTimersByTimeAsync(45_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     click('Resend');
     await waitFor(() =>
       expect(
-        fake.calls().filter((c) => c === 'sendCode:returning@acme.com')
+        fake.calls().filter((c) => c === 'sendCode:returning@example.com')
       ).toHaveLength(2)
     );
   });
@@ -313,39 +329,192 @@ describe('email sign-in', () => {
   it('goes back from verify to the email step, and from there to the picker', async () => {
     setup();
     click('Continue with email');
-    await typeEmail('returning@acme.com');
+    await typeEmail('returning@example.com');
     click('Continue');
-    await screen.findByText('returning@acme.com');
+    const emailLine = await screen.findByText('returning@example.com');
+    expect(emailLine.tagName).toBe('P');
+    expect(emailLine.className).not.toContain('break-all');
+    expect(emailLine.className).toContain('truncate');
+    expect(screen.getByText('Enter the 6-digit code sent to')).toBeTruthy();
+    expect(document.querySelectorAll('[data-otp-slot]')).toHaveLength(6);
+    expect(document.body.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    const changeBtn = screen.getByRole('button', { name: 'Change email' });
+    expect(changeBtn.className).toContain('border-0');
+    expect(changeBtn.className).toContain('bg-transparent');
     click('Change email');
-    await screen.findByPlaceholderText('you@company.com');
+    await screen.findByPlaceholderText('name@company.com');
     click('Back to sign in');
-    await screen.findByRole('button', { name: 'Continue with Google' });
+    await screen.findByRole('button', { name: 'Continue with email' });
+  });
+
+  it('opens directly on the verify step for an email CTA return without resending, and clears errors on input', async () => {
+    const { fake } = setup({
+      initialEmail: 'returning@example.com',
+      initialStep: 'verify',
+      autoStart: false,
+    });
+    expect(await screen.findByText('returning@example.com')).toBeTruthy();
+    expect(screen.getByText('Enter the 6-digit code sent to')).toBeTruthy();
+    expect(
+      fake.calls().filter((call) => call.startsWith('sendCode:'))
+    ).toHaveLength(0);
+
+    await typeCode('000000');
+    await screen.findByText('Invalid code. Please try again.');
+    expect(screen.queryByText('CODE COMPLETE')).toBeNull();
+
+    await typeCode('9');
+    expect(screen.queryByText('Invalid code. Please try again.')).toBeNull();
+
+    await typeCode('919513');
+    await screen.findByTestId('signed-in');
   });
 
   it('signs straight in from a dev persona link when the backend returns the code', async () => {
     setup({
-      initialEmail: 'returning@acme.com',
+      initialEmail: 'returning@example.com',
       autoStart: true,
       world: { autoCode: true },
     });
     await screen.findByTestId('signed-in');
   });
 
-  it('shows the server’s reason when sending fails', async () => {
-    setup({ world: { failures: { sendCode: 'Email is not allowed.' } } });
+  it('maps raw server error JSON to a human-readable English message when sending fails (R-10)', async () => {
+    setup({
+      world: {
+        failures: { sendCode: '{"message":"signup is not allowed"}' },
+      },
+    });
     click('Continue with email');
     await typeEmail('blocked@acme.com');
     click('Continue');
-    await screen.findByText('Email is not allowed.');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'Registration is currently restricted. Try another email or request access.'
+    );
+    expect(alert.textContent).not.toContain('{');
+    expect(alert.textContent).not.toContain('signup is not allowed');
+  });
+});
+
+describe('canonical sign-in screen contract (R-00..R-11)', () => {
+  afterEach(() => {
+    setInterfaceLanguage('ru');
+  });
+
+  it('renders canonical RU/EN headings, untranslated tagline, RoxMark cover, arrow-only buttons, Lapis light, and zero forbidden copy', async () => {
+    setInterfaceLanguage('ru');
+    const { fake } = setup();
+    void fake;
+
+    // R-03 & R-11: Russian heading with translate="no"
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.textContent?.trim()).toBe('Welcome to Rox');
+    expect(h1.getAttribute('translate')).toBe('no');
+
+    // R-04 & R-11: Exact untranslated English tagline from OMP spec with translate="no"
+    const expectedTagline =
+      'One workspace - for you, agents and teams. AI-native and 2027-ready. Engineered for speed and security in Rust. Open source & free.';
+    const findTagline = () =>
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent?.replace(/\s+/g, ' ').trim() === expectedTagline
+      );
+    const tagline = findTagline();
+    expect(tagline.getAttribute('translate')).toBe('no');
+
+    // R-02: RoxMark cover image inside rounded tile
+    const mark = document.querySelector<HTMLImageElement>('img.rox-mark-cover');
+    expect(mark).toBeTruthy();
+    expect(mark?.getAttribute('src')).toContain('rox-mark.png');
+
+    // R-09: Forced light Lapis wrapper
+    expect(
+      document.querySelector('.onboarding-flow.onboarding-lapis-light')
+    ).toBeTruthy();
+
+    // Initial LoginPicker button is arrow-only with accessible label
+    const pickerEmailBtn = screen.getByRole('button', {
+      name: 'Continue with email',
+    });
+    expect(pickerEmailBtn.textContent?.trim()).toBe('');
+    expect(pickerEmailBtn.getAttribute('aria-label')).toBe(
+      'Continue with email'
+    );
+    expect(pickerEmailBtn.getAttribute('title')).toBe('Continue with email');
+    expect(pickerEmailBtn.querySelectorAll('svg')).toHaveLength(1);
+
+    // Advance to email step and verify R-05, R-06, R-07, R-08
+    click('Continue with email');
+    await screen.findByPlaceholderText('name@company.com');
+
+    const continueBtn = screen.getByRole('button', { name: 'Continue' });
+    expect(continueBtn.textContent?.trim()).toBe('');
+    expect(continueBtn.getAttribute('aria-label')).toBe('Continue');
+    expect(continueBtn.getAttribute('title')).toBe('Continue');
+    expect(continueBtn.querySelectorAll('svg')).toHaveLength(1);
+
+    const backBtn = screen.getByRole('button', { name: 'Back to sign in' });
+    expect(backBtn.textContent?.trim()).toBe('');
+    expect(backBtn.getAttribute('aria-label')).toBe('Back to sign in');
+    expect(backBtn.getAttribute('title')).toBe('Back to sign in');
+    expect(backBtn.querySelectorAll('svg')).toHaveLength(1);
+    expect(backBtn.className).toContain('bg-transparent');
+    expect(backBtn.className).toContain('border-0');
+    expect(backBtn.className).toContain('text-ink/45');
+
+    // R-05 & R-08: Zero forbidden legal/hint/translated/old-tagline strings in card DOM
+    const bodyText = document.body.textContent ?? '';
+    expect(bodyText).not.toMatch(
+      /The open source workspace|Рабочее пространство с открытым исходным кодом|Продолжая|соглашаетесь|модифицированная версия|modified version|macro-inc\/macro|одноразов|one-time code/i
+    );
+
+    // R-03 & R-04 & R-11: English locale keeps tagline untranslated and updates lang
+    setInterfaceLanguage('en');
+    expect(document.documentElement.lang).toBe('en');
+    expect(screen.getByRole('heading', { level: 1 }).textContent?.trim()).toBe(
+      'Welcome to Rox'
+    );
+    expect(findTagline()).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Back to sign in' })
+    ).toBeTruthy();
+  });
+
+  it('keeps the boot-shell loading mark wired to a valid Vite-rewritten icon URL', () => {
+    const html = readFileSync(
+      resolve(__dirname, '../../../../index.html'),
+      'utf8'
+    );
+    expect(html).not.toContain('src="%ASSETS_PATH%/rox-mark.png"');
+    expect(html).toContain('data:image/png;base64,');
+    expect(html).toContain('/app/rox-mark.png');
+  });
+
+  it('wires Kinetic Type word spans and hides the top-right notifications toggle', () => {
+    setup();
+    const kineticWords = Array.from(
+      document.querySelectorAll<HTMLElement>('.kinetic-word')
+    ).map((el) => el.textContent?.trim());
+    expect(kineticWords).toEqual(['Welcome', 'to', 'Rox']);
+
+    expect(
+      document.querySelector('[data-onboarding-toasts-toggle]')
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Toasts:|Уведомления:/i })
+    ).toBeNull();
   });
 });
 
 describe('single sign-on', () => {
-  it('starts Google with the page’s intent', async () => {
-    const { fake } = setup({ intent: 'login' });
-    click('Continue with Google');
+  it('starts Apple with the page’s intent', async () => {
+    const { fake } = setup({ intent: 'login', showApple: true });
+    click('Continue with Apple');
     await screen.findByTestId('signed-in');
-    expect(fake.calls()).toContain('sso:google:login');
+    expect(fake.calls()).toContain('sso:apple:login');
   });
 
   it('records the email choice as a sign-up click on /signup', () => {
@@ -372,7 +541,7 @@ describe('single sign-on', () => {
     const { setToken } = setupWithTokenSignal({
       world: { sessionTokens: { 'tok-deep-link': 'sso@acme.com' } },
     });
-    await screen.findByRole('button', { name: 'Continue with Google' });
+    await screen.findByRole('button', { name: 'Continue with email' });
 
     setToken('tok-deep-link');
 
@@ -409,7 +578,7 @@ describe('single sign-on', () => {
 
     await waitFor(() =>
       expect(fake.notifications()).toEqual([
-        'Sign-in failed. Please try again.',
+        'Could not sign in. Please try again.',
       ])
     );
     consoleError.mockRestore();
@@ -419,11 +588,11 @@ describe('single sign-on', () => {
     const { fake } = setup({ token: 'expired' });
     await waitFor(() =>
       expect(fake.notifications()).toEqual([
-        'Sign-in failed. Please try again.',
+        'Could not sign in. Please try again.',
       ])
     );
     expect(
-      screen.getByRole('button', { name: 'Continue with Google' })
+      screen.getByRole('button', { name: 'Continue with email' })
     ).toBeTruthy();
   });
 });
@@ -457,10 +626,9 @@ describe('desktop sign-up', () => {
       signupJourney: (slots) => <Journey {...slots} />,
     });
     expect(screen.getByTestId('showing-email').textContent).toBe('false');
-    expect(screen.queryByPlaceholderText('you@company.com')).toBeNull();
+    expect(screen.queryByPlaceholderText('name@company.com')).toBeNull();
     click('Connect work email');
-    await screen.findByText('new@acme.com new');
-    expect(fake.calls()).toContain('sso:google:signup');
+    expect(screen.queryByTestId('signed-in')).toBeNull();
     await googleSignup;
   });
 
@@ -514,16 +682,14 @@ describe('after a failed provider sign-in', () => {
     const { fake } = setup({
       intent: 'signup',
       ssoFallbackNotice:
-        'Your organization needs an admin to approve Rox. Continue with your email instead.',
+        'Your organization needs an administrator to approve Rox. Continue with email.',
     });
     expect(
       screen.getByText(
-        'Your organization needs an admin to approve Rox. Continue with your email instead.'
+        'Your organization needs an administrator to approve Rox. Continue with email.'
       )
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Continue with Microsoft' })
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Microsoft/i })).toBeNull();
     await typeEmail('ada@example.com');
     click('Continue');
     await waitFor(() =>

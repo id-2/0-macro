@@ -46,7 +46,7 @@ import {
   UnknownMentionNode,
 } from './unknownFallback';
 
-// NOTE: If you are changing this file, you may need to update `crates/mention_utils` as well. Please notify @hutch should you update this file.
+// NOTE: If you are changing this file, you may need to update `crates/comms/mention_utils` as well. Please notify @hutch should you update this file.
 
 // Internal User Mentions
 export const I_USER_MENTION: TextMatchTransformer = {
@@ -347,7 +347,7 @@ export const I_PR_MENTION: TextMatchTransformer = {
     try {
       const data = JSON.parse(match[1]);
       // Agents often know only a PR's GitHub URL; the decorator resolves the
-      // Rox entity from it, so either field identifies the PR.
+      // Macro entity from it, so either field identifies the PR.
       const id = typeof data.id === 'string' ? data.id : '';
       const url =
         typeof data.url === 'string' && isGithubPullRequestUrl(data.url)

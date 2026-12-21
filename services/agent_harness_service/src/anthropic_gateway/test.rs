@@ -1,13 +1,14 @@
 use std::sync::Mutex;
 
-use agent_session::{
-    domain::{model::AgentSessionId, ports::AgentSessionRepo},
-    testing::{InMemoryAgentSessionRepo, test_agent_session},
-};
-use ai_billing::DisabledAiAdmissionService;
-use ai_usage::{UsageAmount, UsageEvent};
+use ai_billing_core::DisabledAiAdmissionService;
 use axum::{body::to_bytes, http::Request as HttpRequest};
 use tower::ServiceExt;
+use {
+    agent_session_core::model::AgentSessionId, agent_session_core::ports::AgentSessionRepo,
+    agent_session_core::testing::InMemoryAgentSessionRepo,
+    agent_session_core::testing::test_agent_session,
+};
+use {ai_usage_core::UsageAmount, ai_usage_core::UsageEvent};
 
 use super::*;
 
@@ -210,9 +211,18 @@ async fn gateway_with(
     upstream_url: &str,
     computer: Option<ComputerId>,
 ) -> (Router, AgentSession, Arc<RecordingUsage>) {
-    let repo = InMemoryAgentSessionRepo::new();
     let mut session = test_agent_session(AgentSessionId::new());
     session.harness = "roxd".into();
+    gateway_for(upstream_url, computer, session).await
+}
+
+/// A gateway serving `session`, whose bot runs on `computer`.
+async fn gateway_for(
+    upstream_url: &str,
+    computer: Option<ComputerId>,
+    session: AgentSession,
+) -> (Router, AgentSession, Arc<RecordingUsage>) {
+    let repo = InMemoryAgentSessionRepo::new();
     repo.insert_session(session.clone());
     repo.set_egress_token_hash(session.id, &SessionToken::new("session-secret").hash())
         .await
@@ -277,6 +287,63 @@ async fn a_session_off_a_macro_computer_is_refused_before_anthropic_is_called() 
     assert_eq!(body["error"]["type"], "permission_error");
     assert!(seen.lock().unwrap().is_empty());
     assert!(usage.0.lock().unwrap().is_empty());
+}
+
+/// opencode in a managed sandbox sends its session token as its Anthropic API
+/// key and names Haiku by its undated alias; the sandbox is Macro's, so no
+/// computer is asked for.
+#[tokio::test]
+async fn a_sandboxed_coder_session_is_forwarded_on_its_token_as_api_key() {
+    let (upstream_url, seen) = fake_anthropic().await;
+    let mut session = test_agent_session(AgentSessionId::new());
+    session.bot_id = bot_id::ROX_CODER_BOT_ID;
+    session.harness = "opencode".into();
+    let (app, session, usage) = gateway_for(&upstream_url, None, session).await;
+
+    let response = app
+        .oneshot(
+            HttpRequest::post("/anthropic/v1/messages")
+                .header("x-api-key", "session-secret")
+                .body(Body::from(
+                    r#"{"model":"claude-haiku-4-5","max_tokens":16,"messages":[]}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].headers["x-api-key"], "upstream-key");
+    let events = usage.0.lock().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].model, "claude-haiku-4-5");
+    assert_eq!(&events[0].user, session.owner_user().unwrap());
+}
+
+/// A token in `x-api-key` opens nothing a bearer would not: off a computer and
+/// outside Macro's sandbox, the session is still refused.
+#[tokio::test]
+async fn a_token_as_api_key_off_a_computer_is_still_refused() {
+    let (upstream_url, seen) = fake_anthropic().await;
+    let (app, _session, _usage) = gateway_with(&upstream_url, None).await;
+
+    let response = app
+        .oneshot(
+            HttpRequest::post("/anthropic/v1/messages")
+                .header("x-api-key", "session-secret")
+                .body(Body::from(
+                    r#"{"model":"claude-sonnet-5","max_tokens":16,"messages":[]}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(seen.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -442,6 +509,47 @@ async fn count_tokens_is_forwarded_without_recording_usage() {
     assert!(usage.0.lock().unwrap().is_empty());
 }
 
+/// A wake sends its trace context with each model request, so the
+/// gateway's span joins the wake's trace; the header goes no further.
+#[tokio::test]
+async fn a_request_with_trace_context_is_spanned_in_that_trace_and_not_forwarded() {
+    opentelemetry::global::set_text_map_propagator(
+        opentelemetry_sdk::propagation::TraceContextPropagator::new(),
+    );
+    let crate::test_spans::ExportedSpans { exporter, provider } =
+        crate::test_spans::exported_spans();
+    let (upstream_url, seen) = fake_anthropic().await;
+    let (app, _session, _usage) = gateway(&upstream_url).await;
+
+    let response = app
+        .oneshot(
+            HttpRequest::post("/anthropic/v1/messages/count_tokens")
+                .header("authorization", "Bearer session-secret")
+                .header(
+                    "traceparent",
+                    "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+                )
+                .body(Body::from(r#"{"model":"claude-opus-5-5","messages":[]}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(seen.lock().unwrap()[0].headers.get("traceparent").is_none());
+    provider.force_flush().unwrap();
+    // Other tests' spans land in this exporter too: this one is found by its trace.
+    let spans = exporter.get_finished_spans().unwrap();
+    let span = spans
+        .iter()
+        .find(|span| {
+            span.name == "anthropic_gateway.count_tokens"
+                && span.span_context.trace_id().to_string() == "4bf92f3577b34da6a3ce929d0e0e4736"
+        })
+        .expect("the gateway's span is in the caller's trace");
+    assert_eq!(span.parent_span_id.to_string(), "00f067aa0ba902b7");
+}
+
 #[tokio::test]
 async fn a_model_off_the_allowlist_is_refused_before_anthropic_is_called() {
     let (upstream_url, seen) = fake_anthropic().await;
@@ -452,7 +560,7 @@ async fn a_model_off_the_allowlist_is_refused_before_anthropic_is_called() {
             HttpRequest::post("/anthropic/v1/messages")
                 .header("authorization", "Bearer session-secret")
                 .body(Body::from(
-                    r#"{"model":"claude-3-opus-20240229","max_tokens":16,"messages":[]}"#,
+                    r#"{"model":"claude-opus-4-6","max_tokens":16,"messages":[]}"#,
                 ))
                 .unwrap(),
         )
@@ -468,10 +576,54 @@ async fn a_model_off_the_allowlist_is_refused_before_anthropic_is_called() {
             "type": "error",
             "error": {
                 "type": "invalid_request_error",
-                "message": "model `claude-3-opus-20240229` is not available on Rox credits; use one of: claude-opus-4-8, claude-sonnet-4-6, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5, claude-haiku-4-5-20251001, claude-fable-5-1",
+                "message": "model `claude-opus-4-6` is not available on Macro credits; use one of: claude-opus-4-8, claude-sonnet-4-6, claude-opus-5-5, claude-opus-5, claude-sonnet-5-5, claude-sonnet-5, claude-haiku-4-5-20251001, claude-haiku-4-5, claude-fable-5-1",
             },
         })
     );
+    assert!(seen.lock().unwrap().is_empty());
+    assert!(usage.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_retired_model_is_refused_with_its_replacement() {
+    let (upstream_url, seen) = fake_anthropic().await;
+    let (app, _session, usage) = gateway(&upstream_url).await;
+
+    for (model, message) in [
+        (
+            "claude-sonnet-4-5",
+            "model `claude-sonnet-4-5` is retired; use `claude-sonnet-5-5`",
+        ),
+        (
+            "claude-3-opus-20240229",
+            "model `claude-3-opus-20240229` is retired; use `claude-opus-5-5`",
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                HttpRequest::post("/anthropic/v1/messages")
+                    .header("authorization", "Bearer session-secret")
+                    .body(Body::from(format!(
+                        r#"{{"model":"{model}","max_tokens":16,"messages":[]}}"#
+                    )))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{model}");
+        let body: serde_json::Value =
+            serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap())
+                .unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "type": "error",
+                "error": { "type": "invalid_request_error", "message": message },
+            })
+        );
+    }
     assert!(seen.lock().unwrap().is_empty());
     assert!(usage.0.lock().unwrap().is_empty());
 }
@@ -528,10 +680,13 @@ async fn bundled_claude_models_reach_upstream_and_keep_their_billing_model() {
 mod brain_route {
     use super::*;
     use crate::anthropic_gateway::brain::{
-        BrainAuthenticator, BrainCaller, BrainLookup, BrainRollout,
+        BrainAuthenticator, BrainCaller, BrainExecutionIdentity, BrainLookup, BrainRollout,
     };
-    use feature_flags::{FlagSnapshot, FlagValue, outbound::fake::FakeFeatureFlags};
-    use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
+    use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
+    use {
+        feature_flags_core::FlagSnapshot, feature_flags_core::FlagValue,
+        feature_flags_core::fake::FakeFeatureFlags,
+    };
 
     const AGENT: &str = "macro|sam-rivera-abc123@agents.macro.invalid";
     const CREATOR: &str = "macro|admin@rox.one";
@@ -544,20 +699,116 @@ mod brain_route {
         fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a> {
             Box::pin(async move {
                 Ok((key == "mak_agent").then(|| BrainCaller {
-                    user_id: MacroUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
+                    user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
                     team_id: TEAM,
+                    payer: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
                 }))
             })
         }
     }
 
+    /// Every stamp the gateway made.
+    #[derive(Default)]
+    struct Stamps(Mutex<Vec<teammate_billing_core::models::WakeStamp>>);
+
+    impl crate::teammates::WakeStamper for Stamps {
+        fn stamp(
+            &self,
+            stamp: teammate_billing_core::models::WakeStamp,
+        ) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+            self.0.lock().unwrap().push(stamp);
+            Box::pin(async {})
+        }
+    }
+
+    /// The brain route on `authenticator`, stamping on `wakes`.
+    fn brains_with(
+        authenticator: Arc<dyn BrainAuthenticator>,
+        rollout: BrainRollout,
+        wakes: Arc<Stamps>,
+        tasks: &tokio_util::task::TaskTracker,
+    ) -> AnthropicBrains {
+        AnthropicBrains {
+            authenticator,
+            rollout,
+            wakes,
+            tasks: tasks.clone(),
+            credit_pauses: Arc::new(crate::teammates::RecordedPauses::default()),
+        }
+    }
+
+    /// Refuses every payer: out of AI credits.
+    struct OutOfCredits;
+
+    impl AiAdmissionService for OutOfCredits {
+        fn admit<'a>(
+            &'a self,
+            _user: &'a RoxUserIdStr<'_>,
+            _feature: AiFeature,
+        ) -> ai_billing_core::AdmissionFuture<'a> {
+            Box::pin(async {
+                Err(AiAdmissionError::Denied(
+                    ai_billing_core::DenyReason::AllowanceExhausted,
+                ))
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_teammate_whose_payer_is_out_of_credits_is_paused_and_told_by_code() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let pauses = Arc::new(crate::teammates::RecordedPauses::default());
+        let state = GatewayState::new(
+            Arc::new(InMemoryAgentSessionRepo::new()),
+            FixedComputer(None),
+            Arc::new(OutOfCredits),
+            Arc::new(RecordingUsage::default()),
+            &upstream_url,
+            "upstream-key",
+        )
+        .unwrap()
+        .with_brains(AnthropicBrains {
+            credit_pauses: pauses.clone(),
+            ..brains_with(
+                Arc::new(OneAgent),
+                rollout_for_creator(true),
+                Arc::default(),
+                &tokio_util::task::TaskTracker::new(),
+            )
+        });
+        let response = router(state)
+            .oneshot(brain_request("mak_agent"))
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(response.headers()["x-macro-refusal"], "out_of_ai_credits");
+        let body: serde_json::Value =
+            serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap())
+                .unwrap();
+        assert_eq!(body["error"]["type"], "permission_error");
+        // The refusal contract the teammate runtime reads.
+        let contract: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../crates/ai/teammates/brain_gateway/contract/refusals.json"
+        ))
+        .unwrap();
+        assert_eq!(body, contract["outOfAiCredits"]["bodies"]["anthropic"]);
+        assert!(seen.lock().unwrap().is_empty());
+        assert_eq!(
+            *pauses.0.lock().unwrap(),
+            vec![(
+                AGENT.to_string(),
+                CREATOR.to_string(),
+                ai_billing_core::DenyReason::AllowanceExhausted
+            )]
+        );
+    }
+
     /// Agent teammates on or off for [`CREATOR`], who invited [`AGENT`], and
     /// the other way round for the agent's own account.
     fn rollout_for_creator(on: bool) -> BrainRollout {
-        let agent = MacroUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
-        let creator = MacroUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned();
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let creator = RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned();
         let mut creators = agent_credentials::FakeAgentCreators::default();
         creators.set(agent.clone(), creator.clone());
         let mut flags = FakeFeatureFlags::default();
@@ -601,7 +852,12 @@ mod brain_route {
         )
         .unwrap();
         if let Some(brains) = brains {
-            state = state.with_brains(brains, rollout);
+            state = state.with_brains(brains_with(
+                brains,
+                rollout,
+                Arc::default(),
+                &tokio_util::task::TaskTracker::new(),
+            ));
         }
         (router(state), usage)
     }
@@ -616,8 +872,11 @@ mod brain_route {
             .unwrap()
     }
 
+    // The old rule, kept for the background path (R25): a bare agent key
+    // proves the agent, never who sent the turn, so the call is the
+    // consented sponsor's AI usage, kept per agent.
     #[tokio::test]
-    async fn an_agents_brain_calls_with_its_key_and_its_usage_counts_against_the_agent() {
+    async fn an_agents_brain_calls_with_its_key_and_its_usage_is_its_creators_kept_per_agent() {
         let (upstream_url, seen) = fake_anthropic().await;
         let (app, usage) = brain_gateway(&upstream_url, Some(Arc::new(OneAgent))).await;
 
@@ -631,8 +890,184 @@ mod brain_route {
         assert!(seen[0].headers.get("authorization").is_none());
         let events = usage.0.lock().unwrap();
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0].user.as_ref(), AGENT);
+        assert_eq!(events[0].user.as_ref(), CREATOR);
+        assert_eq!(
+            events[0].agent_user_id.as_ref().map(|agent| agent.as_ref()),
+            Some(AGENT)
+        );
         assert_eq!(events[0].entity, None);
+    }
+
+    /// A scheduler-provisioned run proves who sent the turn: R24 bills the
+    /// proven manual initiator instead of the consented sponsor.
+    #[tokio::test]
+    async fn a_proven_manual_initiator_is_billed_instead_of_the_sponsor() {
+        const INITIATOR: &str = "macro|teammate@rox.one";
+
+        struct InitiatorAgent;
+
+        impl BrainAuthenticator for InitiatorAgent {
+            fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a> {
+                Box::pin(async move {
+                    Ok((key == "mak_agent").then(|| BrainCaller {
+                        user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
+                        team_id: TEAM,
+                        payer: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
+                    }))
+                })
+            }
+
+            fn execution_identity<'a>(
+                &'a self,
+                _caller: &'a BrainCaller,
+            ) -> std::pin::Pin<Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>>
+            {
+                Box::pin(async {
+                    Some(BrainExecutionIdentity {
+                        initiator: Some(
+                            RoxUserIdStr::parse_from_str(INITIATOR)
+                                .unwrap()
+                                .into_owned(),
+                        ),
+                        terms_version: Some(11),
+                        membership_generation: Some(5),
+                        sponsorship: None,
+                    })
+                })
+            }
+        }
+
+        let (upstream_url, seen) = fake_anthropic().await;
+        let (app, usage) = brain_gateway(&upstream_url, Some(Arc::new(InitiatorAgent))).await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].user.as_ref(), INITIATOR);
+        assert_eq!(
+            events[0].agent_user_id.as_ref().map(|agent| agent.as_ref()),
+            Some(AGENT)
+        );
+        assert_eq!(events[0].entity, None);
+    }
+
+    /// R24 on the session path: the gateway bills the verified turn
+    /// initiator the harness recorded at dispatch, not the session owner.
+    #[tokio::test]
+    async fn a_session_call_is_billed_to_the_recorded_turn_initiator() {
+        use agent_session_core::ports::AgentSessionRepo as _;
+
+        let (upstream_url, seen) = fake_anthropic().await;
+        let mut session = test_agent_session(AgentSessionId::new());
+        session.harness = "roxd".into();
+        let repo = InMemoryAgentSessionRepo::new();
+        repo.insert_session(session.clone());
+        repo.set_egress_token_hash(session.id, &SessionToken::new("session-secret").hash())
+            .await
+            .unwrap();
+        let initiator = RoxUserIdStr::parse_from_str("macro|teammate@rox.one")
+            .unwrap()
+            .into_owned();
+        repo.set_turn_prompter(
+            session.id,
+            &agent_session_core::model::TurnPrompter {
+                kind: agent_session_core::model::PrompterKind::User,
+                action_id: agent_runtime_protocol_core::action::AgentActionId::mint(),
+                user: Some(initiator.clone()),
+                client: None,
+            },
+        )
+        .await
+        .unwrap();
+        let usage = Arc::new(RecordingUsage::default());
+        let state = GatewayState::new(
+            Arc::new(repo),
+            FixedComputer(Some(COMPUTER)),
+            Arc::new(DisabledAiAdmissionService),
+            usage.clone(),
+            &upstream_url,
+            "upstream-key",
+        )
+        .unwrap();
+        let app = router(state);
+
+        let response = app
+            .oneshot(
+                HttpRequest::post("/anthropic/v1/messages")
+                    .header("authorization", "Bearer session-secret")
+                    .body(Body::from(
+                        r#"{"model":"claude-sonnet-5","max_tokens":16,"messages":[]}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        // The initiator pays even though they do not own the session.
+        assert_ne!(&events[0].user, session.owner_user().unwrap());
+        assert_eq!(events[0].user, initiator);
+        assert_eq!(events[0].entity, Some(session.id.as_uuid()));
+    }
+
+    #[tokio::test]
+    async fn a_brain_message_is_stamped_on_its_wake_at_its_start_and_its_answers_end() {
+        let (upstream_url, _) = fake_anthropic().await;
+        let stamps = Arc::new(Stamps::default());
+        let tasks = tokio_util::task::TaskTracker::new();
+        let state = GatewayState::new(
+            Arc::new(InMemoryAgentSessionRepo::new()),
+            FixedComputer(None),
+            Arc::new(DisabledAiAdmissionService),
+            Arc::new(RecordingUsage::default()),
+            &upstream_url,
+            "upstream-key",
+        )
+        .unwrap()
+        .with_brains(brains_with(
+            Arc::new(OneAgent),
+            rollout_for_creator(true),
+            Arc::clone(&stamps),
+            &tasks,
+        ));
+        let app = router(state);
+        let wake = uuid::Uuid::now_v7();
+        let mut named = brain_request("mak_agent");
+        named.headers_mut().insert(
+            agent_wake::WAKE_HEADER,
+            HeaderValue::from_str(&wake.to_string()).unwrap(),
+        );
+        let response = app.clone().oneshot(named).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        tasks.close();
+        tasks.wait().await;
+        let seen: Vec<_> = stamps.0.lock().unwrap().iter().map(|s| s.wake.0).collect();
+        assert_eq!(seen, vec![wake, wake]);
+
+        // No header: on no wake, not stamped. A header naming no wake: refused.
+        let response = app
+            .clone()
+            .oneshot(brain_request("mak_agent"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let mut bad = brain_request("mak_agent");
+        bad.headers_mut().insert(
+            agent_wake::WAKE_HEADER,
+            HeaderValue::from_static("not-a-wake"),
+        );
+        let response = app.oneshot(bad).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(stamps.0.lock().unwrap().len(), 2);
     }
 
     #[tokio::test]
@@ -653,7 +1088,7 @@ mod brain_route {
     }
 
     #[tokio::test]
-    async fn without_a_flag_provider_the_brain_is_refused() {
+    async fn a_rollout_with_no_agent_directory_refuses_the_brain() {
         let (upstream_url, seen) = fake_anthropic().await;
         let (app, _) = brain_gateway_with(
             &upstream_url,
@@ -666,6 +1101,26 @@ mod brain_route {
 
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
         assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn without_a_flag_provider_an_invited_agents_brain_is_served() {
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let creator = RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned();
+        let mut creators = agent_credentials::FakeAgentCreators::default();
+        creators.set(agent, creator);
+        let (upstream_url, seen) = fake_anthropic().await;
+        let (app, _) = brain_gateway_with(
+            &upstream_url,
+            Some(Arc::new(OneAgent)),
+            BrainRollout::with_provider(creators, None::<FakeFeatureFlags>),
+        )
+        .await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]
@@ -702,5 +1157,1090 @@ mod brain_route {
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert!(seen.lock().unwrap().is_empty());
+    }
+
+    /// Answers every request with `status`, recording the bodies.
+    async fn upstream_answering(status: StatusCode) -> (String, Arc<Mutex<Vec<String>>>) {
+        upstream_answering_with(status, "application/json", UPSTREAM_JSON).await
+    }
+
+    /// Answers every request with `status` and `body` of `content_type`,
+    /// recording the bodies.
+    async fn upstream_answering_with(
+        status: StatusCode,
+        content_type: &'static str,
+        answer: &'static str,
+    ) -> (String, Arc<Mutex<Vec<String>>>) {
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let recorded = seen.clone();
+        let app = Router::new().fallback(move |request: Request| {
+            let recorded = recorded.clone();
+            async move {
+                let body = to_bytes(request.into_body(), usize::MAX).await.unwrap();
+                recorded
+                    .lock()
+                    .unwrap()
+                    .push(String::from_utf8(body.to_vec()).unwrap());
+                let mut response = Response::new(Body::from(answer));
+                *response.status_mut() = status;
+                response
+                    .headers_mut()
+                    .insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+                response
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://{address}"), seen)
+    }
+
+    /// The agent's computer was driven and handed back: a notice waits.
+    async fn handed_back(screens: &crate::computers::screen::Screens) {
+        use {
+            computer_screen_core::models::Mode, computer_screen_core::models::ScreenGrant,
+            computer_screen_core::models::Surface, computer_screen_core::models::Transport,
+        };
+        let grant = ScreenGrant {
+            harness_id: harness_id::HarnessId::TEST_A,
+            computer_id: COMPUTER,
+            agent_user_id: Some(RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned()),
+            user_id: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
+            transport: Transport::Vnc,
+            surface: Surface::Desktop,
+            mode: Mode::Drive,
+        };
+        let session = screens.open_session(&grant).await.unwrap();
+        screens.take_over(&grant, session).await.unwrap();
+        screens
+            .hand_back(
+                COMPUTER,
+                grant.user_id.clone(),
+                Some("signed you in".to_owned()),
+                None,
+            )
+            .await
+            .unwrap();
+    }
+
+    /// A request of the agent's main loop: marked, and offering a tool.
+    fn brain_message(key: &str) -> HttpRequest<Body> {
+        HttpRequest::post("/brain/anthropic/v1/messages")
+            .header("authorization", format!("Bearer {key}"))
+            .header("anthropic-version", "2023-06-01")
+            .header("x-macro-agent-loop", "main")
+            .body(Body::from(
+                r#"{"model":"claude-haiku-4-5-20251001","max_tokens":16,"tools":[{"name":"Bash","input_schema":{"type":"object"}}],"messages":[{"role":"user","content":"go on"}]}"#,
+            ))
+            .unwrap()
+    }
+
+    /// A side query: the runtime asking a person, or Claude Code's own
+    /// tool-less side call in the main loop's process.
+    fn side_message(key: &str, marked: bool) -> HttpRequest<Body> {
+        let request = HttpRequest::post("/brain/anthropic/v1/messages")
+            .header("authorization", format!("Bearer {key}"))
+            .header("anthropic-version", "2023-06-01");
+        let request = if marked {
+            request.header("x-macro-agent-loop", "main")
+        } else {
+            request
+        };
+        let body = if marked {
+            r#"{"model":"claude-haiku-4-5-20251001","max_tokens":16,"messages":[{"role":"user","content":"title this"}]}"#
+        } else {
+            r#"{"model":"claude-haiku-4-5-20251001","max_tokens":16,"tools":[{"name":"Ask","input_schema":{"type":"object"}}],"messages":[{"role":"user","content":"ask"}]}"#
+        };
+        request.body(Body::from(body)).unwrap()
+    }
+
+    /// How many notices wait for the agent, without keeping them claimed.
+    async fn waiting(
+        screens: &crate::computers::screen::Screens,
+        agent: &RoxUserIdStr<'_>,
+    ) -> usize {
+        let claimed = screens.claim_notices(agent).await.unwrap();
+        let claims: Vec<_> = claimed.iter().map(|pending| pending.claim).collect();
+        screens.notices_returned(&claims).await.unwrap();
+        claimed.len()
+    }
+
+    async fn gateway_with_screens(
+        upstream_url: &str,
+        screens: Arc<crate::computers::screen::Screens>,
+    ) -> Router {
+        let state = GatewayState::new(
+            Arc::new(InMemoryAgentSessionRepo::new()),
+            FixedComputer(None),
+            Arc::new(DisabledAiAdmissionService),
+            Arc::new(RecordingUsage::default()),
+            upstream_url,
+            "upstream-key",
+        )
+        .unwrap()
+        .with_brains(brains_with(
+            Arc::new(OneAgent),
+            rollout_for_creator(true),
+            Arc::default(),
+            &tokio_util::task::TaskTracker::new(),
+        ))
+        .with_screen_notices(screens);
+        router(state)
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_screen_notice_counts_as_delivered_only_when_the_model_accepted_it(
+        pool: sqlx::PgPool,
+    ) {
+        let screens = crate::computers::screen::test_screens(pool).await;
+        handed_back(&screens).await;
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let pending = waiting(&screens, &agent).await;
+        assert_eq!(pending, 2);
+
+        // Upstream refuses the request that carried them: they wait.
+        let (refusing, refused_bodies) = upstream_answering(StatusCode::SERVICE_UNAVAILABLE).await;
+        let response = gateway_with_screens(&refusing, Arc::clone(&screens))
+            .await
+            .oneshot(brain_message("mak_agent"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(refused_bodies.lock().unwrap()[0].contains("macro-runtime-notice"));
+        assert_eq!(waiting(&screens, &agent).await, pending);
+
+        // The next request is accepted: they are delivered.
+        let (accepting, accepted_bodies) = upstream_answering(StatusCode::OK).await;
+        let response = gateway_with_screens(&accepting, Arc::clone(&screens))
+            .await
+            .oneshot(brain_message("mak_agent"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(accepted_bodies.lock().unwrap()[0].contains("signed you in"));
+        assert_eq!(waiting(&screens, &agent).await, 0);
+    }
+
+    /// A stream that answers 200 and then fails, as an overloaded model
+    /// does, never delivered the notices it carried; one that stops does.
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_screen_notice_waits_when_the_stream_ends_in_an_error(pool: sqlx::PgPool) {
+        const OVERLOADED: &str = "event: message_start\n\
+data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-haiku-4-5-20251001\",\"content\":[],\"usage\":{\"input_tokens\":25,\"output_tokens\":1}}}\n\
+\n\
+event: error\n\
+data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\
+\n";
+        let screens = crate::computers::screen::test_screens(pool).await;
+        handed_back(&screens).await;
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+
+        let (overloaded, bodies) =
+            upstream_answering_with(StatusCode::OK, "text/event-stream", OVERLOADED).await;
+        let response = gateway_with_screens(&overloaded, Arc::clone(&screens))
+            .await
+            .oneshot(brain_message("mak_agent"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert!(bodies.lock().unwrap()[0].contains("macro-runtime-notice"));
+        assert_eq!(waiting(&screens, &agent).await, 2);
+
+        let (finishing, _) =
+            upstream_answering_with(StatusCode::OK, "text/event-stream", UPSTREAM_SSE).await;
+        let response = gateway_with_screens(&finishing, Arc::clone(&screens))
+            .await
+            .oneshot(brain_message("mak_agent"))
+            .await
+            .unwrap();
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(waiting(&screens, &agent).await, 0);
+    }
+
+    /// A caller that hangs up never had the answer, even when upstream
+    /// finished it: the notices wait for its next request, whether it hung
+    /// up mid-stream or with the rest of the answer still buffered.
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_screen_notice_waits_when_the_caller_hangs_up(pool: sqlx::PgPool) {
+        let screens = crate::computers::screen::test_screens(pool).await;
+        handed_back(&screens).await;
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let finished_answer = || -> UpstreamChunks {
+            Box::pin(futures::stream::iter([Ok(axum::body::Bytes::from_static(
+                UPSTREAM_SSE.as_bytes(),
+            ))]))
+        };
+
+        // Gone before the first chunk.
+        let claims = screens
+            .claim_notices(&agent)
+            .await
+            .unwrap()
+            .iter()
+            .map(|pending| pending.claim)
+            .collect();
+        let (watch, _tail) = NoticeWatch::new(CarriedNotices {
+            screens: Arc::clone(&screens),
+            claims,
+        });
+        let (caller, chunks) = tokio::sync::mpsc::channel(STREAM_BUFFER_CHUNKS);
+        drop(chunks);
+        pump(
+            finished_answer(),
+            {
+                let (mut meter, mut parser) = (None, SseUsage::default());
+                move |chunk: &reqwest::Result<axum::body::Bytes>| {
+                    observe(&mut meter, &mut parser, chunk)
+                }
+            },
+            Some(watch),
+            caller,
+        )
+        .await;
+        assert_eq!(waiting(&screens, &agent).await, 2);
+
+        // Gone with the whole answer still buffered, unread.
+        let claims = screens
+            .claim_notices(&agent)
+            .await
+            .unwrap()
+            .iter()
+            .map(|pending| pending.claim)
+            .collect();
+        let (watch, tail) = NoticeWatch::new(CarriedNotices {
+            screens: Arc::clone(&screens),
+            claims,
+        });
+        let (caller, chunks) = tokio::sync::mpsc::channel(STREAM_BUFFER_CHUNKS);
+        let pumped = tokio::spawn(pump(
+            finished_answer(),
+            {
+                let (mut meter, mut parser) = (None, SseUsage::default());
+                move |chunk: &reqwest::Result<axum::body::Bytes>| {
+                    observe(&mut meter, &mut parser, chunk)
+                }
+            },
+            Some(watch),
+            caller,
+        ));
+        drop((chunks, tail));
+        pumped.await.unwrap();
+        assert_eq!(waiting(&screens, &agent).await, 2);
+    }
+
+    use scheduled_action_core::models::ScheduledAction;
+    use scheduled_action_core::sponsorship::{
+        ConfirmSponsorshipRequest, RevokeSponsorshipRequest, SponsorshipDenied, SponsorshipGrant,
+        SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState, SponsorshipPauseReason,
+        SponsorshipTerm, SponsorshipView,
+    };
+
+    const HOLD_ID: uuid::Uuid = uuid::Uuid::from_u128(0x0198_f1a4_0000_7000_8000_0000_0000_0f0f);
+    const SPONSORED_RATES: TokenRates = TokenRates {
+        input: 1_000_000,
+        output: 5_000_000,
+        cache_read: 100_000,
+        cache_write: 1_250_000,
+        reasoning: 5_000_000,
+    };
+
+    fn sponsored_grant(job_id: uuid::Uuid) -> SponsorshipGrant {
+        SponsorshipGrant {
+            job_id,
+            terms_version: 7,
+            scope_digest: "scope".to_owned(),
+            terms_digest: "terms".to_owned(),
+            configuration_revision: 3,
+            payer_user_id: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
+            payer_account_id: None,
+            membership_generation: 5,
+            team_id: Some(TEAM),
+            ceiling_micro_usd: 5_000_000,
+            term: SponsorshipTerm {
+                starts_at: chrono::Utc::now(),
+                ends_at: None,
+            },
+        }
+    }
+
+    /// An agent key whose scheduler-proven run carries a sponsorship grant.
+    struct SponsoredAgent(SponsorshipGrant);
+
+    impl BrainAuthenticator for SponsoredAgent {
+        fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a> {
+            Box::pin(async move {
+                Ok((key == "mak_agent").then(|| BrainCaller {
+                    user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
+                    team_id: TEAM,
+                    payer: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
+                }))
+            })
+        }
+
+        fn execution_identity<'a>(
+            &'a self,
+            _caller: &'a BrainCaller,
+        ) -> Pin<Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>> {
+            let grant = self.0.clone();
+            Box::pin(async move {
+                Some(BrainExecutionIdentity {
+                    initiator: None,
+                    terms_version: Some(grant.terms_version),
+                    membership_generation: Some(grant.membership_generation),
+                    sponsorship: Some(grant),
+                })
+            })
+        }
+    }
+
+    #[derive(Clone, Copy)]
+    enum GateReply {
+        Reserve,
+        Ceiling,
+        Unavailable,
+    }
+
+    struct FakeGate {
+        reply: GateReply,
+        requests: Mutex<Vec<SponsorshipHoldRequest>>,
+        releases: Mutex<Vec<(uuid::Uuid, uuid::Uuid)>>,
+        /// What a live re-check of a schedule's consent answers: none, its
+        /// grant, or its pause reason.
+        live: Option<Result<SponsorshipGrant, SponsorshipPauseReason>>,
+        /// Every schedule whose consent was re-checked live.
+        rechecks: Mutex<Vec<uuid::Uuid>>,
+    }
+
+    impl FakeGate {
+        fn new(reply: GateReply) -> Self {
+            Self {
+                reply,
+                requests: Mutex::new(Vec::new()),
+                releases: Mutex::new(Vec::new()),
+                live: None,
+                rechecks: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn reserved() -> Self {
+            Self::new(GateReply::Reserve)
+        }
+
+        /// Reserves holds; a live re-check answers `live`.
+        fn live(live: Result<SponsorshipGrant, SponsorshipPauseReason>) -> Self {
+            Self {
+                live: Some(live),
+                ..Self::reserved()
+            }
+        }
+    }
+
+    impl ScheduledSponsorshipGate for FakeGate {
+        fn authorize_queue_start<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Option<SponsorshipGrant>>> {
+            Box::pin(async { Ok(None) })
+        }
+
+        fn authorize_queued_action_id(
+            &self,
+            action_id: uuid::Uuid,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsorshipGrant>>> {
+            self.rechecks.lock().unwrap().push(action_id);
+            let live = self.live.clone();
+            Box::pin(async move {
+                match live {
+                    None => Ok(None),
+                    Some(Ok(grant)) => Ok(Some(grant)),
+                    Some(Err(reason)) => Err(SponsorshipDenied::from(reason).into()),
+                }
+            })
+        }
+
+        fn authorize_spending(
+            &self,
+            _: uuid::Uuid,
+            _: Option<u16>,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<SponsorshipGrant>> {
+            Box::pin(async { anyhow::bail!("the gateway asks for a queued action's grant") })
+        }
+
+        fn authorize_paid_send<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+            _queued_grant: Option<&'a SponsorshipGrant>,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Option<SponsorshipGrant>>> {
+            Box::pin(async { Ok(None) })
+        }
+
+        fn view_sponsorship<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<SponsorshipView>> {
+            Box::pin(async { anyhow::bail!("not used in this test") })
+        }
+
+        fn confirm_sponsorship<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+            _confirmed_by: &'a RoxUserIdStr<'static>,
+            _request: ConfirmSponsorshipRequest,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<SponsorshipView>> {
+            Box::pin(async { anyhow::bail!("not used in this test") })
+        }
+
+        fn revoke_sponsorship<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+            _revoked_by: &'a RoxUserIdStr<'static>,
+            _request: RevokeSponsorshipRequest,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<SponsorshipView>> {
+            Box::pin(async { anyhow::bail!("not used in this test") })
+        }
+
+        fn handle_scope_change<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<()>> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn reserve_paid_send<'a>(
+            &'a self,
+            _grant: &'a SponsorshipGrant,
+            request: SponsorshipHoldRequest,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Option<SponsorshipHold>>> {
+            let action_id = request.action_id;
+            let terms_version = request.terms_version;
+            let invocation_id = request.invocation_id;
+            let amount_micro_usd = request.amount_micro_usd;
+            let expires_at = request.expires_at;
+            self.requests.lock().unwrap().push(request);
+            let reply = self.reply;
+            Box::pin(async move {
+                match reply {
+                    GateReply::Reserve => Ok(Some(SponsorshipHold {
+                        id: HOLD_ID,
+                        action_id,
+                        terms_version,
+                        invocation_id,
+                        amount_micro_usd,
+                        state: SponsorshipHoldState::Held,
+                        expires_at,
+                    })),
+                    GateReply::Ceiling => {
+                        Err(SponsorshipDenied::from(SponsorshipPauseReason::CeilingReached).into())
+                    }
+                    GateReply::Unavailable => Err(anyhow::anyhow!("hold store unavailable")),
+                }
+            })
+        }
+
+        fn release_paid_send(
+            &self,
+            hold_id: uuid::Uuid,
+            invocation_id: uuid::Uuid,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<()>> {
+            self.releases.lock().unwrap().push((hold_id, invocation_id));
+            Box::pin(async { Ok(()) })
+        }
+
+        fn forfeit_expired_holds(
+            &self,
+            _now: chrono::DateTime<chrono::Utc>,
+            _limit: i64,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<usize>> {
+            Box::pin(async { Ok(0) })
+        }
+    }
+
+    #[derive(Clone, Copy)]
+    enum PricingReply {
+        Rates(TokenRates),
+        Missing,
+        Error,
+    }
+
+    struct FakePricing {
+        reply: PricingReply,
+        calls: Mutex<Vec<String>>,
+    }
+
+    impl FakePricing {
+        fn new(reply: PricingReply) -> Self {
+            Self {
+                reply,
+                calls: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl GatewayPricing for FakePricing {
+        fn token_rates<'a>(
+            &'a self,
+            model: &'a str,
+        ) -> Pin<Box<dyn Future<Output = Result<Option<TokenRates>, String>> + Send + 'a>> {
+            self.calls.lock().unwrap().push(model.to_owned());
+            let reply = self.reply;
+            Box::pin(async move {
+                match reply {
+                    PricingReply::Rates(rates) => Ok(Some(rates)),
+                    PricingReply::Missing => Ok(None),
+                    PricingReply::Error => Err("pricing store unavailable".to_owned()),
+                }
+            })
+        }
+    }
+
+    async fn sponsored_gateway(
+        upstream_url: &str,
+        grant: SponsorshipGrant,
+        gate: Arc<dyn ScheduledSponsorshipGate>,
+        pricing: Arc<dyn GatewayPricing>,
+        supports: Option<Vec<ProviderSupport>>,
+    ) -> (Router, Arc<RecordingUsage>) {
+        let usage = Arc::new(RecordingUsage::default());
+        let mut state = GatewayState::new(
+            Arc::new(InMemoryAgentSessionRepo::new()),
+            FixedComputer(None),
+            Arc::new(DisabledAiAdmissionService),
+            usage.clone(),
+            upstream_url,
+            "upstream-key",
+        )
+        .unwrap()
+        .with_brains(brains_with(
+            Arc::new(SponsoredAgent(grant)),
+            rollout_for_creator(true),
+            Arc::default(),
+            &tokio_util::task::TaskTracker::new(),
+        ))
+        .with_sponsorship(gate, pricing);
+        if let Some(supports) = supports {
+            state = state.with_supports(supports);
+        }
+        (router(state), usage)
+    }
+
+    #[tokio::test]
+    async fn a_sponsored_brain_call_reserves_a_bounded_hold_and_records_its_id() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let grant = sponsored_grant(job_id);
+        let gate = Arc::new(FakeGate::reserved());
+        let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+        let (app, usage) = sponsored_gateway(
+            &upstream_url,
+            grant.clone(),
+            gate.clone(),
+            pricing.clone(),
+            None,
+        )
+        .await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        let requests = gate.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        let request = &requests[0];
+        assert_eq!(request.action_id, job_id);
+        assert_eq!(request.terms_version, grant.terms_version);
+        assert!(!request.invocation_id.is_nil());
+        assert_eq!(request.amount_micro_usd, 2_350_160);
+        assert!(request.amount_micro_usd <= grant.ceiling_micro_usd);
+        assert!(request.expires_at > chrono::Utc::now());
+        assert_eq!(
+            pricing
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            vec!["claude-haiku-4-5"]
+        );
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].sponsorship_hold_id, Some(HOLD_ID));
+    }
+
+    #[tokio::test]
+    async fn an_unpriceable_sponsored_call_is_refused_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let grant = sponsored_grant(uuid::Uuid::now_v7());
+
+        let gate = Arc::new(FakeGate::reserved());
+        let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+        let (app, usage) = sponsored_gateway(
+            &upstream_url,
+            grant.clone(),
+            gate.clone(),
+            pricing.clone(),
+            Some(Vec::new()),
+        )
+        .await;
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(gate.requests.lock().unwrap().is_empty());
+        assert!(usage.0.lock().unwrap().is_empty());
+
+        for reply in [PricingReply::Missing, PricingReply::Error] {
+            let gate = Arc::new(FakeGate::reserved());
+            let pricing = Arc::new(FakePricing::new(reply));
+            let (app, usage) = sponsored_gateway(
+                &upstream_url,
+                grant.clone(),
+                gate.clone(),
+                pricing.clone(),
+                None,
+            )
+            .await;
+            let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            assert!(gate.requests.lock().unwrap().is_empty());
+            assert!(usage.0.lock().unwrap().is_empty());
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_refused_sponsored_reservation_is_rejected_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let grant = sponsored_grant(uuid::Uuid::now_v7());
+        for (reply, expected) in [
+            (GateReply::Ceiling, StatusCode::FORBIDDEN),
+            (GateReply::Unavailable, StatusCode::SERVICE_UNAVAILABLE),
+        ] {
+            let gate = Arc::new(FakeGate::new(reply));
+            let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+            let (app, usage) = sponsored_gateway(
+                &upstream_url,
+                grant.clone(),
+                gate.clone(),
+                pricing.clone(),
+                None,
+            )
+            .await;
+            let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+            assert_eq!(response.status(), expected);
+            assert_eq!(gate.requests.lock().unwrap().len(), 1);
+            assert!(usage.0.lock().unwrap().is_empty());
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_sponsored_call_that_cannot_connect_releases_its_hold() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        drop(listener);
+        let upstream_url = format!("http://{address}");
+        let grant = sponsored_grant(uuid::Uuid::now_v7());
+        let gate = Arc::new(FakeGate::reserved());
+        let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+        let (app, usage) =
+            sponsored_gateway(&upstream_url, grant, gate.clone(), pricing, None).await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let requests = gate.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        let invocation_id = requests[0].invocation_id;
+        assert_eq!(
+            gate.releases.lock().unwrap().as_slice(),
+            &[(HOLD_ID, invocation_id)]
+        );
+        assert!(usage.0.lock().unwrap().is_empty());
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn side_queries_never_take_the_main_loops_notices(pool: sqlx::PgPool) {
+        let screens = crate::computers::screen::test_screens(pool).await;
+        handed_back(&screens).await;
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let (accepting, bodies) = upstream_answering(StatusCode::OK).await;
+
+        for marked in [false, true] {
+            let response = gateway_with_screens(&accepting, Arc::clone(&screens))
+                .await
+                .oneshot(side_message("mak_agent", marked))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+        }
+
+        assert!(
+            bodies
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|body| !body.contains("macro-runtime-notice"))
+        );
+        assert_eq!(waiting(&screens, &agent).await, 2);
+    }
+
+    use crate::anthropic_gateway::brain::{
+        AgentBots, BindingRefusal, SponsoredBrains, SponsorshipBindings,
+    };
+    use bot_id::BotId;
+    use scheduled_action_core::sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns};
+
+    /// The schedule's payer, never the agent's creator.
+    const PAYER: &str = "macro|payer@rox.one";
+    /// The bot on [`AGENT`]'s computer.
+    const BOT: BotId = BotId::new_from_uuid(uuid::Uuid::from_u128(0x0b07_0001));
+    /// Another agent's bot.
+    const OTHER_BOT: BotId = BotId::new_from_uuid(uuid::Uuid::from_u128(0x0b07_0002));
+    const SECRET: &str = "binding-test-secret";
+
+    /// Open sponsored runs, in memory.
+    #[derive(Default)]
+    struct FakeRuns(Mutex<Vec<SponsoredRun>>);
+
+    impl SponsoredRuns for FakeRuns {
+        fn open<'a>(
+            &'a self,
+            run: &'a SponsoredRun,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<()>> {
+            self.0.lock().unwrap().push(run.clone());
+            Box::pin(async { Ok(()) })
+        }
+
+        fn close(&self, run_id: uuid::Uuid) -> futures::future::BoxFuture<'_, anyhow::Result<()>> {
+            self.0.lock().unwrap().retain(|run| run.run_id != run_id);
+            Box::pin(async { Ok(()) })
+        }
+
+        fn open_for_bot(
+            &self,
+            bot: BotId,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+            let now = chrono::Utc::now();
+            let run = self
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|run| run.bot_id == bot && run.expires_at > now)
+                .cloned();
+            Box::pin(async move { Ok(run) })
+        }
+
+        fn get(
+            &self,
+            run_id: uuid::Uuid,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+            let run = self
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|run| run.run_id == run_id)
+                .cloned();
+            Box::pin(async move { Ok(run) })
+        }
+    }
+
+    /// [`AGENT`]'s computer runs [`BOT`]; no other agent runs any.
+    struct AgentsBots;
+
+    impl AgentBots for AgentsBots {
+        fn bots_of<'a>(
+            &'a self,
+            agent: &'a RoxUserIdStr<'static>,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Vec<BotId>>> {
+            let bots = if agent.as_ref() == AGENT {
+                vec![BOT]
+            } else {
+                Vec::new()
+            };
+            Box::pin(async move { Ok(bots) })
+        }
+    }
+
+    fn sponsored_run(
+        job_id: uuid::Uuid,
+        bot: BotId,
+        expires_at: chrono::DateTime<chrono::Utc>,
+    ) -> SponsoredRun {
+        SponsoredRun {
+            run_id: uuid::Uuid::now_v7(),
+            scheduled_action_id: job_id,
+            bot_id: bot,
+            payer: PAYER.to_owned(),
+            terms_version: 7,
+            membership_generation: 5,
+            expires_at,
+        }
+    }
+
+    /// The live grant [`sponsored_run`]'s schedule holds: same terms version
+    /// and membership generation, paid by [`PAYER`].
+    fn payer_grant(job_id: uuid::Uuid) -> SponsorshipGrant {
+        SponsorshipGrant {
+            payer_user_id: RoxUserIdStr::parse_from_str(PAYER).unwrap().into_owned(),
+            ..sponsored_grant(job_id)
+        }
+    }
+
+    fn open_until() -> chrono::DateTime<chrono::Utc> {
+        chrono::Utc::now() + chrono::Duration::minutes(10)
+    }
+
+    fn sponsored_brains(runs: Arc<FakeRuns>) -> SponsoredBrains {
+        SponsoredBrains {
+            runs,
+            bots: Arc::new(AgentsBots),
+        }
+    }
+
+    /// The brain route for [`OneAgent`], whose creator is [`CREATOR`],
+    /// binding calls to `runs` and re-checking consent through `gate`.
+    fn bound_gateway(
+        upstream_url: &str,
+        gate: Arc<FakeGate>,
+        runs: Arc<FakeRuns>,
+    ) -> (Router, Arc<RecordingUsage>) {
+        let usage = Arc::new(RecordingUsage::default());
+        let state = GatewayState::new(
+            Arc::new(InMemoryAgentSessionRepo::new()),
+            FixedComputer(None),
+            Arc::new(DisabledAiAdmissionService),
+            usage.clone(),
+            upstream_url,
+            "upstream-key",
+        )
+        .unwrap()
+        .with_brains(brains_with(
+            Arc::new(OneAgent),
+            rollout_for_creator(true),
+            Arc::default(),
+            &tokio_util::task::TaskTracker::new(),
+        ))
+        .with_sponsorship(
+            gate.clone(),
+            Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES))),
+        )
+        .with_sponsorship_bindings(SponsorshipBindings {
+            brains: sponsored_brains(runs),
+            signer: BindingSigner::new(SECRET),
+            gate,
+        });
+        (router(state), usage)
+    }
+
+    fn bound_request(binding: &str) -> HttpRequest<Body> {
+        let mut request = brain_request("mak_agent");
+        request.headers_mut().insert(
+            agent_wake::SPONSORSHIP_BINDING_HEADER,
+            axum::http::HeaderValue::from_str(binding).unwrap(),
+        );
+        request
+    }
+
+    #[tokio::test]
+    async fn a_bound_routine_call_bills_the_schedules_payer_under_a_hold_taken_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let run = sponsored_run(job_id, BOT, open_until());
+        let runs = Arc::new(FakeRuns::default());
+        runs.open(&run).await.unwrap();
+        let gate = Arc::new(FakeGate::live(Ok(payer_grant(job_id))));
+        let (app, usage) = bound_gateway(&upstream_url, gate.clone(), runs);
+        let binding = BindingSigner::new(SECRET).mint(&run);
+
+        let response = app
+            .oneshot(bound_request(binding.expose_secret()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(
+            seen[0]
+                .headers
+                .get(agent_wake::SPONSORSHIP_BINDING_HEADER)
+                .is_none()
+        );
+        assert_eq!(gate.rechecks.lock().unwrap().as_slice(), &[job_id]);
+        let requests = gate.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].action_id, job_id);
+        assert_eq!(requests[0].terms_version, run.terms_version);
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].user.as_ref(), PAYER);
+        assert_eq!(
+            events[0].agent_user_id.as_ref().map(|agent| agent.as_ref()),
+            Some(AGENT)
+        );
+        assert_eq!(events[0].sponsorship_hold_id, Some(HOLD_ID));
+    }
+
+    #[tokio::test]
+    async fn a_refused_binding_reaches_neither_the_provider_nor_the_creator() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let signer = BindingSigner::new(SECRET);
+        let run = sponsored_run(job_id, BOT, open_until());
+        let expired = sponsored_run(
+            job_id,
+            BOT,
+            chrono::Utc::now() - chrono::Duration::seconds(1),
+        );
+        let other_agents = sponsored_run(job_id, OTHER_BOT, open_until());
+        let mint = |run: &SponsoredRun| signer.mint(run).expose_secret().to_owned();
+        let cases = [
+            (
+                "revoked consent",
+                vec![run.clone()],
+                Err(SponsorshipPauseReason::ConsentRevoked),
+                mint(&run),
+            ),
+            (
+                "membership changed since the run opened",
+                vec![run.clone()],
+                Ok(SponsorshipGrant {
+                    membership_generation: 6,
+                    ..payer_grant(job_id)
+                }),
+                mint(&run),
+            ),
+            (
+                "membership changed under the live consent",
+                vec![run.clone()],
+                Err(SponsorshipPauseReason::MembershipChanged),
+                mint(&run),
+            ),
+            (
+                "terms re-confirmed since the run opened",
+                vec![run.clone()],
+                Ok(SponsorshipGrant {
+                    terms_version: 8,
+                    ..payer_grant(job_id)
+                }),
+                mint(&run),
+            ),
+            (
+                "an expired binding",
+                vec![expired.clone()],
+                Ok(payer_grant(job_id)),
+                mint(&expired),
+            ),
+            (
+                "another agent's binding",
+                vec![other_agents.clone()],
+                Ok(payer_grant(job_id)),
+                mint(&other_agents),
+            ),
+            (
+                "a closed run's binding",
+                Vec::new(),
+                Ok(payer_grant(job_id)),
+                mint(&run),
+            ),
+            (
+                "a forged binding",
+                vec![run.clone()],
+                Ok(payer_grant(job_id)),
+                BindingSigner::new("another secret")
+                    .mint(&run)
+                    .expose_secret()
+                    .to_owned(),
+            ),
+        ];
+        for (case, opened, live, binding) in cases {
+            let runs = Arc::new(FakeRuns::default());
+            for run in &opened {
+                runs.open(run).await.unwrap();
+            }
+            let gate = Arc::new(FakeGate::live(live));
+            let (app, usage) = bound_gateway(&upstream_url, gate.clone(), runs);
+
+            let response = app.oneshot(bound_request(&binding)).await.unwrap();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{case}");
+            let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            assert!(
+                !String::from_utf8_lossy(&body).contains(&binding),
+                "{case}: the binding is never echoed"
+            );
+            assert!(gate.requests.lock().unwrap().is_empty(), "{case}: no hold");
+            assert!(usage.0.lock().unwrap().is_empty(), "{case}: nobody billed");
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_unbound_call_is_refused_while_the_agents_sponsored_run_is_open_and_billed_as_before_once_it_closes()
+     {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let run = sponsored_run(job_id, BOT, open_until());
+        let runs = Arc::new(FakeRuns::default());
+        runs.open(&run).await.unwrap();
+        let gate = Arc::new(FakeGate::live(Ok(payer_grant(job_id))));
+        let (app, usage) = bound_gateway(&upstream_url, gate.clone(), runs.clone());
+
+        let response = app
+            .clone()
+            .oneshot(brain_request("mak_agent"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(usage.0.lock().unwrap().is_empty());
+
+        runs.close(run.run_id).await.unwrap();
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        assert!(gate.rechecks.lock().unwrap().is_empty());
+        assert!(gate.requests.lock().unwrap().is_empty());
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].user.as_ref(), CREATOR);
+        assert_eq!(events[0].sponsorship_hold_id, None);
+    }
+
+    #[tokio::test]
+    async fn a_binding_with_nothing_to_verify_it_is_refused_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let (app, usage) = brain_gateway(&upstream_url, Some(Arc::new(OneAgent))).await;
+
+        let response = app.oneshot(bound_request("v1.forged")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(usage.0.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn routes_that_cannot_bill_a_sponsored_run_refuse_its_bound_and_unbound_calls() {
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let runs = Arc::new(FakeRuns::default());
+        let brains = sponsored_brains(runs.clone());
+
+        assert_eq!(brains.refuse_sponsored(&agent, None).await, Ok(()));
+        assert!(matches!(
+            brains.refuse_sponsored(&agent, Some("v1.any")).await,
+            Err(BindingRefusal::Refused(_))
+        ));
+
+        let run = sponsored_run(uuid::Uuid::now_v7(), BOT, open_until());
+        runs.open(&run).await.unwrap();
+        assert!(matches!(
+            brains.refuse_sponsored(&agent, None).await,
+            Err(BindingRefusal::Refused(_))
+        ));
+
+        runs.close(run.run_id).await.unwrap();
+        assert_eq!(brains.refuse_sponsored(&agent, None).await, Ok(()));
     }
 }

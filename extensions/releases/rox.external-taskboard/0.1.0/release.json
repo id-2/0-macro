@@ -1,0 +1,59 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "f9a5391eec3d26251121697db39366f65fa4650aeadbe09c75a65dc345e8c8f5",
+    "size": 4832,
+    "unpackedSize": 14535
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:bbba95eafdc527539a908fb7dc237fcde0215dc969edb3e867c41942b6483cff",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extExternalTaskboard.ts",
+      "sha256": "7b4f9fd3f6ca7bf5c5cd1e99b9ffb2c414c81e95f5a7e6c22ccaed1aad5d37ac",
+      "size": 3182
+    },
+    {
+      "path": "locale/ru/ext-external-taskboard.json",
+      "sha256": "e71c860f2c04532399c0e5e2fc954d477a059179d5eb0f9eed57c18f76345706",
+      "size": 4561
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "d285d5f0681e239d3c5a5c4468eac201bddecae5f423b9dfacb7b271a28b8ed6",
+      "size": 1060
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "2be94042daa47dc9b5481ca795f63dd5b3da1fa9557473e46b0aabcbf7ac69ae",
+      "size": 5732
+    }
+  ],
+  "id": "rox.external-taskboard",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read",
+    "tasks.read"
+  ],
+  "permissionsSha256": "b49d2d79e9979a098b77540782050a528374a2333cc87903631d0d9c7f3857c4",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

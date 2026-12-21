@@ -1,5 +1,5 @@
 {
-	"name": "@macro-inc/sdk-mcp",
+	"name": "@rox-one/sdk-mcp",
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
@@ -8,6 +8,14 @@
 	},
 	"scripts": {
 		"generate": "bun scripts/generate.ts",
+		"adapters": "bun scripts/openapi.ts",
+		"integrations": "bun scripts/generate.ts --integrations",
+		"graph": "bun scripts/graph.ts",
+		"proposals": "bun scripts/generate.ts --proposals",
+		"profile": "bun scripts/generate.ts --profile",
+		"policy": "bun scripts/generate.ts --policy",
+		"effects": "bun scripts/generate.ts --effects",
+		"capabilities": "bun scripts/generate.ts --capabilities",
 		"test": "bun scripts/generate.ts && vitest run",
 		"type-check": "bun scripts/generate.ts && tsc --noEmit --project tsconfig.json"
 	},
@@ -16,9 +24,10 @@
 		"zod": "^4.4.3"
 	},
 	"devDependencies": {
+		"typescript6": "npm:typescript@6.0.3",
 		"@types/node": "^25.9.3",
 		"bun-types": "^1.3.14",
-		"typescript": "^5.9.3",
+		"typescript": "7.1.0-beta",
 		"vitest": "5.1.0"
 	}
 }

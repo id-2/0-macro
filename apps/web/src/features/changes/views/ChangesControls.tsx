@@ -4,6 +4,7 @@
  * Agent-only actions require the explicit note-sending capability.
  */
 
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { createSignal, Show } from 'solid-js';
 import { ChangesReadyCard } from '../components/ChangesReadyCard';
@@ -17,7 +18,7 @@ export function ChangesToggle() {
   const { available, layout } = controller;
   return (
     <Show when={available()}>
-      <HeaderActionGroup label="Changes view">
+      <HeaderActionGroup label={t('changesView.changesView')}>
         <ChangesToggleButton
           grouped
           open={layout.changesVisible()}
@@ -28,18 +29,13 @@ export function ChangesToggle() {
   );
 }
 
-/** Shown while the pane is closed and a changeset with files is waiting. */
+/** Shown while the pane is closed and an open PR's changeset is waiting. */
 export function ChangesHandoff() {
   const controller = useOptionalChanges();
   if (!controller) return null;
-  const { available, layout, model, review, context } = controller;
-  const visible = () =>
-    available() &&
-    !layout.changesVisible() &&
-    model.files().length > 0 &&
-    !controller.handoffDismissed();
+  const { layout, model, review, context } = controller;
   return (
-    <Show when={visible()}>
+    <Show when={controller.handoffVisible()}>
       <ChangesReadyCard
         fileCount={model.files().length}
         additions={controller.changeCounts()?.additions ?? 0}

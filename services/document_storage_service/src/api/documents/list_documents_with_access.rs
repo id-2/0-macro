@@ -4,14 +4,16 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json},
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::document::list::{DocumentListFilters, ListDocumentsWithAccessResponse};
-use model::response::GenericErrorResponse;
-use models_permissions::share_permission::access_level::AccessLevel;
+use permissions_types::share_permission::access_level::AccessLevel;
 use schemars::JsonSchema;
 use serde::Deserialize;
+use shared_types::document::list::{DocumentListFilters, ListDocumentsWithAccessResponse};
+use shared_types::response::GenericErrorResponse;
 use std::str::FromStr;
 use utoipa::IntoParams;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 const MAX_PAGE_SIZE: i64 = 1000;
 
@@ -45,10 +47,10 @@ pub struct ListDocumentsWithAccessQuery {
         (status = 500, body = GenericErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn list_documents_with_access_handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Query(query): Query<ListDocumentsWithAccessQuery>,
 ) -> impl IntoResponse {
     let page_size = if query.page_size <= 0 || query.page_size > MAX_PAGE_SIZE {
@@ -91,9 +93,9 @@ pub async fn list_documents_with_access_handler(
         None => AccessLevel::View,
     };
 
-    let documents = match macro_db_client::document::list_documents_with_access(
+    let documents = match rox_db_client::document::list_documents_with_access(
         &ctx.db,
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
         &filters,
         min_access_level,
         offset,
@@ -105,7 +107,7 @@ pub async fn list_documents_with_access_handler(
         Err(e) => {
             tracing::error!(
                 error=?e,
-                user_id=?user.authorization.user.macro_user_id,
+                user_id=?user.authorization.user.rox_user_id,
                 "unable to list documents with access"
             );
             return (

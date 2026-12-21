@@ -157,7 +157,7 @@ export function TaskNotebook(props: {
                   variant="plain"
                   onClick={() => props.workspace.openItem('agents')}
                 >
-                  ✧ Ask Rox
+                  ✧ Ask Macro
                 </Button>
                 <Button
                   size="sm"

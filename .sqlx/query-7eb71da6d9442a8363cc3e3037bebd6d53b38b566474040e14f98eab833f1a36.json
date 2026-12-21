@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO kb_databases (id, user_id, team_id, root_project_id, name, description, is_default_inbox, created_at, updated_at)\n        VALUES ($1, $2, NULL, $3, 'Inbox', 'Universal Inbox', TRUE, $4, $4)\n        ON CONFLICT (user_id) WHERE is_default_inbox = TRUE AND deleted_at IS NULL\n        DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7eb71da6d9442a8363cc3e3037bebd6d53b38b566474040e14f98eab833f1a36"
+}

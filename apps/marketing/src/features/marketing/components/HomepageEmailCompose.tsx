@@ -100,7 +100,7 @@ export default function HomepageEmailCompose(
                 label={item.label}
                 description={
                   item.kind === 'pdf'
-                    ? 'Rox product overview and pricing, shared after the demo.'
+                    ? 'Macro product overview and pricing, shared after the demo.'
                     : 'The setup steps and owners for Austin Barron’s team.'
                 }
                 href={

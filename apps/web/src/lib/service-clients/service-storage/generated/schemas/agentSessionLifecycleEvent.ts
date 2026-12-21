@@ -14,10 +14,9 @@ import type { AgentSessionLifecycleEventOneOfOneseven } from './agentSessionLife
 import type { AgentSessionLifecycleEventOneOfOnethree } from './agentSessionLifecycleEventOneOfOnethree';
 import type { AgentSessionLifecycleEventOneOfSeven } from './agentSessionLifecycleEventOneOfSeven';
 import type { AgentSessionLifecycleEventOneOfThree } from './agentSessionLifecycleEventOneOfThree';
-import type { AgentSessionLifecycleEventOneOfTwoone } from './agentSessionLifecycleEventOneOfTwoone';
 
 /**
- * Events publishable to [`MacroAgentSessionLifecycleTopic`].
+ * Events publishable to [`RoxAgentSessionLifecycleTopic`].
 
 The serde tag and [`AgentSessionLifecycleEventName`] spell the same wire
 names: subscribers filter on them, so they are API. The
@@ -34,5 +33,4 @@ export type AgentSessionLifecycleEvent =
   | AgentSessionLifecycleEventOneOfOnethree
   | AgentSessionLifecycleEventOneOfOnefive
   | AgentSessionLifecycleEventOneOfOneseven
-  | AgentSessionLifecycleEventOneOfOnenine
-  | AgentSessionLifecycleEventOneOfTwoone;
+  | AgentSessionLifecycleEventOneOfOnenine;

@@ -64,7 +64,7 @@ impl Endpoints {
             proxy_url: proxy::url(instance),
             frontend_url: frontend::url(instance),
             postgres_url: format!(
-                "postgres://user:password@localhost:{}/macrodb",
+                "postgres://user:password@localhost:{}/roxdb",
                 instance.port(Port::Postgres)
             ),
             fusionauth_url: format!("http://localhost:{}", instance.port(Port::FusionAuth)),
@@ -113,7 +113,7 @@ pub fn run(args: &LocalE2eArgs) -> Result<()> {
     let instance_name = args
         .instance
         .clone()
-        .or_else(|| macro_env_var::maybe_read_env("LOCAL_E2E_INSTANCE"))
+        .or_else(|| rox_env_var::maybe_read_env("LOCAL_E2E_INSTANCE"))
         .unwrap_or_else(|| DEFAULT_INSTANCE.to_string());
     let up_args = stack::UpArgs {
         run: RunArgs {
@@ -204,13 +204,7 @@ fn run_rust(env: &BTreeMap<String, String>, test_args: &[String]) -> Result<()> 
         .current_dir(repo_root())
         .args(["test", "--manifest-path"])
         .arg(repo_root().join("Cargo.toml"))
-        .args([
-            "-p",
-            "local_e2e_integration_tests",
-            "--",
-            "--ignored",
-            "--nocapture",
-        ])
+        .args(["-p", "local_e2e", "--", "--ignored", "--nocapture"])
         .args(test_args)
         .envs(env)
         .env_remove("SQLX_OFFLINE");

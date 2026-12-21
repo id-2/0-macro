@@ -17,7 +17,7 @@ export type SidebarDensity = 'A' | 'B' | 'C' | 'D' | 'E';
 export type SidebarIconSet = 'phosphor' | 'rune';
 
 export type SidebarPrefs = {
-  /** Item ids hidden from the outer rail. Home is never included. */
+  /** Item ids hidden from the outer rail. */
   hidden: Set<string>;
   /** Custom rail order. Missing ids fall back to the default catalog order. */
   order: string[];
@@ -52,12 +52,16 @@ function defaultPrefs(): SidebarPrefs {
   };
 }
 
-function loadPrefs(): SidebarPrefs {
+/**
+ * The saved preferences, read from this device's storage. The app reads them
+ * outside the sidebar too, to find the default page.
+ */
+export function loadSidebarPrefs(): SidebarPrefs {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
       const parsed = JSON.parse(stored) as StoredPrefs;
-      const hidden = (parsed.hidden ?? []).filter((id) => id !== 'home');
+      const hidden = [...(parsed.hidden ?? [])];
       // Scheduling was previously More-only, before it became customizable.
       if (parsed.version === undefined && !hidden.includes('booking-links')) {
         hidden.push('booking-links');

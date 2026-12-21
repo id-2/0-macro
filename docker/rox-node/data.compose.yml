@@ -1,0 +1,97 @@
+# Dependency bootstrap only. OpenSearch and S3-compatible storage are not
+# provisioned here; configure real endpoints and credentials for features that use them.
+services:
+  postgres:
+    # PostgreSQL 18.7 with pgvector. PG18 stores data in a versioned subdirectory.
+    image: pgvector/pgvector@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    restart: unless-stopped
+    mem_limit: 2g
+    stop_grace_period: 30s
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_DB: rox
+      POSTGRES_USER: rox
+      POSTGRES_PASSWORD: ${ROX_DATABASE_PASSWORD:?Set ROX_DATABASE_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks:
+      - services
+    healthcheck:
+      # The temporary server used during first-run initialization has no TCP listener.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "rox", "-d", "rox"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    mem_limit: 768m
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 256mb
+      - --requirepass
+      - ${ROX_REDIS_PASSWORD:?Set ROX_REDIS_PASSWORD}
+    environment:
+      REDISCLI_AUTH: ${ROX_REDIS_PASSWORD:?Set ROX_REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    networks:
+      - services
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --raw ping | grep -x PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  kafka:
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    mem_limit: 1536m
+    stop_grace_period: 30s
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Both listeners are private. Kafka has no SASL or TLS in this bootstrap.
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Keep the cluster ID stable when reusing the data volume.
+      CLUSTER_ID: Um94Tm9kZUthZmthMDAwMQ
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - services
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - KAFKA_HEAP_OPTS='-Xms32m -Xmx128m' /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+networks:
+  services:
+    name: rox-node-services
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:

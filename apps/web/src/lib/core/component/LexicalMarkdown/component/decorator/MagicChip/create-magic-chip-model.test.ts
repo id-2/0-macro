@@ -1,4 +1,4 @@
-import type { MagicChipDecoratorProps } from '@macro-inc/lexical-core';
+import type { MagicChipDecoratorProps } from '@rox-one/lexical-core';
 import {
   handleAgentSessionUpdated,
   invalidateAgentSessionMetadata,
@@ -66,7 +66,7 @@ vi.mock('@service-agent-harness/client', () => ({
   agentHarnessServiceClient: serviceClient,
 }));
 vi.mock('@core/user', () => ({
-  tryMacroId: (id: string) => (id.startsWith('macro|') ? id : undefined),
+  tryRoxId: (id: string) => (id.startsWith('macro|') ? id : undefined),
   getDisplayName: (id: string) =>
     id === 'macro|alice@rox.one' ? 'Alice Owner' : '',
 }));
@@ -404,8 +404,35 @@ describe('createMagicChipModel', () => {
     }
   );
 
+  it.each([
+    ['in-memory', 'GPT-6.2 Sol'],
+    ['macrod', 'GPT-5.6'],
+  ])(
+    'names the model of a %s session last run on GPT-5.6 %s',
+    async (harness, shown) => {
+      serviceClient.get.mockResolvedValue({
+        isOk: () => true,
+        isErr: () => false,
+        value: {
+          status: { kind: 'disconnected' },
+          harness,
+          model: 'openai/gpt-5.6',
+          canEdit: true,
+        },
+      });
+      let model!: ReturnType<typeof createMagicChipModel>;
+      const dispose = createRoot((dispose) => {
+        model = createModel(props);
+        return dispose;
+      });
+      await settle();
+      expect(model.header()?.model).toBe(shown);
+      dispose();
+    }
+  );
+
   it.each(['in-memory', 'macro-inmem', 'sandbox'])(
-    'names the %s session Rox Agent, not Rox Agent Agent',
+    'names the %s session Macro Agent, not Macro Agent Agent',
     async (harness) => {
       serviceClient.get.mockResolvedValue({
         isOk: () => true,
@@ -423,7 +450,7 @@ describe('createMagicChipModel', () => {
         return dispose;
       });
       await settle();
-      expect(model.header()?.agent).toBe('Rox Agent');
+      expect(model.header()?.agent).toBe('Macro Agent');
       dispose();
     }
   );
@@ -676,7 +703,7 @@ describe('createMagicChipModel', () => {
             approvalId: 'a1',
             turn: 0,
             serverSlug: 'macro',
-            serverName: 'Rox',
+            serverName: 'Macro',
             toolName: 'GetThread',
             requestedBy: 'macro|bob@rox.one',
           },

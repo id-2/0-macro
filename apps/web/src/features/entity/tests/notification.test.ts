@@ -156,6 +156,7 @@ describe('notification utils', () => {
       const result = filterValidNotifications(notifications);
       expect(result.map((notification) => notification.id)).toEqual([
         '1',
+        '2',
         '3',
         '4',
       ]);

@@ -30,6 +30,10 @@ export const AgentsRouteView = lazyNamed(
   () => import('@app/features/agents-view/route-views'),
   'AgentsRouteView'
 );
+export const AgentScreenRouteView = lazyNamed(
+  () => import('@app/features/agent-screen/route-views'),
+  'AgentScreenRouteView'
+);
 export const CallDetailRouteView = lazyNamed(
   () => import('@app/features/block-call/route-views'),
   'CallDetailRouteView'
@@ -50,6 +54,14 @@ export const NotificationsRouteView = lazyNamed(
 export const PrDetailRouteView = lazyNamed(
   () => import('@app/features/block-pr/route-views'),
   'PrDetailRouteView'
+);
+export const CalendarSearchRouteView = lazyNamed(
+  () => import('@app/features/calendar-view/calendar-search-route'),
+  'CalendarSearchRouteView'
+);
+export const CalendarSettingsRouteView = lazyNamed(
+  () => import('@app/features/calendar-view/calendar-settings-route'),
+  'CalendarSettingsRouteView'
 );
 export const CalendarRouteView = lazyNamed(
   () => import('@app/features/calendar-view/route-views'),
@@ -139,6 +151,10 @@ export const ProjectTaskRouteView = lazyNamed(
   () => import('@app/features/tasks-view/route-views'),
   'ProjectTaskRouteView'
 );
+export const TasksTimeTaskRouteView = lazyNamed(
+  () => import('@app/features/tasks-view/route-views'),
+  'TasksTimeTaskRouteView'
+);
 export const TasksRouteView = lazyNamed(
   () => import('@app/features/tasks-view/route-views'),
   'TasksRouteView'
@@ -154,6 +170,26 @@ export const PasswordsRouteView = lazyNamed(
 export const FeedRouteView = lazyNamed(
   () => import('@app/features/feed/FeedView'),
   'FeedView'
+);
+export const ContactsRouteView = lazyNamed(
+  () => import('@app/features/contacts/route-views'),
+  'ContactsRouteView'
+);
+export const KbRouteView = lazyNamed(
+  () => import('@app/features/kb/route-views'),
+  'KbRouteView'
+);
+export const SkillsRouteView = lazyNamed(
+  () => import('@app/features/skills/route-views'),
+  'SkillsRouteView'
+);
+export const ExtensionsRouteView = lazyNamed(
+  () => import('@app/features/extensions/route-views'),
+  'ExtensionsRouteView'
+);
+export const ExtensionRouteView = lazyNamed(
+  () => import('@app/lib/extension-host/views/extension-route-view'),
+  'ExtensionRouteView'
 );
 export const NotFound = lazy(
   () => import('@core/component/AccessErrorViews/NotFound')
@@ -182,6 +218,7 @@ export const LIKELY_NEXT_VIEWS = [
  * nobody warmed shows its skeleton while its code loads.
  */
 export const OTHER_APP_VIEWS = [
+  AgentScreenRouteView,
   ForYouRouteView,
   SearchRouteView,
   NotificationsRouteView,
@@ -206,4 +243,8 @@ export const OTHER_APP_VIEWS = [
   ExternalRouteView,
   ExternalChatRouteView,
   PasswordsRouteView,
+  ContactsRouteView,
+  KbRouteView,
+  SkillsRouteView,
+  ExtensionsRouteView,
 ];

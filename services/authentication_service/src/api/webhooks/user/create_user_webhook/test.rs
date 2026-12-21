@@ -5,40 +5,37 @@ use std::sync::{
 
 use crate::service::signup_policy::SignupPolicy;
 use axum::http::StatusCode;
-use macro_user_id::email::Email;
-use model::authentication::webhooks::{
+use rox_user_id::email::Email;
+use serde_json::Value;
+use shared_types::authentication::webhooks::{
     Event, EventInfo, FusionAuthUserWebhook, User as FusionAuthWebhookUser,
 };
-use serde_json::Value;
 
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::{
-    MACRO_SUPPORT_EMAILS, UserCreateWebhookError, dispatch_user_create_webhook,
-    identity_provider_name, signup_requested_agent, support_channel_name,
-    user_create_webhook_error_response,
+    ROX_SUPPORT_EMAILS, UserCreateWebhookError, dispatch_user_create_webhook,
+    identity_provider_name, is_account_active_for_profile, should_run_post_signup_effects,
+    signup_requested_agent, support_channel_name, user_create_webhook_error_response,
 };
 
 /// A bad entry would skip support channel creation for every signup.
 #[test]
 fn support_emails_are_distinct_user_ids() {
-    let participants = MACRO_SUPPORT_EMAILS
+    let participants = ROX_SUPPORT_EMAILS
         .into_iter()
-        .map(MacroUserIdStr::try_from_email)
+        .map(RoxUserIdStr::try_from_email)
         .collect::<Result<std::collections::HashSet<_>, _>>()
         .expect("every support email is a valid user id");
 
-    assert_eq!(participants.len(), MACRO_SUPPORT_EMAILS.len());
+    assert_eq!(participants.len(), ROX_SUPPORT_EMAILS.len());
 }
 
 #[test]
 fn support_channel_name_uses_email_local_part() {
     let email = Email::parse_from_str("new.user+trial@example.com").expect("valid email");
 
-    assert_eq!(
-        support_channel_name(&email),
-        "Rox Support x new.user+trial"
-    );
+    assert_eq!(support_channel_name(&email), "Rox Support x new.user+trial");
 }
 
 fn webhook_user(
@@ -66,6 +63,7 @@ fn user_create_webhook(email: &str, data: Option<Value>) -> FusionAuthUserWebhoo
             linked_object_id: "linked-object-id".to_string(),
             info: EventInfo {
                 ip_address: "198.51.100.42".to_string(),
+                user_agent: None,
             },
             user: FusionAuthWebhookUser {
                 email: email.to_string(),
@@ -120,6 +118,25 @@ fn denied_signup_maps_to_generic_forbidden_status() {
     let response = user_create_webhook_error_response(UserCreateWebhookError::Forbidden);
 
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[test]
+fn upstream_fusionauth_failure_maps_to_gateway_status() {
+    use upstream_error::{UpstreamError, UpstreamFailure};
+
+    let unavailable =
+        user_create_webhook_error_response(UserCreateWebhookError::Upstream(UpstreamError {
+            service: fusionauth::error::SERVICE_NAME,
+            failure: UpstreamFailure::Unavailable,
+        }));
+    assert_eq!(unavailable.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+    let bad_gateway =
+        user_create_webhook_error_response(UserCreateWebhookError::Upstream(UpstreamError {
+            service: fusionauth::error::SERVICE_NAME,
+            failure: UpstreamFailure::InvalidResponse,
+        }));
+    assert_eq!(bad_gateway.status(), StatusCode::BAD_GATEWAY);
 }
 
 #[tokio::test]
@@ -237,4 +254,700 @@ fn only_explicit_signup_metadata_requests_an_agent() {
         serde_json::json!({ "isAgent": false })
     ))));
     assert!(!signup_requested_agent(&with_data(None)));
+}
+
+#[tokio::test]
+async fn t06_unactivated_pending_account_receives_no_webhook_business_effects_and_outbox_has_no_pii()
+ {
+    // Unactivated (pending) accounts never run webhook business effects regardless
+    // of agent or email-code flags.
+    assert!(!should_run_post_signup_effects(false, false, false));
+    assert!(!should_run_post_signup_effects(false, true, false));
+    assert!(!should_run_post_signup_effects(false, false, true));
+    assert!(!should_run_post_signup_effects(false, true, true));
+
+    // Only an active, non-agent, non-email-code account passes the guard.
+    assert!(should_run_post_signup_effects(true, false, false));
+    assert!(!should_run_post_signup_effects(true, true, false));
+    assert!(!should_run_post_signup_effects(true, false, true));
+
+    // Outbox payload emitted upon activation contains strictly non-PII fields.
+    let activated_at = chrono::DateTime::parse_from_rfc3339("2026-12-11T12:00:00Z")
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    let payload = crate::service::activation::build_account_activated_payload(
+        uuid::Uuid::now_v7(),
+        "alice",
+        "rox_pilot",
+        activated_at,
+    );
+    let payload_json = serde_json::to_value(&payload).unwrap();
+    let payload_obj = payload_json.as_object().unwrap();
+    assert_eq!(payload_obj.len(), 4);
+    assert!(payload_obj.contains_key("account_id"));
+    assert!(payload_obj.contains_key("handle"));
+    assert!(payload_obj.contains_key("plan_tier"));
+    assert!(payload_obj.contains_key("activated_at"));
+    assert!(!payload_json.to_string().contains('@'));
+
+    // When PostgreSQL is available, verify `is_account_active_for_profile` returns
+    // false for pending/suspended/closed accounts and true only after activation.
+    let Ok(database_url) = std::env::var("DATABASE_URL") else {
+        return;
+    };
+    let pool = sqlx::PgPool::connect(&database_url)
+        .await
+        .expect("connect to test PostgreSQL");
+
+    let account_id = uuid::Uuid::now_v7();
+    let rox_user_id = uuid::Uuid::now_v7();
+    let suffix = &account_id.simple().to_string()[..8];
+    let email = format!("rx04-wh-{suffix}@external.example");
+    let profile_id = format!("macro|{email}");
+
+    sqlx::query("INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'pending', 'rox_pilot')")
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+    )
+    .bind(account_id)
+    .bind(rox_user_id)
+    .bind(&profile_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let is_active_pending = is_account_active_for_profile(&pool, &profile_id)
+        .await
+        .unwrap();
+    assert!(!is_active_pending);
+    assert!(!should_run_post_signup_effects(
+        is_active_pending,
+        false,
+        false
+    ));
+
+    sqlx::query("UPDATE accounts SET status = 'active', activated_at = NOW() WHERE id = $1")
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let is_active_after = is_account_active_for_profile(&pool, &profile_id)
+        .await
+        .unwrap();
+    assert!(is_active_after);
+    assert!(should_run_post_signup_effects(
+        is_active_after,
+        false,
+        false
+    ));
+
+    let _ = sqlx::query("DELETE FROM account_user_links WHERE account_id = $1")
+        .bind(account_id)
+        .execute(&pool)
+        .await;
+    let _ = sqlx::query("DELETE FROM accounts WHERE id = $1")
+        .bind(account_id)
+        .execute(&pool)
+        .await;
+}
+
+mod recovery_integration {
+    use std::collections::HashSet;
+    use std::sync::Mutex;
+
+    use fusionauth::FusionAuthClient;
+    use rootcause::Report;
+    use rox_user_id::user_id::RoxUserIdStr;
+    use serde_json::json;
+    use sqlx::PgPool;
+    use uuid::Uuid;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use crate::outbound::signup_recovery::{AgentInviteLookup, SignupRecoveryAdapter};
+    use crate::service::user::delete_user::UserDeletionGateway;
+    use crate::service::user::signup_recovery::{
+        AdoptedSignup, ExistingAccountResolution, IncomingSignup, SignupRecoveryError,
+        resolve_existing_signup_account,
+    };
+
+    struct NoAgentInvites;
+
+    impl AgentInviteLookup for NoAgentInvites {
+        async fn has_pending_agent_invite(&self, _email: &str) -> anyhow::Result<bool> {
+            Ok(false)
+        }
+    }
+
+    struct DbOnlyDeletionGateway {
+        db: PgPool,
+        deleted_accounts: Mutex<Vec<Uuid>>,
+    }
+
+    impl DbOnlyDeletionGateway {
+        fn new(db: PgPool) -> Self {
+            Self {
+                db,
+                deleted_accounts: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl UserDeletionGateway for DbOnlyDeletionGateway {
+        async fn delete_scheduled_actions(
+            &self,
+            _user: &RoxUserIdStr<'static>,
+        ) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn delete_agent_sessions(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn delete_agent_mailbox(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn leave_teams(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn delete_items(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn delete_onboarding(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn delete_contacts(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn delete_profile(
+            &self,
+            user: &RoxUserIdStr<'static>,
+            account: &Uuid,
+        ) -> Result<(), Report> {
+            rox_db_client::user::delete_user::delete_user(&self.db, user.as_ref(), account)
+                .await
+                .map_err(|e| rootcause::report!("{e}"))?;
+            Ok(())
+        }
+        async fn delete_billing_customer(&self, _account: &Uuid) -> Result<(), Report> {
+            Ok(())
+        }
+        async fn delete_account(&self, account: &Uuid) -> Result<(), Report> {
+            rox_db_client::rox_user::delete_rox_user(&self.db, account)
+                .await
+                .map_err(|e| rootcause::report!("{e}"))?;
+            self.deleted_accounts.lock().unwrap().push(*account);
+            Ok(())
+        }
+    }
+
+    fn fusionauth_client(base_url: String) -> FusionAuthClient {
+        FusionAuthClient::new(
+            "api-key".into(),
+            "application-id".into(),
+            "client-secret".into(),
+            base_url,
+            "http://localhost/oauth/redirect".into(),
+            "google-client-id".into(),
+            "google-client-secret".into(),
+        )
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn stranded_aborted_signup_whose_fusionauth_id_is_gone_recovers_on_retry(pool: PgPool) {
+        let old_id = Uuid::now_v7();
+        let new_id = Uuid::now_v7();
+        let email = "stranded@example.com";
+
+        rox_db_client::user::create_user::create_user(
+            &pool,
+            &old_id.to_string(),
+            email,
+            email,
+            false,
+            "cus_stranded",
+            Some("cus_stranded"),
+            None,
+            HashSet::new(),
+            false,
+        )
+        .await
+        .unwrap();
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/user/{old_id}")))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth_client = fusionauth_client(server.uri());
+        let deletion = DbOnlyDeletionGateway::new(pool.clone());
+        let adapter =
+            SignupRecoveryAdapter::new(&pool, &auth_client, &NoAgentInvites, &deletion, None);
+        let incoming = IncomingSignup {
+            fusionauth_user_id: &new_id,
+            email,
+            username: email,
+            is_verified: true,
+            requested_agent: false,
+        };
+
+        let resolution = resolve_existing_signup_account(&adapter, &incoming)
+            .await
+            .expect("aborted signup whose FusionAuth id is 404 must recover");
+
+        assert_eq!(
+            resolution,
+            ExistingAccountResolution::AdoptedAbortedSignup(AdoptedSignup {
+                user_id: format!("macro|{email}"),
+                organization_id: None,
+                is_agent: false,
+                became_verified: true,
+                became_human: false,
+            })
+        );
+        assert!(deletion.deleted_accounts.lock().unwrap().is_empty());
+
+        let profile = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+            &pool,
+            &new_id.to_string(),
+            email,
+        )
+        .await
+        .unwrap();
+        assert_eq!(profile, Some((format!("macro|{email}"), None)));
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn existing_user_whose_fusionauth_id_still_exists_is_rejected(pool: PgPool) {
+        let old_id = Uuid::now_v7();
+        let new_id = Uuid::now_v7();
+        let email = "active-user@example.com";
+
+        rox_db_client::user::create_user::create_user(
+            &pool,
+            &old_id.to_string(),
+            email,
+            email,
+            true,
+            "cus_active",
+            Some("cus_active"),
+            None,
+            HashSet::new(),
+            false,
+        )
+        .await
+        .unwrap();
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/user/{old_id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "user": { "id": old_id.to_string(), "email": email, "active": true }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth_client = fusionauth_client(server.uri());
+        let deletion = DbOnlyDeletionGateway::new(pool.clone());
+        let adapter =
+            SignupRecoveryAdapter::new(&pool, &auth_client, &NoAgentInvites, &deletion, None);
+        let incoming = IncomingSignup {
+            fusionauth_user_id: &new_id,
+            email,
+            username: email,
+            is_verified: true,
+            requested_agent: false,
+        };
+
+        let err = resolve_existing_signup_account(&adapter, &incoming)
+            .await
+            .expect_err("existing FusionAuth user must still be rejected");
+
+        assert!(matches!(err, SignupRecoveryError::SecondaryAccountConflict));
+        assert_eq!(
+            err.to_string(),
+            "cannot login through secondary account link"
+        );
+
+        let still_old = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+            &pool,
+            &old_id.to_string(),
+            email,
+        )
+        .await
+        .unwrap();
+        assert!(still_old.is_some());
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn fusionauth_outage_fails_closed_without_modifying_existing_account(pool: PgPool) {
+        let old_id = Uuid::now_v7();
+        let new_id = Uuid::now_v7();
+        let email = "outage-check@example.com";
+
+        rox_db_client::user::create_user::create_user(
+            &pool,
+            &old_id.to_string(),
+            email,
+            email,
+            true,
+            "cus_outage",
+            Some("cus_outage"),
+            None,
+            HashSet::new(),
+            false,
+        )
+        .await
+        .unwrap();
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/user/{old_id}")))
+            .respond_with(ResponseTemplate::new(503).set_body_string("unavailable"))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth_client = fusionauth_client(server.uri());
+        let deletion = DbOnlyDeletionGateway::new(pool.clone());
+        let adapter =
+            SignupRecoveryAdapter::new(&pool, &auth_client, &NoAgentInvites, &deletion, None);
+        let incoming = IncomingSignup {
+            fusionauth_user_id: &new_id,
+            email,
+            username: email,
+            is_verified: true,
+            requested_agent: false,
+        };
+
+        let err = resolve_existing_signup_account(&adapter, &incoming)
+            .await
+            .expect_err("FusionAuth 503 must fail closed");
+
+        assert!(matches!(err, SignupRecoveryError::FusionAuthUnavailable(_)));
+        let response =
+            super::user_create_webhook_error_response(super::UserCreateWebhookError::from(err));
+        assert_eq!(response.status(), super::StatusCode::SERVICE_UNAVAILABLE);
+        let still_old = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+            &pool,
+            &old_id.to_string(),
+            email,
+        )
+        .await
+        .unwrap();
+        assert!(still_old.is_some());
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn failed_account_deletion_whose_fusionauth_id_is_gone_cleans_up_for_fresh_signup(
+        pool: PgPool,
+    ) {
+        let old_id = Uuid::now_v7();
+        let new_id = Uuid::now_v7();
+        let email = "failed-delete@example.com";
+
+        rox_db_client::user::create_user::create_user(
+            &pool,
+            &old_id.to_string(),
+            email,
+            email,
+            true,
+            "cus_deleted",
+            Some("cus_deleted"),
+            None,
+            HashSet::new(),
+            false,
+        )
+        .await
+        .unwrap();
+        rox_db_client::rox_user::confirm_rox_user_signup(&pool, &old_id.to_string())
+            .await
+            .unwrap();
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/user/{old_id}")))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth_client = fusionauth_client(server.uri());
+        let deletion = DbOnlyDeletionGateway::new(pool.clone());
+        let adapter =
+            SignupRecoveryAdapter::new(&pool, &auth_client, &NoAgentInvites, &deletion, None);
+        let incoming = IncomingSignup {
+            fusionauth_user_id: &new_id,
+            email,
+            username: email,
+            is_verified: true,
+            requested_agent: false,
+        };
+
+        let resolution = resolve_existing_signup_account(&adapter, &incoming)
+            .await
+            .expect("confirmed dead account should be cleaned up");
+
+        assert_eq!(
+            resolution,
+            ExistingAccountResolution::ProceedToCreate {
+                cleaned_up_orphan: true
+            }
+        );
+        assert_eq!(*deletion.deleted_accounts.lock().unwrap(), vec![old_id]);
+
+        // Fresh onboarding under the new FusionAuth id now succeeds.
+        let created_user_id = rox_db_client::user::create_user::create_user(
+            &pool,
+            &new_id.to_string(),
+            email,
+            email,
+            true,
+            "cus_fresh",
+            Some("cus_fresh"),
+            None,
+            HashSet::new(),
+            false,
+        )
+        .await
+        .unwrap();
+        assert_eq!(created_user_id, format!("macro|{email}"));
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn promoted_shared_mailbox_is_rejected_for_new_id_and_skipped_for_same_id(pool: PgPool) {
+        let shared_id = Uuid::now_v7();
+        let other_id = Uuid::now_v7();
+        let email = "shared-inbox@example.com";
+        let user_id = format!("macro|{email}");
+
+        sqlx::query!(
+            r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
+            shared_id,
+            &user_id,
+            email,
+            format!("cus_shared_{shared_id}"),
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query!(
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
+            &user_id,
+            email,
+            shared_id,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query!(
+            r#"INSERT INTO promoted_shared_mailboxes (rox_id) VALUES ($1)"#,
+            &user_id,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let server = MockServer::start().await;
+        // FusionAuth must never be called for either case.
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(0)
+            .mount(&server)
+            .await;
+
+        let auth_client = fusionauth_client(server.uri());
+        let deletion = DbOnlyDeletionGateway::new(pool.clone());
+        let adapter =
+            SignupRecoveryAdapter::new(&pool, &auth_client, &NoAgentInvites, &deletion, None);
+
+        let same_id_resolution = resolve_existing_signup_account(
+            &adapter,
+            &IncomingSignup {
+                fusionauth_user_id: &shared_id,
+                email,
+                username: email,
+                is_verified: true,
+                requested_agent: false,
+            },
+        )
+        .await
+        .expect("relocate_inbox_grant with matching id must skip onboarding");
+        assert_eq!(
+            same_id_resolution,
+            ExistingAccountResolution::AlreadyOnboarded {
+                user_id,
+                organization_id: None,
+            }
+        );
+
+        let err = resolve_existing_signup_account(
+            &adapter,
+            &IncomingSignup {
+                fusionauth_user_id: &other_id,
+                email,
+                username: email,
+                is_verified: true,
+                requested_agent: false,
+            },
+        )
+        .await
+        .expect_err("different id signing up for promoted shared mailbox must be rejected");
+        assert!(matches!(err, SignupRecoveryError::SecondaryAccountConflict));
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn concurrent_orphan_cleanup_fails_fast_without_running_duplicate_deletes(pool: PgPool) {
+        let old_id = Uuid::now_v7();
+        let new_id = Uuid::now_v7();
+        let email = "concurrent-orphan-delete@example.com";
+
+        rox_db_client::user::create_user::create_user(
+            &pool,
+            &old_id.to_string(),
+            email,
+            email,
+            true,
+            "cus_concurrent_del",
+            Some("cus_concurrent_del"),
+            None,
+            HashSet::new(),
+            false,
+        )
+        .await
+        .unwrap();
+        rox_db_client::rox_user::confirm_rox_user_signup(&pool, &old_id.to_string())
+            .await
+            .unwrap();
+
+        let held_lock =
+            crate::outbound::signup_recovery::AccountDeletionGuard::acquire(&pool, old_id)
+                .await
+                .expect("test acquires shared account deletion guard first");
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/user/{old_id}")))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth_client = fusionauth_client(server.uri());
+        let deletion = DbOnlyDeletionGateway::new(pool.clone());
+        let adapter =
+            SignupRecoveryAdapter::new(&pool, &auth_client, &NoAgentInvites, &deletion, None);
+        let incoming = IncomingSignup {
+            fusionauth_user_id: &new_id,
+            email,
+            username: email,
+            is_verified: true,
+            requested_agent: false,
+        };
+
+        let err = resolve_existing_signup_account(&adapter, &incoming)
+            .await
+            .expect_err("concurrent cleanup must fail fast while advisory lock is held");
+        assert!(
+            matches!(
+                err,
+                SignupRecoveryError::Infrastructure(ref inner)
+                    if matches!(
+                        inner.downcast_ref::<crate::outbound::signup_recovery::AccountDeletionLockError>(),
+                        Some(crate::outbound::signup_recovery::AccountDeletionLockError::AlreadyInProgress)
+                    )
+            ),
+            "expected AccountDeletionLockError::AlreadyInProgress, got: {err:?}"
+        );
+        assert!(
+            deletion.deleted_accounts.lock().unwrap().is_empty(),
+            "duplicate delete_user_data must not run while another cleanup holds the lock"
+        );
+
+        held_lock.release().await;
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn rekey_fails_fast_while_account_deletion_guard_is_held(pool: PgPool) {
+        let old_id = Uuid::now_v7();
+        let new_id = Uuid::now_v7();
+        let email = "rekey-vs-delete@example.com";
+
+        rox_db_client::user::create_user::create_user(
+            &pool,
+            &old_id.to_string(),
+            email,
+            email,
+            true,
+            "cus_rekey_del",
+            Some("cus_rekey_del"),
+            None,
+            HashSet::new(),
+            false,
+        )
+        .await
+        .unwrap();
+
+        let held_lock =
+            crate::outbound::signup_recovery::AccountDeletionGuard::acquire(&pool, old_id)
+                .await
+                .expect("test simulates in-flight delete_user_webhook");
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/user/{old_id}")))
+            .respond_with(ResponseTemplate::new(404))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth_client = fusionauth_client(server.uri());
+        let deletion = DbOnlyDeletionGateway::new(pool.clone());
+        let adapter =
+            SignupRecoveryAdapter::new(&pool, &auth_client, &NoAgentInvites, &deletion, None);
+        let incoming = IncomingSignup {
+            fusionauth_user_id: &new_id,
+            email,
+            username: email,
+            is_verified: true,
+            requested_agent: false,
+        };
+
+        let err = resolve_existing_signup_account(&adapter, &incoming)
+            .await
+            .expect_err("rekey must fail fast while delete_user_webhook holds account guard");
+        assert!(
+            matches!(
+                err,
+                SignupRecoveryError::Infrastructure(ref inner)
+                    if matches!(
+                        inner.downcast_ref::<crate::outbound::signup_recovery::AccountDeletionLockError>(),
+                        Some(crate::outbound::signup_recovery::AccountDeletionLockError::AlreadyInProgress)
+                    )
+            ),
+            "expected AccountDeletionLockError::AlreadyInProgress, got: {err:?}"
+        );
+
+        let still_old = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+            &pool,
+            &old_id.to_string(),
+            email,
+        )
+        .await
+        .unwrap();
+        assert!(
+            still_old.is_some(),
+            "old account must remain untouched while deletion guard is held"
+        );
+
+        held_lock.release().await;
+    }
 }

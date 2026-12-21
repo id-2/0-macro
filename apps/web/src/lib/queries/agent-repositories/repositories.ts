@@ -9,7 +9,7 @@ function fetchAgentRepositories() {
 
 /**
  * The GitHub repositories the signed-in user can hand a coding session: every
- * repository under an installation of Rox's GitHub App they or their teams
+ * repository under an installation of Macro's GitHub App they or their teams
  * made. The same list the create-session API authorizes an explicit
  * repository against, so what a picker offers is exactly what a session may
  * select.

@@ -6,13 +6,16 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{AccountHolderOrInternal, MacroAuthorizationExtractor};
-use macro_middleware::tracking::ClientIp;
+use rox_middleware::tracking::ClientIp;
+use {
+    rox_authorization_inbound::AccountHolderOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 use fusionauth::identity_provider::{IdentityProviderLink, LinkUserRequest};
 
-use model::response::{EmptyResponse, ErrorResponse};
+use shared_types::response::{EmptyResponse, ErrorResponse};
 
 #[derive(serde::Deserialize)]
 pub struct Params {
@@ -37,14 +40,14 @@ pub struct Params {
 pub async fn handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
     extract::Path(Params { code }): extract::Path<Params>,
 ) -> Result<Response, Response> {
     tracing::info!("verify_merge_request");
     let user_context = &authorization.authorization.user.user_context;
 
-    let (account_merge_request_id, to_merge_macro_user_id) =
-        macro_db_client::account_merge_request::get_merge_request_info(
+    let (account_merge_request_id, to_merge_rox_user_id) =
+        rox_db_client::account_merge_request::get_merge_request_info(
             &ctx.db,
             &user_context.fusion_user_id,
             &code,
@@ -76,7 +79,7 @@ pub async fn handler(
     // grab existing links
     let links = ctx
         .auth_client
-        .get_links(&to_merge_macro_user_id, None)
+        .get_links(&to_merge_rox_user_id, None)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "unable to get links");
@@ -84,14 +87,13 @@ pub async fn handler(
         })?;
 
     // get stripe customer
-    let stripe_customer =
-        macro_db_client::macro_user::get_macro_user(&ctx.db, &to_merge_macro_user_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(error=?e, "unable to get macro user");
-                (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
-            })?
-            .stripe_customer_id;
+    let stripe_customer = rox_db_client::rox_user::get_rox_user(&ctx.db, &to_merge_rox_user_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error=?e, "unable to get macro user");
+            (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+        })?
+        .stripe_customer_id;
 
     let mut transaction = ctx.db.begin().await.map_err(|e| {
         tracing::error!(error=?e, "failed to begin transaction");
@@ -104,11 +106,11 @@ pub async fn handler(
             .into_response()
     })?;
 
-    // macrodb
-    macro_db_client::account_merge_request::merge_accounts(
+    // roxdb
+    rox_db_client::account_merge_request::merge_accounts(
         &mut transaction,
         &user_context.fusion_user_id,
-        &to_merge_macro_user_id,
+        &to_merge_rox_user_id,
     )
     .await
     .map_err(|e| {
@@ -123,10 +125,10 @@ pub async fn handler(
     })?;
 
     // delete fusionauth user
-    // NOTE: this will **not** delete any macrodb items for the user because we have a record in
+    // NOTE: this will **not** delete any roxdb items for the user because we have a record in
     // `account_merge_request` to cause the delete user webhook to early exit
     ctx.auth_client
-        .delete_user(&to_merge_macro_user_id)
+        .delete_user(&to_merge_rox_user_id)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "unable to delete fusionauth user");
@@ -175,7 +177,7 @@ pub async fn handler(
     // though in reality there should be no reason commiting the transaction would fail since we
     // have no deferred constraints
     transaction.commit().await.map_err(|e| {
-        tracing::error!(error=?e, to_merge_macro_user_id=?to_merge_macro_user_id, macro_user_id=?user_context.fusion_user_id, "failed to commit transaction");
+        tracing::error!(error=?e, to_merge_rox_user_id=?to_merge_rox_user_id, rox_user_id=?user_context.fusion_user_id, "failed to commit transaction");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(ErrorResponse {
@@ -199,7 +201,7 @@ pub async fn handler(
 
     // delete merge request
     // NOTE: this is ok to fail as it will be auto-deleted from cleanup worker
-    let _ = macro_db_client::account_merge_request::delete_account_merge_request(
+    let _ = rox_db_client::account_merge_request::delete_account_merge_request(
         &ctx.db,
         &account_merge_request_id,
     )

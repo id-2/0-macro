@@ -32,7 +32,7 @@ const NOTHING_RESTORED: RestoredRequest = { description: '' };
 
 /**
  * Production composition for New routine's background drafts
- * (`enable-routine-background-drafts`): the draft carries on when the dialog
+ * (`enable-routine-background-drafts-v2`): the draft carries on when the dialog
  * closes, and the app's pill and toasts report it from then on.
  */
 export function RoutineBackgroundDrafts(props: {

@@ -5,7 +5,7 @@ import { useTutorialCompleted } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isPlatform } from '@core/util/platform';
 import { catchToResult } from '@core/util/result';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { useNotificationSettings } from '@notifications/notification-settings';
 import PhoneIncoming from '@phosphor/phone-incoming.svg';
 import { useIsAuthenticated } from '@queries/auth';
@@ -132,19 +132,24 @@ function FullScreenCallToastTrigger(props: { onHide: () => void }) {
   onMount(() => {
     const toastId = toast.custom(
       {
-        title: 'Lock-screen calls',
-        dismissLabel: t('common.notNow'),
+        get title() {
+          return t('channelUi.lockScreenCalls');
+        },
+        get dismissLabel() {
+          return t('common.notNow');
+        },
         icon: PhoneIncoming,
         color: 'var(--color-accent)',
         content: () => (
           <div class="text-xs text-ink-extra-muted">
-            Allow full-screen notifications so incoming calls open even when
-            your phone is locked.
+            {t('channelUi.allowFullScreenCallsDescription')}
           </div>
         ),
         actions: [
           {
-            label: 'Allow',
+            get label() {
+              return t('channelUi.allow');
+            },
             onClick: () =>
               fireAndForget(openFullScreenIntentSettings(), 'channel-call'),
           },

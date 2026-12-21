@@ -1,0 +1,34 @@
+# DO NOT EDIT — regenerate with `cargo x workflows` (from the repository root).
+# Source: tooling/xtask/crates/xtask_workflows/src/workflows/observability_aws.rs
+name: Observability AWS layer
+on:
+  workflow_call: {}
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: Render and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          clean: 'false'
+          persist-credentials: 'false'
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '10000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+      - name: Free disk space
+        run: |-
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+      - name: Render and validate the OpenTofu configs
+        run: nix flake check --print-build-logs
+        shell: bash
+        working-directory: infra/k8s/observability/aws
+      - name: Teardown Nix
+        if: always()
+        uses: ./.github/actions/teardown-nix

@@ -1,0 +1,38 @@
+[package]
+name = "enterprise"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+outbound = ["dep:sqlx"]
+inbound = [
+  "dep:axum",
+  "dep:entity_access_inbound",
+  "dep:rox_authorization_core",
+  "dep:rox_authorization_inbound",
+  "dep:model_error_response",
+  "dep:utoipa",
+]
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true, optional = true }
+entity_access_core = { workspace = true }
+entity_access_inbound = { workspace = true, optional = true }
+rox_authorization_core = { workspace = true, optional = true }
+rox_authorization_inbound = { workspace = true, optional = true }
+rox_user_id = { workspace = true }
+rox_uuid = { workspace = true }
+model_error_response = { workspace = true, optional = true }
+serde = { workspace = true }
+sqlx = { workspace = true, optional = true }
+strum = { workspace = true }
+thiserror = { workspace = true }
+utoipa = { workspace = true, optional = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace_hack" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

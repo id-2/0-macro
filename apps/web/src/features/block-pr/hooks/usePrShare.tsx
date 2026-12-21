@@ -1,13 +1,14 @@
+import { t } from '@app/lib/i18n';
+import { DialogClosesOnNavigation } from '@components/app/mobile/close-on-navigation';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { ForwardToChannel } from '@core/component/ForwardToChannel';
 import { isMobile } from '@core/mobile/isMobile';
-import { fireAndForget } from '@core/util/fireAndForget';
 import { buildSimpleEntityUrl } from '@core/util/url';
 import { useCopyLink } from '@core/util/useCopyLink';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import { Dialog } from '@kobalte/core/dialog';
-import { Button, Panel } from '@ui';
+import { CopyButton, Panel } from '@ui';
 import { type Accessor, createSignal, Show } from 'solid-js';
 
 interface PrShareModalProps {
@@ -35,7 +36,7 @@ function PrShareModal(props: PrShareModalProps) {
           <MobileDrawer.Portal>
             <MobileDrawer.Overlay />
             <MobileDrawer.Content
-              aria-label="Share"
+              aria-label={t('prPage.share')}
               class="h-[80vh] overflow-y-auto"
             >
               <div class="flex justify-center pt-3 pb-1 shrink-0">
@@ -58,15 +59,13 @@ function PrShareModal(props: PrShareModalProps) {
                 submitPermissionInfo={undefined}
               />
               <div class="px-4 py-3 border-t border-edge-muted">
-                <Button
+                <CopyButton
                   variant="secondary"
-                  onClick={() =>
-                    fireAndForget(props.copyLink(), 'pr-share-modal')
-                  }
+                  onClick={() => props.copyLink()}
+                  icon={<CopyIcon class="size-4" />}
                 >
-                  <CopyIcon class="size-4" />
-                  <span>Copy Link</span>
-                </Button>
+                  <span>{t('prPage.copyShareLink')}</span>
+                </CopyButton>
               </div>
             </MobileDrawer.Content>
           </MobileDrawer.Portal>
@@ -74,6 +73,7 @@ function PrShareModal(props: PrShareModalProps) {
       }
     >
       <Dialog onOpenChange={props.onOpenChange} open={props.open}>
+        <DialogClosesOnNavigation />
         <Dialog.Portal>
           <Dialog.Overlay class="z-modal fixed inset-0 scrim-glass" />
           <div class="z-modal fixed inset-0">
@@ -88,7 +88,7 @@ function PrShareModal(props: PrShareModalProps) {
               >
                 <Panel.Header class="px-4">
                   <Dialog.Title class="flex items-center gap-1.5 min-w-0 overflow-hidden whitespace-nowrap w-full text-sm font-medium">
-                    <span class="shrink-0">Share:</span>
+                    <span class="shrink-0">{t('prPage.sharePrefix')}</span>
                     <EntityIcon targetType="pr" size="sm" class="shrink-0" />
                     <span class="truncate">{props.name}</span>
                   </Dialog.Title>
@@ -114,18 +114,15 @@ function PrShareModal(props: PrShareModalProps) {
                 <Panel.Body>
                   <div class="flex items-center justify-between p-4 text-sm">
                     <span class="text-ink-muted">
-                      Anyone with access to the PR on GitHub can view it in
-                      Rox
+                      {t('prPage.shareLinkAccessText')}
                     </span>
-                    <Button
+                    <CopyButton
                       variant="secondary"
-                      onClick={() =>
-                        fireAndForget(props.copyLink(), 'pr-share-modal')
-                      }
+                      onClick={() => props.copyLink()}
+                      icon={<CopyIcon class="size-4" />}
                     >
-                      <CopyIcon class="size-4" />
-                      <span>Copy Link</span>
-                    </Button>
+                      <span>{t('prPage.copyShareLink')}</span>
+                    </CopyButton>
                   </div>
                 </Panel.Body>
               </Panel>

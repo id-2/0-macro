@@ -31,7 +31,7 @@ export function docsHref(href: string, slug = ''): string {
   if (href.startsWith('https://rox.one/video/tutorials/'))
     return href.slice('https://rox.one'.length);
   if (href.startsWith('/video/tutorials/')) return href;
-  if (/^https:\/\/docs\.rox\.one(?:\/|$)/.test(href)) {
+  if (/^https:\/\/docs\.macro\.com(?:\/|$)/.test(href)) {
     href = href.slice('https://docs.rox.one'.length) || '/';
   }
   const isFeature = FEATURE_PAGES.some(
@@ -100,7 +100,7 @@ function files(directory: string): string[] {
 
 function docsIndex(full = false): string {
   return (
-    '# Rox documentation\n\n' +
+    '# Macro documentation\n\n' +
     files(docsRoot)
       .filter((file) => file.endsWith('.mdx'))
       .sort()

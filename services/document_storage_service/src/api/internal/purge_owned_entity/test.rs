@@ -11,16 +11,23 @@ use axum::{
     routing::delete,
 };
 use bot_id::BotId;
-use entity_registry::{OwnedPurgeOutcome, Owner, PurgeOwnedEntity};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use macro_auth::middleware::decode_jwt::{JwtValidationArgs, MacroAccessToken};
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationServiceImpl,
-    MacroAuthorizationState, NoBotAuthorizer, NoUserApiKeyAuthorizer,
-};
 use rootcause::Report;
+use rox_auth::middleware::decode_jwt::{JwtValidationArgs, RoxAccessToken};
 use tower::ServiceExt;
 use uuid::Uuid;
+use {
+    entity_registry_core::OwnedPurgeOutcome, entity_registry_core::Owner,
+    entity_registry_core::PurgeOwnedEntity,
+};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_core::ports::NoBotAuthorizer,
+    rox_authorization_core::ports::NoUserApiKeyAuthorizer,
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
 
 use super::{OwnedPurgeState, ROUTE, handler};
 use crate::api::context::AuthorizationService;
@@ -103,17 +110,15 @@ impl Services {
                 self.chats.clone(),
                 self.projects.clone(),
             ),
-            authorization: MacroAuthorizationState::new(Arc::new(
-                MacroAuthorizationServiceImpl::new(
-                    MacroAuthJwtValidator::new(JwtValidationArgs::new_testing()),
-                    InternalAuthConfig {
-                        api_key: INTERNAL_KEY.into(),
-                        default_user_id: None,
-                    },
-                    NoBotAuthorizer,
-                    NoUserApiKeyAuthorizer,
-                ),
-            )),
+            authorization: RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+                RoxAuthJwtValidator::new(JwtValidationArgs::new_testing()),
+                InternalAuthConfig {
+                    api_key: INTERNAL_KEY.into(),
+                    default_user_id: None,
+                },
+                NoBotAuthorizer,
+                NoUserApiKeyAuthorizer,
+            ))),
         };
         Router::new()
             .route(ROUTE, delete(handler::<FakePurger, FakePurger, FakePurger>))
@@ -128,7 +133,7 @@ impl Services {
 #[derive(Clone, FromRef)]
 struct TestState {
     purge: OwnedPurgeState<FakePurger, FakePurger, FakePurger>,
-    authorization: MacroAuthorizationState<AuthorizationService>,
+    authorization: RoxAuthorizationState<AuthorizationService>,
 }
 
 fn team_owner() -> Owner {
@@ -148,16 +153,17 @@ fn user_access_token() -> String {
         .unwrap()
         .as_secs() as usize
         + 3_600;
-    let claims = MacroAccessToken {
+    let claims = RoxAccessToken {
         aud: String::new(),
         exp: expires_in_an_hour,
         tid: "test-tenant".into(),
         iss: String::new(),
         email: "member@example.com".into(),
         fusion_user_id: "test-fusion-user".into(),
-        macro_user_id: "macro|member@example.com".into(),
-        macro_organization_id: None,
-        root_macro_id: None,
+        rox_user_id: "macro|member@example.com".into(),
+        rox_organization_id: None,
+        root_rox_id: None,
+        access_generation: None,
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("test-access-token".into());

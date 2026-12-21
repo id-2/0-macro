@@ -8,7 +8,6 @@ import {
 import { getWebOrigin } from '@core/util/webOrigin';
 import CheckIcon from '@icon/system/regular/check.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import {
@@ -16,7 +15,8 @@ import {
   usePatchTeamMutation,
 } from '@queries/team/teams';
 import type { Team as TeamSummary } from '@service-auth/generated/schemas/team';
-import { Button, cn, Dialog, Panel, Tabs, Tooltip } from '@ui';
+import { Button, CopyButton, Dialog, Panel, Tabs, Tooltip } from '@ui';
+import { Spinner } from '@ui/components/Spinner';
 import { createSignal, Show } from 'solid-js';
 import {
   SettingsCard,
@@ -24,7 +24,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from './primitives';
-import { TEAM_NAME_MAX_LENGTH, teamNameSchema, useTeamViewer } from './Team';
+import { teamNameSchema, useTeamViewer } from './Team';
 import {
   buildTeamTaskAutolinkTargetUrl,
   getTeamSlugError,
@@ -63,7 +63,7 @@ function SaveCancelButtons(props: {
           onClick={props.onSave}
         >
           <Show when={props.pending} fallback={<CheckIcon class="size-4" />}>
-            <SpinnerIcon class="size-4 animate-spin" />
+            <Spinner size="sm" decorative />
           </Show>
         </Button>
       </Tooltip>
@@ -110,18 +110,6 @@ export function TeamGeneral(props: { team: TeamSummary }) {
   const hasTeamNameChanged = () => {
     const editing = editingTeamName();
     return editing !== undefined && editing.trim() !== props.team.name;
-  };
-  const teamNameError = () => {
-    const editing = editingTeamName();
-    if (editing === undefined) return undefined;
-    const parsed = teamNameSchema.safeParse(editing);
-    return parsed.success ? undefined : parsed.error.issues[0]?.message;
-  };
-  const teamNameCountColor = () => {
-    const len = teamNameValue().trim().length;
-    if (len > TEAM_NAME_MAX_LENGTH) return 'text-failure-ink';
-    if (len > TEAM_NAME_MAX_LENGTH - 10) return 'text-alert-ink';
-    return 'text-ink-muted';
   };
 
   const teamSlugValue = () => editingTeamSlug() ?? props.team.slug;
@@ -231,10 +219,11 @@ export function TeamGeneral(props: { team: TeamSummary }) {
     );
     try {
       await navigator.clipboard.writeText(targetUrl);
-      toast.success('GitHub autolink URL copied');
+      return true;
     } catch (error) {
       console.error('Failed to copy GitHub autolink URL', error);
       toast.failure('Failed to copy GitHub autolink URL');
+      return false;
     }
   };
 
@@ -293,44 +282,30 @@ export function TeamGeneral(props: { team: TeamSummary }) {
                 }
               >
                 <div class="flex items-center gap-2">
-                  <div class="flex flex-col items-end gap-1 min-w-0">
-                    <input
-                      type="text"
-                      value={teamNameValue()}
-                      onInput={(e) => setEditingTeamName(e.currentTarget.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          if (hasTeamNameChanged() && !teamNameError()) {
-                            handleSaveTeamName();
-                          }
-                        } else if (e.key === 'Escape') {
-                          handleCancelTeamNameEdit();
-                          e.currentTarget.blur();
+                  <input
+                    type="text"
+                    value={teamNameValue()}
+                    onInput={(e) => setEditingTeamName(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        if (hasTeamNameChanged() && editingTeamName()?.trim()) {
+                          handleSaveTeamName();
                         }
-                      }}
-                      placeholder="Enter team name"
-                      class="settings-input w-56 mobile:w-32"
-                      aria-invalid={!!teamNameError()}
-                    />
-                    <Show when={editingTeamName() !== undefined}>
-                      <div class="flex w-full items-center justify-between gap-2 text-xs">
-                        <Show when={teamNameError()} fallback={<span />}>
-                          <span class="text-failure-ink">
-                            {teamNameError()}
-                          </span>
-                        </Show>
-                        <span class={cn('tabular-nums', teamNameCountColor())}>
-                          {teamNameValue().length}/{TEAM_NAME_MAX_LENGTH}
-                        </span>
-                      </div>
-                    </Show>
-                  </div>
+                      } else if (e.key === 'Escape') {
+                        handleCancelTeamNameEdit();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    placeholder="Enter team name"
+                    class="settings-input w-56 mobile:w-32"
+                  />
                   <Show when={hasTeamNameChanged()}>
                     <SaveCancelButtons
                       onSave={handleSaveTeamName}
                       onCancel={handleCancelTeamNameEdit}
                       saveDisabled={
-                        patchTeamMutation.isPending || !!teamNameError()
+                        patchTeamMutation.isPending ||
+                        !editingTeamName()?.trim()
                       }
                       pending={patchTeamMutation.isPending}
                     />
@@ -406,14 +381,14 @@ export function TeamGeneral(props: { team: TeamSummary }) {
               }
               hideDescriptionOnMobile
             >
-              <Button
+              <CopyButton
                 variant="secondary"
                 size="sm"
                 onClick={handleCopyGithubAutolinkUrl}
+                icon={<CopyIcon class="size-4" />}
               >
-                <CopyIcon class="size-4" />
                 Copy target URL
-              </Button>
+              </CopyButton>
             </SettingsRow>
 
             <Show when={isAdminOrOwner()}>
@@ -482,7 +457,7 @@ export function TeamGeneral(props: { team: TeamSummary }) {
                 Cancel
               </Button>
               <Button
-                variant="danger"
+                variant="secondary"
                 disabled={!canDeleteTeam() || deleteTeamMutation.isPending}
                 onClick={handleDeleteTeam}
               >
@@ -490,7 +465,7 @@ export function TeamGeneral(props: { team: TeamSummary }) {
                   when={deleteTeamMutation.isPending}
                   fallback="Delete Team"
                 >
-                  <SpinnerIcon class="size-4 animate-spin" />
+                  <Spinner size="sm" decorative />
                 </Show>
               </Button>
             </div>

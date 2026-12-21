@@ -1,0 +1,113 @@
+import { isTauri } from './platform';
+
+const Hosts = {
+  Prod: 'rox.one',
+  Dev: 'dev.rox.one',
+  Staging: 'staging.rox.one',
+  Localhost: 'localhost',
+  // The webview's own origin under the http asset scheme (e.g. Windows/Android),
+  // where `window.location.hostname` is `tauri.localhost` rather than `localhost`.
+  TauriLocalhost: 'tauri.localhost',
+} as const;
+
+function cleanHostname(hostname: string): string {
+  // Strip only a leading `www.` (parity with the Rust `strip_prefix("www.")`);
+  // a bare `replace('www.', '')` would also collapse a mid-string occurrence,
+  // e.g. `macro.www.com` -> `rox.one`, letting a foreign host masquerade as
+  // a Macro one.
+  return hostname.toLowerCase().replace(/^www\./, '');
+}
+
+export function isValidMacroAppHostname(hostname: string): boolean {
+  const current = cleanHostname(window.location.hostname);
+  const target = cleanHostname(hostname);
+  if (current === target) {
+    return true;
+  }
+  if (
+    (target === Hosts.Dev && current === Hosts.Localhost) ||
+    (target === Hosts.Localhost && current === Hosts.Dev)
+  ) {
+    return true;
+  }
+  // On Tauri, window.location.hostname is 'localhost' (custom tauri:// scheme)
+  // or 'tauri.localhost' (http asset scheme, e.g. Windows/Android), but Macro
+  // links are built with the real web origin (rox.one, dev.rox.one, or
+  // staging.rox.one). Accept any recognized Macro host when running inside
+  // the native Tauri app (mirrors APP_LINK_HOSTS on the Rust side).
+  if (
+    isTauri() &&
+    (current === Hosts.Localhost || current === Hosts.TauriLocalhost)
+  ) {
+    return (
+      target === Hosts.Prod || target === Hosts.Dev || target === Hosts.Staging
+    );
+  }
+  return false;
+}
+
+type InternalAppLink = {
+  path: string;
+  query: string;
+  fragment?: string;
+};
+
+/**
+ * Parses a canonical `rox://kb/<document_id>` item link into its document ID.
+ * Explicitly rejects unsupported schemes (`x-devonthink*`, `x-rox://`, etc.).
+ */
+export function parseKbItemLink(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('x-devonthink') || lower.startsWith('x-rox://')) {
+    return null;
+  }
+  if (!lower.startsWith('rox://kb/')) {
+    return null;
+  }
+  const rest = trimmed.slice('rox://kb/'.length);
+  const id = rest.split(/[?#]/)[0]?.trim() ?? '';
+  if (!id || id.includes('/')) {
+    return null;
+  }
+  return id;
+}
+
+/**
+ * Parses an absolute URL pointing at the Rox web app (e.g.
+ * `https://rox.one/app/channel/<id>?message=<id>` or `rox://kb/<id>`) into a
+ * router path, query and fragment; a booking receipt link keeps its private
+ * token in the fragment. Returns null for anything that is not a recognized
+ * Rox link or uses a rejected scheme.
+ *
+ * The `/app` prefix is stripped because the Tauri router uses `/` as its
+ * base (mirrors `RoxScheme::from_url` on the Rust side).
+ */
+export function parseInternalAppLink(url: string): InternalAppLink | null {
+  const kbRecordId = parseKbItemLink(url);
+  if (kbRecordId !== null) {
+    return {
+      path: '/kb',
+      query: `record=${encodeURIComponent(kbRecordId)}`,
+    };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  const pathname = parsed.pathname;
+  if (pathname !== '/app' && !pathname.startsWith('/app/')) {
+    return null;
+  }
+  if (!isValidMacroAppHostname(parsed.hostname)) {
+    return null;
+  }
+  return {
+    path: pathname.slice('/app'.length) || '/',
+    query: parsed.search.slice(1),
+    fragment: parsed.hash.slice(1) || undefined,
+  };
+}

@@ -1,12 +1,12 @@
-import { ListSkeleton } from '@app/components/view-shell/ListSkeleton';
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { confirmJoiningTeam } from '@app/features/team-invitations/confirm-join-team';
 import { t } from '@app/lib/i18n';
-import { enableAgentTeammates } from '@core/constant/featureFlags';
+import { usePending } from '@app/observability/flow';
+import { isAllowedHandle } from '@core/constant/mailbox-handle';
 import { useUserId } from '@core/context/user';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
+import { fireAndForget } from '@core/util/fireAndForget';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import {
@@ -16,13 +16,19 @@ import {
 } from '@queries/team/invitations';
 import { useInviteToTeamMutation } from '@queries/team/invites';
 import {
+  formatTeamProfileUrl,
+  normalizeTeamHandleInput,
+  TEAM_STORAGE_CONTRIBUTION_OPTIONS,
+  type TeamVisibility,
   useCreateTeamWithInvitesMutation,
+  useCurrentTeamQuery,
   useTeamQuery,
   useUserTeamsQuery,
 } from '@queries/team/teams';
 import type { Team as TeamSummary } from '@service-auth/generated/schemas/team';
 import type { TeamInviteDetails } from '@service-auth/generated/schemas/teamInviteDetails';
-import { Button, cn, Dialog, Panel, Tabs, Tooltip } from '@ui';
+import { Button, cn, Dialog, Panel, Tooltip } from '@ui';
+import { Spinner } from '@ui/components/Spinner';
 import {
   type Accessor,
   createMemo,
@@ -36,19 +42,17 @@ import {
   Switch,
 } from 'solid-js';
 import { z } from 'zod';
+import { SettingsPageSkeleton } from './components/settings-skeletons';
 import { SettingsCard, SettingsPage, SettingsSection } from './primitives';
 import {
   CopyTeamInviteLinkButton,
   TeamInviteLinkSection,
 } from './TeamInviteLinkSection';
 import { isTeamAdminOrOwner } from './teamMemberPermissions';
-import { InviteAgentPanel } from './views/invite-agent-panel';
 
 const emailSchema = z.string().email();
 
 type InviteEntry = { email: string };
-
-type InviteKind = 'people' | 'agent';
 
 const EMPTY_INVITE: InviteEntry = { email: '' };
 
@@ -207,7 +211,7 @@ function InviteEmailsInput(props: {
 }
 
 function InviterName(props: { inviterId: string }) {
-  const displayName = () => getDisplayName(tryMacroId(props.inviterId));
+  const displayName = () => getDisplayName(tryRoxId(props.inviterId));
   return <span class="font-medium">{displayName()}</span>;
 }
 
@@ -240,7 +244,7 @@ function UserInviteRow(props: {
           onClick={props.onDecline}
         >
           <Show when={props.isDeclining} fallback="Decline">
-            <SpinnerIcon class="size-4 animate-spin" />
+            <Spinner size="sm" decorative />
           </Show>
         </Button>
         <Button
@@ -250,7 +254,7 @@ function UserInviteRow(props: {
           onClick={props.onAccept}
         >
           <Show when={props.isAccepting} fallback="Join">
-            <SpinnerIcon class="size-4 animate-spin" />
+            <Spinner size="sm" decorative />
           </Show>
         </Button>
       </div>
@@ -265,10 +269,25 @@ function TeamInvites() {
   const [showCreateModal, setShowCreateModal] = createSignal(false);
 
   const invites = () => userInvitesQuery.data?.invites ?? [];
+  // The invite being confirmed: asking first reads billing and may open a
+  // dialog, and a second click meanwhile (on any invite: one team at a time)
+  // opens no second dialog and sends no second join.
+  const [confirming, setConfirming] = createSignal<string>();
+  const accept = async (teamInviteId: string) => {
+    if (confirming() || joinTeamMutation.isPending) return;
+    setConfirming(teamInviteId);
+    try {
+      if (!(await confirmJoiningTeam())) return;
+      joinTeamMutation.mutate({ teamInviteId });
+    } finally {
+      setConfirming(undefined);
+    }
+  };
 
   const isAccepting = (inviteId: string) =>
-    joinTeamMutation.isPending &&
-    joinTeamMutation.variables?.teamInviteId === inviteId;
+    confirming() === inviteId ||
+    (joinTeamMutation.isPending &&
+      joinTeamMutation.variables?.teamInviteId === inviteId);
   const isDeclining = (inviteId: string) =>
     rejectMutation.isPending &&
     rejectMutation.variables?.teamInviteId === inviteId;
@@ -297,9 +316,7 @@ function TeamInvites() {
               {(invite) => (
                 <UserInviteRow
                   invite={invite}
-                  onAccept={() =>
-                    joinTeamMutation.mutate({ teamInviteId: invite.id })
-                  }
+                  onAccept={() => fireAndForget(accept(invite.id), 'team')}
                   onDecline={() =>
                     rejectMutation.mutate({ teamInviteId: invite.id })
                   }
@@ -342,12 +359,20 @@ export function CreateTeamDialog(props: {
   const [teamNameError, setTeamNameError] = createSignal<string | undefined>(
     undefined
   );
+  const [teamHandle, setTeamHandle] = createSignal('');
+  const [teamHandleError, setTeamHandleError] = createSignal<
+    string | undefined
+  >(undefined);
+  const [visibility, setVisibility] = createSignal<TeamVisibility>('private');
+  const [storageContributionCapBytes, setStorageContributionCapBytes] =
+    createSignal<number>(0);
   const [invites, setInvites] = createSignal<InviteEntry[]>([EMPTY_INVITE]);
   const [inviteErrors, setInviteErrors] = createSignal<(string | undefined)[]>(
     []
   );
 
   const createTeamMutation = useCreateTeamWithInvitesMutation();
+  const normalizedHandle = () => normalizeTeamHandleInput(teamHandle());
 
   const charCountColor = () => {
     const len = teamName().trim().length;
@@ -363,6 +388,22 @@ export function CreateTeamDialog(props: {
     return result.success;
   };
 
+  const validateTeamHandle = () => {
+    const normalized = normalizedHandle();
+    if (!normalized) {
+      setTeamHandleError(undefined);
+      return true;
+    }
+    if (!isAllowedHandle(normalized)) {
+      setTeamHandleError(
+        '3–32 символа: латиница a–z, цифры, точка, дефис или подчёркивание; без системных имён'
+      );
+      return false;
+    }
+    setTeamHandleError(undefined);
+    return true;
+  };
+
   const validateInvites = () => {
     const { errors, hasError } = validateInviteEmails(invites());
     setInviteErrors(errors);
@@ -376,11 +417,19 @@ export function CreateTeamDialog(props: {
     }
   };
 
+  const handleTeamHandleChange = (value: string) => {
+    setTeamHandle(value);
+    if (teamHandleError()) {
+      setTeamHandleError(undefined);
+    }
+  };
+
   const handleCreate = () => {
     const isTeamNameValid = validateTeamName();
+    const isHandleValid = validateTeamHandle();
     const areInvitesValid = validateInvites();
 
-    if (!isTeamNameValid || !areInvitesValid) {
+    if (!isTeamNameValid || !isHandleValid || !areInvitesValid) {
       return;
     }
 
@@ -391,10 +440,15 @@ export function CreateTeamDialog(props: {
       .filter((i) => i.email.trim() !== '')
       .map((i) => ({ email: i.email.trim() }));
 
+    const handle = normalizedHandle();
+
     createTeamMutation.mutate(
       {
         name: result.data,
         invites: inviteEntries.length > 0 ? inviteEntries : undefined,
+        handle: handle || undefined,
+        visibility: visibility(),
+        storageContributionCapBytes: storageContributionCapBytes(),
       },
       { onSuccess: props.onClose }
     );
@@ -441,6 +495,77 @@ export function CreateTeamDialog(props: {
             </Show>
           </div>
           <div class="flex flex-col gap-1">
+            <label class="text-sm text-ink-muted">Публичный @handle</label>
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm text-ink-muted">@</span>
+              <input
+                type="text"
+                value={teamHandle()}
+                onInput={(e) => handleTeamHandleChange(e.currentTarget.value)}
+                onBlur={() => validateTeamHandle()}
+                placeholder="acme"
+                class="settings-input flex-1 min-w-0"
+                aria-invalid={!!teamHandleError()}
+              />
+            </div>
+            <Show when={normalizedHandle() && !teamHandleError()}>
+              <p class="font-mono text-xs text-ink-muted">
+                {formatTeamProfileUrl(normalizedHandle())}
+              </p>
+            </Show>
+            <Show when={teamHandleError()}>
+              <p class="text-xs text-failure-ink">{teamHandleError()}</p>
+            </Show>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-sm text-ink-muted">Приватность команды</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <Button
+                type="button"
+                variant={visibility() === 'private' ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setVisibility('private')}
+              >
+                Закрытая
+              </Button>
+              <Button
+                type="button"
+                variant={visibility() === 'public' ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setVisibility('public')}
+              >
+                Публичная
+              </Button>
+            </div>
+            <p class="text-xs text-ink-muted">
+              {visibility() === 'private'
+                ? 'По умолчанию страница команды скрыта; вход только по приглашению.'
+                : 'Страница команды видна на rox.one/@handle; просмотр никогда не добавляет в команду.'}
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-sm text-ink-muted">
+              Вклад в общий диск команды
+            </label>
+            <select
+              class="settings-input w-full"
+              value={String(storageContributionCapBytes())}
+              onChange={(e) =>
+                setStorageContributionCapBytes(Number(e.currentTarget.value))
+              }
+            >
+              <For each={TEAM_STORAGE_CONTRIBUTION_OPTIONS}>
+                {(option) => (
+                  <option value={String(option.bytes)}>{option.label}</option>
+                )}
+              </For>
+            </select>
+            <p class="text-xs text-ink-muted">
+              Команда получает 10 ГБ базового диска. Личная квота не
+              используется без явного согласия.
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
             <label class="text-sm text-ink-muted">
               Invite members (optional)
             </label>
@@ -464,12 +589,13 @@ export function CreateTeamDialog(props: {
               disabled={
                 createTeamMutation.isPending ||
                 !!teamNameError() ||
+                !!teamHandleError() ||
                 inviteErrors().some((e) => e !== undefined)
               }
               onClick={handleCreate}
             >
               <Show when={createTeamMutation.isPending} fallback="Create Team">
-                <SpinnerIcon class="size-4 animate-spin" />
+                <Spinner size="sm" decorative />
               </Show>
             </Button>
           </div>
@@ -480,26 +606,21 @@ export function CreateTeamDialog(props: {
 }
 
 /**
- * Invite people to an existing team by email. After sending, a second step
- * asks the inviter to give the invitees a heads-up with the team's invite
- * link: an email from someone they expect is far more likely to be opened.
+ * Invite people to an existing team by email. After sending invites, a second step asks the
+ * inviter to give the invitees a heads-up with the team's invite link: an
+ * email from someone they expect is far more likely to be opened.
  */
 export function InviteToTeamDialog(props: {
   teamId: string;
+  /** Optional public `@handle` of the team for v2 invite URLs. */
+  teamHandle?: string | null;
   /** Team admins and owners may reset or turn off the invite link. */
   canManageLink: boolean;
-  /** Team admins and owners may invite agent teammates, behind its flag. */
-  canInviteAgents?: boolean;
   open: boolean;
   onClose: () => void;
 }) {
   const inviteToTeamMutation = useInviteToTeamMutation();
-  const agentFlag = useFeatureFlag(enableAgentTeammates);
-  const canInviteAgents = () =>
-    !!props.canInviteAgents && !agentFlag().loading && agentFlag().enabled;
-  const [chosenKind, setChosenKind] = createSignal<InviteKind>('people');
-  // A rollout or role change that revokes agents falls back to people.
-  const kind = (): InviteKind => (canInviteAgents() ? chosenKind() : 'people');
+  const resolvedTeamHandle = () => props.teamHandle ?? null;
   // The addresses just invited; set once sending succeeds to show the
   // heads-up step.
   const [sent, setSent] = createSignal<string[]>();
@@ -528,7 +649,6 @@ export function InviteToTeamDialog(props: {
     setInvites([EMPTY_INVITE]);
     setInviteErrors([]);
     setSent(undefined);
-    setChosenKind('people');
     submission += 1;
     props.onClose();
   };
@@ -556,26 +676,12 @@ export function InviteToTeamDialog(props: {
     );
   };
 
-  const kindTabs = () => (
-    <Show when={canInviteAgents()}>
-      <Tabs
-        aria-label={t('teamAgents.inviteKind')}
-        touch="segmented"
-        fullWidth
-        options={[
-          { value: 'people', label: t('teamAgents.people') },
-          { value: 'agent', label: t('teamAgents.agent') },
-        ]}
-        value={kind()}
-        onChange={setChosenKind}
-      />
-    </Show>
-  );
-
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
-      <Panel depth={2} class="max-h-[75vh] text-ink rounded-xl">
-        <Panel.Header class="px-3 gap-2">
+      <Panel depth={2} class="max-h-[75vh] w-full text-ink rounded-xl">
+        {/* A phone sheet has no close button, so its title takes the body's
+            inset. */}
+        <Panel.Header class="px-3 gap-2 mobile:px-5">
           <Dialog.CloseButton as={Button} variant="ghost" size="icon-sm">
             <XIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />
           </Dialog.CloseButton>
@@ -590,25 +696,18 @@ export function InviteToTeamDialog(props: {
           {(emails) => (
             <InviteHeadsUpStep
               teamId={props.teamId}
+              teamHandle={resolvedTeamHandle()}
               emails={emails()}
               onDone={close}
             />
           )}
         </Show>
-        <Show when={!sent() && kind() === 'agent'}>
-          <InviteAgentPanel
-            teamId={props.teamId}
-            header={kindTabs()}
-            onCancel={close}
-            onInvited={close}
-          />
-        </Show>
-        <Show when={!sent() && kind() === 'people'}>
+        <Show when={!sent()}>
           <Panel.Body>
             <div class="flex flex-col gap-5 px-5 py-5">
-              {kindTabs()}
               <TeamInviteLinkSection
                 teamId={props.teamId}
+                teamHandle={resolvedTeamHandle()}
                 canManage={props.canManageLink}
               />
               <div class="h-px shrink-0 bg-edge-muted" />
@@ -647,7 +746,7 @@ export function InviteToTeamDialog(props: {
                     : 'Send invite';
                 })()}
               >
-                <SpinnerIcon class="size-4 animate-spin" />
+                <Spinner size="sm" decorative />
               </Show>
             </Button>
           </Panel.Footer>
@@ -664,6 +763,7 @@ export function InviteToTeamDialog(props: {
  */
 function InviteHeadsUpStep(props: {
   teamId: string;
+  teamHandle?: string | null;
   emails: string[];
   onDone: () => void;
 }) {
@@ -696,7 +796,10 @@ function InviteHeadsUpStep(props: {
         </div>
       </Panel.Body>
       <Panel.Footer class="justify-end gap-2 px-4 py-3">
-        <CopyTeamInviteLinkButton teamId={props.teamId} />
+        <CopyTeamInviteLinkButton
+          teamId={props.teamId}
+          teamHandle={props.teamHandle}
+        />
         <Button variant="primary" onClick={() => props.onDone()}>
           Done
         </Button>
@@ -763,14 +866,25 @@ export function useTeamViewer(team: Accessor<TeamSummary>) {
   };
 }
 
-function TeamContent(props: { children: (team: TeamSummary) => JSX.Element }) {
+function TeamContent(props: {
+  teamId?: string;
+  children: (team: TeamSummary) => JSX.Element;
+}) {
   const userTeamsQuery = useUserTeamsQuery();
   const userInvitesQuery = useUserInvitesQuery();
 
+  const linkedTeamQuery = useCurrentTeamQuery(() => props.teamId !== undefined);
+  usePending(
+    'settings.linked_team',
+    () => props.teamId !== undefined && linkedTeamQuery.isPending
+  );
+
   const team = createMemo(() => {
-    const teams = userTeamsQuery.data;
-    if (!teams || teams.length === 0) return null;
-    return teams[0];
+    if (props.teamId === undefined) return userTeamsQuery.data?.[0];
+    // The team endpoint reads the signed-in user's current team. Recheck the
+    // returned ID before opening the roster in case membership has changed.
+    const linkedTeam = linkedTeamQuery.data?.team;
+    return linkedTeam?.id === props.teamId ? linkedTeam : undefined;
   });
 
   const hasInvites = () => (userInvitesQuery.data?.invites?.length ?? 0) > 0;
@@ -779,6 +893,13 @@ function TeamContent(props: { children: (team: TeamSummary) => JSX.Element }) {
     <Switch>
       <Match when={team()} keyed>
         {(t) => props.children(t)}
+      </Match>
+      <Match when={props.teamId !== undefined}>
+        <SettingsPage title={t('settingsNav.teamMembers')}>
+          <p class="text-sm text-ink-muted">
+            {t('settingsNav.teamUnavailable')}
+          </p>
+        </SettingsPage>
       </Match>
       <Match when={hasInvites()}>
         <TeamInvites />
@@ -796,13 +917,14 @@ function TeamContent(props: { children: (team: TeamSummary) => JSX.Element }) {
  * they don't have one.
  */
 export function TeamPage(props: {
+  teamId?: string;
   children: (team: TeamSummary) => JSX.Element;
 }) {
   return (
     // Each state renders its own SettingsPage (scrolling, centered column) so
     // Team matches the Account/Appearance layout.
-    <Suspense fallback={<ListSkeleton.Bar class="m-6 h-4 w-32" />}>
-      <TeamContent>{props.children}</TeamContent>
+    <Suspense fallback={<SettingsPageSkeleton label="Loading team" />}>
+      <TeamContent teamId={props.teamId}>{props.children}</TeamContent>
     </Suspense>
   );
 }

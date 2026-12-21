@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { BlockTool } from '@components/app/block-tool';
 import type { FileOperation } from '@components/app/split-layout/components/SplitFileMenu';
 import { Permissions } from '@core/component/SharePermissions';
@@ -32,7 +33,8 @@ export function agentSessionFileOperations(
     ...(permissions === Permissions.OWNER
       ? [
           {
-            label: archived ? 'Unarchive' : 'Archive',
+            id: 'archive',
+            label: archived ? t('common.unarchive') : t('common.archive'),
             icon: TrayIcon,
             action: setArchived,
           },
@@ -43,7 +45,7 @@ export function agentSessionFileOperations(
     ...(repositoryUrl
       ? [
           {
-            label: 'Open repository',
+            label: t('common.openRepository'),
             icon: GitBranch,
             action: () => openExternalUrl(repositoryUrl),
           },
@@ -59,7 +61,13 @@ export function agentSessionTitle(
 ): string {
   const name = session?.name;
   if (name && name !== 'Agent Session') return name;
-  return transcriptTitle ?? name ?? sessionHarnessTitle(session ?? {});
+  return (
+    transcriptTitle ??
+    (name === 'Agent Session'
+      ? t('common.agentSessionDefaultTitle')
+      : name) ??
+    sessionHarnessTitle(session ?? {})
+  );
 }
 
 /** What both agent session headers show and act on. */
@@ -131,8 +139,10 @@ export function useAgentSessionHeader(props: {
     openExternally: {
       label: () => {
         const provider = props.session()?.external?.provider;
-        if (!provider) return 'Open externally';
-        return `Open in ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`;
+        if (!provider) return t('common.openExternally');
+        return t('common.openInProvider', {
+          provider: `${provider.charAt(0).toUpperCase()}${provider.slice(1)}`,
+        });
       },
       icon: ArrowSquareOut,
       action: () => {
@@ -142,7 +152,7 @@ export function useAgentSessionHeader(props: {
       condition: () => Boolean(props.session()?.external?.url),
     },
     share: {
-      label: 'Share',
+      label: () => t('common.share'),
       icon: ShareIcon,
       action: openShare,
       condition: () => Boolean(entity()),

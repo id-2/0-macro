@@ -33,7 +33,7 @@ describe('resolveSendingInbox', () => {
 
   it('matches a named sender whatever its case', () => {
     expect(
-      resolveSendingInbox(inboxes, { draftFrom: '  Retep@rox.one ' })
+      resolveSendingInbox(inboxes, { draftFrom: '  Retep@Rox.one ' })
     ).toBe(alt);
   });
 

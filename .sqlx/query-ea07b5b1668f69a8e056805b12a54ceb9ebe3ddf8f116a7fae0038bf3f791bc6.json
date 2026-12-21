@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.rox_id FROM email_threads t JOIN email_links l ON l.id = t.link_id WHERE t.id = $1 FOR SHARE OF t, l",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ea07b5b1668f69a8e056805b12a54ceb9ebe3ddf8f116a7fae0038bf3f791bc6"
+}

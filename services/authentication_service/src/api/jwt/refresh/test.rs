@@ -12,8 +12,9 @@ use axum::{
 };
 use fusionauth::FusionAuthClient;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use macro_auth::{constant::MACRO_REFRESH_TOKEN_HEADER, middleware::decode_jwt::JwtValidationArgs};
-use model::response::UserTokensResponse;
+use rox_auth::{constant::ROX_REFRESH_TOKEN_HEADER, middleware::decode_jwt::JwtValidationArgs};
+use shared_types::response::UserTokensResponse;
+use sqlx::PgPool;
 use tower::{ServiceBuilder, ServiceExt};
 use tower_cookies::CookieManagerLayer;
 use wiremock::{
@@ -32,6 +33,7 @@ const TWO_HOURS: u64 = 7200;
 struct RefreshState {
     auth_client: Arc<FusionAuthClient>,
     jwt: JwtValidationArgs,
+    db: PgPool,
 }
 
 fn now() -> u64 {
@@ -54,7 +56,7 @@ fn claims_with_macro_claims(issued_at: u64) -> serde_json::Value {
     let mut claims = claims_without_macro_claims(issued_at);
     claims["email"] = "user@example.com".into();
     claims["fusion_user_id"] = "fusion-user".into();
-    claims["macro_user_id"] = "macro|user@example.com".into();
+    claims["rox_user_id"] = "macro|user@example.com".into();
     claims
 }
 
@@ -106,13 +108,15 @@ async fn post_refresh(fusionauth: &MockServer, access_token: &str) -> (StatusCod
         .with_state(RefreshState {
             auth_client: Arc::new(auth_client),
             jwt: JwtValidationArgs::new_testing(),
+            // Unreachable: the account gate fails open when the database is down.
+            db: PgPool::connect_lazy("postgres://nobody@127.0.0.1:1/none").unwrap(),
         })
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri("/jwt/refresh")
                 .header(AUTHORIZATION, format!("Bearer {access_token}"))
-                .header(MACRO_REFRESH_TOKEN_HEADER, REFRESH_TOKEN)
+                .header(ROX_REFRESH_TOKEN_HEADER, REFRESH_TOKEN)
                 .body(Body::empty())
                 .unwrap(),
         )

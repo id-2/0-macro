@@ -1,3 +1,4 @@
+import { OnboardingToastStack } from '@app/features/auth/motion/onboarding-toast-stack';
 import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { cn } from '@ui/utils/classname';
@@ -6,6 +7,8 @@ import './onboarding.css';
 
 export function OnboardingShell(props: {
   wide?: boolean;
+  /** Force the Inter 300 auth typography & English chrome on top of the Lapis palette (R-09). */
+  forceLapis?: boolean;
   onBack?: () => void;
   children: JSX.Element;
   overlay?: JSX.Element;
@@ -19,7 +22,14 @@ export function OnboardingShell(props: {
   const heroFooter = children(() => props.heroFooter);
   let details!: HTMLDivElement;
   return (
-    <div class="onboarding-flow relative size-full overflow-hidden bg-surface font-sans text-ink">
+    <div
+      data-theme-light="true"
+      class={cn(
+        'onboarding-flow relative size-full overflow-hidden bg-surface font-sans text-ink',
+        props.forceLapis &&
+          "onboarding-lapis-light font-['Inter',sans-serif] font-light not-italic"
+      )}
+    >
       <style>{
         /*css*/ `
         @keyframes obf-card-in {
@@ -46,11 +56,21 @@ export function OnboardingShell(props: {
       `
       }</style>
 
+      {/* On phones, long steps scroll under the back button; fade them out
+        beneath it. Content starts below this band, so nothing is covered at rest. */}
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 top-0 z-40 h-22 bg-linear-to-b from-surface from-60% to-transparent sm:hidden"
+      />
       <header class="absolute left-6 top-5 z-50 sm:left-10">
         <Show when={props.onBack}>
           <button
             type="button"
-            aria-label="Back to previous step"
+            aria-label={
+              props.forceLapis
+                ? 'Back to previous step'
+                : 'Вернуться на предыдущий шаг'
+            }
             onClick={() => props.onBack?.()}
             class="grid size-[68px] -ml-2.5 place-items-center rounded-full text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ink"
           >
@@ -100,7 +120,8 @@ export function OnboardingShell(props: {
                 });
               }}
             >
-              {props.explainerLabel ?? 'Read more'}
+              {props.explainerLabel ??
+                (props.forceLapis ? 'Learn more' : 'Подробнее')}
               <ArrowDownIcon class="size-5" aria-hidden="true" />
             </button>
           </Show>
@@ -113,6 +134,7 @@ export function OnboardingShell(props: {
         {props.below}
       </div>
       {props.overlay}
+      <OnboardingToastStack />
     </div>
   );
 }

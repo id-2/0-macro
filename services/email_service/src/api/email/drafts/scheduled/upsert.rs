@@ -1,22 +1,28 @@
 use crate::api::context::{ApiContext, AuthorizationService, EmailSvc};
+use crate::api::email::inbound::InboundEmailError;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::Cached;
-use email::domain::{
-    models::EmailErr,
-    scheduled::{EmailSchedulingService, ScheduleChange},
-};
-use email::inbound::axum::api_types::DraftEditPrecondition;
-use email::inbound::axum::axum_impls::EmailLinkExtractor;
-use email::inbound::axum::send_router::{SendMessageError, refuse_program_send};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
+use email_inbound::axum::api_types::DraftEditPrecondition;
+use email_inbound::axum::axum_impls::EmailLinkExtractor;
+use shared_types::response::ErrorResponse;
 use sqlx_core::types::chrono::{DateTime, Utc};
 use thiserror::Error;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    email_core::models::EmailErr, email_core::scheduled::EmailSchedulingService,
+    email_core::scheduled::ScheduleChange,
+};
+use {
+    email_inbound::axum::send_router::SendMessageError,
+    email_inbound::axum::send_router::refuse_program_send,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Debug, Error)]
 pub enum UpsertScheduledError {
@@ -26,6 +32,9 @@ pub enum UpsertScheduledError {
     /// quote the user's approval here.
     #[error("{0}")]
     Program(#[from] SendMessageError),
+    /// Outbound `@rox.one` sender verification failed (suspended/blocked/foreign).
+    #[error("{0}")]
+    RoxSender(#[from] InboundEmailError),
 }
 
 impl IntoResponse for UpsertScheduledError {
@@ -33,6 +42,7 @@ impl IntoResponse for UpsertScheduledError {
         let error = match self {
             UpsertScheduledError::Email(error) => error,
             UpsertScheduledError::Program(refusal) => return refusal.into_response(),
+            UpsertScheduledError::RoxSender(refusal) => return refusal.into_response(),
         };
         let status = match &error {
             EmailErr::MessageNotFound(_) => StatusCode::NOT_FOUND,
@@ -40,6 +50,7 @@ impl IntoResponse for UpsertScheduledError {
             EmailErr::MessageDeliveryConflict(_) | EmailErr::InvalidScheduleTime => {
                 StatusCode::BAD_REQUEST
             }
+            EmailErr::Contended => StatusCode::CONFLICT,
             _ => {
                 tracing::error!(error=?error, "schedule transition failed");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -94,13 +105,11 @@ pub struct UpsertScheduledResponse {
         (status = 500, body = ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, headers, link), err)]
+#[tracing::instrument(skip(ctx, authorization, headers, link, request), err)]
 pub async fn handler(
     Query(precondition): Query<DraftEditPrecondition>,
     State(ctx): State<ApiContext>,
-    Cached(authorization): Cached<
-        MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
-    >,
+    Cached(authorization): Cached<RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>>,
     Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<EmailSvc, AuthorizationService>>,
     Path(draft_id): Path<Uuid>,
     headers: HeaderMap,
@@ -111,10 +120,19 @@ pub async fn handler(
         &headers,
         request.user_confirmation.as_deref(),
     )?;
+    let rox_user_uuid =
+        Uuid::parse_str(&authorization.authorization.user.user_context.fusion_user_id).ok();
+    ctx.rox_inbound
+        .verify_outbound_sender_if_rox(
+            authorization.authorization.user.rox_user_id.as_ref(),
+            rox_user_uuid,
+            link.email_address.0.as_ref(),
+        )
+        .await?;
     ctx.email_service
         .service()
         .change_schedule(
-            authorization.authorization.user.macro_user_id.clone(),
+            authorization.authorization.user.rox_user_id.clone(),
             link.id,
             draft_id,
             ScheduleChange::Set(request.send_time),

@@ -2,15 +2,18 @@ import {
   EntityDetail,
   type EntityDetailContext,
   entityDetailBlockType,
+  entityDetailHostsSplitHeader,
 } from '@app/components/entity-detail/EntityDetail';
 import { EntityDetailFrame } from '@app/components/entity-detail/EntityDetailFrame';
 import type { EntityDetailTarget } from '@app/components/entity-detail/entity-detail-target';
 import { ViewBreadcrumbs, ViewShell } from '@app/components/view-shell';
 import { channelsSearch } from '@app/features/channels-view/channels-route';
+import { FileDetailUnavailableHeader } from '@app/features/drive-view/components/FileDetail';
 import type { EntityAppearance } from '@app/features/entity-appearance/core/appearance';
 import { EntityAppearanceTrigger } from '@app/features/entity-appearance/entity-appearance';
 import { useDocumentAppearance } from '@app/features/entity-appearance/queries/document-appearance';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { createSearchParams, useParams } from '@app/lib/split-router';
 import { URL_PARAMS as CHANNEL_URL_PARAMS } from '@block-channel/constants';
 import { useMarkdownName } from '@block-md/component/MarkdownNameProvider';
@@ -35,10 +38,12 @@ import { EntityIcon } from '@core/component/EntityIcon';
 import { getPermissions, Permissions } from '@core/component/SharePermissions';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
 import { useDocumentShareModal } from '@core/component/TopBar/shareModal';
+import { UnavailableFileMenu } from '@core/component/views/shared/unavailable-file-menu';
 import { blockNameToDefaultFile } from '@core/constant/allBlocks';
 import { useUserId } from '@core/context/user';
 import { useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { buildEntityData, type EntityData } from '@entity';
+import { useItemRawName } from '@queries/preview';
 import {
   type Accessor,
   createMemo,
@@ -118,7 +123,7 @@ function HomeEntityBreadcrumb(props: {
             <span class="truncate">{props.name()}</span>
           </ViewBreadcrumbs.Button>
           <Show when={props.fileMenu}>
-            <div class="shrink-0">{props.fileMenu}</div>
+            {(fileMenu) => <div class="shrink-0">{fileMenu()}</div>}
           </Show>
         </div>
       )}
@@ -200,6 +205,7 @@ function HomeMarkdownBreadcrumb(props: {
           tools={[
             actions.history,
             actions.wideMode,
+            actions.blockOutline,
             actions.askMacro,
             actions.codeActions,
           ]}
@@ -245,6 +251,35 @@ function HomeDocumentBreadcrumb(props: {
           ops={fileOperations()}
           entityKind={blockType()}
           permissions={getPermissions(props.context.userAccessLevel)}
+        />
+      }
+    />
+  );
+}
+
+/**
+ * A file's breadcrumb beside a panel that says why it can't be shown: its
+ * icon, name and menu.
+ */
+export function HomeUnavailableBreadcrumb(props: {
+  target: EntityDetailTarget;
+  value: Accessor<string>;
+}) {
+  const liveName = useItemRawName(() => ({
+    id: props.target.id,
+    type: 'document',
+  }));
+  const name = () =>
+    liveName() || blockNameToDefaultFile(entityDetailBlockType(props.target));
+  return (
+    <HomeEntityBreadcrumb
+      name={name}
+      target={props.target}
+      value={props.value}
+      fileMenu={
+        <UnavailableFileMenu
+          documentId={props.target.id}
+          entityKind={entityDetailBlockType(props.target) ?? 'unknown'}
         />
       }
     />
@@ -334,7 +369,13 @@ function HomeEntityDetailBody(props: {
           <Show when={props.target.type !== 'channel'}>
             <ViewShell.TopBar class="touch:flex">
               <ViewShell.TopBarTitle>
-                <ViewBreadcrumbs.Outlet aria-label="Home location" />
+                <ViewBreadcrumbs.Outlet
+                  aria-label={
+                    interfaceLanguage() === 'en'
+                      ? 'Home location'
+                      : 'Раздел «Главная»'
+                  }
+                />
               </ViewShell.TopBarTitle>
               <ViewShell.TopBarActions>
                 <SidePanel.HeaderActionsOutlet />
@@ -354,90 +395,110 @@ function HomeEntityDetailBody(props: {
           </Show>
         }
       >
-        <EntityDetail
-          target={props.target}
-          navigationRequest={props.navigationRequest}
-          channel={{
-            // Read as the composer connects, for the row that opened it.
-            autofocus: arrivalFocusesComposer(panel.handle),
-            composerFocusRequest: composerFocusRequest(),
-            onEscapeToList: home.focusList,
-          }}
+        <FileDetailUnavailableHeader
+          value={() => (
+            // Only the detail's own file view, not one nested in a block.
+            <Show when={entityDetailHostsSplitHeader(props.target)}>
+              <HomeUnavailableBreadcrumb
+                target={props.target}
+                value={props.value}
+              />
+            </Show>
+          )}
         >
-          {(context) => {
-            const name = () => {
-              switch (context.type) {
-                case 'channel':
-                  return context.name();
-                case 'document':
-                  return (
-                    context.documentMetadata.documentName ||
-                    blockNameToDefaultFile(entityDetailBlockType(props.target))
-                  );
-              }
-            };
-            const channel = () =>
-              context.type === 'channel' ? context : undefined;
-            const document = () =>
-              context.type === 'document' ? context : undefined;
-            const blockType = entityDetailBlockType(props.target);
-            const isMarkdown =
-              context.type === 'document' &&
-              (blockType === 'md' ||
-                blockType === 'task' ||
-                blockType === 'snippet' ||
-                blockType === 'skill');
+          <EntityDetail
+            target={props.target}
+            navigationRequest={props.navigationRequest}
+            channel={{
+              // Read as the composer connects, for the row that opened it.
+              autofocus: arrivalFocusesComposer(panel.handle),
+              composerFocusRequest: composerFocusRequest(),
+              onEscapeToList: home.focusList,
+            }}
+          >
+            {(context) => {
+              const name = () => {
+                switch (context.type) {
+                  case 'channel':
+                    return context.name();
+                  case 'document':
+                    return (
+                      context.documentMetadata.documentName ||
+                      blockNameToDefaultFile(
+                        entityDetailBlockType(props.target)
+                      )
+                    );
+                }
+              };
+              const channel = () =>
+                context.type === 'channel' ? context : undefined;
+              const document = () =>
+                context.type === 'document' ? context : undefined;
+              const blockType = entityDetailBlockType(props.target);
+              const isMarkdown =
+                context.type === 'document' &&
+                (blockType === 'md' ||
+                  blockType === 'task' ||
+                  blockType === 'snippet' ||
+                  blockType === 'skill');
 
-            return (
-              <>
-                <Show
-                  when={isMarkdown}
-                  fallback={
-                    <Show
-                      when={document()}
-                      fallback={
-                        <HomeEntityBreadcrumb
-                          name={name}
-                          target={props.target}
-                          value={props.value}
-                        />
-                      }
-                    >
-                      {(current) => (
-                        <HomeDocumentBreadcrumb
-                          context={current()}
-                          target={props.target}
-                          value={props.value}
-                        />
-                      )}
-                    </Show>
-                  }
-                >
-                  <HomeMarkdownBreadcrumb
-                    target={props.target}
-                    value={props.value}
-                    hotkeyScope={detailHotkeyScope}
-                    appearance={document()?.documentMetadata.appearance}
-                    ownerId={document()?.documentMetadata.owner ?? ''}
-                    projectId={
-                      document()?.documentMetadata.projectId ?? undefined
+              return (
+                <>
+                  <Show
+                    when={isMarkdown}
+                    fallback={
+                      <Show
+                        when={document()}
+                        fallback={
+                          <HomeEntityBreadcrumb
+                            name={name}
+                            target={props.target}
+                            value={props.value}
+                          />
+                        }
+                      >
+                        {(current) => (
+                          <HomeDocumentBreadcrumb
+                            context={current()}
+                            target={props.target}
+                            value={props.value}
+                          />
+                        )}
+                      </Show>
                     }
-                  />
-                </Show>
-                <Show when={channel()}>
-                  {(current) => (
-                    <ChannelDetailTopBar
-                      channelId={current().channelId}
-                      leading={
-                        <ViewBreadcrumbs.Outlet aria-label="Channel location" />
+                  >
+                    <HomeMarkdownBreadcrumb
+                      target={props.target}
+                      value={props.value}
+                      hotkeyScope={detailHotkeyScope}
+                      appearance={document()?.documentMetadata.appearance}
+                      ownerId={document()?.documentMetadata.owner ?? ''}
+                      projectId={
+                        document()?.documentMetadata.projectId ?? undefined
                       }
                     />
-                  )}
-                </Show>
-              </>
-            );
-          }}
-        </EntityDetail>
+                  </Show>
+                  <Show when={channel()}>
+                    {(current) => (
+                      <ChannelDetailTopBar
+                        channelId={current().channelId}
+                        leading={
+                          <ViewBreadcrumbs.Outlet
+                            aria-label={
+                              interfaceLanguage() === 'en'
+                                ? 'Channel location'
+                                : 'Раздел канала'
+                            }
+                          />
+                        }
+                      />
+                    )}
+                  </Show>
+                </>
+              );
+            }}
+          </EntityDetail>
+        </FileDetailUnavailableHeader>
       </EntityDetailFrame>
     </div>
   );
@@ -460,7 +521,7 @@ function HomeDirectDetail(props: {
       <ViewBreadcrumbs.Item value="home" metadata={null} order={0}>
         {(item) => (
           <ViewBreadcrumbs.ReturnButton onClick={item.onSelect}>
-            Home
+            {interfaceLanguage() === 'en' ? 'Home' : 'Главная'}
           </ViewBreadcrumbs.ReturnButton>
         )}
       </ViewBreadcrumbs.Item>
@@ -503,6 +564,7 @@ export function HomeEntityDetailRouteView() {
           orchestrator={orchestrator}
           splitPanelContext={panel}
           headerLeading={<HomeReturnBreadcrumb onReturn={closePreview} />}
+          onReturnToList={closePreview}
         />
       </Match>
     </Switch>

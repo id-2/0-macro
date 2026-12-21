@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1 AND child_rox_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "primary_rox_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "93a057254448d6729ed0cdfef6fef1e36e7c0f9af7b030492797b3a6c308b81c"
+}

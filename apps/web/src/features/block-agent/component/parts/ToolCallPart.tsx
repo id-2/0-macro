@@ -9,6 +9,11 @@
  * validates the payload. External servers never select Rox UI by name alone.
  */
 
+import { ExtensionChatCard } from '@app/lib/extension-host/views/extension-chat-card';
+import {
+  ExclusiveSlot,
+  toolResultQualifier,
+} from '@app/lib/extension-host/views/extension-slot';
 import { hasToolRenderer } from '@core/component/AI/component/tool/handler';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { isCodeModeSupportCall } from '../../state/code-mode-support';
@@ -23,9 +28,9 @@ import { PresentedReviewPart } from '../../views/PresentedReviewPart';
 import { DisplayResultsToolCall } from './DisplayResultsToolCall';
 import { EditToolCall } from './EditToolCall';
 import { ExchangeToolCall } from './ExchangeToolCall';
-import { MacroToolCall } from './MacroToolCall';
 import { OutputToolCall } from './OutputToolCall';
 import { PathsToolCall } from './PathsToolCall';
+import { RoxToolCall } from './RoxToolCall';
 import { SearchToolCall } from './SearchToolCall';
 import { SubagentToolCall } from './SubagentToolCall';
 import {
@@ -37,6 +42,27 @@ import {
 import { TerminalToolCall } from './TerminalToolCall';
 import { UserToolCall } from './UserToolCall';
 
+/** Extracts an extension tool name from Rox's own MCP server or native toolset only. */
+function extensionToolName(name: ToolUsePart['name']): string {
+  if (name.kind === 'mcp' && name.server === 'macro') return name.tool;
+  if (name.kind === 'native' && name.name.startsWith('ext__')) return name.name;
+  return '';
+}
+
+/** The tool name a `tool-result-view` holder is keyed by. */
+function resultViewToolName(name: ToolUsePart['name']): string {
+  if (name.kind === 'mcp') return name.tool;
+  if (name.kind === 'native') return name.name;
+  return '';
+}
+
+/** Reads the turn number encoded in `ToolCallContext.messageId` (`<session>:<turn>:...`). */
+function turnFromMessageId(messageId: string): number {
+  const segment = messageId.split(':')[1] ?? '';
+  const parsed = Number.parseInt(segment, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
 export function ToolCallPart(props: {
   part: ToolUsePart;
   /** Where the part sits, for the chat components Rox tools render with. */
@@ -47,8 +73,8 @@ export function ToolCallPart(props: {
   // (see `settledToolStatus`).
   const status = () =>
     settledToolStatus(props.part.status, props.context.inFlight);
-  // The chat block's failed-tool treatment: the same row, faded, with a quiet
-  // trailing label — not a separate error card.
+  // A failed call's row looks like any other; the agent explains what went
+  // wrong in its reply.
   const stopped = () =>
     (props.part.status === 'pending' || props.part.status === 'running') &&
     status() === 'completed';
@@ -56,9 +82,9 @@ export function ToolCallPart(props: {
     id: props.part.id,
     label: toolLabel(props.part.name),
     status: status(),
-    muted: failed(),
+    unsuccessful: failed(),
     stopped: stopped(),
-    trailing: failed() ? 'Failed' : stopped() ? 'Stopped' : undefined,
+    trailing: stopped() ? 'Stopped' : undefined,
   });
 
   // Non-keyed matches preserve the disclosure when a streamed update replaces
@@ -126,9 +152,57 @@ export function ToolCallPart(props: {
               props.part.name.server === 'macro' &&
               hasToolRenderer(props.part.name.tool)
             }
-            fallback={<ExchangeToolCall detail={detail()} common={common()} />}
+            fallback={
+              // Extension tools (`ext__<package>__<tool>`, served by Rox's
+              // own server) may have a package chat card; otherwise, and
+              // after disable, the generic exchange renders.
+              <ExtensionChatCard
+                callId={props.part.id}
+                sessionId={props.context.sessionId}
+                turn={turnFromMessageId(props.context.messageId)}
+                toolName={extensionToolName(props.part.name)}
+                input={detail().input}
+                output={detail().result ?? detail().output}
+                error={detail().error}
+                running={status() === 'running'}
+                fallback={
+                  // A package may hold the view of this tool's result; Rox
+                  // tools, user tools (consent) and Passwords never reach
+                  // here, so it replaces only the generic exchange.
+                  <Show
+                    when={toolResultQualifier(
+                      resultViewToolName(props.part.name)
+                    )}
+                    fallback={
+                      <ExchangeToolCall detail={detail()} common={common()} />
+                    }
+                  >
+                    {(qualifier) => (
+                      <ExclusiveSlot
+                        slot="tool-result-view"
+                        qualifier={qualifier()}
+                        props={{
+                          sessionId: props.context.sessionId,
+                          callId: props.part.id,
+                          toolName: qualifier(),
+                          input: detail().input,
+                          output: detail().result ?? detail().output,
+                          error: detail().error ?? undefined,
+                        }}
+                        builtin={() => (
+                          <ExchangeToolCall
+                            detail={detail()}
+                            common={common()}
+                          />
+                        )}
+                      />
+                    )}
+                  </Show>
+                }
+              />
+            }
           >
-            <MacroToolCall
+            <RoxToolCall
               detail={{
                 kind: 'macro',
                 input: detail().input,
@@ -144,7 +218,7 @@ export function ToolCallPart(props: {
       </Match>
       <Match when={props.part.detail.kind === 'macro' && props.part.detail}>
         {(detail) => (
-          <MacroToolCall
+          <RoxToolCall
             detail={detail()}
             common={common()}
             grouped={!rendersOwnView(props.part)}

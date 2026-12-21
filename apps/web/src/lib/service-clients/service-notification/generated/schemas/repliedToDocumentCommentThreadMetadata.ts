@@ -22,7 +22,7 @@ export interface RepliedToDocumentCommentThreadMetadata {
   fileType?: RepliedToDocumentCommentThreadMetadataFileType;
   /** The owner of the document. */
   owner: string;
-  /** Public bot name when the author is an agent rather than a Rox user. */
+  /** Public bot name when the author is an agent rather than a Macro user. */
   senderDisplayName?: RepliedToDocumentCommentThreadMetadataSenderDisplayName;
   senderProfilePictureUrl?: RepliedToDocumentCommentThreadMetadataSenderProfilePictureUrl;
   subType?: RepliedToDocumentCommentThreadMetadataSubType;

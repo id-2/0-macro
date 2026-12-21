@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { ok } from 'neverthrow';
@@ -5,6 +6,9 @@ import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ShareMenu } from '../components/share-menu';
 import type { PasswordGrant, PasswordRecipient } from '../core/types';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
 afterEach(() => {

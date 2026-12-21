@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jsonb_build_object('invitation_id',invitation_id,'display_name',display_name,\n                     'recipient',left(email,1)||'***@'||split_part(email,'@',2),'team_id',team_id,\n                     'plan_tier',plan_tier,'account_id',account_id,'created_at',created_at,\n                     'ends_at',ends_at,'resolved_at',resolved_at,'sent_at',sent_at,'delivery_state',delivery_state,\n                     'signup_verified',signup_account_id IS NOT NULL OR state='accepted',\n                     'state',CASE WHEN state='pending' AND ends_at<=now() THEN 'expired' ELSE state END) AS \"item!\"\n               FROM owner_invitations WHERE ($1::uuid IS NULL OR account_id=$1)\n                 AND ($2::text IS NULL OR strpos(email,lower($2))>0 OR strpos(lower(display_name),lower($2))>0\n                      OR invitation_id::text=$2)\n               ORDER BY created_at DESC, invitation_id DESC LIMIT $3 OFFSET $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "969afbcf0c61717b0d61c4aa43f735edfaa71fad06bdc5ae1c0eb40b5a18098b"
+}

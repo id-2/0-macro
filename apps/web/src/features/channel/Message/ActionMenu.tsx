@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { recordEmojiUsage } from '@core/component/Emoji/emojiUsage';
 import type {
   MessageActionEvent,
@@ -196,7 +197,7 @@ function ActionMenuContent(props: ActionMenuProps) {
           onClick={(event) => event.stopPropagation()}
         >
           <Show when={props.showTimestamp}>
-            <Timestamp format="time" class="px-1.5 whitespace-nowrap" />
+            <Timestamp class="px-1.5 whitespace-nowrap" />
             <Toolbar.Divider />
           </Show>
           <Show when={hasReactAction()}>
@@ -282,7 +283,6 @@ function ActionMenuContent(props: ActionMenuProps) {
                         return action.onClick?.({
                           message: message(),
                           event,
-                          silent: true,
                         });
                       }
                       const selectedText =
@@ -317,6 +317,11 @@ function ActionMenuContent(props: ActionMenuProps) {
                 )}
               </For>
             </Toolbar.Group>
+          </Show>
+          <Show when={actions?.extensionPlace}>
+            {(place) => (
+              <AdditiveSlot slot="chat-message-action" props={place()} />
+            )}
           </Show>
         </Toolbar>
       </HoverActions>

@@ -12,6 +12,8 @@ import { QueryClientProvider } from '@tanstack/solid-query';
 import { type Ok, ok } from 'neverthrow';
 import type { ComponentProps, ParentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+
 import { promptSmartTag } from './SmartTagDialog';
 
 vi.mock('@core/context/user', () => ({ useUserId: () => () => 'viewer' }));
@@ -19,7 +21,7 @@ vi.mock('@core/context/user', () => ({ useUserId: () => () => 'viewer' }));
 const fetchPreview = vi.hoisted(() => vi.fn());
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
-    enabled: flag.key !== 'enable-chat-sidebar-sections',
+    enabled: flag.key !== 'enable-chat-sidebar-sections-v2',
   }),
 }));
 vi.mock('@service-storage/client', () => ({
@@ -49,6 +51,7 @@ vi.mock('@ui', async () => ({
 }));
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.stubGlobal('scrollTo', vi.fn());
   fetchPreview.mockReset();
   render(() => (
@@ -61,6 +64,7 @@ afterEach(() => {
   cleanup();
   queryClient.clear();
   vi.unstubAllGlobals();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
 });
 const input = (label: string, value: string) =>
   fireEvent.input(screen.getByRole('textbox', { name: label }), {

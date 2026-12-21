@@ -12,6 +12,7 @@ vi.mock(
 vi.mock('@app/features/block-ai/queries/create-ai', () => ({}));
 vi.mock('@app/features/block-psd/queries/create-psd', () => ({}));
 vi.mock('@app/features/block-fig/queries/create-fig', () => ({}));
+vi.mock('@app/features/block-pptx/queries/create-presentation', () => ({}));
 vi.mock('@app/features/reminders/reminder-composer', () => ({}));
 vi.mock('@app/lib/analytics/posthog', () => ({}));
 vi.mock('@app/features/routines', () => ({}));
@@ -24,8 +25,10 @@ vi.mock('@core/component/EntityIcon', () => ({
 vi.mock('@core/constant/featureFlags', () => ({
   enableAiEditor: 'ai',
   enableFigViewer: 'fig',
+  enablePptxCreate: 'pptx-create',
+  enablePptxEditor: 'pptx-editor',
   enablePsdEditor: 'psd',
-  enableReminders: 'reminders',
+  enableSlides: 'slides',
   isFeatureEnabled: () => true,
 }));
 vi.mock('@core/directive/focusInput', () => ({}));
@@ -33,7 +36,7 @@ vi.mock('@core/hotkey/hotkeys', () => ({}));
 vi.mock('@core/hotkey/state', () => ({}));
 vi.mock('@core/mobile/isMobile', () => ({}));
 vi.mock('@core/util/create', () => ({}));
-vi.mock('@macro-inc/lexical-core/markdown-golden', () => ({}));
+vi.mock('@rox-one/lexical-core/markdown-golden', () => ({}));
 vi.mock('@queries/storage/databases', () => ({}));
 vi.mock('@queries/storage/forms', () => ({}));
 vi.mock('@queries/storage/projects', () => ({}));
@@ -62,6 +65,11 @@ describe('create-menu keyboard shortcuts', () => {
     expect(bindings.get('a')).toMatchObject({
       blockName: 'agent',
       hotkeyToken: TOKENS.create.agent,
+    });
+    expect(bindings.get('w')).toMatchObject({
+      blockName: 'pptx',
+      hotkeyToken: TOKENS.create.presentation,
+      altHotkeyToken: TOKENS.create.presentationNewSplit,
     });
   });
 });

@@ -1,7 +1,16 @@
+import { t } from '@app/lib/i18n';
 import { displayName } from '@core/constant/brand';
+import {
+  enableAsanaImport,
+  enableAttioImport,
+  enableClickupImport,
+  enableGoogleDriveImport,
+  type RemoteFlag,
+} from '@core/constant/featureFlags';
 import IconAirtable from '@icon/import/airtable.svg';
 import IconAsana from '@icon/import/asana.svg';
 import IconBox from '@icon/import/box.svg';
+import { ClickUpIcon } from '@icon/import/clickup-icon';
 import IconClose from '@icon/import/close.svg';
 import IconConfluence from '@icon/import/confluence.svg';
 import IconDropbox from '@icon/import/dropbox.svg';
@@ -16,6 +25,7 @@ import IconTrello from '@icon/import/trello.svg';
 import IconGithub from '@icon/mcp-github.svg';
 import IconLinear from '@icon/mcp-linear.svg';
 import IconSlack from '@icon/slack-color.svg';
+import IconAddressBook from '@icon/system/regular/address-book.svg';
 import type {
   ImportCategory,
   ImportCategoryConfig,
@@ -50,6 +60,8 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
         name: 'Google Drive',
         detail: 'Import docs, PDFs, and files',
         icon: IconGoogleDrive as ImportIcon,
+        ledger: 'google_drive',
+        ledgerFlag: enableGoogleDriveImport,
       },
       {
         appSlug: 'dropbox',
@@ -107,13 +119,23 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
         name: 'Asana',
         detail: 'Tasks',
         icon: IconAsana as ImportIcon,
+        ledger: 'asana',
+        ledgerFlag: enableAsanaImport,
+      },
+      {
+        appSlug: 'clickup',
+        name: 'ClickUp',
+        detail: 'Tasks',
+        icon: ClickUpIcon,
+        ledger: 'clickup',
+        flag: enableClickupImport,
       },
       {
         appSlug: 'github',
         name: 'GitHub',
         detail: 'Issues',
         icon: IconGithub as ImportIcon,
-        // Connects through the GitHub account link (an overlaid app).
+        // Connects through the Macro GitHub account link.
       },
       {
         appSlug: 'trello',
@@ -142,8 +164,19 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
       {
         appSlug: 'hubspot',
         name: 'HubSpot',
-        detail: 'Companies and contacts',
+        detail: 'Companies, contacts and deals',
+        ledger: 'hubspot',
         icon: IconHubSpot as ImportIcon,
+      },
+      {
+        appSlug: 'attio',
+        name: 'Attio',
+        detail: 'Companies, people and deals',
+        ledger: 'attio',
+        // Off until the REST reader is proved against a real Attio workspace.
+        flag: enableAttioImport,
+        // No Attio logo in the icon set yet: Macro's address-book glyph.
+        icon: IconAddressBook as ImportIcon,
       },
       {
         appSlug: 'salesforce_rest_api',
@@ -167,19 +200,31 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   },
   channels: {
     category: 'channels',
-    headline: 'Create or import channels',
-    pitch:
-      'Import Slack channels and members, with or without message history.',
-    action: 'Import from Slack',
-    dialogDescription:
-      'Connect Slack to pick channels with the agent, or upload an export to bring history.',
-    items: 'channels',
-    destination: `${displayName} channels`,
+    get headline() {
+      return t('connectorImport.createOrImportChannels');
+    },
+    get pitch() {
+      return t('connectorImport.importSlackChannelsPitch');
+    },
+    get action() {
+      return t('connectorImport.importFromSlack');
+    },
+    get dialogDescription() {
+      return t('connectorImport.connectSlackDescription');
+    },
+    get items() {
+      return t('connectorImport.channels');
+    },
+    get destination() {
+      return `${displayName} ${t('connectorImport.channels')}`;
+    },
     providers: [
       {
         appSlug: 'slack',
         name: 'Slack',
-        detail: 'Channels',
+        get detail() {
+          return t('connectorImport.channels');
+        },
         icon: IconSlack as ImportIcon,
         ledger: 'slack',
       },
@@ -187,11 +232,38 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   },
 };
 
-/** Where Rox can import an app's data from, if it can. */
+/** Whether a row's rollout flag is on for the user. */
+export type FlagOn = (flag: RemoteFlag) => boolean;
+
+/**
+ * A category with only the providers offered now: a row waiting on a rollout
+ * flag shows while `flagOn` says its flag is on, and a row whose ledger
+ * import waits on one is an agent-led import until that flag is on. Pass a
+ * reactive `flagOn` (`useImportFlags`) and read the result in a reactive scope.
+ */
+export function offeredCategory(
+  config: ImportCategoryConfig,
+  flagOn: FlagOn
+): ImportCategoryConfig {
+  return {
+    ...config,
+    providers: config.providers
+      .filter((provider) => !provider.flag || flagOn(provider.flag))
+      .map((provider) =>
+        provider.ledgerFlag && !flagOn(provider.ledgerFlag)
+          ? { ...provider, ledger: undefined }
+          : provider
+      ),
+  };
+}
+
+/** Where Macro can import an app's data from, if it can. */
 export function importSourceFor(
-  appSlug: string
+  appSlug: string,
+  flagOn: FlagOn
 ): { config: ImportCategoryConfig; provider: ImportProvider } | undefined {
-  for (const config of Object.values(IMPORT_CATEGORIES)) {
+  for (const category of Object.values(IMPORT_CATEGORIES)) {
+    const config = offeredCategory(category, flagOn);
     const provider = config.providers.find((row) => row.appSlug === appSlug);
     if (provider) return { config, provider };
   }

@@ -35,7 +35,7 @@ class MobileFiles(private val activity: Activity) {
     private val errorFile = File(inbox, "last-error.txt")
 
     companion object {
-        private const val TAG = "MacroMobile"
+        private const val TAG = "RoxMobile"
         // One budget for a whole share batch, a single export or a pasted image.
         const val MAX_FILE_BYTES = 500L * 1024 * 1024
         const val SIZE_LIMIT_MESSAGE = "Attachments exceed the 500 MB limit"

@@ -1,13 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   customizableNavItems,
+  defaultNavItem,
   moreMenuItems,
   type NavItemGates,
   orderNavItems,
   SIDEBAR_NEXT_NAV_ITEMS,
   visibleNavItems,
 } from './nav-items';
+import {
+  RAIL_EXTENSION_LIMIT,
+  railExtensionZone,
+  railNavFitCount,
+} from './rail-fit';
 import { DEFAULT_HIDDEN_IDS, type SidebarPrefs } from './use-sidebar-prefs';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const defaultPrefs = (overrides: Partial<SidebarPrefs> = {}): SidebarPrefs => ({
   hidden: new Set(DEFAULT_HIDDEN_IDS),
@@ -19,12 +33,11 @@ const defaultPrefs = (overrides: Partial<SidebarPrefs> = {}): SidebarPrefs => ({
 });
 
 const defaultGates = (overrides: Partial<NavItemGates> = {}): NavItemGates => ({
-  showNotifications: true,
+  showCustomers: true,
   showForYou: false,
   showCalls: true,
   showReviews: true,
   showActivity: true,
-  showPasswords: false,
   showExternal: true,
   prefs: defaultPrefs(),
   ...overrides,
@@ -67,7 +80,6 @@ describe('sidebar visibility preferences', () => {
 
     const gates = defaultGates({
       showActivity: false,
-      showPasswords: false,
       prefs: defaultPrefs({ hidden: new Set() }),
     });
     for (const items of [
@@ -93,15 +105,18 @@ describe('sidebar visibility preferences', () => {
     expect(items.some((item) => item.id === 'reviews')).toBe(false);
   });
 
-  it('never hides home from the rail', () => {
-    const items = visibleNavItems(
-      defaultGates({
-        prefs: defaultPrefs({ hidden: new Set(['home', 'tasks']) }),
-      })
-    );
+  it('hides Home like any other item and offers it in More', () => {
+    const gates = defaultGates({
+      prefs: defaultPrefs({ hidden: new Set(['home', 'tasks']) }),
+    });
 
-    expect(items.some((item) => item.id === 'home')).toBe(true);
-    expect(items.some((item) => item.id === 'tasks')).toBe(false);
+    expect(visibleNavItems(gates).some((item) => item.id === 'home')).toBe(
+      false
+    );
+    expect(moreMenuItems(gates).map((item) => item.id)).toEqual([
+      'home',
+      'tasks',
+    ]);
   });
 
   it('lists shown and hidden items in the customize menu', () => {
@@ -168,7 +183,7 @@ describe('External', () => {
 });
 
 describe('orderNavItems', () => {
-  it('keeps home first and applies a custom order', () => {
+  it('puts Home where the person put it, with For you under it', () => {
     const ordered = orderNavItems(SIDEBAR_NEXT_NAV_ITEMS, [
       'tasks',
       'mail',
@@ -177,15 +192,15 @@ describe('orderNavItems', () => {
     ]);
 
     expect(ordered.map((item) => item.id).slice(0, 5)).toEqual([
-      'home',
-      'for-you',
       'tasks',
       'mail',
+      'home',
+      'for-you',
       'documents',
     ]);
   });
 
-  it('keeps For you where the person put it', () => {
+  it('keeps Home first in an order without it, and For you where the person put it', () => {
     const ordered = orderNavItems(SIDEBAR_NEXT_NAV_ITEMS, ['tasks', 'for-you']);
 
     expect(ordered.map((item) => item.id).slice(0, 3)).toEqual([
@@ -205,18 +220,71 @@ it('lists For you only when suggestions are on', () => {
 });
 
 describe('Passwords on the rail', () => {
-  it('is absent for accounts without a team and sits between Calendar and Agents by default', () => {
-    expect(
-      visibleNavItems(defaultGates({ showPasswords: false })).map(
-        (item) => item.id
-      )
-    ).not.toContain('passwords');
-    const ids = visibleNavItems(defaultGates({ showPasswords: true })).map(
-      (item) => item.id
-    );
+  it('sits between Calendar and Extensions in a new profile', () => {
+    const ids = visibleNavItems(defaultGates()).map((item) => item.id);
     expect(
       ids.slice(ids.indexOf('calendar'), ids.indexOf('calendar') + 3)
-    ).toEqual(['calendar', 'passwords', 'agents']);
+    ).toEqual(['calendar', 'passwords', 'extensions']);
+  });
+
+  it('stays on the rail when every feature gate is off', () => {
+    const ids = visibleNavItems(
+      defaultGates({
+        showForYou: false,
+        showCalls: false,
+        showReviews: false,
+        showActivity: false,
+        showExternal: false,
+      })
+    ).map((item) => item.id);
+    expect(ids).toContain('passwords');
+  });
+
+  it('appears on the rail of a profile whose saved order predates it', () => {
+    const gates = defaultGates({
+      prefs: defaultPrefs({
+        order: ['home', 'agents', 'mail', 'calendar', 'tasks', 'documents'],
+      }),
+    });
+    expect(
+      visibleNavItems(gates)
+        .map((item) => item.id)
+        .slice(0, 7)
+    ).toEqual([
+      'home',
+      'agents',
+      'mail',
+      'calendar',
+      'passwords',
+      'tasks',
+      'documents',
+    ]);
+  });
+
+  it('follows the ordered items when a saved order has no Calendar', () => {
+    const gates = defaultGates({
+      prefs: defaultPrefs({ order: ['home', 'tasks', 'mail'] }),
+    });
+    const ids = visibleNavItems(gates).map((item) => item.id);
+    expect(ids.slice(0, 3)).toEqual(['home', 'tasks', 'mail']);
+    expect(ids).toContain('passwords');
+  });
+
+  it('stays off the rail once the user hid it, and stays in More and Customize', () => {
+    const gates = defaultGates({
+      prefs: defaultPrefs({
+        hidden: new Set([...DEFAULT_HIDDEN_IDS, 'passwords']),
+      }),
+    });
+    expect(visibleNavItems(gates).map((item) => item.id)).not.toContain(
+      'passwords'
+    );
+    expect(moreMenuItems(gates)).toContainEqual(
+      expect.objectContaining({ id: 'passwords', href: '/passwords' })
+    );
+    expect(customizableNavItems(gates).map((item) => item.id)).toContain(
+      'passwords'
+    );
   });
 
   it('joins a saved order right after Calendar and keeps every other position', () => {
@@ -243,5 +311,114 @@ describe('Passwords on the rail', () => {
       (item) => item.id
     );
     expect(ids.filter((id) => id !== 'for-you').slice(0, 5)).toEqual(order);
+  });
+});
+
+it('omits CRM from the rail, More, and customization for a denied member', () => {
+  for (const hidden of [new Set<string>(), new Set(['companies'])]) {
+    const gates = defaultGates({
+      showCustomers: false,
+      prefs: defaultPrefs({ hidden }),
+    });
+    for (const items of [
+      visibleNavItems(gates),
+      moreMenuItems(gates),
+      customizableNavItems(gates),
+    ]) {
+      expect(items.some((item) => item.id === 'companies')).toBe(false);
+    }
+  }
+  expect(
+    customizableNavItems(defaultGates()).some((item) => item.id === 'companies')
+  ).toBe(true);
+});
+
+it('exposes Contacts on the rail even when CRM and every feature gate are off', () => {
+  const soloGates = defaultGates({
+    showCustomers: false,
+    showForYou: false,
+    showCalls: false,
+    showReviews: false,
+    showActivity: false,
+    showExternal: false,
+  });
+  const contacts = visibleNavItems(soloGates).find(
+    (item) => item.id === 'contacts'
+  );
+  expect(contacts).toMatchObject({
+    id: 'contacts',
+    label: 'Contacts',
+    href: '/contacts',
+  });
+});
+
+describe('railNavFitCount', () => {
+  it('counts only whole buttons, never one cut short', () => {
+    // 16px padding + 9 buttons (360px) + 8 gaps (32px) = 408px.
+    expect(railNavFitCount(408)).toBe(9);
+    expect(railNavFitCount(407)).toBe(8);
+    // The navs a 750px and a 700px window left: no sliver of a 10th or 9th.
+    expect(railNavFitCount(432)).toBe(9);
+    expect(railNavFitCount(384)).toBe(8);
+  });
+
+  it('fits nothing when there is no room', () => {
+    expect(railNavFitCount(0)).toBe(0);
+    expect(railNavFitCount(55)).toBe(0);
+    expect(railNavFitCount(56)).toBe(1);
+  });
+});
+
+describe('the default page', () => {
+  const page = (
+    prefs: Partial<SidebarPrefs>,
+    gates: Partial<NavItemGates> = {}
+  ) =>
+    defaultNavItem(defaultGates({ ...gates, prefs: defaultPrefs(prefs) })).id;
+
+  it('is Home until the person changes the sidebar', () => {
+    expect(page({})).toBe('home');
+  });
+
+  it('is the top item shown on the rail', () => {
+    expect(page({ order: ['mail', 'home'] })).toBe('mail');
+    expect(page({ order: ['calls', 'mail', 'home'] })).toBe('mail');
+    expect(page({ hidden: new Set(['home']) })).toBe('notifications');
+  });
+
+  it('skips an item the account does not have', () => {
+    expect(
+      page({ order: ['external', 'tasks', 'home'] }, { showExternal: false })
+    ).toBe('tasks');
+  });
+
+  it('is Home when every item is hidden', () => {
+    const everything = new Set(SIDEBAR_NEXT_NAV_ITEMS.map((item) => item.id));
+    expect(page({ hidden: everything, order: ['mail'] })).toBe('home');
+  });
+});
+
+describe('railExtensionZone', () => {
+  const rows = (keys: string[]) => keys.map((key) => ({ key }));
+
+  it('orders by key whatever the registration order', () => {
+    const zone = railExtensionZone(rows(['rox.c/p', 'rox.a/p', 'rox.b/p']));
+    expect(zone.rail.map((r) => r.key)).toEqual([
+      'rox.a/p',
+      'rox.b/p',
+      'rox.c/p',
+    ]);
+    expect(zone.overflow).toEqual([]);
+  });
+
+  it('keeps four on the rail and moves the rest to the zone overflow', () => {
+    const keys = Array.from(
+      { length: 11 },
+      (_, i) => `rox.p${String(i).padStart(2, '0')}/rail`
+    );
+    const zone = railExtensionZone(rows([...keys].reverse()));
+    expect(RAIL_EXTENSION_LIMIT).toBe(4);
+    expect(zone.rail.map((r) => r.key)).toEqual(keys.slice(0, 4));
+    expect(zone.overflow.map((r) => r.key)).toEqual(keys.slice(4));
   });
 });

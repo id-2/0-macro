@@ -1,0 +1,9 @@
+{
+  "algorithm": "ed25519",
+  "catalogId": "rox",
+  "keyId": "765e6de1eb98041d",
+  "notBefore": "2026-12-15T00:50:29Z",
+  "publicKey": "hedPLNR0257hCNtGACdHC8AngIPpNV5rRl5UZpnUPjE=",
+  "status": "active",
+  "trustDomain": "test"
+}

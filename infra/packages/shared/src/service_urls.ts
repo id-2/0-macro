@@ -24,9 +24,11 @@ export enum ServiceUrl {
   UNFURL_SERVICE_URL = 'UNFURL_SERVICE_URL',
   AGENT_HARNESS_SERVICE_URL = 'AGENT_HARNESS_SERVICE_URL',
   AGENT_HARNESS_EGRESS_URL = 'AGENT_HARNESS_EGRESS_URL',
+  TELEMETRY_INTAKE_URL = 'TELEMETRY_INTAKE_URL',
   MCP_SERVER_URL = 'MCP_SERVER_URL',
   MCP_CHATGPT_SERVICE_URL = 'MCP_CHATGPT_SERVICE_URL',
-  CONNECT_API_URL = 'CONNECT_API_URL',
+  CONNECTOR_ISSUER_URL = 'CONNECTOR_ISSUER_URL',
+  CONNECTOR_API_URL = 'CONNECTOR_API_URL',
 }
 
 /**
@@ -62,10 +64,13 @@ const DEV_SERVICE_URLS: ServiceUrlMap = {
     'https://dev-gateway.rox.one/agent-harness',
   [ServiceUrl.AGENT_HARNESS_EGRESS_URL]:
     'https://dev-gateway.rox.one/agent-harness-egress',
+  [ServiceUrl.TELEMETRY_INTAKE_URL]:
+    'https://macro-prox-dev.macroverse.workers.dev/i/otlp',
   [ServiceUrl.MCP_SERVER_URL]: 'https://dev-gateway.rox.one/mcp',
   [ServiceUrl.MCP_CHATGPT_SERVICE_URL]:
     'https://mcp-chatgpt-worker-dev.macroverse.workers.dev',
-  [ServiceUrl.CONNECT_API_URL]: 'https://connect-dev.rox.one',
+  [ServiceUrl.CONNECTOR_ISSUER_URL]: 'https://connect.dev.rox.one',
+  [ServiceUrl.CONNECTOR_API_URL]: 'https://api.connect.dev.rox.one',
 };
 
 /**
@@ -92,10 +97,13 @@ const PROD_SERVICE_URLS: ServiceUrlMap = {
     'https://gateway.rox.one/agent-harness',
   [ServiceUrl.AGENT_HARNESS_EGRESS_URL]:
     'https://gateway.rox.one/agent-harness-egress',
+  [ServiceUrl.TELEMETRY_INTAKE_URL]:
+    'https://macro-prox-prod.macroverse.workers.dev/i/otlp',
   [ServiceUrl.MCP_SERVER_URL]: 'https://gateway.rox.one/mcp',
   [ServiceUrl.MCP_CHATGPT_SERVICE_URL]:
     'https://mcp-chatgpt-worker.macroverse.workers.dev',
-  [ServiceUrl.CONNECT_API_URL]: 'https://connect.rox.one',
+  [ServiceUrl.CONNECTOR_ISSUER_URL]: 'https://connect.rox.one',
+  [ServiceUrl.CONNECTOR_API_URL]: 'https://api.connect.rox.one',
 };
 
 /**

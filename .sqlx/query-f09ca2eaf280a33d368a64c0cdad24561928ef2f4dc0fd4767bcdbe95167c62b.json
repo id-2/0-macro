@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM \"rox_user\" WHERE \"id\" = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f09ca2eaf280a33d368a64c0cdad24561928ef2f4dc0fd4767bcdbe95167c62b"
+}

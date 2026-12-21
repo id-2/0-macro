@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.voice-input",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/voice-input-bundle",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Voice input",
+        "summary": "Dictate into any draft using local recognition or consented Rox cloud transcription."
+      },
+      "ru": {
+        "name": "Голосовой ввод",
+        "summary": "Диктуйте в черновик с локальным распознаванием или облачной расшифровкой с вашего согласия."
+      }
+    },
+    "icon": "mic",
+    "categories": [
+      "input",
+      "audio"
+    ]
+  }
+}

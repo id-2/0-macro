@@ -1,32 +1,37 @@
+import { t } from '@app/lib/i18n';
 import { TraceFlow, useFlow } from '@app/observability/flow';
+import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DocumentEntity } from '@entity';
 import {
   createLoroManager,
   type LoroManager,
-} from '@macro-inc/collaboration/collab/manager';
-import type { RawUpdate } from '@macro-inc/collaboration/collab/shared';
+} from '@rox-one/collaboration/collab/manager';
+import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
 import {
   IDBSnapshotStore,
   LORO_SNAPSHOT_DB_NAME,
-} from '@macro-inc/collaboration/collab/snapshot-store';
+} from '@rox-one/collaboration/collab/snapshot-store';
 import type {
   InitialSync,
   SyncError,
-} from '@macro-inc/collaboration/collab/source';
+} from '@rox-one/collaboration/collab/source';
 import {
   BrowserWALStore,
   LORO_WAL_DB_NAME,
-} from '@macro-inc/collaboration/collab/wal';
-import { MARKDOWN_LORO_SCHEMA } from '@macro-inc/lexical-core/markdown-loro-schema';
-import type { Span } from '@macro-inc/observability';
+} from '@rox-one/collaboration/collab/wal';
+import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
+import type { Span } from '@rox-one/observability';
+import { createElementSize } from '@solid-primitives/resize-observer';
 import { Scroll } from '@ui';
 import type { ResultAsync } from 'neverthrow';
 import {
   createEffect,
+  createMemo,
   createSignal,
   on,
   type ParentProps,
+  Show,
   Suspense,
 } from 'solid-js';
 import {
@@ -38,12 +43,16 @@ import {
   createMarkdownDocumentState,
   type MarkdownDocumentState,
 } from '../context/markdown-document-state';
-import { HistoryProvider } from '../history/HistoryContext';
+import { HistoryProvider, useHistory } from '../history/HistoryContext';
 import { HistoryWorkspace } from '../history/HistoryWorkspace';
 import { stampLoroSnapshotState } from '../observability';
 import type { MarkdownDocumentKind, MarkdownDocumentSource } from '../types';
+import { MarginReader } from './BlockNotes';
+import { BlockOutline, WorkspaceConnection } from './BlockOutline';
 import { MarkdownNameProvider } from './MarkdownNameProvider';
+import { MarkdownSkeleton } from './MarkdownSkeleton';
 import { Notebook } from './Notebook';
+import { ListEditRecovery } from './RecoveredListEdits';
 
 type MarkdownLoroManager = LoroManager<typeof MARKDOWN_LORO_SCHEMA>;
 type SnapshotResult = {
@@ -296,7 +305,59 @@ export type MarkdownDocumentContentProps = MarkdownSnapshotIngestOptions & {
 };
 
 export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
-  const { documentId: getDocumentId, state } = useMarkdownDocument();
+  const {
+    documentId: getDocumentId,
+    state,
+    kind,
+    element,
+    permissions,
+    documentSource,
+  } = useMarkdownDocument();
+  const { md, setMd } = state.editor;
+  const signedIn = useIsAuthenticated();
+  const viewer = useUserId();
+  const size = createElementSize(element);
+  const wide = () => (size.width ?? 0) >= 960;
+  const [expanded, setExpanded] = createSignal(false);
+  const [planWidth, setPlanWidth] = createSignal<number>();
+  const maxWidth = () => Math.floor((size.width ?? 0) / 2);
+  const clampWidth = (value: number) =>
+    Math.max(300, Math.min(value, maxWidth()));
+  const paneWidth = () => clampWidth(planWidth() ?? 360);
+  const canWrite = () =>
+    documentSource().type === 'sync' &&
+    permissions.canEdit() &&
+    signedIn() === true &&
+    !!viewer();
+  const split = () => !!outline() && wide() && !expanded();
+  const outline = createMemo(
+    () => {
+      if (kind() !== 'document' || !md.outlineOpen) return;
+      const { editor, scrollContainer } = md;
+      if (editor && scrollContainer)
+        return {
+          editor,
+          scrollContainer,
+          viewer: viewer(),
+          signedIn: signedIn(),
+          editable: permissions.canEdit(),
+          source: documentSource().type,
+        };
+    },
+    undefined,
+    {
+      equals: (prev, next) =>
+        prev === next ||
+        (prev !== undefined &&
+          next !== undefined &&
+          prev.editor === next.editor &&
+          prev.scrollContainer === next.scrollContainer &&
+          prev.viewer === next.viewer &&
+          prev.signedIn === next.signedIn &&
+          prev.editable === next.editable &&
+          prev.source === next.source),
+    }
+  );
   const documentId = getDocumentId();
 
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
@@ -308,7 +369,17 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
 
   return (
     <div class="w-full grow overflow-hidden relative" data-block-content>
+      <ListRecoveryForViewer manager={loroManager} />
       <Scroll
+        inert={!!outline() && !split()}
+        style={
+          split()
+            ? {
+                'margin-left': paneWidth() + 'px',
+                width: `calc(100% - ${paneWidth()}px)`,
+              }
+            : {}
+        }
         class="relative"
         scrollRef={(element) => {
           state.editor.setMd({
@@ -317,18 +388,134 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
         }}
       >
         <div class="relative portal-scope touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
-          <Suspense>
-            <TraceFlow name="doc.editor">
-              <Notebook
-                loroManager={loroManager}
-                documentId={documentId}
-                hotkeyScope={props.hotkeyScope}
-                autoFocus={props.autoFocus ?? false}
-              />
-            </TraceFlow>
-          </Suspense>
+          <MarginReader
+            editor={kind() === 'document' ? md.editor : undefined}
+            scrollContainer={md.scrollContainer}
+            canEdit={kind() === 'document' && canWrite()}
+          >
+            <Suspense fallback={<MarkdownSkeleton />}>
+              <TraceFlow name="doc.editor">
+                <Notebook
+                  loroManager={loroManager}
+                  documentId={documentId}
+                  hotkeyScope={props.hotkeyScope}
+                  autoFocus={props.autoFocus ?? false}
+                />
+              </TraceFlow>
+            </Suspense>
+          </MarginReader>
         </div>
       </Scroll>
+      <Show when={outline()} keyed>
+        {(surface) => (
+          <div
+            class="absolute inset-0 z-1"
+            classList={{ 'border-r border-edge-muted': split() }}
+            style={{ width: split() ? paneWidth() + 'px' : undefined }}
+          >
+            <WorkspaceConnection.Provider
+              value={() => {
+                const source = documentSource();
+                return source.type === 'sync'
+                  ? source.source.status()
+                  : undefined;
+              }}
+            >
+              <BlockOutline
+                documentId={documentId}
+                split={split()}
+                toggleSplit={wide() ? () => setExpanded((v) => !v) : undefined}
+                allowLinks={documentSource().type === 'sync'}
+                canEdit={canWrite()}
+                editor={surface.editor}
+                scrollContainer={surface.scrollContainer}
+                onClose={() => {
+                  setMd('outlineOpen', false);
+                  element()?.focus({ preventScroll: true });
+                }}
+              />
+            </WorkspaceConnection.Provider>
+            <Show when={split()}>
+              <div
+                role="separator"
+                aria-label={t('markdownEditor.planWidth')}
+                aria-orientation="vertical"
+                aria-valuenow={paneWidth()}
+                aria-valuemin={300}
+                aria-valuemax={maxWidth()}
+                tabIndex={0}
+                class="absolute inset-y-0 right-0 z-2 w-2 translate-x-1/2 cursor-col-resize touch-none hover:bg-accent/20 focus-visible:bg-accent/30"
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  event.preventDefault();
+                }}
+                onPointerMove={(event) => {
+                  if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                    return;
+                  const parent = event.currentTarget.parentElement;
+                  if (parent)
+                    setPlanWidth(
+                      clampWidth(
+                        Math.round(
+                          event.clientX - parent.getBoundingClientRect().left
+                        )
+                      )
+                    );
+                }}
+                onDblClick={() => setPlanWidth(undefined)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+                    return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setPlanWidth(
+                    clampWidth(
+                      paneWidth() + (event.key === 'ArrowLeft' ? -24 : 24)
+                    )
+                  );
+                }}
+              />
+            </Show>
+          </div>
+        )}
+      </Show>
     </div>
+  );
+}
+
+function ListRecoveryForViewer(props: { manager: MarkdownLoroManager }) {
+  const { kind, documentSource, permissions } = useMarkdownDocument();
+  // History keeps the live editor mounted. Only the recovery observer
+  // must stop, so its queued replay cannot write behind the preview.
+  const history = useHistory();
+  const viewer = useUserId();
+  const isAuthenticated = useIsAuthenticated();
+  return (
+    <Show
+      when={
+        !history.isOpen() &&
+        kind() === 'document' &&
+        documentSource().type === 'sync' &&
+        permissions.canEdit() &&
+        isAuthenticated() === true &&
+        viewer()
+      }
+      keyed
+    >
+      {(activeViewer) => (
+        <ListEditRecovery
+          manager={props.manager}
+          canReplay={() =>
+            !history.isOpen() &&
+            viewer() === activeViewer &&
+            isAuthenticated() === true &&
+            permissions.canEdit() === true &&
+            documentSource().type === 'sync' &&
+            kind() === 'document'
+          }
+        />
+      )}
+    </Show>
   );
 }

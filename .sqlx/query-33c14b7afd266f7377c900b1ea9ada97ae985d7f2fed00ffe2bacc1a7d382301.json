@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT EXISTS (\n                SELECT 1\n                FROM public.email_threads t\n                JOIN public.email_links l ON l.id = t.link_id\n                WHERE t.id = $1::uuid\n                  AND (\n                      l.rox_id = $2\n                      OR EXISTS (\n                          SELECT 1\n                          FROM public.rox_user_links mul\n                          WHERE mul.link_id = l.id\n                            AND mul.primary_rox_id = $2\n                      )\n                  )\n            ) AS \"exists!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "33c14b7afd266f7377c900b1ea9ada97ae985d7f2fed00ffe2bacc1a7d382301"
+}

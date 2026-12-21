@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.connector.dingtalk",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/dingtalk",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "DingTalk work data",
+        "summary": "Read your DingTalk schedule from Rox through dws."
+      },
+      "ru": {
+        "name": "Рабочие данные DingTalk",
+        "summary": "Чтение расписания DingTalk из Rox через dws."
+      }
+    },
+    "icon": "calendar",
+    "categories": [
+      "connectors",
+      "schedule"
+    ]
+  }
+}

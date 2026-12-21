@@ -4,7 +4,12 @@ import {
   useAuthorName,
 } from '@block-md/history/author';
 import { UserIcon } from '@core/component/UserIcon';
-import { getDisplayNameParts, macroIdToEmail, tryMacroId } from '@core/user';
+import {
+  getDisplayName,
+  getDisplayNameParts,
+  getShownEmail,
+  tryRoxId,
+} from '@core/user';
 import { formatRelativeTimestamp } from '@entity';
 import { useNodeBlameQuery } from '@queries/blame';
 import { createScheduled, debounce } from '@solid-primitives/scheduled';
@@ -26,10 +31,10 @@ function UserLine(props: { authorId: string; editedAt: Date }) {
   const name = useAuthorName(
     () => props.authorId,
     (userId) => {
-      const macroId = tryMacroId(userId);
+      const roxId = tryRoxId(userId);
       return (
-        getDisplayNameParts(macroId).firstName ||
-        (macroId ? macroIdToEmail(macroId) : userId)
+        getDisplayNameParts(roxId).firstName ||
+        (roxId ? (getShownEmail(roxId) ?? getDisplayName(roxId)) : userId)
       );
     }
   );

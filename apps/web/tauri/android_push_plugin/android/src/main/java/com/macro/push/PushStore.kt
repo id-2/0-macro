@@ -18,7 +18,7 @@ import java.util.UUID
 
 /** Persisted display/tap state survives ordinary process death, independently of the WebView. */
 internal object PushStore {
-    const val CHANNEL_ID = "macro_activity"
+    const val CHANNEL_ID = "rox_activity"
     private const val TAP_EXTRA = "com.macro.push.TAP"
     private const val MAX_RECORDS = 128
     private var watcher: Channel? = null
@@ -27,7 +27,7 @@ internal object PushStore {
     private var generation = 0
     private val main = Handler(Looper.getMainLooper())
 
-    fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("macro_push", Context.MODE_PRIVATE)
+    fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("rox_push", Context.MODE_PRIVATE)
     private fun records(context: Context): JSONObject =
         runCatching { JSONObject(prefs(context).getString("records", "{}")!!) }.getOrDefault(JSONObject())
 
@@ -125,8 +125,8 @@ internal object PushStore {
         all.put(message.identifier, record)
         save(context, all)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_macro_notification)
-            .setContentTitle(message.title.ifBlank { "Rox" })
+            .setSmallIcon(R.drawable.ic_rox_notification)
+            .setContentTitle(message.title.ifBlank { "Macro" })
             .setContentText(message.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message.body))
             .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true)

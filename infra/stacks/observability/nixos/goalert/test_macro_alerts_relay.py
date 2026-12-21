@@ -15,8 +15,8 @@ DATADOG_DETAILS = """https://us5.datadoghq.com/event/event?id=887699605394457381
 
 The oldest open transaction on macro-db-prod.ctkwyjgndnfr.us-east-1.rds.amazonaws.com, "SELECT * FROM events WHERE id = ?", is at least 1800 seconds old. Long transactions hold locks and stop vacuum.
 
-Runbook: https://github.com/macro-inc/macro/blob/main/docs/runbooks/macrodb.md#locks
-Dashboard: https://us5.datadoghq.com/dashboard/42x-f55-h6z/macrodb-alerts
+Runbook: https://github.com/macro-inc/macro/blob/main/docs/runbooks/roxdb.md#locks
+Dashboard: https://us5.datadoghq.com/dashboard/42x-f55-h6z/roxdb-alerts
 
 @webhook-goalert-notify
 
@@ -36,10 +36,10 @@ GRAFANA_DETAILS = """| Label | Value |
 | ---------- | ----- |
 | description | macro-db-prod-read-replica has 3.98x as many active sessions as vCPUs. Normal is under 1.3. |
 | panel_url | https://grafana.macro-internal.com/d/prod-alerts?viewPanel=4 |
-| runbook_url | https://github.com/macro-inc/macro/blob/main/docs/runbooks/macrodb.md#load |
+| runbook_url | https://github.com/macro-inc/macro/blob/main/docs/runbooks/roxdb.md#load |
 | summary | macro-db-prod database load above vCPU count |
 
-Source: https://grafana.macro-internal.com/alerting/grafana/macrodb-load-warn/view?orgId=1
+Source: https://grafana.macro-internal.com/alerting/grafana/roxdb-load-warn/view?orgId=1
 
 ```
 [ var='B' labels={} type='reduce' value=3.98 ]
@@ -59,7 +59,7 @@ class AlertPostTest(unittest.TestCase):
 🔔 · **macro-db-prod long-running transaction — macro-db-prod**
 🔴 critical: oldest transaction >= 1800s
 The oldest open transaction on macro-db-prod, "SELECT * FROM events WHERE id = ?", is at least 1800 seconds old. Long transactions hold locks and stop vacuum.
-[Acknowledge](https://oncall.macro-internal.com/alerts/130) · [Graph](https://us5.datadoghq.com/dashboard/42x-f55-h6z/macrodb-alerts) · [Runbook](https://github.com/macro-inc/macro/blob/main/docs/runbooks/macrodb.md#locks)""")
+[Acknowledge](https://oncall.macro-internal.com/alerts/130) · [Graph](https://us5.datadoghq.com/dashboard/42x-f55-h6z/roxdb-alerts) · [Runbook](https://github.com/macro-inc/macro/blob/main/docs/runbooks/roxdb.md#locks)""")
 
     def test_grafana_page(self):
         post = relay.goalert_content({
@@ -73,7 +73,7 @@ The oldest open transaction on macro-db-prod, "SELECT * FROM events WHERE id = ?
 🚨 **PAGE** · **macro-db-prod database load above vCPU count — macro-db-prod-read-replica**
 🟠 warning
 macro-db-prod-read-replica has 3.98x as many active sessions as vCPUs. Normal is under 1.3.
-[Acknowledge](https://oncall.macro-internal.com/alerts/127) · [Graph](https://grafana.macro-internal.com/d/prod-alerts?viewPanel=4) · [Runbook](https://github.com/macro-inc/macro/blob/main/docs/runbooks/macrodb.md#load)""")
+[Acknowledge](https://oncall.macro-internal.com/alerts/127) · [Graph](https://grafana.macro-internal.com/d/prod-alerts?viewPanel=4) · [Runbook](https://github.com/macro-inc/macro/blob/main/docs/runbooks/roxdb.md#load)""")
 
     def test_status_update_is_one_line(self):
         post = relay.goalert_content({

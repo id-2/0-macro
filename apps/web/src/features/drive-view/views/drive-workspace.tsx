@@ -1,8 +1,4 @@
-import {
-  CollectionPanes,
-  useViewTabHotkeys,
-  ViewShell,
-} from '@app/components/view-shell';
+import { CollectionPanes, ViewShell } from '@app/components/view-shell';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { runCreateAction } from '@app/features/command/Launcher';
 import {
@@ -11,7 +7,6 @@ import {
 } from '@app/features/database/components/DatabaseTemplatesStrip';
 import { FolderDropZone } from '@app/features/next-soup/actions';
 import { SplitRouter } from '@app/lib/split-router';
-import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import {
   enableRoxOverhaulDrive,
@@ -22,6 +17,8 @@ import { createMemo, createSignal, type JSX, Show, Suspense } from 'solid-js';
 import { DrivePinnedFoldersBar } from '../components/DrivePinnedFoldersBar';
 import { DriveQuickActionsBar } from '../components/DriveQuickActionsBar';
 import { DriveFileDropzone } from '../components/drive-file-dropzone';
+import { DriveDetailSkeleton } from '../components/file-detail-skeleton';
+import { DriveContentSkeleton } from '../components/redesign/drive-empty-state';
 import { useDriveView } from '../context/drive-context';
 import { driveLocationBreadcrumbs } from '../core/breadcrumbs';
 import { driveCreateDestinationLabel } from '../core/location-label';
@@ -37,18 +34,6 @@ import { DriveHeader } from './drive-header';
 import { DriveList } from './drive-list';
 import { DriveMobileControls } from './drive-mobile-controls';
 import { DriveSidebar } from './drive-sidebar';
-
-export function DriveLoading() {
-  return (
-    <div class="grid size-full place-items-center text-ink-muted">
-      <SpinnerIcon
-        aria-hidden={false}
-        aria-label="Loading files"
-        class="size-5 animate-spin"
-      />
-    </div>
-  );
-}
 
 function DriveBrowser() {
   const folderHierarchy = useDriveFolderHierarchyVisible();
@@ -131,23 +116,6 @@ export function DriveWorkspace(props: { tour?: JSX.Element }) {
       : []
   );
 
-  const panel = useSplitPanelOrThrow();
-
-  useViewTabHotkeys({
-    scopeId: panel.splitHotkeyScope,
-    enabled: panel.isPanelActive,
-
-    ids: () => DRIVE_TABS.map((tab) => tab.id),
-
-    activeId: () => {
-      const location = state.value().location;
-
-      return location.kind === 'tab' ? location.tab : 'owned';
-    },
-
-    setActiveId: state.selectTab,
-  });
-
   return (
     <DriveBreadcrumbs entries={breadcrumbs()}>
       <SplitPanel.Root>
@@ -164,6 +132,7 @@ export function DriveWorkspace(props: { tour?: JSX.Element }) {
             </ViewShell.Aside>
             <CollectionPanes
               hasDetail={!!navigation.active() || !!navigation.activeCallId()}
+              returnToList={() => navigation.clear()}
               list={
                 <MobileListLayout
                   header={
@@ -179,7 +148,7 @@ export function DriveWorkspace(props: { tour?: JSX.Element }) {
                     <DriveOverhaulHeader />
                   </Show>
                   <ViewShell.Content>
-                    <Suspense fallback={<DriveLoading />}>
+                    <Suspense fallback={<DriveContentSkeleton mode="list" />}>
                       <FolderDropZone folderId={state.projectId()}>
                         <DriveFileDropzone onDrop={actions.dropFiles}>
                           <DriveBrowser />
@@ -190,7 +159,7 @@ export function DriveWorkspace(props: { tour?: JSX.Element }) {
                 </MobileListLayout>
               }
             >
-              <Suspense fallback={<DriveLoading />}>
+              <Suspense fallback={<DriveDetailSkeleton />}>
                 <SplitRouter.Outlet />
               </Suspense>
             </CollectionPanes>

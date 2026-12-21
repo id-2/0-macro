@@ -11,6 +11,8 @@ import { calendarSearch } from '@app/features/calendar-view/calendar-url';
 import { FeedDockPanel } from '@app/features/feed/FeedDockPanel';
 import { QUERY_FILTERS_BASE } from '@app/features/next-soup/filters/query-filters';
 import { ViewTour } from '@app/features/tours/ViewTour';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import { interfaceLanguage } from '@app/lib/i18n';
 import {
   createSearchParams,
   SplitRouter,
@@ -41,8 +43,9 @@ import {
   type SoupItemsQueryArgs,
   useSoupItemsQuery,
 } from '@queries/soup/items';
+import { Skeleton } from '@ui';
 import { formatDistanceToNowStrict } from 'date-fns';
-import { createMemo, For, onMount, Show } from 'solid-js';
+import { createMemo, For, onMount, Show, Suspense } from 'solid-js';
 import { HomeBentoView } from './bento/HomeBentoView';
 import type { RecentSessionItem } from './bento/widgets/AskRoxAndSessionsRow';
 import type { DenseWidgetItem } from './bento/widgets/OperationalWidgets';
@@ -54,9 +57,19 @@ import { HomeReturnBreadcrumb } from './components/HomeReturnBreadcrumb';
 import { HomeSetupPromotion } from './components/HomeSetupPromotion';
 import { HomeTabs } from './components/HomeTabs';
 import { HomeViewLayout } from './components/HomeViewLayout';
-import { HomeViewProvider, useHomeView } from './home-view-context';
+import { type AgentSetup, createAgentSetup } from './create-agent-setup';
+import {
+  type HomePreviewOptions,
+  HomeViewProvider,
+  useHomeView,
+} from './home-view-context';
 import { homeTour } from './tour';
 import type { HomeViewStateOptions } from './types';
+
+const AgentSetupDialog = lazyNamed(
+  () => import('./components/AgentSetupDialog'),
+  'AgentSetupDialog'
+);
 
 const HomeProjectPreview = lazyNamed(
   () => import('./components/HomeProjectPreview'),
@@ -86,10 +99,11 @@ function HomeFallback() {
 }
 
 function HomeListPane(props: {
+  setup: AgentSetup;
   hasPreview: boolean;
   onPreviewEntityChange: (
     entity: PreviewSelection | undefined,
-    options?: { activate?: boolean }
+    options?: HomePreviewOptions
   ) => void;
   onNewChat: () => void;
 }) {
@@ -101,18 +115,27 @@ function HomeListPane(props: {
   return (
     <HomeListLayout
       tabs={
-        <DebugSuspense name="HomeView.tabs">
+        <Suspense fallback={<HomeTabsSkeleton />}>
           <HomeTabs />
-        </DebugSuspense>
+        </Suspense>
       }
       onNewChat={() => {
         props.onNewChat();
         showContent();
       }}
-      footer={<HomeSetupPromotion class="px-(--sidebar-gutter) py-2" />}
+      footer={
+        <>
+          <AdditiveSlot slot="home-section" props={{}} />
+          <HomeSetupPromotion
+            class="px-(--sidebar-gutter) py-2"
+            status={props.setup.status()}
+            onOpen={() => props.setup.show(true)}
+          />
+        </>
+      }
     >
       <ViewTour tour={homeTour} />
-      <DebugSuspense name="HomeView.list" fallback={<HomeFallback />}>
+      <Suspense fallback={<HomeFallback />}>
         <TraceFlow name="home.list">
           <HomeList
             hasPreview={props.hasPreview}
@@ -120,12 +143,13 @@ function HomeListPane(props: {
             onPreviewActivate={showContent}
           />
         </TraceFlow>
-      </DebugSuspense>
+      </Suspense>
     </HomeListLayout>
   );
 }
 
 function HomeViewRoot() {
+  const setup = createAgentSetup();
   const inlinePreviewLayout = useInlinePreviewLayout();
   const panel = useSplitPanelOrThrow();
   const { previewTarget, calendarOpen, openPreview, closePreview } =
@@ -134,7 +158,7 @@ function HomeViewRoot() {
   const newChat = closePreview;
   const onPreviewEntityChange = (
     entity: PreviewSelection | undefined,
-    options?: { activate?: boolean }
+    options?: HomePreviewOptions
   ) => {
     if (entity) openPreview(entity, options);
     else closePreview();
@@ -142,7 +166,15 @@ function HomeViewRoot() {
 
   // The touch nav item calls this "Notifications".
   onMount(() =>
-    panel.handle.setDisplayName(isTouchDevice() ? 'Notifications' : 'Home')
+    panel.handle.setDisplayName(
+      isTouchDevice()
+        ? interfaceLanguage() === 'en'
+          ? 'Notifications'
+          : 'Уведомления'
+        : interfaceLanguage() === 'en'
+          ? 'Home'
+          : 'Главная'
+    )
   );
 
   return (
@@ -153,31 +185,86 @@ function HomeViewRoot() {
             <HomeViewLayout
               inlinePreview={inlinePreviewLayout()}
               list={
-                <DebugSuspense name="HomeView.list-pane">
+                <Suspense fallback={<HomeListPaneSkeleton />}>
                   <HomeListPane
+                    setup={setup}
                     hasPreview={previewTarget() !== undefined || calendarOpen()}
                     onPreviewEntityChange={onPreviewEntityChange}
                     onNewChat={newChat}
                   />
-                </DebugSuspense>
+                </Suspense>
               }
             >
-              <DebugSuspense name="HomeView.outlet" fallback={<HomeFallback />}>
+              <Suspense fallback={<HomePreviewSkeleton />}>
                 <SplitRouter.Outlet
                   fallback={() => (
                     <Show when={isTouchDevice()} fallback={<HomeChatStart />}>
                       <div class="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-ink-muted">
-                        Select a notification to open it here.
+                        {interfaceLanguage() === 'en'
+                          ? 'Select a notification to open it here.'
+                          : 'Выберите уведомление, чтобы открыть его здесь.'}
                       </div>
                     </Show>
                   )}
                 />
-              </DebugSuspense>
+              </Suspense>
             </HomeViewLayout>
           </SplitPanel.Body>
         </SplitPanel.Root>
+        <Show when={setup.open()}>
+          <Suspense>
+            <AgentSetupDialog setup={setup} />
+          </Suspense>
+        </Show>
       </StaticMarkdownContext>
     </ListEntityMetadataQueryProvider>
+  );
+}
+
+function HomeTabsSkeleton() {
+  return (
+    <Skeleton.Root
+      label={
+        interfaceLanguage() === 'en'
+          ? 'Loading Home tabs'
+          : 'Загрузка вкладок Главной'
+      }
+      class="flex h-10 min-w-0 flex-1 items-center gap-2"
+    >
+      <Skeleton.Box radius="full" class="h-8 w-16" />
+      <Skeleton.Box radius="full" class="h-8 w-20" />
+      <Skeleton.Box radius="full" class="h-8 w-16" />
+    </Skeleton.Root>
+  );
+}
+
+/** The list pane's header and rows, before the pane itself can render. */
+function HomeListPaneSkeleton() {
+  return (
+    <div class="flex size-full min-h-0 flex-col">
+      <Show when={!isTouchDevice()}>
+        <SidebarCreateHeader
+          title={interfaceLanguage() === 'en' ? 'Home' : 'Главная'}
+          label={interfaceLanguage() === 'en' ? 'New chat' : 'Новый чат'}
+          onCreate={() => {}}
+        />
+      </Show>
+      <div class="mt-3 min-h-0 min-w-0 flex-1 overflow-hidden touch:mt-0 touch:pt-(--mobile-content-inset-top)">
+        <HomeListSkeleton grouped />
+      </div>
+    </div>
+  );
+}
+
+function HomePreviewSkeleton() {
+  return (
+    <Skeleton.DocPage
+      label={
+        interfaceLanguage() === 'en'
+          ? 'Loading preview'
+          : 'Загрузка предпросмотра'
+      }
+    />
   );
 }
 
@@ -188,26 +275,12 @@ function HomeViewRoot() {
  */
 export function HomePendingView() {
   const inlinePreviewLayout = useInlinePreviewLayout();
-  const listSkeleton = (
-    <div class="flex size-full min-h-0 flex-col">
-      <Show when={!isTouchDevice()}>
-        <SidebarCreateHeader
-          title="Home"
-          label="New chat"
-          onCreate={() => {}}
-        />
-      </Show>
-      <div class="mt-3 min-h-0 min-w-0 flex-1 overflow-hidden touch:mt-0 touch:pt-(--mobile-content-inset-top)">
-        <HomeListSkeleton grouped />
-      </div>
-    </div>
-  );
   return (
     <SplitPanel.Root>
       <SplitPanel.Body>
         <HomeViewLayout
           inlinePreview={inlinePreviewLayout()}
-          list={listSkeleton}
+          list={<HomeListPaneSkeleton />}
         >
           <div class="size-full" />
         </HomeViewLayout>
@@ -246,9 +319,20 @@ function HomeCalendarRouteContent() {
 
 export function HomeCalendarRouteView() {
   return (
-    <DebugSuspense name="HomeView.calendar-route">
+    <Suspense
+      fallback={
+        <Skeleton.CalendarGrid
+          label={
+            interfaceLanguage() === 'en'
+              ? 'Loading calendar'
+              : 'Загрузка календаря'
+          }
+          dayCount={isTouchDevice() ? 1 : 7}
+        />
+      }
+    >
       <HomeCalendarRouteContent />
-    </DebugSuspense>
+    </Suspense>
   );
 }
 
@@ -259,7 +343,7 @@ function HomeDetailRouteContent() {
     useHomeView();
 
   return (
-    <DebugSuspense name="HomeView.detail-content">
+    <Suspense fallback={<HomePreviewSkeleton />}>
       <Show
         when={previewTarget()?.blockType === 'initiative'}
         fallback={
@@ -269,20 +353,21 @@ function HomeDetailRouteContent() {
             orchestrator={orchestrator}
             splitPanelContext={panel}
             headerLeading={<HomeReturnBreadcrumb onReturn={closePreview} />}
+            onReturnToList={closePreview}
           />
         }
       >
         <HomeProjectPreview />
       </Show>
-    </DebugSuspense>
+    </Suspense>
   );
 }
 
 export function HomeDetailRouteView() {
   return (
-    <DebugSuspense name="HomeView.detail-route">
+    <Suspense fallback={<HomePreviewSkeleton />}>
       <HomeDetailRouteContent />
-    </DebugSuspense>
+    </Suspense>
   );
 }
 
@@ -579,7 +664,7 @@ function HomeBentoConnected() {
 /** Composable heterogeneous Home built on the shared view and Soup primitives. */
 export function HomeView(props: HomeViewProps) {
   return (
-    <DebugSuspense name="HomeView.root">
+    <Suspense fallback={<HomePendingView />}>
       <HomeViewProvider initialState={props.initialState}>
         <Show
           when={isFeatureEnabled(enableRoxOverhaulHomeBento)}
@@ -588,6 +673,6 @@ export function HomeView(props: HomeViewProps) {
           <HomeBentoConnected />
         </Show>
       </HomeViewProvider>
-    </DebugSuspense>
+    </Suspense>
   );
 }

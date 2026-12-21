@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
 import { Button, type ButtonProps, ComposerSurface, cn } from '@ui';
 import { children, createContext, type JSX, Show, useContext } from 'solid-js';
@@ -100,7 +101,7 @@ export function SettingsPage(props: {
             onClick={props.onBack}
           >
             <CaretLeftIcon class="size-4" />
-            {props.backLabel ?? 'Back'}
+            {props.backLabel ?? t('common.back')}
           </button>
         </Show>
         <header class="flex flex-wrap items-start justify-between gap-4 @max-[480px]/settings-page:flex-col @max-[480px]/settings-page:gap-3">
@@ -128,16 +129,29 @@ export function SettingsPage(props: {
             <div class="max-w-full shrink-0 pt-1">{props.actions}</div>
           </Show>
         </header>
-        <div
-          class={cn(
-            'flex flex-col',
-            inSheet ? 'mt-3 gap-6' : 'mt-6 gap-8',
-            props.bodyClass
-          )}
+        <SettingsSections
+          class={cn(inSheet ? 'mt-3' : 'mt-6', props.bodyClass)}
         >
           {props.children}
-        </div>
+        </SettingsSections>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The vertical rhythm between sections. SettingsPage uses it for its body;
+ * settings shown outside a page, such as in a dialog, wrap their sections in it
+ * so they keep the same spacing.
+ */
+export function SettingsSections(props: {
+  class?: string;
+  children: JSX.Element;
+}) {
+  const inSheet = useContext(SettingsSheetContext);
+  return (
+    <div class={cn('flex flex-col', inSheet ? 'gap-6' : 'gap-8', props.class)}>
+      {props.children}
     </div>
   );
 }
@@ -261,6 +275,11 @@ export function SettingsCard(props: {
  */
 export function SettingsRow(props: {
   label: JSX.Element;
+  /**
+   * The settings search target, when the label is translated or not a plain
+   * string. Defaults to the label.
+   */
+  target?: string;
   description?: JSX.Element;
   children?: JSX.Element;
   align?: 'center' | 'start';
@@ -280,9 +299,11 @@ export function SettingsRow(props: {
   return (
     <div
       data-settings-target={
-        typeof props.label === 'string'
-          ? settingsTarget(props.label)
-          : undefined
+        props.target
+          ? settingsTarget(props.target)
+          : typeof props.label === 'string'
+            ? settingsTarget(props.label)
+            : undefined
       }
       tabIndex={-1}
       class={cn(

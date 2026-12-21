@@ -1,5 +1,5 @@
 import { UserCardTrigger } from '@core/component/UserCardTrigger';
-import { getDisplayName, macroIdToEmail, tryMacroId } from '@core/user';
+import { getDisplayName, getShownEmailFor, tryRoxId } from '@core/user';
 import { cn } from '@ui';
 import { Show } from 'solid-js';
 import { useMessage } from './context';
@@ -16,15 +16,12 @@ type FromPillProps = {
 export function FromPill(props: FromPillProps) {
   const message = useMessage();
   const triggeredBy = () => message().sender?.triggered_by ?? undefined;
-  const macroId = () => {
+  const roxId = () => {
     const id = triggeredBy();
-    return id ? tryMacroId(id) : undefined;
+    return id ? tryRoxId(id) : undefined;
   };
-  const displayName = () => getDisplayName(macroId());
-  const email = () => {
-    const id = macroId();
-    return id ? macroIdToEmail(id) : (triggeredBy() ?? '');
-  };
+  const displayName = () => getDisplayName(roxId());
+  const email = () => getShownEmailFor(triggeredBy());
   const label = () => displayName() || email() || (triggeredBy() ?? '');
 
   return (

@@ -79,10 +79,9 @@ for (const provider of PROVIDERS) {
 
       await (await barButton(page, 'Cancel scheduled send')).click();
       did('AC-099', 'F-144');
-      await expect(
-        notice(page, 'Schedule cancelled. This email is editable again.')
-      ).toBeVisible();
-      saw('STC-070');
+      // No notice: the reply unlocking under the user's own click says it.
+      await expect(replyEditor(page)).toBeEditable();
+      saw('STC-065');
       await expect.poll(() => scheduledTimes(mailbox)).toEqual([]);
       confirmed('F-144');
       await expect(replyEditor(page)).toHaveText('Works for me.');
@@ -93,9 +92,8 @@ for (const provider of PROVIDERS) {
 }
 
 test.describe('a scheduled reply the provider refuses', () => {
-  // Gmail only: an Outlook inbox reports the refusal in the recovery notice
-  // instead, and cancelling from under it is the known bug
-  // outlook-cancelled-failed-schedule-stays-locked (scheduled-failure.spec.ts).
+  // Gmail only: scheduled-failure.spec.ts covers the Outlook recovery notice
+  // and cancellation.
   test.use({ provider: 'GMAIL' });
   test.beforeEach(({ page }) => loadAppSteadily(page));
 
@@ -128,9 +126,7 @@ test.describe('a scheduled reply the provider refuses', () => {
     saw('STC-057');
     await (await barButton(page, 'Restore failed scheduled draft')).click();
     did('AC-099', 'F-147');
-    await expect(
-      notice(page, 'Schedule cancelled. This email is editable again.')
-    ).toBeVisible();
+    await expect(replyEditor(page)).toBeEditable();
     await expect.poll(() => scheduled(mailbox)).toEqual([]);
     await expect(replyEditor(page)).toHaveText('Works for me.');
     await expect(clock(page)).toBeEnabled();

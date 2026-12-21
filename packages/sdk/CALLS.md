@@ -1,10 +1,10 @@
-# Rox call rooms
+# Macro call rooms
 
 The SDK’s `calls/node` and `calls/browser` entry points connect call handles to a
 real LiveKit room. Install
-`@macro-inc/sdk` and one runtime peer: `@livekit/rtc-node` for Node or Bun, or
+`@rox-one/sdk` and one runtime peer: `@livekit/rtc-node` for Node or Bun, or
 `livekit-client` for browsers. The core SDK grants access and issues the room
-token as `CallConnection` (import it from `@macro-inc/sdk`); the helpers do not store or log it.
+token as `CallConnection` (import it from `@rox-one/sdk`); the helpers do not store or log it.
 
 The call helpers use `@opentelemetry/api` for `call.sdk.*` spans. Tracing is a
 no-op until the host installs an OpenTelemetry tracer provider.
@@ -12,28 +12,28 @@ no-op until the host installs an OpenTelemetry tracer provider.
 
 ## Install
 
-Call helpers ship with `@macro-inc/sdk`. Add only the LiveKit client for your runtime:
+Call helpers ship with `@rox-one/sdk`. Add only the LiveKit client for your runtime:
 
 ```sh
-npm install @macro-inc/sdk @livekit/rtc-node # Node
-npm install @macro-inc/sdk livekit-client    # browser
+npm install @rox-one/sdk @livekit/rtc-node # Node
+npm install @rox-one/sdk livekit-client    # browser
 ```
 
-The core `@macro-inc/sdk` import does not load LiveKit or the room helpers. The
+The core `@rox-one/sdk` import does not load LiveKit or the room helpers. The
 helper files ship in the SDK tarball, but only the selected entry point enters
 your application bundle. Keep calls on demand in a browser with code splitting:
 
 ```ts
-const { connectRoom } = await import('@macro-inc/sdk/calls/browser');
+const { connectRoom } = await import('@rox-one/sdk/calls/browser');
 ```
 
 ## Voice agent (Node or Bun)
 
 ```ts
-import { Rox } from '@macro-inc/sdk';
-import { connectRoom } from '@macro-inc/sdk/calls/node';
+import { Macro } from '@rox-one/sdk';
+import { connectRoom } from '@rox-one/sdk/calls/node';
 
-const macro = new Rox();
+const macro = new Macro();
 const call = await macro.channels.byId(channelId).activeCall();
 if (!call) throw new Error('No active call');
 
@@ -62,7 +62,7 @@ I420 or RGBA frames. The helper publishes them as a screen share and closes
 the track when the stream ends or `stop()` is called.
 
 ```ts
-import { publishScreen } from '@macro-inc/sdk/calls/node';
+import { publishScreen } from '@rox-one/sdk/calls/node';
 
 const share = await publishScreen(room, frames, { fps: 15 });
 // frames: AsyncIterable<{ data: Uint8Array; width: number; height: number;
@@ -75,8 +75,28 @@ In a browser, pass a `MediaStream` or omit it to open the browser's display
 picker. Its audio track, when present, is published as screen-share audio.
 
 ```ts
-import { publishScreen } from '@macro-inc/sdk/calls/browser';
+import { publishScreen } from '@rox-one/sdk/calls/browser';
 
 const share = await publishScreen(room);
 await share.stopped; // resolves after the picker track ends or stop() completes
 ```
+
+## A scheduled meeting can end more than once
+
+When everyone leaves a scheduled meeting and someone rejoins through its link
+before its scheduled end, the meeting resumes as the same call: the same call
+id, chat, sharing and recording choices, in a new room. So for one call id:
+
+- `call.started` and `call.ended` (and the participant events) can arrive
+  more than once: started, ended, started, ended. Treat `call.ended` as "this
+  session ended", not "this call is over for good". After the scheduled end a
+  rejoin starts a new call with a new id. Channel and instant calls never
+  resume.
+- `call.recording_ready` and `call.summarized` can arrive again after the
+  later session ends; the record and summary then cover the whole call.
+- While the call is live again, `macro.calls.byId(id)` reads the live call
+  (`isActive` true).
+- Each session's recording is a part: `CallRecord.recordingParts()` lists
+  them in order with their windows, and
+  `call.recording.bytes({ part: 1 })` reads one. A recording whose owner
+  stopped and resumed it has parts the same way.

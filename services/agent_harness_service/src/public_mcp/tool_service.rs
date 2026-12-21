@@ -2,23 +2,34 @@ use crate::public_mcp::analytics::{
     McpAnalytics, McpAnalyticsEvent, McpClientSignals, SERVER_NAME, ToolCallOutcome,
 };
 use crate::public_mcp::markdown_images::MarkdownImageResolver;
+use crate::public_mcp::onboarding::{self, OnboardingBridge};
 use crate::public_mcp::tool_response::tool_result_with_media;
-use agent_code_mode::{domain::UserCodeMode, inbound::toolset::UserCodeModeToolContext};
-use agent_inmem::domain::tool_mode::ToolMode;
+use agent_inmem_core::tool_mode::ToolMode;
 use ai_toolset::ToolCaller;
 use ai_toolset::{AsyncToolCollection, RequestContext, ToolSet};
-use bot_id::PRODUCT_DISPLAY_NAME;
-use cognition::domain::Cognition;
-use macro_user_id::user_id::MacroUserIdStr;
+use cognition_core::Cognition;
+use mcp_auth_proxy::inbound::middleware::{ChatGptWorker, McpCallerIds};
 use rmcp::{
     handler::server::ServerHandler,
     model::{
-        CallToolResult, ContentBlock, Icon, InitializeRequestParams, InitializeResult,
-        ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
-        ToolAnnotations,
+        CacheScope, CallToolResult, ContentBlock, DiscoverResult, GetPromptRequestParams,
+        GetPromptResponse, GetPromptResult, Icon, InitializeRequestParams, InitializeResult,
+        ListPromptsResult, ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage,
+        ProtocolVersion, Role, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
     },
 };
-use std::{sync::Arc, time::Instant};
+use rox_user_id::user_id::RoxUserIdStr;
+use std::{borrow::Cow, sync::Arc, time::Instant};
+use tracing::Instrument as _;
+use {
+    agent_code_mode_core::UserCodeMode, agent_code_mode_inbound::toolset::UserCodeModeToolContext,
+};
+
+/// The newest MCP protocol revision this server answers. Raising it opts the
+/// server into that revision's lifecycle (2026-07-28 replaced `initialize` with
+/// `server/discover`): first teach the test `every_handshake_describes_the_listed_tools`
+/// its handshake, and make sure each one serves `instructions` for the caller's mode.
+const NEWEST_PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion::V_2026_07_28;
 
 /// Maps our protocol-agnostic annotations onto the MCP wire representation.
 ///
@@ -51,7 +62,7 @@ pub trait CalledBy {
     fn called_by(self, caller: &ToolCaller) -> impl Future<Output = Self> + Send;
 }
 
-impl CalledBy for ai_tools::ToolServiceContext {
+impl CalledBy for agent_tools::ToolServiceContext {
     async fn called_by(self, caller: &ToolCaller) -> Self {
         self.for_caller(caller).await
     }
@@ -80,7 +91,7 @@ pub struct CodeModeSurface {
 pub struct AuthenticatedToolService<Context> {
     toolset: Arc<AsyncToolCollection<Context>>,
     context: Context,
-    /// Base URL of the Rox web app used to build links to Rox items in MCP
+    /// Base URL of the Macro web app used to build links to Macro items in MCP
     /// responses (e.g. `https://rox.one`). Resolved at startup from `AppServiceUrl`.
     item_base_url: String,
     /// Static file CDN used for attachments returned by authorized channel reads.
@@ -89,6 +100,7 @@ pub struct AuthenticatedToolService<Context> {
     code_mode: Option<Arc<CodeModeSurface>>,
     /// Records sessions and tool calls to product analytics.
     analytics: McpAnalytics,
+    onboarding: Option<Arc<OnboardingBridge>>,
 }
 
 impl<Context> AuthenticatedToolService<Context> {
@@ -107,6 +119,7 @@ impl<Context> AuthenticatedToolService<Context> {
             static_file_base_url,
             code_mode: None,
             analytics,
+            onboarding: None,
         }
     }
 
@@ -114,6 +127,27 @@ impl<Context> AuthenticatedToolService<Context> {
     pub fn with_code_mode(mut self, code_mode: Arc<CodeModeSurface>) -> Self {
         self.code_mode = Some(code_mode);
         self
+    }
+
+    pub(super) fn with_onboarding(mut self, onboarding: Arc<OnboardingBridge>) -> Self {
+        self.onboarding = Some(onboarding);
+        self
+    }
+
+    async fn onboarding_guidance(&self, extensions: &rmcp::model::Extensions) -> Option<String> {
+        let onboarding = self.onboarding.as_ref()?;
+        let user = Self::authenticated_user_id(extensions).ok()?;
+        let caller = caller(extensions).ok()?;
+        onboarding.guidance(&user, &caller).await
+    }
+
+    async fn negotiated_instructions(&self, extensions: &rmcp::model::Extensions) -> String {
+        let mut instructions = self.instructions(self.tool_mode(extensions));
+        if let Some(guidance) = self.onboarding_guidance(extensions).await {
+            instructions.push_str("\n\n");
+            instructions.push_str(&guidance);
+        }
+        instructions
     }
 
     fn tool_definitions(&self) -> Vec<Tool> {
@@ -143,15 +177,38 @@ impl<Context> AuthenticatedToolService<Context> {
         }
     }
 
+    /// The server instructions for a mode, the same for every handshake
+    /// (`initialize`, `server/discover`). They name only the tools
+    /// `tool_definitions_for` lists in that mode.
+    fn instructions(&self, mode: ToolMode) -> String {
+        let base_url = self.item_base_url.trim_end_matches('/');
+        let surface = match (mode, &self.code_mode) {
+            (ToolMode::Code, Some(_)) => include_str!("code_mode_instructions.md"),
+            _ => include_str!("direct_tools_instructions.md"),
+        };
+        let mut instructions = format!("{}\n\n{}", surface.trim(), mcp_instructions(base_url));
+        if self.onboarding.is_some() {
+            instructions.push_str("\n\n");
+            instructions.push_str(onboarding::DISCOVERY);
+        }
+        instructions
+    }
+
     fn authenticated_user_id(
         extensions: &rmcp::model::Extensions,
-    ) -> Result<MacroUserIdStr<'static>, rmcp::ErrorData> {
+    ) -> Result<RoxUserIdStr<'static>, rmcp::ErrorData> {
         extensions
             .get::<http::request::Parts>()
-            .and_then(|parts| parts.extensions.get::<MacroUserIdStr<'static>>().cloned())
+            .and_then(|parts| parts.extensions.get::<RoxUserIdStr<'static>>().cloned())
             .ok_or_else(|| {
                 rmcp::ErrorData::internal_error("missing user identity — is auth configured?", None)
             })
+    }
+
+    fn worker_bridge(extensions: &rmcp::model::Extensions) -> bool {
+        extensions
+            .get::<http::request::Parts>()
+            .is_some_and(|parts| parts.extensions.get::<ChatGptWorker>().is_some())
     }
 
     fn client_signals(extensions: &rmcp::model::Extensions) -> McpClientSignals {
@@ -171,14 +228,49 @@ fn caller(extensions: &rmcp::model::Extensions) -> Result<ToolCaller, rmcp::Erro
         })
 }
 
+/// The span over one public MCP tool call, with the opaque ids that tie it to
+/// its caller: the user's FusionAuth id, the OAuth client's id and registered
+/// name, or the agent a credential was signed for. Never the Macro user id,
+/// which is an email.
+fn tool_call_span(
+    tool_name: &str,
+    mode: ToolMode,
+    extensions: &rmcp::model::Extensions,
+) -> tracing::Span {
+    let parts = extensions.get::<http::request::Parts>();
+    let ids = parts
+        .and_then(|parts| parts.extensions.get::<McpCallerIds>())
+        .cloned()
+        .unwrap_or_default();
+    let caller = parts.and_then(|parts| parts.extensions.get::<ToolCaller>());
+    let (caller_kind, client_name, agent_id) = match caller {
+        Some(ToolCaller::McpClient { name }) => ("oauth_client", name.as_deref(), None),
+        Some(ToolCaller::ApiKey) => ("api_key", None, None),
+        Some(ToolCaller::Agent(agent)) => ("agent", None, Some(agent.to_string())),
+        None => ("none", None, None),
+    };
+    tracing::info_span!(
+        "public_mcp.call_tool",
+        mcp.tool.name = %tool_name,
+        mcp.tool_mode = match mode {
+            ToolMode::Standard => "standard",
+            ToolMode::Code => "code",
+        },
+        mcp.caller = caller_kind,
+        mcp.client.id = ids.oauth_client_id.as_deref(),
+        mcp.client.name = client_name,
+        agent_id = agent_id.as_deref(),
+        fusionauth_user_id = ids.fusionauth_user_id.as_deref(),
+        mcp.outcome = tracing::field::Empty,
+    )
+}
+
 /// Tools ChatGPT is never offered. Each one runs code or hands an open-ended
 /// task to an agent, and the plugin directory refuses generic executors.
-const HIDDEN_FROM_CHATGPT: [&str; 5] = [
-    "BashCodeExecution",
+const HIDDEN_FROM_CHATGPT: [&str; 3] = [
     "CreateAgentSession",
     "DispatchCodingAgent",
     "ManageAgentSession",
-    "TextEditorCodeExecution",
 ];
 
 /// Whether an OAuth caller might be ChatGPT: registered under its name, or
@@ -203,8 +295,8 @@ mod test;
 fn mcp_instructions(base_url: &str) -> String {
     format!(
         "{}{}",
-        prompt::mcp_instructions(base_url),
-        agent_code_mode::domain::mcp_guides()
+        agent_prompts::mcp_instructions(base_url),
+        agent_code_mode_core::mcp_guides()
     )
 }
 
@@ -213,35 +305,28 @@ where
     Context: Clone + Send + Sync + MarkdownImageResolver + CalledBy + 'static,
 {
     fn get_info(&self) -> ServerConfig {
-        let mut info = ServerConfig::new(ServerCapabilities::builder().enable_tools().build());
+        let mut info = ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_prompts()
+                .build(),
+        );
         let base_url = self.item_base_url.trim_end_matches('/');
         info.server_info = rmcp::model::Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"))
-            .with_title(PRODUCT_DISPLAY_NAME)
+            .with_title("Macro")
             .with_description(
-                "Search, read, and create content across documents, emails, and messages in Rox.",
+                "Search, read, and create content across documents, emails, and messages in Macro.",
             )
             // The same icon the web app's <link rel="icon"> points at, so the
-            // server shows up in MCP clients with the Rox favicon.
+            // server shows up in MCP clients with the Macro favicon.
             .with_icons(vec![
-                Icon::new(format!("{base_url}/app/macro-favicon.svg"))
+                Icon::new(format!("{base_url}/app/rox-mark.png"))
                     .with_mime_type("image/svg+xml")
                     .with_sizes(vec!["any".to_owned()]),
             ]);
-        info.instructions = Some(format!(
-            "This server provides tools for interacting with a user's Rox workspace. \
-             Use ContentSearch and NameSearch to find entities. \
-             Use ReadContent and ReadMetadata for documents, ReadAgentSession for agent-session conversations. \
-             Use ReadChannelMessages, ReadChannelThread, and ReadChannelMessageContext \
-             to read channel messages and their attachments. Channel image attachments \
-             include inline images when available; image and video attachments include \
-             downloadable URLs. Use a video-capable tool to inspect video URLs. \
-             Use CreateDocument to create new documents. \
-             Use EditDocument to edit existing documents. \
-             Use ListSkills to discover available skills, SearchSkills to find a skill by name, \
-             and ReadSkill to read its full instructions before following them for the current request. \
-             Use ListEntities to browse recent items.\n\n{}",
-            mcp_instructions(base_url),
-        ));
+        // The direct tools' text. What a caller is told comes from
+        // `instructions`, in `initialize` and `discover`, by the caller's mode.
+        info.instructions = Some(self.instructions(ToolMode::Standard));
         info
     }
 
@@ -251,8 +336,8 @@ where
         context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<InitializeResult, rmcp::ErrorData> {
         let user_id = Self::authenticated_user_id(&context.extensions)?;
-        // `initialize` is the only message that names the client, so it is
-        // where sessions are counted per client.
+        // The handshake names the client, so sessions are counted per client
+        // here and in `discover`.
         self.analytics.record(
             user_id.clone(),
             Self::client_signals(&context.extensions),
@@ -266,15 +351,88 @@ where
             context.peer.set_peer_info(request);
         }
         let mut info = self.get_info();
-        if self.tool_mode(&context.extensions) == ToolMode::Code {
-            let base_url = self.item_base_url.trim_end_matches('/');
-            info.instructions = Some(format!(
-                "{}\n\n{}",
-                include_str!("code_mode_instructions.md").trim(),
-                mcp_instructions(base_url),
-            ));
-        }
+        info.instructions = Some(self.negotiated_instructions(&context.extensions).await);
         Ok(info)
+    }
+
+    /// The protocol revisions this server answers. Capped, so an rmcp upgrade
+    /// cannot opt it into a revision whose lifecycle it has not been tested
+    /// against.
+    fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
+        Cow::Borrowed(ProtocolVersion::known_up_to(&NEWEST_PROTOCOL_VERSION))
+    }
+
+    /// The 2026-07-28 lifecycle's handshake, which clients send instead of
+    /// `initialize`. rmcp's default answers it from `get_info`, which would
+    /// describe the direct tools to a client listed only the code-mode ones.
+    async fn discover(
+        &self,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<DiscoverResult, rmcp::ErrorData> {
+        let user_id = Self::authenticated_user_id(&context.extensions)?;
+        // This revision's clients never send `initialize`; they name
+        // themselves in the request's `_meta`.
+        if let Some(client) = context.meta.client_info() {
+            self.analytics.record(
+                user_id,
+                Self::client_signals(&context.extensions),
+                McpAnalyticsEvent::Initialize {
+                    client_name: client.name,
+                    client_version: client.version,
+                    protocol_version: context
+                        .meta
+                        .protocol_version()
+                        .map(|version| version.to_string())
+                        .unwrap_or_default(),
+                },
+            );
+        }
+        let mut info = self.get_info();
+        info.instructions = Some(self.negotiated_instructions(&context.extensions).await);
+        let mut result =
+            DiscoverResult::from_server_info(self.supported_protocol_versions().into_owned(), info);
+        // The instructions depend on who is asking (rmcp's default too; kept
+        // explicit so it can't change under us).
+        result.cache_scope = CacheScope::Private;
+        Ok(result)
+    }
+
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<ListPromptsResult, rmcp::ErrorData> {
+        Self::authenticated_user_id(&context.extensions)?;
+        let mut result = ListPromptsResult::default();
+        result.prompts.push(
+            Prompt::new(
+                onboarding::PROMPT_NAME,
+                Some(onboarding::PROMPT_DESCRIPTION),
+                None,
+            )
+            .with_title("Set up Rox"),
+        );
+        Ok(result)
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<GetPromptResponse, rmcp::ErrorData> {
+        Self::authenticated_user_id(&context.extensions)?;
+        if request.name != onboarding::PROMPT_NAME {
+            return Err(rmcp::ErrorData::invalid_params("Unknown prompt", None));
+        }
+        let mut text = format!(
+            "{}\n\nCall rox_onboarding_start and follow its next step.",
+            onboarding_core::agent::ONBOARDING_PROMPT
+        );
+        if let Some(guidance) = self.onboarding_guidance(&context.extensions).await {
+            text.push_str("\n\n");
+            text.push_str(&guidance);
+        }
+        Ok(GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).into())
     }
 
     async fn list_tools(
@@ -284,7 +442,17 @@ where
     ) -> Result<ListToolsResult, rmcp::ErrorData> {
         Self::authenticated_user_id(&context.extensions)?;
         let mode = self.tool_mode(&context.extensions);
-        let mut tools = self.tool_definitions_for(mode);
+        let mut tools = if Self::worker_bridge(&context.extensions) {
+            Vec::new()
+        } else {
+            self.tool_definitions_for(mode)
+        };
+        if self.onboarding.is_some()
+            && !matches!(caller(&context.extensions), Ok(ToolCaller::Agent(_)))
+        {
+            let active = self.onboarding_guidance(&context.extensions).await;
+            tools.extend(onboarding::tools(active.as_deref()));
+        }
         if caller(&context.extensions).is_ok_and(|caller| may_be_chatgpt(&caller)) {
             tools.retain(|tool| !HIDDEN_FROM_CHATGPT.contains(&tool.name.as_ref()));
         }
@@ -303,9 +471,18 @@ where
         let user_id = Self::authenticated_user_id(&context.extensions)?;
         let started = Instant::now();
         // Bounded: an unknown tool's name is whatever the client sent.
-        let tool_name = request.name.chars().take(128).collect();
+        let tool_name: String = request.name.chars().take(128).collect();
 
-        let (outcome, result) = self.run_tool(user_id.clone(), request, &context).await;
+        let span = tool_call_span(
+            &tool_name,
+            self.tool_mode(&context.extensions),
+            &context.extensions,
+        );
+        let (outcome, result) = self
+            .run_tool(user_id.clone(), request, &context)
+            .instrument(span.clone())
+            .await;
+        span.record("mcp.outcome", outcome.as_str());
 
         self.analytics.record(
             user_id,
@@ -327,7 +504,7 @@ where
     /// Runs one tool call and classifies how it ended, for analytics.
     async fn run_tool(
         &self,
-        user_id: MacroUserIdStr<'static>,
+        user_id: RoxUserIdStr<'static>,
         request: rmcp::model::CallToolRequestParams,
         context: &rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> (
@@ -340,7 +517,23 @@ where
             Err(error) => return (ToolCallOutcome::InvalidRequest, Err(error)),
         };
 
-        if may_be_chatgpt(&caller) && HIDDEN_FROM_CHATGPT.contains(&request.name.as_ref()) {
+        if let Some(bridge) = &self.onboarding
+            && let Some(operation) = onboarding::operation(&request.name)
+        {
+            let result = bridge
+                .call(operation, &user_id, &caller, request.arguments)
+                .await;
+            let outcome = if result.is_error == Some(true) {
+                ToolCallOutcome::ToolError
+            } else {
+                ToolCallOutcome::Success
+            };
+            return (outcome, Ok(result));
+        }
+
+        if Self::worker_bridge(&context.extensions)
+            || may_be_chatgpt(&caller) && HIDDEN_FROM_CHATGPT.contains(&request.name.as_ref())
+        {
             return (
                 ToolCallOutcome::InvalidRequest,
                 Err(rmcp::ErrorData::resource_not_found(
@@ -416,10 +609,18 @@ where
                 }
             };
             return match result {
-                Ok(value) => (
-                    ToolCallOutcome::Success,
-                    Ok(CallToolResult::structured(value)),
-                ),
+                Ok(mut value) => {
+                    if request.name == "ReadCodeDocs"
+                        && let Some(data) = value.as_object_mut()
+                        && let Some(guidance) = self.onboarding_guidance(&context.extensions).await
+                    {
+                        data.insert("roxOnboarding".into(), serde_json::Value::String(guidance));
+                    }
+                    (
+                        ToolCallOutcome::Success,
+                        Ok(CallToolResult::structured(value)),
+                    )
+                }
                 // A failed program is a completed execution with a receipt.
                 Err(error) => (
                     ToolCallOutcome::ToolError,

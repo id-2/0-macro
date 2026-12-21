@@ -1,6 +1,6 @@
-import { canonicalPipedreamSlug } from '@core/pipedream/slugs';
 import { fireAndForget } from '@core/util/fireAndForget';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
+import { Skeleton } from '@ui/components/Skeleton';
 import { createEffect, createSignal, For, Show } from 'solid-js';
 import { ContinueButton } from '../components/controls';
 import { ToolTile } from '../components/tool-tile';
@@ -24,8 +24,8 @@ export function ToolsStep(props: { onContinue: () => void }) {
   const [pending, setPending] = createSignal(readPendingConnectors());
   createEffect(() => savePendingConnectors(pending()));
   createEffect(() => {
-    const landed = [...pending()].filter((slug) =>
-      ['connected', 'account-linked'].includes(connected.state(slug))
+    const landed = [...pending()].filter(
+      (slug) => connected.state(slug) === 'connected'
     );
     if (landed.length === 0) return;
     for (const slug of landed)
@@ -40,7 +40,7 @@ export function ToolsStep(props: { onContinue: () => void }) {
     )
       return;
     setBusy(tool.slug);
-    setPending((set) => new Set(set).add(canonicalPipedreamSlug(tool.slug)));
+    setPending((set) => new Set(set).add(tool.slug));
     try {
       await context.connectTool(tool);
     } finally {
@@ -54,14 +54,14 @@ export function ToolsStep(props: { onContinue: () => void }) {
         <SearchIcon aria-hidden="true" class="size-5 shrink-0 text-ink/35" />
         <input
           type="search"
-          aria-label="Search integrations and MCPs"
-          placeholder="Search integrations and MCPs"
+          aria-label="Поиск интеграций и MCP"
+          placeholder="Поиск интеграций и MCP"
           value={catalog.search()}
           onInput={(event) => catalog.setSearch(event.currentTarget.value)}
           class="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-placeholder"
         />
       </label>
-      <div role="region" aria-label="Available integrations" class="px-1 py-1">
+      <div role="region" aria-label="Доступные интеграции" class="px-1 py-1">
         <div class="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4">
           <For each={entries()}>
             {(tool) => (
@@ -84,41 +84,51 @@ export function ToolsStep(props: { onContinue: () => void }) {
           )}
         >
           <p role="alert" class="py-4 text-center text-sm text-ink-muted">
-            Couldn't check some connections.{' '}
+            Не удалось проверить некоторые подключения.{' '}
             <button type="button" class="underline" onClick={connected.retry}>
-              Retry connection status
+              Повторить проверку подключений
             </button>
           </p>
         </Show>
         <Show
           when={
             entries().some((tool) => tool.slug === 'github') &&
-            connected.state('github') === 'account-linked'
+            connected.state('github') === 'connected'
           }
         >
           <p class="py-4 text-center text-sm text-ink-muted">
-            GitHub account linked. Choose repositories to sync with Rox.{' '}
+            GitHub подключён. Выберите репозитории для синхронизации с Rox.{' '}
             <button
               type="button"
               class="underline"
               onClick={context.configureGithubRepositories}
             >
-              Configure GitHub repositories
+              Настроить репозитории GitHub
             </button>
           </p>
         </Show>
         <Show when={catalog.failed()}>
           <p role="alert" class="py-6 text-center text-sm text-ink-muted">
-            Couldn't load integrations.{' '}
+            Не удалось загрузить интеграции.{' '}
             <button type="button" class="underline" onClick={catalog.retry}>
-              Try again
+              Попробовать снова
             </button>
           </p>
         </Show>
         <Show when={catalog.fetching()}>
-          <p role="status" class="py-6 text-center text-sm text-ink-muted">
-            Loading integrations…
-          </p>
+          <Skeleton.Root
+            label="Загружаем интеграции"
+            class="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4"
+          >
+            <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>
+              {() => (
+                <span class="flex flex-col items-center gap-3 p-2">
+                  <Skeleton.Box class="size-20 rounded-[22px]" />
+                  <Skeleton.Line size="xs" width={64} />
+                </span>
+              )}
+            </For>
+          </Skeleton.Root>
         </Show>
         <Show
           when={
@@ -129,7 +139,8 @@ export function ToolsStep(props: { onContinue: () => void }) {
           }
         >
           <p class="py-6 text-center text-sm text-ink-muted">
-            No integrations match “{catalog.search()}”. Try another name.
+            По запросу «{catalog.search()}» интеграций не найдено. Попробуйте
+            другое название.
           </p>
         </Show>
         <Show when={catalog.hasMore()}>
@@ -139,7 +150,7 @@ export function ToolsStep(props: { onContinue: () => void }) {
             onClick={catalog.loadMore}
             class="mx-auto block rounded-full border border-edge px-4 py-2 text-sm text-ink-muted disabled:opacity-40"
           >
-            Load more
+            Показать ещё
           </button>
         </Show>
       </div>

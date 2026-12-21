@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { availabilityWeekGroups } from './availability-summary';
 import {
   meetingPlaceLabel,
+  newDefaultBookingLink,
   newEventType,
   newSchedule,
   schedulingProfileForSave,
   validateEvent,
   validateSchedule,
 } from './types';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('scheduling form validation', () => {
   it('rejects overlapping hours and allows adjacent windows', () => {
@@ -34,18 +39,18 @@ describe('scheduling form validation', () => {
     );
     expect(validateEvent(event, [])).toBeUndefined();
   });
-  it('defaults a new link to a Rox call', () => {
+  it('defaults a new link to a Macro call', () => {
     const event = newEventType('schedule', ['host'], false);
-    expect(event.macroCall).toBe(true);
+    expect(event.roxCall).toBe(true);
     expect(event.googleMeet).toBe(false);
     expect(meetingPlaceLabel(event)).toBe('Rox call');
     expect(
-      meetingPlaceLabel({ ...event, macroCall: false, googleMeet: true })
+      meetingPlaceLabel({ ...event, roxCall: false, googleMeet: true })
     ).toBe('Video meeting');
     expect(
       meetingPlaceLabel({
         ...event,
-        macroCall: false,
+        roxCall: false,
         googleMeet: false,
         location: 'Studio 4',
       })
@@ -153,5 +158,22 @@ describe('availability card summaries', () => {
       { start: '00:00', end: '23:59' },
     ]);
     expect(groups[2].hours).toEqual({ windows: [], unavailableWindows: [] });
+  });
+});
+
+describe('default booking link copy', () => {
+  it('uses natural self-referential wording when first name is empty', () => {
+    const enSelf = newDefaultBookingLink('sched-1', 'user-1', '   ');
+    expect(enSelf.title).toBe('My Booking Link');
+    expect(enSelf.description).toBe('Book a meeting with me');
+
+    setInterfaceLanguage('ru');
+    const ruSelf = newDefaultBookingLink('sched-1', 'user-1', '');
+    expect(ruSelf.title).toBe('Моя встреча');
+    expect(ruSelf.description).toBe('Запишитесь на встречу со мной');
+
+    const ruNamed = newDefaultBookingLink('sched-1', 'user-1', 'Иван');
+    expect(ruNamed.title).toBe('Встреча — Иван');
+    expect(ruNamed.description).toBe('Запишитесь на встречу с Иван');
   });
 });

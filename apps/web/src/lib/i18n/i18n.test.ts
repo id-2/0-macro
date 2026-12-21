@@ -156,14 +156,24 @@ describe('translations', () => {
           ) {
             mismatched.push(key);
           }
-          // A plural message stays plural, with exactly the language's forms.
+          // A plural message stays plural, with the language's forms.
+          // CLDR 49+ added `one` to `vi`, while older runtimes/browsers only
+          // have `other`; Vietnamese nouns do not inflect, so `{ other }` is
+          // valid on both.
           const forms =
             typeof translated === 'string'
               ? []
               : Object.keys(translated).sort();
           const expected =
             typeof english === 'string' ? [] : [...categories].sort();
-          if (forms.join() !== expected.join()) wrongForms.push(key);
+          const validViInvariant =
+            code === 'vi' &&
+            typeof english !== 'string' &&
+            forms.length === 1 &&
+            forms[0] === 'other';
+          if (forms.join() !== expected.join() && !validViInvariant) {
+            wrongForms.push(key);
+          }
         }
       }
       expect(stray).toEqual([]);

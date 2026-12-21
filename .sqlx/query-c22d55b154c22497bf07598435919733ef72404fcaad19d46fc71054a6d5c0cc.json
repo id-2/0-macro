@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM owner_command_previews WHERE expires_at<=clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c22d55b154c22497bf07598435919733ef72404fcaad19d46fc71054a6d5c0cc"
+}

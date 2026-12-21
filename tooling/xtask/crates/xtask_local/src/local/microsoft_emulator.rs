@@ -1,4 +1,4 @@
-//! The Outlook emulator (`crates/outlook_emulator`).
+//! The Outlook emulator (`crates/testing/outlook_emulator`).
 //!
 //! Local sign-in is an emailed code, so the runner does not start this
 //! emulator and does not register a Microsoft login provider against it.
@@ -16,7 +16,7 @@ const CONTAINER_PORT: u16 = 8080;
 /// The seed inside the container.
 const SEED_MOUNT: &str = "/etc/outlook-emulator/seed.yaml";
 /// The users and mailboxes a stack starts with.
-const SEED_FILE: &str = "crates/outlook_emulator/seed.example.yaml";
+const SEED_FILE: &str = "crates/testing/outlook_emulator/seed.example.yaml";
 /// The development certificate authority inside the container: the stack's
 /// proxy is signed by it, and change notifications are posted to the proxy.
 const AUTHORITY_MOUNT: &str = "/etc/outlook-emulator/ca.pem";

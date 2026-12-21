@@ -1,4 +1,4 @@
-import { isMacroId } from '@core/user/macroId';
+import { isRoxId } from '@core/user/roxId';
 import { Show } from 'solid-js';
 import { DisplayName } from '../components/DisplayName';
 import type { ContentHitData } from '../types/search';
@@ -10,7 +10,7 @@ interface SearchSenderProps {
 
 /**
  * Displays the sender of a search hit (for channel/email/call_record).
- * Call guests have session-scoped uuids instead of Rox ids.
+ * Call guests have session-scoped uuids instead of Macro ids.
  */
 export function SearchSender(props: SearchSenderProps) {
   const senderId = () => (props.hit ? getSenderId(props.hit) : undefined);
@@ -18,7 +18,7 @@ export function SearchSender(props: SearchSenderProps) {
   return (
     <Show when={senderId()}>
       {(id) => (
-        <Show when={isMacroId(id())} fallback="Guest">
+        <Show when={isRoxId(id())} fallback="Guest">
           <DisplayName id={id()} format="firstName" />
         </Show>
       )}

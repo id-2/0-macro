@@ -78,7 +78,7 @@ export type MicrosoftAuth = {
   starts: MicrosoftStart[];
 };
 
-const CLIENT = { client_id: 'macro-e2e', client_secret: 'secret' };
+const CLIENT = { client_id: 'rox-e2e', client_secret: 'secret' };
 const MICROSOFT_SCOPES = [
   'openid',
   'email',
@@ -96,7 +96,7 @@ const MICROSOFT_SCOPES = [
  * The service answers token requests for an inbox by its link id, which only
  * `/email/init` mints; the emulator learns it from that answer before the
  * browser gets it, as the stack's own linking does after the same call
- * (`start_link` in `crates/email_e2e/src/user.rs`).
+ * (`start_link` in `crates/testing/email_e2e/src/user.rs`).
  */
 async function standInForMicrosoft(
   page: Page,
@@ -163,7 +163,7 @@ async function standInForMicrosoft(
       await bind(email, start.linkId);
       await stack.sql(
         `INSERT INTO in_progress_user_link
-           (id, macro_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes)
+           (id, rox_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes)
          VALUES ('${start.linkId}', '${user.fusionUserId}', '${email}',
                  'OUTLOOK'::email_user_provider_enum, ARRAY[]::text[], ARRAY[]::text[])
          RETURNING id`

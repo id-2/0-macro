@@ -1,7 +1,6 @@
 import { formatLocale, t } from '@app/lib/i18n';
-import { LoadingSpinner } from '@core/component/LoadingSpinner';
 import { toast } from '@core/component/Toast/Toast';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import XIcon from '@icon/system/regular/x.svg';
 import {
   useAccountManagersQuery,
@@ -10,10 +9,11 @@ import {
 import type { AccountManagerGrant } from '@service-storage/generated/schemas/accountManagerGrant';
 import { Button, Dialog, Panel } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
+import { SettingsRowsSkeleton } from './components/settings-skeletons';
 import { SettingsCard, SettingsPage } from './primitives';
 
 const managerName = (grant: AccountManagerGrant) =>
-  getDisplayName(tryMacroId(grant.managerUserId));
+  getDisplayName(tryRoxId(grant.managerUserId));
 
 export function AccountManagers() {
   const grantsQuery = useAccountManagersQuery();
@@ -28,7 +28,6 @@ export function AccountManagers() {
 
     try {
       await revoke.mutateAsync({ id: grant.id });
-      toast.success(t('accountManager.revoked'));
       setPending(null);
     } catch {
       toast.failure(t('accountManager.revokeFailed'));
@@ -44,9 +43,10 @@ export function AccountManagers() {
         <Show
           when={!grantsQuery.isLoading}
           fallback={
-            <div class="flex min-h-36 items-center justify-center">
-              <LoadingSpinner class="size-10 p-2" />
-            </div>
+            <SettingsRowsSkeleton
+              label={t('accountManager.settingsTitle')}
+              leading="avatar"
+            />
           }
         >
           <Show

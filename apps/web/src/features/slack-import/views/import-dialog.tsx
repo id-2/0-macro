@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { formatDate } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
@@ -5,6 +6,7 @@ import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import FileZipIcon from '@icon/system/regular/file-zip.svg';
 import { ActionDialogShell, Button, cn, Dialog } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   createEffect,
   createRoot,
@@ -160,7 +162,7 @@ export function ImportDialog(props: Props): JSX.Element {
       await props.onCompleted(job);
     } catch {
       setRefreshWarning(
-        'Import results are saved, but channel lists could not be refreshed.'
+        t('connectorImport.importResultsRefreshFailed')
       );
     }
   }
@@ -240,7 +242,7 @@ export function ImportDialog(props: Props): JSX.Element {
       setActionError(
         error instanceof Error
           ? error.message
-          : 'The action could not be completed.'
+          : t('connectorImport.actionCouldNotBeCompleted')
       );
     } finally {
       setBusy(false);
@@ -269,7 +271,7 @@ export function ImportDialog(props: Props): JSX.Element {
       );
     } catch {
       setActionError(
-        'Cancellation was not confirmed. Refresh progress or retry cancel.'
+        t('connectorImport.cancelProgressNotConfirmed')
       );
     } finally {
       setCancelling(false);
@@ -320,14 +322,17 @@ export function ImportDialog(props: Props): JSX.Element {
     ).length ?? 0;
   const archiveSource = (): string => {
     const source = discovery()?.source;
-    return source?.kind === 'known' ? source.sourceId : 'Unknown';
+    return source?.kind === 'known'
+    ? source.sourceId
+    : t('connectorImport.unknownSlackWorkspace');
   };
   const boundSource = () => {
     const binding = source.page()?.sourceBinding;
-    if (!binding || binding.kind === 'unbound') return 'Not yet bound';
+    if (!binding || binding.kind === 'unbound')
+    return t('connectorImport.slackSourceNotBound');
     return binding.kind === 'known'
       ? binding.sourceId
-      : 'Previously confirmed unknown workspace';
+      : t('connectorImport.confirmedUnknownWorkspace');
   };
   const upload = () => {
     const current = phase();
@@ -439,13 +444,13 @@ export function ImportDialog(props: Props): JSX.Element {
             <ActionDialogShell.Header>
               <ActionDialogShell.Title>
                 {choosingMethod()
-                  ? 'Bring Slack to Rox'
-                  : 'Import from Slack'}
+                  ? t('connectorImport.bringSlackToRox')
+                  : t('connectorImport.importFromSlack')}
               </ActionDialogShell.Title>
               <ActionDialogShell.Description>
                 {choosingMethod()
-                  ? 'Choose how to get started.'
-                  : 'Upload a Slack export to bring your history with you.'}
+                  ? t('connectorImport.chooseHowToStart')
+                  : t('connectorImport.uploadSlackExportDescription')}
               </ActionDialogShell.Description>
             </ActionDialogShell.Header>
 
@@ -472,7 +477,7 @@ export function ImportDialog(props: Props): JSX.Element {
                 <button
                   ref={methodButton}
                   type="button"
-                  aria-label="Import with history"
+                  aria-label={t('connectorImport.importWithHistory')}
                   class="flex w-full items-center gap-4 rounded-lg border border-edge-muted p-4 text-left hover:bg-ink/4 focus-visible:outline-accent"
                   onClick={() => {
                     setImportSelected(true);
@@ -485,14 +490,13 @@ export function ImportDialog(props: Props): JSX.Element {
                   />
                   <span class="flex-1 space-y-1">
                     <span class="block text-sm font-medium text-ink">
-                      Import with history
+                      {t('connectorImport.importWithHistory')}
                       <span class="ml-2 rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">
-                        Recommended
+                        {t('connectorImport.recommended')}
                       </span>
                     </span>
                     <span class="block text-xs text-ink-muted">
-                      Channels, messages and threads. Requires an export from a
-                      Slack admin.
+                      {t('connectorImport.slackHistoryImportDetails')}
                     </span>
                   </span>
                   <CaretRightIcon
@@ -514,12 +518,18 @@ export function ImportDialog(props: Props): JSX.Element {
             </Show>
 
             <Show when={!source.page() && !source.error()}>
-              <Notice tone="info">Loading import settings…</Notice>
+              <Skeleton.Root
+                label={t('connectorImport.loadingImportSettings')}
+                class="flex flex-col gap-2"
+              >
+                <Skeleton.Line size="sm" width="1/3" />
+                <Skeleton.Box radius="lg" class="h-12 w-full" />
+                <Skeleton.Box radius="lg" class="h-12 w-full" />
+              </Skeleton.Root>
             </Show>
             <Show when={source.error()}>
               <Notice tone="warning">
-                Progress could not be refreshed. Imports already running on the
-                server continue.
+                {t('connectorImport.importProgressRefreshFailed')}
               </Notice>
             </Show>
             <Show when={error()}>
@@ -542,14 +552,19 @@ export function ImportDialog(props: Props): JSX.Element {
                     onShowArchived={setShowArchived}
                     onSelect={select}
                   />
-                  <section class="flex flex-col gap-3" aria-label="Options">
-                    <DialogSectionTitle>Options</DialogSectionTitle>
+                  <section
+                    class="flex flex-col gap-3"
+                    aria-label={t('connectorImport.options')}
+                  >
+                    <DialogSectionTitle>
+                      {t('connectorImport.options')}
+                    </DialogSectionTitle>
                     <div class="divide-y divide-edge-divider overflow-hidden rounded-lg border border-edge-muted">
                       <label class="flex items-start gap-3 px-4 py-3">
                         <NativeCheckbox
                           class="mt-0.5"
                           checked={includeHistory()}
-                          aria-label="Include message history"
+                          aria-label={t('connectorImport.includeMessageHistory')}
                           aria-describedby="slack-import-history-hint"
                           onChange={(event) =>
                             setIncludeHistory(event.currentTarget.checked)
@@ -557,30 +572,37 @@ export function ImportDialog(props: Props): JSX.Element {
                         />
                         <span class="min-w-0 flex-1">
                           <span class="block text-sm text-ink">
-                            Include message history
+                            {t('connectorImport.includeMessageHistory')}
                           </span>
                           <span
                             id="slack-import-history-hint"
                             class="block text-xs text-ink-muted"
                           >
-                            Messages, threads and reactions. Files and
-                            attachments are not imported.
+                            {t('connectorImport.messageHistoryDetails')}
                           </span>
                         </span>
                       </label>
                       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 px-4 py-3 text-xs">
-                        <dt class="text-ink-muted">Team source</dt>
+                        <dt class="text-ink-muted">
+                          {t('connectorImport.teamSource')}
+                        </dt>
                         <dd class="min-w-0 truncate text-ink">
                           {boundSource()}
                         </dd>
-                        <dt class="text-ink-muted">Archive source</dt>
+                        <dt class="text-ink-muted">
+                          {t('connectorImport.archiveSource')}
+                        </dt>
                         <dd class="min-w-0 truncate text-ink">
                           {archiveSource()}
                         </dd>
-                        <dt class="text-ink-muted">Members</dt>
+                        <dt class="text-ink-muted">
+                          {t('connectorImport.members')}
+                        </dt>
                         <dd class="text-ink">
-                          {found().users.length - namedAuthors()} matched by
-                          email · {namedAuthors()} attributed by Slack name
+                          {found().users.length - namedAuthors()}{' '}
+                          {t('connectorImport.membersMatchedByEmail')} ·{' '}
+                          {namedAuthors()}{' '}
+                          {t('connectorImport.membersAttributedBySlackName')}
                         </dd>
                       </dl>
                       <label class="flex items-start gap-3 px-4 py-3">
@@ -595,31 +617,26 @@ export function ImportDialog(props: Props): JSX.Element {
                         />
                         <span class="min-w-0 flex-1">
                           <span class="block text-sm text-ink">
-                            This export belongs to my team's Slack workspace.
+                            {t('connectorImport.slackExportBelongsToTeam')}
                           </span>
                           <span
                             id="slack-import-source-hint"
                             class="block text-xs text-ink-muted"
                           >
-                            This team can only import from one Slack workspace.
+                            {t('connectorImport.oneSlackWorkspacePerTeam')}
                           </span>
                         </span>
                       </label>
                     </div>
                     <details class="text-xs text-ink-extra-muted">
-                      <summary class="text-ink-muted">How imports work</summary>
+                      <summary class="text-ink-muted">
+                        {t('connectorImport.howImportsWork')}
+                      </summary>
                       <p class="pt-2">
-                        Only selected conversations are uploaded. Keep this page
-                        open until uploads finish. Encrypted, multi-volume and
-                        ZIP64 archives are not supported.
+                        {t('connectorImport.importsWorkDetails')}
                       </p>
                       <p class="pt-2">
-                        Public Slack channels become Team channels with explicit
-                        members, never globally public. Existing channel names,
-                        roles and membership history are preserved. External
-                        email addresses can become channel members; a DM needs
-                        two distinct email-bearing members and never adds you as
-                        a third.
+                        {t('connectorImport.importsPrivacyDetails')}
                       </p>
                     </details>
                   </section>
@@ -673,8 +690,8 @@ export function ImportDialog(props: Props): JSX.Element {
             <div class="flex items-center gap-2">
               <Show when={historyOpen() || showProgress() || source.error()}>
                 <Button
-                  aria-label="Refresh progress"
-                  tooltip="Refresh progress"
+                  aria-label={t('connectorImport.refreshProgress')}
+                  tooltip={t('connectorImport.refreshProgress')}
                   variant="ghost"
                   size="icon-md"
                   disabled={busy()}
@@ -758,7 +775,7 @@ function ArchivePicker(props: {
         'flex flex-col gap-4',
         !props.archive && 'rounded-xl border border-edge-muted p-5'
       )}
-      aria-label="Archive"
+      aria-label={t('connectorImport.archive')}
     >
       <div
         class={cn(
@@ -803,7 +820,7 @@ function ArchivePicker(props: {
         />
         <div class="min-w-0 flex-1">
           <div id="slack-import-file-label" class="sr-only">
-            Slack export ZIP
+            {t('connectorImport.slackExportZip')}
           </div>
           <div
             id="slack-import-file-hint"
@@ -811,12 +828,14 @@ function ArchivePicker(props: {
           >
             <Show
               when={props.archive}
-              fallback="Drop your Slack export ZIP here"
+              fallback={t('connectorImport.dropSlackExportZip')}
             >
               {(archive) => (
                 <>
                   {archive().name} · {formatBytes(archive().size)}
-                  {props.reading ? ' · Reading archive…' : ''}
+                  {props.reading
+                    ? ` · ${t('connectorImport.readingArchive')}`
+                    : ''}
                 </>
               )}
             </Show>
@@ -824,14 +843,13 @@ function ArchivePicker(props: {
         </div>
         <Show when={!props.disabled}>
           <span class="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-contrast">
-            Choose ZIP file
+            {t('connectorImport.chooseZipFile')}
           </span>
         </Show>
       </div>
       <Show when={!props.archive}>
         <p class="text-xs text-ink-extra-muted">
-          A Slack workspace owner or admin must provide the export. Files and
-          attachments aren't included.
+          {t('connectorImport.slackExportOwnerRequirement')}
         </p>
         <a
           href="https://slack.com/help/articles/201658943-Export-your-workspace-data"
@@ -839,7 +857,7 @@ function ArchivePicker(props: {
           rel="noopener noreferrer"
           class="mt-auto inline-flex items-center gap-1 text-xs text-link hover:text-link-hover hover:underline"
         >
-          How to export from Slack
+          {t('connectorImport.howToExportFromSlack')}
           <ArrowUpRightIcon aria-hidden="true" class="size-3" />
         </a>
       </Show>
@@ -865,14 +883,17 @@ function JobHistory(props: {
       receipt.jobId
     );
   return (
-    <section class="flex flex-col gap-3" aria-label="Job history">
+    <section
+      class="flex flex-col gap-3"
+      aria-label={t('connectorImport.jobHistory')}
+    >
       <Show
         when={props.page?.jobs.length}
         fallback={
           <p class="text-xs text-ink-muted">
             {props.paged
-              ? 'No older imports.'
-              : 'No imports yet for this team.'}
+              ? t('connectorImport.noOlderImports')
+              : t('connectorImport.noImportsForTeam')}
           </p>
         }
       >
@@ -899,12 +920,12 @@ function JobHistory(props: {
                   <span class="shrink-0 text-xs text-ink-muted">
                     {receipt().conversations.length}{' '}
                     {receipt().conversations.length === 1
-                      ? 'conversation'
-                      : 'conversations'}{' '}
+                      ? t('connectorImport.conversationSingular')
+                      : t('connectorImport.conversationsPlural')}{' '}
                     ·{' '}
                     {receipt().includeMessageHistory
-                      ? 'With history'
-                      : 'Without history'}
+                      ? t('connectorImport.withHistory')
+                      : t('connectorImport.withoutHistory')}
                   </span>
                   <CaretRightIcon
                     aria-hidden="true"
@@ -920,12 +941,12 @@ function JobHistory(props: {
         <div class="flex items-center gap-2">
           <Show when={props.paged}>
             <Button variant="secondary" size="sm" onClick={props.onNewest}>
-              Newest imports
+              {t('connectorImport.newestImports')}
             </Button>
           </Show>
           <Show when={props.page?.nextCursor}>
             <Button variant="secondary" size="sm" onClick={props.onOlder}>
-              Older imports
+              {t('connectorImport.olderImports')}
             </Button>
           </Show>
         </div>

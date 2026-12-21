@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.computer-control",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/cua-bundle",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Computer control",
+        "summary": "Let an agent work in one window you choose on macOS or Windows."
+      },
+      "ru": {
+        "name": "Управление компьютером",
+        "summary": "Разрешите агенту работать в одном выбранном вами окне на macOS или Windows."
+      }
+    },
+    "icon": "monitor",
+    "categories": [
+      "agents",
+      "desktop"
+    ]
+  }
+}

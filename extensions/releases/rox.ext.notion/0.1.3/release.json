@@ -1,0 +1,73 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "27eaf49b5546d4b317d335f4bd3c8ef3a92dcdeb0a22e2ab76eae26c70fc3cf1",
+    "size": 5922,
+    "unpackedSize": 17287
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:f66e6c249020e3bed46571eefc236ae4d49ed0a1321c5259f2e25fa97fe9069b",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extNotion.ts",
+      "sha256": "c19b2210cf30c99a4bf704cb76831e72b4de590bcbb98776e76e911ed23e8d98",
+      "size": 1732
+    },
+    {
+      "path": "locale/ru/ext-notion.json",
+      "sha256": "7fe970d1a7a94dadead7b04635202d9e3080740aae9082389dd31f990890dcaa",
+      "size": 2593
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "4fc9e6717850c1637f5f994d4c28a7ba44b7bc676210490b4fa1c70301843f47",
+      "size": 1524
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "bf00f8bef9891c328b2b1a6dc5b94f61ec9dc0b08e91844233093392b5177626",
+      "size": 2524
+    },
+    {
+      "path": "web/notion.test.tsx",
+      "sha256": "abdba9d3a5050e1a56a13dffd4c855f9db79c53435e9676de43229dfa924f605",
+      "size": 2729
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a7bf3ff1f1bb1daed769c14bd98ea0d094115fda94ad5aac086f08e7caf96b10",
+      "size": 3870
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "9aae0384b34cd7d893d0acab7c35cfef05251e0e767daf7296b5c4f1dd8fa353",
+      "size": 2315
+    }
+  ],
+  "id": "rox.ext.notion",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read"
+  ],
+  "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

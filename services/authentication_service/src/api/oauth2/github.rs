@@ -4,10 +4,10 @@ use axum::{
     http::StatusCode,
     response::{Html, IntoResponse, Redirect, Response},
 };
-use github::domain::{models::GithubError, ports::GithubLinkService};
-use macro_user_id::{cowlike::CowLike, user_id::MacroUserId};
-use model::response::ErrorResponse;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserId};
+use shared_types::response::ErrorResponse;
 use tower_cookies::Cookies;
+use {github_core::models::GithubError, github_core::ports::GithubLinkService};
 
 use crate::api::{
     context::ApiContext,
@@ -91,26 +91,25 @@ async fn link_user(
     code: &str,
 ) -> Result<(), GithubLinkError> {
     let fusionauth_user_id =
-        macro_db_client::in_progress_user_link::get_macro_user_id_by_link_id(&ctx.db, link_id)
-            .await?;
+        rox_db_client::in_progress_user_link::get_rox_user_id_by_link_id(&ctx.db, link_id).await?;
 
     // SAFETY: we don't support multi-profile at this time but we do need to support the method for
     // fetching
-    let macro_user_id = macro_db_client::user::get::get_user_profiles_by_fusionauth_user_id(
+    let rox_user_id = rox_db_client::user::get::get_user_profiles_by_fusionauth_user_id(
         &ctx.db,
         &fusionauth_user_id.to_string(),
     )
     .await?;
 
-    let macro_user_id = macro_user_id.first().context("expected user profile")?;
+    let rox_user_id = rox_user_id.first().context("expected user profile")?;
 
-    let macro_user_id = MacroUserId::parse_from_str(macro_user_id)
+    let rox_user_id = RoxUserId::parse_from_str(rox_user_id)
         .map(|id| id.into_owned().lowercase())
         .context("valid macro user id")?;
 
     ctx.github_link_service
         .link_user(
-            &macro_user_id,
+            &rox_user_id,
             &fusionauth_user_id,
             link_id,
             &format_redirect_uri("github"),

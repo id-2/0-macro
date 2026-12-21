@@ -12,4 +12,5 @@ export const UserProvider = {
   GMAIL: 'GMAIL',
   OUTLOOK: 'OUTLOOK',
   ROX: 'ROX',
+  IMAP: 'IMAP',
 } as const;

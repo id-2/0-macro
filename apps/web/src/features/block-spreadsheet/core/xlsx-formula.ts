@@ -4,7 +4,7 @@ import {
   type FormulaPiece,
   formulaPieces,
   quotedSheet,
-} from '@macro-inc/spreadsheet/formula-pieces';
+} from '@rox-one/spreadsheet/formula-pieces';
 import { parseColumnName } from './spreadsheet-document';
 
 const MAX_ROW = 1_048_576;
@@ -447,7 +447,7 @@ function rangeOperands(
 }
 
 /** Add Excel's `@` where a formula saved without dynamic-array evaluation
- * intersects a range, so Rox calculates the value Excel showed. */
+ * intersects a range, so Macro calculates the value Excel showed. */
 export function markImplicitIntersections(
   formula: string,
   rangeNames: ReadonlySet<string>

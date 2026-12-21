@@ -1,0 +1,74 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "9824ae184559ba28d690de626d38b069b7491adc39e829729604ee3e102b80e0",
+    "size": 7451,
+    "unpackedSize": 23967
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:cf9d2a7012fabf5cfbac87c0c347bdf04b93882b643cde2f670330c1c3113a2d",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extOfficeReadonly.ts",
+      "sha256": "c0528a4fbf61d312d7f0b6a8056d4ca0436083001bdb1907782170840f2fd700",
+      "size": 2064
+    },
+    {
+      "path": "locale/ru/ext-office-readonly.json",
+      "sha256": "8740b02c2281499842112c624c103017c89bec2d1dc9f43c6ffb84e0802cfc2f",
+      "size": 3247
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "e8d21ef89eacdf59d62c924cfe1c59c46b7f2667b149a93f951f452f530e2fc5",
+      "size": 2237
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "6d560800c8daab8b4dcd34a59090181c77f0ff6527c46834631b473d9a22f40d",
+      "size": 3130
+    },
+    {
+      "path": "web/office-readonly.test.tsx",
+      "sha256": "06f822236deca4ddbeab3ca4d6aa65af64d134fce56fc97cd923d76efca6e435",
+      "size": 6759
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "61fda01a215236054a57dbc5b940f86aa46e51a2db181ebd7c845afbfa0fd630",
+      "size": 3646
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "e2a8eb6aef9a9e60b12c16550c06d79024b4461b1d274884036552f84049c34e",
+      "size": 2884
+    }
+  ],
+  "id": "rox.office-readonly",
+  "permissions": [
+    "documents.read",
+    "files.read"
+  ],
+  "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

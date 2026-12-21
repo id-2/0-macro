@@ -1,24 +1,24 @@
+import { TimezoneSelect } from '@app/components/timezone-select/TimezoneSelect';
+import { timezoneOptions } from '@app/components/timezone-select/timezone-options';
 import { SearchBar } from '@app/components/view-shell';
 import {
   ListHeader,
   ListHeaderSearch,
 } from '@app/components/view-shell/ListHeader';
 import { MobileFilterDrawer } from '@app/components/view-shell/MobileFilterDrawer';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { type JSX, Show } from 'solid-js';
+import { useCalendarPreferences } from '../../calendar/utils/preferences';
 import { BookingDetailsDialog } from '../components/booking-details-dialog';
 import { BookingStatusTabs, BookingsPanel } from '../components/bookings-panel';
 import { SelectInput } from '../components/fields';
 import { SchedulingFilterSection } from '../components/scheduling-filter-section';
 import { SchedulingFilters } from '../components/scheduling-filters';
-import { TimezoneSelect } from '../components/TimezoneSelect';
 import type { Booking, EventType, SchedulingMember } from '../core/types';
 import { createBookingsView } from '../primitives/create-bookings-view';
 
-const TIME_ZONES = Intl.supportedValuesOf('timeZone').map((value) => ({
-  value,
-  label: value.replaceAll('_', ' '),
-}));
+const TIME_ZONES = timezoneOptions();
 
 export function BookingsView(props: {
   headerTitle?: JSX.Element;
@@ -39,6 +39,8 @@ export function BookingsView(props: {
   onManage: (id: string) => void;
   onAttendance: (id: string, attendance: Booking['attendance']) => void;
 }) {
+  const [preferences] = useCalendarPreferences();
+  const hour12 = () => preferences.timeFormat === '12-hour';
   const state = createBookingsView({
     bookings: () => props.bookings,
     events: () => props.events,
@@ -50,21 +52,21 @@ export function BookingsView(props: {
     <SchedulingFilters
       grouped
       size="md"
-      title="Booking filters"
+      title={t('scheduling.bookingFilters')}
       activeCount={state.eventId() === 'all' ? 0 : 1}
       onClear={state.clearFilters}
       mobileChildren={
         <>
           <SchedulingFilterSection
             value="booking-links"
-            label="Booking links"
+            label={t('scheduling.tabLinks')}
             selected={state.eventId()}
             options={state.eventOptions()}
             onChange={state.setEventId}
           />
           <SchedulingFilterSection
             value="time-zone"
-            label="Time zone"
+            label={t('scheduling.timeZone')}
             selected={state.timeZone()}
             options={
               TIME_ZONES.some((option) => option.value === state.timeZone())
@@ -82,7 +84,7 @@ export function BookingsView(props: {
           />
           <MobileFilterDrawer.Section
             value="date-range"
-            label="Date range"
+            label={t('scheduling.dateRange')}
             activeCount={0}
           >
             {props.dateRange}
@@ -92,7 +94,7 @@ export function BookingsView(props: {
     >
       <div class="min-w-0">
         <SelectInput
-          label="Filter bookings by event type"
+          label={t('scheduling.filterByBookingLink')}
           value={state.eventId()}
           options={state.eventOptions()}
           onChange={state.setEventId}
@@ -114,15 +116,15 @@ export function BookingsView(props: {
       ref={panel}
       tabindex="-1"
       class="min-w-0 outline-none"
-      aria-label="Bookings list"
+      aria-label={t('scheduling.bookingsList')}
     >
       <Show
         when={props.headerTitle}
         fallback={
           <div class="mb-5 flex min-w-0 items-center gap-2">
             <SearchBar
-              label="Search bookings"
-              placeholder="Search bookings…"
+              label={t('scheduling.searchBookingsLabel')}
+              placeholder={t('scheduling.searchBookingsPlaceholder')}
               value={state.search()}
               onValueChange={state.setSearch}
               class="max-w-md min-w-0 flex-1"
@@ -143,11 +145,11 @@ export function BookingsView(props: {
             </div>
           }
         >
-          <HeaderActionGroup label="Booking filters" size="md">
+          <HeaderActionGroup label={t('scheduling.bookingFilters')} size="md">
             {filters()}
           </HeaderActionGroup>
           <ListHeaderSearch
-            label="Search bookings"
+            label={t('scheduling.searchBookingsLabel')}
             value={state.search()}
             onValueChange={state.setSearch}
             registerFocus={(focus) => props.registerSearchFocus?.(focus)}
@@ -164,6 +166,7 @@ export function BookingsView(props: {
           search={state.search()}
           eventId={state.eventId()}
           timeZone={state.timeZone()}
+          hour12={hour12()}
           count={state.visible().length}
           loading={props.loading}
           error={props.error}
@@ -188,6 +191,7 @@ export function BookingsView(props: {
                 )}
                 members={props.members}
                 timeZone={state.timeZone()}
+                hour12={hour12()}
                 currentUserId={props.currentUserId}
                 canManageBookings={props.canManageBookings}
                 busyId={props.busyId}

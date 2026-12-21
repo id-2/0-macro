@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -26,6 +27,7 @@ function setTabVisibility(state: DocumentVisibilityState) {
 }
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.stubGlobal('scrollTo', vi.fn());
   vi.stubGlobal(
     'ResizeObserver',
@@ -39,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
   setTabVisibility('visible');
   vi.clearAllMocks();
   vi.useRealTimers();
@@ -632,9 +635,9 @@ describe('connected', () => {
     );
     expect(design.getByText('Community group')).toBeTruthy();
     expect(launchList.getByText('Announcement group')).toBeTruthy();
-    expect(
-      screen.getAllByRole('button', { name: 'Add to Rox' })
-    ).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: 'Add to Rox' })).toHaveLength(
+      5
+    );
 
     // Folding a community is remembered.
     fireEvent.click(screen.getByRole('button', { name: 'Building' }));
@@ -745,7 +748,7 @@ describe('passkey', () => {
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
-  it('hands a browser pairing to Rox desktop by id and keeps it alive on close', async () => {
+  it('hands a browser pairing to Macro desktop by id and keeps it alive on close', async () => {
     const fake = createFakeWhatsApp({ account: null });
     mount(fake);
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));

@@ -5,7 +5,7 @@ import type {
   RingStatus,
 } from '../../../generated/storage/types.gen';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { Channel } from '../channels/channel';
 import { shareWithChannel } from '../channels/share';
 import { Thread } from '../channels/thread';
@@ -30,13 +30,13 @@ import { CallParticipant } from './participant';
 
 type CallRecordDetail = GetCallRecordResponses[200];
 
-/** A Rox call record (an archived or still active call). */
+/** A Macro call record (an archived or still active call). */
 export class CallRecord extends FavoritableEntity<CallRecordDetail> {
   /** Kind is available immediately on handles returned by the live list. */
   readonly kind?: LiveCallSummary['kind'];
 
   private constructor(
-    client: MacroClient,
+    client: RoxClient,
     id: string,
     kind?: LiveCallSummary['kind'],
   ) {
@@ -45,7 +45,7 @@ export class CallRecord extends FavoritableEntity<CallRecordDetail> {
   }
 
   /** Build a live call handle without fetching its archived detail. */
-  static fromLive(client: MacroClient, summary: LiveCallSummary): CallRecord {
+  static fromLive(client: RoxClient, summary: LiveCallSummary): CallRecord {
     return new CallRecord(client, summary.callId, summary.kind);
   }
 
@@ -128,12 +128,18 @@ export class CallRecord extends FavoritableEntity<CallRecordDetail> {
     );
   }
 
-  /** Download recording bytes through the Rox host. */
+  /**
+   * Download recording bytes through the Macro host. `part` is a
+   * {@link CallRecord.recordingParts} index (default: the first part, which
+   * is the whole recording of a call never stopped or resumed).
+   */
   readonly recording = {
-    bytes: async (): Promise<Uint8Array> => {
+    bytes: async (options?: { part?: number }): Promise<Uint8Array> => {
       const blob = unwrap(
         await this.client.storage.getCallRecording({
           path: { call_id: this.id },
+          query:
+            options?.part === undefined ? undefined : { part: options.part },
           parseAs: 'blob',
         }),
       );
@@ -233,7 +239,7 @@ export class CallRecord extends FavoritableEntity<CallRecordDetail> {
   }
 
   /**
-   * The call's URL in the Rox web app; hand it to users as the link.
+   * The call's URL in the Macro web app; hand it to users as the link.
    *
    * @readonly
    */
@@ -247,7 +253,7 @@ export class CallRecord extends FavoritableEntity<CallRecordDetail> {
   }
 
   /** A handle to a call record by id. Details load on first access. */
-  static byId(client: MacroClient, id: string): CallRecord {
+  static byId(client: RoxClient, id: string): CallRecord {
     return new CallRecord(client, id);
   }
 
@@ -333,6 +339,15 @@ export class CallRecord extends FavoritableEntity<CallRecordDetail> {
   readonly recordingStartedAt = this.field('recordingStartedAt');
 
   /**
+   * The recording's parts in order, each with its own window and file: one
+   * per stretch when the owner stopped and resumed the recording, and one or
+   * more per session of a scheduled meeting rejoined before its end. Empty
+   * for a recording in one file. Read a part's bytes with
+   * `recording.bytes({ part: index })`.
+   */
+  readonly recordingParts = this.field('recordingParts');
+
+  /**
    * Rename the call or clear the custom name.
    *
    * @write
@@ -365,6 +380,32 @@ export class CallRecord extends FavoritableEntity<CallRecordDetail> {
         },
       }),
     );
+  }
+
+  /**
+   * Read the saved link, team, and channel sharing policy; requires ownership.
+   * Deleting a message that shared this call does not revoke its channel grant.
+   *
+   * @readonly
+   */
+  async sharePermissions() {
+    const policy = unwrap(
+      await this.client.storage.getCallSharePermissions({
+        path: { call_id: this.id },
+      }),
+    );
+    return {
+      owner: User.byId(this.client, policy.owner),
+      linkShare: policy.linkShare ?? undefined,
+      linkShareAccessLevel: policy.linkShareAccessLevel ?? undefined,
+      teamShareAccessLevel: policy.teamShareAccessLevel ?? undefined,
+      channelSharePermissions: (policy.channelSharePermissions ?? []).map(
+        (grant) => ({
+          channel: Channel.byId(this.client, grant.channel_id),
+          accessLevel: grant.access_level,
+        }),
+      ),
+    };
   }
 
   /**

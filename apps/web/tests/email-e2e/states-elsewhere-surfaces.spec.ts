@@ -6,18 +6,23 @@
 
 import { devices } from '@playwright/test';
 import type { Mailbox } from './harness/fixtures';
+import { trashFolder } from './harness/journeys';
 import { expect, test } from './harness/linking';
 import { anInbox, PROVIDERS } from './harness/providers';
+import { notice } from './harness/send';
 import {
-  calendarPeriods,
+  calendarSetup,
   holdDraftSaves,
   openPhoneSearch,
   phoneSearchField,
   phoneSearchResults,
   turnCalendarOff,
 } from './harness/states-elsewhere';
+import { sheetIn } from './harness/states-organise';
 import { phoneBody } from './harness/ways-compose1';
 import { disconnectInbox, lapseGrant } from './harness/ways-elsewhere';
+import { deliverAll, held } from './harness/ways-organise';
+import { openedOnPhone, phoneHeaderSubject } from './harness/ways-thread-more';
 import { saw } from './ledger/record';
 
 const { defaultBrowserType: _browser, ...phone } = devices['iPhone 13'];
@@ -69,23 +74,23 @@ for (const provider of PROVIDERS) {
     test.use({ provider });
 
     // When this fails, a calendar with no events no longer says why it is
-    // empty: the setup status over the grid is gone, or names another state
+    // empty: the setup status above the grid is gone, or names another state
     // than the inbox is in (a lapsed grant read as a calendar never granted);
     // or Home, with no inbox left, no longer invites to connect email.
     test('the calendar says what its setup lacks as the inbox loses its calendar, and Home asks to connect email once no inbox is left', async ({
       page,
       mailbox,
     }) => {
-      const grid = calendarPeriods(page);
+      const setup = calendarSetup(page);
       for (const state of SETUP_STATES[provider]) {
         await state.arrange(mailbox);
         await mailbox.open('/app/calendar');
         await expect(
-          grid.getByText(state.title, { exact: true })
+          setup.getByText(state.title, { exact: true })
         ).toBeVisible();
-        await expect(grid.getByText(state.description)).toBeVisible();
+        await expect(setup.getByText(state.description)).toBeVisible();
         await expect(
-          grid.getByRole('button', { name: state.action, exact: true })
+          setup.getByRole('button', { name: state.action, exact: true })
         ).toBeVisible();
         saw('STX-316');
       }
@@ -166,6 +171,40 @@ for (const provider of PROVIDERS) {
         results.getByRole('button', { name: 'Picnic plan' })
       ).toBeVisible();
       saw('STX-314');
+    });
+
+    test('Delete returns to the phone search that opened the thread', async ({
+      page,
+      mailbox,
+    }) => {
+      const agenda = 'Project Agenda';
+      const minutes = 'Project Minutes';
+      const ids = await deliverAll(mailbox, [agenda, minutes]);
+      const field = phoneSearchField(page);
+      const results = phoneSearchResults(page);
+      const other = results.getByRole('button', { name: minutes, exact: true });
+
+      await mailbox.open();
+      await openPhoneSearch(page);
+      await field.fill('Project');
+      await expect(other).toBeVisible();
+      const searchUrl = page.url();
+      await results.getByRole('button', { name: agenda, exact: true }).tap();
+      await expect(page).toHaveURL(openedOnPhone(ids[agenda]));
+      await expect(page.getByText(`About ${agenda}.`).first()).toBeVisible();
+
+      await phoneHeaderSubject(page, agenda).tap();
+      const sheet = page.getByRole('dialog', { name: 'File actions' });
+      await sheetIn(sheet);
+      await sheet.getByRole('button', { name: 'Delete', exact: true }).tap();
+      await expect(notice(page, 'Moved to Trash')).toBeVisible();
+      await expect
+        .poll(async () => (await held(mailbox, agenda))?.labels)
+        .toContain(trashFolder(provider));
+      await expect(page).toHaveURL(searchUrl);
+      await expect(field).toHaveValue('Project');
+      await expect(other).toBeVisible();
+      saw('STL-617', 'F-075');
     });
   });
 }

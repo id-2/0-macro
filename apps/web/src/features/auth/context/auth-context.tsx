@@ -1,6 +1,5 @@
 import type { AppEvents } from '@app/lib/analytics/app-events';
 import { type Accessor, createContext, useContext } from 'solid-js';
-import type { MobileWelcomeResult } from '../core/mobile-welcome';
 
 export type AuthUser = {
   id: string;
@@ -28,29 +27,26 @@ export type SendCodeResult =
   | { t: 'signed-in' }
   /** The address belongs to an SSO domain; the page is navigating there. */
   | { t: 'redirected' }
-  | { t: 'failed'; message: string };
+  | { t: 'failed'; message: string; status?: number };
 
 export type VerifyCodeResult =
   | { t: 'verified' }
+  /** OTP proved the email, but a passkey ceremony is required before session tokens are issued. */
+  | { t: 'pending-passkey'; mode: 'enroll' | 'assert'; attemptId?: string }
   | { t: 'invalid-code' }
   /** Too many attempts for this address; the code itself may be right. */
   | { t: 'rate-limited' }
   | { t: 'failed' };
 
-/** Whether this email already has a passkey. Enroll is a screen, not a lookup. */
-export type PasskeyLookup = 'assert' | 'none';
+/** Whether this email already has a passkey, or `'error'` when lookup failed (fail closed). */
+export type PasskeyLookup = 'assert' | 'none' | 'error';
 
 export type PasskeyResult =
   | { t: 'registered' }
   | { t: 'asserted' }
   | { t: 'failed'; message: string };
 
-type AuthEventName =
-  | 'login'
-  | 'sign_up_click'
-  | 'mobile_web_welcome_viewed'
-  | 'mobile_web_signup_sent_viewed'
-  | 'login_from_onboarding';
+type AuthEventName = 'login' | 'sign_up_click';
 type TrackAuth = <E extends AuthEventName>(
   event: E,
   data?: E extends keyof AppEvents ? AppEvents[E] : Record<string, unknown>
@@ -75,22 +71,20 @@ export type AuthContext = {
   /** `assert` when a passkey is already stored for this email. */
   passkeyMode(email: string): Promise<PasskeyLookup>;
   /** Creates a passkey from a server challenge. A failure does not sign the person in. */
-  registerPasskey(input: { email: string }): Promise<PasskeyResult>;
+  registerPasskey(input: {
+    email: string;
+    attemptId?: string;
+  }): Promise<PasskeyResult>;
   /** Uses the passkey already stored for this email. */
-  assertPasskey(input: { email: string }): Promise<PasskeyResult>;
+  assertPasskey(input: {
+    email: string;
+    attemptId?: string;
+  }): Promise<PasskeyResult>;
   /** Exchanges the auth service's return-URL code for session cookies. */
   redeemSessionToken(token: string): Promise<boolean>;
   /** Refreshes everything that depends on who is signed in. */
   completeLogin(): Promise<void>;
-  sendMobileWelcomeEmail(email: string): Promise<MobileWelcomeResult>;
-  identify(user: {
-    id: string;
-    email: string | undefined;
-    /** Person properties set once. Mobile capture uses this for attribution. */
-    setOnce?: Record<string, string>;
-  }): void;
-  /** Ad conversions for a mobile-web lead, deduplicated by email. */
-  trackMobileSignupLead(email: string): void;
+  identify(user: { id: string; email: string | undefined }): void;
   pageView(name: AuthIntent): void;
   track: TrackAuth;
   notifyFailure(message: string): void;

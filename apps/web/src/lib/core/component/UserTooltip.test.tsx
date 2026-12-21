@@ -12,6 +12,7 @@ import { UserTooltip } from './UserTooltip';
 
 const mocks = vi.hoisted(() => ({
   teamCrmEnabled: true as boolean | null,
+  crmAllowed: true,
   contact: { id: 'contact-1' } as { id: string } | null | undefined,
   openWithSplit: vi.fn(),
   onClose: vi.fn(),
@@ -27,6 +28,11 @@ const mocks = vi.hoisted(() => ({
     };
   }>,
   bots: [] as Array<{ id: string }>,
+}));
+
+// The agent screen's View screen action has its own tests (agent-screen).
+vi.mock('@app/features/agent-screen/screen-user-action', () => ({
+  createScreenUserCardAction: () => () => undefined,
 }));
 
 vi.mock('@app/features/runtime-sharing/views/AgentRuntime', () => ({
@@ -56,6 +62,8 @@ vi.mock('@core/context/user', () => ({
 }));
 
 vi.mock('@core/user', () => ({
+  getShownEmailFor: (_id: string | undefined, email?: string) =>
+    email || undefined,
   useIsConnectedSecondaryInbox: () => () => false,
 }));
 
@@ -73,6 +81,10 @@ vi.mock('@app/features/crm/record-adapter', () => ({
       return mocks.contact;
     },
   }),
+}));
+
+vi.mock('@service-storage/crm-access-authority', () => ({
+  crmAccessAllowed: () => mocks.crmAllowed,
 }));
 
 vi.mock('@queries/team/teams', () => ({
@@ -110,6 +122,7 @@ vi.mock('./UserIcon', () => ({
 }));
 
 beforeEach(() => {
+  mocks.crmAllowed = true;
   mocks.teamCrmEnabled = true;
   mocks.contact = { id: 'contact-1' };
   mocks.openWithSplit.mockReset();
@@ -144,8 +157,9 @@ describe('UserTooltip clipboard action', () => {
     finishCopy();
     await waitFor(() => {
       expect(button.querySelector('svg')).not.toBe(copyIcon);
-      expect(mocks.toastSuccess).toHaveBeenCalledWith('Name copied');
     });
+    // The card stays open and checks the row; no toast.
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
     expect(mocks.onClose).not.toHaveBeenCalled();
   });
 
@@ -201,6 +215,17 @@ describe('UserTooltip direct message action', () => {
 });
 
 describe('UserTooltip CRM contact action', () => {
+  it('offers no CRM action for a denied member even with a cached contact', () => {
+    mocks.crmAllowed = false;
+    render(() => (
+      <UserTooltip
+        displayName="Contact"
+        email="contact@example.com"
+        id="macro|contact@example.com"
+      />
+    ));
+    expect(screen.queryByRole('button', { name: 'Open contact' })).toBeNull();
+  });
   it('opens the CRM contact resolved for the hovered email', async () => {
     const user = userEvent.setup({ skipHover: true });
     render(() => (
@@ -309,11 +334,11 @@ describe('UserTooltip settings action', () => {
     });
   });
 
-  it('opens the Agents list for Rox', async () => {
+  it('opens the Agents list for Macro', async () => {
     const user = userEvent.setup({ skipHover: true });
     render(() => (
       <UserTooltip
-        displayName="Rox"
+        displayName="Macro"
         id="bot|00000000-0000-0000-0000-00000000a1a1"
       />
     ));

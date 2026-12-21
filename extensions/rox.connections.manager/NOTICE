@@ -1,0 +1,33 @@
+# Notices for `rox.connections.manager`
+
+`rox.connections.manager` adapts `@deepseek-ai/dsh-client-ui-connectors` 0.2.3-alpha.4 from
+https://github.com/deepseek-ai/deepseek-harness at commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`,
+path `packages/experimental/client-ui-connectors`.
+
+## Changes from upstream
+
+- Ported under MIT: server form validation rules (`src/server-form.ts` -> `crates/extension_packages/src/connections_manager/form.rs` and `apps/web/src/extensions/rox.connections.manager/form.ts`): server name pattern, OAuth name constraint, `credentialRef` collision normalization, reserved `__jsExpr` key rejection, duplicate header check, `Authorization` header conflict with token/OAuth auth.
+- Rewritten for Rox: unified list of connected apps and custom MCP servers over Rox's core `mcp_servers` store, live Streamable-HTTP connection probing with tool count, organization `allowed-hosts` allowlist and SSRF/IP-literal guard, optimistic revision conflict handling, immediate tool removal on server disable, SolidJS UI, diagnostics, and `delete-data` cleanup.
+- Dropped: `stdio` local command transport (Rox connects server-side), Cordis profile patch editor and `${credential:...}` config references, installation of npm connector packages, DSH `icon.svg`, and third-party brand SVGs (feishu, wecom, dingtalk, tencent-meeting, notion, tencent-docs, linear).
+
+## MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

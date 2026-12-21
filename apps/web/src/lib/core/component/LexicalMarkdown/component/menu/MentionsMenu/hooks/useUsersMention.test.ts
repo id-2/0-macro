@@ -1,7 +1,8 @@
 import type { UserItem } from '@core/context/quickAccess';
 import type { QuickAccessListOptions } from '@core/context/quickAccess/types';
 import type { IUser } from '@core/user';
-import { createRoot, createSignal } from 'solid-js';
+import { MENTION_LIST_PRIORITY } from '@queries/contacts/list-priority';
+import { batch, createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { sortMobileMentions } from '../utils/mobileSort';
 import { useUsersMention } from './useUsersMention';
@@ -9,19 +10,30 @@ import { useUsersMention } from './useUsersMention';
 const mocks = vi.hoisted(() => ({
   users: (): UserItem[] => [],
   loading: (): boolean => false,
+  error: (): unknown => undefined,
+  retry: vi.fn<() => Promise<void>>(),
   loadMore: vi.fn<() => Promise<void>>(),
+  listOptions: [] as QuickAccessListOptions[],
+  contactLists: (): boolean => false,
+}));
+vi.mock('@app/lib/analytics/posthog', () => ({
+  useFeatureFlag: () => () => ({ enabled: mocks.contactLists() }),
 }));
 vi.mock('@core/context/quickAccess', () => ({
   useQuickAccess: () => ({
-    useList: (options: QuickAccessListOptions) => ({
-      items: () => (options.enabled?.() === false ? [] : mocks.users()),
-      windowKey: () => 'window',
-      hasMore: () => true,
-      isLoading: () => mocks.loading(),
-      error: () => undefined,
-      isLoadingMore: () => false,
-      loadMore: mocks.loadMore,
-    }),
+    useList: (options: QuickAccessListOptions) => {
+      mocks.listOptions.push(options);
+      return {
+        items: () => (options.enabled?.() === false ? [] : mocks.users()),
+        windowKey: () => 'window',
+        hasMore: () => true,
+        isLoading: () => mocks.loading(),
+        error: () => mocks.error(),
+        retry: mocks.retry,
+        isLoadingMore: () => false,
+        loadMore: mocks.loadMore,
+      };
+    },
     interactionForUser: (id: string) =>
       mocks.users().find((user) => user.id === id)?.timestamps
         .lastInteraction ?? undefined,
@@ -29,7 +41,7 @@ vi.mock('@core/context/quickAccess', () => ({
 }));
 vi.mock('@core/context/user', () => ({
   useEmail: () => () => 'gab@rox.one',
-  useUserId: () => () => 'macro|morgan@macro.com',
+  useUserId: () => () => 'macro|morgan@rox.one',
 }));
 
 const seamus: IUser = {
@@ -48,9 +60,9 @@ const sean: IUser = {
   email: 'sean@rox.one',
 };
 const viewer: IUser = {
-  id: 'macro|morgan@macro.com',
+  id: 'macro|morgan@rox.one',
   name: 'Morgan Reyes',
-  email: 'morgan@macro.com',
+  email: 'morgan@rox.one',
 };
 const macroAgent: IUser = {
   id: 'bot|00000000-0000-0000-0000-00000000a2a2',
@@ -68,14 +80,14 @@ const releaseCodex: IUser = {
   email: '@release-verifier-codex',
 };
 const esteban: IUser = {
-  id: 'macro|esteban@macro.com',
+  id: 'macro|esteban@rox.one',
   name: 'Esteban Valdez',
-  email: 'esteban.valdez@macro.com',
+  email: 'esteban.valdez@rox.one',
 };
 const eve: IUser = {
-  id: 'macro|eve@macro.com',
+  id: 'macro|eve@rox.one',
   name: 'Eve Hart',
-  email: 'eve@macro.com',
+  email: 'eve@rox.one',
 };
 const userItem = (user: IUser, lastInteraction?: Date): UserItem => ({
   id: user.id,
@@ -93,6 +105,11 @@ beforeEach(() => {
   mocks.loadMore.mockReset();
   mocks.loadMore.mockResolvedValue(undefined);
   mocks.loading = () => false;
+  mocks.error = () => undefined;
+  mocks.retry.mockReset();
+  mocks.listOptions = [];
+  mocks.contactLists = () => false;
+  mocks.retry.mockResolvedValue(undefined);
   mocks.users = () => [
     userItem(sean),
     userItem(alias),
@@ -258,6 +275,72 @@ it('lists only the rows that lead the people until the directory first answers',
   dispose();
 });
 
+it('never drops People without a word while its read is pending or restarts', async () => {
+  const [people, setPeople] = createSignal<UserItem[]>([]);
+  const [loading, setLoading] = createSignal(true);
+  const [error, setError] = createSignal<unknown>();
+  mocks.users = people;
+  mocks.loading = loading;
+  mocks.error = error;
+  const { directory, dispose } = createRoot((dispose) => ({
+    directory: useUsersMention({ searchTerm: () => '' }),
+    dispose,
+  }));
+
+  // The held rows stay blank for as long as a healthy cache takes to answer.
+  expect(directory.waitingForPeople()).toBe(true);
+  expect(directory.showsLoading()).toBe(false);
+  vi.advanceTimersByTime(499);
+  expect(directory.showsLoading()).toBe(false);
+  vi.advanceTimersByTime(1);
+  expect(directory.showsLoading()).toBe(true);
+
+  // A read still pending when the wait ends is reported like a failed one.
+  expect(directory.peopleFailed()).toBe(false);
+  vi.advanceTimersByTime(11_500);
+  expect(directory.waitingForPeople()).toBe(false);
+  expect(directory.peopleFailed()).toBe(true);
+
+  // Retry waits for it again.
+  await directory.retryPeople();
+  expect(directory.waitingForPeople()).toBe(true);
+  expect(directory.peopleFailed()).toBe(false);
+
+  // A read that fails, and fails again when re-read, offers Retry.
+  setError(new Error('cache reads unavailable after owner handoff timeout'));
+  setLoading(false);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mocks.retry).toHaveBeenCalledTimes(2);
+  expect(directory.waitingForPeople()).toBe(false);
+  expect(directory.peopleFailed()).toBe(true);
+
+  // The cache changing owner restarts the read: the menu waits for it as it
+  // does on opening, and keeps saying so if that read outlasts the wait too.
+  batch(() => {
+    setError(undefined);
+    setLoading(true);
+  });
+  expect(directory.waitingForPeople()).toBe(true);
+  expect(directory.peopleFailed()).toBe(false);
+  vi.advanceTimersByTime(12_000);
+  expect(directory.waitingForPeople()).toBe(false);
+  expect(directory.peopleFailed()).toBe(true);
+
+  setPeople([{ ...userItem(sean), personOrder: 0 }]);
+  setLoading(false);
+  expect(directory.peopleFailed()).toBe(false);
+  expect(directory.users().map((item) => item.id)).toEqual([sean.id]);
+
+  // A later read that fails twice says so as well, after people were listed.
+  batch(() => {
+    setPeople([]);
+    setError(new Error('cache worker timeout: read'));
+  });
+  expect(directory.waitingForPeople()).toBe(false);
+  expect(directory.peopleFailed()).toBe(true);
+  dispose();
+});
+
 it('lists an agent only when it holds the typed words, never above a person who matches as well', () => {
   createRoot((dispose) => {
     const [searchTerm, setSearchTerm] = createSignal('eve');
@@ -330,9 +413,9 @@ it('keeps Macro first while its name starts with the query', () => {
       email: 'mackenzie@example.com',
     };
     const mac: IUser = {
-      id: 'macro|mac@macro.com',
+      id: 'macro|mac@rox.one',
       name: 'Mac Ito',
-      email: 'mac@macro.com',
+      email: 'mac@rox.one',
     };
     const [searchTerm, setSearchTerm] = createSignal('');
     const people = [sean, mackenzie, viewer, mac];
@@ -594,6 +677,111 @@ it('lists people before @here for a partial alias and @here first once it is typ
     ]);
     setSearchTerm('here');
     expect(mention.usersAndGroups()[0].id).toBe('here');
+    dispose();
+  });
+});
+
+it('orders the personal mention window by contact list only while enable-contact-lists is on', () => {
+  createRoot((dispose) => {
+    const [enabled, setEnabled] = createSignal(false);
+    mocks.contactLists = enabled;
+    useUsersMention({ searchTerm: () => '' });
+    const options = mocks.listOptions.at(-1);
+    expect(options?.peopleMode).toBe('mention');
+    expect(options?.peopleListPriority?.()).toBeUndefined();
+    setEnabled(true);
+    expect(options?.peopleListPriority?.()).toEqual([
+      ['teammates'],
+      ['interacted', 'invited'],
+      ['gmail', 'outlook', 'imap'],
+    ]);
+    expect(options?.peopleListPriority?.()).toBe(MENTION_LIST_PRIORITY);
+    dispose();
+  });
+});
+
+it("waits for a conversation's members instead of listing no one", () => {
+  const [members, setMembers] = createSignal<IUser[] | undefined>(undefined);
+  createRoot((dispose) => {
+    const mention = useUsersMention({
+      searchTerm: () => '',
+      users: () => ({ kind: 'conversation', members: members() }),
+    });
+    expect(mention.users()).toEqual([]);
+    expect(mention.waitingForPeople()).toBe(true);
+    expect(mention.peopleFailed()).toBe(false);
+    // A conversation lists its own people, never the directory's.
+    expect(mocks.listOptions.at(-1)?.enabled?.()).toBe(false);
+
+    setMembers([sean, seamus]);
+    expect(mention.waitingForPeople()).toBe(false);
+    expect(mention.users().map((item) => item.id)).toEqual([
+      seamus.id,
+      sean.id,
+    ]);
+    dispose();
+  });
+});
+
+it("offers Retry when a conversation's members fail to load", async () => {
+  const retry = vi.fn(async () => {});
+  await createRoot(async (dispose) => {
+    const mention = useUsersMention({
+      searchTerm: () => 'se',
+      users: () => ({
+        kind: 'conversation',
+        members: undefined,
+        failed: true,
+        retry,
+      }),
+    });
+    expect(mention.waitingForPeople()).toBe(false);
+    expect(mention.peopleFailed()).toBe(true);
+    expect(mention.noMemberMatches()).toBe(false);
+    await mention.retryPeople();
+    expect(retry).toHaveBeenCalledOnce();
+    dispose();
+  });
+});
+
+it("reads a conversation's members again on Retry while their read is still unanswered", async () => {
+  vi.useFakeTimers();
+  const retry = vi.fn(async () => {});
+  await createRoot(async (dispose) => {
+    const mention = useUsersMention({
+      searchTerm: () => 'se',
+      users: () => ({ kind: 'conversation', members: undefined, retry }),
+    });
+    expect(mention.waitingForPeople()).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mention.peopleFailed()).toBe(true);
+    await mention.retryPeople();
+    expect(retry).toHaveBeenCalledOnce();
+    dispose();
+  });
+  vi.useRealTimers();
+});
+it("says only a conversation's people can be mentioned when none has the typed name", () => {
+  mocks.users = () => [userItem(eve)];
+  const [searchTerm, setSearchTerm] = createSignal('');
+  createRoot((dispose) => {
+    const mention = useUsersMention({
+      searchTerm,
+      users: () => ({ kind: 'conversation', members: [sean, reviewCodex] }),
+      isChannelBlock: true,
+    });
+    expect(mention.noMemberMatches()).toBe(false);
+    setSearchTerm('sea');
+    expect(mention.noMemberMatches()).toBe(false);
+    // Eve is in the directory, not the conversation: she is not offered,
+    // and People says why.
+    setSearchTerm('eve');
+    expect(mention.users().map((item) => item.id)).not.toContain(eve.id);
+    expect(mention.noMemberMatches()).toBe(true);
+    // @here is someone to mention, so nothing needs explaining.
+    setSearchTerm('here');
+    expect(mention.groups().map((group) => group.id)).toEqual(['here']);
+    expect(mention.noMemberMatches()).toBe(false);
     dispose();
   });
 });

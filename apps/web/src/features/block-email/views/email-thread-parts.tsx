@@ -1,15 +1,20 @@
 import { AskMacroButton } from '@app/features/chat/ChatWithAgentButton';
+import { selectSavableThreadMessages } from '@app/features/email-message/core/email-kb-capture';
+import { saveEmailThreadToKb } from '@app/features/email-message/email-kb-capture-adapter';
 import type { EmailThreadListNavigation } from '@app/features/email-thread/context/email-thread-context';
 import { useEmailThreadState } from '@app/features/email-thread/context/email-thread-state-context';
+import { t } from '@app/lib/i18n';
 import type { BlockTool } from '@components/app/block-tool';
 import { HeaderActionButton } from '@components/app/HeaderActionButton';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { SidePanel } from '@components/app/side-panel';
 import { ListNavigationButtons } from '@components/app/split-layout/components/SplitHeader';
 import { TOKENS } from '@core/hotkey/tokens';
+import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowCounterClockwiseIcon from '@icon/system/regular/arrow-counter-clockwise.svg';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import CheckCircleIcon from '@icon/system/regular/check-circle.svg';
-import EnvelopeIcon from '@icon/system/regular/envelope.svg';
+import EnvelopeDotIcon from '@icon/system/regular/envelope-dot.svg';
 import EnvelopeOpenIcon from '@icon/system/regular/envelope-open.svg';
 import TaskIcon from '@icon/system/regular/list-checks.svg';
 import { ButtonGroup } from '@ui';
@@ -27,11 +32,13 @@ export function emailThreadMenu(actions: EmailThreadMenuActions): BlockTool[] {
     actions.markUnread,
     actions.markRead,
     actions.askMacro,
+    actions.draftReply,
     actions.createTask,
     actions.createEvent,
     actions.share,
     actions.excludeFromCrm,
     actions.moveToFolder,
+    actions.saveToKb,
     actions.downloadEml,
     actions.trash,
     actions.senderToSignal,
@@ -43,9 +50,8 @@ export function emailThreadMenu(actions: EmailThreadMenuActions): BlockTool[] {
 function EmailThreadControls(props: EmailThreadControlState) {
   return (
     <>
-      {props.crmExclusion}
       {props.reminder}
-      {/* Match the title menu's action glyph; retain accent ink for unread threads. */}
+      {/* Match the title menu's action glyph. */}
       <Show when={props.isOwnThread}>
         <ButtonGroup.Button
           variant="ghost"
@@ -64,9 +70,9 @@ function EmailThreadControls(props: EmailThreadControlState) {
         >
           <Show
             when={props.isUnread}
-            fallback={<EnvelopeIcon class="size-4" />}
+            fallback={<EnvelopeDotIcon class="size-4" />}
           >
-            <EnvelopeOpenIcon class="size-4 text-accent" />
+            <EnvelopeOpenIcon class="size-4" />
           </Show>
         </ButtonGroup.Button>
       </Show>
@@ -89,7 +95,7 @@ function EmailThreadControls(props: EmailThreadControlState) {
             when={props.isDone}
             fallback={<CheckCircleIcon class="size-4" />}
           >
-            <ArrowCounterClockwiseIcon class="size-4 text-accent" />
+            <ArrowCounterClockwiseIcon class="size-4" />
           </Show>
         </ButtonGroup.Button>
       </Show>
@@ -140,7 +146,7 @@ export function EmailThreadHeaderActions(props: {
   );
 }
 
-/** Ask Rox and Create task, shown before Share in a desktop thread header. */
+/** Ask Macro and Create task, shown before Share in a desktop thread header. */
 export function EmailThreadActions(props: {
   title: string;
   onCreateTask: () => void;
@@ -167,6 +173,35 @@ export function EmailThreadActions(props: {
             label="Create task"
             onClick={props.onCreateTask}
             icon={<TaskIcon class="size-3.5 shrink-0 pointer-events-none" />}
+          />
+        </Show>
+        <Show
+          when={
+            (context.thread()
+              ? selectSavableThreadMessages(context.thread()!.messages).length
+              : 0) > 0
+          }
+        >
+          <HeaderActionButton
+            grouped
+            size="icon-md"
+            tooltip={t('entityActions.saveToKb')}
+            label={t('entityActions.saveToKb')}
+            onClick={() => {
+              const thread = context.thread();
+              if (!thread) return;
+              fireAndForget(
+                saveEmailThreadToKb({
+                  threadId: thread.db_id,
+                  title: props.title,
+                  messages: thread.messages,
+                }),
+                'email-thread-header-save-to-kb'
+              );
+            }}
+            icon={
+              <BookOpenIcon class="size-3.5 shrink-0 pointer-events-none" />
+            }
           />
         </Show>
       </HeaderActionGroup>

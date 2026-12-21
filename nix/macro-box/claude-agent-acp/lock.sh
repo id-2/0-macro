@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Re-resolve package-lock.json for the ACP adapter version roxd pins in
-# crates/coding_agent_worker/src/tui/agent_catalog/claude_code.rs.
+# Re-resolve package-lock.json for the ACP adapter version macrod pins in
+# crates/ai/teammates/roxd/src/tui/agent_catalog/claude_code.rs.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-pin="$here/../../../crates/coding_agent_worker/src/tui/agent_catalog/claude_code.rs"
+pin="$here/../../../crates/ai/teammates/roxd/src/tui/agent_catalog/claude_code.rs"
 version="$(sed -n 's|.*"@agentclientprotocol/claude-agent-acp@\([^"]*\)".*|\1|p' "$pin")"
 [ -n "$version" ] || { echo "no adapter pin in $pin" >&2; exit 1; }
 
-if [ -z "${MACRO_BOX_LOCK_IN_SHELL:-}" ]; then
-  export MACRO_BOX_LOCK_IN_SHELL=1
+if [ -z "${ROX_BOX_LOCK_IN_SHELL:-}" ]; then
+  export ROX_BOX_LOCK_IN_SHELL=1
   exec nix shell nixpkgs#nodejs_24 nixpkgs#jq --command bash "${BASH_SOURCE[0]}"
 fi
 

@@ -46,9 +46,10 @@ export default function PostPage() {
       return;
     }
     setPageSeo({
-      title: `${e.meta.seoTitle ?? e.meta.title} · Rox`,
+      title: `${e.meta.seoTitle ?? e.meta.title} · Macro`,
       description:
-        e.meta.description ?? `${e.meta.title} — writing from the team at Rox.`,
+        e.meta.description ??
+        `${e.meta.title} — writing from the team at Macro.`,
       path: `/posts/${e.meta.slug}`,
       type: 'article',
       publishedTime: e.meta.date,

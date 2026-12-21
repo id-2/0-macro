@@ -1,5 +1,5 @@
 import { $dfsIterator, mergeRegister } from '@lexical/utils';
-import type { PeerIdValidator } from '@macro-inc/lexical-core';
+import type { PeerIdValidator } from '@rox-one/lexical-core';
 import {
   $collapseInlineSearch,
   $createInlineSearchNode,
@@ -10,7 +10,7 @@ import {
   InlineSearchNode,
   InlineSearchNodesType,
   validTriggerPosition,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import {
   $createTextNode,
   $insertNodes,
@@ -25,6 +25,7 @@ import {
   type LexicalNode,
 } from 'lexical';
 import type { MenuOperations } from '../../shared/inlineMenu';
+import { registerInlineMenuTrigger } from '../../shared/registerInlineMenuTrigger';
 
 /**
  * A slash command advertised by a connected coding agent (ACP
@@ -101,23 +102,6 @@ function registerAgentCommandsPlugin(
   editor: LexicalEditor,
   props: AgentCommandsPluginProps
 ) {
-  function registerSymbolListener() {
-    const listener = (e: KeyboardEvent) => {
-      if (e.key === '/') {
-        editor.dispatchCommand(TYPE_AGENT_COMMAND_SYMBOL_COMMAND, undefined);
-      }
-    };
-
-    return editor.registerRootListener((root, prev) => {
-      if (root) {
-        root.addEventListener('keydown', listener);
-      }
-      if (prev) {
-        prev.removeEventListener('keydown', listener);
-      }
-    });
-  }
-
   const { menu } = props;
 
   function typeSymbolCommand() {
@@ -153,8 +137,10 @@ function registerAgentCommandsPlugin(
   }
 
   return mergeRegister(
-    registerSymbolListener(),
-    // When you type /
+    // When you type /, from a hardware key or a software keyboard's input.
+    registerInlineMenuTrigger(editor, '/', () =>
+      editor.dispatchCommand(TYPE_AGENT_COMMAND_SYMBOL_COMMAND, undefined)
+    ),
     editor.registerCommand(
       TYPE_AGENT_COMMAND_SYMBOL_COMMAND,
       typeSymbolCommand,

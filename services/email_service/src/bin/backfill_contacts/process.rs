@@ -1,16 +1,16 @@
-use contacts::domain::models::messages::ContactConnection;
-use contacts::domain::ports::ContactsIngress;
-use contacts::domain::service::SqsContactsIngress;
-use contacts::outbound::ingress::SqsContactsQueue;
-use macro_user_id::user_id::MacroUserIdStr;
+use contacts_core::models::messages::ContactConnection;
+use email_service::composition::ContactsProducer;
+use email_service::outbound::inbox_source::inbox_source;
+use rox_user_id::user_id::RoxUserIdStr;
+use {contacts_core::ports::ContactListIngress, contacts_core::ports::ContactsIngress};
 
 /// Process contacts for a single macro ID
-pub async fn process_macro_id(
+pub async fn process_rox_id(
     db_pool: &sqlx::PgPool,
-    contacts_ingress: &SqsContactsIngress<SqsContactsQueue>,
-    macro_id: &str,
+    contacts_ingress: &ContactsProducer,
+    rox_id: &str,
 ) -> anyhow::Result<()> {
-    let link = email_db_client::links::get::fetch_link_by_macro_id(db_pool, macro_id)
+    let link = email_db_client::links::get::fetch_link_by_rox_id(db_pool, rox_id)
         .await?
         .unwrap();
     let contact_emails =
@@ -18,26 +18,33 @@ pub async fn process_macro_id(
     println!(
         "Found {} contacts to process for {}.",
         contact_emails.len(),
-        macro_id
+        rox_id
     );
 
     if contact_emails.is_empty() {
-        println!("No contacts found for {}.", macro_id);
+        println!("No contacts found for {}.", rox_id);
         return Ok(());
     }
 
-    let connections = contact_emails
+    let contacts = contact_emails
         .iter()
-        .map(|email| {
-            MacroUserIdStr::try_from_email(email)
-                .map(|contact| ContactConnection::new(link.macro_id.clone(), contact))
-        })
+        .map(|email| RoxUserIdStr::try_from_email(email))
         .collect::<Result<Vec<_>, _>>()?;
 
+    let connections = contacts
+        .iter()
+        .map(|contact| ContactConnection::new(link.rox_id.clone(), contact.clone()))
+        .collect();
     contacts_ingress
         .enqueue_contact_connections(connections)
         .await
         .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    if let Some(source) = inbox_source(&link) {
+        contacts_ingress
+            .record_inbox_contacts(source, contacts)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    }
 
     Ok(())
 }

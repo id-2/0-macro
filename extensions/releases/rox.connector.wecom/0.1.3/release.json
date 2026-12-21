@@ -1,0 +1,68 @@
+{
+  "archive": {
+    "fileCount": 6,
+    "format": "tar.gz",
+    "sha256": "592845dab0af69bfe0c4014fd38c5e87a23af5fbbac8b3aaa6bf387dd20f602e",
+    "size": 6544,
+    "unpackedSize": 19056
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:8251e32f12657d8baa7759aba50a7f13441cadcf7739e48071981fa000c55f18",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectorWecom.ts",
+      "sha256": "2aead3e9d560742201b33414769e919c47387080dbcac28523327f99b44a99d9",
+      "size": 2799
+    },
+    {
+      "path": "locale/ru/ext-connector-wecom.json",
+      "sha256": "551406852187c9844ffe55c5d1995591a349233c26296205d2ddfb82591aadc7",
+      "size": 4130
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "a649297ae6434183686ae0f4b784df8088373f97aeef603f5f41568d1b4f449e",
+      "size": 1778
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "c5337b8e01742e2aaa4961d026b9242c1b4055108cf8bf98e70c646ef2694ede",
+      "size": 3513
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "0cc2d33e5245ac34c6779bff3fda9f57240d1d7a3fa31db3e6abe5cbca24851b",
+      "size": 2936
+    },
+    {
+      "path": "web/wecom.test.tsx",
+      "sha256": "9d30ea225d35be1d0f8e48496987cb33bb35db466a263852c17021f69e16a7c9",
+      "size": 3900
+    }
+  ],
+  "id": "rox.connector.wecom",
+  "permissions": [
+    "network.connect",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

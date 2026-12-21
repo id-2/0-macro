@@ -23,6 +23,7 @@ import {
 import { Dynamic } from 'solid-js/web';
 import { SettingsSearchResults } from './components/settings-search-results';
 import { SettingsSearchTarget } from './components/settings-search-target';
+import { SettingsPageSkeleton } from './components/settings-skeletons';
 import {
   type SettingsSearchResult,
   searchSettings,
@@ -43,9 +44,21 @@ type MobileSettingsSheetProps = {
   outlook?: boolean;
   /** Whether search lists Rox computer settings; see `searchSettings`. */
   macroComputers?: boolean;
+  /** Whether search lists the Agent pings setting; see `searchSettings`. */
+  agentNotifications?: boolean;
+  /** Whether search lists linked WhatsApp settings; see `searchSettings`. */
+  whatsappLinked?: boolean;
+  /** Whether search lists the calendar time zone; see `searchSettings`. */
+  calendarTimeZone?: boolean;
+  /** Whether search lists calendar team sharing; see `searchSettings`. */
+  calendarTeamSharing?: boolean;
+  /** Whether search lists Agents › Defaults; see `searchSettings`. */
+  conversationDefaults?: boolean;
   name: string;
   email: string;
   avatar: JSX.Element;
+  /** Optional scope switcher shown at the top of the mobile settings sheet. */
+  headerAccessory?: JSX.Element;
   onClose: () => void;
   onNavigate: (page?: SettingsTab) => void;
   onLogout: () => void;
@@ -61,6 +74,11 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
       emailRowStyle: props.emailRowStyle,
       outlook: props.outlook,
       macroComputers: props.macroComputers,
+      agentNotifications: props.agentNotifications,
+      whatsappLinked: props.whatsappLinked,
+      calendarTimeZone: props.calendarTimeZone,
+      calendarTeamSharing: props.calendarTeamSharing,
+      conversationDefaults: props.conversationDefaults,
     })
   );
   let mainScrollTop = 0;
@@ -103,6 +121,14 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
       }}
       side="bottom"
       closeOnOutsidePointerStrategy="pointerdown"
+      onOutsidePointer={(event) => {
+        // Managed dialogs portal outside the settings drawer. Their controls own the tap.
+        if (
+          event.target instanceof Element &&
+          event.target.closest('[role="dialog"]')
+        )
+          event.preventDefault();
+      }}
     >
       <MobileDrawer.Portal>
         <MobileDrawer.Overlay />
@@ -177,6 +203,9 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
                   </span>
                 </button>
                 <div class="flex flex-col gap-6 px-3">
+                  <Show when={props.headerAccessory}>
+                    {(accessory) => <div>{accessory()}</div>}
+                  </Show>
                   <SearchBar
                     label={t('settingsNav.searchSettings')}
                     placeholder={t('settingsNav.searchSettings')}
@@ -273,12 +302,9 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
                   >
                     <Suspense
                       fallback={
-                        <div
-                          role="status"
-                          class="p-8 text-center text-sm text-ink-muted"
-                        >
-                          {t('settingsNav.loadingSettings')}
-                        </div>
+                        <SettingsPageSkeleton
+                          label={t('settingsNav.loadingSettings')}
+                        />
                       }
                     >
                       <Show

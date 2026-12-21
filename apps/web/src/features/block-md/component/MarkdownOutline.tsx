@@ -126,6 +126,26 @@ export function useMarkdownOutline(props: {
 
 type MarkdownOutlineState = ReturnType<typeof useMarkdownOutline>;
 
+export function scrollToMarkdownBlock(
+  editor: LexicalEditor,
+  scroller: HTMLElement,
+  key: string
+) {
+  editor.dispatchCommand(REVEAL_NODE_COMMAND, key);
+  const element = editor.getElementByKey(key);
+  if (!element) return false;
+
+  scroller.scrollTo({
+    top:
+      scroller.scrollTop +
+      element.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top -
+      HEADING_SCROLL_OFFSET,
+    behavior: 'instant',
+  });
+  return true;
+}
+
 export function MarkdownOutline(props: {
   editor: Accessor<LexicalEditor | undefined>;
   outline: MarkdownOutlineState;
@@ -223,30 +243,6 @@ export function MarkdownOutline(props: {
     });
   });
 
-  const scrollToElement = (element: HTMLElement) => {
-    const scrollContainer = props.scrollContainer();
-    if (!scrollContainer) return;
-
-    const containerTop = scrollContainer.getBoundingClientRect().top;
-    const elementTop = element.getBoundingClientRect().top;
-    scrollContainer.scrollTo({
-      top:
-        scrollContainer.scrollTop +
-        elementTop -
-        containerTop -
-        HEADING_SCROLL_OFFSET,
-      behavior: 'instant',
-    });
-  };
-
-  const scrollToHeading = (heading: OutlineHeading) => {
-    props.editor()?.dispatchCommand(REVEAL_NODE_COMMAND, heading.key);
-    const headingElement = props.editor()?.getElementByKey(heading.key);
-    if (!headingElement) return;
-
-    scrollToElement(headingElement);
-  };
-
   return (
     <DocumentOutline
       label="Document outline"
@@ -255,10 +251,9 @@ export function MarkdownOutline(props: {
       viewportHeight={viewportCenter() * 2}
       portalMount={props.portalMount()}
       onSelect={(key) => {
-        const heading = props.outline
-          .headings()
-          .find((heading) => heading.key === key);
-        if (heading) scrollToHeading(heading);
+        const editor = props.editor();
+        const scroller = props.scrollContainer();
+        if (editor && scroller) scrollToMarkdownBlock(editor, scroller, key);
       }}
     />
   );

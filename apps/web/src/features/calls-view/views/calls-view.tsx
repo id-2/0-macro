@@ -35,6 +35,7 @@ import {
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { Skeleton } from '@ui';
 import { createMemo, onMount, Show, Suspense } from 'solid-js';
 import {
   type CallsQuickActionId,
@@ -159,7 +160,7 @@ export function CallsView() {
         isTouchDevice() ? (
           false
         ) : (
-          <Suspense>
+          <Suspense fallback={null}>
             <CallsHeader />
           </Suspense>
         )
@@ -205,6 +206,7 @@ export function CallsView() {
       renderContent={(rows) => (
         <CollectionPanes
           hasDetail={!!params.callId}
+          returnToList={openList}
           list={
             <MobileListLayout header={<MobileSoupViewTabs />}>
               {rows()}
@@ -248,7 +250,15 @@ export function CallsView() {
             aside={{ preserveDuringResize: false }}
           >
             <ViewShell.Aside>
-              <Suspense>
+              <Suspense
+                fallback={
+                  <Skeleton.List
+                    label="Loading calls"
+                    count={8}
+                    class="gap-(--sidebar-row-gap) px-(--sidebar-gutter) pt-12"
+                  />
+                }
+              >
                 <SoupRowMetadataProvider>
                   <CallsSidebar onNavigate={openList} />
                 </SoupRowMetadataProvider>

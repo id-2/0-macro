@@ -1,0 +1,37 @@
+NOTICE — rox.connector.tencent-meeting (D30)
+
+Upstream source:
+- Repository: https://github.com/deepseek-ai/deepseek-harness
+- Package: @deepseek-ai/dsh-tencent-meeting (packages/connector/tencent-meeting)
+- Pinned revision: da0d9842537f4ce472691d53ad9467eaa5a0b0a8 (short: da0d9842)
+- Upstream license: MIT License, Copyright (c) 2026 DeepSeek
+
+MIT License Text:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Summary of changes in Rox adaptation:
+1. Ported `tmeet auth status` plain-text parser, `authorize url:` allowlist
+   (`meeting.tencent.com`), and `auth logout` to Rust behind Rox `provider-cli`.
+2. Added user time-zone day-window calculation (`local_day_utc_window`) and local
+   timestamp formatting (e.g., `Europe/Moscow` UTC+3).
+3. Enforced explicit `allow-changes` permission gate on `meeting.update` (`Destructive`)
+   so unauthorized modifications fail with `error_change_not_allowed` and 0 CLI launches.
+4. Dropped npm install script (which executed `tmeet auth logout`), GitHub skill downloads,
+   and vendor `icon.svg`.
+5. Added local `SimulatedCliExecutor` test fixture clearly separated from `RealRuntime`.

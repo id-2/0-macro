@@ -9,7 +9,14 @@ import { ok, type Result } from 'neverthrow';
 import {
   type AI_USAGE_LIMIT_ERROR,
   aiUsageErrorResponseHandler,
+  readAiUsageLimitError,
 } from '../ai-usage-limit';
+import { type ROUTINE_APPS_ERROR, readRoutineAppsError } from './routine-apps';
+import type {
+  ConfirmSponsorshipRequest,
+  RevokeSponsorshipRequest,
+  SponsorshipView,
+} from './sponsorship';
 
 /** Draft failures the dialog words on its own, beside usage limits. */
 export type DraftErrorCode =
@@ -27,6 +34,19 @@ async function draftErrorResponseHandler(
     return { code: 'TIMEOUT', message: 'Request timed out' };
   }
   return aiUsageErrorResponseHandler(response);
+}
+
+/** Why a run didn't start: usage limits, and the routine's apps. */
+export type RunErrorCode =
+  | typeof AI_USAGE_LIMIT_ERROR
+  | typeof ROUTINE_APPS_ERROR;
+
+async function runErrorResponseHandler(response: Response) {
+  return (
+    (await readAiUsageLimitError(response)) ??
+    (await readRoutineAppsError(response)) ??
+    statusError(response.status)
+  );
 }
 
 /** Why a background draft didn't start, beside the blocking draft's reasons. */
@@ -49,6 +69,7 @@ import {
   getRecordSuggestionsViewedUrl,
   getRegenerateSuggestionsUrl,
   getRestoreSuggestionUrl,
+  getStopSuggestionRunUrl,
 } from './generated/client';
 import type {
   AcceptSuggestionRequest,
@@ -73,7 +94,13 @@ import type {
   Suggestion,
   SuggestionChanged,
   SuggestionFeed,
+  UnusableKnob,
 } from './generated/schemas';
+
+import {
+  type ROUTINE_LIMIT_ERROR,
+  routineLimitErrorResponseHandler,
+} from './routine-limit';
 
 /** How `POST /suggestions/regenerate` answered. */
 export type RegenerateAnswer =
@@ -154,33 +181,39 @@ export const scheduledActionClient = {
     body: ActionConfiguration,
     options: { suggestionId?: string } = {}
   ) =>
-    scheduledActionFetch<ScheduledAction>(
+    fetchWithToken<ScheduledAction, typeof ROUTINE_LIMIT_ERROR>(
       options.suggestionId
-        ? `/scheduled-actions?${new URLSearchParams({ suggestion_id: options.suggestionId })}`
-        : '/scheduled-actions',
-      { method: 'POST', body: JSON.stringify(body) }
+        ? `${scheduledActionHost}/scheduled-actions?${new URLSearchParams({ suggestion_id: options.suggestionId })}`
+        : `${scheduledActionHost}/scheduled-actions`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+        errorResponseHandler: routineLimitErrorResponseHandler,
+      }
     ),
 
   updateSchedule: async (args: {
     scheduleId: string;
     body: ActionConfigurationUpdate;
   }) =>
-    scheduledActionFetch<ScheduledAction>(
-      `/scheduled-actions/${args.scheduleId}`,
+    fetchWithToken<ScheduledAction, typeof ROUTINE_LIMIT_ERROR>(
+      `${scheduledActionHost}/scheduled-actions/${args.scheduleId}`,
       {
         method: 'PUT',
         body: JSON.stringify(args.body),
+        errorResponseHandler: routineLimitErrorResponseHandler,
       }
     ),
 
   setEnabled: async (args: { scheduleId: string; enabled: boolean }) =>
-    scheduledActionFetch<ScheduledAction>(
-      `/scheduled-actions/${args.scheduleId}/enabled`,
+    fetchWithToken<ScheduledAction, typeof ROUTINE_LIMIT_ERROR>(
+      `${scheduledActionHost}/scheduled-actions/${args.scheduleId}/enabled`,
       {
         method: 'PUT',
         body: JSON.stringify({
           enabled: args.enabled,
         } satisfies SetScheduledActionEnabled),
+        errorResponseHandler: routineLimitErrorResponseHandler,
       }
     ),
 
@@ -193,9 +226,45 @@ export const scheduledActionClient = {
   },
 
   runNow: async (args: { scheduleId: string }) =>
-    fetchWithToken<InProgressExecution, typeof AI_USAGE_LIMIT_ERROR>(
+    fetchWithToken<InProgressExecution, RunErrorCode>(
       `${scheduledActionHost}/scheduled-actions/${args.scheduleId}/execute`,
-      { method: 'POST', errorResponseHandler: aiUsageErrorResponseHandler }
+      { method: 'POST', errorResponseHandler: runErrorResponseHandler }
+    ),
+
+  /** Stop the run in progress; with none running, nothing changes. */
+  stopRun: async (args: { scheduleId: string }) =>
+    scheduledActionFetch(`/scheduled-actions/${args.scheduleId}/stop`, {
+      method: 'POST',
+    }),
+
+  getSponsorship: async (args: { scheduleId: string }) =>
+    scheduledActionFetch<SponsorshipView>(
+      `/scheduled-actions/${args.scheduleId}/sponsorship`,
+      { method: 'GET' }
+    ),
+
+  confirmSponsorship: async (args: {
+    scheduleId: string;
+    body: ConfirmSponsorshipRequest;
+  }) =>
+    scheduledActionFetch<SponsorshipView>(
+      `/scheduled-actions/${args.scheduleId}/sponsorship/confirm`,
+      {
+        method: 'POST',
+        body: JSON.stringify(args.body),
+      }
+    ),
+
+  revokeSponsorship: async (args: {
+    scheduleId: string;
+    body?: RevokeSponsorshipRequest;
+  }) =>
+    scheduledActionFetch<SponsorshipView>(
+      `/scheduled-actions/${args.scheduleId}/sponsorship/revoke`,
+      {
+        method: 'POST',
+        body: JSON.stringify(args.body ?? {}),
+      }
     ),
 
   listHistory: async (args: { scheduleId: string }) =>
@@ -205,7 +274,7 @@ export const scheduledActionClient = {
     ),
 
   /**
-   * Rox's catalog routines, with schedules in `timezone`; code steps only
+   * Macro's catalog routines, with schedules in `timezone`; code steps only
    * where code can be saved.
    */
   catalog: async (args: { timezone: string }) =>
@@ -216,7 +285,7 @@ export const scheduledActionClient = {
 
   /**
    * The caller's routine suggestions on every surface: AI's first, then
-   * Rox's templates. 404 while suggestions are off for them.
+   * Macro's templates. 404 while suggestions are off for them.
    */
   routineSuggestions: async () =>
     scheduledActionFetch<RoutineSuggestions>('/scheduled-actions/suggestions', {
@@ -274,6 +343,13 @@ export const scheduledActionClient = {
       { method: 'GET' }
     ),
 
+  /** The routine's entity knobs whose item its owner can't use now. */
+  listUnusableItems: async (args: { scheduleId: string }) =>
+    scheduledActionFetch<UnusableKnob[]>(
+      `/scheduled-actions/${args.scheduleId}/unusable-items`,
+      { method: 'GET' }
+    ),
+
   getTemplate: (scheduleId: string) =>
     scheduledActionFetch<RoutineTemplate>(
       `/scheduled-actions/${scheduleId}/template`,
@@ -292,9 +368,13 @@ export const scheduledActionClient = {
     }),
 
   activateTemplate: (args: { templateId: string; body: ActionConfiguration }) =>
-    scheduledActionFetch<ScheduledAction>(
-      `/scheduled-actions/${args.templateId}/template/activate`,
-      { method: 'POST', body: JSON.stringify(args.body) }
+    fetchWithToken<ScheduledAction, typeof ROUTINE_LIMIT_ERROR>(
+      `${scheduledActionHost}/scheduled-actions/${args.templateId}/template/activate`,
+      {
+        method: 'POST',
+        body: JSON.stringify(args.body),
+        errorResponseHandler: routineLimitErrorResponseHandler,
+      }
     ),
 
   /**
@@ -382,6 +462,12 @@ export const scheduledActionClient = {
   /** Take back the caller's own dismissal, within a few minutes of it. */
   restoreSuggestion: (args: { suggestionId: string }) =>
     scheduledActionFetch(getRestoreSuggestionUrl(args.suggestionId), {
+      method: 'POST',
+    }),
+
+  /** Stop a suggestion's run and keep the suggestion: it is open again once the run stops. */
+  stopSuggestionRun: (args: { suggestionId: string }) =>
+    scheduledActionFetch(getStopSuggestionRunUrl(args.suggestionId), {
       method: 'POST',
     }),
 

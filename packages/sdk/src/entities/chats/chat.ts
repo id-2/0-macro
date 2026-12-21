@@ -5,7 +5,7 @@ import type {
 } from '../../../generated/cognition/types.gen';
 import { type Mentionable, type MentionPart, wrapXml } from '../../mentions';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { PropertiedEntity } from '../entity';
 import { Project } from '../projects/project';
 import type { EntityReference } from '../reference';
@@ -21,7 +21,7 @@ type ChatDetail = GetChatResponses[200]['chat'];
 
 type ChatHistory = GetChatHistoryHandlerResponses[200]['conversation'];
 
-/** A Rox AI chat. */
+/** A Macro AI chat. */
 export class Chat extends PropertiedEntity<ChatDetail> implements Mentionable {
   /**
    * Send a message and start a background generation. Tools may perform writes.
@@ -75,13 +75,13 @@ export class Chat extends PropertiedEntity<ChatDetail> implements Mentionable {
   }
 
   /** A handle to a chat by id. Details load on first access. */
-  static byId(client: MacroClient, id: string): Chat {
+  static byId(client: RoxClient, id: string): Chat {
     return new Chat(client, id);
   }
 
   /** Create a chat, optionally named and attached to a project. */
   static async create(
-    client: MacroClient,
+    client: RoxClient,
     opts?: { name?: string; project?: Project },
   ): Promise<Chat> {
     const { id } = unwrap(
@@ -213,7 +213,7 @@ export class Chat extends PropertiedEntity<ChatDetail> implements Mentionable {
   }
 
   /**
-   * The chat's URL in the Rox web app.
+   * The chat's URL in the Macro web app.
    *
    * @readonly
    */
@@ -230,7 +230,8 @@ export class Chat extends PropertiedEntity<ChatDetail> implements Mentionable {
   static search = entitySearch({
     filters: { chat_filters: {} },
     type: 'chat',
-    make: (client, hit) => new Chat(client, hit.chat_id),
+    make: (client, hit) =>
+      new Chat(client, hit.chat_id).withListed({ name: hit.name }),
   });
 
   /**
@@ -242,7 +243,8 @@ export class Chat extends PropertiedEntity<ChatDetail> implements Mentionable {
     return {
       tag: wrapXml('m-document-mention', {
         documentId: this.id,
-        documentName: this.detail.peek()?.name ?? '',
+        documentName:
+          this.detail.peek()?.name ?? this.detail.listedField('name') ?? '',
         blockName: 'chat',
         blockParams: {},
       }),

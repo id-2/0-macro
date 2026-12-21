@@ -10,16 +10,16 @@ import {
   DiffView,
   StatusLetter,
 } from '@app/components/diff-view';
+import { t } from '@app/lib/i18n';
 import { Resize } from '@core/component/Resize';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
-import CircleNotchIcon from '@icon/system/regular/circle-notch.svg';
 import FileIcon from '@icon/system/regular/file.svg';
 import SidebarIcon from '@icon/system/regular/sidebar-simple.svg';
 import WarningCircleIcon from '@icon/system/regular/warning-circle.svg';
 import * as Dialog from '@kobalte/core/dialog';
-import { Button, cn, Panel } from '@ui';
+import { Button, Panel, Spinner } from '@ui';
 import { CollapseTransition } from '@ui/components/CollapseTransition';
 import { FileTree } from '@ui/components/FileTree';
 import {
@@ -35,14 +35,15 @@ import {
 import { ChangesHeader } from '../components/ChangesHeader';
 import { CaptureBanner, ChangesNotice } from '../components/ChangesNotice';
 import { CopyFilePathButton } from '../components/CopyFilePathButton';
+import {
+  ChangesSkeleton,
+  DiffPatchSkeleton,
+} from '../components/changes-skeleton';
 import { NoteAnnotation } from '../components/NoteAnnotation';
 import { useChanges } from '../context/changes-controller';
-import {
-  type ChangesState,
-  describeFileCount,
-  describeRange,
-} from '../core/changeset';
+import { type ChangesState, describeRange } from '../core/changeset';
 import { createChangesNarrow } from '../primitives/create-changes-narrow';
+import { createLitRange } from '../primitives/create-lit-range';
 import {
   MAX_TREE_WIDTH,
   MIN_TREE_WIDTH,
@@ -74,13 +75,18 @@ function CaptureBanners() {
         )}
       </Show>
       <Show when={showsChangeset() && model.state().kind === 'capturing'}>
-        <CaptureBanner tone="progress" text="Capturing the changes again…" />
+        <CaptureBanner
+          tone="progress"
+          text={t('changesView.capturingChangesAgain')}
+        />
       </Show>
       <Show when={showsChangeset() && stateOf(model.state(), 'failed')}>
         {(current) => (
           <CaptureBanner
             tone="failure"
-            text={`The last capture failed: ${current().message}`}
+            text={t('changesView.lastCaptureFailed', {
+              message: current().message,
+            })}
             onRefresh={() => fireAndForget(model.refresh(), 'changes')}
             refreshing={model.refreshing()}
           />
@@ -121,7 +127,10 @@ function ChangesTreeToggle(props: {
 }
 
 /** Borderless diff controls above the stack, scoped to the diff column's width. */
-function ChangesControls(props: { narrow: boolean; drawerOpen: boolean }) {
+export function ChangesControls(props: {
+  narrow: boolean;
+  drawerOpen: boolean;
+}) {
   const { model, layout, diffStyle, setDiffStyle } = useChanges();
   const refreshing = () =>
     model.refreshing() || model.state().kind === 'capturing';
@@ -130,7 +139,7 @@ function ChangesControls(props: { narrow: boolean; drawerOpen: boolean }) {
     <div
       class="flex min-w-0 shrink-0 items-center gap-1 px-3 pt-2"
       role="group"
-      aria-label="Diff controls"
+      aria-label={t('changesView.diffControls')}
     >
       <Show
         when={props.narrow}
@@ -144,7 +153,7 @@ function ChangesControls(props: { narrow: boolean; drawerOpen: boolean }) {
       </Show>
       <Show when={!treeVisible()}>
         <span class="truncate px-1 text-xs text-ink-subtle">
-          {describeFileCount(model.files().length)}
+          {t('changesView.fileCount', { count: model.files().length })}
         </span>
       </Show>
       <Show when={!isTouchDevice()}>
@@ -157,35 +166,33 @@ function ChangesControls(props: { narrow: boolean; drawerOpen: boolean }) {
       <span class="flex-1" />
       <DiffView.CollapseAll iconOnly />
       <Button
-        aria-label="Refresh pull request changes"
-        tooltip="Refresh pull request changes"
+        aria-label={t('changesView.refreshPullRequestChanges')}
+        tooltip={t('changesView.refreshPullRequestChanges')}
         variant="ghost"
         size="icon-sm"
-        disabled={refreshing()}
+        loading={refreshing()}
         onClick={() => fireAndForget(model.refresh(), 'changes')}
       >
-        <ArrowsClockwiseIcon
-          class={cn(
-            'size-3.5 shrink-0 touch:size-6',
-            refreshing() && 'animate-spin'
-          )}
-        />
+        <ArrowsClockwiseIcon class="size-3.5 shrink-0 touch:size-6" />
       </Button>
     </div>
   );
 }
 
 /** Count on the left, with the tree visibility toggle on the right. */
-function ChangesTreeHeader(props: { narrow: boolean; onClose: () => void }) {
+export function ChangesTreeHeader(props: {
+  narrow: boolean;
+  onClose: () => void;
+}) {
   const { model, layout } = useChanges();
   return (
     <div
       class="flex min-w-0 shrink-0 items-center justify-between gap-1 px-3 pt-2 pb-1"
       role="group"
-      aria-label="File tree controls"
+      aria-label={t('changesView.fileTreeControls')}
     >
       <span class="truncate text-xs text-ink-subtle">
-        {describeFileCount(model.files().length)}
+        {t('changesView.fileCount', { count: model.files().length })}
       </span>
       <ChangesTreeToggle
         narrow={props.narrow}
@@ -241,6 +248,7 @@ function ChangesBodyContent(props: {
       />
     ),
   });
+  const litRange = createLitRange(notes.selection, review.pointed);
   const treeVisible = () => !props.narrow() && layout.treeOpen();
   const [wideDock, setWideDock] = createSignal<HTMLDivElement>();
   const [drawerDock, setDrawerDock] = createSignal<HTMLDivElement>();
@@ -263,7 +271,7 @@ function ChangesBodyContent(props: {
       <ChangesTreeHeader narrow={props.narrow()} onClose={props.closeDrawer} />
       <div class="min-h-0 flex-1 overflow-y-auto p-2 pt-1">
         <FileTree.Root
-          aria-label="Changed files"
+          aria-label={t('changesView.changedFiles')}
           items={model.files()}
           path={(file) => file.path}
           selected={review.active()}
@@ -314,10 +322,7 @@ function ChangesBodyContent(props: {
       >
         <CaptureBanners />
         <Show when={model.changeset()?.truncated}>
-          <CaptureBanner
-            tone="failure"
-            text="Some diffs were left out to fit the size budget; the file list is complete."
-          />
+          <CaptureBanner tone="failure" text={t('changesView.truncatedDiff')} />
         </Show>
         <div
           class="min-h-0 flex-1"
@@ -407,15 +412,13 @@ function ChangesBodyContent(props: {
                       )}
                       annotations={notes.annotations}
                       renderAnnotation={notes.renderAnnotation}
-                      selection={notes.selection}
+                      selection={litRange}
+                      reveal={review.pointed}
                       onSelectLines={notes.onSelectLines}
                     />
                   </Match>
                   <Match when={true}>
-                    <div class="flex flex-1 items-center justify-center gap-2 text-xs text-ink-placeholder">
-                      <CircleNotchIcon class="size-4 animate-spin" />
-                      Loading the diff…
-                    </div>
+                    <DiffPatchSkeleton />
                   </Match>
                 </Switch>
               </div>
@@ -444,21 +447,24 @@ function ChangesNotices() {
     const current = model.changeset();
     return current ? describeRange(current) : undefined;
   };
+  const noChangesDetail = () => {
+    const currentRange = range();
+    return currentRange
+      ? t('changesView.nothingDiffersBetween', { range: currentRange })
+      : t('changesView.pullRequestHasNoChangedFiles');
+  };
   return (
     <Panel.Body class="flex flex-col">
       <CaptureBanners />
       <Switch>
         <Match when={state().kind === 'loading'}>
-          <ChangesNotice
-            icon={<CircleNotchIcon class="animate-spin" />}
-            title="Loading changes"
-          />
+          <ChangesSkeleton />
         </Match>
         <Match when={state().kind === 'load_error'}>
           <ChangesNotice
             icon={<WarningCircleIcon />}
-            title="The changes could not be loaded"
-            detail="The changes service did not answer. Try again in a moment."
+            title={t('changesView.changesLoadErrorTitle')}
+            detail={t('changesView.changesLoadErrorDetail')}
             onRefresh={() => fireAndForget(model.refresh(), 'changes')}
             refreshing={model.refreshing()}
           />
@@ -466,7 +472,7 @@ function ChangesNotices() {
         <Match when={stateOf(state(), 'not_ready')}>
           {(current) => (
             <ChangesNotice
-              title="Pull request changes unavailable"
+              title={t('changesView.pullRequestChangesUnavailable')}
               detail={current().message}
               onRefresh={() => fireAndForget(model.refresh(), 'changes')}
               refreshing={model.refreshing()}
@@ -475,8 +481,8 @@ function ChangesNotices() {
         </Match>
         <Match when={state().kind === 'none'}>
           <ChangesNotice
-            title="No pull request changes loaded"
-            detail="Link a GitHub pull request, then refresh to review its changes."
+            title={t('changesView.noPullRequestChangesLoaded')}
+            detail={t('changesView.linkPullRequestToReview')}
             onRefresh={() => fireAndForget(model.refresh(), 'changes')}
             refreshing={model.refreshing()}
           />
@@ -485,7 +491,7 @@ function ChangesNotices() {
           {(current) => (
             <ChangesNotice
               icon={<WarningCircleIcon />}
-              title="The changes could not be captured"
+              title={t('changesView.changesCaptureError')}
               detail={current().message}
               onRefresh={() => fireAndForget(model.refresh(), 'changes')}
               refreshing={model.refreshing()}
@@ -494,19 +500,15 @@ function ChangesNotices() {
         </Match>
         <Match when={state().kind === 'capturing' && !showsChangeset()}>
           <ChangesNotice
-            icon={<CircleNotchIcon class="animate-spin" />}
-            title="Capturing the changes"
-            detail="Reading the linked pull request from GitHub."
+            icon={<Spinner size="lg" decorative />}
+            title={t('changesView.capturingChanges')}
+            detail={t('changesView.readingPullRequest')}
           />
         </Match>
         <Match when={showsChangeset()}>
           <ChangesNotice
-            title="No changes"
-            detail={
-              range()
-                ? `Nothing differs between ${range()}.`
-                : 'The pull request has no changed files.'
-            }
+            title={t('changesView.noChanges')}
+            detail={noChangesDetail()}
             onRefresh={() => fireAndForget(model.refresh(), 'changes')}
             refreshing={model.refreshing()}
           />
@@ -544,13 +546,13 @@ export function ChangesPane(props: { fullWidth?: boolean }) {
         hideBorder
         class="rounded-none @container/changes-pane"
         role="region"
-        aria-label="Changes"
+        aria-label={t('changesView.changesPane')}
       >
         <Panel.Header class="gap-1 py-1">
           <div
             class="flex min-w-0 flex-1 items-center gap-1"
             role="group"
-            aria-label="Changes controls"
+            aria-label={t('changesView.changesControls')}
           >
             <ChangesHeader
               mobile={isTouchDevice()}

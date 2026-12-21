@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.team-tasks",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Team Tasks",
+        "summary": "Delegate a task to an agent from a preset and follow the run on the task."
+      },
+      "ru": {
+        "name": "Задачи команды",
+        "summary": "Поручайте задачу агенту по пресету и следите за работой прямо в задаче."
+      }
+    },
+    "icon": "check-square",
+    "categories": [
+      "tasks",
+      "agents"
+    ]
+  }
+}

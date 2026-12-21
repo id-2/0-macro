@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE email_import_jobs j SET\n                    state = CASE WHEN NOT EXISTS (SELECT 1 FROM email_import_items i WHERE i.job_id = j.id AND i.state = 'pending')\n                        THEN 'completed' ELSE 'running' END, updated_at = now()\n                WHERE j.id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "502b92fa79f4d8c031be0fe3229f11574a23709c645fa64396f7dc3a4649e856"
+}

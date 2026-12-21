@@ -15,7 +15,7 @@ import {
 import { ConversationSection } from './conversation-sections';
 
 /**
- * One line per chat, like Rox's other lists: icon, name, muted kind and
+ * One line per chat, like Macro's other lists: icon, name, muted kind and
  * last activity. `actions` show on hover or focus (always on touch); `status`
  * stays visible.
  */
@@ -183,7 +183,7 @@ export function ChatList(props: {
   );
 }
 
-/** Chats Rox can't hold yet, folded away with the reason for each. */
+/** Chats Macro can't hold yet, folded away with the reason for each. */
 export function UnsupportedChatList(props: {
   chats: WhatsAppChat[];
   /** Searching unfolds the list so matches show. */

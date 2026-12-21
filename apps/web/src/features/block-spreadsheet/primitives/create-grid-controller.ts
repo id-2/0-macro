@@ -3,7 +3,7 @@ import {
   deleteCellEdits,
   insertCheckboxEdits,
   toggleCheckboxEdits,
-} from '@macro-inc/spreadsheet/checkboxes';
+} from '@rox-one/spreadsheet/checkboxes';
 import {
   type Accessor,
   batch,
@@ -759,6 +759,12 @@ export function createGridController(source: GridSource) {
       );
     } else if (!command && !event.altKey && event.key.length === 1) {
       event.preventDefault();
+      // Keys typed before the opened editor takes focus reach the grid:
+      // they belong to its draft.
+      if (editing() && source.canEdit()) {
+        setDraft(draft() + event.key);
+        return;
+      }
       if (event.key === ' ' && toggleCheckboxes()) return;
       beginEdit('cell', event.key);
     }

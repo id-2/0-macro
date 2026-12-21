@@ -1,0 +1,14 @@
+[package]
+edition = "2024"
+name = "skills_outbound"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+entity_access_core = { workspace = true, default-features = false }
+lexical_client = { workspace = true }
+rox_user_id = { workspace = true }
+skills_core = { workspace = true, default-features = false }
+skills_registry_core = { workspace = true }
+uuid = { workspace = true }

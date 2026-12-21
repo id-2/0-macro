@@ -262,7 +262,7 @@ export function WorkspaceChannel(props: {
             onClick={() => w.openItem('agents')}
           >
             <Sparkle class="size-3" />
-            Ask Rox
+            Ask Macro
           </Button>
         </div>
       </ViewShell.TopBar>

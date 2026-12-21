@@ -1,8 +1,17 @@
-import { SpeedSelector } from '@core/component/AI/component/input/SpeedSelector';
-import { catalogModelLabel } from '@core/component/AI/constant/model-label';
+import { UnifiedModelSelector } from '@app/features/agents-view/model-selector';
+import { t } from '@app/lib/i18n';
+import {
+  resolveSelection,
+  selectionForModel,
+} from '@core/component/AI/constant/model-channels';
+import {
+  catalogModelLabel,
+  modelLabel,
+} from '@core/component/AI/constant/model-label';
 import { nativeSpeeds, resolveSpeed } from '@core/component/AI/constant/speed';
 import {
   preferredSpeed,
+  preferredSpeedRevision,
   setPreferredSpeed,
 } from '@core/component/AI/signal/speed';
 /**
@@ -14,6 +23,7 @@ import {
 
 import { isMacroHarness } from '@app/features/agents-view/core/agent-kind';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
+import { createChatUsage } from '@app/features/usage/chat-usage';
 import {
   type InputAttachmentData,
   uploadInputAttachments,
@@ -22,9 +32,13 @@ import { toast } from '@core/component/Toast/Toast';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { uploadFile } from '@core/util/upload';
-import type { AgentAction } from '@service-agent-harness/generated/schemas';
+import { useAgentCapabilitiesQuery } from '@queries/agents/capabilities';
+import type {
+  AgentAction,
+  PromptTurnOptions,
+} from '@service-agent-harness/generated/schemas';
 import { isNoRuntimeAccessError } from '@service-agent-harness/no-runtime-access';
-import { type Component, createSignal, For, Show } from 'solid-js';
+import { type Component, createMemo, createSignal, For, Show } from 'solid-js';
 import { useAgentSession } from '../context/AgentSessionContext';
 import {
   createSessionAttachmentTracker,
@@ -38,20 +52,16 @@ import {
 import {
   type EffortSelection,
   effortConfigOption,
-  effortLabel,
   selectConfigOption,
 } from '../state/session-config';
+import { shownSessionModel, shownSessionModels } from '../state/session-model';
 import {
   AgentInput,
   type AgentInputProps,
-  AgentModelSelector,
   ComposerNotice,
   type QueuedPromptItem,
   QueuedPrompts,
 } from '../ui';
-import type { AgentModelSelectorProps } from '../ui/AgentModelSelector';
-import { AgentModelMenuItem } from './AgentModelMenuItem';
-import { EffortSelector } from './EffortSelector';
 import { PermissionRequest } from './PermissionRequest';
 import { promptActionOf } from './prompt-action';
 import { ToolApprovalRequest } from './ToolApprovalRequest';
@@ -63,10 +73,8 @@ export function AgentComposer(props: {
    */
   autofocus?: boolean;
   input?: Component<AgentInputProps>;
-  modelSelector?: Component<AgentModelSelectorProps>;
 }) {
   const Input = props.input ?? AgentInput;
-  const ModelSelector = props.modelSelector ?? AgentModelSelector;
   const {
     session,
     selectModel,
@@ -109,23 +117,54 @@ export function AgentComposer(props: {
   };
 
   const [configuring, setConfiguring] = createSignal(false);
-  const chooseModel = async (model: string, selection?: EffortSelection) => {
-    if (readOnly() || configuring()) return;
+  /**
+   * A running session moves only when someone picks: a channel row moves it
+   * to that channel's newest model in the runtime's catalog, never later.
+   */
+  const chooseModel = async (choice: string, selection?: EffortSelection) => {
+    if (readOnly() || configuring()) return false;
+    const model = resolveSelection(choice, runtimeModels());
+    if (!model) return false;
+    const resetSpeed = !selection && isMacroHarness(session()?.harness);
+    const speedRevision = preferredSpeedRevision();
     setConfiguring(true);
     try {
       await selectModel(model, selection);
+      if (resetSpeed && speedRevision === preferredSpeedRevision())
+        setPreferredSpeed('standard');
+      return true;
     } catch (error) {
       toast.failure(
         error instanceof Error
           ? error.message
           : 'The model settings could not be changed'
       );
+      return false;
     } finally {
       setConfiguring(false);
     }
   };
 
   const effort = () => effortConfigOption(metadata()?.configOptions ?? []);
+  // Session currentValue changes after confirmation; discovery retains the model default.
+  const defaultCapabilities = useAgentCapabilitiesQuery(() => {
+    const source = session()?.harness;
+    const harness = isMacroHarness(source) ? 'in-memory' : source;
+    const model = metadata()?.model;
+    if (
+      !model ||
+      !effort() ||
+      (harness !== 'in-memory' && harness !== 'cursor')
+    )
+      return;
+    return { harness, model };
+  });
+  const defaultEffortValue = () =>
+    effortConfigOption(
+      defaultCapabilities.isSuccess
+        ? defaultCapabilities.data.configOptions
+        : []
+    )?.currentValue;
   /** Macro's tier option, when the current model offers more than standard.
    * Other harnesses' speed values are theirs to interpret, so they are left alone. */
   const speedOption = () => {
@@ -147,6 +186,30 @@ export function AgentComposer(props: {
   const changingEffort = () => {
     const option = effort();
     return option ? changingConfig(messages(), option.id) : undefined;
+  };
+
+  const sessionModel = (): string | undefined => {
+    const model = metadata()?.model ?? undefined;
+    return model && shownSessionModel(model, session()?.harness);
+  };
+
+  const runtimeModels = createMemo(() =>
+    shownSessionModels(metadata()?.supportedModels ?? [], session()?.harness)
+  );
+
+  const catalog = createMemo(() =>
+    runtimeModels().map((option) => ({
+      id: option.id,
+      label: modelLabel(option.id, option.name, option.description),
+      group: option.group ?? undefined,
+    }))
+  );
+
+  /** An older release checks its own row, so its channel's row offers the newer one. */
+  const shownModelSelection = () => {
+    const model =
+      changingModel(messages(), metadata()?.model ?? null) ?? sessionModel();
+    return model ? selectionForModel(model, catalog()) : undefined;
   };
 
   // A turn is open in some form: the send button becomes a stop square and
@@ -172,6 +235,7 @@ export function AgentComposer(props: {
     turn() === 'disconnected' &&
     messages().some((message) => message.pending) &&
     !hasPendingStop(messages());
+  const usage = createChatUsage();
 
   const pendingPermissions = () =>
     interactions.pending().filter((request) => request.kind === 'permission');
@@ -197,12 +261,22 @@ export function AgentComposer(props: {
   // Attachments ride the prompt action itself, so they take the same path as
   // the text: issued once, speculated by the fold, and queued server-side
   // behind a running turn with the files still on them.
-  const send = async (markdown: string, attachments: InputAttachmentData[]) => {
+  const send = async (
+    markdown: string,
+    attachments: InputAttachmentData[],
+    turnOptions?: PromptTurnOptions
+  ) => {
     if (readOnly() || configuring()) return;
     const meta = metadata();
     const tiers = speedOption();
     const tier = speed();
-    if (meta?.model && tiers && tier && tiers.option.currentValue !== tier) {
+    if (
+      !turnOptions &&
+      meta?.model &&
+      tiers &&
+      tier &&
+      tiers.option.currentValue !== tier
+    ) {
       setConfiguring(true);
       try {
         await selectModel(meta.model, { configId: tiers.id, value: tier });
@@ -226,7 +300,10 @@ export function AgentComposer(props: {
       .filter((part) => part.length > 0)
       .join('\n\n');
     fireAndForget(
-      act(promptActionOf(prompt, attachments), 'The message could not be sent'),
+      act(
+        promptActionOf(prompt, attachments, turnOptions),
+        'The message could not be sent'
+      ),
       'agent-composer'
     );
     attachmentTracker.clearAttachments();
@@ -259,6 +336,16 @@ export function AgentComposer(props: {
       };
     });
 
+  // Each queued row offers Steer while a turn is in flight (or winding down).
+  const canSteer = () => (busy() || turn() === 'stopping') && !readOnly();
+  // Enter on an empty composer presses the top row's Steer. The list renders
+  // newest-first, so the top row is the last entry in dispatch order: the
+  // message the user just queued.
+  const steerTopRow = () => {
+    const top = queuedItems().at(-1);
+    return canSteer() && top ? () => steer(top.actionId) : undefined;
+  };
+
   return (
     <>
       <Show when={queuedItems().length > 0}>
@@ -277,11 +364,7 @@ export function AgentComposer(props: {
                 if (!readOnly())
                   fireAndForget(queue.remove(actionId), 'agent-composer');
               }}
-              onSteer={
-                (busy() || turn() === 'stopping') && !readOnly()
-                  ? (actionId) => steer(actionId)
-                  : undefined
-              }
+              onSteer={canSteer() ? (actionId) => steer(actionId) : undefined}
               onNavigateBelow={() => focusInput?.()}
               registerFocusFromBelow={(focus) => {
                 focusQueueBottom = focus;
@@ -290,6 +373,7 @@ export function AgentComposer(props: {
           </div>
         </div>
       </Show>
+      {usage.notice()}
       <Show when={resuming()}>
         <ComposerNotice text="Waking the agent's sandbox…" active />
       </Show>
@@ -297,7 +381,7 @@ export function AgentComposer(props: {
         <ComposerNotice
           text={
             interactions.canAnswer()
-              ? 'The agent is waiting for your answer above. Messages sent now are queued.'
+              ? 'The agent is waiting for your answer above; Skip lets it continue without one. Messages sent now are queued.'
               : 'The agent is waiting for an editor to answer above. Messages sent now are queued.'
           }
         />
@@ -322,10 +406,11 @@ export function AgentComposer(props: {
         onDraftChange={persistedDraft.setDraft}
         placeholder={
           readOnly()
-            ? 'You have view-only access to this agent session'
-            : 'Message the agent, @mention anything'
+            ? t('common.agentComposerReadOnlyPlaceholder')
+            : t('common.agentComposerPlaceholder')
         }
         readOnly={readOnly()}
+        sessionId={session() ? sessionId() : undefined}
         autofocus={props.autofocus}
         busy={busy()}
         // Prompts go straight to the service, so sending needs a session to
@@ -333,23 +418,30 @@ export function AgentComposer(props: {
         // into, but not sent from, until the id lands.
         disabled={loadFailed() || pending() || readOnly() || configuring()}
         commands={() => metadata()?.availableCommands ?? []}
-        onSend={(markdown, attachments) =>
-          fireAndForget(send(markdown, attachments), 'agent-composer')
-        }
-        onStop={() =>
+        onSend={(markdown, attachments, turnOptions) =>
           fireAndForget(
-            act({ type: 'stop' }, 'The agent could not be stopped'),
+            send(markdown, attachments, turnOptions),
             'agent-composer'
           )
         }
-        modelName={catalogModelLabel(
-          metadata()?.model ?? undefined,
-          metadata()?.supportedModels ?? []
-        )}
+        turnOptionsSessionId={
+          isMacroHarness(session()?.harness) &&
+          session()?.ownerId === userId() &&
+          effort()?.options.some((choice) => choice.value === 'high')
+            ? sessionId()
+            : undefined
+        }
+        onEnterEmpty={steerTopRow()}
+        onStop={() =>
+          fireAndForget(
+            act({ type: 'stop' }, t('common.agentStopFailed')),
+            'agent-composer'
+          )
+        }
+        modelName={catalogModelLabel(sessionModel(), runtimeModels())}
         supportsImages={
-          metadata()?.supportedModels.find(
-            (model) => model.id === metadata()?.model
-          )?.supportsImages
+          runtimeModels().find((model) => model.id === sessionModel())
+            ?.supportsImages
         }
         attachments={attachmentTracker.attachments()}
         onAttachFiles={attachFiles}
@@ -369,70 +461,47 @@ export function AgentComposer(props: {
         registerQuoteInsert={registerQuoteInsert}
         modelControl={
           <div class="flex min-w-0 items-center gap-1">
-            <ModelSelector
-              onCloseAutoFocus={restoreInputFocus}
-              model={metadata()?.model ?? null}
-              changingTo={changingModel(messages(), metadata()?.model ?? null)}
-              options={metadata()?.supportedModels ?? []}
-              effortLabel={effortLabel(effort(), changingEffort())}
-              disabled={
-                loadFailed() ||
-                readOnly() ||
-                pending() ||
-                configuring() ||
-                changingEffort() !== undefined
-              }
-              onSelect={(model) =>
-                fireAndForget(chooseModel(model), 'agent-composer')
-              }
-              modelRow={(row) => (
-                <AgentModelMenuItem
-                  {...row}
-                  harness={session()?.harness}
-                  effort={
-                    row.option.id === metadata()?.model ? effort() : undefined
-                  }
-                  effortValue={
-                    row.option.id === metadata()?.model
-                      ? changingEffort()
-                      : undefined
-                  }
-                  onSelectEffort={(selection) =>
-                    fireAndForget(
-                      chooseModel(row.option.id, selection),
-                      'agent-composer'
+            {usage.meter()}
+            <div class="min-w-0">
+              <UnifiedModelSelector
+                state={{
+                  model:
+                    changingModel(messages(), metadata()?.model ?? null) ??
+                    sessionModel(),
+                  selection: shownModelSelection(),
+                  models: catalog(),
+                  suggestedModels: catalog(),
+                  effort: effort(),
+                  effortValue: changingEffort(),
+                  defaultEffortValue: defaultEffortValue(),
+                  effortDisabled:
+                    changingModel(messages(), metadata()?.model ?? null) !==
+                    undefined,
+                  speeds: speedOption()?.option.options.map(
+                    (option) => option.value
+                  ),
+                  speedValue: speed(),
+                  disabled:
+                    loadFailed() ||
+                    readOnly() ||
+                    pending() ||
+                    configuring() ||
+                    changingEffort() !== undefined,
+                  onModel: chooseModel,
+                  onEffort: (choice) => {
+                    if (
+                      changingModel(messages(), metadata()?.model ?? null) !==
+                      undefined
                     )
-                  }
-                />
-              )}
-            />
-            <EffortSelector
-              onCloseAutoFocus={restoreInputFocus}
-              config={effort()}
-              value={changingEffort()}
-              disabled={
-                loadFailed() ||
-                readOnly() ||
-                pending() ||
-                configuring() ||
-                changingEffort() !== undefined ||
-                changingModel(messages(), metadata()?.model ?? null) !==
-                  undefined
-              }
-              onChange={(choice) => {
-                const model = metadata()?.model;
-                if (model)
-                  fireAndForget(chooseModel(model, choice), 'agent-composer');
-              }}
-            />
-
-            <SpeedSelector
-              onCloseAutoFocus={restoreInputFocus}
-              offered={speedOption()?.option.options ?? []}
-              value={speed() ?? 'standard'}
-              disabled={readOnly() || configuring()}
-              onChange={setPreferredSpeed}
-            />
+                      return;
+                    const model = sessionModel();
+                    if (model) return chooseModel(model, choice);
+                  },
+                  onSpeed: setPreferredSpeed,
+                  onCloseAutoFocus: restoreInputFocus,
+                }}
+              />
+            </div>
           </div>
         }
       />

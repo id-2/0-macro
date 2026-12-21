@@ -1,4 +1,3 @@
-import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import {
   SearchBar,
   useViewControlHotkeys,
@@ -11,8 +10,10 @@ import {
 import { CollectionPanes } from '@app/components/view-shell/CollectionPanes';
 import { ListHeaderSearch } from '@app/components/view-shell/ListHeader';
 import { ViewCreateMenu } from '@app/features/command/view-create-menu';
+import { t } from '@app/lib/i18n';
 import {
   createSearchParams,
+  type SplitNavigateOptions,
   SplitRouter,
   useNavigate,
   useParams,
@@ -40,6 +41,7 @@ import { GithubLabelPill } from '@entity/components/GithubLabelPill';
 import { useGithubLinkStatusQuery } from '@queries/auth/github-link';
 import { makePersisted } from '@solid-primitives/storage';
 import { Button } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   createMemo,
   createRenderEffect,
@@ -91,16 +93,19 @@ import {
 import { ReviewsListHeader } from './views/ReviewsListHeader';
 import { ReviewsListTopBar } from './views/ReviewsListTopBar';
 
-const REVIEW_SCOPE_TITLES: Record<ReviewsScope, string> = {
-  all: 'Pull requests',
-  authored: 'Authored by me',
-  assigned: 'Assigned to me',
-  involving: 'Involves me',
-  review_requests: 'Review requests',
-};
-const REVIEW_SCOPE_TABS: PillTabItem<ReviewsScope>[] = REVIEWS_SCOPES.map(
-  (scope) => ({ value: scope, label: REVIEW_SCOPE_TITLES[scope] })
-);
+const reviewScopeTitle = (scope: ReviewsScope): string =>
+  ({
+    all: t('reviewsView.scopeAll'),
+    authored: t('reviewsView.scopeAuthored'),
+    assigned: t('reviewsView.scopeAssigned'),
+    involving: t('reviewsView.scopeInvolving'),
+    review_requests: t('reviewsView.scopeReviewRequests'),
+  })[scope];
+const reviewScopeTabs = (): PillTabItem<ReviewsScope>[] =>
+  REVIEWS_SCOPES.map((scope) => ({
+    value: scope,
+    label: reviewScopeTitle(scope),
+  }));
 /** The board's status filter: open pull requests on their way, and merged ones. */
 const BOARD_STATUSES = ['open', 'merged'];
 
@@ -130,7 +135,7 @@ function ReviewsRoot() {
   const params = useParams<{ foreignEntityId?: string }>();
   const [tabSearch] = createSearchParams(reviewsTabSearch);
   const scope = (): ReviewsScope => tabSearch.tab;
-  const scopeTitle = () => REVIEW_SCOPE_TITLES[scope()];
+  const scopeTitle = () => reviewScopeTitle(scope());
   const [search, setSearch] = createSignal('');
   const [reviewsLayout, setReviewsLayout] = makePersisted(
     createSignal<ReviewsLayout>('list'),
@@ -147,7 +152,7 @@ function ReviewsRoot() {
     scopeId: panel.splitHotkeyScope,
     enabled: () => panel.isPanelActive() && listVisible() && !isTouchDevice(),
     search: {
-      description: 'Search reviews',
+      description: t('reviewsView.searchScopeDescription'),
       run: () => {
         focusSearch?.();
         return true;
@@ -209,11 +214,11 @@ function ReviewsRoot() {
   const searchForTab = (tab: ReviewsScope) => ({
     [reviewsTabSearch.namespace]: reviewsTabSearchCodec.serialize({ tab }),
   });
-  const openList = () => {
+  const openList = (options?: Pick<SplitNavigateOptions, 'replace'>) => {
     fireAndForget(
       navigate(
         { route: reviewsSplitRoute, params: {} },
-        { search: searchForTab(scope()) }
+        { search: searchForTab(scope()), ...options }
       ),
       'reviews-view'
     );
@@ -350,7 +355,11 @@ function ReviewsRoot() {
         when={isTouchDevice()}
         fallback={
           <ReviewsListHeader
-            scope={<ViewBreadcrumbs.Outlet aria-label="Review location" />}
+            scope={
+              <ViewBreadcrumbs.Outlet
+                aria-label={t('reviewsView.reviewLocation')}
+              />
+            }
             status={statusToggle()}
           >
             <ReviewsControls
@@ -360,7 +369,7 @@ function ReviewsRoot() {
             />
             <ViewCreateMenu presentation="toolbar" />
             <ListHeaderSearch
-              label="Search reviews"
+              label={t('reviewsView.searchReviews')}
               value={search()}
               onValueChange={setSearch}
               focusResults={() => panel.panelRef()?.focus()}
@@ -372,25 +381,23 @@ function ReviewsRoot() {
         <ReviewsListTopBar />
         <ViewShell.Header>
           <div class="flex min-w-0 flex-col gap-3">
-            <div class="h-10 min-w-0 flex-1">
+            <div class="flex h-10 min-w-0 flex-1 items-center gap-2">
               <PillTabs
                 scrollable
                 leading={
-                  <>
-                    <ViewSidebar.Toggle action="expand" presentation="pill" />
-                    <ReviewsFilterDrawer {...controls()} />
-                  </>
+                  <ViewSidebar.Toggle action="expand" presentation="pill" />
                 }
-                items={REVIEW_SCOPE_TABS}
+                items={reviewScopeTabs()}
                 value={scope()}
                 onChange={selectScope}
               />
+              <ReviewsFilterDrawer {...controls()} />
             </div>
             <SearchBar
-              label="Search reviews"
+              label={t('reviewsView.searchReviews')}
               value={search()}
               onValueChange={setSearch}
-              placeholder="Search reviews"
+              placeholder={t('reviewsView.searchReviews')}
             />
           </div>
           {/* The sidebar holds the toggle; without one it sits above the list. */}
@@ -407,89 +414,84 @@ function ReviewsRoot() {
           </Show>
         </ViewShell.Header>
       </Show>
-      <ViewShell.Content class="flex flex-col">
-        <SectionQuickBar sectionId="reviews" class="shrink-0" />
-        <div class="min-h-0 flex-1">
-          <Show
-            when={boardVisible()}
-            fallback={
-              <ReviewsList
-                list={listController}
-                source={listSource}
+      <ViewShell.Content>
+        <Show
+          when={boardVisible()}
+          fallback={
+            <ReviewsList
+              list={listController}
+              source={listSource}
+              links={{
+                linksFor,
+                companyName: links.companyName,
+                onOpen: openLink,
+              }}
+              scope={scope()}
+              sort={sort()}
+              authorLogin={authorLogin()}
+              authorId={authorId()}
+              viewerName={viewer.userInfo()?.name ?? undefined}
+              githubIdentityLoading={githubLink.isPending}
+              githubAccountStatus={
+                githubLink.isError
+                  ? 'error'
+                  : githubLink.isPending
+                    ? undefined
+                    : githubLink.data?.status
+              }
+              search={search()}
+              hasFilters={
+                activeReviewsFilterCount(activeFilters()) >
+                (statusTab() === 'open' ? 1 : 0)
+              }
+              onClearFilters={clearFilters}
+              onClearSearch={clearSearch}
+              onOpen={openReview}
+            />
+          }
+        >
+          <Switch>
+            <Match when={listSource.isLoading()}>
+              <Skeleton.Board
+                label={t('reviewsView.loadingPullRequests')}
+                class="size-full"
+              />
+            </Match>
+            <Match when={listSource.error()}>
+              <div
+                role="alert"
+                class="flex size-full flex-col items-center justify-center gap-3 text-sm text-ink-muted"
+              >
+                <span>{t('reviewsView.reviewsLoadError')}</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    fireAndForget(listSource.retry(), 'reviews-view')
+                  }
+                >
+                  {t('reviewsView.tryAgain')}
+                </Button>
+              </div>
+            </Match>
+            <Match when={true}>
+              <ReviewsBoard
+                reviews={reviews()}
+                mergeability={mergeability.mergeability}
                 links={{
                   linksFor,
                   companyName: links.companyName,
                   onOpen: openLink,
                 }}
-                scope={scope()}
-                sort={sort()}
-                authorLogin={authorLogin()}
-                authorId={authorId()}
-                viewerName={viewer.userInfo()?.name ?? undefined}
-                githubIdentityLoading={githubLink.isPending}
-                githubAccountStatus={
-                  githubLink.isError
-                    ? 'error'
-                    : githubLink.isPending
-                      ? undefined
-                      : githubLink.data?.status
-                }
-                search={search()}
-                hasFilters={
-                  activeReviewsFilterCount(activeFilters()) >
-                  (statusTab() === 'open' ? 1 : 0)
-                }
-                onClearFilters={clearFilters}
-                onClearSearch={clearSearch}
+                scope={JSON.stringify([scope(), activeFilters(), search()])}
+                hasMore={source.hasMore()}
+                isLoadingMore={source.isLoadingMore()}
+                onLoadMore={() => fireAndForget(loadMore(), 'reviews-view')}
                 onOpen={openReview}
               />
-            }
-          >
-            <Switch>
-              <Match when={listSource.isLoading()}>
-                <div
-                  role="status"
-                  class="grid size-full place-items-center text-sm text-ink-muted"
-                >
-                  Loading pull requests…
-                </div>
-              </Match>
-              <Match when={listSource.error()}>
-                <div
-                  role="alert"
-                  class="flex size-full flex-col items-center justify-center gap-3 text-sm text-ink-muted"
-                >
-                  <span>Reviews couldn’t be loaded.</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      fireAndForget(listSource.retry(), 'reviews-view')
-                    }
-                  >
-                    Try again
-                  </Button>
-                </div>
-              </Match>
-              <Match when={true}>
-                <ReviewsBoard
-                  reviews={reviews()}
-                  mergeability={mergeability.mergeability}
-                  links={{
-                    linksFor,
-                    companyName: links.companyName,
-                    onOpen: openLink,
-                  }}
-                  scope={JSON.stringify([scope(), activeFilters(), search()])}
-                  hasMore={source.hasMore()}
-                  isLoadingMore={source.isLoadingMore()}
-                  onLoadMore={() => fireAndForget(loadMore(), 'reviews-view')}
-                  onOpen={openReview}
-                />
-              </Match>
-            </Switch>
-          </Show>
-        </div>
+            </Match>
+          </Switch>
+        </Show>
       </ViewShell.Content>
     </>
   );
@@ -555,15 +557,19 @@ function ReviewsRoot() {
                 activeForeignEntityId={params.foreignEntityId}
               />
             </ViewShell.Aside>
-            <CollectionPanes hasDetail={!!params.foreignEntityId} list={list()}>
+            <CollectionPanes
+              hasDetail={!!params.foreignEntityId}
+              list={list()}
+              onBack={() => openList({ replace: true })}
+              returnToList={() => openList({ replace: true })}
+            >
               <Suspense
                 fallback={
-                  <div
-                    role="status"
-                    class="grid size-full place-items-center text-ink-muted"
-                  >
-                    Loading reviews…
-                  </div>
+                  <Skeleton.List
+                    label={t('reviewsView.loadingReviews')}
+                    variant="entity"
+                    class="size-full px-2"
+                  />
                 }
               >
                 <SplitRouter.Outlet />

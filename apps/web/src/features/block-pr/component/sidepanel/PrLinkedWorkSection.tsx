@@ -1,11 +1,13 @@
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
+import { CrmRecordIcon } from '@core/component/CrmRecordIcon';
 import { useChannelName } from '@core/context/channels';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { openExternalUrl } from '@core/util/url';
-import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import HashIcon from '@icon/system/regular/hash.svg';
 import { Button, cn } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { type Component, For, type JSX, Match, Show, Switch } from 'solid-js';
 import {
   PR_PRIORITY_LABELS,
@@ -21,7 +23,7 @@ import { useAgentSessionLabel } from './PrAgentSessionsSection';
 function LinkRow(props: {
   icon?: Component<{ class?: string }>;
   leading?: JSX.Element;
-  /** The item to open, or a handler for one that opens outside Rox. */
+  /** The item to open, or a handler for one that opens outside Macro. */
   content: SplitContent | (() => void);
   children: JSX.Element;
   class?: string;
@@ -64,7 +66,7 @@ function SessionOriginRow(props: { origin: PrOrigin; sessionId: string }) {
 }
 
 /**
- * Where the pull request was started: the Rox agent session by name, the
+ * Where the pull request was started: the Macro agent session by name, the
  * external session link, or just the tool when nothing links to it.
  */
 function OriginRow(props: { origin: PrOrigin }) {
@@ -149,12 +151,14 @@ export function PrLinkedWorkSection(props: {
   };
 
   return (
-    <SidePanel.Section id="pr-linked-work" title="Linked work" order={25}>
+    <SidePanel.Section
+      id="pr-linked-work"
+      title={t('prPage.linkedWork')}
+      order={25}
+    >
       <Switch>
         <Match when={!props.pullRequest}>
-          <div class="text-ink-placeholder" role="status">
-            Loading pull request details…
-          </div>
+          <Skeleton.List label={t('prPage.loadingLinks')} count={2} />
         </Match>
         <Match when={query.isError()}>
           <div class="text-ink-placeholder">Linked work couldn’t be loaded</div>
@@ -171,7 +175,7 @@ export function PrLinkedWorkSection(props: {
             <div class="flex flex-col gap-3 text-xs">
               <Show when={current().origin}>
                 {(origin) => (
-                  <LinkGroup label="Started from">
+                  <LinkGroup label={t('prPage.startedFrom')}>
                     <OriginRow origin={origin()} />
                     <div class="text-ink-placeholder">
                       {prOriginDescription(origin())}
@@ -179,7 +183,7 @@ export function PrLinkedWorkSection(props: {
                   </LinkGroup>
                 )}
               </Show>
-              <LinkGroup label="Priority">
+              <LinkGroup label={t('prPage.priority')}>
                 <div class="flex h-6 items-center gap-2">
                   <PrPriorityIcon
                     priority={current().priority.id}
@@ -193,7 +197,7 @@ export function PrLinkedWorkSection(props: {
                   {priorityDetail(current())}
                 </div>
               </LinkGroup>
-              <LinkGroup label="Tickets">
+              <LinkGroup label={t('prPage.tickets')}>
                 <Show
                   when={current().tasks.length > 0}
                   fallback={
@@ -221,11 +225,18 @@ export function PrLinkedWorkSection(props: {
                 </Show>
               </LinkGroup>
               <Show when={current().companyIds.length > 0}>
-                <LinkGroup label="Customers">
+                <LinkGroup label={t('prPage.customers')}>
                   <For each={current().companyIds}>
                     {(id) => (
                       <LinkRow
-                        icon={BuildingsIcon}
+                        leading={
+                          <CrmRecordIcon
+                            targetType="crm_company"
+                            recordId={id}
+                            size="fill"
+                            class="size-3.5 shrink-0 text-ink-muted"
+                          />
+                        }
                         content={{ type: 'company', id }}
                       >
                         {query.companyName(id) ?? 'Customer'}
@@ -235,7 +246,7 @@ export function PrLinkedWorkSection(props: {
                 </LinkGroup>
               </Show>
               <Show when={current().channelIds.length > 0}>
-                <LinkGroup label="Channels">
+                <LinkGroup label={t('prPage.channels')}>
                   <For each={current().channelIds}>
                     {(id) => <ChannelRow id={id} />}
                   </For>
@@ -245,9 +256,7 @@ export function PrLinkedWorkSection(props: {
           )}
         </Match>
         <Match when={true}>
-          <div class="text-ink-placeholder" role="status">
-            Loading linked work…
-          </div>
+          <Skeleton.List label={t('prPage.loadingLinks')} count={2} />
         </Match>
       </Switch>
     </SidePanel.Section>

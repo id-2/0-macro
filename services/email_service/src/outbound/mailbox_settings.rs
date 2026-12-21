@@ -1,16 +1,13 @@
-use email::domain::mailbox::settings::*;
-use email_api_client::domain::{models::*, ports::*, service::mailbox::MailboxApiService};
-use models_email::service::{label::Label, link::UserProvider};
+use email_api_client_core::{models::*, ports::*, service::mailbox::MailboxApiService};
+use email_core::mailbox::settings::*;
+use email_types::service::{label::Label, link::UserProvider};
 use uuid::Uuid;
 
 pub struct ProviderMailboxSettings<R, T, L> {
+    pub db: sqlx::PgPool,
+    pub imap: super::email_api::imap::ImapMailboxGateway,
     pub gmail: super::email_api::GmailApi,
     pub outlook: MailboxApiService<R, T, L>,
-}
-fn unsupported_rox() -> EmailApiError {
-    EmailApiError::Permanent {
-        message: "first-party mailbox settings are not available".into(),
-    }
 }
 fn access(mailbox: SettingsMailbox) -> MailboxAccess {
     MailboxAccess {
@@ -29,7 +26,13 @@ where
         match mailbox.provider {
             UserProvider::Gmail => self.gmail.list_labels(mailbox.key.link_id).await,
             UserProvider::Outlook => self.outlook.labels(access(mailbox)).await,
-            UserProvider::Rox => Err(unsupported_rox()),
+            UserProvider::Imap | UserProvider::Rox => {
+                email_db_client::labels::get::fetch_labels_by_link_id(&self.db, mailbox.key.link_id)
+                    .await
+                    .map_err(|_| EmailApiError::Transient {
+                        message: "local label catalog unavailable".into(),
+                    })
+            }
         }
     }
     async fn create_label(
@@ -40,7 +43,17 @@ where
         match mailbox.provider {
             UserProvider::Gmail => self.gmail.create_label(mailbox.key.link_id, name).await,
             UserProvider::Outlook => self.outlook.create_label(access(mailbox), name).await,
-            UserProvider::Rox => Err(unsupported_rox()),
+            // IMAP keywords and first-party ROX labels live in local PG without a remote label API.
+            UserProvider::Imap | UserProvider::Rox => Ok(Label {
+                id: None,
+                link_id: mailbox.key.link_id,
+                provider_label_id: name.into(),
+                name: Some(name.into()),
+                created_at: chrono::Utc::now(),
+                message_list_visibility: None,
+                label_list_visibility: None,
+                type_: Some(email_types::service::label::LabelType::User),
+            }),
         }
     }
     async fn delete_label(
@@ -51,7 +64,7 @@ where
         match mailbox.provider {
             UserProvider::Gmail => self.gmail.delete_label(mailbox.key.link_id, name).await,
             UserProvider::Outlook => self.outlook.delete_label(access(mailbox), name).await,
-            UserProvider::Rox => Err(unsupported_rox()),
+            UserProvider::Imap | UserProvider::Rox => Ok(()),
         }
     }
     async fn category_messages(
@@ -59,7 +72,13 @@ where
         mailbox: SettingsMailbox,
         name: &str,
     ) -> Result<Vec<CategoryMessage>, EmailApiError> {
-        self.outlook.category_messages(access(mailbox), name).await
+        match mailbox.provider {
+            UserProvider::Imap => imap_category_messages(&self.imap, mailbox.key, name).await,
+            UserProvider::Rox => Ok(Vec::new()),
+            UserProvider::Outlook | UserProvider::Gmail => {
+                self.outlook.category_messages(access(mailbox), name).await
+            }
+        }
     }
     async fn remove_category(
         &self,
@@ -67,20 +86,39 @@ where
         message: &CategoryMessage,
         remaining: Vec<String>,
     ) -> Result<(), EmailApiError> {
-        self.outlook
-            .apply(
-                access(mailbox),
-                &message.id,
-                &MessageAction::SetTags(remaining),
-                message.version.as_deref(),
-            )
-            .await
-            .map(|_| ())
+        match mailbox.provider {
+            UserProvider::Imap => {
+                use email_core::mailbox::commands::MailboxCommandGateway;
+                self.imap
+                    .apply(
+                        mailbox.key,
+                        &message.id,
+                        &MessageAction::SetTags(remaining),
+                        message.version.as_deref(),
+                    )
+                    .await
+                    .map(|_| ())
+            }
+            UserProvider::Rox => Ok(()),
+            UserProvider::Outlook | UserProvider::Gmail => self
+                .outlook
+                .apply(
+                    access(mailbox),
+                    &message.id,
+                    &MessageAction::SetTags(remaining),
+                    message.version.as_deref(),
+                )
+                .await
+                .map(|_| ()),
+        }
     }
     async fn sender_rules(
         &self,
         mailbox: SettingsMailbox,
     ) -> Result<Vec<OwnedSenderRule>, EmailApiError> {
+        if matches!(mailbox.provider, UserProvider::Imap | UserProvider::Rox) {
+            return Ok(Vec::new());
+        }
         self.outlook.sender_rules(access(mailbox)).await
     }
     async fn create_sender_rule(
@@ -117,3 +155,51 @@ where
         }
     }
 }
+
+async fn imap_category_messages(
+    gateway: &super::email_api::imap::ImapMailboxGateway,
+    mailbox: email_core::mailbox::MailboxKey,
+    name: &str,
+) -> Result<Vec<CategoryMessage>, EmailApiError> {
+    use email_core::mailbox::{MailboxGateway, commands::MailboxCommandGateway};
+    let folders = match gateway.folders(mailbox).await? {
+        MailFolderCatalog::Folders(folders) => folders,
+        MailFolderCatalog::NoMailbox { .. } => return Err(EmailApiError::NotFound),
+    };
+    let mut result = Vec::new();
+    for folder in &folders {
+        let mut position = None;
+        loop {
+            let page = gateway
+                .changes(
+                    mailbox,
+                    &folder.id,
+                    position.as_ref(),
+                    RoundStart::Unordered,
+                )
+                .await?;
+            for id in page.changed {
+                if let Some(message) = gateway.organization(mailbox, &id, &folders).await?
+                    && message.tags.iter().any(|tag| tag == name)
+                {
+                    result.push(CategoryMessage {
+                        id,
+                        categories: message.tags,
+                        version: message.version,
+                    });
+                    if result.len() >= 100 {
+                        return Ok(result);
+                    }
+                }
+            }
+            match page.position {
+                StreamPosition::Continue(next) => position = Some(next),
+                StreamPosition::Checkpoint(_) => break,
+            }
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod test;

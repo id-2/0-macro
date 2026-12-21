@@ -13,7 +13,7 @@ import type {
   Op,
 } from '@core/psd-engine/types';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { createSignal } from 'solid-js';
 import {
   defaultAdjustment,
@@ -50,7 +50,8 @@ export interface PsdCommandsOptions {
   fileName: () => string;
   download: (blob: Blob, name: string) => void;
   notifyError: (message: string) => void;
-  notifyInfo: (message: string) => void;
+  /** Says why an action did nothing, as a warning. */
+  notifyHint: (message: string) => void;
   /** A dialog closed: the keys go back to the editor. */
   onDialogClosed?: () => void;
 }
@@ -129,7 +130,7 @@ export function createPsdCommands(options: PsdCommandsOptions) {
     const blob =
       image ?? clipboard ?? (ask ? await readClipboardImage() : undefined);
     if (!blob) {
-      options.notifyInfo('There is no image to paste.');
+      options.notifyHint('There is no image to paste.');
       return;
     }
     let bytes: ArrayBuffer;

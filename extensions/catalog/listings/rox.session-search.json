@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.session-search",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/session-search",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Session search",
+        "summary": "Find earlier agent sessions by phrase, within your access."
+      },
+      "ru": {
+        "name": "Поиск прошлых сессий",
+        "summary": "Поиск прошлых сессий агента по фразе в доступной области."
+      }
+    },
+    "icon": "search",
+    "categories": [
+      "agents",
+      "search"
+    ]
+  }
+}

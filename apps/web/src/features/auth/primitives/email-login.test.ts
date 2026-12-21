@@ -1,7 +1,21 @@
 import { createRoot } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { AuthSession, VerifyCodeResult } from '../context/auth-context';
-import { createEmailLogin } from './email-login';
+import type {
+  AuthSession,
+  PasskeyLookup,
+  VerifyCodeResult,
+} from '../context/auth-context';
+import { formatPasskeyError } from '../queries/auth-requests';
+import {
+  createEmailLogin,
+  formatSendError,
+  roxReservePrompt,
+  SEND_ERROR_CREATE_USER,
+  SEND_ERROR_FALLBACK,
+  SEND_ERROR_RATE_LIMIT,
+  SEND_ERROR_ROX_DOMAIN_SIGNUP,
+  SEND_ERROR_SIGNUP_DISABLED,
+} from './email-login';
 
 const pending = vi.hoisted(() => [] as Promise<void>[]);
 vi.mock('@core/util/fireAndForget', () => ({
@@ -29,7 +43,9 @@ function setup() {
     completeLogin,
     identify: vi.fn(),
     track: vi.fn(),
-    passkeyMode: vi.fn(async () => 'none' as const),
+    passkeyMode: vi.fn<(email: string) => Promise<PasskeyLookup>>(
+      async () => 'none'
+    ),
     registerPasskey: vi.fn(async () => ({ t: 'registered' as const })),
     assertPasskey: vi.fn(async () => ({ t: 'asserted' as const })),
   };
@@ -123,7 +139,7 @@ it.each(['address', 'back', 'resend', 'send', 'choose'] as const)(
       login.verify();
       await pending.at(-1);
       expect(context.verifyEmailCode).toHaveBeenCalledTimes(2);
-      expect(login.verifyError()).toBe('Invalid code.');
+      expect(login.verifyError()).toBe('Invalid code. Please try again.');
       expect(login.verifying()).toBe(false);
       expect(completeLogin).toHaveBeenCalledOnce();
       expect(verified).not.toHaveBeenCalled();
@@ -154,9 +170,103 @@ it('does not carry late verification into a replacement attempt', async () => {
     login.verify();
     await pending.at(-1);
     expect(context.verifyEmailCode).toHaveBeenCalledTimes(2);
-    expect(login.verifyError()).toBe('Invalid code.');
+    expect(login.verifyError()).toBe('Invalid code. Please try again.');
     expect(completeLogin).not.toHaveBeenCalled();
   } finally {
     dispose();
   }
+});
+
+it('fails closed when passkeyMode returns error instead of bypassing passkey', async () => {
+  const { login, dispose, context, completeLogin, verified } = setup();
+  context.passkeyMode.mockResolvedValue('error');
+  try {
+    login.setCode('424242');
+    login.verify();
+    await pending.at(-1);
+    expect(login.verifyError()).toBe(
+      'Could not check your passkey. Please try again.'
+    );
+    expect(login.verifying()).toBe(false);
+    expect(completeLogin).not.toHaveBeenCalled();
+    expect(verified).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it('holds session completion on pending-passkey and forwards attemptId to passkey ceremony', async () => {
+  const { login, dispose, context, completeLogin, verified } = setup();
+  completeLogin.mockReset().mockResolvedValue(undefined);
+  context.verifyEmailCode.mockReset().mockResolvedValueOnce({
+    t: 'pending-passkey',
+    mode: 'assert',
+    attemptId: 'attempt-123',
+  });
+  try {
+    login.setCode('424242');
+    login.verify();
+    await pending.at(-1);
+    expect(login.step()).toBe('passkey');
+    expect(login.passkeyKind()).toBe('assert');
+    expect(completeLogin).not.toHaveBeenCalled();
+    expect(verified).not.toHaveBeenCalled();
+
+    login.submitPasskey();
+    await pending.at(-1);
+    expect(context.assertPasskey).toHaveBeenCalledWith({
+      email: 'user@example.com',
+      attemptId: 'attempt-123',
+    });
+    expect(completeLogin).toHaveBeenCalledOnce();
+    expect(verified).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
+
+it('maps auth error payloads to human-readable English on the start screen without leaking raw JSON (R-10)', () => {
+  const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+  try {
+    expect(formatSendError('{"message":"signup is not allowed"}', 403)).toBe(
+      SEND_ERROR_SIGNUP_DISABLED
+    );
+    expect(
+      formatSendError('{"message":"signup is not allowed"}', 403, 'gg@rox.one')
+    ).toBe(SEND_ERROR_ROX_DOMAIN_SIGNUP);
+    expect(formatSendError('signup is not allowed')).toBe(
+      SEND_ERROR_SIGNUP_DISABLED
+    );
+    expect(formatSendError('{"error":"rate_limit_exceeded"}', 429)).toBe(
+      SEND_ERROR_RATE_LIMIT
+    );
+    expect(formatSendError('unable to create user', 500)).toBe(
+      SEND_ERROR_CREATE_USER
+    );
+    const unknown = formatSendError('{"message":"pg error: dup key"}', 500);
+    expect(unknown).toBe(SEND_ERROR_FALLBACK);
+    expect(unknown).not.toContain('{');
+    expect(unknown).not.toContain('pg error');
+    expect(roxReservePrompt('alex')).toContain('alex@rox.one');
+  } finally {
+    debugSpy.mockRestore();
+  }
+});
+
+it('humanizes raw passkey error payloads without leaking rate limit internals', () => {
+  const rateLimitMsg = formatPasskeyError('rate limit exceeded', 429);
+  expect(rateLimitMsg).toBe(
+    'Too many attempts right now. Please wait a moment and try again.'
+  );
+  expect(rateLimitMsg).not.toBe('rate limit exceeded');
+
+  expect(formatPasskeyError('registration session expired', 401)).toBe(
+    'Your sign-in session expired. Go back to request a fresh code.'
+  );
+  expect(formatPasskeyError('challenge expired', 400)).toBe(
+    'The verification prompt expired. Tap the button to try again.'
+  );
+  expect(formatPasskeyError('{"error":"unexpected db failure"}', 500)).toBe(
+    'Could not complete passkey verification. Please try again.'
+  );
 });

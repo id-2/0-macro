@@ -1,6 +1,6 @@
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { authServiceClient } from '@service-auth/client';
 import { contactsClient } from '@service-contacts/client';
 import { useMutation } from '@tanstack/solid-query';
@@ -47,9 +47,7 @@ export function useSendReferralInvitesMutation() {
     onSuccess: ({ sent, failed }: ReferralInvitesResult) => {
       if (sent.length > 0) {
         toast.success(
-          sent.length === 1
-            ? 'Invite sent successfully'
-            : `${sent.length} invites sent successfully`
+          sent.length === 1 ? 'Invite sent' : `${sent.length} invites sent`
         );
       }
       if (failed.length > 0) {

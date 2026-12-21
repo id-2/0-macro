@@ -1,9 +1,10 @@
 import { handleGithubLinkCallback } from '@core/auth/authorize-github';
+import { isRepeatedInboxLinkCallback } from '@core/email-link/return-layout';
 import { handlePipedreamCallback } from '@core/pipedream/connect-callback';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getNativeMobilePlatform } from '@core/util/platform';
 import { setPostLoginRedirect } from '@core/util/postLoginRedirect';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { triggerNotificationNavigation } from '@notifications/notification-navigation-intent';
 import { useNavigate } from '@solidjs/router';
 import { invoke } from '@tauri-apps/api/core';
@@ -23,13 +24,17 @@ export function useTauriNavigationEffect() {
 
   createEffect(() => {
     // Send side of the same `navigate` bridge as the listener below: route
-    // Rox `/app` links opened via `openExternalUrl` in-app instead of the
+    // Macro `/app` links opened via `openExternalUrl` in-app instead of the
     // system browser.
     const unregisterInterceptor = registerMacroLinkInterceptor();
 
     const unlisten = listen<NavigateEvent>('navigate', (ev) => {
       if (handlePipedreamCallback(ev.payload.path, ev.payload.query)) return;
       if (handleGithubLinkCallback(ev.payload.path)) return;
+      // A second click on the browser page's Return to Macro only brings the
+      // app forward; running the callback again would report a false failure.
+      if (isRepeatedInboxLinkCallback(ev.payload.path, ev.payload.query))
+        return;
       if (ev.payload.path === '/notification') {
         const notificationId = new URLSearchParams(ev.payload.query).get(
           'notificationId'

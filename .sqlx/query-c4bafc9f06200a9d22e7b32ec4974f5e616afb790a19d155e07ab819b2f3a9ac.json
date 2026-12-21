@@ -1,0 +1,113 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_sources AS (\n                SELECT $1::text AS source_id\n                UNION ALL\n                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n                UNION ALL\n                SELECT cp.channel_id::text FROM comms_channel_participants cp\n                WHERE cp.user_id = $1 AND cp.left_at IS NULL\n            )\n            SELECT\n                d.id,\n                rm.kb_database_id,\n                CASE\n                    WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL\n                    WHEN p.\"userId\" = $1 OR EXISTS (\n                        SELECT 1 FROM entity_access ea\n                        JOIN caller_sources cs ON cs.source_id = ea.source_id\n                        WHERE ea.entity_type = 'project' AND ea.entity_id::text = d.\"projectId\"\n                    ) THEN d.\"projectId\"\n                    ELSE NULL\n                END AS group_id,\n                CASE\n                    WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL\n                    WHEN p.\"userId\" = $1 OR EXISTS (\n                        SELECT 1 FROM entity_access ea\n                        JOIN caller_sources cs ON cs.source_id = ea.source_id\n                        WHERE ea.entity_type = 'project' AND ea.entity_id::text = d.\"projectId\"\n                    ) THEN p.name\n                    ELSE NULL\n                END AS group_name,\n                d.name,\n                COALESCE(d.\"fileType\", 'txt') AS \"file_type!\",\n                rm.inbox_state,\n                rm.capture_source,\n                rm.source_url,\n                rm.source_meta,\n                rm.byte_size,\n                rm.content_sha256,\n                rm.extracted_text,\n                (d.\"createdAt\" AT TIME ZONE 'UTC') AS \"created_at!\",\n                (d.\"updatedAt\" AT TIME ZONE 'UTC') AS \"updated_at!\",\n                COALESCE((\n                    SELECT jsonb_agg(\n                        jsonb_build_object(\n                            'optionId', po.id,\n                            'name', po.string_value,\n                            'color', po.color\n                        )\n                        ORDER BY po.string_value\n                    )\n                    FROM entity_properties ep\n                    CROSS JOIN LATERAL jsonb_array_elements_text(\n                        CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END\n                    ) AS opt_id(val)\n                    JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type\n                    JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id\n                    WHERE ep.entity_id = d.id\n                      AND ep.entity_type = 'DOCUMENT'::property_entity_type\n                      AND (\n                          (pd.team_id IS NULL AND pd.user_id = $1)\n                          OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))\n                      )\n                ), '[]'::jsonb) AS \"tags_json!\"\n            FROM \"Document\" d\n            JOIN kb_record_meta rm ON rm.document_id = d.id\n            LEFT JOIN \"Project\" p ON p.id = d.\"projectId\" AND p.\"deletedAt\" IS NULL\n            LEFT JOIN kb_group_meta gm ON gm.project_id = p.id\n            WHERE d.id = $2\n              AND d.\"deletedAt\" IS NULL\n              AND (\n                  d.owner = $1\n                  OR EXISTS (\n                      SELECT 1 FROM entity_access ea\n                      JOIN caller_sources cs ON cs.source_id = ea.source_id\n                      WHERE ea.entity_type = 'document'\n                        AND ea.entity_id::text = d.id\n                  )\n                  OR (\n                      d.\"projectId\" IS NOT NULL\n                      AND (\n                          (p.id IS NOT NULL AND p.\"userId\" = $1)\n                          OR EXISTS (\n                              SELECT 1 FROM entity_access ea\n                              JOIN caller_sources cs ON cs.source_id = ea.source_id\n                              WHERE ea.entity_type = 'project'\n                                AND ea.entity_id::text = d.\"projectId\"\n                          )\n                      )\n                  )\n              )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "kb_database_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "group_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "group_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "file_type!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "inbox_state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "capture_source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "source_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "source_meta",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "byte_size",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "content_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "extracted_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "updated_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "tags_json!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      false,
+      null,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c4bafc9f06200a9d22e7b32ec4974f5e616afb790a19d155e07ab819b2f3a9ac"
+}

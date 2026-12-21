@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT capability FROM extension_grants\n                   WHERE install_id = $1\n                     AND (user_id = $2 OR audience = 'team')\n                     AND revoked_at IS NULL AND consumed_at IS NULL\n                     AND (validity ->> 'kind' <> 'until' OR (validity ->> 'at')::timestamptz > now())\n                   ORDER BY capability",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "capability",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2b73f472ae90f29cfc54074037da530b40c1069ebef63d79154d2c8e5e204b7d"
+}

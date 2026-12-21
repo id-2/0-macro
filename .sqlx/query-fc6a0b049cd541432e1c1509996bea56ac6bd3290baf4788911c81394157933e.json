@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO calendar_accounts (\n                id, owner_id, email_link_id, provider, provider_account_id, sync_status, last_synced_at\n            )\n            VALUES ($1, $2, $3, 'rox', $4, 'ready', now())\n            ON CONFLICT (email_link_id) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fc6a0b049cd541432e1c1509996bea56ac6bd3290baf4788911c81394157933e"
+}

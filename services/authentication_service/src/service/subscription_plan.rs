@@ -1,6 +1,6 @@
 //! Personal plan-change policy. Downgrades preserve already paid access until renewal.
-use macro_user_id::user_id::MacroUserIdStr;
-use teams::domain::model::SeatPlan;
+use rox_user_id::user_id::RoxUserIdStr;
+use teams_core::model::SeatPlan;
 
 /// Active personal subscription facts, with provider identity kept opaque.
 pub struct PersonalSubscription {
@@ -43,12 +43,12 @@ pub trait PlanGateway: Send + Sync {
     /// Load all live personal subscriptions belonging to this user.
     fn personal_subscription(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<PersonalSubscription, PlanChangeError>> + Send;
     /// Execute exactly the timing selected by the service.
     fn apply(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         subscription: PersonalSubscription,
         target: SeatPlan,
         action: PlanAction,
@@ -66,7 +66,7 @@ impl<G: PlanGateway> PlanService<G> {
     /// Select immediate upgrade, renewal downgrade or cancellation of a pending change.
     pub async fn change(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         target: SeatPlan,
     ) -> Result<SeatPlan, PlanChangeError> {
         if !SeatPlan::PURCHASABLE.contains(&target) {
@@ -88,7 +88,7 @@ impl<G: PlanGateway> PlanService<G> {
 fn action(current: SeatPlan, target: SeatPlan, trialing: bool) -> PlanAction {
     if current == target {
         PlanAction::KeepCurrent
-    } else if target == SeatPlan::Max {
+    } else if target > current {
         PlanAction::Upgrade {
             end_trial: trialing,
         }
@@ -106,7 +106,7 @@ mod test {
     impl PlanGateway for Fake {
         async fn personal_subscription(
             &self,
-            _: &MacroUserIdStr<'_>,
+            _: &RoxUserIdStr<'_>,
         ) -> Result<PersonalSubscription, PlanChangeError> {
             Ok(PersonalSubscription {
                 id: "sub_test".into(),
@@ -116,7 +116,7 @@ mod test {
         }
         async fn apply(
             &self,
-            _: &MacroUserIdStr<'_>,
+            _: &RoxUserIdStr<'_>,
             _: PersonalSubscription,
             _: SeatPlan,
             action: PlanAction,
@@ -130,7 +130,7 @@ mod test {
         let service = PlanService::new(Fake {
             calls: Mutex::new(Vec::new()),
         });
-        let user = MacroUserIdStr::try_from("macro|max@example.com").unwrap();
+        let user = RoxUserIdStr::try_from("macro|max@example.com").unwrap();
         assert_eq!(
             service.change(&user, SeatPlan::Premium).await.unwrap(),
             SeatPlan::Max
@@ -149,6 +149,26 @@ mod test {
         assert_eq!(
             action(SeatPlan::Premium, SeatPlan::Max, false),
             PlanAction::Upgrade { end_trial: false }
+        );
+    }
+
+    #[test]
+    fn business_upgrades_from_pro_and_downgrades_from_max() {
+        assert_eq!(
+            action(SeatPlan::Premium, SeatPlan::Business, true),
+            PlanAction::Upgrade { end_trial: true }
+        );
+        assert_eq!(
+            action(SeatPlan::Business, SeatPlan::Max, false),
+            PlanAction::Upgrade { end_trial: false }
+        );
+        assert_eq!(
+            action(SeatPlan::Max, SeatPlan::Business, false),
+            PlanAction::ScheduleDowngrade
+        );
+        assert_eq!(
+            action(SeatPlan::Business, SeatPlan::Premium, false),
+            PlanAction::ScheduleDowngrade
         );
     }
 

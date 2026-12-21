@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent.session-resume",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/session-auto-resume",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Session resume",
+        "summary": "Continues a turn that a restart interrupted."
+      },
+      "ru": {
+        "name": "Продолжение сессий",
+        "summary": "Продолжает ход, прерванный перезапуском."
+      }
+    },
+    "icon": "rotate-ccw",
+    "categories": [
+      "agents",
+      "reliability"
+    ]
+  }
+}

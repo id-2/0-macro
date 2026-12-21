@@ -1,6 +1,6 @@
 import { internalDrag } from '@core/directive/internalDragState';
-import Spinner from '@icon/system/bold/spinner-gap-bold.svg?component-solid';
-import { cn } from '@ui';
+import { t } from '@app/lib/i18n';
+import { cn, Skeleton } from '@ui';
 import {
   createEffect,
   createSignal,
@@ -20,32 +20,34 @@ function ImagePlaceholder(props: {
   fill?: boolean;
 }) {
   return (
-    <div
-      class={cn(
-        'flex items-center justify-center rounded-2xl border border-edge bg-surface',
-        props.fill && 'size-full'
-      )}
-      style={
-        props.fill
-          ? undefined
-          : props.square
-            ? {
-                width: `${ATTACHMENT_TILE_SIZE}px`,
-                height: `${ATTACHMENT_TILE_SIZE}px`,
-              }
-            : props.dims
-              ? {
-                  width: `${props.dims.width}px`,
-                  height: `${props.dims.height}px`,
-                }
-              : {
-                  width: '60px',
-                  height: '60px',
-                }
-      }
+    <Skeleton.Root
+      label={t('channelUi.loadingImage')}
+      class={cn('flex', props.fill && 'size-full')}
     >
-      <Spinner class="size-4 animate-spin" />
-    </div>
+      <span
+        class={cn('flex', props.fill && 'size-full')}
+        style={
+          props.fill
+            ? undefined
+            : props.square
+              ? {
+                  width: `${ATTACHMENT_TILE_SIZE}px`,
+                  height: `${ATTACHMENT_TILE_SIZE}px`,
+                }
+              : props.dims
+                ? {
+                    width: `${props.dims.width}px`,
+                    height: `${props.dims.height}px`,
+                  }
+                : {
+                    width: '60px',
+                    height: '60px',
+                  }
+        }
+      >
+        <Skeleton.Box radius="xl" class="size-full rounded-2xl" />
+      </span>
+    </Skeleton.Root>
   );
 }
 
@@ -84,6 +86,8 @@ function Image(props: {
   fallback?: JSX.Element;
   /** The file couldn't be loaded; the fallback otherwise stays up. */
   onError?: () => void;
+  /** The file loaded. */
+  onLoad?: () => void;
 }) {
   const [loaded, setLoaded] = createSignal(false);
   const hasDimensions = () => (props.width ?? 0) > 0 && (props.height ?? 0) > 0;
@@ -134,7 +138,10 @@ function Image(props: {
         style={props.style}
         loading={props.loading}
         onClick={() => props.onOpen?.()}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          setLoaded(true);
+          props.onLoad?.();
+        }}
         onError={() => props.onError?.()}
         use:internalDrag={true}
       />

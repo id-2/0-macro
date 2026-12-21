@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent-graph",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/nathancolgate/bb-plugin-agent-graph",
+      "commit": "da50e63e063a147aa57041aa9e4664cc4e2f6406",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Agent graph",
+        "summary": "Live map of tasks, sessions, tool calls and subagents."
+      },
+      "ru": {
+        "name": "Граф агентов",
+        "summary": "Живая карта задач, сессий, вызовов и подагентов."
+      }
+    },
+    "icon": "git-fork",
+    "categories": [
+      "agents",
+      "observability"
+    ]
+  }
+}

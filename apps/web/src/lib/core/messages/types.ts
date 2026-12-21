@@ -35,8 +35,6 @@ export type MessageActionContext = {
   selectedText?: string;
   /** Resolved text exposed by a dynamic decorator for use in reply previews. */
   renderedText?: string;
-  /** Copy controls acknowledge success inline instead of showing a toast. */
-  silent?: boolean;
 };
 
 export type MessageActionHandler = (
@@ -52,4 +50,19 @@ export type MessageActions = {
   onDelete?: MessageActionHandler;
   onCreateTask?: MessageActionHandler;
   onChat?: MessageActionHandler;
+  /**
+   * Where the message lives, for the extension places beside it
+   * (`chat-message-action`, `chat-message-meta`). One shape in a channel and
+   * in agent chat.
+   */
+  extensionPlace?: MessagePlace;
+};
+
+/** A message as extension places see it; the SDK's `MessagePlaceProps`. */
+export type MessagePlace = {
+  conversation: 'channel' | 'agent';
+  /** The channel id or the agent session id. */
+  conversationId: string;
+  messageId: string;
+  authorId?: string;
 };

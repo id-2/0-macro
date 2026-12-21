@@ -1,13 +1,12 @@
 import { VIEW_SHELL_TOUR } from '@app/components/view-shell/tour';
-import { isMcpToolConnected } from '@app/features/tours/core/connected-tools';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { enableInAppTours } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
 import { createUserScopedStorage } from '@core/util/userScopedStorage';
+import { useConnectors } from '@queries/connectors';
 import { useEmailLinksQuery } from '@queries/email/link';
-import { useMcpServersQuery } from '@queries/mcp-servers';
-import { usePipedreamConnectionsQuery } from '@queries/pipedream-connectors';
 import { createMediaQuery } from '@solid-primitives/media';
 import { Button } from '@ui';
 import { Tour, useTour } from '@ui/components/Tour';
@@ -44,7 +43,12 @@ export function ViewTour(props: ViewTourProps) {
   );
 }
 
+/**
+ * A tour author's mode: `VITE_ENABLE_IN_APP_TOURS=true` on a localhost dev
+ * build. Tours being on by default does not turn it on.
+ */
 const isLocalTesting = () =>
+  enableInAppTours.override === true &&
   import.meta.env.DEV &&
   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
@@ -72,8 +76,8 @@ function readProgress(raw: string | null): TourProgress | undefined {
 
 function DismissibleTour(props: ViewTourProps & { userId: string }) {
   const storage = createUserScopedStorage(`macro:tour:${props.tour.id}`);
-  // Localhost reopens tours from the start on every mount so they can be
-  // iterated on, and leaves saved progress alone.
+  // A tour author's localhost build reopens tours from the start on every
+  // mount so they can be iterated on, and leaves saved progress alone.
   const localTesting = isLocalTesting();
   const saved = localTesting
     ? undefined
@@ -133,11 +137,18 @@ function ViewTourHint(props: { tour: ViewTourDefinition }) {
         <Tour.Progress />
       </div>
       <p class="mt-1.5 text-sm leading-5">
-        {tour.current().entryLabel ?? `Continue with ${props.tour.title}`}
+        {tour.current().entryLabel ??
+          (interfaceLanguage() === 'en'
+            ? `Continue with ${props.tour.title}`
+            : `Чтобы продолжить, откройте «${props.tour.title}»`)}
       </p>
       <div class="mt-3">
-        <Tour.Next variant="outline" size="md" doneLabel="Done">
-          Skip
+        <Tour.Next
+          variant="outline"
+          size="md"
+          doneLabel={interfaceLanguage() === 'en' ? 'Done' : 'Готово'}
+        >
+          {interfaceLanguage() === 'en' ? 'Skip' : 'Пропустить'}
         </Tour.Next>
       </div>
     </>
@@ -157,9 +168,22 @@ function ViewTourCard(props: ViewTourProps) {
     <>
       <div class="mb-5 flex items-center gap-1 text-ink-muted">
         <p class="mr-auto text-xs font-medium">{props.tour.title}</p>
-        <Tour.Previous />
+        <Tour.Previous
+          aria-label={
+            interfaceLanguage() === 'en' ? 'Previous step' : 'Предыдущий шаг'
+          }
+          tooltip={
+            interfaceLanguage() === 'en' ? 'Previous step' : 'Предыдущий шаг'
+          }
+        />
         <Tour.Progress class="min-w-10 text-center text-xs" />
-        <Tour.Next disabled={tour.isLast()} />
+        <Tour.Next
+          disabled={tour.isLast()}
+          aria-label={
+            interfaceLanguage() === 'en' ? 'Next step' : 'Следующий шаг'
+          }
+          tooltip={interfaceLanguage() === 'en' ? 'Next step' : 'Следующий шаг'}
+        />
       </div>
       <div aria-live="polite">
         <Tour.Title class="text-lg font-medium tracking-tight" />
@@ -178,10 +202,14 @@ function ViewTourCard(props: ViewTourProps) {
       </div>
       <div class="mt-5 flex items-center justify-end gap-2">
         <Tour.Close variant="ghost" size="md">
-          Dismiss
+          {interfaceLanguage() === 'en' ? 'Dismiss' : 'Закрыть'}
         </Tour.Close>
-        <Tour.Next variant="primary" size="md" doneLabel="Got it">
-          Next
+        <Tour.Next
+          variant="primary"
+          size="md"
+          doneLabel={interfaceLanguage() === 'en' ? 'Got it' : 'Готово'}
+        >
+          {interfaceLanguage() === 'en' ? 'Next' : 'Далее'}
         </Tour.Next>
       </div>
       <Show when={props.tour.video} keyed>
@@ -206,7 +234,7 @@ function ConnectAction(props: { connector: ViewTourConnector }) {
         {(connector) => (
           <McpConnectAction
             label={connector().label}
-            tools={connector().kind === 'mcp' ? connector().tools : []}
+            apps={connector().kind === 'mcp' ? connector().apps : []}
             onConnect={() => openSettingsInSplit('Connected')}
           />
         )}
@@ -229,19 +257,14 @@ function EmailConnectAction(props: { label: string; onConnect: () => void }) {
 
 function McpConnectAction(props: {
   label: string;
-  tools: readonly string[];
+  apps: readonly string[];
   onConnect: () => void;
 }) {
-  const native = useMcpServersQuery({ neverSuspend: true });
-  const pipedream = usePipedreamConnectionsQuery({ neverSuspend: true });
-  const connected = () => {
-    if (!native.isSuccess || !pipedream.isSuccess) return true;
-    const sources = {
-      native: native.data ?? [],
-      pipedream: pipedream.data ?? [],
-    };
-    return props.tools.some((tool) => isMcpToolConnected(tool, sources));
-  };
+  const connectors = useConnectors();
+  // Unknown counts as connected so the button never flashes in.
+  const connected = () =>
+    !connectors.ready() ||
+    props.apps.some((app) => connectors.connectedApps().has(app));
   return (
     <Show when={!connected()}>
       <ConnectButton label={props.label} onClick={props.onConnect} />
@@ -252,7 +275,9 @@ function McpConnectAction(props: {
 function ConnectButton(props: { label: string; onClick: () => void }) {
   return (
     <Button variant="secondary" size="sm" onClick={props.onClick}>
-      Connect {props.label}
+      {interfaceLanguage() === 'en'
+        ? `Connect ${props.label}`
+        : `Подключить ${props.label}`}
     </Button>
   );
 }

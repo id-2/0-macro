@@ -138,7 +138,7 @@ for (const provider of PROVIDERS) {
       // The grant the Share dialog leaves, written directly: sharing with a
       // person goes through services this stack does not run.
       await mailbox.stack.sql(
-        `INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level) VALUES ('${budget}'::uuid, 'email_thread', '${mailbox.user.macroUserId}', 'user', 'view') RETURNING entity_id`
+        `INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level) VALUES ('${budget}'::uuid, 'email_thread', '${mailbox.user.roxUserId}', 'user', 'view') RETURNING entity_id`
       );
       const granted = await read();
       expect(granted.status).toBe(200);
@@ -174,7 +174,7 @@ for (const provider of PROVIDERS) {
       };
       expect(
         listed.data.user.soup.items.map(({ id, ownerId }) => ({ id, ownerId }))
-      ).toEqual([{ id: budget, ownerId: bob.macroUserId }]);
+      ).toEqual([{ id: budget, ownerId: bob.roxUserId }]);
       confirmed('F-032');
     });
 

@@ -1,7 +1,7 @@
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 
 /**
- * Rox uses "splits" as its tab-like navigation concept.
+ * Macro uses "splits" as its tab-like navigation concept.
  *
  * For @mention pills we want:
  * - default click/enter: open in a new split

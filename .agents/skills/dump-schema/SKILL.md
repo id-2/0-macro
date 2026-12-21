@@ -15,7 +15,7 @@ Ask the user (if not provided):
 
 Use this database URL unless the user specifies otherwise:
 ```
-postgres://user:password@localhost:5432/macrodb
+postgres://user:password@localhost:5432/roxdb
 ```
 
 ## Steps

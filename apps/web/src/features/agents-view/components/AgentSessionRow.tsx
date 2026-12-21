@@ -1,4 +1,6 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { cn, pressHandlers } from '@ui';
 import { children, type JSX, Show } from 'solid-js';
 import {
@@ -16,6 +18,8 @@ export function AgentSessionRow(props: {
   state: ConversationState;
   leading: JSX.Element;
   trailing?: JSX.Element;
+  /** Shown at the row's end on hover, above the row's own button. */
+  hoverAction?: JSX.Element;
   timestamp: string;
   unread?: boolean;
   failed?: boolean;
@@ -28,15 +32,22 @@ export function AgentSessionRow(props: {
   onOpen?: (event: MouseEvent) => void;
 }) {
   const metadata = children(() => props.children);
+  // A closed <Show> resolves to an empty slot, not to no child, so count only
+  // what renders: otherwise a row with nothing under its title is drawn two
+  // lines tall with a blank second line.
+  const hasMetadata = () =>
+    metadata
+      .toArray()
+      .some((node) => node != null && node !== false && node !== '');
+  const hoverAction = children(() => props.hoverAction);
   return (
     <ViewSidebar.Item
       as="div"
       active={props.active}
       class={cn(
-        'relative text-ink',
+        'group/agent-session relative text-ink',
         props.focused && !props.active && 'not-touch:bg-hover',
-        metadata.toArray().length > 0 &&
-          'h-auto min-h-12 items-start py-1.5 touch:h-auto',
+        hasMetadata() && 'h-auto min-h-12 items-start py-1.5 touch:h-auto',
         props.hideLeading && 'pl-3'
       )}
       data-agent-session-row={props.id}
@@ -50,9 +61,15 @@ export function AgentSessionRow(props: {
         aria-label={props.title}
         aria-description={[
           props.failed
-            ? 'Last turn failed'
+            ? interfaceLanguage() === 'en'
+              ? 'Last turn failed'
+              : 'Последний ход завершился ошибкой'
             : conversationStateLabel(props.state),
-          props.unread ? 'Unread' : undefined,
+          props.unread
+            ? interfaceLanguage() === 'en'
+              ? 'Unread'
+              : 'Непрочитано'
+            : undefined,
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -71,8 +88,23 @@ export function AgentSessionRow(props: {
             {props.timestamp}
           </span>
           {props.trailing}
+          <AdditiveSlot
+            slot="session-row-status"
+            props={{ sessionId: props.id, state: props.state }}
+          />
         </span>
         {metadata()}
+      </span>
+      <Show when={hoverAction()}>
+        <span class="relative hidden shrink-0 group-hover/agent-session:flex">
+          {hoverAction()}
+        </span>
+      </Show>
+      <span class="relative hidden shrink-0 empty:hidden group-hover/agent-session:flex">
+        <AdditiveSlot
+          slot="session-row-action"
+          props={{ sessionId: props.id, state: props.state }}
+        />
       </span>
     </ViewSidebar.Item>
   );
@@ -96,7 +128,13 @@ export function AgentSessionStatusIndicator(props: {
     >
       <span
         data-agent-status-indicator
-        aria-label={props.unread ? 'Unread' : undefined}
+        aria-label={
+          props.unread
+            ? interfaceLanguage() === 'en'
+              ? 'Unread'
+              : 'Непрочитано'
+            : undefined
+        }
         class={cn(
           'size-1.5 shrink-0 rounded-full',
           props.failed && 'bg-failure',

@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT po.id AS option_id, po.string_value AS \"name!\", po.color\n        FROM entity_properties ep\n        CROSS JOIN LATERAL jsonb_array_elements_text(\n            CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END\n        ) AS opt_id(val)\n        JOIN property_definitions pd\n          ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type\n        JOIN property_options po\n          ON po.id::text = opt_id.val AND po.property_definition_id = pd.id\n        WHERE ep.entity_id = $1\n          AND ep.entity_type = 'DOCUMENT'::property_entity_type\n          AND (\n              (pd.team_id IS NULL AND pd.user_id = $2)\n              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $2))\n          )\n        ORDER BY po.string_value ASC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "option_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "color",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "03f7a7fa2dfcc2856a5dfab41956188cb510b84ef4a391ac17f9aebba25c595b"
+}

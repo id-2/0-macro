@@ -6,7 +6,7 @@ import { toast } from '@core/component/Toast/Toast';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isDesktopPlatform } from '@core/util/platform';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import {
   githubLinkAuthorizationUrl,
   invalidateGithubLinkStatus,
@@ -76,7 +76,7 @@ export function handleGithubLinkCallback(path: string): boolean {
 
 /**
  * Link the user's GitHub account, or relink one whose token stopped working.
- * The link also authorizes GitHub for Rox AI. Resolves as
+ * The link also authorizes GitHub for Macro AI. Resolves as
  * {@link authorizeGithub} does.
  */
 export async function linkGithubAccount(

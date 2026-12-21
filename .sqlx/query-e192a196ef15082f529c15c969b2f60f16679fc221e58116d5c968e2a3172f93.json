@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE extension_leases SET state = 'stopping', stop_reason = 'revoked', updated_at = $3\n               WHERE install_id = $1 AND capability = ANY($2)\n                 AND state IN ('applying', 'unverified', 'active', 'unknown')\n               RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e192a196ef15082f529c15c969b2f60f16679fc221e58116d5c968e2a3172f93"
+}

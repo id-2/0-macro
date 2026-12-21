@@ -2,6 +2,7 @@ import {
   ChatWithAgentIcon,
   openChatWithAgent,
 } from '@app/features/chat/ChatWithAgentButton';
+import { t } from '@app/lib/i18n';
 import type { BlockTool } from '@components/app/block-tool';
 import { FileDownloadHeader } from '@components/app/FileDownloadHeader';
 import { SidePanel } from '@components/app/side-panel';
@@ -28,6 +29,7 @@ import {
 } from '@core/component/SharePermissions';
 import { getShareDrawerRecipientInput } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
+import { UnavailableFileMenu } from '@core/component/views/shared/unavailable-file-menu';
 import type { FileDownloadController } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
 import IconShared from '@icon/share.svg';
@@ -103,7 +105,7 @@ export function FileSplitHeader(props: {
 
   const tools: BlockTool[] = [
     {
-      label: 'Ask Macro',
+      label: () => t('entityActions.askMacro'),
       icon: ChatWithAgentIcon,
       action: () => fireAndForget(openChatWithAgent(chatEntity()), 'file'),
     },
@@ -195,6 +197,47 @@ export function FileSplitHeader(props: {
               ? (id) => props.onDuplicate?.(id, name())
               : undefined
           }
+          onDelete={props.onClose}
+          buttonClass="order-last"
+        />
+      </SplitTitleFileMenu>
+    </>
+  );
+}
+
+/**
+ * A file's touch header beside a panel that says why it can't be shown: its
+ * icon, name and menu. The file's own header actions wait for its load.
+ */
+export function UnloadedFileSplitHeader(props: {
+  blockType: BlockName | BlockAlias;
+  documentId: string;
+  fileType?: string;
+  fallbackName?: string;
+  onClose?: () => void;
+}) {
+  const liveName = useItemRawName(() => ({
+    id: props.documentId,
+    type: 'document',
+  }));
+  return (
+    <>
+      <SplitHeaderLeft>
+        <EntitySplitLabel
+          targetType={
+            props.blockType === 'unknown'
+              ? (props.fileType ?? props.blockType)
+              : props.blockType
+          }
+          name={liveName() ?? props.fallbackName ?? 'Untitled'}
+          lockRename
+        />
+      </SplitHeaderLeft>
+      <SplitTitleFileMenu>
+        <UnavailableFileMenu
+          documentId={props.documentId}
+          entityKind={props.blockType}
+          withShare
           onDelete={props.onClose}
           buttonClass="order-last"
         />

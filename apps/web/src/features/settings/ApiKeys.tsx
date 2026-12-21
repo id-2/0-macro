@@ -1,11 +1,11 @@
+import { t } from '@app/lib/i18n';
 import { CredentialField } from '@channel/Bots/CredentialField';
-import { LoadingSpinner } from '@core/component/LoadingSpinner';
 import { toast } from '@core/component/Toast/Toast';
+import { useSettingsState } from '@core/constant/SettingsState';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { formatRelativeTimestamp } from '@entity';
 import KeyIcon from '@icon/system/regular/key.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import {
@@ -20,12 +20,15 @@ import {
 import type { CreatedUserApiKey } from '@service-storage/generated/schemas/createdUserApiKey';
 import type { UserApiKeyInfo } from '@service-storage/generated/schemas/userApiKeyInfo';
 import { Button, Dialog, Panel, Tooltip } from '@ui';
+import { Spinner } from '@ui/components/Spinner';
 import { createSignal, For, type JSX, Show } from 'solid-js';
+import { SettingsRowsSkeleton } from './components/settings-skeletons';
 import { SettingsCard, SettingsPage, SettingsSection } from './primitives';
 
 const USER_API_KEY_HEADER = 'x-macro-user-api-key';
 
-export function ApiKeys() {
+export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
+  const { selectTab } = useSettingsState();
   const keysQuery = useUserApiKeysQuery();
   const createKey = useCreateUserApiKeyMutation();
   const deleteKey = useDeleteUserApiKeyMutation();
@@ -48,10 +51,31 @@ export function ApiKeys() {
       title="API Keys"
       description={
         <>
+          <span class="mr-2 inline-block rounded bg-edge-muted px-2 py-0.5 text-xs font-medium text-ink">
+            {t('roxAccount.appApiKeysBadge')}
+          </span>
           Authenticate as yourself from scripts and integrations. Send the key
           in the <code class="font-mono text-xs">{USER_API_KEY_HEADER}</code>{' '}
           header. The secret is shown only once when you create a key.
         </>
+      }
+      signpost={
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge-muted bg-ink/3 px-3 py-2 text-xs text-ink-muted">
+          <span>{t('roxAccount.appApiKeysSignpost')}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (props.onOpenModelKeys) {
+                props.onOpenModelKeys();
+              } else {
+                selectTab('Inference Keys');
+              }
+            }}
+          >
+            {t('roxAccount.appApiKeysOpenModelKeys')}
+          </Button>
+        </div>
       }
       actions={
         <Tooltip
@@ -77,11 +101,7 @@ export function ApiKeys() {
         <SettingsCard>
           <Show
             when={!keysQuery.isLoading}
-            fallback={
-              <div class="flex min-h-36 items-center justify-center">
-                <LoadingSpinner class="size-10 p-2" />
-              </div>
-            }
+            fallback={<SettingsRowsSkeleton label="Loading API keys" />}
           >
             <Show
               when={!keysQuery.isError}
@@ -214,7 +234,10 @@ function ApiKeyRow(props: {
           when={props.deleting}
           fallback={<TrashIcon class="size-3.5 touch:size-4" />}
         >
-          <SpinnerIcon class="animate-spin size-3.5 touch:size-6 shrink-0 pointer-events-none" />
+          <Spinner
+            decorative
+            class="size-3.5 touch:size-6 shrink-0 pointer-events-none"
+          />
         </Show>
       </Button>
     </div>
@@ -407,7 +430,7 @@ function ConfirmDialog(props: {
               onClick={props.onConfirm}
             >
               <Show when={props.pending} fallback={props.confirmLabel}>
-                <SpinnerIcon class="size-4 animate-spin" />
+                <Spinner size="sm" decorative />
               </Show>
             </Button>
           </div>

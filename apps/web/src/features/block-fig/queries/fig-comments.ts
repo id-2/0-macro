@@ -1,5 +1,5 @@
 /**
- * A design's comments as Rox comments: document discussions
+ * A design's comments as Macro comments: document discussions
  * (`/dss/messages/document/<id>`), the store markdown, PDF, and spreadsheet
  * comments share, written with the shared composer's payload. A pinned
  * thread's root carries `{ type: 'fig', pageId, nodeId, x, y }`, the `fig`
@@ -9,7 +9,7 @@
 
 import type { InputSnapshot } from '@channel/Input';
 import { buildPostMessageSendPayload } from '@channel/Input/message-payload';
-import { markdownToPlainText } from '@macro-inc/lexical-core';
+import { markdownToPlainText } from '@rox-one/lexical-core';
 import { useMessageRootsQuery } from '@queries/messages/document-messages';
 import {
   newMessageId,
@@ -106,6 +106,8 @@ export function useFigCommentSource(options: {
     parent,
     /** Whether the roots have loaded (a link resolves against them). */
     loaded: () => query.isSuccess,
+    /** Whether the roots are still loading for the first time. */
+    pending: () => query.isPending,
     roots,
     root: (id: string) => roots().find((item) => item.id === id),
     threads,

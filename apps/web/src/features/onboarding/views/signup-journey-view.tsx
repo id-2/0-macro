@@ -1,7 +1,5 @@
-import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type JSX, onCleanup, Show } from 'solid-js';
-import { BypassButton } from '../components/bypass-button';
 import { GoogleAccountsStep } from '../components/google-accounts-step';
 import {
   animateStepChange,
@@ -71,31 +69,24 @@ export function SignupJourneyView(props: {
           />
         ) : undefined
       }
-      overlay={
-        <Show when={LOCAL_ONLY && storyStep()}>
-          <BypassButton disabled={false} onBypass={() => goTo('work')} />
-        </Show>
-      }
       explainer={
-        journey.step() === 'security' || journey.step() === 'work' ? (
+        journey.step() === 'work' ? (
           <OnboardingTrustDetails
-            topic={journey.step() === 'security' ? 'security' : 'google'}
-            microsoft={journey.step() === 'work' && !!props.onMicrosoft}
+            topic="google"
+            microsoft={!!props.onMicrosoft}
             legal={
-              journey.step() === 'work' ? (
-                <>
-                  Your work email becomes your Rox sign-in. By continuing, you
-                  agree to our{' '}
-                  <a href="/terms" class="underline underline-offset-2">
-                    terms
-                  </a>{' '}
-                  and{' '}
-                  <a href="/privacy" class="underline underline-offset-2">
-                    privacy policy
-                  </a>
-                  .
-                </>
-              ) : undefined
+              <>
+                Рабочая почта станет вашим логином в Rox. Продолжая, вы
+                принимаете наши{' '}
+                <a href="/terms" class="underline underline-offset-2">
+                  условия
+                </a>{' '}
+                и{' '}
+                <a href="/privacy" class="underline underline-offset-2">
+                  политику конфиденциальности
+                </a>
+                .
+              </>
             }
           />
         ) : undefined
@@ -106,11 +97,11 @@ export function SignupJourneyView(props: {
           when={journey.step() === 'work'}
           fallback={
             <StoryStageView
-              step={storyStep() ?? 'security'}
+              step={storyStep() ?? 'welcome'}
               onNext={() => goTo(nextSignupStep(journey.step()))}
               onWorkspaceContinue={(color) => {
                 journey.setAccent(color);
-                goTo('vision');
+                goTo('work');
               }}
             />
           }
@@ -150,7 +141,7 @@ export function SignupJourneyView(props: {
                 tabindex="-1"
                 class="text-center font-[Roboto_Slab_Variable] text-[clamp(24px,7.6vw,30px)] font-[315] leading-tight tracking-tight"
               >
-                Sign up with your email.
+                Зарегистрируйтесь по электронной почте.
               </h1>
               {props.emailForm}
             </div>

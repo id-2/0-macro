@@ -1,4 +1,4 @@
-//! `Release SDK` — publishes `@macro-inc/sdk` when a merge to `main` raises the
+//! `Release SDK` — publishes `@rox-one/sdk` when a merge to `main` raises the
 //! version in `packages/sdk/package.json`. Generated into `release-sdk.yml`.
 //!
 //! The version bump rides in the PR that changes the SDK, so `main` and npm
@@ -14,19 +14,28 @@
 //!
 //! [`publish_sdk`](super::publish_sdk) keeps its tag trigger as the manual
 //! recovery path. A tag pushed from here uses `GITHUB_TOKEN`, which by design
-//! does not start another workflow run, so the two never double-publish.
+//! does not start another workflow run. Both entry points share a concurrency
+//! group and version policy, including manually pushed recovery tags.
 
+use gh_workflow::expr::typed::{Flag, StepHandle, StepOutput, Str, always};
 use gh_workflow::{
-    Concurrency, Event, Expression, Job, Level, Permissions, Push, Run, Step, Use, Workflow,
+    Concurrency, Event, Job, Level, Permissions, Push, Run, Step, Use, Workflow, ZizmorRule,
 };
 
+use crate::workflows::actions::ActionsSetupNode;
 use crate::workflows::steps;
 
 #[cfg(test)]
 mod test;
 
-const PACKAGE_NAME: &str = "@macro-inc/sdk";
+pub(crate) const PACKAGE_NAME: &str = "@rox-one/sdk";
 const REGISTRY: &str = "https://registry.npmjs.org";
+
+/// Serialize every publisher of this package, regardless of trigger or ref.
+pub(crate) const PUBLISH_CONCURRENCY: &str = "sdk-npm-publish";
+
+const PUBLISH: StepHandle<()> = StepHandle::new("publish", ());
+const TAG: StepHandle<()> = StepHandle::new("tag", ());
 
 /// Build the workflow.
 pub fn release_sdk() -> Workflow {
@@ -38,16 +47,17 @@ pub fn release_sdk() -> Workflow {
                 .add_path(xtask_paths::repo_glob!(".github/workflows/release-sdk.yml")),
         ))
         .concurrency(
-            // Serialize releases: two bumps landing back to back must publish in
-            // order, and cancelling a run mid-publish could orphan the tag.
-            Concurrency::new(Expression::new("${{ github.workflow }}")).cancel_in_progress(false),
+            // A cancelled publish could orphan its tag. Queue order is not
+            // guaranteed, so the resolver also rejects older versions.
+            Concurrency::new(PUBLISH_CONCURRENCY).cancel_in_progress(false),
         )
         .add_job("release", release())
 }
 
 fn release() -> Job {
     Job::default()
-        .name("Release @macro-inc/sdk")
+        .timeout_minutes(15u32)
+        .name("Release @rox-one/sdk")
         // npm trusted publishing only supports GitHub-hosted runners.
         .runs_on("ubuntu-latest")
         .permissions(
@@ -56,8 +66,11 @@ fn release() -> Job {
                 .contents(Level::Write)
                 .id_token(Level::Write),
         )
-        .add_step(steps::checkout(true, true))
-        .add_step(steps::setup_bun().add_with(("bun-version", "1.3.5")))
+        .add_step(steps::checkout(true, true).zizmor_ignore(
+            ZizmorRule::Artipacked,
+            "pushes the release tag with the persisted token",
+        ))
+        .add_step(steps::setup_bun_action().bun_version(steps::SDK_BUN_VERSION))
         .add_step(setup_node())
         .add_step(setup_npm())
         .add_step(install_dependencies())
@@ -68,16 +81,38 @@ fn release() -> Job {
         .add_step(summarize())
 }
 
+pub(crate) struct ResolveOutputs {
+    /// Whether this push releases a new version.
+    pub release: StepOutput<Flag>,
+    /// The `packages/sdk` version.
+    pub version: StepOutput<Str>,
+    /// The release's `sdk-v*` git tag.
+    pub tag: StepOutput<Str>,
+    /// The npm dist-tag to publish under.
+    pub dist_tag: StepOutput<Str>,
+}
+
+/// The step that decides whether this push is a release.
+pub(crate) const RESOLVE: StepHandle<ResolveOutputs> = StepHandle::new(
+    "resolve",
+    ResolveOutputs {
+        release: StepOutput::new("resolve", "release"),
+        version: StepOutput::new("resolve", "version"),
+        tag: StepOutput::new("resolve", "tag"),
+        dist_tag: StepOutput::new("resolve", "dist_tag"),
+    },
+);
+
 /// Every step after the resolver runs only for an actual release.
-fn guard(step: Step<Run>) -> Step<Run> {
-    step.if_condition(Expression::new("steps.resolve.outputs.release == 'true'"))
+pub(crate) fn guard(step: Step<Run>) -> Step<Run> {
+    step.if_condition(RESOLVE.outputs.release.read().is_set())
 }
 
 fn setup_node() -> Step<Use> {
-    Step::new("Setup Node")
-        .uses("actions", "setup-node", "v4")
-        .add_with(("node-version", "24"))
-        .add_with(("registry-url", REGISTRY))
+    ActionsSetupNode::new("Setup Node")
+        .node_version("24")
+        .registry_url(REGISTRY)
+        .step()
 }
 
 fn setup_npm() -> Step<Run> {
@@ -87,11 +122,11 @@ fn setup_npm() -> Step<Run> {
 /// Decide whether this push is a release. The policy and its semver
 /// comparisons live in `packages/sdk/scripts/release.ts`, shared with
 /// `just bump` and unit-tested, so this step stays a single call.
-fn resolve_release() -> Step<Run> {
+pub(crate) fn resolve_release() -> Step<Run> {
     Step::new("Resolve release version")
         .run("bun scripts/resolve-release.ts")
         .working_directory(xtask_paths::repo_dir!("packages/sdk"))
-        .id("resolve")
+        .id(RESOLVE.id())
 }
 
 fn install_dependencies() -> Step<Run> {
@@ -108,35 +143,46 @@ fn validate() -> Step<Run> {
 
 fn publish_package() -> Step<Run> {
     Step::new("Publish package")
-        .run("npm publish --access public --tag \"${{ steps.resolve.outputs.dist_tag }}\"")
+        .run("npm publish --access public --tag \"$DIST_TAG\"")
+        .id(PUBLISH.id())
         .working_directory(xtask_paths::repo_dir!("packages/sdk"))
+        .add_env(("DIST_TAG", RESOLVE.outputs.dist_tag.read()))
 }
 
 /// Tag only once npm has the version, so a `sdk-v*` tag always names a commit
 /// that actually shipped. A lightweight tag needs no committer identity.
 fn tag_release() -> Step<Run> {
-    Step::new("Tag the release").run(indoc::indoc! {r#"
-        set -euo pipefail
-        git tag "${{ steps.resolve.outputs.tag }}" "$GITHUB_SHA"
-        git push origin "refs/tags/${{ steps.resolve.outputs.tag }}"
-    "#})
+    Step::new("Tag the release")
+        .run(indoc::indoc! {r#"
+            set -euo pipefail
+            git tag "$RELEASE_TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$RELEASE_TAG"
+        "#})
+        .id(TAG.id())
+        .add_env(("RELEASE_TAG", RESOLVE.outputs.tag.read()))
 }
 
 fn summarize() -> Step<Run> {
     Step::new("Summarize")
         .run(indoc::indoc! {r#"
-            case "${{ steps.resolve.outputs.release }}" in
-              true)
-                echo "Published PACKAGE_NAME@${{ steps.resolve.outputs.version }} (${{ steps.resolve.outputs.tag }})" >> "$GITHUB_STEP_SUMMARY"
-                ;;
-              false)
-                echo "No SDK release: packages/sdk version ${{ steps.resolve.outputs.version }} is already published." >> "$GITHUB_STEP_SUMMARY"
-                ;;
-              *)
-                echo "SDK release did not resolve; see the failed step above." >> "$GITHUB_STEP_SUMMARY"
-                ;;
-            esac
+            if [ "$RESOLVE_OUTCOME" != success ]; then
+              echo "SDK release did not resolve successfully; see the failed step above." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$IS_RELEASE" != true ]; then
+              echo "No SDK release: packages/sdk version $RELEASE_VERSION is already published." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$PUBLISH_OUTCOME" != success ]; then
+              echo "SDK publication was not confirmed for PACKAGE_NAME@$RELEASE_VERSION; check npm and the failed step before retrying." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$TAG_OUTCOME" != success ]; then
+              echo "Published PACKAGE_NAME@$RELEASE_VERSION, but release tag $RELEASE_TAG was not confirmed; check the tag step." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Published PACKAGE_NAME@$RELEASE_VERSION ($RELEASE_TAG)" >> "$GITHUB_STEP_SUMMARY"
+            fi
         "#}
         .replace("PACKAGE_NAME", PACKAGE_NAME))
-        .if_condition(Expression::new("always()"))
+        .if_condition(always())
+        .add_env(("RESOLVE_OUTCOME", RESOLVE.outcome()))
+        .add_env(("PUBLISH_OUTCOME", PUBLISH.outcome()))
+        .add_env(("TAG_OUTCOME", TAG.outcome()))
+        .add_env(("IS_RELEASE", RESOLVE.outputs.release.read()))
+        .add_env(("RELEASE_VERSION", RESOLVE.outputs.version.read()))
+        .add_env(("RELEASE_TAG", RESOLVE.outputs.tag.read()))
 }

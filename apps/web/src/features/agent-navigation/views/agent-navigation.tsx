@@ -22,7 +22,7 @@ import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg?component-solid';
 import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg?component-solid';
-import { type Span, Telemetry } from '@macro-inc/observability';
+import { type Span, Telemetry } from '@rox-one/observability';
 import {
   createConnectionWebsocketEffect,
   type FromWebsocketMessage,
@@ -101,7 +101,8 @@ function offerOpen(
   frame: UiCommandFrame,
   location: SplitLocation
 ) {
-  const toastId = toast.success(
+  // A question for the person, not a confirmation.
+  const toastId = toast.alert(
     t('agentNavigation.noRoom', { agent: frame.agentName }),
     {
       stack: true,

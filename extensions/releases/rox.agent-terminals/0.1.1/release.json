@@ -1,0 +1,72 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "cacfd0671caa00b0e40aa321d2ec7ff2ef7e3d2d1b0db63041358ef7c207161e",
+    "size": 6448,
+    "unpackedSize": 23771
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:22773ee88f8c45dba85d72137e115d8ae986064708dd5474ffd02d415ee80c8f",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentTerminals.ts",
+      "sha256": "ed62c41e61879c467e56dac22f19f27954b2613c012da3534e26940b7b85f328",
+      "size": 1820
+    },
+    {
+      "path": "locale/ru/ext-agent-terminals.json",
+      "sha256": "b49cb948205c6e4c32448c77c9386a58daff25a645295afa3210c83818a7ba53",
+      "size": 2873
+    },
+    {
+      "path": "web/agent-terminals.test.tsx",
+      "sha256": "72a3951e21a70bec0eb42fc87246b4416cd03a524fd9bd054f4765910b5d6047",
+      "size": 4084
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "bed069de15a34a250fc3829153e7faa14459bb2f149db393829f2d5a1b156e80",
+      "size": 2028
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "9498051a47f7e83aab968c5cb042a4dcc155d0520fb359900d46e95e57000ea8",
+      "size": 2322
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "f8d438145494beca5da87c176325ba977010010688d038a24cd65c0ab695d256",
+      "size": 7310
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "8f4e1910590e788156d743704d30010acb4b3c959b409c7d87ebe755920f435e",
+      "size": 3334
+    }
+  ],
+  "id": "rox.agent-terminals",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

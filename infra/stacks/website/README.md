@@ -63,7 +63,7 @@ From the repo root:
 cd infra/stacks/website
 pulumi import --stack macro-inc/prod --generate-code=false --yes --file <(echo '{"resources":[{
   "type": "aws:route53/record:Record", "name": "apex-txt",
-  "id": "Z0766278GIHB3CVV9CIL_rox.one_TXT", "version": "6.83.4"}]}')
+  "id": "Z0766278GIHB3CVV9CIL_macro.com_TXT", "version": "6.83.4"}]}')
 pulumi preview --stack macro-inc/prod --diff
 ```
 
@@ -98,6 +98,16 @@ retain existing fragments. Local serving uses the same map, and prerendering
 emits noindex redirect fallbacks for static hosts. Deploy this stack with the
 website when changing the manifest. The separate `apps/docs/docs.json` records
 cover the old docs hostname; publish those only after the destination site is live.
+
+`apps/marketing/seo/download-redirects.json` maps `/download/mac`,
+`/download/mac-intel` and `/download/linux` to the fixed-name desktop
+installers on the `desktop-stable` GitHub release. The web app links to these
+paths, so deploy the website stack and site before or with a web app that
+links to a new one. The handler answers them first, with a `302` and
+`Cache-Control: no-store`, so the target can move without browsers keeping the
+old one; the desktop publish job keeps those assets current
+(`apps/web/tauri/src-tauri/README.md`, Desktop native updates). Local serving
+and the prerendered static fallbacks use the same map.
 
 Keep executable redirect helpers in this package: Pulumi uses CommonJS, so it
 cannot import TypeScript from the marketing package's ES module scope. Reading

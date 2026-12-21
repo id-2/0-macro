@@ -1,5 +1,5 @@
 use crate::util::process_pre_insert::clean_message::clean_message;
-use models_email::email::service;
+use email_types::email::service;
 
 #[test]
 fn test_clean_html_test_1() {
@@ -43,7 +43,7 @@ fn message_with_html(html: &str) -> service::message::Message {
         headers_json: None,
         created_at: Default::default(),
         labels: vec![],
-        body_macro: None,
+        body_rox: None,
         updated_at: Default::default(),
     }
 }

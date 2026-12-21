@@ -38,7 +38,7 @@ set -a
 source "$generated/local.generated.env"
 set +a
 
-fusion_user_id=$(docker exec "macro-$instance-postgres-1" psql -U user -d macrodb -tAc \
+fusion_user_id=$(docker exec "macro-$instance-postgres-1" psql -U user -d roxdb -tAc \
   "SELECT id FROM \"User\" WHERE email = '$email'" | tr -d '[:space:]')
 if [[ -z "$fusion_user_id" ]]; then
   echo "no user $email in instance $instance; sign in through the web app first" >&2

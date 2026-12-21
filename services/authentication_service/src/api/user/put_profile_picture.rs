@@ -10,10 +10,12 @@ use super::profile_picture_change::{
 };
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_db_client::user::update_profile_picture::update_profile_picture;
-use model::response::{EmptyResponse, ErrorResponse};
+use rox_db_client::user::update_profile_picture::update_profile_picture;
 use serde::Deserialize;
+use shared_types::response::{EmptyResponse, ErrorResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Deserialize, Debug, utoipa::IntoParams)]
 pub struct ProfilePictureQueryParams {
@@ -38,10 +40,10 @@ pub struct ProfilePictureQueryParams {
 pub async fn handler(
     State(ctx): State<ApiContext>,
     Query(params): Query<ProfilePictureQueryParams>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, Response> {
-    let macro_user_id = authorization.authorization.user.macro_user_id.clone();
-    throttle_set(&ctx, macro_user_id.as_ref())
+    let rox_user_id = authorization.authorization.user.rox_user_id.clone();
+    throttle_set(&ctx, rox_user_id.as_ref())
         .await
         .map_err(IntoResponse::into_response)?;
 
@@ -58,7 +60,7 @@ pub async fn handler(
     })?;
     publish_picture_changed(
         &ctx,
-        picture_changed_metadata(macro_user_id, None, &params.url),
+        picture_changed_metadata(rox_user_id, None, &params.url),
     );
     Ok((StatusCode::OK, Json(EmptyResponse {})).into_response())
 }

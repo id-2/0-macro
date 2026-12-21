@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "bc75f7dd8a6a6bdac2287c77eef5dd6a886cbed72f9cb549528c94840dbfcaa7",
+    "size": 4076,
+    "unpackedSize": 10891
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:11396ec1a23141b62314d8209c776ce8daa48a70c4189a9185e41965692c0ab9",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectorTencentMeeting.ts",
+      "sha256": "c577d217512f5c79371e50072c624596521a97b5cada8a48b7ccf5ffa76991bc",
+      "size": 2783
+    },
+    {
+      "path": "locale/ru/ext-connector-tencent-meeting.json",
+      "sha256": "b600898c0e05fb501d06eccd301e98c090b1c5ba5fb91ade2cbc10958ed5384b",
+      "size": 4128
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "1cb0f184f10601d4c7e0fd4f46ad9239aed44b3fde972e940bc94a2aeb64c05f",
+      "size": 734
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "47cace2faff305ad44fd79e326e222155b04f5e6bba1394c3b1425bed921cea8",
+      "size": 3246
+    }
+  ],
+  "id": "rox.connector.tencent-meeting",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

@@ -192,6 +192,6 @@ if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
     credentials = Path(os.environ['CREDENTIALS_DIRECTORY'])
     server = ThreadingHTTPServer(('127.0.0.1', 8090), Relay)
-    server.webhook_url = (credentials / 'macro_alerts_webhook_url').read_text()
-    server.bot_token = (credentials / 'macro_alerts_bot_token').read_text()
+    server.webhook_url = (credentials / 'rox_alerts_webhook_url').read_text()
+    server.bot_token = (credentials / 'rox_alerts_bot_token').read_text()
     server.serve_forever()

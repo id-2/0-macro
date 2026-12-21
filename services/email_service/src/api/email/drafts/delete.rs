@@ -5,11 +5,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use email::domain::{models::EmailErr, ports::EmailService};
-use email::inbound::axum::api_types::DraftEditPrecondition;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, ErrorResponse};
+use email_inbound::axum::api_types::DraftEditPrecondition;
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use uuid::Uuid;
+use {email_core::models::EmailErr, email_core::ports::EmailService};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
@@ -18,9 +20,9 @@ impl IntoResponse for DeleteDraftError {
     fn into_response(self) -> Response {
         let status = match &self.0 {
             EmailErr::Unauthorized => StatusCode::FORBIDDEN,
-            EmailErr::MessageAlreadySent(_) | EmailErr::MessageDeliveryConflict(_) => {
-                StatusCode::CONFLICT
-            }
+            EmailErr::MessageAlreadySent(_)
+            | EmailErr::MessageDeliveryConflict(_)
+            | EmailErr::Contended => StatusCode::CONFLICT,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (
@@ -55,13 +57,13 @@ impl IntoResponse for DeleteDraftError {
 pub async fn handler(
     Query(precondition): Query<DraftEditPrecondition>,
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(draft_id): Path<Uuid>,
 ) -> Result<StatusCode, DeleteDraftError> {
     ctx.email_service
         .service()
         .delete_draft_for_user(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             draft_id,
             precondition.draft_generation,
         )

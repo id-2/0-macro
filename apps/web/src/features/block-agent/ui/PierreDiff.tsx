@@ -13,7 +13,7 @@
  * - Highlighting runs in a shared, lazy worker pool. The line limit also
  *   bounds diff calculation and DOM work, which still run on the main thread.
  * - Theme: pierre's built-in `pierre-light`/`pierre-dark` pair (its
- *   default). Rox flags dark mode via `html[data-theme-light="false"]`
+ *   default). Macro flags dark mode via `html[data-theme-light="false"]`
  *   (see features/theme/utils/themeUtils.ts), so we watch that
  *   attribute and drive `setThemeType('light' | 'dark')` explicitly
  *   instead of pierre's OS-preference "system" mode.
@@ -29,6 +29,7 @@ import {
   type ThemeTypes,
 } from '@pierre/diffs';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   createEffect,
   createMemo,
@@ -130,7 +131,7 @@ function PierreFileView(props: {
     }
   });
 
-  // Theme: flip pierre's light/dark styles alongside Rox's theme.
+  // Theme: flip pierre's light/dark styles alongside Macro's theme.
   createEffect(() => {
     const themeType = props.themeType();
     instance?.setThemeType(themeType);
@@ -200,11 +201,25 @@ export function PierreDiff(props: { diffs: FileDiff[] }): JSX.Element {
       <Show
         when={readyPool()}
         fallback={
-          <DiffNote>
-            {workers().kind === 'failed'
-              ? 'diff could not be rendered'
-              : 'Loading diff…'}
-          </DiffNote>
+          <Show
+            when={workers().kind === 'failed'}
+            fallback={
+              <Skeleton.Root
+                label="Loading diff"
+                class="flex flex-col rounded-md border border-edge-muted py-2"
+              >
+                <For each={[240, 160, 300, 200, 120, 260]}>
+                  {(width) => (
+                    <span class="flex items-center px-3">
+                      <Skeleton.Line size="xs" width={width} />
+                    </span>
+                  )}
+                </For>
+              </Skeleton.Root>
+            }
+          >
+            <DiffNote>diff could not be rendered</DiffNote>
+          </Show>
         }
       >
         {(pool) => (

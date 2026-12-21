@@ -1,10 +1,15 @@
+import { t } from '@app/lib/i18n';
 import { defineBlock, type ExtractLoadType, LoadErrors } from '@core/block';
 import { lazy } from '@core/util/lazy';
 import { ok } from 'neverthrow';
+import { PrPageSkeleton } from './component/PrSkeletons';
 
 export const definition = defineBlock({
+  loading: PrPageSkeleton,
   name: 'pr',
-  description: 'View a GitHub pull request',
+  get description() {
+    return t('prPage.blockDescription');
+  },
   // Lazy so the Pierre/shiki diff stack stays out of the main chunk.
   component: lazy(() => import('./component/Block')),
   liveTrackingEnabled: false,

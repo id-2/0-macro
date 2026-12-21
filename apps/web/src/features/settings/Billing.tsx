@@ -1,16 +1,12 @@
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { TraceFlow } from '@app/observability/flow';
 import { useHasPaidAccess } from '@core/auth';
 import { toast } from '@core/component/Toast/Toast';
-import { enableMacroComputers, LOCAL_ONLY } from '@core/constant/featureFlags';
+import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { PERMISSION_IDS } from '@core/constant/permissions';
-import {
-  useLicenseStatus,
-  usePermissions,
-  useUserId,
-} from '@core/context/user';
+import { usePermissions, useUserId } from '@core/context/user';
+import { isAgentAccount, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import {
@@ -21,20 +17,23 @@ import {
   useSubscriptionStatusQuery,
   useTrialEligibilityQuery,
 } from '@queries/auth';
+import { useRoxComputersRollout } from '@queries/computers/computers';
 import { queryReadyGate } from '@queries/gate';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import type { PaidPlan } from '@service-auth/ai-billing-types';
+import type { BillingInterval } from '@service-auth/generated/schemas/billingInterval';
 import { createMemo, type JSX, Show, Suspense } from 'solid-js';
 import { BillingSettingsView } from './components/billing-settings-view';
-import { BillingComputers } from './computers/views/BillingComputers';
+import { SettingsPageSkeleton } from './components/settings-skeletons';
 import {
   getBillingState,
   getFreePlanCheckoutRequest,
+  planChangeMessage,
 } from './core/billing-state';
 
-const ConnectedTeamBillingBreakdown = lazyNamed(
-  () => import('./views/team-billing-breakdown'),
-  'ConnectedTeamBillingBreakdown'
+const TeamBillingBreakdown = lazyNamed(
+  () => import('./components/team-billing-breakdown'),
+  'TeamBillingBreakdown'
 );
 
 const BillingPreview =
@@ -47,7 +46,7 @@ export function Billing(
 ) {
   if (BillingPreview) {
     return (
-      <Suspense fallback={<p role="status">Loading billing…</p>}>
+      <Suspense fallback={<SettingsPageSkeleton label="Loading billing" />}>
         <BillingPreview
           renderLive={(controls) => (
             <LiveBilling controls={controls} section={props.section} />
@@ -66,11 +65,10 @@ function LiveBilling(props: {
   const permissions = usePermissions();
   const analytics = useAnalytics();
   const hasPaid = useHasPaidAccess();
-  const licenseStatus = useLicenseStatus();
   const userId = useUserId();
   const team = useCurrentTeamQuery();
   const summary = useAiBillingSummaryQuery();
-  const macroComputers = useFeatureFlag(enableMacroComputers);
+  const macroComputers = useRoxComputersRollout();
   const changePlan = useChangePlanMutation();
   const checkout = useCreateCheckoutSessionMutation();
   const portal = useCreateBillingPortalMutation();
@@ -116,12 +114,15 @@ function LiveBilling(props: {
       canManageSubscription: canManageSubscription() === true,
       teamReady: team.isSuccess,
       teamRole: teamRole(),
+      // An agent account's seat is included, never billed.
       teamPlans: team.isSuccess
-        ? team.data?.members.map((member) =>
-            (member as typeof member & { plan?: PaidPlan }).plan === 'max'
-              ? 'max'
-              : 'premium'
-          )
+        ? team.data?.members
+            .filter((member) => !isAgentAccount(tryRoxId(member.user_id)))
+            .map(
+              (member) =>
+                (member as typeof member & { plan?: PaidPlan }).plan ??
+                'premium'
+            )
         : undefined,
       summary: summary.isSuccess
         ? {
@@ -138,18 +139,29 @@ function LiveBilling(props: {
         trialEligibility.isSuccess && queryReadyGate(trialEligibility)
           ? trialEligibility.data.eligible
           : undefined,
-      trialing: licenseStatus() === 'trialing',
+      trialing: queryReadyGate(subscriptionStatus)
+        ? !!subscriptionStatus.data.trialEnd
+        : false,
+      interval: queryReadyGate(subscriptionStatus)
+        ? (subscriptionStatus.data.interval ?? undefined)
+        : undefined,
     });
 
-  const handleCheckout = async (plan: PaidPlan) => {
+  const handleCheckout = async (plan: PaidPlan, interval: BillingInterval) => {
     if (state().existingSubscription) return;
     const eligible = state().trialEligible;
     if (plan === 'premium' && eligible === undefined) return;
     try {
-      const url = await checkout.mutateAsync(
-        getFreePlanCheckoutRequest(plan, eligible === true)
+      const request = getFreePlanCheckoutRequest(
+        plan,
+        eligible === true,
+        interval
       );
-      analytics.track('subscription_start', { type: plan });
+      const url = await checkout.mutateAsync(request);
+      analytics.track('subscription_start', {
+        type: plan,
+        interval: request.interval,
+      });
       window.location.href = url;
     } catch (error) {
       console.error(error);
@@ -165,14 +177,8 @@ function LiveBilling(props: {
     try {
       const previousTier = state().tier;
       await changePlan.mutateAsync({ plan });
-      analytics.track('plan_changed', { plan });
-      toast.success(
-        plan === previousTier
-          ? `Keeping your ${plan === 'max' ? 'Max' : 'Pro'} plan. Your scheduled downgrade is canceled.`
-          : plan === 'max'
-            ? 'Upgraded to Max. Your larger AI allowance applies right away.'
-            : 'Pro will start at your next renewal. You keep Max until then.'
-      );
+      analytics.track('plan_changed', { plan, from: previousTier });
+      toast.success(planChangeMessage(previousTier, plan));
     } catch (error) {
       console.error(error);
       toast.failure("Couldn't change your plan. Please try again.");
@@ -218,17 +224,13 @@ function LiveBilling(props: {
                   ? subscriptionStatus.data.billing
                   : undefined
               }
-              fallback={<BillingComputers />}
             >
               {(billing) => (
                 <TraceFlow
                   name="team.billing.breakdown"
                   attributes={billingAttributes()}
                 >
-                  <ConnectedTeamBillingBreakdown
-                    billing={billing()}
-                    teamId={userTeam()?.id}
-                  />
+                  <TeamBillingBreakdown billing={billing()} />
                 </TraceFlow>
               )}
             </Show>
@@ -247,9 +249,11 @@ function LiveBilling(props: {
         fireAndForget(handleChangePlan(plan), 'billing-settings')
       }
       onManage={() => fireAndForget(handleManage(), 'billing-settings')}
-      onSelectPlan={(plan) =>
+      onSelectPlan={(plan, interval) =>
         fireAndForget(
-          effectiveHasPaid() ? handleChangePlan(plan) : handleCheckout(plan),
+          effectiveHasPaid()
+            ? handleChangePlan(plan)
+            : handleCheckout(plan, interval),
           'billing-settings'
         )
       }

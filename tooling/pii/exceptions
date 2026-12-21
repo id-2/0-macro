@@ -9,17 +9,15 @@
 #
 # Prefer placeholders (customer@example.com) over exceptions.
 
-# Preserve the pinned upstream API specification verbatim.
-crates/incus_client/spec/rest-api.yaml:lxc-devel@lists.linuxcontainers.org
-
 # Public DFARS citation in the legal terms, not a phone number.
 apps/marketing/src/app/routes/RouteTerms.tsx:252.227-7015
 
 # Established synthetic repository fixtures; retain their existing identities.
-crates/projects/src/outbound/pg_project_repo/tests.rs:owner@test.com
-crates/teams/src/outbound/team_repo/test.rs:user@user.com
+crates/projects/folder/outbound/src/pg_project_repo/tests.rs:owner@test.com
+crates/accounts/teams/outbound/src/team_repo/test.rs:user@user.com
 
 # Synthetic WhatsApp group JID required by the external-chat repository fixture.
+crates/comms/external_chat/outbound/src/pg/timeline/test.rs:12345@g.us
 crates/external_chat/src/outbound/pg/timeline/test.rs:12345@g.us
 
 # Schematic handle placeholder, not a person's address. Preserve generated auth

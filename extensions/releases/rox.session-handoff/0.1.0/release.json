@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "c39eb38871afdb58e0fecabb7b82c39c35f31b21086465de0c4c1bb912bed531",
+    "size": 3973,
+    "unpackedSize": 12313
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:a5f9567da928a58cba213b5c63f44704fcf05994ff062372b2259cb35b4e11a0",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSessionHandoff.ts",
+      "sha256": "b17771a705f155fa294d8ad102eb0e07c2f8b33ab827791a50abedb5b02ff6ee",
+      "size": 2320
+    },
+    {
+      "path": "locale/ru/ext-session-handoff.json",
+      "sha256": "765e0ccddb491a8fe5074dd762f3fdc6df4d90299b23819da91002471f6aabde",
+      "size": 3450
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "6548102ffe7c295ce8a93ed091a9f4724c764058920638e5fcab792691ade5e4",
+      "size": 1072
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "9105c9ec753d70a500667ce8f61cb1d864a36c0ea10109108ec5a1e02848b3cf",
+      "size": 5471
+    }
+  ],
+  "id": "rox.session-handoff",
+  "permissions": [
+    "files.read",
+    "sessions.read",
+    "sessions.start"
+  ],
+  "permissionsSha256": "69475f7d0cc0dc9e5d39590e1dbc9c944542b255388a573a91be029f74b19bc2",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

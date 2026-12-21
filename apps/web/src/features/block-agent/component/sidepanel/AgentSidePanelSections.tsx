@@ -15,6 +15,8 @@ import { createAgentActivitySource } from '@app/features/agent-session-activity/
 import { AgentActivitySection } from '@app/features/agent-session-activity/views/agent-activity-section';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import { ModelIcon } from '@core/component/AI/component/ProviderIcon';
@@ -23,8 +25,10 @@ import { enableAgentSessionActivity } from '@core/constant/featureFlags';
 import { openExternalUrl } from '@core/util/url';
 import GitBranch from '@icon/system/regular/git-branch.svg';
 import { useAttachmentReferencesQuery } from '@queries/storage/attachment-references';
+import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, For, Show, Suspense } from 'solid-js';
 import { useAgentSession } from '../../context/AgentSessionContext';
+import { shownSessionModel } from '../../state/session-model';
 import { sessionStatus } from '../../state/session-status';
 import { activityCounts, latestPlan } from '../../state/session-summary';
 import { CountSummary, SessionStatusPill, TodoList } from '../../ui';
@@ -40,6 +44,10 @@ import {
 export function AgentSidePanelSections() {
   const { sessionId, session, bot, metadata, messages } = useAgentSession();
 
+  const shownModel = () => {
+    const model = metadata()?.model ?? session()?.model;
+    return model && shownSessionModel(model, session()?.harness);
+  };
   const plan = createMemo(() => latestPlan(messages()));
   const changes = useOptionalChanges();
   const files = () => changes?.model.files() ?? [];
@@ -59,14 +67,19 @@ export function AgentSidePanelSections() {
       <Show when={sessionActivityFlag().enabled && sessionId()}>
         {(id) => <SessionActivitySection sessionId={id()} />}
       </Show>
-      <SidePanel.Section id="session" title="Session" defaultOpen order={10}>
+      <SidePanel.Section
+        id="session"
+        title={t('common.session')}
+        defaultOpen
+        order={10}
+      >
         <SidePanel.Grid>
-          <SidePanel.Row label="Status">
+          <SidePanel.Row label={t('common.status')}>
             <SessionStatusPill status={sessionStatus(metadata())} />
           </SidePanel.Row>
           <Show when={bot()?.name}>
             {(name) => (
-              <SidePanel.Row label="Agent">
+              <SidePanel.Row label={t('common.agent')}>
                 <SidePanel.Pill>
                   <span class="truncate">{name()}</span>
                 </SidePanel.Pill>
@@ -74,7 +87,7 @@ export function AgentSidePanelSections() {
             )}
           </Show>
           <Show when={showsSessionHarness(session() ?? {})}>
-            <SidePanel.Row label="Runtime">
+            <SidePanel.Row label={t('common.runtime')}>
               <SidePanel.Pill>
                 <span class="truncate">
                   {sessionHarnessTitle(session() ?? {})}
@@ -82,9 +95,9 @@ export function AgentSidePanelSections() {
               </SidePanel.Pill>
             </SidePanel.Row>
           </Show>
-          <Show when={metadata()?.model ?? session()?.model}>
+          <Show when={shownModel()}>
             {(model) => (
-              <SidePanel.Row label="Model">
+              <SidePanel.Row label={t('common.model')}>
                 <SidePanel.Pill>
                   <ModelIcon model={model()} class="size-3" />
                   <span class="truncate">
@@ -99,7 +112,7 @@ export function AgentSidePanelSections() {
           </Show>
           <Show when={sessionRepositoryUrl(session())}>
             {(url) => (
-              <SidePanel.Row label="Repository">
+              <SidePanel.Row label={t('common.repository')}>
                 <button
                   type="button"
                   class={`${SidePanel.pillClass} hover:bg-hover`}
@@ -113,14 +126,14 @@ export function AgentSidePanelSections() {
           </Show>
           <Show when={session()?.taskId}>
             {(taskId) => (
-              <SidePanel.Row label="Task">
+              <SidePanel.Row label={t('common.task')}>
                 <AgentTaskChip taskId={taskId()} />
               </SidePanel.Row>
             )}
           </Show>
           <Show when={session()?.pullRequestUrl}>
             {(url) => (
-              <SidePanel.Row label="Pull request">
+              <SidePanel.Row label={t('common.pullRequest')}>
                 <AgentPullRequestChip url={url()} />
               </SidePanel.Row>
             )}
@@ -130,7 +143,12 @@ export function AgentSidePanelSections() {
 
       <Show when={plan()}>
         {(entries) => (
-          <SidePanel.Section id="plan" title="Plan" defaultOpen order={15}>
+          <SidePanel.Section
+            id="plan"
+            title={t('common.plan')}
+            defaultOpen
+            order={15}
+          >
             <TodoList
               todos={entries().map((entry) => ({
                 content: entry.content,
@@ -180,7 +198,7 @@ export function AgentSidePanelSections() {
       </Show>
 
       <Show when={activity().some((item) => item.count > 0)}>
-        <SidePanel.Section id="activity" title="Activity" order={30}>
+        <SidePanel.Section id="activity" title={t('activity.title')} order={30}>
           <div class="text-xs text-ink-muted">
             <CountSummary items={activity()} />
           </div>
@@ -188,18 +206,26 @@ export function AgentSidePanelSections() {
       </Show>
 
       <ReferencesSectionConditional sessionId={sessionId()} />
+      <Show when={sessionId()}>
+        {(id) => (
+          <ExtensionSidePanelSections
+            object={{
+              type: 'agent-session',
+              id: id(),
+              title: metadata()?.title ?? session()?.name ?? '',
+            }}
+          />
+        )}
+      </Show>
     </>
   );
 }
 
 function SessionActivitySection(props: { sessionId: string }) {
-  const { turn } = useAgentSession();
   const source = createAgentActivitySource(() => props.sessionId);
   return (
     <AgentActivitySourceProvider value={source}>
-      <AgentActivitySection
-        live={turn() === 'running' || turn() === 'starting'}
-      />
+      <AgentActivitySection />
     </AgentActivitySourceProvider>
   );
 }
@@ -227,7 +253,9 @@ function ReferencesSectionConditional(props: { sessionId?: string }) {
           title={<SidePanel.CountTitle label="References" count={count()} />}
           order={40}
         >
-          <Suspense fallback={<SidePanel.Loading />}>
+          <Suspense
+            fallback={<Skeleton.List label="Loading references" count={2} />}
+          >
             <div class="text-xs">
               <References documentId={sessionId()} entityType="agent_session" />
             </div>

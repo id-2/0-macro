@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO \"User\" (\"id\", \"email\", \"organizationId\", \"rox_user_id\", \"isAgent\")\n        VALUES (\n            $1, $2, $3, $4,\n            COALESCE((SELECT BOOL_OR(u.\"isAgent\") FROM \"User\" u WHERE u.rox_user_id = $4), FALSE)\n        )\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "41bed5096da57efcbf7242e7cf7cf9d099122bc9421f5893d1132a8721e8d9b3"
+}

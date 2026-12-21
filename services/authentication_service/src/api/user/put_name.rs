@@ -4,14 +4,16 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_db_client::user::update_user_name::update_user_name;
+use rox_db_client::user::update_user_name::update_user_name;
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::EmptyResponse;
-use model::response::ErrorResponse;
-use model::user::PutUserNameQueryParams;
+use shared_types::response::EmptyResponse;
+use shared_types::response::ErrorResponse;
+use shared_types::user::PutUserNameQueryParams;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 /// Sets the name of a particular user
 #[utoipa::path(
@@ -25,11 +27,11 @@ use model::user::PutUserNameQueryParams;
         ),
         params(PutUserNameQueryParams),
     )]
-#[tracing::instrument(skip(ctx, authorization), fields(user_id = authorization.authorization.user.user_context.user_id, macro_user_id = authorization.authorization.user.user_context.fusion_user_id))]
+#[tracing::instrument(skip(ctx, authorization), fields(user_id = authorization.authorization.user.user_context.user_id, rox_user_id = authorization.authorization.user.user_context.fusion_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     Query(params): Query<PutUserNameQueryParams>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, Response> {
     tracing::info!("put_user_name");
 

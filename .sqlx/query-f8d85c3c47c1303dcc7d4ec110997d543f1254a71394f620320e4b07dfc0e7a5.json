@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO \"rox_user_email_verification\" (\"rox_user_id\", \"email\", \"is_verified\")\n        VALUES ($1, $2, $3)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f8d85c3c47c1303dcc7d4ec110997d543f1254a71394f620320e4b07dfc0e7a5"
+}

@@ -1,13 +1,17 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use model::document::FileType;
-use models_properties::EntityType;
+use properties_types::EntityType;
+use shared_types::document::FileType;
 use sqlx::PgPool;
 use sqs_client::search::{
     SearchQueueMessage, calendar_event::UpsertCalendarEvent, call::CallRecordMessage,
     channel::ChannelMessageUpdate, chat::ChatMessage, email::EmailThreadBatchMessage,
     project::UpsertProject,
+};
+use {
+    properties_outbound::entity_properties_get_query,
+    properties_outbound::entity_properties_get_query::EntityIdsWithPropertiesFilter,
 };
 
 use crate::config::BackfillPageSizes;
@@ -105,7 +109,7 @@ impl BackfillSource for PgBackfillSource {
         }
 
         let db_cursor = cursor.map(|c| (c.started_at, c.call_id));
-        let batch = macro_db_client::call_record::get::get_call_records_for_search_backfill(
+        let batch = rox_db_client::call_record::get::get_call_records_for_search_backfill(
             &self.db,
             self.page_sizes.calls as i64,
             db_cursor,
@@ -148,7 +152,7 @@ impl BackfillSource for PgBackfillSource {
         let user_ids = (!req.user_ids.is_empty()).then_some(&req.user_ids);
         let db_cursor = cursor.map(|c| (c.updated_at, c.message_id));
 
-        let batch = macro_db_client::chat::get::get_chat_messages_for_search_backfill(
+        let batch = rox_db_client::chat::get::get_chat_messages_for_search_backfill(
             &self.db,
             self.page_sizes.chats as i64,
             db_cursor,
@@ -245,7 +249,7 @@ impl BackfillSource for PgBackfillSource {
         cursor: Option<DocumentBackfillCursor>,
     ) -> Result<(SourcePage, Option<DocumentBackfillCursor>), BackfillError> {
         let db_cursor = cursor.map(|c| (c.updated_at, c.document_id));
-        let batch = macro_db_client::document::get_documents_search::get_documents_for_search(
+        let batch = rox_db_client::document::get_documents_search::get_documents_for_search(
             &self.db,
             self.page_sizes.documents as i64,
             db_cursor,
@@ -312,7 +316,7 @@ impl BackfillSource for PgBackfillSource {
             if page.is_empty() {
                 return Ok(SourcePage::empty());
             }
-            let rows = email_db_client::threads::get::get_thread_ids_with_macro_user_id_by_ids(
+            let rows = email_db_client::threads::get::get_thread_ids_with_rox_user_id_by_ids(
                 &self.db, page,
             )
             .await
@@ -329,7 +333,7 @@ impl BackfillSource for PgBackfillSource {
 
         let rows = match req.since {
             Some(since) => {
-                email_db_client::threads::get::get_paginated_thread_ids_with_macro_user_id_since(
+                email_db_client::threads::get::get_paginated_thread_ids_with_rox_user_id_since(
                     &self.db,
                     self.page_sizes.emails as i64,
                     offset as i64,
@@ -338,7 +342,7 @@ impl BackfillSource for PgBackfillSource {
                 .await
                 .map_err(BackfillError::Source)?
             }
-            None => email_db_client::threads::get::get_paginated_thread_ids_with_macro_user_id(
+            None => email_db_client::threads::get::get_paginated_thread_ids_with_rox_user_id(
                 &self.db,
                 self.page_sizes.emails as i64,
                 offset as i64,
@@ -363,26 +367,28 @@ impl BackfillSource for PgBackfillSource {
     async fn fetch_entity_properties(
         &self,
         req: &PropertiesBackfillRequest,
-        offset: usize,
+        after_entity_id: Option<String>,
     ) -> Result<PropertySourcePage, BackfillError> {
         let entity_type = EntityType::from_str(&req.entity_type)
             .map_err(|e| BackfillError::Source(anyhow::Error::new(e)))?;
 
-        let entity_ids =
-            properties::outbound::entity_properties_get_query::get_entity_ids_with_properties(
-                &self.db,
-                entity_type,
-                PROPERTIES_PAGE_SIZE as i64,
-                offset as i64,
-            )
-            .await
-            .map_err(BackfillError::Source)?;
+        let entity_ids = entity_properties_get_query::get_entity_ids_with_properties(
+            &self.db,
+            entity_type,
+            EntityIdsWithPropertiesFilter {
+                after_entity_id: after_entity_id.as_deref(),
+                updated_after: req.updated_after,
+                updated_before: req.updated_before,
+            },
+            PROPERTIES_PAGE_SIZE as i64,
+        )
+        .await
+        .map_err(BackfillError::Source)?;
 
-        let rows_consumed = entity_ids.len();
         Ok(PropertySourcePage {
+            last: entity_ids.len() < PROPERTIES_PAGE_SIZE,
             entity_ids,
             entity_type,
-            rows_consumed,
         })
     }
 
@@ -392,7 +398,7 @@ impl BackfillSource for PgBackfillSource {
         cursor: Option<CalendarEventBackfillCursor>,
     ) -> Result<(SourcePage, Option<CalendarEventBackfillCursor>), BackfillError> {
         let db_cursor = cursor.map(|c| (c.updated_at, c.event_id));
-        let batch = macro_db_client::calendar_event::get_events_for_backfill::get_calendar_events_for_search_backfill(
+        let batch = rox_db_client::calendar_event::get_events_for_backfill::get_calendar_events_for_search_backfill(
             &self.db,
             self.page_sizes.calendar_events as i64,
             db_cursor,
@@ -432,7 +438,7 @@ impl BackfillSource for PgBackfillSource {
         cursor: Option<ProjectBackfillCursor>,
     ) -> Result<(SourcePage, Option<ProjectBackfillCursor>), BackfillError> {
         let db_cursor = cursor.map(|c| (c.updated_at, c.project_id));
-        let batch = macro_db_client::projects::get_projects_for_search_backfill(
+        let batch = rox_db_client::projects::get_projects_for_search_backfill(
             &self.db,
             self.page_sizes.projects as i64,
             db_cursor,
@@ -491,22 +497,22 @@ fn email_source_page(
     index_override: Option<&str>,
 ) -> SourcePage {
     let mut by_user: HashMap<String, Vec<String>> = HashMap::new();
-    for (thread_id, macro_user_id) in rows {
+    for (thread_id, rox_user_id) in rows {
         by_user
-            .entry(macro_user_id)
+            .entry(rox_user_id)
             .or_default()
             .push(thread_id.to_string());
     }
 
     let messages: Vec<SearchQueueMessage> = by_user
         .into_iter()
-        .flat_map(|(macro_user_id, thread_ids)| {
+        .flat_map(|(rox_user_id, thread_ids)| {
             thread_ids
                 .chunks(batch_size)
                 .map(|chunk| {
                     SearchQueueMessage::ExtractEmailThreadBatch(EmailThreadBatchMessage {
                         thread_ids: chunk.to_vec(),
-                        macro_user_id: macro_user_id.clone(),
+                        rox_user_id: rox_user_id.clone(),
                         index_override: index_override.map(str::to_string),
                     })
                 })

@@ -1,0 +1,28 @@
+export default {
+  title: 'Downloads',
+  description: 'Get Rox on your computer and your phone.',
+  descriptionInDesktopApp: 'Get Rox on your phone.',
+  desktopTitle: 'Desktop app (Alpha)',
+  desktopDownload: 'Download Rox Alpha',
+  macosRequirement:
+    'Requires macOS 14 (Sonoma) or later on a Mac with Apple silicon.',
+  macosIntelRequirement:
+    'Requires macOS 14 (Sonoma) or later on a Mac with an Intel processor.',
+  macosAnyChipRequirement: 'Requires macOS 14 (Sonoma) or later.',
+  macChipHint: 'Not sure? Apple menu → About This Mac shows your chip.',
+  linuxRequirement: 'For 64-bit Linux, as an AppImage.',
+  desktopPlatforms: 'Available for macOS and Linux.',
+  downloadForMacos: 'Download for macOS',
+  downloadForAppleSilicon: 'Download for Apple silicon',
+  downloadForIntelMac: 'Download for Intel',
+  downloadForMacAppleSilicon: 'Download for Mac (Apple silicon)',
+  downloadForMacIntel: 'Download for Mac (Intel)',
+  downloadForLinux: 'Download for Linux',
+  mobileTitle: 'Mobile app',
+  scanDescription: 'Scan the code to get Rox on your phone.',
+  phone: 'Phone',
+  appStorePrompt: 'Download Rox on the App Store',
+  googlePlayPrompt: 'Get Rox on Google Play',
+  copyLink: 'Copy link',
+  copyStoreLink: 'Copy {{store}} link',
+};

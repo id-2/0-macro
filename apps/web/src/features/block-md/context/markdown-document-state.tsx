@@ -11,7 +11,7 @@ import type {
 } from '@core/component/LexicalMarkdown/plugins';
 import type { FloatingStyle } from '@core/component/LexicalMarkdown/plugins/find-and-replace';
 import { createParamsState } from '@core/component/ParamsProvider';
-import type { NodeIdMappings } from '@macro-inc/lexical-core/plugins/nodeIdPlugin';
+import type { NodeIdMappings } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
 import type { LexicalEditor } from 'lexical';
 import { createSignal } from 'solid-js';
 import { createStore, type Store } from 'solid-js/store';
@@ -22,6 +22,7 @@ import type {
 } from '../comments/commentType';
 
 type MdData = {
+  outlineOpen?: boolean;
   editor?: LexicalEditor;
   /** Durable nodeId <-> nodeKey mapping for the main editor (from the nodeId plugin). */
   mapping?: NodeIdMappings;

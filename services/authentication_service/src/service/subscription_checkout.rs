@@ -1,10 +1,10 @@
 //! Subscription checkout policy, independent of HTTP and the payment provider.
 
-use std::{collections::HashMap, future::Future};
+use std::{collections::HashMap, future::Future, num::NonZeroU64};
 
-use macro_user_id::user_id::MacroUserIdStr;
-use teams::domain::model::SeatPlan;
+use rox_user_id::user_id::RoxUserIdStr;
 use thiserror::Error;
+use {teams_core::model::BillingCadence, teams_core::model::SeatPlan};
 
 #[cfg(test)]
 mod test;
@@ -40,9 +40,14 @@ pub struct TrialEligibility {
 /// Authenticated purchase intent; the caller cannot choose a customer or price ID.
 pub struct CheckoutRequest<'a> {
     /// Identity established by the authentication boundary.
-    pub user_id: MacroUserIdStr<'a>,
+    pub user_id: RoxUserIdStr<'a>,
     /// Requested seat plan.
     pub plan: SeatPlan,
+    /// How often the subscription bills.
+    pub interval: BillingCadence,
+    /// Seats to buy: one per member when a team owner upgrades the team, so
+    /// the whole team moves to the plan together; one for a person.
+    pub seats: NonZeroU64,
     /// Request the introductory Premium trial instead of immediate billing.
     pub onboarding_trial: bool,
     /// Return destination after successful checkout.
@@ -107,7 +112,7 @@ pub trait CheckoutGateway: Send + Sync {
     /// Resolve the authenticated account's billing customer.
     fn customer(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Option<Self::Customer>, Self::Error>> + Send;
     /// Include every page and every subscription status.
     fn history(
@@ -117,7 +122,7 @@ pub trait CheckoutGateway: Send + Sync {
     /// Read the offer already granted by the invite domain.
     fn invite_promotion(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Option<String>, Self::Error>> + Send;
     /// Resolve an active promotion code.
     fn promotion(
@@ -149,7 +154,7 @@ impl<G: CheckoutGateway> CheckoutService<G> {
     #[tracing::instrument(skip_all, err)]
     pub async fn trial_eligibility(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> Result<TrialEligibility, CheckoutError<G::Error>> {
         let customer = self
             .gateway
@@ -173,7 +178,11 @@ impl<G: CheckoutGateway> CheckoutService<G> {
         &self,
         request: CheckoutRequest<'_>,
     ) -> Result<CheckoutResult, CheckoutError<G::Error>> {
-        if !SeatPlan::PURCHASABLE.contains(&request.plan) {
+        // Premium is sold monthly only, so an annual checkout starts at
+        // Business.
+        if !SeatPlan::PURCHASABLE.contains(&request.plan)
+            || request.plan < SeatPlan::cheapest_at(request.interval)
+        {
             return Err(CheckoutError::PlanUnavailable);
         }
         let customer = self
@@ -225,7 +234,7 @@ impl<G: CheckoutGateway> CheckoutService<G> {
         })
     }
 
-    async fn invite_promotion(&self, user: &MacroUserIdStr<'_>) -> Option<G::Promotion> {
+    async fn invite_promotion(&self, user: &RoxUserIdStr<'_>) -> Option<G::Promotion> {
         let offer = async {
             match self.gateway.invite_promotion(user).await? {
                 Some(code) => self.gateway.promotion(&code).await,

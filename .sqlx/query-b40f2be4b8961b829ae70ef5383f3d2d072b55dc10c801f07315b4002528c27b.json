@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kb_record_meta SET title_snapshot = $2, updated_at = NOW() WHERE document_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b40f2be4b8961b829ae70ef5383f3d2d072b55dc10c801f07315b4002528c27b"
+}

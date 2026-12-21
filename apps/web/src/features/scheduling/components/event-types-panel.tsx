@@ -1,4 +1,5 @@
 import { SearchBar } from '@app/components/view-shell';
+import { DEFAULT_LANGUAGE, t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import {
   ContextMenuContent,
@@ -8,6 +9,7 @@ import {
 } from '@core/component/ContextMenu';
 import { touchHandler } from '@core/directive/touchHandler';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { formatDuration } from '@core/util/duration';
 import External from '@icon/system/regular/arrow-square-out.svg';
 import ArrowsClockwise from '@icon/system/regular/arrows-clockwise.svg';
 import Copy from '@icon/system/regular/copy.svg';
@@ -42,6 +44,8 @@ export function EventTypesPanel(props: {
   link: (event: EventType) => string;
   /** Pinned above the links, such as the scheduling tutorial row. */
   listStart?: JSX.Element;
+  /** Shown in place of the first-link prompt when there are no links. */
+  empty?: JSX.Element;
 }) {
   const [localSearch, setSearch] = createSignal('');
   const search = () => (props.search ?? localSearch()).trim();
@@ -123,7 +127,7 @@ export function EventTypesPanel(props: {
             onSelect={() => props.onCopy(menu.event)}
           >
             <Copy class="size-4" />
-            Copy link
+            {t('scheduling.copyLink')}
           </Item>
           <Item
             class={menu.context ? MENU_ITEM_CLASS : undefined}
@@ -136,7 +140,7 @@ export function EventTypesPanel(props: {
             }}
           >
             <External class="size-4" />
-            Preview
+            {t('scheduling.previewAction')}
           </Item>
         </Group>
         <Show when={props.canEdit}>
@@ -151,7 +155,7 @@ export function EventTypesPanel(props: {
               }}
             >
               <Pencil class="size-4" />
-              Edit
+              {t('scheduling.editAction')}
             </Item>
             <Item
               class={menu.context ? MENU_ITEM_CLASS : undefined}
@@ -164,7 +168,7 @@ export function EventTypesPanel(props: {
               }}
             >
               <Copy class="size-4" />
-              Duplicate
+              {t('scheduling.duplicateAction')}
             </Item>
           </Group>
           <Group>
@@ -174,7 +178,7 @@ export function EventTypesPanel(props: {
               onSelect={() => setRemoving(menu.event.id)}
             >
               <Trash class="size-4" />
-              Delete
+              {t('common.delete')}
             </Item>
           </Group>
         </Show>
@@ -185,8 +189,8 @@ export function EventTypesPanel(props: {
     <div class="@container/booking-links flex min-w-0 flex-col gap-1">
       <Show when={props.search === undefined}>
         <SearchBar
-          label="Search booking links"
-          placeholder="Search booking links…"
+          label={t('scheduling.searchLinksLabel')}
+          placeholder={t('scheduling.searchLinksPlaceholder')}
           value={localSearch()}
           onValueChange={setSearch}
           class="mb-3 max-w-md"
@@ -197,19 +201,21 @@ export function EventTypesPanel(props: {
         <For
           each={filtered()}
           fallback={
-            <div class="flex flex-col items-center gap-3 px-6 py-8 text-center">
-              <Link class="size-7 text-ink-muted" />
-              <h2 class="font-semibold">
-                {search()
-                  ? 'No matching event types'
-                  : 'Create your first booking link'}
-              </h2>
-              <p class="max-w-sm text-sm text-ink-muted">
-                {search()
-                  ? 'Try a different title or link.'
-                  : 'Choose a duration and availability, then share your link.'}
-              </p>
-            </div>
+            <Show when={search() || !props.empty} fallback={props.empty}>
+              <div class="flex flex-col items-center gap-3 px-6 py-8 text-center">
+                <Link class="size-7 text-ink-muted" />
+                <h2 class="font-semibold">
+                  {search()
+                    ? t('scheduling.noMatchingBookingLinks')
+                    : t('scheduling.createFirstBookingLink')}
+                </h2>
+                <p class="max-w-sm text-sm text-ink-muted">
+                  {search()
+                    ? t('scheduling.tryDifferentTitleOrLink')
+                    : t('scheduling.linksEmptyDescription')}
+                </p>
+              </div>
+            </Show>
           }
         >
           {(event) => {
@@ -357,7 +363,10 @@ export function EventTypesPanel(props: {
                         })}
                       >
                         <Timer aria-hidden="true" class="size-3" />
-                        {event.durationMinutes}m
+                        {formatDuration(
+                          event.durationMinutes,
+                          DEFAULT_LANGUAGE
+                        )}
                       </Badge>
                       <Badge
                         variant="outline"
@@ -372,13 +381,13 @@ export function EventTypesPanel(props: {
                           .with('individual', () => (
                             <>
                               <User aria-hidden="true" class="size-3" />
-                              Individual
+                              {t('scheduling.individual')}
                             </>
                           ))
                           .with('collective', () => (
                             <>
                               <Users aria-hidden="true" class="size-3" />
-                              Collective
+                              {t('scheduling.collective')}
                             </>
                           ))
                           .with('roundRobin', () => (
@@ -387,16 +396,20 @@ export function EventTypesPanel(props: {
                                 aria-hidden="true"
                                 class="size-3"
                               />
-                              Round robin
+                              {t('scheduling.roundRobin')}
                             </>
                           ))
                           .exhaustive(() => null)}
                       </Badge>
                       <Dropdown>
                         <Dropdown.Trigger
-                          aria-label={`Options for ${event.title}`}
+                          aria-label={t('scheduling.optionsForLink', {
+                            title: event.title,
+                          })}
                           tooltip={{
-                            content: `Options for ${event.title}`,
+                            content: t('scheduling.optionsForLink', {
+                              title: event.title,
+                            }),
                             disabled: true,
                           }}
                           variant="ghost"
@@ -424,20 +437,20 @@ export function EventTypesPanel(props: {
                   <Show when={props.canEdit && removing() === event.id}>
                     <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-edge-muted pt-4">
                       <p class="flex-1 text-sm">
-                        Delete this event type? Existing bookings are kept.
+                        {t('scheduling.deleteBookingLinkPrompt')}
                       </p>
                       <Button
                         variant="ghost"
                         onClick={() => setRemoving(undefined)}
                       >
-                        Keep
+                        {t('scheduling.keepAction')}
                       </Button>
                       <Button
                         variant="secondary"
                         disabled={props.saving}
                         onClick={() => props.onDelete(event)}
                       >
-                        Delete event type
+                        {t('scheduling.deleteBookingLink')}
                       </Button>
                     </div>
                   </Show>
@@ -475,11 +488,15 @@ export function EventTypesPanel(props: {
         >
           <MobileDrawer.Portal>
             <MobileDrawer.Overlay />
-            <MobileDrawer.Content aria-label="Booking link actions">
+            <MobileDrawer.Content
+              aria-label={t('scheduling.bookingLinkActions')}
+            >
               <MobileDrawer.Handle class="pb-1" />
               <SchedulingDrawerHeader
-                title={drawerEvent()?.title ?? 'Booking link'}
-                closeLabel="Close booking link actions"
+                title={
+                  drawerEvent()?.title ?? t('scheduling.bookingLinkFallback')
+                }
+                closeLabel={t('scheduling.closeBookingLinkActions')}
                 onClose={() => setDrawerOpen(false)}
               />
               <MobileDrawer.ScrollBody

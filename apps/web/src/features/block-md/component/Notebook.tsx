@@ -20,7 +20,7 @@ import {
   restoreScrollAnchor,
   type ScrollAnchor,
 } from '@core/util/scrollAnchor';
-import type { LoroManager } from '@macro-inc/collaboration/collab/manager';
+import type { LoroManager } from '@rox-one/collaboration/collab/manager';
 import { makeResizeObserver } from '@solid-primitives/resize-observer';
 import { makePersisted } from '@solid-primitives/storage';
 import {
@@ -40,6 +40,7 @@ import { markdownWideMode } from '../wide-mode';
 import { DocumentDiscussion } from './DocumentDiscussion';
 import { InlineTaskGithubPullRequests } from './InlineTaskGithubPullRequests';
 import { InlineTaskProperties } from './InlineTaskProperties';
+import { InlineTaskTimeLogged } from './InlineTaskTimeLogged';
 import { MarkdownEditor } from './MarkdownEditor';
 import { useMarkdownName } from './MarkdownNameProvider';
 import {
@@ -124,7 +125,8 @@ export function Notebook(props: {
   const canUseLexicalStateDebugger = useCanUseLexicalStateDebugger();
   const outline = useMarkdownOutline({
     editor: () => md.editor,
-    enabled: () => outlineFitsGutter(contentInset()) && !isMobile(),
+    enabled: () =>
+      !md.outlineOpen && outlineFitsGutter(contentInset()) && !isMobile(),
   });
 
   const hasComment = createMemo(() => {
@@ -240,7 +242,7 @@ export function Notebook(props: {
         hotkeyToken: TOKENS.block.focus,
         description: 'Focus Title or Markdown Editor',
         keyDownHandler: (event) => {
-          if (ownsEnter(event?.target)) return false;
+          if (md.outlineOpen || ownsEnter(event?.target)) return false;
           const titleEditor = md.titleEditor;
           const markdownEditor = md.editor;
           const docName = untrack(documentName);
@@ -254,25 +256,6 @@ export function Notebook(props: {
           }
           return false;
         },
-        hide: true,
-      })
-    );
-  });
-
-  // The document shares its split scope with the view hosting it, and views
-  // like Drive bind Tab there to cycle their tabs, which closes the document.
-  // This override eclipses those commands while the document is mounted:
-  // Tab is left to the editors (title to body, list indent) and to native
-  // focus order.
-  createEffect(() => {
-    const currentScopeId = scopeId();
-    if (!currentScopeId) return;
-    untrack(() =>
-      registerHotkey({
-        hotkey: ['tab', 'shift+tab'],
-        scopeId: currentScopeId,
-        description: 'Move focus within document',
-        keyDownHandler: () => false,
         hide: true,
       })
     );
@@ -414,6 +397,7 @@ export function Notebook(props: {
         <SkillDescriptionField />
         <div class="mb-6 flex flex-row flex-wrap items-center gap-2 text-sm empty:hidden">
           <InlineTaskProperties />
+          <InlineTaskTimeLogged />
           <InlineTaskGithubPullRequests />
           <TaskDuplicateMatchPill />
         </div>

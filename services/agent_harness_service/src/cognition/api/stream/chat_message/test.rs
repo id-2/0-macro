@@ -2,21 +2,21 @@ use super::*;
 use crate::cognition::api::context::test::{
     ADMISSION_TEST_USER, TestAdmission, admission_errors, test_api_context, test_model_access,
 };
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 fn admission_request(chat_id: Option<String>) -> HttpSendChatMessageRequest {
     HttpSendChatMessageRequest {
-        speed: agent::ModelSpeed::Standard,
+        speed: agent_loop::ModelSpeed::Standard,
         content: "hello".into(),
         chat_id,
-        model: chat::domain::models::FREE_MODEL.into(),
+        model: ai_chat_core::models::FREE_MODEL.into(),
         additional_instructions: None,
         attachments: None,
         toolset: ToolSet::None,
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn admission_rejects_before_chat_creation_or_streaming(pool: sqlx::PgPool) {
     let ctx = test_api_context(pool.clone()).await;
     for error in admission_errors() {
@@ -29,7 +29,7 @@ async fn admission_rejects_before_chat_creation_or_streaming(pool: sqlx::PgPool)
             let result = send_chat_message_inner(
                 state,
                 model_access,
-                MacroUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
+                RoxUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
                 BearerToken(String::new()),
                 admission_request(chat_id),
             )
@@ -41,7 +41,7 @@ async fn admission_rejects_before_chat_creation_or_streaming(pool: sqlx::PgPool)
             assert!(result.stream_id.is_some());
             assert_eq!(
                 *admission.calls.lock().unwrap(),
-                vec![(ADMISSION_TEST_USER.into(), ai_usage::AiFeature::Chat)]
+                vec![(ADMISSION_TEST_USER.into(), ai_usage_core::AiFeature::Chat)]
             );
         }
     }
@@ -61,7 +61,7 @@ async fn admission_rejects_before_chat_creation_or_streaming(pool: sqlx::PgPool)
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn permission_failures_precede_admission(pool: sqlx::PgPool) {
     let ctx = test_api_context(pool.clone()).await;
     let chat_id = uuid::Uuid::now_v7().to_string();
@@ -77,7 +77,7 @@ async fn permission_failures_precede_admission(pool: sqlx::PgPool) {
         let result = send_chat_message_inner(
             state.clone(),
             test_model_access(&state).await,
-            MacroUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
+            RoxUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
             BearerToken(String::new()),
             admission_request(Some(chat_id.clone())),
         )
@@ -92,7 +92,7 @@ async fn permission_failures_precede_admission(pool: sqlx::PgPool) {
         let result = send_chat_message_inner(
             state.clone(),
             test_model_access(&state).await,
-            MacroUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
+            RoxUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
             BearerToken(String::new()),
             request,
         )
@@ -104,14 +104,14 @@ async fn permission_failures_precede_admission(pool: sqlx::PgPool) {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn disabled_admission_allows_authorized_request_to_reach_chat_creation(pool: sqlx::PgPool) {
     let ctx = test_api_context(pool.clone()).await;
     let model_access = test_model_access(&ctx).await;
     let mut state = (*ctx).clone();
-    state.ai_admission = Arc::new(ai_billing::BillingAdmissionService::new(
+    state.ai_admission = Arc::new(ai_billing_core::BillingAdmissionService::new(
         ctx.ai_billing.clone(),
-        ai_usage::AiUsageEnforcement::default(),
+        ai_usage_core::AiUsageEnforcement::default(),
     ));
     // Closed billing storage must not block disabled admission. Execution then
     // stops at chat creation without starting real AI work.
@@ -119,7 +119,7 @@ async fn disabled_admission_allows_authorized_request_to_reach_chat_creation(poo
     let error = send_chat_message_inner(
         state,
         model_access,
-        MacroUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
+        RoxUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
         BearerToken(String::new()),
         admission_request(None),
     )
@@ -131,14 +131,14 @@ async fn disabled_admission_allows_authorized_request_to_reach_chat_creation(poo
 
 /// A scoped hidden session's chat runs no tools: asking for any is refused
 /// before admission, and a tool-free chat goes on to admission as before.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_scoped_session_chats_without_tools(pool: sqlx::PgPool) {
-    use agent_correlation::context::{Attribution, scope_attribution};
-    use agent_correlation::scope::SessionScope;
+    use agent_attribution::scope::SessionScope;
+    use {agent_attribution::context::Attribution, agent_attribution::context::scope_attribution};
 
     let ctx = test_api_context(pool).await;
     let send = |scope: SessionScope, toolset: ToolSet| {
-        let admission = TestAdmission::rejecting(ai_billing::AiAdmissionError::Unavailable);
+        let admission = TestAdmission::rejecting(ai_billing_core::AiAdmissionError::Unavailable);
         let mut state = (*ctx).clone();
         state.ai_admission = admission.clone();
         let attribution = Attribution {
@@ -158,7 +158,7 @@ async fn a_scoped_session_chats_without_tools(pool: sqlx::PgPool) {
                 send_chat_message_inner(
                     state,
                     model_access,
-                    MacroUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
+                    RoxUserIdStr::parse_from_str(ADMISSION_TEST_USER).unwrap(),
                     BearerToken(String::new()),
                     request,
                 ),
@@ -176,7 +176,9 @@ async fn a_scoped_session_chats_without_tools(pool: sqlx::PgPool) {
     let (error, admitted) = send(SessionScope::NoSend, ToolSet::None).await;
     assert_eq!(
         error.status,
-        Some(admission_status(ai_billing::AiAdmissionError::Unavailable))
+        Some(admission_status(
+            ai_billing_core::AiAdmissionError::Unavailable
+        ))
     );
     assert_eq!(admitted, 1);
 }

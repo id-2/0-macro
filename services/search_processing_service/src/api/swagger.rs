@@ -1,7 +1,7 @@
 use utoipa::OpenApi;
 
 use crate::api::health;
-use model::response::EmptyResponse;
+use shared_types::response::EmptyResponse;
 
 #[derive(OpenApi)]
 #[openapi(
@@ -18,7 +18,7 @@ use model::response::EmptyResponse;
                 ),
         ),
         tags(
-            (name = "search processing service", description = "Rox Search Processing Service")
+            (name = "search processing service", description = "Macro Search Processing Service")
         )
     )]
 pub struct ApiDoc;

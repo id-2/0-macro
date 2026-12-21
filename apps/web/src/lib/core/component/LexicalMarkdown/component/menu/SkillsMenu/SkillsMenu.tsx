@@ -1,5 +1,7 @@
 import { makeDeleteAction } from '@app/features/next-soup/actions/make-delete-action';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { createComposerSourceGroups } from '@app/lib/extension-host/views/composer-sources';
+import { t } from '@app/lib/i18n';
 import type {
   ComposeSkillProps,
   ComposeSkillSuccess,
@@ -20,6 +22,7 @@ import { useSlashMenuPullRequests } from '@queries/soup/slash-menu-pull-requests
 import { useSystemSkillsQuery } from '@queries/storage/system-skills';
 import type { SystemSkillSummary } from '@service-storage/generated/schemas/systemSkillSummary';
 import { cn, Surface } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { $createTextNode, $insertNodes, type LexicalEditor } from 'lexical';
 import {
   createEffect,
@@ -48,11 +51,14 @@ import {
   REMOVE_SKILL_SEARCH_COMMAND,
 } from '../../../plugins/skills';
 import type { MenuOperations } from '../../../shared/inlineMenu';
+import type { ExtensionMentionItem } from '../../../utils/mentionsUtils';
 import { AgentCommandRow } from '../AgentCommandsMenu/AgentCommandRow';
 import { filterCommands } from '../AgentCommandsMenu/filterCommands';
 import { ItemBin } from '../MentionsMenu/components/ItemBin';
+import { MentionRetryRow } from '../MentionsMenu/components/MentionRetryRow';
 import { MentionsMenuItem } from '../MentionsMenu/components/MentionsMenuItem';
 import { useEntityMention } from '../MentionsMenu/hooks/useEntityMention';
+import { insertExtensionMention } from '../MentionsMenu/utils/mentionHandlers';
 import { useMenuKeyboardNavigation } from '../useMenuKeyboardNavigation';
 import { McpRow } from './McpRow';
 import { PullRequestRow } from './PullRequestRow';
@@ -106,7 +112,7 @@ type SkillsMenuProps = {
  */
 export function SkillsMenu(props: SkillsMenuProps) {
   return (
-    <Suspense>
+    <Suspense fallback={null}>
       <SkillsMenuInner {...props} />
     </Suspense>
   );
@@ -118,7 +124,7 @@ function SkillsMenuInner(props: SkillsMenuProps) {
   const searchTerm = debouncedDependent(props.menu.searchTerm, 60);
   const activeSearchTerm = () => (props.menu.isOpen() ? searchTerm() : '');
 
-  const { entities: userSkills } = useEntityMention({
+  const { entities: userSkills, isLoading: skillsLoading } = useEntityMention({
     buckets: ['skill'],
     searchTerm: activeSearchTerm,
     enabled: props.menu.isOpen,
@@ -162,7 +168,40 @@ function SkillsMenuInner(props: SkillsMenuProps) {
     );
   });
   const commandOffset = () => pullRequestOffset() + pullRequests().length;
-  const newSkillIndex = () => commandOffset() + commands().length;
+
+  // Package slash commands come after every host command. Each row names its
+  // package, so a name the host also uses reads as the package's.
+  const packageSources = createComposerSourceGroups({
+    role: 'slash',
+    query: activeSearchTerm,
+    open: props.menu.isOpen,
+  });
+  const packageGroups = () =>
+    packageSources
+      .groups()
+      .filter(
+        (group) =>
+          group.status === 'failed' ||
+          (group.status === 'ready' && group.rows.length > 0)
+      );
+  const packageRows = createMemo(() =>
+    packageGroups().flatMap((group) =>
+      group.rows.map(
+        (row): ExtensionMentionItem => ({
+          kind: 'extension',
+          id: `${group.key}#${row.id}`,
+          data: {
+            sourceKey: group.key,
+            label: row.label,
+            detail: row.detail ? `${row.detail} · ${group.title}` : group.title,
+            insert: row.insert,
+          },
+        })
+      )
+    )
+  );
+  const packageOffset = () => commandOffset() + commands().length;
+  const newSkillIndex = () => packageOffset() + packageRows().length;
 
   const [selectedIndex, setSelectedIndex] = createSignal(0);
   const [mountSelection, setMountSelection] = createSignal<Selection | null>();
@@ -259,6 +298,11 @@ function SkillsMenuInner(props: SkillsMenuProps) {
     });
   };
 
+  const insertPackageRow = (item: ExtensionMentionItem) => {
+    removeSearch();
+    insertExtensionMention(props.editor, item);
+  };
+
   const insertCommand = (command: AgentCommandItem) => {
     props.editor.dispatchCommand(INSERT_AGENT_COMMAND_COMMAND, command);
     setMenuOpen(false);
@@ -317,6 +361,8 @@ function SkillsMenuInner(props: SkillsMenuProps) {
       const selectedPullRequest =
         pullRequests()[selectedIndex() - pullRequestOffset()];
       const selectedCommand = commands()[selectedIndex() - commandOffset()];
+      const selectedPackageRow =
+        packageRows()[selectedIndex() - packageOffset()];
       if (selectedItem) {
         itemAction(selectedItem);
       } else if (selectedMcp) {
@@ -325,6 +371,8 @@ function SkillsMenuInner(props: SkillsMenuProps) {
         insertPullRequest(selectedPullRequest);
       } else if (selectedCommand) {
         insertCommand(selectedCommand);
+      } else if (selectedPackageRow) {
+        insertPackageRow(selectedPackageRow);
       } else {
         void createNewSkill();
       }
@@ -406,9 +454,16 @@ function SkillsMenuInner(props: SkillsMenuProps) {
                 <Show
                   when={skills().length > 0}
                   fallback={
-                    <div class="px-3.5 pb-2 text-xs text-ink-extra-muted">
-                      {searchTerm() ? 'No matching skills' : 'No skills yet'}
-                    </div>
+                    <Show
+                      when={!skillsLoading()}
+                      fallback={
+                        <Skeleton.List label="Loading skills" count={3} />
+                      }
+                    >
+                      <div class="px-3.5 pb-2 text-xs text-ink-extra-muted">
+                        {searchTerm() ? 'No matching skills' : 'No skills yet'}
+                      </div>
+                    </Show>
                   }
                 >
                   <For each={skills()}>
@@ -455,15 +510,23 @@ function SkillsMenuInner(props: SkillsMenuProps) {
                   <Show
                     when={mcps().length > 0}
                     fallback={
-                      <div class="px-3.5 pb-2 text-xs text-ink-extra-muted">
-                        {mcpsError()
-                          ? 'Could not load connections'
-                          : mcpsLoading()
-                            ? 'Loading connections…'
+                      <Show
+                        when={!mcpsLoading() || mcpsError()}
+                        fallback={
+                          <Skeleton.List
+                            label="Loading connections"
+                            count={2}
+                          />
+                        }
+                      >
+                        <div class="px-3.5 pb-2 text-xs text-ink-extra-muted">
+                          {mcpsError()
+                            ? 'Could not load connections'
                             : searchTerm()
                               ? 'No matching connections'
                               : 'No connections yet'}
-                      </div>
+                        </div>
+                      </Show>
                     }
                   >
                     <For each={mcps()}>
@@ -496,13 +559,24 @@ function SkillsMenuInner(props: SkillsMenuProps) {
                     <Show
                       when={pullRequests().length > 0}
                       fallback={
-                        <div class="px-3.5 pb-2 text-xs text-ink-extra-muted">
-                          {pullRequestQuery.isError
-                            ? 'Could not load pull requests'
-                            : pullRequestQuery.isPending
-                              ? 'Loading pull requests…'
+                        <Show
+                          when={
+                            !pullRequestQuery.isPending ||
+                            pullRequestQuery.error !== null
+                          }
+                          fallback={
+                            <Skeleton.List
+                              label="Loading pull requests"
+                              count={2}
+                            />
+                          }
+                        >
+                          <div class="px-3.5 pb-2 text-xs text-ink-extra-muted">
+                            {pullRequestQuery.error !== null
+                              ? 'Could not load pull requests'
                               : 'No matching pull requests'}
-                        </div>
+                          </div>
+                        </Show>
                       }
                     >
                       <For each={pullRequests()}>
@@ -560,6 +634,49 @@ function SkillsMenuInner(props: SkillsMenuProps) {
                   </ItemBin>
                 </div>
               </Show>
+              <For each={packageGroups()}>
+                {(group) => (
+                  <div class="mt-2 border-t border-edge pt-2">
+                    <ItemBin
+                      label={group.title}
+                      binType="extension"
+                      isSelected={
+                        selectedIndex() >= packageOffset() &&
+                        selectedIndex() < newSkillIndex()
+                      }
+                    >
+                      <For
+                        each={packageRows().filter(
+                          (item) => item.data.sourceKey === group.key
+                        )}
+                      >
+                        {(item) => {
+                          const index = () =>
+                            packageOffset() + packageRows().indexOf(item);
+                          return (
+                            <MentionsMenuItem
+                              item={item}
+                              index={index()}
+                              selected={selectedIndex() === index()}
+                              itemAction={() => insertPackageRow(item)}
+                              setIndex={setSelectedIndexFromMouse}
+                              setOpen={setMenuOpen}
+                            />
+                          );
+                        }}
+                      </For>
+                      <Show when={group.status === 'failed'}>
+                        <MentionRetryRow
+                          message={t('extensionHost.composerSourceFailed', {
+                            name: group.title,
+                          })}
+                          onRetry={() => packageSources.retry(group.key)}
+                        />
+                      </Show>
+                    </ItemBin>
+                  </div>
+                )}
+              </For>
             </div>
             <div class="mt-1 pt-1 border-t border-edge">
               <div

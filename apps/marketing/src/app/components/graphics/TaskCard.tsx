@@ -16,7 +16,7 @@ import type { Component, JSX } from 'solid-js';
 import { For, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import IconGithub from '../../../assets/icons/icon-github.svg';
-import { MacroMarkIcon } from './MacroMarkIcon';
+import { RoxMarkIcon } from './RoxMarkIcon';
 
 // ---------------------------------------------------------------------------
 // A single task, drawn as the product draws it — the same panel the lifecycle
@@ -84,7 +84,7 @@ const PRIORITY: Record<
 };
 
 export type TaskActivity = {
-  /** A face for a person, the Rox mark for the agent, or a PR disc for work
+  /** A face for a person, the Macro mark for the agent, or a PR disc for work
       the agent did on a branch. */
   who: { kind: 'person'; src: string } | { kind: 'agent' } | { kind: 'pr' };
   body: JSX.Element;
@@ -137,7 +137,7 @@ const Face = (p: { src: string; size: number }) => (
   />
 );
 
-/** Rox's face wherever it acts as a participant: the brand mark in orange on
+/** Macro's face wherever it acts as a participant: the brand mark in orange on
     a black disc. The mark's viewBox is 182x119, so it is sized by width with
     its height following — forcing it square squashes the three strokes. */
 const AgentFace = (p: { size: number }) => (
@@ -146,7 +146,7 @@ const AgentFace = (p: { size: number }) => (
     class="tcp-disc"
     style={{ background: '#000', height: `${p.size}px`, width: `${p.size}px` }}
   >
-    <MacroMarkIcon
+    <RoxMarkIcon
       style={{
         color: 'var(--a0)',
         display: 'block',

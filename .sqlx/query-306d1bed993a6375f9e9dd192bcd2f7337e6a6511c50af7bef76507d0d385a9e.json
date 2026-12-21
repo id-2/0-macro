@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO extension_user_data (profile_id, package_id, user_id, key, value, revision)\n            SELECT $1, $2, rows.user_id, rows.key, rows.value, rows.revision\n            FROM UNNEST($3::text[], $4::text[], $5::text[], $6::jsonb[], $7::bigint[])\n                AS rows(audience, user_id, key, value, revision)\n            WHERE rows.audience = 'user'\n              AND EXISTS (SELECT 1 FROM \"User\" u WHERE u.id = rows.user_id)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "JsonbArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "306d1bed993a6375f9e9dd192bcd2f7337e6a6511c50af7bef76507d0d385a9e"
+}

@@ -3,70 +3,68 @@ use crate::service::{
     subscription_plan::PlanChangeError,
     subscription_status::{
         SubscriptionNextInvoice,
+        billing::BillingInterval,
         billing_facts::{
-            BillingAccess, BillingComputer, BillingSeat, RecurringItem, RecurringItemKind,
-            SubscriptionBillingFacts,
+            BillingAccess, BillingSeat, RecurringItem, RecurringItemKind, SubscriptionBillingFacts,
         },
     },
 };
-use ai_billing::domain::SubscriptionScope;
-use hosted_runtimes::domain::{
-    ids::ComputerId, lifecycle::Billing as ComputerBilling, models::BillingInterval,
-    ports::ComputerRepo, size::CatalogEntry,
-};
-use macro_user_id::user_id::MacroUserIdStr;
+use ai_billing_core::SubscriptionScope;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
-use teams::domain::{
-    model::{SeatPrices, TeamRole},
+use teams_core::{
+    model::{TeamError, TeamMember, TeamRole},
     team_repo::TeamRepository,
 };
+use teams_outbound::sdk::SeatPrices;
 
 #[derive(Clone)]
-pub struct StripeBillingReader<Teams, Computers> {
+pub struct StripeBillingReader<Teams> {
     teams: Teams,
-    computers: Computers,
     seat_prices: SeatPrices,
 }
 
-impl<Teams: TeamRepository, Computers: ComputerRepo> StripeBillingReader<Teams, Computers> {
-    pub fn new(teams: Teams, computers: Computers, seat_prices: SeatPrices) -> Self {
-        Self {
-            teams,
-            computers,
-            seat_prices,
-        }
+impl<Teams: TeamRepository<stripe_sdk_types::StripeSdk>> StripeBillingReader<Teams> {
+    pub fn new(teams: Teams, seat_prices: SeatPrices) -> Self {
+        Self { teams, seat_prices }
     }
 
     /// Return ownership/role facts without fetching provider financial data.
     pub async fn access(
         &self,
         scope: SubscriptionScope,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> Result<BillingAccess, PlanChangeError> {
         match scope {
             SubscriptionScope::Personal => Ok(BillingAccess::Personal),
-            SubscriptionScope::Team { team_id } => {
-                let owner = self
-                    .teams
-                    .get_team_owner(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let members = self
-                    .teams
-                    .get_team_members(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let role = if owner == *user {
-                    Some(TeamRole::Owner)
-                } else {
-                    members
-                        .iter()
-                        .find(|member| member.user_id == *user)
-                        .map(|member| member.role)
-                };
-                Ok(BillingAccess::Team(role))
-            }
+            SubscriptionScope::Team { team_id } => Ok(self.team_directory(&team_id, user).await?.0),
         }
+    }
+
+    async fn team_directory(
+        &self,
+        team_id: &uuid::Uuid,
+        user: &RoxUserIdStr<'_>,
+    ) -> Result<(BillingAccess, Vec<TeamMember<'_>>), PlanChangeError> {
+        let owner = match self.teams.get_team_owner(team_id).await {
+            Ok(owner) => owner,
+            Err(TeamError::TeamDoesNotExist) => return Ok((BillingAccess::Team(None), Vec::new())),
+            Err(error) => return Err(anyhow::Error::from(error).into()),
+        };
+        let members = self
+            .teams
+            .get_team_members(team_id)
+            .await
+            .map_err(anyhow::Error::from)?;
+        let role = if owner == *user {
+            Some(TeamRole::Owner)
+        } else {
+            members
+                .iter()
+                .find(|member| member.user_id == *user)
+                .map(|member| member.role)
+        };
+        Ok((BillingAccess::Team(role), members))
     }
 
     #[tracing::instrument(name = "billing.subscription.read", skip_all, err)]
@@ -75,11 +73,14 @@ impl<Teams: TeamRepository, Computers: ComputerRepo> StripeBillingReader<Teams, 
         stripe: &Arc<stripe::Client>,
         subscription: &stripe::Subscription,
         scope: SubscriptionScope,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> Result<Option<SubscriptionBillingFacts>, PlanChangeError> {
-        let (access, seats, computers) = self.directory(scope, user).await?;
+        let (access, seats) = self.directory(scope, user).await?;
+        if !access.can_view() {
+            return Ok(None);
+        }
         let provider_items = if subscription.items.has_more {
-            teams::outbound::customer_repo::list_subscription_items(stripe, &subscription.id)
+            teams_outbound::customer_repo::list_subscription_items(stripe, &subscription.id)
                 .await
                 .map_err(anyhow::Error::from)?
         } else {
@@ -89,9 +90,6 @@ impl<Teams: TeamRepository, Computers: ComputerRepo> StripeBillingReader<Teams, 
         let mut interval = None;
         let mut items = Vec::new();
         for item in provider_items {
-            // A computer's own price carries its id too (schedule phases drop item metadata).
-            let computer_id = teams::outbound::customer_repo::item_computer_uuid(&item)
-                .map(ComputerId::new_from_uuid);
             // Any of these hides the whole breakdown; say which item did.
             let Some(price) = item.price else {
                 tracing::warn!(subscription_item = %item.id, "billing breakdown dropped: item has no price");
@@ -113,16 +111,10 @@ impl<Teams: TeamRepository, Computers: ComputerRepo> StripeBillingReader<Teams, 
             interval = Some(fixed.interval);
             let unit_amount = fixed.unit_amount;
             let price_id = price.id.clone();
-            let kind = RecurringItemKind::for_provider_price(
-                &self.seat_prices,
-                &computers,
-                &price_id,
-                computer_id,
-            );
+            let kind = RecurringItemKind::for_provider_price(&self.seat_prices, &price_id);
             items.push(RecurringItem {
                 kind,
                 price_id,
-                computer_id,
                 quantity: item.quantity.unwrap_or(1),
                 unit_amount,
                 name: price
@@ -140,7 +132,6 @@ impl<Teams: TeamRepository, Computers: ComputerRepo> StripeBillingReader<Teams, 
             interval,
             items,
             seats,
-            computers,
             next_invoice,
         }))
     }
@@ -149,80 +140,22 @@ impl<Teams: TeamRepository, Computers: ComputerRepo> StripeBillingReader<Teams, 
     async fn directory(
         &self,
         scope: SubscriptionScope,
-        user: &MacroUserIdStr<'_>,
-    ) -> Result<(BillingAccess, Vec<BillingSeat>, Vec<BillingComputer>), PlanChangeError> {
+        user: &RoxUserIdStr<'_>,
+    ) -> Result<(BillingAccess, Vec<BillingSeat>), PlanChangeError> {
         match scope {
             SubscriptionScope::Personal => {
                 // The price determines the plan for a personal subscription; one seat belongs to its caller.
-                Ok((
-                    BillingAccess::Personal,
-                    vec![BillingSeat { plan: None }],
-                    vec![],
-                ))
+                Ok((BillingAccess::Personal, vec![BillingSeat { plan: None }]))
             }
             SubscriptionScope::Team { team_id } => {
-                let owner = self
-                    .teams
-                    .get_team_owner(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let members = self
-                    .teams
-                    .get_team_members(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let role = if owner == *user {
-                    Some(TeamRole::Owner)
-                } else {
-                    members
-                        .iter()
-                        .find(|member| member.user_id == *user)
-                        .map(|member| member.role)
-                };
+                let (access, members) = self.team_directory(&team_id, user).await?;
                 let seats = members
                     .iter()
                     .map(|member| BillingSeat {
                         plan: Some(member.plan),
                     })
                     .collect();
-                let mut computers = Vec::new();
-                for record in self
-                    .computers
-                    .list_for_team(team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?
-                {
-                    let Ok(computer) = record.into_healthy() else {
-                        continue;
-                    };
-                    // A computer whose billing ended is no longer on the bill.
-                    if !computer.state.is_live()
-                        || matches!(computer.state.billing, ComputerBilling::EndsAt { .. })
-                    {
-                        continue;
-                    }
-                    let status = computer
-                        .status(0, chrono::Utc::now(), self.computers.policy())
-                        .status;
-                    computers.push(BillingComputer {
-                        id: computer.id,
-                        catalog_entry: CatalogEntry {
-                            id: computer.catalog_entry,
-                            size: computer.size,
-                            resources: computer.resources,
-                        },
-                        price_id: match &computer.funding {
-                            hosted_runtimes::domain::models::Funding::Stripe { price_id } => {
-                                Some(price_id.clone())
-                            }
-                            hosted_runtimes::domain::models::Funding::Comped { .. } => None,
-                        },
-                        name: computer.name,
-                        status,
-                        included: matches!(computer.state.billing, ComputerBilling::Comped { .. }),
-                    });
-                }
-                Ok((BillingAccess::Team(role), seats, computers))
+                Ok((access, seats))
             }
         }
     }

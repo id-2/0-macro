@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE kb_record_meta\n                SET extracted_text = $2,\n                    byte_size = $3,\n                    content_sha256 = $4,\n                    updated_at = NOW()\n                WHERE document_id = $1\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7791277e0d908df9366acbfc4b6684160016bde9f4ccc273e24d5ec811c6b4c7"
+}

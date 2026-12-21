@@ -1,12 +1,12 @@
 use lexical_client::LexicalClient;
-use macro_env_var::{env_var, maybe_env_vars};
+use rox_env_var::{env_var, maybe_env_vars};
 use sync_service_client::SyncServiceClient;
 
 use crate::service::{auth::Auth, db::Db, s3::S3};
 
 env_var! {
     pub struct EnvVars {
-        /// macrodb url
+        /// roxdb url
         pub DatabaseUrl,
         /// fusionauth url
         pub FusionauthBaseUrl,
@@ -68,7 +68,7 @@ impl DocContentClients {
 
 /// The context containing everything we need to use in the CLI
 pub struct SeedCliContext {
-    /// Database connection to macrodb
+    /// Database connection to roxdb
     pub db: Db,
     /// Fusionauth client
     pub fusionauth_client: Auth,

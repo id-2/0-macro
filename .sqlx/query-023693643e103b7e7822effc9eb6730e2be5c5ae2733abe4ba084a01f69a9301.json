@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_sources AS (\n                SELECT $1::text AS source_id\n                UNION ALL\n                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n                UNION ALL\n                SELECT cp.channel_id::text FROM comms_channel_participants cp\n                WHERE cp.user_id = $1 AND cp.left_at IS NULL\n            )\n            SELECT\n                kb.id,\n                kb.user_id,\n                kb.team_id,\n                kb.root_project_id,\n                kb.name,\n                kb.description,\n                kb.is_default_inbox,\n                kb.created_at,\n                kb.updated_at\n            FROM kb_databases kb\n            JOIN \"Project\" p ON p.id = kb.root_project_id AND p.\"deletedAt\" IS NULL\n            WHERE kb.deleted_at IS NULL\n              AND (\n                  p.\"userId\" = $1\n                  OR EXISTS (\n                      SELECT 1\n                      FROM entity_access ea\n                      JOIN caller_sources cs ON cs.source_id = ea.source_id\n                      WHERE ea.entity_type = 'project'\n                        AND ea.entity_id::text = kb.root_project_id\n                  )\n              )\n            ORDER BY kb.is_default_inbox DESC, kb.created_at ASC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "root_project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_default_inbox",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "023693643e103b7e7822effc9eb6730e2be5c5ae2733abe4ba084a01f69a9301"
+}

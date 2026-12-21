@@ -1,0 +1,56 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "8af61ba7b7bb349d47bb6e1511e8b6115083ad606f0265d3f12e4d93aa8a2608",
+    "size": 4002,
+    "unpackedSize": 11064
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:fc73c9f58c33ce19106b7bee4fac49da2a42c8b22473dff4ea2a3b3d9de7d143",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extComputerControl.ts",
+      "sha256": "004587264eaabb2ea17ff6e690f4c3193f9f81adbcf73f492780f8a63d3ee9b6",
+      "size": 2359
+    },
+    {
+      "path": "locale/ru/ext-computer-control.json",
+      "sha256": "d2e6404bec898e73e7479de8085416719b2621bcd399af8725dde271e2883469",
+      "size": 3559
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "00194949e534288ed77d2cc9a4771b4c2cbd3f61bfdf055ef7ead40df6ccecb8",
+      "size": 994
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "ff898f3bec0eea96f886d39fb5cf5ec4f4e6a6f51afedaab8dc63f7b7feab6e9",
+      "size": 4152
+    }
+  ],
+  "id": "rox.computer-control",
+  "permissions": [
+    "computer.control",
+    "sessions.read"
+  ],
+  "permissionsSha256": "f393a65330308796ae1e05c89cd326c3eb64a181ea693319cda246140bd66065",
+  "platforms": [
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

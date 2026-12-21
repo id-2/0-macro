@@ -1,0 +1,38 @@
+# Notices for `rox.session-environment`
+
+`rox.session-environment` adapts the remote SSH session environment selection flow
+and four-class error model (`unknown-host`, `not-a-directory`, `unavailable`, `refused`)
+of `@deepseek-ai/dsh-client-ui-environment` (0.2.3-alpha.4) from
+https://github.com/deepseek-ai/deepseek-harness at commit
+`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`, path `packages/experimental/client-ui-environment`.
+
+| Rox file | Upstream reference | Mode |
+|---|---|---|
+| `crates/extension_packages/src/session_environment/mod.rs` | `src/index.ts`, `src/types.ts`, `environment-ssh` | rewritten in Rust |
+| `apps/web/src/extensions/rox.session-environment/model.ts` | `src/types.ts` | rewritten in TypeScript |
+| `apps/web/src/extensions/rox.session-environment/views.tsx` | `src/client/*` | rewritten in SolidJS |
+
+Not reused: remote Node daemon (`@deepseek-ai/dsh-environment/daemon.js`),
+pinned `@vscode/ripgrep` download, `change_host` model tool, `icon.svg`, DeepSeek branding.
+
+## MIT License (deepseek-ai/deepseek-harness)
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

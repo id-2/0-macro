@@ -9,12 +9,7 @@ const wiring = vi.hoisted(() => ({
   userId: 'tour-user',
   settings: vi.fn(),
   links: [] as unknown[],
-  native: [] as {
-    server_name: string;
-    authenticated: boolean;
-    enabled: boolean;
-  }[],
-  pipedream: [] as { server_name: string; enabled: boolean }[],
+  connected: [] as string[],
   queries: vi.fn(),
 }));
 
@@ -23,6 +18,16 @@ vi.mock('@solid-primitives/media', () => ({ createMediaQuery: () => desktop }));
 const [flagOn, setFlagOn] = createSignal(true);
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: () => () => ({ enabled: flagOn() }),
+}));
+// `override` is what VITE_ENABLE_IN_APP_TOURS set at build time.
+const toursFlag = vi.hoisted(() => ({
+  key: 'enable-in-app-tours-v2',
+  override: undefined as boolean | undefined,
+  fallback: true,
+}));
+vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
+  enableInAppTours: toursFlag,
 }));
 vi.mock('@core/context/user', () => ({ useUserId: () => () => wiring.userId }));
 vi.mock('@core/constant/SettingsState', () => ({
@@ -34,16 +39,13 @@ vi.mock('@queries/email/link', () => ({
     return { isSuccess: true, data: { links: wiring.links } };
   },
 }));
-vi.mock('@queries/mcp-servers', () => ({
-  useMcpServersQuery: () => {
-    wiring.queries('native');
-    return { isSuccess: true, data: wiring.native };
-  },
-}));
-vi.mock('@queries/pipedream-connectors', () => ({
-  usePipedreamConnectionsQuery: () => {
-    wiring.queries('pipedream');
-    return { isSuccess: true, data: wiring.pipedream };
+vi.mock('@queries/connectors', () => ({
+  useConnectors: () => {
+    wiring.queries('connectors');
+    return {
+      ready: () => true,
+      connectedApps: () => new Set(wiring.connected),
+    };
   },
 }));
 
@@ -61,7 +63,7 @@ const withVideo = defineViewTour({
 const linear = defineViewTour({
   id: 'linear',
   title: 'Linear',
-  connector: { kind: 'mcp', label: 'Linear', tools: ['Linear'] },
+  connector: { kind: 'mcp', label: 'Linear', apps: ['linear'] },
   steps,
 });
 const key = (id: string) => `macro:tour:${id}:tour-user`;
@@ -72,11 +74,11 @@ beforeEach(() => {
   vi.stubEnv('DEV', false);
   setDesktop(true);
   setFlagOn(true);
+  toursFlag.override = undefined;
   localStorage.clear();
   wiring.userId = 'tour-user';
   wiring.links = [];
-  wiring.native = [];
-  wiring.pipedream = [];
+  wiring.connected = [];
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -96,7 +98,7 @@ describe('ViewTour', () => {
 
   it('saves a dismissal per user and stays hidden afterwards', () => {
     const view = render(() => <ViewTour tour={plain} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(saved('plain')).toEqual({ status: 'dismissed' });
     view.unmount();
@@ -106,15 +108,15 @@ describe('ViewTour', () => {
 
   it('completes and saves from the last step', () => {
     render(() => <ViewTour tour={plain} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
     expect(screen.getByRole('dialog', { name: 'Second step' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
     expect(saved('plain')).toEqual({ status: 'completed' });
   });
 
   it('resumes an unfinished tour at the last step reached', () => {
     const view = render(() => <ViewTour tour={plain} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
     expect(saved('plain')).toEqual({ status: 'active', step: 1 });
     view.unmount();
     render(() => <ViewTour tour={plain} />);
@@ -127,19 +129,33 @@ describe('ViewTour', () => {
     expect(screen.getByRole('dialog', { name: 'First step' })).toBeTruthy();
   });
 
-  it('reopens on localhost without touching saved dismissals', () => {
+  it('keeps a dismissal on a localhost dev build', () => {
+    vi.stubEnv('DEV', true);
+    vi.stubGlobal('location', { hostname: 'localhost' });
+    const view = render(() => <ViewTour tour={plain} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(saved('plain')).toEqual({ status: 'dismissed' });
+    view.unmount();
+    render(() => <ViewTour tour={plain} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reopens on localhost for a tour author without touching saved dismissals', () => {
+    toursFlag.override = true;
     vi.stubEnv('DEV', true);
     vi.stubGlobal('location', { hostname: 'localhost' });
     localStorage.setItem(key('plain'), JSON.stringify({ status: 'dismissed' }));
     render(() => <ViewTour tour={plain} />);
     expect(screen.getByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(saved('plain')).toEqual({ status: 'dismissed' });
   });
 
   it('unmounts off desktop without saving a dismissal', () => {
     render(() => <ViewTour tour={withVideo} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Demo video' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Смотреть: Demo video' })
+    );
     expect(document.querySelector('iframe')).toBeTruthy();
     setDesktop(false);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -151,10 +167,12 @@ describe('ViewTour', () => {
 
   it('closes the video from the × above it, with no YouTube link', () => {
     render(() => <ViewTour tour={withVideo} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Demo video' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Смотреть: Demo video' })
+    );
     expect(document.querySelector('iframe')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /YouTube/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть видео' }));
     expect(document.querySelector('iframe')).toBeNull();
   });
 
@@ -163,25 +181,18 @@ describe('ViewTour', () => {
     expect(wiring.queries).not.toHaveBeenCalled();
   });
 
-  it('offers the connector until it is linked, using the onboarding rule', () => {
+  it('offers the connector until the app is connected', () => {
+    wiring.connected = ['notion'];
     const view = render(() => <ViewTour tour={linear} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Linear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Подключить Linear' }));
     expect(wiring.settings).toHaveBeenCalledWith('Connected');
     view.unmount();
 
-    // A native connection remains usable alongside unrelated Pipedream apps.
-    wiring.native = [
-      { server_name: 'Linear', authenticated: true, enabled: true },
-    ];
-    wiring.pipedream = [{ server_name: 'notion', enabled: true }];
-    const second = render(() => <ViewTour tour={linear} />);
-    expect(screen.queryByRole('button', { name: 'Connect Linear' })).toBeNull();
-    second.unmount();
-
-    wiring.native = [];
-    wiring.pipedream = [{ server_name: 'linear', enabled: true }];
+    wiring.connected = ['linear'];
     render(() => <ViewTour tour={linear} />);
-    expect(screen.queryByRole('button', { name: 'Connect Linear' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Подключить Linear' })
+    ).toBeNull();
   });
 
   it('renders extra actions', () => {
@@ -248,9 +259,9 @@ describe('ViewTour waiting hint', () => {
     const hint = () => document.querySelector('[data-tour-hint]');
     expect(hint()?.textContent).toContain('Open the thing to continue');
     expect(hint()?.textContent).toContain('1 / 4');
-    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Закрыть' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Пропустить' }));
     expect(hint()?.textContent).toContain('2 / 4');
   });
 });

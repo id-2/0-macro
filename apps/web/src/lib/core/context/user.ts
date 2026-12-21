@@ -45,7 +45,7 @@ export function deriveIsAuthenticated(
   return false;
 }
 
-export const [UserContextProvider, useUserContext] =
+export const [UserContextProvider, useUserContext, useOptionalUserContext] =
   createAssertedContextProvider('UserContext', (): UserContextValue => {
     const query = useUserInfoQuery({ enabled: shouldQueryUserInfo });
 
@@ -68,7 +68,7 @@ export const [UserContextProvider, useUserContext] =
     const email = createMemo(() => userInfo()?.email);
     const permissions = createMemo(() => userInfo()?.permissions ?? []);
     const author = createMemo(
-      () => userInfo()?.name || userInfo()?.email || 'Rox User'
+      () => userInfo()?.name || userInfo()?.email || 'Macro User'
     );
     const licenseStatus = createMemo(() => userInfo()?.licenseStatus);
     const tutorialCompleted = createMemo(() => userInfo()?.tutorialComplete);

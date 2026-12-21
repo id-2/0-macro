@@ -4,12 +4,14 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, ErrorResponse};
-use model_entity::EntityType;
-use notification::domain::item_preferences::ItemNotificationPreferenceError;
+use entity_kind::EntityType;
+use notification_core::item_preferences::ItemNotificationPreferenceError;
 use serde::{Deserialize, Serialize};
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use utoipa::{IntoParams, ToSchema};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
@@ -58,11 +60,11 @@ pub struct SnoozeParams {
 #[tracing::instrument(skip(ctx, user))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(UnsubscribeItemPathParams { item_type, item_id }): Path<UnsubscribeItemPathParams>,
     Query(params): Query<SnoozeParams>,
 ) -> Result<Response, Response> {
-    let user_id = user.authorization.user.macro_user_id;
+    let user_id = user.authorization.user.rox_user_id;
     let entity = item_type.with_entity_string(item_id);
 
     let saved = match (params.mentions_only, params.snoozed_until) {

@@ -63,7 +63,7 @@ describe('validInviteEmails', () => {
   it('normalizes case before deduplication and self exclusion', () => {
     expect(
       validInviteEmails(
-        ['ADA@ROX.ONE', 'ada@rox.one', 'ME@ROX.ONE'],
+        ['ADA@Rox.one', 'ada@rox.one', 'ME@ROX.ONE'],
         'me@rox.one'
       )
     ).toEqual(['ada@rox.one']);

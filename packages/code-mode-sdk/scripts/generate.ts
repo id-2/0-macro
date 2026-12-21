@@ -10,9 +10,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderSdkDocs } from '@macro-inc/sdk-docs/render';
-import ts from 'typescript';
+import { renderSdkDocs } from '@rox-one/sdk-docs/render';
+import ts from 'typescript6';
 import { entityDirectories } from './catalog';
+import { paidMembers, withoutPaid } from './paid';
 import { packageEntityDocs, readMarkdownPages } from './typedoc';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -96,6 +97,7 @@ const postReads = new Set([
   'auth.getUserNames',
   'auth.getUserNamesWithEmail',
   'cognition.decisions',
+  'cognition.decisionsBatch',
   'cognition.getBatchPreview',
   'cognition.getChatHistoryBatchMessagesHandler',
   'cognition.getUsageHandler',
@@ -104,6 +106,9 @@ const postReads = new Set([
   'properties.getBulkEntityProperties',
   // Checks a routine as saving would, and saves nothing.
   'scheduled-action.checkScheduledAction',
+  // What a routine's runs, and the caller's routines, spent on AI.
+  'scheduled-action.getScheduledActionRunUsage',
+  'scheduled-action.listScheduledActionsUsage',
   'search.simpleUnifiedSearch',
   'search.unifiedSearch',
   'storage.getBatchCallRecordPreview',
@@ -119,12 +124,14 @@ const postReads = new Set([
   'storage.previewCrmRecords',
   'storage.previewSmartTag',
   'storage.queryCrmPipelineRows',
+  'storage.kbClassifyRecord',
   'storage.taskSimilaritySearchHandler',
   'storage.validateCrmEmailRules',
   'unfurl.getUnfurlBulk',
 ]);
 const labels: Record<string, string> = {
   'cognition.decisions': 'Classify content',
+  'cognition.decisionsBatch': 'Classify content',
   'cognition.structuredCompletion': 'Generate structured content',
   'scheduled-action.checkScheduledAction': 'Check routine',
   'storage.postItemsSoupAst': 'Browse workspace',
@@ -182,7 +189,7 @@ await artifact('operations.json', `${JSON.stringify(operations, null, 2)}\n`);
 const { HOSTS } = await import(`${root}packages/sdk/src/config.ts`);
 await artifact('hosts.json', `${JSON.stringify(HOSTS, null, 2)}\n`);
 
-// Declarations that stored routine code is type-checked against, and the
+// Declarations that programs and stored routine code are type-checked against, and the
 // fingerprint a routine records: the SDK version plus a hash of these types,
 // so any change to the API's shape is a new fingerprint.
 const sdkRoot = join(root, 'packages/sdk');
@@ -193,21 +200,29 @@ const config = ts.getParsedCommandLineOfConfigFile(
 );
 if (!config) throw new Error('SDK tsconfig.build.json is unreadable');
 const declarations: Record<string, string> = {};
-const emitted = ts
-  .createProgram(config.fileNames, config.options)
-  .emit(undefined, (file, text) => {
-    declarations[relative(config.options.outDir ?? '', file)] = text;
-  });
+const program = ts.createProgram(config.fileNames, config.options);
+const emitted = program.emit(undefined, (file, text) => {
+  declarations[relative(config.options.outDir ?? '', file)] = text;
+});
 if (emitted.emitSkipped) throw new Error('SDK declarations failed to emit');
 const files = Object.fromEntries(
   Object.entries(declarations).sort(([a], [b]) => a.localeCompare(b))
 );
+// The same files with every method that spends AI allowance left out: a step
+// that fails to check against them is a paid one. Part of the fingerprint, so
+// a method that starts to cost something has stored code checked again.
+const free = withoutPaid(files, paidMembers(program, sdkRoot));
 const { version } = await Bun.file(join(sdkRoot, 'package.json')).json();
 const hash = new Bun.CryptoHasher('sha256')
-  .update(JSON.stringify(files))
+  .update(JSON.stringify([files, free]))
   .digest('hex')
   .slice(0, 12);
+// Handlebars' declarations stay out of the fingerprint: only attended
+// programs import it, and routines record the fingerprint.
+const handlebars = await Bun.file(
+  join(root, 'node_modules/handlebars/types/index.d.ts')
+).text();
 await artifact(
   'sdk-types.json',
-  `${JSON.stringify({ fingerprint: `${version}+${hash}`, files })}\n`
+  `${JSON.stringify({ fingerprint: `${version}+${hash}`, files, free, handlebars })}\n`
 );

@@ -3,9 +3,9 @@ import {
   type GraphicsDocument,
   type TextFitRequest,
   translation,
-} from '@macro-inc/graphics';
+} from '@rox-one/graphics';
 import { expect, type Page, test } from '@playwright/test';
-import { prepareCanvasEdit } from '../../../../../../services/ai-editing-worker/src/canvas/operations';
+import { prepareCanvasEdit } from '../../../../../../services/ai_editing_service/src/canvas/operations';
 
 async function fit(
   page: Page,

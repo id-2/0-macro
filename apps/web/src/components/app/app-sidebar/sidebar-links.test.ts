@@ -8,15 +8,10 @@ const linksOnKey = (links: SidebarItem[], key: ValidHotkey) =>
     .map((link) => link.id);
 
 describe('buildSidebarLinks', () => {
-  it('sends g i to Notifications when it is on the rail', () => {
-    const links = buildSidebarLinks(false, false, false, true, false);
+  it('sends g i to Notifications and g h to Home', () => {
+    const links = buildSidebarLinks(false, false, false, false, true);
     expect(linksOnKey(links, 'i')).toEqual(['notifications']);
     expect(linksOnKey(links, 'h')).toEqual(['home']);
-  });
-
-  it('keeps g i on Home without Notifications', () => {
-    const links = buildSidebarLinks(false, false, false, false, false);
-    expect(linksOnKey(links, 'i')).toEqual(['home']);
   });
 
   it('gives every go-to letter one destination, with Sent on g s', () => {
@@ -28,4 +23,22 @@ describe('buildSidebarLinks', () => {
       expect(linksOnKey(links, 't')).toEqual(['tasks']);
     }
   });
+});
+
+it('omits CRM navigation and its hotkey for a denied member', () => {
+  const denied = buildSidebarLinks(false, false, false, false, false);
+  expect(denied.some((link) => link.id === 'companies')).toBe(false);
+  expect(linksOnKey(denied, 'o')).toEqual([]);
+  const allowed = buildSidebarLinks(false, false, false, false, true);
+  expect(linksOnKey(allowed, 'o')).toEqual(['companies']);
+});
+
+it('registers Go to Contacts on g b for solo users even when CRM is omitted', () => {
+  const soloLinks = buildSidebarLinks(false, false, false, false, false);
+  expect(soloLinks.find((link) => link.id === 'contacts')).toMatchObject({
+    id: 'contacts',
+    href: '/contacts',
+    hotkey: 'b',
+  });
+  expect(linksOnKey(soloLinks, 'b')).toEqual(['contacts']);
 });

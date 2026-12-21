@@ -1,0 +1,17 @@
+{
+  "id": "rox.control-package",
+  "version": "0.1.0",
+  "manifest": "rox-extension.json",
+  "web": {
+    "entry": "apps/web/src/extensions/rox.control-package/index.tsx"
+  },
+  "server": null,
+  "license": "MIT",
+  "notices": [
+    "Independent Rox acceptance control package (test-only; excluded from the 50 curated catalog adaptations)."
+  ],
+  "testOnly": true,
+  "excludedFromCatalogCount": true,
+  "archiveSha256": null,
+  "signature": null
+}

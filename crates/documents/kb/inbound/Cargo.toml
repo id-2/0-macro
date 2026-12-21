@@ -1,0 +1,39 @@
+[package]
+edition = "2024"
+name = "kb_inbound"
+publish = false
+version = "0.1.0"
+
+[features]
+ai_tools = ["dep:ai_toolset", "dep:async-trait", "dep:schemars", "kb_core/ai_tools"]
+
+[dependencies]
+agent_attribution = { workspace = true }
+ai_toolset = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
+axum = { workspace = true }
+kb_core = { workspace = true }
+model_error_response = { workspace = true }
+rox_authorization_core = { workspace = true, default-features = false }
+rox_authorization_inbound = { workspace = true, default-features = false }
+rox_user_id = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, features = ["chrono", "uuid"] }
+uuid = { workspace = true, features = ["serde", "v7"] }
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+
+[dev-dependencies]
+kb_core = { workspace = true, features = ["testing"] }
+anyhow = { workspace = true }
+chrono = { workspace = true }
+http-body-util = { workspace = true }
+kb_outbound = { workspace = true, features = ["postgres"] }
+model_user = { workspace = true }
+rootcause = { workspace = true }
+rox_db_migrator = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tower = { workspace = true }

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_sources AS (\n                SELECT $1::text AS source_id\n                UNION ALL\n                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n                UNION ALL\n                SELECT cp.channel_id::text FROM comms_channel_participants cp\n                WHERE cp.user_id = $1 AND cp.left_at IS NULL\n            )\n            SELECT COUNT(*) AS \"cnt!\"\n            FROM kb_record_meta rm\n            JOIN \"Document\" d ON d.id = rm.document_id\n            LEFT JOIN \"Project\" p ON p.id = d.\"projectId\" AND p.\"deletedAt\" IS NULL\n            WHERE d.\"deletedAt\" IS NULL\n              AND rm.inbox_state = 'inbox'\n              AND (\n                  d.owner = $1\n                  OR EXISTS (\n                      SELECT 1 FROM entity_access ea\n                      JOIN caller_sources cs ON cs.source_id = ea.source_id\n                      WHERE ea.entity_type = 'document'\n                        AND ea.entity_id::text = d.id\n                  )\n                  OR (\n                      d.\"projectId\" IS NOT NULL\n                      AND (\n                          (p.id IS NOT NULL AND p.\"userId\" = $1)\n                          OR EXISTS (\n                              SELECT 1 FROM entity_access ea\n                              JOIN caller_sources cs ON cs.source_id = ea.source_id\n                              WHERE ea.entity_type = 'project'\n                                AND ea.entity_id::text = d.\"projectId\"\n                          )\n                      )\n                  )\n              )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cnt!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "41adade359159a5857e75fafe62c047e37eb371d154ec8f34a98bfbae9dcec81"
+}

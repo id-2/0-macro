@@ -1,0 +1,82 @@
+{
+  "archive": {
+    "fileCount": 9,
+    "format": "tar.gz",
+    "sha256": "d3ed7d6e0f12cac4f1a0369c0e1b6dc6b395e2cc905d516e3ebd34c40f3a34f6",
+    "size": 17732,
+    "unpackedSize": 66748
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:be8e39d62a29381706534c4706ecfad0bb0785fe4db9466fd1412d427060a7d4",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentGraph.ts",
+      "sha256": "35593955bde96238374c3dce00890e3ef99aabc47d2d886c3bcfdfd5105e5128",
+      "size": 3728
+    },
+    {
+      "path": "locale/ru/ext-agent-graph.json",
+      "sha256": "08ec068efa97a361251d9a8556396bb5c94378052805d34932466807792a1a7e",
+      "size": 5656
+    },
+    {
+      "path": "web/agent-graph.test.tsx",
+      "sha256": "4b82c20a30976118682882383595d2851ab55bec19a89a73d854685d10d63d02",
+      "size": 12017
+    },
+    {
+      "path": "web/core/layout.ts",
+      "sha256": "84a66702e4a920237cc44dee04409b1fd7b42b1c4f3c9b7b3768b62176b52b7a",
+      "size": 7275
+    },
+    {
+      "path": "web/core/reducer.ts",
+      "sha256": "4de89a2d55e25362477c2ee329a871bc717dcc9b32a47e118048be06e635297f",
+      "size": 11856
+    },
+    {
+      "path": "web/core/store.ts",
+      "sha256": "1f61f3a54d1f320b64e251adec2835ae628d5fad3208dd48e4c026a4961b5951",
+      "size": 4438
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "7953a357dc636c36cf193700f89fc82263f7a35665b24c5e4f6d8f64aebbe869",
+      "size": 4644
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "fac267ffc551244da090788a5c89a7c8a8a5f50896f7849f681f94da2fe51655",
+      "size": 4086
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "106c91edaf424dfef875955b0efbf6ccd7735e92e42fee522b24cd01a324b968",
+      "size": 13048
+    }
+  ],
+  "id": "rox.agent-graph",
+  "permissions": [
+    "sessions.read",
+    "tasks.read"
+  ],
+  "permissionsSha256": "b876e26390f3cadb2752f13c56788fc4047c62f98b339e713f65943dc414200f",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

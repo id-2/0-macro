@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO rox_user_info (rox_user_id, industry, title, first_name, last_name, profile_picture, profile_picture_hash)\n        VALUES ($1, $2, $3, $4, $5, $6, $7)\n        ON CONFLICT (rox_user_id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8dae7c250899654f52d296a562affd111c56cb46aaf5267e24bfcc750137b038"
+}

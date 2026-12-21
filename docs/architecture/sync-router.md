@@ -3,7 +3,7 @@
 When PostHog `sync-via-gateway` is enabled, the browser opens a dedicated
 WebSocket at DSS `/sync/ws` (public gateway prefix: `/dss/sync/ws`). The historical
 flag key remains unchanged. Notifications retain their separate connection-gateway
-socket. DSS hosts the reusable `crates/sync_router` library; no new service,
+socket. DSS hosts the reusable `crates/documents/document_sync_router` library; no new service,
 Pulumi stack, Redis relay, or distributed subscription registry is required.
 
 ```text
@@ -16,7 +16,7 @@ Browser
                                 +-- document B --> sync-service DO B
 ```
 
-The endpoint authenticates the account using the standard Rox cookie/API-token
+The endpoint authenticates the account using the standard Macro cookie/API-token
 extractor. Each subscription carries a separate document-scoped token. The
 sync-service Durable Object validates that token and continues to own document
 state, permission enforcement, and durable acknowledgements. Only a successful

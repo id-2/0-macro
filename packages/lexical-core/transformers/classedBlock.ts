@@ -3,7 +3,6 @@ import {
   $convertToMarkdownString,
   type ElementTransformer,
   type MultilineElementTransformer,
-  TRANSFORMERS,
 } from '@lexical/markdown';
 import { $createQuoteNode, QuoteNode } from '@lexical/rich-text';
 import type { ElementNode, LexicalNode } from 'lexical';
@@ -13,7 +12,10 @@ import {
   ClassedBlockNode,
   isAllowedTagName,
 } from '../nodes/ClassedBlockNode';
-import { CUSTOM_TRANSFORMERS } from './customTransformers';
+import {
+  CUSTOM_TRANSFORMERS,
+  STANDARD_TRANSFORMERS,
+} from './customTransformers';
 import { createDetailsTransformer } from './details';
 import { I_HTML_RENDER } from './htmlRender';
 import { I_EQUATION_NODE } from './katex';
@@ -34,15 +36,15 @@ const REG_EXP_HTML_BLOCKQUOTE_START = /^\s*<blockquote\b[^>]*>\s*(.*)$/i;
 const REG_EXP_HTML_BLOCKQUOTE_END = /^(.*?)\s*<\/blockquote>\s*$/i;
 const REG_EXP_HTML_BLOCKQUOTE_TAG = /<\/?blockquote\b[^>]*>/gi;
 
-// Transformers used inside macro_quote blocks
-const MACRO_QUOTE_TRANSFORMERS = [
+// Transformers used inside rox_quote blocks
+const ROX_QUOTE_TRANSFORMERS = [
   I_HTML_RENDER,
   ...CUSTOM_TRANSFORMERS,
   I_EQUATION_NODE,
   I_USER_MENTION,
   I_DOCUMENT_MENTION,
   I_CONTACT_MENTION,
-  ...TRANSFORMERS,
+  ...STANDARD_TRANSFORMERS,
 ];
 
 // GitHub quotes can hold `<details>`; the transformer does nothing where the
@@ -59,7 +61,7 @@ function htmlBlockquoteTransformers() {
     I_USER_MENTION,
     I_DOCUMENT_MENTION,
     I_CONTACT_MENTION,
-    ...TRANSFORMERS,
+    ...STANDARD_TRANSFORMERS,
   ];
 }
 
@@ -204,7 +206,7 @@ export const I_MACRO_QUOTE: ElementTransformer = {
       return null;
     }
 
-    if (!node.__classes.includes('macro_quote')) {
+    if (!node.__classes.includes('rox_quote')) {
       return null;
     }
 
@@ -217,7 +219,7 @@ export const I_MACRO_QUOTE: ElementTransformer = {
 
     // Serialize children by passing the node itself
     const childrenMarkdown = $convertToMarkdownString(
-      MACRO_QUOTE_TRANSFORMERS,
+      ROX_QUOTE_TRANSFORMERS,
       node
     );
 
@@ -265,7 +267,7 @@ export const I_MACRO_QUOTE: ElementTransformer = {
       // Parse and append children
       $convertFromMarkdownString(
         content.replace(/\\n/g, '\n'),
-        MACRO_QUOTE_TRANSFORMERS,
+        ROX_QUOTE_TRANSFORMERS,
         classedBlockNode
       );
 

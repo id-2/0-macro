@@ -3,8 +3,8 @@ use axum::{
     extract::{self, State},
 };
 use cursor_api_key::cipher::CursorApiKey;
-use macro_authorization::{MacroAuthorizationExtractor, UserOnly};
 use utoipa::ToSchema;
+use {rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly};
 
 use super::{CursorApiKeyError, CursorApiKeyStatus};
 use crate::api::context::{ApiContext, AuthorizationService};
@@ -30,20 +30,20 @@ pub struct PutCursorApiKeyRequest {
     request_body = PutCursorApiKeyRequest,
     responses(
         (status = 200, body = CursorApiKeyStatus),
-        (status = 400, body = model::response::ErrorResponse),
+        (status = 400, body = shared_types::response::ErrorResponse),
         (status = 401, body = String),
-        (status = 403, body = model::response::ErrorResponse),
+        (status = 403, body = shared_types::response::ErrorResponse),
     )
 )]
 // `req` is skipped: it is the key itself, and an instrumented span field would
 // write a live credential into every trace.
-#[tracing::instrument(skip(ctx, user_context, req), err, fields(user_id = %user_context.authorization.macro_user_id))]
+#[tracing::instrument(skip(ctx, user_context, req), err, fields(user_id = %user_context.authorization.rox_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    user_context: MacroAuthorizationExtractor<AuthorizationService, UserOnly>,
+    user_context: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
     extract::Json(req): extract::Json<PutCursorApiKeyRequest>,
 ) -> Result<Json<CursorApiKeyStatus>, CursorApiKeyError> {
-    let user_id = &user_context.authorization.macro_user_id;
+    let user_id = &user_context.authorization.rox_user_id;
 
     let cipher = &ctx.cursor_api_key_cipher;
 

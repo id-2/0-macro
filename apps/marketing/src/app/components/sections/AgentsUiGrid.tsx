@@ -889,7 +889,7 @@ type UiCell = {
 const cells: UiCell[] = [
   {
     title: 'Team-level memory',
-    body: 'Rox knows what everyone shipped and said — ask before you duplicate work.',
+    body: 'Macro knows what everyone shipped and said — ask before you duplicate work.',
     Graphic: TeamMemoryPanel,
   },
   {
@@ -899,7 +899,7 @@ const cells: UiCell[] = [
   },
   {
     title: 'Open platform via MCP',
-    body: 'Connect any tool in, or give your coding agent the same reach into Rox.',
+    body: 'Connect any tool in, or give your coding agent the same reach into Macro.',
     Graphic: McpPanel,
   },
   {

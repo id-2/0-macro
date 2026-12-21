@@ -7,12 +7,13 @@ import {
   resolveContactPeople,
   toCrmContactItem,
 } from '@core/context/quickAccess/crm-contacts';
-import { emailToMacroId } from '@core/user/macroId';
+import { emailToRoxId } from '@core/user/roxId';
 import type { CrmContactEntity } from '@entity';
 import { crmContactEmailKey } from '@entity/types/entity';
 import type { CommandMenuItem } from './useCommandItems';
 
-function directMessageRecipient(
+/** The other person in a one-to-one DM; group DMs and other rows have none. */
+export function directMessageRecipient(
   item: CommandMenuItem,
   viewerId: string | undefined
 ) {
@@ -95,7 +96,7 @@ export function mergeCommandPeople<T extends CommandMenuItem>(
 }
 
 /**
- * One People row per discovered contact email. A contact who is a Rox user
+ * One People row per discovered contact email. A contact who is a Macro user
  * becomes that person's direct message: the existing conversation when the
  * viewer has one, else the user, whose selection opens one. The contact's
  * name stays searchable on that row so a CRM-only alias still ranks it.
@@ -112,7 +113,7 @@ export function contactCommandItems(options: {
   ).map(({ contact, user }) => {
     const email = contact.data.email;
     const searchKey =
-      (email ? emailToMacroId(crmContactEmailKey(email)) : undefined) ??
+      (email ? emailToRoxId(crmContactEmailKey(email)) : undefined) ??
       contact.id;
     if (!user) return { ...contact, searchKey };
     return {

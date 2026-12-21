@@ -73,7 +73,7 @@ export const compose = {
       id: 'SC-13',
       name: 'Signature preview bar (collapsible, dismissable)',
       opened:
-        'composer when inbox has a signature and flag enable-email-signatures on (replies: when Add to replies & forwards on)',
+        'composer when inbox has a signature (replies: when Add to replies & forwards on)',
       viewports: BOTH_VIEWPORTS,
     },
     {
@@ -160,7 +160,8 @@ export const compose = {
       surface: 'SC-06',
       fn: ['F-098'],
       action: 'remove a recipient chip',
-      trigger: 'click chip X',
+      trigger: 'click chip X, or Tab to it + Enter/Space',
+      note: 'tested: click',
       source: ['src/lib/core/component/RecipientSelector.tsx'],
     },
     {
@@ -1129,7 +1130,7 @@ export const compose = {
       surface: 'SC-04',
       fn: ['F-113'],
       action:
-        'close the touch reply: with content the Draft options sheet opens; an empty reply is discarded',
+        'close the touch reply: with content it is saved as a draft and closes, with no question; an empty reply is discarded',
       trigger: 'Go Back button, Escape, system Back',
       source: [
         'src/features/email-compose/components/mobile-reply-toolbar.tsx',
@@ -1184,7 +1185,7 @@ export const compose = {
       surface: 'SC-21',
       fn: ['F-014'],
       action: 'start connecting an inbox from the banner',
-      trigger: 'banner button Connect Gmail',
+      trigger: 'banner button Connect email',
       source: ['src/lib/core/component/EmailPermissionsBanner.tsx'],
     },
     {
@@ -1625,7 +1626,7 @@ export const compose = {
       id: 'STC-110',
       surface: 'SC-21',
       fn: ['F-014'],
-      state: 'No email account connected. (button Connect Gmail)',
+      state: 'No email account connected. (button Connect email)',
       trigger: 'inbox list failed to load, or the user has no inbox',
       source: [
         'src/lib/core/component/EmailPermissionsBanner.tsx',

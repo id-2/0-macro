@@ -1,0 +1,14 @@
+rox.specialists
+Part of Rox, licensed under AGPL-3.0-only (see LICENSE.txt at the repository root).
+
+STRICT CLEAN-ROOM INDEPENDENT IMPLEMENTATION STATEMENT:
+This package was designed and implemented entirely from scratch for Rox.
+- NO source code, prose, UI strings, configuration schemas, or visual assets
+  were copied from or inspected in `tobi/bb-bots-sidebar` (whose repository
+  carries no verified open-source license, SPDX: NOASSERTION).
+- NO avatar assets or code from `jeremy-prt/bloub` were used; Rox renders its
+  own text initials and standard icon set.
+- All data models, isolation invariants (per-specialist memory, single owner
+  per project, host-bound session identity), SolidJS views, and Rust server
+  modules in `crates/extension_packages/src/specialists/` are original works
+  contributed directly to Rox under AGPL-3.0-only.

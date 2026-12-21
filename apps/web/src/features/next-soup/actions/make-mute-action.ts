@@ -1,4 +1,4 @@
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -10,16 +10,26 @@ import {
 } from '@entity/utils/notification';
 import type { NotificationSource } from '@notifications';
 import type { NotificationMuteMenuProps } from '@notifications/components/NotificationMuteMenu';
+import { formatSnoozeDeadline } from '@notifications/core/snooze';
+import type { ChannelNotificationSettingsState } from '@notifications/primitives/create-channel-notification-settings';
 import { openSnoozeNotifications } from '@notifications/SnoozeNotificationsDialog';
 import {
   useBulkNotificationPreferencesMutation,
   useMuteItemMutation,
   useUnmuteItemMutation,
 } from '@queries/notification/unsubscribes';
+import type { DialogHandle } from '@ui';
+import { match } from 'ts-pattern';
 import type { EntityActionListState } from './entity-action-context';
 
 type MakeMuteActionOptions = {
   notificationSource: () => NotificationSource;
+  /**
+   * With the channel Notification Settings rollout, Mute also covers a
+   * channel its sections mute, and Only @mentions becomes one of those
+   * settings instead of a mute choice.
+   */
+  channelSettings?: ChannelNotificationSettingsState;
 };
 
 /**
@@ -49,12 +59,13 @@ export const makeMuteAction = (options: MakeMuteActionOptions) => {
     ).values(),
   ];
 
-  const snooze = (entities: EntityData[], until?: Date) => {
+  /** Without `until`, asks for a time in a dialog, which it returns. */
+  const snooze = (
+    entities: EntityData[],
+    until?: Date
+  ): DialogHandle | undefined => {
     const items = itemsFor(entities);
-    if (!until) {
-      openSnoozeNotifications(items);
-      return;
-    }
+    if (!until) return openSnoozeNotifications(items);
     const actorId = userId();
     if (!actorId || bulkMutation.isPending) return;
     const save = async () => {
@@ -74,8 +85,65 @@ export const makeMuteAction = (options: MakeMuteActionOptions) => {
   const canExecute = (entity: EntityData): boolean =>
     muteItemForEntity(entity) !== undefined;
 
-  const isMuted = (entity: EntityData): boolean =>
+  const settingsEnabled = () => options.channelSettings?.enabled() === true;
+
+  /** Any mute or settings write still settling; a re-trigger could undo it. */
+  const writesPending = () =>
+    muteMutation.isPending ||
+    unmuteMutation.isPending ||
+    bulkMutation.isPending ||
+    options.channelSettings?.pending() === true;
+
+  const isOwnMuted = (entity: EntityData): boolean =>
     entityIsMuted(options.notificationSource().mutedEntities(), entity);
+
+  /** The channel whose settings apply: a thread or message takes its channel's. */
+  const channelOf = (
+    entity: EntityData
+  ): { id: string; channelType: string | undefined } | undefined =>
+    match(entity)
+      .with({ type: 'channel' }, (channel) => ({
+        id: channel.id,
+        channelType: channel.channelType,
+      }))
+      .with(
+        { type: 'channel_message' },
+        { type: 'channel_thread' },
+        (message) => ({
+          id: message.channelId,
+          channelType: message.channelType,
+        })
+      )
+      .otherwise(() => undefined);
+
+  /** Muted by the channel's sections, and not kept notifying by the channel. */
+  const isSectionMuted = (entity: EntityData): boolean => {
+    const settings = options.channelSettings;
+    const channel = channelOf(entity);
+    if (!settings?.enabled() || !channel) return false;
+    return settings.channel(channel.id, channel.channelType).mutedBySections;
+  };
+
+  const isMuted = (entity: EntityData): boolean =>
+    isOwnMuted(entity) || isSectionMuted(entity);
+
+  /**
+   * Unmuting a channel its sections mute keeps that channel notifying inside
+   * them; its own mute, if any, is removed separately.
+   */
+  const keepNotifyingInMutedSections = async (targets: EntityData[]) => {
+    const settings = options.channelSettings;
+    const sectionMuted = targets.filter(isSectionMuted);
+    if (!settings || sectionMuted.length === 0) return;
+    const channelIds = new Set(
+      sectionMuted.flatMap((entity) => channelOf(entity)?.id ?? [])
+    );
+    await Promise.all(
+      [...channelIds].map((channelId) =>
+        settings.setOverridesSectionMute(channelId, true)
+      )
+    );
+  };
 
   const setMuted = async (
     entities: EntityData[],
@@ -84,12 +152,7 @@ export const makeMuteAction = (options: MakeMuteActionOptions) => {
   ) => {
     // Ignore re-triggers while a toggle is still settling so a rapid
     // double-press can't fire a mute and its own unmute against each other.
-    if (
-      muteMutation.isPending ||
-      unmuteMutation.isPending ||
-      bulkMutation.isPending
-    )
-      return;
+    if (writesPending()) return;
 
     const muteable = entities.filter(canExecute);
     const shouldUnmute = !muted;
@@ -98,7 +161,11 @@ export const makeMuteAction = (options: MakeMuteActionOptions) => {
       shouldUnmute || !skipMuted
         ? muteable
         : muteable.filter((entity) => !isMuted(entity));
-    const items = itemsFor(targets);
+    if (shouldUnmute) await keepNotifyingInMutedSections(targets);
+
+    const items = itemsFor(
+      shouldUnmute && settingsEnabled() ? targets.filter(isOwnMuted) : targets
+    );
     if (items.length === 0) return;
 
     const mutation = shouldUnmute ? unmuteMutation : muteMutation;
@@ -110,22 +177,9 @@ export const makeMuteAction = (options: MakeMuteActionOptions) => {
     // what actually happened rather than an all-or-nothing result.
     const failed = results.filter((r) => r.status === 'rejected').length;
     const succeeded = results.length - failed;
-    if (failed === 0) {
-      toast.success(
-        succeeded > 1
-          ? t(
-              shouldUnmute
-                ? 'entityActions.toastUnmutedCount'
-                : 'entityActions.toastMutedCount',
-              { count: succeeded }
-            )
-          : t(
-              shouldUnmute
-                ? 'entityActions.toastUnmuted'
-                : 'entityActions.toastMuted'
-            )
-      );
-    } else if (succeeded === 0) {
+    // The row's mute icon shows a mute that went through.
+    if (failed === 0) return;
+    if (succeeded === 0) {
       toast.failure(
         shouldUnmute
           ? t('entityActions.toastUnmuteFailed')
@@ -170,15 +224,7 @@ export const makeMuteAction = (options: MakeMuteActionOptions) => {
     );
     if (results.some((result) => result.status === 'rejected')) {
       toast.failure(t('entityActions.toastNotificationLevelFailed'));
-      return;
     }
-    toast.success(
-      t(
-        active
-          ? 'entityActions.toastMentionsOnly'
-          : 'entityActions.toastAllMessages'
-      )
-    );
   };
 
   const execute = async (entities: EntityData[]) => {
@@ -186,19 +232,55 @@ export const makeMuteAction = (options: MakeMuteActionOptions) => {
     await setMuted(muteable, !muteable.every(isMuted), true);
   };
 
+  /** "Until 3:00 PM" for a snooze, "Muted by Work" for section mute. */
+  const mutedHint = (entities: EntityData[]): string | undefined => {
+    const [entity] = entities;
+    if (!settingsEnabled() || entities.length !== 1 || !entity)
+      return undefined;
+
+    if (isOwnMuted(entity)) {
+      const item = muteItemForEntity(entity);
+      const until = options
+        .notificationSource()
+        .mutedEntities()
+        .find(
+          (entry) =>
+            entry.item_id === item?.item_id &&
+            entry.item_type === item?.item_type
+        )?.snoozed_until;
+      return until
+        ? t('channelSections.mutedUntil', {
+            time: formatSnoozeDeadline(new Date(until), formatLocale()),
+          })
+        : undefined;
+    }
+
+    const settings = options.channelSettings;
+    const channel = channelOf(entity);
+    if (settings && channel && isSectionMuted(entity)) {
+      const view = settings.channel(channel.id, channel.channelType);
+      return t('channelSections.mutedBySection', { name: view.sectionNames });
+    }
+    return undefined;
+  };
+
   const menu = (entities: EntityData[]): NotificationMuteMenuProps => ({
-    label: t('entityActions.muteNotifications'),
-    unmuteLabel: t('entityActions.unmuteNotifications'),
+    label: settingsEnabled()
+      ? t('channelSections.mute')
+      : t('entityActions.muteNotifications'),
+    unmuteLabel: settingsEnabled()
+      ? t('channelSections.unmute')
+      : t('entityActions.unmuteNotifications'),
+    mutedHint: mutedHint(entities),
     muted: entities.length > 0 && entities.every(isMuted),
-    disabled:
-      muteMutation.isPending ||
-      unmuteMutation.isPending ||
-      bulkMutation.isPending,
+    disabled: writesPending(),
     onMute: (muted) =>
       fireAndForget(setMuted(entities, muted), 'entity-actions'),
     onSnooze: (until) => snooze(entities, until),
     mentionsOnly:
-      entities.length > 0 && entities.every(supportsMentionsOnly)
+      !settingsEnabled() &&
+      entities.length > 0 &&
+      entities.every(supportsMentionsOnly)
         ? {
             active: entities.every(isMentionsOnly),
             onChange: (active) =>

@@ -2,13 +2,13 @@
 
 **Status:** Proposed. Implementation follows the PR plan at the end.
 
-Rox tasks: MACRO-4588 (documents and tasks), MACRO-4587 (spreadsheets),
+Macro tasks: MACRO-4588 (documents and tasks), MACRO-4587 (spreadsheets),
 MACRO-4581 (Word and PowerPoint), MACRO-4584 (canvases), MACRO-4631
 (editing documents with Lexical).
 
 ## Goal
 
-Code-mode agents run JavaScript against `@macro-inc/sdk` in a Deno sandbox.
+Code-mode agents run JavaScript against `@rox-one/sdk` in a Deno sandbox.
 Today the SDK can create content but not change it. Every edit of an existing
 document, task description, spreadsheet, Word file, deck or canvas needs a
 direct tool (`EditDocument`, `EditSpreadsheet`, `EditWordDocument`,
@@ -32,11 +32,11 @@ Every direct edit tool has the same two layers:
 1. **A writer.** For markdown and canvases a model writes the edit:
    `EditDocument` and `EditCanvas` take instructions, and the ai-editing worker
    turns them into ops with nested models. The ops come from a pure op builder:
-   `DocumentEditor` (`services/ai-editing-worker/src/ai-editing/editor/`), about
+   `DocumentEditor` (`services/ai_editing_service/src/ai-editing/editor/`), about
    100 methods that validate arguments and append plain-data `DocumentOp`s, and
    `CanvasEditor` (`src/canvas/editor.ts`) for `CanvasOp`. Spreadsheets
    (`packages/spreadsheet/src/ai-types.ts`), Word
-   (`crates/documents/src/domain/word_document/models.rs`) and PowerPoint
+   (`crates/documents/documents/core/src/word_document/models.rs`) and PowerPoint
    (`pptx_engine::EditOp`) have no model on the server: their tools take op
    arrays, written by the calling agent.
 2. **An engine that commits the ops**, on the server:
@@ -46,10 +46,10 @@ Every direct edit tool has the same two layers:
 | Markdown, tasks | Yes (`EditDocument`) | `Doc` in ai-editing-worker, a live Loro peer of sync-service | CRDT merge; ops address durable node ids |
 | Spreadsheet | No (`EditSpreadsheet` takes ops) | `prepareSpreadsheetEdit` (`packages/spreadsheet`, IronCalc WASM) in the worker | Strict revision check; 409 on any change since the read |
 | Word | No (`EditWordDocument` takes ops) | `editWord` (`packages/collaboration/src/docx`) in the worker, live peer | CRDT merge; block ids |
-| PowerPoint | No (`EditPresentation` takes ops) | `pptx_engine` natively in `crates/documents`, S3 version per edit | None: last writer wins |
+| PowerPoint | No (`EditPresentation` takes ops) | `pptx_engine` natively in `crates/documents/documents`, S3 version per edit | None: last writer wins |
 | Canvas | Yes (`EditCanvas`) | `CanvasSession` in the worker, live peer, text measured and rendered in Browser Rendering | Revision hash; unrelated concurrent edits rebased |
 
-The sandbox (`crates/code_execution`) runs a fresh `deno` process per call:
+The sandbox (`crates/ai/code_mode/code_execution/outbound`) runs a fresh `deno` process per call:
 30 s, 128 MiB heap, `--deny-import --no-remote --no-npm`, and network limited
 to the hosts in `sdk_endpoints()` (DSS, auth, cognition, email and others). Neither
 sync-service nor the ai-editing-worker is on that list. The SDK bundle
@@ -61,7 +61,7 @@ Every edit runs on the server, through a **DSS route** that authorizes it the
 way the direct tool does and calls the **same engine**:
 
 ```
-sandbox                       DSS (crates/documents)               ai-editing worker
+sandbox                       DSS (crates/documents/documents)               ai-editing worker
 ───────────────────           ─────────────────────────            ─────────────────────
 doc.edit('…', opts)  ──POST /documents/{id}/ai-edit──▶ edit receipt,  ──▶ /edit: models write
                                                     AI admission,        ops, Doc applies them
@@ -199,7 +199,7 @@ the new revision, or the new document for `saveAs`, and `webUrl`):
 today.** `EditSpreadsheet`, `EditWordDocument` and `EditPresentation` take op
 arrays that the *calling* agent writes; the server only validates and commits
 them. So each of these PRs adds a small writer: a worker (or, for PowerPoint,
-`crates/documents`) endpoint that reads the content in the format the tool's
+`crates/documents/documents`) endpoint that reads the content in the format the tool's
 read returns, asks one model for ops in the tool's own op schema (the tool
 description is the prompt), and commits them through the existing engine with
 the same revision checks. Each commits once, so an abort before the commit
@@ -220,7 +220,7 @@ block, restyle a database answer or chart.
 
 ```js
 import { $getRoot } from 'lexical';
-import { $isListItemNode, $isTaskListNode } from '@macro-inc/sdk/lexical';
+import { $isListItemNode, $isTaskListNode } from '@rox-one/sdk/lexical';
 
 const lexical = await doc.lexical();
 lexical.update(() => {
@@ -245,8 +245,8 @@ await lexical.commit();
     `editor.read(fn)`, so a change is in the state when `update` returns.
   - `commit({ signal })`: sends the change (below).
   - `revision`: the base revision, the document version the state was read at.
-- Programs import `lexical` and `@macro-inc/sdk/lexical` and use them
-  directly; there is no wrapper DSL. `@macro-inc/sdk/lexical` is a curated
+- Programs import `lexical` and `@rox-one/sdk/lexical` and use them
+  directly; there is no wrapper DSL. `@rox-one/sdk/lexical` is a curated
   entry of `packages/lexical-core` (`lexical-core/sdk.ts`): the node classes and
   their `$create…`/`$is…` helpers, the `@lexical/*` nodes and helpers our
   documents use (lists, headings, quotes, links, tables, code, marks),
@@ -405,7 +405,7 @@ returning a `Document` subclass would be a circular import), and
 ### Structured editing for spreadsheets; later option for Word and PowerPoint
 
 Spreadsheets get the structured layer in their PR, without vendoring: the
-spreadsheet ops are already serde types in `crates/documents`, so DSS
+spreadsheet ops are already serde types in `crates/documents/documents`, so DSS
 publishes them in its OpenAPI and the SDK's generated client types them.
 `Spreadsheet.read()`, `calculate()` and `applyEdits(ops, { expectedRevision })`
 are `ReadSpreadsheet`, `CalculateSpreadsheet` and `EditSpreadsheet` over HTTP,
@@ -420,7 +420,7 @@ without a model.
 
 ## Hiding the direct tools
 
-`covered_by_code_sdk` (`crates/agent_code_mode/src/domain/service.rs`) lists the
+`covered_by_code_sdk` (`crates/ai/code_mode/agent_code_mode/core/src/service.rs`) lists the
 tools a code-mode session doesn't see because the SDK covers them. Each PR adds
 its tool there once its SDK method lands: `EditDocument` with `doc.edit`,
 `EditSpreadsheet`/`ReadSpreadsheet`/`CalculateSpreadsheet`, the Word and
@@ -456,7 +456,7 @@ programs through the production runner and its exact flags:
 - Nothing DOM-only breaks: node `createDOM`/`exportDOM` touch `document` only
   when called, and headless never calls them.
 
-### One entry: `@macro-inc/sdk/lexical`
+### One entry: `@rox-one/sdk/lexical`
 
 - `packages/lexical-core/sdk.ts` is the curated entry: the nodes,
   `$create…`/`$is…` helpers, `NodeReplacements`, `SupportedNodeTypes`, `$getId`,
@@ -465,10 +465,10 @@ programs through the production runner and its exact flags:
 - `packages/sdk` vendors it: `bun run vendor` copies the entry and the files it
   imports into `src/vendor/lexical-core/`, and `vendor:check` (run by the SDK's
   checks) fails when a copy is stale. The SDK exports it as the
-  `@macro-inc/sdk/lexical` subpath, and `doc.lexical()` loads it with a dynamic
+  `@rox-one/sdk/lexical` subpath, and `doc.lexical()` loads it with a dynamic
   `import()`, so the SDK's main entry stays the size it is.
 - `lexical` and the `@lexical/*` packages are optional peer dependencies of
-  `@macro-inc/sdk`, pinned to the version lexical-core uses, so an npm
+  `@rox-one/sdk`, pinned to the version lexical-core uses, so an npm
   program's `lexical` import is the SDK's. Only `doc.lexical()` needs them; it
   fails with a message naming them when they are missing. lexical-core's own
   runtime dependencies (`nanoid`, `linkify-it`, `prismjs`) become SDK
@@ -477,9 +477,9 @@ programs through the production runner and its exact flags:
 ### Code mode: a separate, lazily loaded chunk
 
 - `packages/code-mode-sdk` builds, at build time with the rest of the bundle
-  (`crates/code_mode_assets`), code-split modules for `lexical`, the
-  `@lexical/*` packages and `@macro-inc/sdk/lexical`, beside `sdk.mjs`.
-  `crates/code_execution` writes them to the run's root and maps each
+  (`crates/ai/code_mode/code_mode_assets`), code-split modules for `lexical`, the
+  `@lexical/*` packages and `@rox-one/sdk/lexical`, beside `sdk.mjs`.
+  `crates/ai/code_mode/code_execution/outbound` writes them to the run's root and maps each
   specifier in `imports.json`.
 - `sdk.mjs` keeps those specifiers external, so `doc.lexical()` imports them
   through the same import map a program's `import { $getRoot } from 'lexical'`
@@ -554,7 +554,7 @@ generated at build time), and adds the direct tool it replaces to
    3. DSS `GET` and `POST /documents/{id}/lexical`: receipts, document tokens,
       outcome mapping (409 conflict, 422 invalid, 502 unknown), spans.
    4. SDK `Document.lexical()`, `DocumentLexical`, the block diff,
-      `DocumentEditConflictError`, the vendored `@macro-inc/sdk/lexical` entry
+      `DocumentEditConflictError`, the vendored `@rox-one/sdk/lexical` entry
       and optional `lexical` peers; the code-mode chunks and import map, with a
       Deno test that edits a document under the sandbox flags.
 4. **Spreadsheets** (MACRO-4587). `documents.createSpreadsheet()`,

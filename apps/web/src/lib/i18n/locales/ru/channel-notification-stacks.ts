@@ -1,0 +1,38 @@
+export default {
+  toggle: 'Уведомления в этом канале',
+  title: 'Непрочитанные',
+  markDone: 'Отметить выполненным',
+  markStackDone: 'Отметить выполненным: {{label}}',
+  markAllDone: 'Отметить всё выполненным',
+  markDoneFailed: 'Не удалось отметить выполненным',
+  loadFailed: 'Не удалось загрузить эти уведомления',
+  someone: 'Кто-то',
+  messagesFromOne: {
+    one: 'Новое сообщение от {{name}}',
+    few: 'Новые сообщения от {{name}}',
+    many: 'Новые сообщения от {{name}}',
+    other: 'Новые сообщения от {{name}}',
+  },
+  messagesFromTwo: 'Новые сообщения от {{first}} и {{second}}',
+  messagesFromMany: {
+    one: 'Новые сообщения от {{name}} и ещё {{count}}',
+    few: 'Новые сообщения от {{name}} и ещё {{count}}',
+    many: 'Новые сообщения от {{name}} и ещё {{count}}',
+    other: 'Новые сообщения от {{name}} и ещё {{count}}',
+  },
+  repliesFromOne: {
+    one: 'Ответ в треде от {{name}}',
+    few: 'Ответы в треде от {{name}}',
+    many: 'Ответы в треде от {{name}}',
+    other: 'Ответы в треде от {{name}}',
+  },
+  repliesFromTwo: 'Ответы в треде от {{first}} и {{second}}',
+  repliesFromMany: {
+    one: 'Ответы в треде от {{name}} и ещё {{count}}',
+    few: 'Ответы в треде от {{name}} и ещё {{count}}',
+    many: 'Ответы в треде от {{name}} и ещё {{count}}',
+    other: 'Ответы в треде от {{name}} и ещё {{count}}',
+  },
+  mentioned: '{{name}} упомянул(а) вас',
+  mentionedInThread: '{{name}} упомянул(а) вас в треде',
+};

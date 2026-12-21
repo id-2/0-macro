@@ -28,7 +28,8 @@ export function redeemSessionToken(
       } catch (error) {
         console.error('Failed to redeem session code', error);
       }
-      if (!redeemed) context.notifyFailure('Sign-in failed. Please try again.');
+      if (!redeemed)
+        context.notifyFailure('Could not sign in. Please try again.');
     })
   );
 }

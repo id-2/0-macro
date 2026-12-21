@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import DotsThreeIcon from '@phosphor/dots-three.svg';
 import LinkBreakIcon from '@phosphor/link-break.svg';
 import WhatsappIcon from '@phosphor/whatsapp-logo.svg';
@@ -24,14 +25,11 @@ export function ConnectCard(props: {
         <Item.Title>WhatsApp</Item.Title>
         <Item.Description>
           {props.reconnect
-            ? 'WhatsApp signed this device out. Link it again to keep your chats syncing.'
-            : 'Link your personal WhatsApp as a linked device. Only chats you choose come into Rox.'}
+            ? t('externalChat.reconnectDescription')
+            : t('externalChat.connectDescription')}
         </Item.Description>
         <Show when={props.phone}>
-          <Item.Description>
-            To link, open Rox on a computer, go to External → WhatsApp, and
-            scan the code it shows with this phone.
-          </Item.Description>
+          <Item.Description>{t('externalChat.phoneHint')}</Item.Description>
         </Show>
       </Item.Content>
       <Show when={!props.phone}>
@@ -42,7 +40,9 @@ export function ConnectCard(props: {
             disabled={props.pending}
             onClick={props.onConnect}
           >
-            {props.reconnect ? 'Reconnect' : 'Connect'}
+            {props.reconnect
+              ? t('externalChat.reconnect')
+              : t('externalChat.connect')}
           </Button>
         </Item.Actions>
       </Show>
@@ -69,15 +69,17 @@ export function AccountStrip(props: {
         <WhatsappIcon class="size-3.5" />
       </span>
       <span class="ph-no-capture truncate font-medium text-ink">
-        {props.account.phone ?? 'Your WhatsApp'}
+        {props.account.phone ?? t('externalChat.yourWhatsApp')}
       </span>
-      <span class="shrink-0 text-ink-extra-muted">Connected</span>
+      <span class="shrink-0 text-ink-extra-muted">
+        {t('externalChat.connected')}
+      </span>
       <Dropdown placement="bottom-end">
         <Dropdown.Trigger
           variant="ghost"
           size="icon-sm"
           class="text-ink-muted hover:text-ink"
-          aria-label="WhatsApp account options"
+          aria-label={t('externalChat.accountOptions')}
           disabled={props.pending}
         >
           <DotsThreeIcon class="size-4" />
@@ -89,7 +91,7 @@ export function AccountStrip(props: {
               onSelect={props.onDisconnect}
             >
               <LinkBreakIcon class="size-4" />
-              Disconnect
+              {t('externalChat.disconnect')}
             </Dropdown.Item>
           </Dropdown.Group>
         </Dropdown.Content>

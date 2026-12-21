@@ -14,12 +14,12 @@ and never seed the database the app or the tests use.
 Create it on the local server, migrate it, and drop it when done:
 
 ```sh
-createdb -h localhost query_plans && sqlx migrate run --source crates/macro_db_client/migrations \
+createdb -h localhost query_plans && sqlx migrate run --source crates/rox_db/rox_db_client/migrations \
   --database-url postgres://<local-user>@localhost/query_plans
 ```
 
 Production runs the Postgres version in
-`infra/stacks/macrodb/Pulumi.prod.yaml`, which is older than the local default.
+`infra/stacks/roxdb/Pulumi.prod.yaml`, which is older than the local default.
 Note the local version (`SHOW server_version`) with the result; a plan that
 relies on a newer planner feature has to be checked on the older version.
 

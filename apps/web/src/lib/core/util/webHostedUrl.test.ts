@@ -17,14 +17,14 @@ it('points a production native build at the production web deploy', () => {
   vi.stubEnv('DEV', false);
   vi.stubEnv('MODE', 'production');
   vi.stubGlobal('__TAURI_INTERNALS__', {});
-  expect(webHostedUrl(VIDEO)).toBe(`https://macro.com${VIDEO}`);
+  expect(webHostedUrl(VIDEO)).toBe(`https://rox.one${VIDEO}`);
 });
 
 it('points a development native build at the dev web deploy', () => {
   vi.stubEnv('DEV', false);
   vi.stubEnv('MODE', 'development');
   vi.stubGlobal('__TAURI_INTERNALS__', {});
-  expect(webHostedUrl(VIDEO)).toBe(`https://dev.macro.com${VIDEO}`);
+  expect(webHostedUrl(VIDEO)).toBe(`https://dev.rox.one${VIDEO}`);
 });
 
 it('keeps the dev server URL in a native app running against it', () => {

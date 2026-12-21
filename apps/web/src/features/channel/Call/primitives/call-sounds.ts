@@ -1,5 +1,5 @@
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { type RemoteParticipant, type Room, RoomEvent } from 'livekit-client';
 import {
   type CallPresenceEvent,
@@ -120,7 +120,7 @@ export function createCallSounds(options: {
         span.setAttr('call.presence.event', message.event);
         span.setAttr(
           'call.presence.played',
-          presence.receive(message, sender) === true
+          span.run(() => presence.receive(message, sender)) === true
         );
       } finally {
         span.end();

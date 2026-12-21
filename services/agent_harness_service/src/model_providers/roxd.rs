@@ -1,18 +1,24 @@
 //! Model discovery over the existing Redis runtime bus.
 
-use agent_harness::domain::capability_discovery::{CapabilityProbeError, RawCapabilityProbe};
 use std::sync::Arc;
+use {
+    agent_harness_core::capability_discovery::CapabilityProbeError,
+    agent_harness_core::capability_discovery::RawCapabilityProbe,
+};
 
 use std::time::Duration;
 
-use agent_harness::domain::model_load::{RoxdModelProbe, ModelProbeError, RawModelProbe};
-use agent_harness::inbound::runtime_gateway::GatewaySender;
-use agent_harness::outbound::forward::COMMAND_CHANNEL;
-use agent_harness::outbound::runtime_registry::RuntimeRegistry;
-use agent_runtime_protocol::domain::schema::v0::ModelProbeResult;
+use agent_harness_inbound::runtime_gateway::GatewaySender;
+use agent_harness_outbound::forward::COMMAND_CHANNEL;
+use agent_harness_outbound::runtime_registry::RuntimeRegistry;
+use agent_runtime_protocol_core::schema::v0::ModelProbeResult;
 use harness_id::HarnessId;
 use redis::AsyncCommands as _;
 use tokio::sync::broadcast;
+use {
+    agent_harness_core::model_load::MacrodModelProbe,
+    agent_harness_core::model_load::ModelProbeError, agent_harness_core::model_load::RawModelProbe,
+};
 
 #[cfg(test)]
 mod test;
@@ -30,16 +36,16 @@ pub(crate) enum ModelProbeEvent {
     },
 }
 
-/// Roxd adapter using the shared runtime bus on every replica.
+/// Macrod adapter using the shared runtime bus on every replica.
 #[derive(Clone)]
-pub struct RoxdModels {
+pub struct MacrodModels {
     runtimes: Arc<RuntimeRegistry<GatewaySender>>,
     redis: redis::Client,
     observations: broadcast::Sender<(HarnessId, ModelProbeResult)>,
     timeout: Duration,
 }
 
-impl RoxdModels {
+impl MacrodModels {
     /// Build the bus publisher and local observer shared with its consumer.
     pub fn new(
         runtimes: Arc<RuntimeRegistry<GatewaySender>>,
@@ -100,7 +106,7 @@ impl RoxdModels {
     }
 }
 
-impl RoxdModelProbe for RoxdModels {
+impl MacrodModelProbe for MacrodModels {
     async fn probe(&self, harness: HarnessId) -> Result<RawModelProbe, ModelProbeError> {
         // Observe first, so even an immediate answer cannot be missed.
         // Concurrent callers for this harness may use the same fresh observation.
@@ -125,7 +131,7 @@ impl RoxdModelProbe for RoxdModels {
     }
 }
 
-impl agent_harness::domain::capability_discovery::CapabilityProbe for RoxdModels {
+impl agent_harness_core::capability_discovery::CapabilityProbe for MacrodModels {
     type Target = HarnessId;
     async fn probe(
         &self,
@@ -136,7 +142,7 @@ impl agent_harness::domain::capability_discovery::CapabilityProbe for RoxdModels
         if model.is_some() {
             return Ok(RawCapabilityProbe::Unsupported);
         }
-        match RoxdModelProbe::probe(self, *harness).await {
+        match MacrodModelProbe::probe(self, *harness).await {
             Ok(RawModelProbe::Options(options)) => Ok(RawCapabilityProbe::Options(options)),
             Ok(RawModelProbe::Unsupported) => Ok(RawCapabilityProbe::Unsupported),
             Err(ModelProbeError::Disconnected) => Err(CapabilityProbeError::Disconnected),

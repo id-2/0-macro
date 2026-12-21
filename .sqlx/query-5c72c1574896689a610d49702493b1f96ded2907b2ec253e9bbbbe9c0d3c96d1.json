@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO\n                in_progress_email_link (id, rox_user_id, email, created_at)\n            VALUES\n                ($1, $2, $3, NOW())\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5c72c1574896689a610d49702493b1f96ded2907b2ec253e9bbbbe9c0d3c96d1"
+}

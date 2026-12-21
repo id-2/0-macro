@@ -7,12 +7,12 @@ import type {
 } from '../../generated/properties/types.gen';
 import type { FavoriteEntityRef } from '../../generated/storage/types.gen';
 import { Lazy, unwrap } from '../utils';
-import type { MacroClient } from '../utils/client';
+import type { RoxClient } from '../utils/client';
 import type { PropertyDefinition } from './properties/property-definition';
 import type { PropertyOption } from './properties/property-option';
 
 /** How the entity-addressed APIs (favorites) identify an entity's type. */
-export type MacroEntityType = FavoriteEntityRef['entityType'];
+export type RoxEntityType = FavoriteEntityRef['entityType'];
 
 /** An entity that can be added to and removed from the user's favorites. */
 export interface Favoritable {
@@ -20,8 +20,12 @@ export interface Favoritable {
   unfavorite(): Promise<this>;
 }
 
-/** A favoritable entity that also carries user-defined properties. */
-export interface Propertied extends Favoritable {
+/**
+ * An entity that carries user-defined properties: every {@link PropertiedEntity},
+ * and initiatives, which carry them without being favoritable.
+ */
+export interface Propertied {
+  propertyReference(): PropertyTargetReference;
   properties(opts?: {
     includeMetadata?: boolean;
   }): Promise<EntityPropertyWithDefinition[]>;
@@ -29,6 +33,9 @@ export interface Propertied extends Favoritable {
     property: PropertyDefinition,
     value?: SetPropertyValue,
   ): Promise<void>;
+  updatePropertyOptions(
+    changes: PropertyOptionDelta[],
+  ): Promise<BulkUpdateEntityPropertyOptionsResponse>;
   deleteProperty(assignment: EntityPropertyWithDefinition): Promise<void>;
 }
 
@@ -49,21 +56,36 @@ type Normalized<V> = null extends V
     ? NonNullable<V> | undefined
     : V;
 
+/** Each handle's lazy detail, for {@link forgetCachedDetail}. */
+const CACHED_DETAILS = new WeakMap<object, Lazy<unknown>>();
+
+/**
+ * Drop the cached detail of handles a write outside them changed (a merge the
+ * namespace commits), as {@link RoxEntity.mutate} does for a handle's own
+ * writes, so their next reads refetch.
+ */
+export function forgetCachedDetail(
+  entities: readonly RoxEntity<unknown>[],
+): void {
+  for (const entity of entities) CACHED_DETAILS.get(entity)?.clear();
+}
+
 /**
  * Base for entity handles: a free-to-construct `(client, id)` pair whose
  * detail record loads lazily on first field access and is dropped after any
  * mutation. Subclasses implement {@link fetch} and build their surface from
  * {@link field} and {@link mutate}.
  */
-export abstract class MacroEntity<Detail> {
+export abstract class RoxEntity<Detail> {
   protected readonly detail: Lazy<Detail>;
 
   protected constructor(
-    protected readonly client: MacroClient,
+    protected readonly client: RoxClient,
     public readonly id: string,
     seed?: Detail,
   ) {
     this.detail = new Lazy(() => this.fetch(), seed);
+    CACHED_DETAILS.set(this, this.detail);
   }
 
   /**
@@ -118,7 +140,7 @@ export abstract class MacroEntity<Detail> {
 
   /** Run a write, unwrap it, and drop the cached detail so reads refetch. */
   protected async mutate<TData>(
-    fn: (client: MacroClient) => Promise<{
+    fn: (client: RoxClient) => Promise<{
       data?: TData;
       error?: unknown;
       response?: Response;
@@ -132,11 +154,11 @@ export abstract class MacroEntity<Detail> {
 
 /** An entity the favorites API can address, and so can be (un)favorited. */
 export abstract class FavoritableEntity<Detail>
-  extends MacroEntity<Detail>
+  extends RoxEntity<Detail>
   implements Favoritable
 {
   /** How the entity-addressed APIs (favorites) identify this entity's type. */
-  abstract readonly entityType: MacroEntityType;
+  abstract readonly entityType: RoxEntityType;
 
   /**
    * Read the caller's effective permission on this entity.
@@ -247,22 +269,10 @@ export abstract class PropertiedEntity<Detail>
    *
    * @readonly
    */
-  async properties(opts?: {
+  properties(opts?: {
     includeMetadata?: boolean;
   }): Promise<EntityPropertyWithDefinition[]> {
-    const { properties } = unwrap(
-      await this.client.properties.getEntityProperties({
-        path: {
-          entity_type: this.propertyEntityType,
-          entity_id: this.id,
-        },
-        query:
-          opts?.includeMetadata !== undefined
-            ? { include_metadata: opts.includeMetadata }
-            : undefined,
-      }),
-    );
-    return properties;
+    return readEntityProperties(this.client, this.propertyReference(), opts);
   }
 
   /**
@@ -272,18 +282,15 @@ export abstract class PropertiedEntity<Detail>
    * @write
    * @idempotent
    */
-  async setProperty(
+  setProperty(
     property: PropertyDefinition,
     value?: SetPropertyValue,
   ): Promise<void> {
-    unwrap(
-      await this.client.properties.setEntityProperty({
-        path: {
-          ...this.propertyReference(),
-          property_id: property.id,
-        },
-        body: { value: value ?? null },
-      }),
+    return setEntityProperty(
+      this.client,
+      this.propertyReference(),
+      property,
+      value,
     );
   }
 
@@ -294,24 +301,13 @@ export abstract class PropertiedEntity<Detail>
    * @idempotent
    * @mcp-exclude Takes a handle built from a listing record, which an MCP call can't reference.
    */
-  async updatePropertyOptions(
+  updatePropertyOptions(
     changes: PropertyOptionDelta[],
   ): Promise<BulkUpdateEntityPropertyOptionsResponse> {
-    return unwrap(
-      await this.client.properties.bulkUpdateEntityPropertyOptions({
-        path: this.propertyReference(),
-        body: {
-          properties: changes.map((change) => ({
-            property_id: change.property.id,
-            ...(change.add
-              ? { add_option_ids: change.add.map((option) => option.id) }
-              : {}),
-            ...(change.remove
-              ? { remove_option_ids: change.remove.map((option) => option.id) }
-              : {}),
-          })),
-        },
-      }),
+    return updateEntityPropertyOptions(
+      this.client,
+      this.propertyReference(),
+      changes,
     );
   }
 
@@ -322,13 +318,79 @@ export abstract class PropertiedEntity<Detail>
    * @destructive
    * @idempotent
    */
-  async deleteProperty(
-    assignment: EntityPropertyWithDefinition,
-  ): Promise<void> {
-    unwrap(
-      await this.client.properties.deleteEntityProperty({
-        path: { entity_property_id: assignment.property.id },
-      }),
-    );
+  deleteProperty(assignment: EntityPropertyWithDefinition): Promise<void> {
+    return deleteEntityProperty(this.client, assignment);
   }
+}
+
+/**
+ * The properties set on one entity, each with its definition, value, and
+ * options. Shared by every {@link Propertied} handle.
+ */
+export async function readEntityProperties(
+  client: RoxClient,
+  target: PropertyTargetReference,
+  opts?: { includeMetadata?: boolean },
+): Promise<EntityPropertyWithDefinition[]> {
+  const { properties } = unwrap(
+    await client.properties.getEntityProperties({
+      path: target,
+      query:
+        opts?.includeMetadata !== undefined
+          ? { include_metadata: opts.includeMetadata }
+          : undefined,
+    }),
+  );
+  return properties;
+}
+
+/** Set one property on an entity, or attach it without a value when `value` is omitted. */
+export async function setEntityProperty(
+  client: RoxClient,
+  target: PropertyTargetReference,
+  property: PropertyDefinition,
+  value?: SetPropertyValue,
+): Promise<void> {
+  unwrap(
+    await client.properties.setEntityProperty({
+      path: { ...target, property_id: property.id },
+      body: { value: value ?? null },
+    }),
+  );
+}
+
+/** Apply multi-select option deltas atomically across one entity's properties. */
+export async function updateEntityPropertyOptions(
+  client: RoxClient,
+  target: PropertyTargetReference,
+  changes: PropertyOptionDelta[],
+): Promise<BulkUpdateEntityPropertyOptionsResponse> {
+  return unwrap(
+    await client.properties.bulkUpdateEntityPropertyOptions({
+      path: target,
+      body: {
+        properties: changes.map((change) => ({
+          property_id: change.property.id,
+          ...(change.add
+            ? { add_option_ids: change.add.map((option) => option.id) }
+            : {}),
+          ...(change.remove
+            ? { remove_option_ids: change.remove.map((option) => option.id) }
+            : {}),
+        })),
+      },
+    }),
+  );
+}
+
+/** Clear one property's value, given the entity's {@link Propertied.properties} entry. */
+export async function deleteEntityProperty(
+  client: RoxClient,
+  assignment: EntityPropertyWithDefinition,
+): Promise<void> {
+  unwrap(
+    await client.properties.deleteEntityProperty({
+      path: { entity_property_id: assignment.property.id },
+    }),
+  );
 }

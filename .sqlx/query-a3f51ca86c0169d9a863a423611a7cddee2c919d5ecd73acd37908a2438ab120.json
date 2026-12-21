@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE microsoft_link_attempts a SET completed_at=now(),pkce_verifier='',oidc_nonce='',grant_id=$3\n            FROM in_progress_user_link p\n            WHERE a.id=$1 AND p.id=a.id AND p.rox_user_id=$2\n                AND p.email_provider='OUTLOOK' AND a.claimed_at IS NOT NULL\n                AND a.completed_at IS NULL AND a.expires_at > now()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3f51ca86c0169d9a863a423611a7cddee2c919d5ecd73acd37908a2438ab120"
+}

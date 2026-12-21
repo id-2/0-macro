@@ -9,9 +9,9 @@ import { Tool } from './Tool';
 import { createToolRenderer } from './ToolRenderer';
 
 const HARNESS_NAMES: Record<string, string> = {
-  'in-memory': 'Rox',
+  'in-memory': 'Macro',
   cursor: 'Cursor',
-  roxd: 'Self-hosted harness',
+  macrod: 'Self-hosted harness',
 };
 
 function harnessLabel(agent: AgentSummary): string {

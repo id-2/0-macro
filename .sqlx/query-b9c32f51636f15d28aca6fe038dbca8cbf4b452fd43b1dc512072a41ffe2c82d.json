@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO kb_databases (id, user_id, team_id, root_project_id, name, description, is_default_inbox, created_at, updated_at)\n            VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7, $7)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9c32f51636f15d28aca6fe038dbca8cbf4b452fd43b1dc512072a41ffe2c82d"
+}

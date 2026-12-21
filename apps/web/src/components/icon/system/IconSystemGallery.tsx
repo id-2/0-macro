@@ -1,5 +1,5 @@
-import { macroDarkTheme } from '@app/features/theme/themes/macro-dark';
-import { macroLightTheme } from '@app/features/theme/themes/macro-light';
+import { macroDarkTheme } from '@app/features/theme/themes/rox-dark';
+import { macroLightTheme } from '@app/features/theme/themes/rox-light';
 import { Button, Input, Tabs } from '@ui';
 import {
   type Component,

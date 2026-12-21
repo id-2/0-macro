@@ -168,7 +168,7 @@ fn labels_with_names_become_one_step() {
 #[test]
 fn build_output_counts_compiled_units_and_ours() {
     let output = b"   Compiling serde v1.0.219\n\
-        \x20  Compiling macro_db_client v0.1.0 (/repo/crates/macro_db_client)\n\
+        \x20  Compiling rox_db_client v0.1.0 (/repo/crates/rox_db/rox_db_client)\n\
         warning: unused import\n\
         \x20  Compiling email_service v0.1.0 (/repo/services/email_service)\n\
         \x20   Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 02s\n";
@@ -177,7 +177,7 @@ fn build_output_counts_compiled_units_and_ours() {
         BuildOutput {
             units_compiled: 3,
             workspace_units_compiled: 2,
-            workspace_crates: ["macro_db_client", "email_service"]
+            workspace_crates: ["rox_db_client", "email_service"]
                 .into_iter()
                 .map(str::to_owned)
                 .collect(),
@@ -282,7 +282,7 @@ fn nested_steps_name_their_parent_and_lanes_keep_their_own() {
 
     let lane =
         std::thread::spawn(move || background.run_step("Building frontend bundle", || Ok(())));
-    let result = stage.run_step("Building the Rox computer image", || {
+    let result = stage.run_step("Building the Macro computer image", || {
         stage
             .quiet()
             .run_step("Loading the image into Docker", || Ok(()))
@@ -298,14 +298,14 @@ fn nested_steps_name_their_parent_and_lanes_keep_their_own() {
             .unwrap_or_else(|| panic!("a step event for {name}"))
             .clone()
     };
-    let outer = step("Building the Rox computer image");
+    let outer = step("Building the Macro computer image");
     let inner = step("Loading the image into Docker");
     let frontend = step("Building frontend bundle");
 
     assert_eq!(inner["parent"], outer["span"]);
     assert_eq!(
         inner["fields"]["parent_step"],
-        json!("Building the Rox computer image")
+        json!("Building the Macro computer image")
     );
     assert!(outer.get("parent").is_none(), "{outer}");
     assert_eq!(outer["fields"]["lane"], json!("main"));

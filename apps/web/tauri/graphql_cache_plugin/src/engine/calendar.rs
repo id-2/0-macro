@@ -1,6 +1,6 @@
 //! Calendar range reads and commits over the native range index.
 
-use super::{EngineHandle, EngineState, WriteResultWire, wire_write_result};
+use super::{EngineHandle, EngineParts, WriteResultWire, wire_write_result};
 use cache_core::calendar::{CalendarCommit, CalendarRangeRequest, CalendarRangeResult};
 use serde::Serialize;
 
@@ -25,10 +25,9 @@ impl EngineHandle {
         &self,
         request: CalendarRangeRequest,
     ) -> Result<CalendarRangeResultWire, String> {
-        self.inner
-            .lock()
-            .await
-            .engine
+        self.ready_read()
+            .await?
+            .engine_mut()?
             .calendar_range(&request)
             .await
             .map(|result| CalendarRangeResultWire::Range {
@@ -41,12 +40,18 @@ impl EngineHandle {
     /// Applies a calendar commit atomically. Callers await occurrence hydration
     /// before publishing coverage; this commit supersedes unrelated queued warming.
     pub async fn calendar_commit(&self, commit: CalendarCommit) -> Result<WriteResultWire, String> {
-        let mut state = self.inner.write().await;
-        let EngineState { engine, ops, .. } = &mut *state;
+        let mut state = self.snapshot_write().await?;
+        let EngineParts {
+            engine,
+            ops,
+            commits,
+            ..
+        } = state.parts_mut()?;
         let result = engine
             .calendar_commit(&commit)
             .await
             .map_err(|error| error.to_string())?;
+        self.commits.settle(commits, || None);
         let unchanged_views = engine
             .unchanged_observed_windows()
             .await

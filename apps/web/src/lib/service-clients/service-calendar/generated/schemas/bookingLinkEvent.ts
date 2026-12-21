@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BookingLinkEventDailyLimit } from './bookingLinkEventDailyLimit';
+import type { BookingLinkEventEmailLinkId } from './bookingLinkEventEmailLinkId';
 import type { BookingQuestion } from './bookingQuestion';
 import type { SchedulingMode } from './schedulingMode';
 
@@ -34,16 +35,22 @@ export interface BookingLinkEvent {
    * @minimum 0
    */
   durationMinutes: number;
+  /** The connected account, an `emailLinkId` from the listing's `accounts`,
+whose primary calendar takes this link's bookings and sends their
+invitations from its address. Omit to book on the host's primary
+account. Personal links only; team links book on each host's primary
+account. `googleMeet` needs an account whose `videoMeetings` is true. */
+  emailLinkId?: BookingLinkEventEmailLinkId;
   /** Whether new bookings are accepted. */
   enabled: boolean;
-  /** Generate a Google Meet conference. Mutually exclusive with `macroCall`. */
+  /** Generate a Google Meet conference. Mutually exclusive with `roxCall`. */
   googleMeet: boolean;
   /**
    * Maximum days ahead.
    * @minimum 0
    */
   horizonDays: number;
-  /** Current Rox user identities selected as hosts. */
+  /** Current Macro user identities selected as hosts. */
   hosts: string[];
   /**
    * Spacing of offered start times.
@@ -52,12 +59,12 @@ export interface BookingLinkEvent {
   intervalMinutes: number;
   /** Meeting location. */
   location: string;
-  /** Attach a Rox call when someone books. A join link is created for that
+  /** Attach a Macro call when someone books. A join link is created for that
 booking and written onto the calendar invitation. Mutually exclusive
-with `googleMeet`. Set it when the user wants a Rox call; omit or false when
+with `googleMeet`. Set it when the user wants a Macro call; omit or false when
 the link should use Google Meet or no video. False is omitted so drafts
 saved before this field still round-trip unchanged. */
-  macroCall?: boolean;
+  roxCall?: boolean;
   /** Host assignment policy. */
   mode: SchedulingMode;
   /**

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO rox_user_info (rox_user_id, first_name, last_name)\n        VALUES ($1, $2, $3)\n        ON CONFLICT (rox_user_id)\n        DO UPDATE SET \n            first_name = COALESCE(EXCLUDED.first_name, rox_user_info.first_name),\n            last_name = COALESCE(EXCLUDED.last_name, rox_user_info.last_name)\n    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a7ddae7d4c7bd33fc9a25b2b7882e3ff60e5e22e32097a7ded23606afff814c5"
+}

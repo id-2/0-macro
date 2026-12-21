@@ -11,10 +11,12 @@ import type { EmailConnectionProvidersOutlookAdminConsentUrl } from './emailConn
  */
 export interface EmailConnectionProviders {
   gmail: boolean;
+  /** Whether the user may connect a mailbox with IMAP and SMTP. */
+  imap: boolean;
   /** Whether this user may start a new Outlook connection: the deployment
 switch and their `enable-outlook` flag. */
   outlook: boolean;
-  /** Where a Microsoft 365 administrator approves Rox for their whole
+  /** Where a Microsoft 365 administrator approves Macro for their whole
 directory. Present when Outlook is configured and the request named an
 `original_url` for the administrator's browser to return to. */
   outlook_admin_consent_url?: EmailConnectionProvidersOutlookAdminConsentUrl;

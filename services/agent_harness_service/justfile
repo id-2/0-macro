@@ -17,7 +17,7 @@ check:
 # @macro-new (INMEM_BOT_ID) runs on the in-process ACP runtime.
 run-local:
   ENVIRONMENT=local \
-    DATABASE_URL=postgres://user:password@localhost:5432/macrodb \
+    DATABASE_URL=postgres://user:password@localhost:5432/roxdb \
     KAFKA_BROKERS=localhost:9092 \
     OVERRIDE_CONNECTION_GATEWAY_URL=http://localhost:8082 \
     INTERNAL_API_KEY=local \
@@ -29,7 +29,7 @@ run-local:
 # first: which session owns the channel, then every logged envelope in both
 # directions. The channel id is the one from the announcement link.
 session-log channel_id:
-  @psql "${DATABASE_URL:-postgres://user:password@localhost:5432/macrodb}" \
+  @psql "${DATABASE_URL:-postgres://user:password@localhost:5432/roxdb}" \
     --pset=pager=off \
     -c "SELECT s.id AS session_id, s.status, s.model, s.harness, s.created_at \
         FROM agent_session s WHERE s.channel_id = '{{channel_id}}';" \

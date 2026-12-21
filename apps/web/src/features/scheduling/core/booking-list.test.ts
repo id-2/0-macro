@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   bookingAbandoned,
   bookingTab,
@@ -7,6 +8,10 @@ import {
   canManageBooking,
   filterBookings,
 } from './booking-list';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 import type { Booking } from './types';
 
 const now = Date.parse('2026-09-18T16:00:00Z');
@@ -103,6 +108,32 @@ describe('booking management', () => {
     expect(display.sharedTimeZone).toBe(true);
     expect(display.start.timeZone).toBe(display.end.timeZone);
     expect(display.endDate).toBeUndefined();
+  });
+
+  it('labels times on the clock it is given, else the locale’s', () => {
+    const source = booking({
+      startsAt: '2026-09-18T17:00:00Z',
+      endsAt: '2026-09-18T18:00:00Z',
+    });
+    const clock = (hour12?: boolean) =>
+      new Intl.DateTimeFormat(undefined, {
+        timeZone: 'UTC',
+        hour: 'numeric',
+        minute: '2-digit',
+        ...(hour12 === undefined ? {} : { hour12 }),
+      }).format(new Date(source.startsAt));
+    expect(bookingTimeRangeDisplay(source, 'UTC', false).start.time).toBe(
+      clock(false)
+    );
+    expect(bookingTimeRange(source, 'UTC', false)).toContain(clock(false));
+    expect(bookingTimeRangeDisplay(source, 'UTC', true).start.time).toBe(
+      clock(true)
+    );
+    expect(clock(false)).not.toBe(clock(true));
+    expect(bookingTimeRange(source, 'UTC')).toBe(
+      bookingTimeRange(source, 'UTC', undefined)
+    );
+    expect(bookingTimeRangeDisplay(source, 'UTC').start.time).toBe(clock());
   });
 
   it('keeps the end date visible for overnight bookings', () => {

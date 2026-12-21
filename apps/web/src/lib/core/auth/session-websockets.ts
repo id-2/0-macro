@@ -1,7 +1,7 @@
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { contentHash } from '@core/util/hash';
-import { type Span, Telemetry } from '@macro-inc/observability';
+import { type Span, Telemetry } from '@rox-one/observability';
 import {
   connectionGatewaySessionTelemetry,
   ws,
@@ -11,7 +11,7 @@ import { createEffect, on, onCleanup } from 'solid-js';
 
 async function finishActivationSpan(span: Span, userId: string) {
   try {
-    // Rox IDs can contain email addresses. Keep only an opaque identifier,
+    // Macro IDs can contain email addresses. Keep only an opaque identifier,
     // and suppress the runtime's raw user-ID enrichment for this entire trace.
     span.setAttr(
       'user.id_hash',

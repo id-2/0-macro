@@ -4,10 +4,12 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::{
+use shared_types::{
     pin::request::ReorderPinRequest,
     response::{GenericErrorResponse, GenericResponse, GenericSuccessResponse, SuccessResponse},
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Saves the updated order of the pins for the user
@@ -21,22 +23,22 @@ use model::{
             (status = 500, body=GenericErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, user, req), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user, req), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn reorder_pins_handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     extract::Json(req): extract::Json<Vec<ReorderPinRequest>>,
 ) -> impl IntoResponse {
-    match macro_db_client::pins::reorder_pins(
+    match rox_db_client::pins::reorder_pins(
         ctx.db.clone(),
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
         req,
     )
     .await
     {
         Ok(_) => (),
         Err(err) => {
-            tracing::error!(error=?err, user_id=?user.authorization.user.macro_user_id, "failed to reorder pins");
+            tracing::error!(error=?err, user_id=?user.authorization.user.rox_user_id, "failed to reorder pins");
             return GenericResponse::builder()
                 .message("failed to reorder pins")
                 .is_error(true)

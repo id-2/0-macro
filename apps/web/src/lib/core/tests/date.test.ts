@@ -1,3 +1,4 @@
+import { formatLocale, Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { max } from 'date-fns';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -5,6 +6,9 @@ import {
   compareDateDesc,
   convertIsoString,
   formatDate,
+  formatFullDateTime,
+  formatTime,
+  formatTimeZoneAbbreviation,
 } from '../util/date';
 
 // Use June 14, 2025 at 10:15 AM New York time (EDT/UTC-4) as a reference time.
@@ -13,10 +17,35 @@ const NEW_YORK_TZ = 'America/New_York';
 
 describe('Date Utilities (core/utils/date.ts)', () => {
   beforeEach(() => {
+    setInterfaceLanguage(Language.en);
     // default system time to UTC
     process.env.TZ = 'UTC';
 
     vi.setSystemTime(mockNow);
+  });
+
+  describe('formatFullDateTime', () => {
+    it('uses the selected interface locale rather than the system locale', () => {
+      setInterfaceLanguage(Language.de);
+      const expected = mockNow.toLocaleString(formatLocale(), {
+        dateStyle: 'full',
+        timeStyle: 'short',
+      });
+
+      expect(formatFullDateTime(mockNow)).toBe(expected);
+    });
+  });
+
+  describe('formatTime', () => {
+    it('uses the selected interface locale for the clock format', () => {
+      setInterfaceLanguage(Language.de);
+      const expected = mockNow.toLocaleTimeString('de', {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+
+      expect(formatTime(mockNow)).toBe(expected);
+    });
   });
 
   describe('formatDate', () => {
@@ -465,5 +494,31 @@ describe('Date Utilities (core/utils/date.ts)', () => {
       expect(result).toBeInstanceOf(Date);
       expect(result!.getTime()).toBe(NaN);
     });
+  });
+});
+
+describe('formatTimeZoneAbbreviation', () => {
+  it('names the zone in effect at the instant, across daylight saving', () => {
+    const summer = new Date('2026-07-01T16:00:00Z');
+    const winter = new Date('2027-01-03T16:00:00Z');
+    expect(formatTimeZoneAbbreviation(summer, 'America/New_York')).toBe('EDT');
+    expect(formatTimeZoneAbbreviation(winter, 'America/New_York')).toBe('EST');
+    expect(formatTimeZoneAbbreviation(winter, 'UTC')).toBe('UTC');
+  });
+});
+
+describe('Russian locale date formatting', () => {
+  beforeEach(() => {
+    process.env.TZ = 'UTC';
+    vi.setSystemTime(mockNow);
+    setInterfaceLanguage(Language.ru);
+  });
+
+  it('formats today and yesterday dates in Russian', () => {
+    expect(formatDate(mockNow)).toBe('14:15');
+    expect(formatDate(new Date('2025-06-13T23:00:00.000Z'))).toBe(
+      'Вчера в 23:00'
+    );
+    setInterfaceLanguage(Language.en);
   });
 });

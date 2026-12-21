@@ -17,13 +17,13 @@ Web app ──REST──▶ DSS ──── RoxDB ◀──── whatsapp_sess
 ```
 
 - **DSS** serves `/whatsapp/*` (account, pairing, chat list;
-  `crates/whatsapp_linked/src/inbound`) and `/external-chats/*`
-  (`crates/external_chat/src/inbound`, with `WhatsAppProvider` from
-  `crates/whatsapp_linked/src/domain/provider.rs` as its `ChatProvider`),
+  `crates/comms/whatsapp/whatsapp_linked/inbound`) and `/external-chats/*`
+  (`crates/comms/external_chat/inbound`, with `WhatsAppProvider` from
+  `crates/comms/whatsapp/whatsapp_linked/core/src/provider.rs` as its `ChatProvider`),
   authorizes people, writes chats and send intents, and publishes
   notifications.
 - **Session service** holds each account's advisory lock, runs the WhatsApp
-  socket, and calls `whatsapp_linked::domain::session::SessionService`
+  socket, and calls `whatsapp_linked_core::session::SessionService`
   in-process. There is no service-to-service HTTP.
 
 Every payload is JSON `{"id": "<uuid>", "traceparent": "…"}`
@@ -214,7 +214,7 @@ else their phone number, so nothing needs backfilling when a contact is saved
 or renamed.
 
 Besides text and media, a message may carry structured content in
-`external_chat_message.rich` (`external_chat::domain::rich::RichContent`):
+`external_chat_message.rich` (`external_chat_core::rich::RichContent`):
 polls, locations, contact cards and WhatsApp events, plus `mentions` (WhatsApp
 ids the text @-mentions) and `forwarded`. Poll votes are decrypted by the
 replica with the poll's message secret and kept per voter in
@@ -250,7 +250,7 @@ deletes are limited to the sender's own messages for ten minutes.
 
 ## Rollout and incidents
 
-The web flag `enable-whatsapp-linked` is the only rollout gate; DSS always
+The web flag `enable-whatsapp-linked-v2` is the only rollout gate; DSS always
 serves `/external-chats` and `/whatsapp`. To stop all WhatsApp traffic (receiving and sending),
 scale the session service to zero tasks: accounts stay `connected`, history and
 access are kept, and sends recorded meanwhile expire unsent after ten minutes.

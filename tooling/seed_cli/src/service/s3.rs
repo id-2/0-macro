@@ -13,7 +13,7 @@ use mockall::automock;
 #[cfg_attr(test, allow(dead_code))]
 pub struct SeedS3 {
     bucket: String,
-    /// The macrodb pool
+    /// The roxdb pool
     inner: aws_sdk_s3::Client,
 }
 

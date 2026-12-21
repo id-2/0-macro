@@ -52,8 +52,7 @@ export function createEmailAccounts(
   };
   // Linking stays Google and Outlook. A Rox mailbox in the list must not
   // take the slot that marks work or personal mail as already connected.
-  const linking = () =>
-    list().filter((account) => account.provider !== 'ROX');
+  const linking = () => list().filter((account) => account.provider !== 'ROX');
 
   createEffect(() => {
     const state = source.accounts();

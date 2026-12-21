@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT tu.team_id\n        FROM kb_record_meta rm\n        JOIN kb_databases kb ON kb.id = rm.kb_database_id AND kb.deleted_at IS NULL\n        JOIN team_user tu ON tu.team_id::text = kb.team_id AND tu.user_id = $2\n        WHERE rm.document_id = $1\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "team_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "225f91fde3239817a6f8c654eb58f0b277f9e9a1dcb9aa4d048aa5289dd68095"
+}

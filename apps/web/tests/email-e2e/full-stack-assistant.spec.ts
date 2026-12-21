@@ -54,7 +54,7 @@ function taskSources(mailbox: Mailbox, name: string) {
        JOIN entity_properties p
          ON p.entity_id = d.id AND p.entity_type = 'TASK'
         AND p.property_definition_id = '${SOURCE_PROPERTY}'
-      WHERE d.owner = '${mailbox.user.macroUserId}' AND d.name = '${name}'`
+      WHERE d.owner = '${mailbox.user.roxUserId}' AND d.name = '${name}'`
   );
 }
 
@@ -209,7 +209,7 @@ for (const provider of PROVIDERS) {
                   acting_as: 'requester',
                   turn_id: '{{turn}}',
                   source: [
-                    'export async function main({macro}) {',
+                    'export async function main({macro}: CodeContext) {',
                     '  const inboxes = await macro.email.links();',
                     '  const labels = await macro.email.labels();',
                     `  const thread = macro.email.byId('${thread.id}');`,

@@ -134,17 +134,19 @@ fn kickstart_ready(instance: &Instance) -> Result<KickstartReady> {
         .pointer("/requests")
         .and_then(serde_json::Value::as_array)
         .with_context(|| format!("{} has no requests", path.display()))?;
-    let url = |request: &serde_json::Value| request.get("url").and_then(serde_json::Value::as_str);
+    fn request_url(request: &serde_json::Value) -> Option<&str> {
+        request.get("url").and_then(serde_json::Value::as_str)
+    }
     let last = requests
         .last()
-        .and_then(url)
+        .and_then(request_url)
         .with_context(|| format!("{} has no requests", path.display()))?;
     if last.starts_with("/api/identity-provider/") {
         return Ok(KickstartReady::Entity(last.to_string()));
     }
     let webhooks = requests
         .iter()
-        .filter(|request| url(request).is_some_and(|path| path.starts_with("/api/webhook")))
+        .filter(|request| request_url(request).is_some_and(|path| path.starts_with("/api/webhook")))
         .count();
     if webhooks > 0 {
         return Ok(KickstartReady::Webhooks(webhooks));

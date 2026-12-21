@@ -14,7 +14,7 @@ describe('sessionRepositoryUrl', () => {
 
   it('shows the repository of a coding session', () => {
     expect(sessionRepositoryUrl({ harness: 'cursor', repoUrl })).toBe(repoUrl);
-    expect(sessionRepositoryUrl({ harness: 'roxd', repoUrl })).toBe(repoUrl);
+    expect(sessionRepositoryUrl({ harness: 'macrod', repoUrl })).toBe(repoUrl);
   });
 
   it('hides the default repository stamped on a chat session', () => {
@@ -35,10 +35,10 @@ describe('sessionRepositoryUrl', () => {
 });
 
 describe('harnessDisplayName', () => {
-  it('names Rox runtimes after the product', () => {
-    expect(harnessDisplayName('in-memory')).toBe('Rox Agent');
-    expect(harnessDisplayName('macro-inmem')).toBe('Rox Agent');
-    expect(harnessDisplayName('sandbox')).toBe('Rox Agent');
+  it('names Macro runtimes after the product', () => {
+    expect(harnessDisplayName('in-memory')).toBe('Macro Agent');
+    expect(harnessDisplayName('macro-inmem')).toBe('Macro Agent');
+    expect(harnessDisplayName('sandbox')).toBe('Macro Agent');
   });
 
   it('names the Cursor runtime', () => {
@@ -51,10 +51,10 @@ describe('harnessDisplayName', () => {
 });
 
 describe('harnessTitle', () => {
-  it('uses the product name for Rox slugs instead of title-casing them', () => {
-    expect(harnessTitle('macro-inmem')).toBe('Rox Agent');
-    expect(harnessTitle('in-memory')).toBe('Rox Agent');
-    expect(harnessTitle('sandbox')).toBe('Rox Agent');
+  it('uses the product name for Macro slugs instead of title-casing them', () => {
+    expect(harnessTitle('macro-inmem')).toBe('Macro Agent');
+    expect(harnessTitle('in-memory')).toBe('Macro Agent');
+    expect(harnessTitle('sandbox')).toBe('Macro Agent');
   });
 
   it('title-cases other slugs', () => {
@@ -79,9 +79,9 @@ describe('sessionHarnessTitle', () => {
     expect(sessionHarnessTitle({ harness: 'claude-code' })).toBe('Claude Code');
   });
 
-  it('uses the product name for Rox slugs', () => {
-    expect(sessionHarnessTitle({ harness: 'macro-inmem' })).toBe('Rox Agent');
-    expect(sessionHarnessTitle({ harness: 'in-memory' })).toBe('Rox Agent');
+  it('uses the product name for Macro slugs', () => {
+    expect(sessionHarnessTitle({ harness: 'macro-inmem' })).toBe('Macro Agent');
+    expect(sessionHarnessTitle({ harness: 'in-memory' })).toBe('Macro Agent');
   });
 });
 

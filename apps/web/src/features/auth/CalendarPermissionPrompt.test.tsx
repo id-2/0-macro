@@ -2,12 +2,29 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { FakeToaster } from '@core/component/Toast/tests/fake-toast';
 import type { Link as EmailLink } from '@service-email/generated/schemas';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const mocks = vi.hoisted(() => ({ startAddInbox: vi.fn() }));
 
@@ -44,7 +61,7 @@ const link = (id: string, overrides: Partial<EmailLink> = {}): EmailLink =>
   ({
     id,
     provider: 'GMAIL',
-    macro_id: 'macro|self',
+    rox_id: 'macro|self',
     email_address: `${id}@example.com`,
     needs_calendar_permission: true,
     needs_reauth: false,
@@ -80,7 +97,7 @@ describe('CalendarPermissionPrompt', () => {
     const user = userEvent.setup();
     setLinks([
       link('own'),
-      link('delegated', { macro_id: 'macro|someone-else' }),
+      link('delegated', { rox_id: 'macro|someone-else' }),
     ]);
     renderPrompt();
 
@@ -105,11 +122,36 @@ describe('CalendarPermissionPrompt', () => {
   it('stays quiet when the only inbox missing calendar is delegated', () => {
     setLinks([
       link('own', { needs_calendar_permission: false }),
-      link('delegated', { macro_id: 'macro|someone-else' }),
+      link('delegated', { rox_id: 'macro|someone-else' }),
     ]);
     renderPrompt();
 
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('tells an inbox whose calendar stopped syncing to reconnect, past an old Enable dismissal', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(PERSIST_KEY, JSON.stringify(['old']));
+    setLinks([
+      link('old', { has_calendar_data: true, is_sync_active: true }),
+      link('new', { is_sync_active: true }),
+    ]);
+    renderPrompt();
+
+    expect(screen.getByText('Calendar stopped syncing')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Reconnect old@example.com to show its events in Rox again.'
+      )
+    ).toBeTruthy();
+    expect(screen.getByText('Enable calendar')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Reconnect' }));
+    expect(mocks.startAddInbox).toHaveBeenCalledWith({
+      scopes: 'calendar',
+      provider: 'GMAIL',
+      reconnectLinkId: 'old',
+      emailAddress: 'old@example.com',
+    });
   });
 
   it('keeps a closed prompt closed while the viewer is still loading', () => {

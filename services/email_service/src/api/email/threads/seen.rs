@@ -5,10 +5,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use email::domain::{models::EmailErr, ports::EmailService};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, ErrorResponse};
+use email_thread_id::EmailThreadId;
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use uuid::Uuid;
+use {email_core::models::EmailErr, email_core::ports::EmailService};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Debug)]
 pub struct SeenThreadError(EmailErr);
@@ -17,7 +20,7 @@ impl IntoResponse for SeenThreadError {
         let status = match &self.0 {
             EmailErr::ThreadNotFound | EmailErr::ThreadEmpty => StatusCode::NOT_FOUND,
             EmailErr::Unauthorized => StatusCode::FORBIDDEN,
-            EmailErr::ThreadHasNoInboundMessages => StatusCode::CONFLICT,
+            EmailErr::ThreadHasNoInboundMessages | EmailErr::Contended => StatusCode::CONFLICT,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
         if status.is_server_error() {
@@ -58,14 +61,14 @@ pub struct PathParams {
 #[tracing::instrument(skip(ctx, authorization), err(Debug))]
 pub async fn seen_handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(PathParams { id: thread_id }): Path<PathParams>,
 ) -> Result<Response, SeenThreadError> {
     ctx.email_service
         .service()
         .mark_thread_seen(
-            authorization.authorization.user.macro_user_id.clone(),
-            thread_id,
+            authorization.authorization.user.rox_user_id.clone(),
+            EmailThreadId::from_uuid(thread_id),
         )
         .await
         .map_err(SeenThreadError)?;

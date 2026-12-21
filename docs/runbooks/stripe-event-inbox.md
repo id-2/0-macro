@@ -1,7 +1,7 @@
 # Stripe event inbox: deploy, rollback and replay
 
 How to ship, roll back and recover the Stripe event inbox
-(`crates/stripe_inbox`, consumers in `services/authentication_service`). How
+(`crates/billing/stripe_inbox`, consumers in `services/authentication_service`). How
 it works: [architecture](../architecture/stripe-event-inbox.md).
 
 ## Migrations run before the service rolls
@@ -10,7 +10,7 @@ it works: [architecture](../architecture/stripe-event-inbox.md).
   prod (`.github/workflows/release-production.yml:14`) both deploy through
   `.github/workflows/deploy_all_services.yml`.
 - In it, `migrate-db` (`deploy_all_services.yml:309`, running
-  `.github/actions/migrate-cloud-storage-db`, which is `cargo sqlx migrate run`
+  `.github/actions/migrate-cloud-storage-db`, which is `sqlx migrate run`
   at `action.yml:53-55`) must succeed before `deploy-services` starts
   (`deploy_all_services.yml:336-337`: `needs.migrate-db.result == 'success'`).
   Source: `tooling/xtask/crates/xtask_workflows/src/workflows/deploy_all_services.rs:299-342`.
@@ -72,8 +72,8 @@ WHERE state <> 'idle' GROUP BY consumer, state;
 ## Rolling back
 
 - Revert the code, but **keep the migration file**
-  (`crates/macro_db_client/migrations/*_stripe_event_inbox.sql`). Prod runs
-  `cargo sqlx migrate run` without `--ignore-missing`, so a release missing an
+  (`crates/rox_db/rox_db_client/migrations/*_stripe_event_inbox.sql`). Prod runs
+  `sqlx migrate run` without `--ignore-missing`, so a release missing an
   applied migration fails `migrate-db`, and that blocks every later deploy.
 - While rolled back, the old webhook handler applies each event directly and
   writes nothing to the inbox tables. The inbox never sees those events.
@@ -99,19 +99,19 @@ WHERE state <> 'idle' GROUP BY consumer, state;
 ## Unknown price on a grant
 
 A personal subscription granting access on a price that is neither a sold
-seat price nor in `LEGACY_PREMIUM_PRICE_IDS` dead-letters by design: Rox
+seat price nor in `LEGACY_PREMIUM_PRICE_IDS` dead-letters by design: Macro
 does not guess a tier. Revokes on such a price still apply (they remove
 Premium). The `personal_plan` dead-letter monitor pages on-call. Recover:
 
 1. Add the price id to `LEGACY_PREMIUM_PRICE_IDS` in
-   `crates/teams/src/domain/model.rs` (when it should keep Premium; another
+   `crates/accounts/teams/core/src/model.rs` (when it should keep Premium; another
    tier is a code change to `SeatPrices`).
 2. Ship it through the normal full deploy (`deploy_all_services.yml`).
 3. Once it is live, replay the dead `personal_plan` cursors, retrying each
    dead event (do not skip it):
 
    ```sh
-   curl -sS -X POST "https://gateway.rox.one/auth/internal/stripe_inbox/replay_dead" \
+   curl -sS -X POST "https://gateway.macro.com/auth/internal/stripe_inbox/replay_dead" \
      -H "x-internal-auth-key: $INTERNAL_API_KEY" \
      -H "content-type: application/json" \
      -d '{"consumer": "personal_plan", "skipDeadEvent": false, "limit": 100}'
@@ -120,7 +120,7 @@ Premium). The `personal_plan` dead-letter monitor pages on-call. Recover:
 
    `INTERNAL_API_KEY` is the value of that key in the authentication-service
    Doppler config of the environment; the base URL is `AuthServiceUrl`
-   (`crates/macro_service_urls`), `https://dev-gateway.rox.one/auth` on dev.
+   (`service_urls::AuthServiceUrl`), `https://dev-gateway.macro.com/auth` on dev.
 4. Check the dead count is gone: the `stripe inbox dead cursors` log stops
    and the monitor recovers within 30 minutes.
 

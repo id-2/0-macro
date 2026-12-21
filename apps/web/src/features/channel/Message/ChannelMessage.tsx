@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { useMessageActionDrawer } from '@channel/Mobile/message-action-drawer-context';
 import { touchHandler } from '@core/directive/touchHandler';
 import type { MessageActions, MessageData } from '@core/messages/types';
@@ -7,7 +8,7 @@ import type { MessageParent } from '@service-storage/messages';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import type { MessageEditor } from '../Channel/create-message-editor';
 import { MessageEditorContent } from '../Channel/InlineMessageEditor';
-import { useMessage } from './context';
+import { useMessage, useMessageActions } from './context';
 import type { ChannelMessageListMeta } from './list-meta';
 import { Message } from './Message';
 import { MaybeSwipeToReplyRow } from './SwipeToReplyRow';
@@ -19,8 +20,6 @@ type ChannelMessageProps = {
    * it. Rows of messages stored elsewhere leave it out.
    */
   parent?: MessageParent;
-  /** Header time; defaults to the time alone in a channel. */
-  timestampFormat?: 'time' | 'dateAndTime';
   inputMode?: 'inline' | 'unified';
   message: MessageData;
   actions?: MessageActions;
@@ -85,11 +84,27 @@ function MessageContentSlot(props: {
 
 function MessageFooter(props: { messageEditor?: MessageEditor }) {
   const message = useMessage();
+  const actions = useMessageActions();
 
   return (
     <Show when={!isEditingMessage(props.messageEditor, message().id)}>
       <Message.Attachments />
       <Message.Reactions />
+      <Show when={actions?.extensionPlace}>
+        {(place) => (
+          <>
+            <AdditiveSlot
+              slot="chat-message-footer"
+              props={{
+                sessionId: place().conversationId,
+                messageId: place().messageId,
+                role: 'assistant',
+              }}
+            />
+            <AdditiveSlot slot="chat-message-meta" props={place()} />
+          </>
+        )}
+      </Show>
     </Show>
   );
 }
@@ -128,7 +143,6 @@ function DeletedMessageLayout() {
 function RegularMessageLayout(props: {
   renderContent?: (content: JSX.Element) => JSX.Element;
   parent?: MessageParent;
-  timestampFormat?: 'time' | 'dateAndTime';
   inputMode?: 'inline' | 'unified';
   messageEditor?: MessageEditor;
   hideTriggeredBy?: boolean;
@@ -145,13 +159,7 @@ function RegularMessageLayout(props: {
           <div class="flex items-baseline gap-1 min-w-0">
             <Message.SenderName />
             <Message.AgentBadge />
-            <Message.Timestamp
-              class="shrink-0"
-              format={
-                props.timestampFormat ??
-                (props.parent?.type === 'channel' ? 'time' : 'dateAndTime')
-              }
-            />
+            <Message.Timestamp class="shrink-0" />
             <Message.EditedIndicator class="shrink-0" />
           </div>
           <Message.AgentSessionLink class="ml-auto" />
@@ -260,7 +268,6 @@ export function ChannelMessage(props: ChannelMessageProps) {
             <RegularMessageLayout
               renderContent={props.renderContent}
               parent={props.parent}
-              timestampFormat={props.timestampFormat}
               inputMode={props.inputMode}
               messageEditor={props.messageEditor}
               hideTriggeredBy={props.hideTriggeredBy}

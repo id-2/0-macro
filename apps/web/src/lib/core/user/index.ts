@@ -11,18 +11,23 @@ export {
   getDisplayNameParts,
   getInitials,
   getInitialsFromName,
+  getShownEmail,
+  getShownEmailFor,
   isAgentAccount,
+  isDeactivatedAccount,
+  isPlaceholderAddress,
   seedMockDisplayNames,
+  shownEmail,
   useDisplayName,
   useDisplayNameParts,
 } from './displayName';
 export { useAugmentUserWithDmActivity } from './dmActivity';
 export { useIsConnectedSecondaryInbox } from './inboxOnly';
 export {
-  emailToMacroId,
-  type MacroId,
-  macroIdToEmail,
-  tryMacroId,
-} from './macroId';
+  emailToRoxId,
+  type RoxId,
+  roxIdToEmail,
+  tryRoxId,
+} from './roxId';
 export type * from './types';
 export { emailToId, idToDisplayName, idToEmail } from './util';

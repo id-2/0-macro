@@ -47,19 +47,6 @@ export type AppEvents = {
     reason: AccountDeletionReason | 'not_provided';
     feedback?: string;
   };
-  login_from_onboarding: Record<string, unknown>;
-  mobile_web_welcome_viewed: Record<string, unknown>;
-  mobile_web_signup_sent_viewed: Record<string, unknown>;
-
-  // --- Interactive tutorial (optional; decoupled from acquisition) ---------
-  tutorial_started: { isFirstTime: boolean };
-  tutorial_step: {
-    id: string;
-    index: number;
-    state: 'viewed' | 'completed' | 'skipped';
-  };
-  tutorial_completed: { isFirstTime: boolean };
-  tutorial_skipped: Record<string, unknown>;
 
   // --- Onboarding v4 (the full-screen /onboarding stepper) -----------------
   /** A GTM invite welcome page resolved its link (`/invite?token=`). */
@@ -107,10 +94,10 @@ export type AppEvents = {
   /** The last step's list settled: AI finished, or the wait ran out. */
   onboarding_v4_routines_shown: {
     shown: number;
-    /** Suggested by AI for the person, not Rox's templates. */
+    /** Suggested by AI for the person, not Macro's templates. */
     for_you: number;
     on_by_default: number;
-    /** AI gave none in time, so only Rox's templates showed. */
+    /** AI gave none in time, so only Macro's templates showed. */
     fallback: boolean;
     /** The wait ran out before AI finished. */
     waited_out: boolean;
@@ -144,19 +131,35 @@ export type AppEvents = {
    * everything connected along the way.
    */
   onboarding_v4_completed: {
-    plan: 'free' | 'premium' | 'max';
+    plan: 'free' | 'premium' | 'business' | 'max';
     plan_skipped: boolean;
     emails_connected: number;
     connectors_connected: string[];
   };
   /** A @rox.one account used the staff Bypass button; `step` is where. */
   onboarding_v4_bypassed: { step: string };
+  /**
+   * A phone-browser user reached the last screen, "Macro is better on
+   * desktop", and chose how to go on: `viewed`, then `download_app` (store
+   * link) or `continue_in_browser`.
+   */
+  onboarding_v4_desktop_handoff: {
+    action: 'viewed' | 'download_app' | 'continue_in_browser';
+  };
 
   subscription_start: Record<string, unknown>;
   subscription_cancel: Record<string, unknown>;
   subscription_success: Record<string, unknown>;
 
   sidebar_click: Record<string, unknown>;
+  /**
+   * A desktop installer download started. The marketing download page sends
+   * the same event with `source: 'marketing'`.
+   */
+  desktop_download_clicked: {
+    platform: 'macos' | 'macos-intel' | 'linux';
+    source: 'app_settings';
+  };
   notifications_toggled: Record<string, unknown>;
 
   share_menu_open: { blockType: string };
@@ -205,7 +208,8 @@ export type AppEvents = {
   /**
    * An entity was opened in a split (md, task, pdf, chat, email, channel,
    * canvas, code, project, company, contact, ...). Fired from BlockLoader on
-   * successful load; nested blocks and preview-panel peeks are excluded.
+   * successful load, including blocks a preview panel shows (Home, Agents,
+   * notifications); nested blocks are excluded.
    * Route-owned detail views fire it themselves: documents from
    * FileDetailLoadGate, channels from ChannelDetail, calls and PRs from their
    * detail views. Blocks without an open history row fire it only when they
@@ -262,8 +266,8 @@ export type AppEvents = {
   ai_credits_checkout_start: { amountCents: number };
   /** A payer changed their AI usage billing (overage) settings. */
   ai_overage_updated: { enabled: boolean; limitCents: number };
-  /** An existing subscriber moved between Premium and Max. */
-  plan_changed: { plan: 'premium' | 'max'; from?: string };
+  /** An existing subscriber moved between Premium, Business and Max. */
+  plan_changed: { plan: 'premium' | 'business' | 'max'; from?: string };
 
   /**
    * An email the user sent, counted once when the outbox accepts it. Undo
@@ -273,7 +277,8 @@ export type AppEvents = {
   /**
    * How the inbox-link OAuth callback ended. `already_connected` is a plain add
    * whose account chooser returned an inbox the user already had; `connected`
-   * still covers reconnects and calendar upgrades of an existing inbox.
+   * still covers reconnects and calendar upgrades of an existing inbox;
+   * `expired` is a consent whose attempt had expired or been replaced.
    */
   email_link_callback_result: {
     outcome:
@@ -283,13 +288,29 @@ export type AppEvents = {
       | 'shared_inbox_conflict'
       | 'payment_required'
       | 'no_gmail_grant'
+      | 'inbox_being_removed'
+      | 'identity_conflict'
+      | 'changed'
       | 'gmail_not_granted'
+      | 'expired'
       | 'failed'
       | 'exception'
       | 'missing_link_id';
   };
 
   channel_message_sent: Record<string, unknown>;
+  /**
+   * The iOS app asked StoreKit for the App Store rating prompt. Apple decides
+   * whether it shows and never says, so this counts asks, not prompts seen.
+   * The counts describe this install when it asked.
+   */
+  app_review_requested: {
+    trigger: 'task_completed' | 'channel_message_sent' | 'email_sent';
+    daysSinceFirstSeen: number;
+    activeDays: number;
+    successCount: number;
+    priorRequests: number;
+  };
   channel_messages_load: {
     channelId: string;
     path: 'full';
@@ -317,7 +338,6 @@ export type AppEvents = {
       | 'macro-calendar'
       | 'macro-calls'
       | 'macro-agents'
-      | 'macro-roxd'
       | 'macro-github'
       | 'macro-scheduling'
       | 'macro-whatsapp';
@@ -335,7 +355,10 @@ export type AppEvents = {
       | 'started'
       | 'joined'
       | 'left'
-      | 'screen_share_toggled';
+      | 'screen_share_toggled'
+      | 'recording_consented'
+      | 'recording_disconnected'
+      | 'recording_consent_asked_again';
     channelId: string;
     callId?: string;
     /** On `left`: seconds since this client joined the call. */
@@ -365,6 +388,12 @@ export type AppEvents = {
 
   block_pdf_definition_open: Record<string, unknown>;
   block_pdf_section_open: Record<string, unknown>;
+  /**
+   * A PDF opened in a viewer, by size only: `bytes` (absent when pdf.js
+   * can't tell) and `pages`. Never its name or id. The next document's
+   * `native_webview_started` repeats them as `previous_document_last_pdf_*`.
+   */
+  pdf_opened: { bytes: number | undefined; pages: number };
 
   // --- Databases -----------------------------------------------------------
   /** A committed ops batch wrote rows of a database (grid, board, forms). */
@@ -397,7 +426,7 @@ export type AppEvents = {
     eventId: string;
     attendees: number;
     recurring: boolean;
-    macroCall: boolean;
+    roxCall: boolean;
     conference: boolean;
   };
   calendar_event_rsvp: {
@@ -409,7 +438,7 @@ export type AppEvents = {
   /**
    * A notification was opened: from the app's lists and stacks (`in_app`), a
    * browser notification, or a native iOS, Android or macOS notification tap
-   * (`native_push`, counted once its navigation applies; `macro_device` tells
+   * (`native_push`, counted once its navigation applies; `rox_device` tells
    * the platforms apart).
    */
   notification_opened: {
@@ -501,6 +530,77 @@ export type AppEvents = {
     savedViewId: string;
     viewCount: number;
   };
+
+  // --- Email Focus ---------------------------------------------------------
+  /**
+   * A visit to the Focus tab, sent when the server answers the read the tab
+   * makes as it opens. `threads` is how many the Focus list holds, before the
+   * view's filters and search; 0 is an empty tab. A visit whose read fails,
+   * or that ends before the answer, is not counted.
+   */
+  email_focus_tab_opened: { threads: number };
+  /**
+   * A thread opened from the Focus list by click, tap or Enter, in the pane or
+   * a split. `position` is its 0-based place among the listed threads. Not
+   * counted: opens that follow the keyboard cursor in the reading pane, the
+   * thread the pane already shows, and next/previous from inside a thread.
+   */
+  email_focus_thread_opened: {
+    position: number;
+    rows: number;
+    /** The list's order: `recent` or `importance`. */
+    sort: string;
+  };
+
+  // --- Owner funnel & presence (R48/R50) ------------------------------------
+  // Sanctioned client funnel events for owner reporting. Payloads carry
+  // allowlisted safe properties only: coarse ids, surfaces and counts.
+  // Never attach secrets, tokens, prompts, model responses, emails, or
+  // document content — build the payload with the `build*Props()` constructors
+  // below, which strip everything outside the allowlist.
+  //
+  // These events describe that something happened; they never make anyone
+  // online. Only the presence tracker (`owner-presence.ts`) reports confirmed
+  // visible-app work, and opening an owner-reporting card (AE17) must not be
+  // reported as activity.
+  /** The app became visible in the foreground (first paint after hidden). */
+  app_opened: {
+    surface?: string;
+    deviceKind?: string;
+  };
+  /** A workspace shell was shown (sidebar, lists, panes ready). */
+  workspace_viewed: {
+    workspaceId?: string;
+    surface?: string;
+  };
+  /** A conscious content open: document, thread, task, channel, ... */
+  item_opened: {
+    entityType: string;
+    surface?: string;
+  };
+  /** A conscious user edit that was saved or applied. */
+  item_edited: {
+    entityType: string;
+    surface?: string;
+    editKind?: string;
+  };
+  /** A conscious user send: message, email, share, publish. */
+  item_sent: {
+    entityType: string;
+    surface?: string;
+  };
+  /** A manual run the server accepted (not the run's outcome). */
+  manual_run: {
+    routineId?: string;
+    trigger?: string;
+    targetKind?: string;
+  };
+  /** The verified session ended client-side: sign-out, expiry, tab close. */
+  session_ended: {
+    reason?: string;
+    /** Seconds the app was visible during the session, when known. */
+    visibleSeconds?: number;
+  };
 };
 
 export type AppEventNames = keyof AppEvents;
@@ -511,9 +611,123 @@ type RoutineSuggestionEvent = {
   /** The sidebar's surface, or the suggestion's main one on the Routines page. */
   surface: string;
   placement: 'sidebar' | 'routines' | 'forYou';
-  /** `for_you` from AI, `macro` for Rox's templates. */
+  /** `for_you` from AI, `macro` for Macro's templates. */
   from: 'for_you' | 'macro';
   /** A catalog routine with AI's values, or a routine AI drafted. */
   kind: 'catalog' | 'routine';
   catalogKey?: string;
 };
+
+// --- Owner funnel payload builders (R48/R50) --------------------------------
+// Every key outside this list is dropped: tokens, secrets, prompts, model
+// responses, emails, document content, and any nested object that could
+// smuggle them never reach the wire. Only primitives on allowlisted keys
+// survive, so `routineId`/`workspaceId` stay coarse ids, never content.
+
+/** Sanctioned owner funnel/presence event names. */
+export const OWNER_FUNNEL_EVENTS = [
+  'app_opened',
+  'workspace_viewed',
+  'item_opened',
+  'item_edited',
+  'item_sent',
+  'manual_run',
+  'session_ended',
+] as const;
+
+export type OwnerFunnelEventName = (typeof OWNER_FUNNEL_EVENTS)[number];
+
+const PRESENCE_SAFE_KEYS: Record<string, true> = {
+  surface: true,
+  deviceKind: true,
+  workspaceId: true,
+  viewId: true,
+  entityType: true,
+  editKind: true,
+  trigger: true,
+  targetKind: true,
+  routineId: true,
+  reason: true,
+  visibleSeconds: true,
+  attachmentCount: true,
+};
+
+function sanitizePresenceProps(
+  input: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(PRESENCE_SAFE_KEYS)) {
+    if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
+    const value = input[key];
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+    ) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/**
+ * Sanitizing payload builder for every owner funnel/presence event. Callers
+ * pass whatever the call site has; only allowlisted safe properties survive.
+ * Required keys of the event's payload (e.g. `entityType`) must be present in
+ * `input` — the builder strips, it does not fill in.
+ */
+export function buildOwnerFunnelProps<E extends OwnerFunnelEventName>(
+  _event: E,
+  input: Record<string, unknown> = {},
+): AppEvents[E] {
+  return sanitizePresenceProps(input) as AppEvents[E];
+}
+
+/** The app became visible in the foreground. */
+export function buildAppOpenedProps(
+  input: Record<string, unknown> = {},
+): AppEvents['app_opened'] {
+  return buildOwnerFunnelProps('app_opened', input);
+}
+
+/** A workspace shell was shown. */
+export function buildWorkspaceViewedProps(
+  input: Record<string, unknown> = {},
+): AppEvents['workspace_viewed'] {
+  return buildOwnerFunnelProps('workspace_viewed', input);
+}
+
+/** A conscious content open (never an owner-reporting card open, AE17). */
+export function buildItemOpenedProps(
+  input: Record<string, unknown> = {},
+): AppEvents['item_opened'] {
+  return buildOwnerFunnelProps('item_opened', input);
+}
+
+/** A conscious user edit that was saved or applied. */
+export function buildItemEditedProps(
+  input: Record<string, unknown> = {},
+): AppEvents['item_edited'] {
+  return buildOwnerFunnelProps('item_edited', input);
+}
+
+/** A conscious user send: message, email, share, publish. */
+export function buildItemSentProps(
+  input: Record<string, unknown> = {},
+): AppEvents['item_sent'] {
+  return buildOwnerFunnelProps('item_sent', input);
+}
+
+/** A manual run the server accepted. */
+export function buildManualRunProps(
+  input: Record<string, unknown> = {},
+): AppEvents['manual_run'] {
+  return buildOwnerFunnelProps('manual_run', input);
+}
+
+/** The verified session ended client-side. */
+export function buildSessionEndedProps(
+  input: Record<string, unknown> = {},
+): AppEvents['session_ended'] {
+  return buildOwnerFunnelProps('session_ended', input);
+}

@@ -47,7 +47,7 @@ export function createSignupJourney(options: { showingEmail: boolean }) {
         .with('google', () => 'Google')
         .with('microsoft', () => 'Microsoft')
         .exhaustive();
-      setError(`Couldn't open ${name}. Please try again.`);
+      setError(`Не удалось открыть ${name}. Попробуйте ещё раз.`);
     } finally {
       setConnecting();
     }

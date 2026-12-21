@@ -1,0 +1,82 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "f621d5b2a6dd17c82c9fcf6902688d4639abd663f85479cbf9c99eec02bd51f5",
+    "size": 7652,
+    "unpackedSize": 24411
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:b2b20edc1f483e420ddbf7d9364724652514ba8ed24bc47eb4c4a2bd206523ba",
+  "dependencies": [
+    {
+      "id": "rox.git-worktrees",
+      "optional": true,
+      "version": {
+        "below": "0.2.0",
+        "min": "0.1.0"
+      }
+    }
+  ],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extGitlabMergeRequests.ts",
+      "sha256": "a52ff700e3b62cdf5a41f41175e76a3e43b96c85f3978d7f612f5c51e4b0b63a",
+      "size": 2289
+    },
+    {
+      "path": "locale/ru/ext-gitlab-merge-requests.json",
+      "sha256": "ab4299b29f82aaa3a45647de5d36b90634af364d3de5867bfcb0de12dfcf63bb",
+      "size": 3348
+    },
+    {
+      "path": "web/gitlab-merge-requests.test.tsx",
+      "sha256": "325427ad797bd9e4e4f9a9710265362427b5f54eff456eceb1aad3503c9b2ca1",
+      "size": 6365
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "c3e7a923353d249c6140272c62487d59bb341311e148aa08aabaac52197cfc2d",
+      "size": 2942
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "94426ca2cee8a986ff5efe456902d1b51894ca80219623ab9133182e94441ebf",
+      "size": 2915
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a6ef42a8858616649a7ba3e7c056e4975eeec7dbc22ac69ca71f04d602317099",
+      "size": 3949
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "7ce3ef10d68ece38c86de987380f4a97d680a9476c1dfcbf7f42f81410ca9689",
+      "size": 2603
+    }
+  ],
+  "id": "rox.gitlab-merge-requests",
+  "permissions": [
+    "network.connect",
+    "secrets.use",
+    "sessions.read"
+  ],
+  "permissionsSha256": "c861301cc464946fba2caeebecea04c40462eabd0f13cb42349d9f17ba37ffde",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

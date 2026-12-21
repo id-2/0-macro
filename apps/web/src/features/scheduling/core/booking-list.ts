@@ -1,3 +1,4 @@
+import { formatLocale } from '@app/lib/i18n';
 import type { Booking } from './types';
 
 export type BookingTab =
@@ -51,20 +52,30 @@ function shareTimeZone(start: Date, end: Date, timeZone: string): boolean {
   return name(start) === name(end);
 }
 
+/** A 12-hour (`true`) or 24-hour (`false`) clock, or the locale's when unset. */
+function clockOptions(hour12: boolean | undefined) {
+  return hour12 === undefined ? {} : { hour12 };
+}
+
 /** Keep clock values and zone labels separate so cards can wrap between endpoints. */
-export function bookingTimeRangeDisplay(booking: Booking, timeZone: string) {
+export function bookingTimeRangeDisplay(
+  booking: Booking,
+  timeZone: string,
+  hour12?: boolean
+) {
   const start = new Date(booking.startsAt);
   const end = new Date(booking.endsAt);
-  const clock = new Intl.DateTimeFormat(undefined, {
+  const clock = new Intl.DateTimeFormat(formatLocale(), {
     timeZone,
     hour: 'numeric',
     minute: '2-digit',
+    ...clockOptions(hour12),
   });
-  const zone = new Intl.DateTimeFormat(undefined, {
+  const zone = new Intl.DateTimeFormat(formatLocale(), {
     timeZone,
     timeZoneName: 'short',
   });
-  const date = new Intl.DateTimeFormat(undefined, {
+  const date = new Intl.DateTimeFormat(formatLocale(), {
     timeZone,
     dateStyle: 'medium',
   });
@@ -83,32 +94,39 @@ export function bookingTimeRangeDisplay(booking: Booking, timeZone: string) {
   };
 }
 
-export function bookingTimeRange(booking: Booking, timeZone: string): string {
+export function bookingTimeRange(
+  booking: Booking,
+  timeZone: string,
+  hour12?: boolean
+): string {
   const start = new Date(booking.startsAt);
   const end = new Date(booking.endsAt);
-  const day = new Intl.DateTimeFormat(undefined, { timeZone });
+  const day = new Intl.DateTimeFormat(formatLocale(), { timeZone });
   const differentDays = day.format(start) !== day.format(end);
-  const time = new Intl.DateTimeFormat(undefined, {
+  const time = new Intl.DateTimeFormat(formatLocale(), {
     timeZone,
     hour: 'numeric',
     minute: '2-digit',
     timeZoneName: 'short',
+    ...clockOptions(hour12),
   });
   const sharedTimeZone = shareTimeZone(start, end, timeZone);
   // Intl range formatting can collapse distinct instants across a DST change.
   if (!differentDays && sharedTimeZone) return time.formatRange(start, end);
-  const endTime = new Intl.DateTimeFormat(undefined, {
+  const endTime = new Intl.DateTimeFormat(formatLocale(), {
     timeZone,
     hour: 'numeric',
     minute: '2-digit',
     timeZoneName: 'short',
+    ...clockOptions(hour12),
     ...(differentDays ? { month: 'short', day: 'numeric' } : {}),
   });
   const startTime = sharedTimeZone
-    ? new Intl.DateTimeFormat(undefined, {
+    ? new Intl.DateTimeFormat(formatLocale(), {
         timeZone,
         hour: 'numeric',
         minute: '2-digit',
+        ...clockOptions(hour12),
       })
     : time;
   return `${startTime.format(start)} – ${endTime.format(end)}`;
@@ -131,7 +149,7 @@ export function groupBookingsByDate(
     month: '2-digit',
     day: '2-digit',
   });
-  const label = new Intl.DateTimeFormat(undefined, {
+  const label = new Intl.DateTimeFormat(formatLocale(), {
     timeZone,
     weekday: 'long',
     month: 'short',

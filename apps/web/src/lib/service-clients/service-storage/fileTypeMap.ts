@@ -1,6 +1,6 @@
 // TODO: auto-generate this file
 // Copied from the Rust workspace's generated type.
-// See: crates/model/src/bin/generate_typescript_types.rs
+// See: crates/types/models/model_file_type/src/bin/generate_typescript_types.rs
 
 export const FileTypeMap = {
   docx: {
@@ -521,6 +521,7 @@ export const FileTypeMap = {
   doc: { extension: 'doc', mime: 'application/msword', app: 'document' },
   pptx: { extension: 'pptx', mime: 'application/xml', app: 'document' },
   xlsx: { extension: 'xlsx', mime: 'application/xml', app: 'document' },
+  eml: { extension: 'eml', mime: 'message/rfc822', app: 'document' },
   db: { extension: 'db', mime: 'application/octet-stream', app: 'database' },
   sqlite: {
     extension: 'sqlite',

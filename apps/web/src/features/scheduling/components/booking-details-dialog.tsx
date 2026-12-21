@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import External from '@icon/system/regular/arrow-square-out.svg';
 import Calendar from '@icon/system/regular/calendar-blank.svg';
 import Clock from '@icon/system/regular/clock.svg';
@@ -58,6 +59,8 @@ export function BookingDetailsDialog(props: {
   event?: EventType;
   members: SchedulingMember[];
   timeZone: string;
+  /** A 12-hour (`true`) or 24-hour (`false`) clock; the locale's when unset. */
+  hour12?: boolean;
   currentUserId: string;
   canManageBookings: boolean;
   busyId: string;
@@ -90,7 +93,7 @@ export function BookingDetailsDialog(props: {
       ? bookingMeetingUrl(props.booking.location)
       : undefined;
   const date = (value: string, timeZone = props.timeZone) =>
-    new Intl.DateTimeFormat(undefined, {
+    new Intl.DateTimeFormat(formatLocale(), {
       timeZone,
       weekday: 'long',
       month: 'short',
@@ -101,13 +104,13 @@ export function BookingDetailsDialog(props: {
     props.booking.hosts
       .map((id) => {
         const member = props.members.find((member) => member.id === id);
-        return member?.name || member?.email || 'Calendar host';
+        return member?.name || member?.email || t('scheduling.calendarHost');
       })
       .join(', ');
   const answerLabel = (id: string) =>
     props.booking.questionLabels?.[id] ??
     props.event?.questions.find((question) => question.id === id)?.label ??
-    'Additional response';
+    t('scheduling.additionalResponse');
   const close = () => {
     if (!open()) return;
     setOpen(false);
@@ -143,11 +146,14 @@ export function BookingDetailsDialog(props: {
       <ActionDialogShell class="@container/booking-details max-h-[calc(100dvh-16px)]">
         <div class="flex shrink-0 items-center justify-between gap-3 border-b border-edge-divider px-5 py-4">
           <Dialog.Title class="text-lg font-semibold">
-            Booking details
+            {t('scheduling.bookingDetailsTitle')}
           </Dialog.Title>
           <Button
-            aria-label="Close booking details"
-            tooltip={{ content: 'Close booking details', disabled: true }}
+            aria-label={t('scheduling.closeBookingDetails')}
+            tooltip={{
+              content: t('scheduling.closeBookingDetails'),
+              disabled: true,
+            }}
             type="button"
             variant="ghost"
             size="icon-sm"
@@ -171,11 +177,11 @@ export function BookingDetailsDialog(props: {
               <div class="text-sm">
                 <p id={confirmationTitleId} class="font-medium">
                   {props.booking.status === 'pending'
-                    ? 'Decline this booking request?'
-                    : 'Cancel this booking?'}
+                    ? t('scheduling.declineBookingQuestion')
+                    : t('scheduling.cancelBookingQuestion')}
                 </p>
                 <p id={confirmationMessageId} class="mt-1 text-ink-muted">
-                  This releases the reserved time and cannot be undone.
+                  {t('scheduling.cancelReleasesTime')}
                 </p>
               </div>
               <BookingActionFeedback
@@ -191,7 +197,7 @@ export function BookingDetailsDialog(props: {
                   disabled={!!props.busyId}
                   onClick={keepBooking}
                 >
-                  Keep booking
+                  {t('bookingPage.keepBooking')}
                 </Button>
                 <Button
                   variant="danger"
@@ -204,15 +210,15 @@ export function BookingDetailsDialog(props: {
                   }
                 >
                   {props.booking.status === 'pending'
-                    ? 'Decline booking'
-                    : 'Cancel booking'}
+                    ? t('scheduling.declineBooking')
+                    : t('scheduling.cancelBooking')}
                 </Button>
               </div>
             </div>
           </Show>
           <dl class="flex min-w-0 flex-col gap-6">
             <DetailField
-              label="Meeting"
+              label={t('scheduling.bookingDetailMeeting')}
               icon={<Calendar aria-hidden="true" class="size-4" />}
             >
               <div class="flex min-w-0 items-start justify-between gap-3">
@@ -225,7 +231,7 @@ export function BookingDetailsDialog(props: {
               </div>
             </DetailField>
             <DetailField
-              label="Guest"
+              label={t('scheduling.bookingDetailGuest')}
               icon={<User aria-hidden="true" class="size-4" />}
             >
               <p>{props.booking.name}</p>
@@ -233,17 +239,21 @@ export function BookingDetailsDialog(props: {
             </DetailField>
             <div class="grid min-w-0 gap-6 sm:grid-cols-2">
               <DetailField
-                label="When"
+                label={t('scheduling.bookingDetailWhen')}
                 icon={<Clock aria-hidden="true" class="size-4" />}
               >
                 <p>{date(props.booking.startsAt)}</p>
                 <p class="mt-1 text-ink-muted">
-                  {bookingTimeRange(props.booking, props.timeZone)}
+                  {bookingTimeRange(
+                    props.booking,
+                    props.timeZone,
+                    props.hour12
+                  )}
                 </p>
               </DetailField>
               <Show when={hosts()}>
                 <DetailField
-                  label="Hosts"
+                  label={t('scheduling.bookingDetailHosts')}
                   icon={<Users aria-hidden="true" class="size-4" />}
                 >
                   {hosts()}
@@ -252,44 +262,55 @@ export function BookingDetailsDialog(props: {
             </div>
             <Show when={props.booking.location}>
               <DetailField
-                label="Location"
+                label={t('scheduling.bookingDetailLocation')}
                 icon={<MapPin aria-hidden="true" class="size-4" />}
               >
                 {props.booking.location}
               </DetailField>
             </Show>
             <DetailField
-              label="Guest’s time zone"
+              label={t('scheduling.bookingDetailGuestTimeZone')}
               icon={<Globe aria-hidden="true" class="size-4" />}
             >
               <p>{props.booking.timeZone.replaceAll('_', ' ')}</p>
               <p class="mt-1 text-ink-muted">
                 {date(props.booking.startsAt, props.booking.timeZone)} ·{' '}
-                {bookingTimeRange(props.booking, props.booking.timeZone)}
+                {bookingTimeRange(
+                  props.booking,
+                  props.booking.timeZone,
+                  props.hour12
+                )}
               </p>
             </DetailField>
             <Show when={(props.booking.rescheduleCount ?? 0) > 0}>
-              <DetailField label="Rescheduled">
+              <DetailField label={t('scheduling.rescheduled')}>
                 {props.booking.rescheduleCount}{' '}
                 {props.booking.rescheduleCount === 1 ? 'time' : 'times'}
                 <Show when={props.booking.rescheduledAt}>
-                  {(at) => (
-                    <p class="mt-1 text-ink-muted">Last changed {date(at())}</p>
-                  )}
+                  {(at) => <p class="mt-1 text-ink-muted">{date(at())}</p>}
                 </Show>
               </DetailField>
             </Show>
             <Show when={props.booking.status === 'confirmed' && past()}>
-              <DetailField label="Attendance">
+              <DetailField label={t('scheduling.bookingDetailAttendance')}>
                 <div class="max-w-56">
                   <SelectInput
-                    label={`Attendance for ${props.booking.name}`}
+                    label={t('scheduling.bookingDetailAttendance')}
                     value={props.booking.attendance ?? 'unknown'}
                     options={[
-                      { value: 'unknown', label: 'Not recorded' },
-                      { value: 'attended', label: 'Attended' },
-                      { value: 'guestNoShow', label: 'Guest no-show' },
-                      { value: 'hostNoShow', label: 'Host no-show' },
+                      { value: 'unknown', label: t('scheduling.notRecorded') },
+                      {
+                        value: 'attended',
+                        label: t('scheduling.statusAttended'),
+                      },
+                      {
+                        value: 'guestNoShow',
+                        label: t('scheduling.statusGuestNoShow'),
+                      },
+                      {
+                        value: 'hostNoShow',
+                        label: t('scheduling.statusHostNoShow'),
+                      },
                     ]}
                     disabled={
                       (!props.canManageBookings &&
@@ -312,7 +333,9 @@ export function BookingDetailsDialog(props: {
             <For each={Object.entries(props.booking.answers)}>
               {([id, answer]) => (
                 <DetailField label={answerLabel(id)}>
-                  <p class="whitespace-pre-wrap">{answer || 'No response'}</p>
+                  <p class="whitespace-pre-wrap">
+                    {answer || t('scheduling.noResponse')}
+                  </p>
                 </DetailField>
               )}
             </For>
@@ -326,11 +349,11 @@ export function BookingDetailsDialog(props: {
             <p class="text-sm text-ink-muted">
               {bookingAbandoned(props.booking)
                 ? manageable()
-                  ? 'This booking couldn’t be added to your calendar, so it isn’t confirmed. Cancel it to free the time.'
-                  : 'This booking couldn’t be added to the host’s calendar, so it isn’t confirmed. A host can cancel it to free the time.'
+                  ? t('scheduling.notOnOwnCalendarNote')
+                  : t('scheduling.notOnHostCalendarNote')
                 : props.booking.status === 'failed'
-                  ? 'Calendar synchronization failed. This booking is not confirmed. Contact support before creating a replacement to avoid duplicate calendar events.'
-                  : 'This booking is still being synchronized with the calendar. It will appear in Upcoming once it is confirmed.'}
+                  ? t('scheduling.syncFailedNote')
+                  : t('scheduling.syncingNote')}
             </p>
           </Show>
         </ActionDialogShell.Body>
@@ -345,7 +368,9 @@ export function BookingDetailsDialog(props: {
                 disabled={!!props.busyId}
                 onClick={startCancelConfirmation}
               >
-                {props.booking.status === 'pending' ? 'Decline' : 'Cancel'}
+                {props.booking.status === 'pending'
+                  ? t('scheduling.decline')
+                  : t('scheduling.cancel')}
               </Button>
               <Show when={!past() && props.booking.status !== 'failed'}>
                 <Button
@@ -355,7 +380,7 @@ export function BookingDetailsDialog(props: {
                   disabled={!!props.busyId}
                   onClick={() => props.onManage(props.booking.id)}
                 >
-                  Reschedule
+                  {t('scheduling.reschedule')}
                 </Button>
               </Show>
             </Show>
@@ -372,7 +397,7 @@ export function BookingDetailsDialog(props: {
                       '@max-[22rem]/booking-details:gap-1 @max-[22rem]/booking-details:px-1.5 @max-[22rem]/booking-details:text-xs',
                   })}
                 >
-                  Join meeting
+                  {t('scheduling.joinMeeting')}
                   <External aria-hidden="true" class="size-3.5" />
                 </a>
               )}
@@ -389,7 +414,7 @@ export function BookingDetailsDialog(props: {
                 disabled={!!props.busyId}
                 onClick={() => props.onApprove(props.booking.id)}
               >
-                Confirm
+                {t('scheduling.confirm')}
               </Button>
             </Show>
           </ActionDialogShell.Footer>

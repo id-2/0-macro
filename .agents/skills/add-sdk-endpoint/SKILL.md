@@ -20,6 +20,11 @@ root with `bun run --cwd apps/web gen-api <service-name>` before running
 
 `just coverage` lists `UNCOVERED <service>.<endpoint>`.
 
+Review new generated writes against [session scopes](../../../crates/agent_correlation/AGENTS.md),
+including skipped endpoints, and run `cargo test -p agent_harness_service --lib
+code_mode::test::a_run_that_sends_nothing_is_refused_every_send_in_the_sdk` from
+the repository root: code mode imports API operations independently of SDK wrappers.
+
 A wrapped endpoint also needs a verb in `src/utils/verbs.ts`, from the closed
 `SdkVerb` set: what it does to a resource (`edited`), or `read`, `listed`,
 `searched`, `queried` or `checked` when it changes nothing, including a POST that
@@ -54,7 +59,7 @@ To skip: add the method name, alphabetically, to `<camelService>Excluded` in
 4. **Match the conventions:**
    - `static byId(client, id)`; detail via `Lazy` + `protected fetch()`, exposed with
      `this.field(...)` / `this.mappedField(...)`
-   - extend `MacroEntity` / `FavoritableEntity` / `PropertiedEntity`, setting
+   - extend `RoxEntity` / `FavoritableEntity` / `PropertiedEntity`, setting
      `entityType` / `propertyEntityType`
    - writes touching this entity's detail → `this.mutate(...)`; others → `unwrap(...)`
    - every generated call goes through `unwrap()`
@@ -69,7 +74,7 @@ To skip: add the method name, alphabetically, to `<camelService>Excluded` in
      `toJSON()` override adding `url: this.webUrl()`. Agents hand these links
      to users; without one they guess the route.
 5. **New service?** Only when the endpoint's service isn't reachable from
-   `MacroClient` yet — per *service*, not per entity; a new entity needs none of this.
+   `RoxClient` yet — per *service*, not per entity; a new entity needs none of this.
    Wire the `Sdk` into `src/utils/client.ts`, a host into `src/config.ts`, and an
    entry into `ACCESSORS` in `src/coverage/check.ts`. That last one is easy to miss:
    coverage decides "is this called?" by grepping `src/` for the literal text

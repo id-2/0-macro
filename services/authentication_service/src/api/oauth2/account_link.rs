@@ -8,8 +8,8 @@ use fusionauth::{
     FusionAuthClient,
     identity_provider::{IdentityProviderLink, LinkUserRequest},
 };
-use model::response::ErrorResponse;
 use reqwest::StatusCode;
+use shared_types::response::ErrorResponse;
 use url::Url;
 use uuid::Uuid;
 
@@ -204,7 +204,7 @@ pub(super) fn build_return_redirect(
 
 /// Removes a pending account-link row after a callback failure.
 pub(super) async fn cleanup_pending_link(ctx: &ApiContext, link_id: &Uuid) {
-    macro_db_client::in_progress_user_link::delete_in_progress_user_link(&ctx.db, link_id)
+    rox_db_client::in_progress_user_link::delete_in_progress_user_link(&ctx.db, link_id)
         .await
         .inspect_err(|error| {
             tracing::warn!(

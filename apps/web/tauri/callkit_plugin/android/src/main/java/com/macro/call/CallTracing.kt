@@ -37,7 +37,7 @@ internal object CallTracing {
             require((uri.scheme == "https" || cleartextDebug) && uri.host != null && uri.userInfo == null && uri.fragment == null)
             require(uri.path.endsWith("/v1/traces") && environment.isNotBlank())
         }
-        val settings = context.getSharedPreferences("macro_call_tracing", Context.MODE_PRIVATE)
+        val settings = context.getSharedPreferences("rox_call_tracing", Context.MODE_PRIVATE)
         if (settings.getString("url", null) == tracesUrl && settings.getString("environment", null) == environment) return
         Calls.stopTracing(if (tracesUrl == null) "telemetry_disabled" else "telemetry_reconfigured")
         settings.edit()
@@ -49,7 +49,7 @@ internal object CallTracing {
     @Synchronized fun start(context: Context, offer: CallOffer): CallTrace? {
         if (!initialized) {
             initialized = true
-            val settings = context.getSharedPreferences("macro_call_tracing", Context.MODE_PRIVATE)
+            val settings = context.getSharedPreferences("rox_call_tracing", Context.MODE_PRIVATE)
             val url = settings.getString("url", null) ?: return null
             val environment = settings.getString("environment", null) ?: return null
             provider = runCatching {
@@ -62,7 +62,7 @@ internal object CallTracing {
                     .addSpanProcessor(BatchSpanProcessor.builder(exporter).setScheduleDelay(1, TimeUnit.SECONDS)
                         .setMaxQueueSize(512).build()).build()
             }.getOrElse {
-                android.util.Log.w("MacroCall", "Native call tracing initialization failed: ${it.javaClass.simpleName}")
+                android.util.Log.w("RoxCall", "Native call tracing initialization failed: ${it.javaClass.simpleName}")
                 null
             }
         }

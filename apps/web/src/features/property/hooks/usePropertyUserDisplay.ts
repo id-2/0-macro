@@ -1,5 +1,5 @@
 import { isBotPrincipalId } from '@core/constant/macroAgent';
-import { getDisplayName, getDisplayNameParts, tryMacroId } from '@core/user';
+import { getDisplayName, getDisplayNameParts, tryRoxId } from '@core/user';
 import { firstPartyBotName } from '@queries/bots/first-party-bot-name';
 import { useBotProfile } from '@queries/bots/profiles';
 import { queryReadyGate } from '@queries/gate';
@@ -19,14 +19,21 @@ export function usePropertyUserDisplay(id: Accessor<string>) {
     return source && queryReadyGate(source) ? source.data : undefined;
   };
   const userName = () =>
-    getDisplayNameParts(tryMacroId(id()), { emailFallback: 'local-part' });
+    getDisplayNameParts(tryRoxId(id()), { emailFallback: 'local-part' });
   const name = () =>
     isAgent()
       ? (profile()?.name ?? firstPartyBotName(id()) ?? 'Agent')
-      : getDisplayName(tryMacroId(id()));
+      : getDisplayName(tryRoxId(id()));
+
+  // Only a team agent's name waits on its profile; Macro's and partners' are
+  // known up front, and a person's comes from the name cache.
+  const nameLoading = () =>
+    !!bot()?.isPending && firstPartyBotName(id()) === undefined;
 
   return {
     name,
+    /** `name` once it is known: undefined while an agent's profile loads. */
+    knownName: () => (nameLoading() ? undefined : name()),
     shortName: () =>
       isAgent() ? name() : userName().firstName || userName().fullName,
     photoUrl: () => profile()?.avatarUrl,

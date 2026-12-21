@@ -1,10 +1,13 @@
 use super::*;
-use email::domain::attachment_access::{AttachmentReadRecord, AttachmentReadRepository};
-use email::domain::mailbox::MailboxError;
+use email_core::mailbox::MailboxError;
+use email_types::service::message;
 use futures::future::BoxFuture;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use models_email::service::message;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::sync::{Arc, Mutex};
+use {
+    email_core::attachment_access::AttachmentReadRecord,
+    email_core::attachment_access::AttachmentReadRepository,
+};
 
 struct Reader {
     db: PgPool,
@@ -19,17 +22,22 @@ impl AuthorizedAttachmentBytes for Reader {
         Box::pin(async move {
             assert_eq!(actor, "macro|gmail-native@example.com");
             self.read.lock().unwrap().push(id);
-            let record = email::outbound::EmailPgRepo::new(self.db.clone())
-                .attachment_read_record(id)
-                .await
-                .map_err(|_| MailboxError::Persistence)?
-                .ok_or(MailboxError::Persistence)?;
+            let record = email_outbound::EmailPgRepo::new(
+                self.db.clone(),
+                std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(
+                    self.db.clone(),
+                )),
+            )
+            .attachment_read_record(id)
+            .await
+            .map_err(|_| MailboxError::Persistence)?
+            .ok_or(MailboxError::Persistence)?;
             Ok((record, vec![1, 2, 3]))
         })
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn imported_gmail_draft_preserves_native_inline_files_and_honors_removal_and_upload_deduplication(
     db: PgPool,
 ) {
@@ -37,7 +45,7 @@ async fn imported_gmail_draft_preserves_native_inline_files_and_honors_removal_a
     let thread = Uuid::now_v7();
     let draft = Uuid::now_v7();
     let upload = Uuid::now_v7();
-    sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES($1,'macro|gmail-native@example.com','gmail-native','gmail-native@example.com','GMAIL')",link).execute(&db).await.unwrap();
+    sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES($1,'macro|gmail-native@example.com','gmail-native','gmail-native@example.com','GMAIL')",link).execute(&db).await.unwrap();
     sqlx::query!(
         "INSERT INTO email_threads(id,link_id) VALUES($1,$2)",
         thread,
@@ -113,16 +121,21 @@ impl AuthorizedAttachmentBytes for SourceInboxReader {
     ) -> BoxFuture<'a, Result<(AttachmentReadRecord, Vec<u8>), MailboxError>> {
         Box::pin(async move {
             assert_eq!(actor, "macro|forwarder@example.com");
-            let record = email::outbound::EmailPgRepo::new(self.db.clone())
-                .attachment_read_record(id)
-                .await
-                .map_err(|_| MailboxError::Persistence)?
-                .ok_or(MailboxError::Persistence)?;
+            let record = email_outbound::EmailPgRepo::new(
+                self.db.clone(),
+                std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(
+                    self.db.clone(),
+                )),
+            )
+            .attachment_read_record(id)
+            .await
+            .map_err(|_| MailboxError::Persistence)?
+            .ok_or(MailboxError::Persistence)?;
             assert_eq!(record.link.id, self.source_link);
             assert_eq!(record.mailbox.link_id, self.source_link);
             assert_eq!(
                 record.link.provider,
-                models_email::service::link::UserProvider::Outlook
+                email_types::service::link::UserProvider::Outlook
             );
             assert_eq!(record.message_provider_id, "original-message");
             assert_eq!(
@@ -134,7 +147,7 @@ impl AuthorizedAttachmentBytes for SourceInboxReader {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn forwarding_reads_bytes_with_the_source_inbox_identity(db: PgPool) {
     let sending = Uuid::now_v7();
     let source = Uuid::now_v7();
@@ -142,7 +155,7 @@ async fn forwarding_reads_bytes_with_the_source_inbox_identity(db: PgPool) {
     let original = Uuid::now_v7();
     let attachment = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES
+        "INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES
         ($1,'macro|forwarder@example.com','forwarder','sender@example.com','GMAIL'),
         ($2,'macro|forwarder@example.com','forwarder','source@example.com','OUTLOOK')",
         sending,

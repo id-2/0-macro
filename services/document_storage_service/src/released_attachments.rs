@@ -1,18 +1,19 @@
 //! Moves email attachments whose mail is gone to the Trash.
 //!
-//! MacroDB records a document in `released_email_attachment_documents` when a
+//! RoxDB records a document in `released_email_attachment_documents` when a
 //! statement removes its last email link, and notifies
 //! [`RELEASED_CHANNEL`]. This task drains that queue on each notification, and
 //! on a sweep that covers notifications sent while it was not listening.
 
-use documents_hex::domain::released_attachments::{
-    ReleasedAttachmentRepo, ReleasedAttachmentService,
-};
-use macro_event_broker::MacroEventBroker;
+use rox_event_broker_core::RoxEventBroker;
 use sqlx::PgPool;
 use std::time::Duration;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
+use {
+    documents_core::released_attachments::ReleasedAttachmentRepo,
+    documents_core::released_attachments::ReleasedAttachmentService,
+};
 
 /// The channel the queue's trigger notifies.
 const RELEASED_CHANNEL: &str = "email_attachment_documents_released";
@@ -26,7 +27,7 @@ pub(crate) async fn run<R, B>(
     cancellation: CancellationToken,
 ) where
     R: ReleasedAttachmentRepo,
-    B: MacroEventBroker,
+    B: RoxEventBroker,
 {
     let Some(mut listener) = listen(&pool, &cancellation).await else {
         return;

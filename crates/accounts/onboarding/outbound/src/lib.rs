@@ -1,0 +1,8 @@
+#![deny(missing_docs)]
+//! Part of `onboarding`: the outbound adapters behind the core's ports: storage, queues and external clients.
+//!
+//! Outbound adapters: Postgres persistence.
+
+pub mod chat_export;
+pub mod pg_agent_run;
+pub mod pg_onboarding_repo;

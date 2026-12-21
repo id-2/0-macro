@@ -1,6 +1,7 @@
 use anyhow::Context;
 use axum::Router;
 use context::ApiContext;
+use tokio_util::sync::CancellationToken;
 use tower::ServiceBuilder;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
@@ -23,8 +24,10 @@ mod test;
 /// alongside `/` so the dedicated ALB keeps working during cutover.
 const GATEWAY_PATH_PREFIX: &str = "/convert";
 
-pub async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
-    let cors = macro_cors::cors_layer();
+/// Serves the API until `shutdown` is cancelled, then finishes the requests
+/// already in flight.
+pub async fn setup_and_serve(state: ApiContext, shutdown: CancellationToken) -> anyhow::Result<()> {
+    let cors = rox_cors::cors_layer();
 
     let port = state.config.port;
     let env = state.config.environment;
@@ -50,6 +53,7 @@ pub async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
         port
     );
     axum::serve(listener, app.into_make_service())
+        .with_graceful_shutdown(shutdown.cancelled_owned())
         .await
         .context("error starting service")
 }
@@ -67,7 +71,7 @@ fn api_router() -> Router<ApiContext> {
             .nest("/convert", convert::router())
             .nest("/backfill", backfill::router())
             .layer(ServiceBuilder::new().layer(axum::middleware::from_fn(
-                macro_middleware::connection_drop_prevention_handler,
+                rox_middleware::connection_drop_prevention_handler,
             ))),
     )
 }

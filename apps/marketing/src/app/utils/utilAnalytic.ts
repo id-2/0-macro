@@ -1,10 +1,6 @@
 import { isServer } from 'solid-js/web';
+import { isProductionMetaHost } from './metaHost';
 import { createDeferredPosthog } from './utilDeferredPosthog';
-import {
-  mobileCaptureDevice,
-  mobileCaptureSetOnce,
-  normalizeAnalyticsEmail,
-} from './utilMobileCaptureIdentity';
 
 declare const gtag: (
   command: 'config' | 'event' | 'js',
@@ -20,10 +16,7 @@ declare const fbq: (
 ) => void;
 
 /** GA4 measurement id. */
-const GA_ID = 'G-52HPEL3FTV';
-
-/** Meta Pixel id — same pixel the base code in index.html initializes. */
-const META_PIXEL_ID = '639142540393286';
+const GA_ID = (import.meta.env.VITE_ROX_GA_ID ?? '');
 
 /**
  * Google Ads account id and Conversion Action labels, mirroring the app's
@@ -31,21 +24,22 @@ const META_PIXEL_ID = '639142540393286';
  * directly now that mobile email capture happens here instead of in the app —
  * keep the labels in step with that file.
  */
-const GOOGLE_ADS_ID = 'AW-11035820781';
+const GOOGLE_ADS_ID = (import.meta.env.VITE_ROX_GOOGLE_ADS_ID ?? '');
 
 const GOOGLE_CONVERSION_LABELS = {
   /** Mobile web email capture — visitor submitted their email to get a desktop link. */
-  mobile_web_lead: 'lCHSCIntvaccEO2FpY4p',
+  mobile_web_lead: '',
 } as const;
 
 type GoogleConversionAction = keyof typeof GOOGLE_CONVERSION_LABELS;
 
-/** Meta Pixel standard events we fire — `fbq('track', ...)` only accepts these. */
-type MetaStandardEvent = 'Lead' | 'CompleteRegistration';
+/** Meta Pixel standard events the site fires. Account creation is not one of them. */
+type MetaStandardEvent = 'Lead';
 
-// The old GTM container (GTM-M58X7PJ8) was removed: it is unpublished and
+// The old GTM container (rox-gtm-disabled) was removed: it is unpublished and
 // both gtm.js and ns.html returned 404 on every production page load.
 const initializeGoogleAnalytics = () => {
+  if (!GA_ID) return;
   // Install the dataLayer stub immediately (no network) so gtag()/page_view
   // calls made before the tag script arrives are queued, not lost.
   const gaInit = document.createElement('script');
@@ -126,6 +120,9 @@ const createAnalytics = () => {
 
   initializeProviders();
 
+  const metaEnabled = () =>
+    !disabled && isProductionMetaHost(window.location.hostname);
+
   // The deferred PostHog queue records navigation until the SDK is ready, then
   // its history-change capture takes over without duplicating pageviews.
   const pageView = (path: string) => {
@@ -140,9 +137,11 @@ const createAnalytics = () => {
       });
     }, PAGE_VIEW_FAIL_ERROR_MESSAGE);
 
-    tryCatch(() => {
-      fbq('track', 'PageView', {}, { eventID: generateEventId() });
-    }, PAGE_VIEW_FAIL_ERROR_MESSAGE);
+    if (metaEnabled()) {
+      tryCatch(() => {
+        fbq('track', 'PageView', {}, { eventID: generateEventId() });
+      }, PAGE_VIEW_FAIL_ERROR_MESSAGE);
+    }
 
     posthog?.pageView();
   };
@@ -154,6 +153,9 @@ const createAnalytics = () => {
     eventId?: string
   ) => {
     if (disabled) {
+      return;
+    }
+    if (provider === 'meta' && !metaEnabled()) {
       return;
     }
     tryCatch(() => {
@@ -190,7 +192,7 @@ const createAnalytics = () => {
   };
 
   /**
-   * Fires a Meta Pixel **standard** event (Lead, CompleteRegistration, …).
+   * Fires a Meta Pixel **standard** event (Lead, …).
    * Meta's optimization models are pre-trained on the standard taxonomy and
    * Ads Manager surfaces these natively in its conversion pickers, so campaign
    * conversions must go through here rather than `track()` (which sends a
@@ -226,32 +228,6 @@ const createAnalytics = () => {
     }, '[Analytics] Failed to send Google Ads conversion:');
   };
 
-  /**
-   * Attaches the captured email to the current visitor before the submit
-   * event. PostHog's distinct id is the normalized email, so the event is
-   * captured on an identified person. Also feeds Meta's advanced matching
-   * (`em`) before the confirmation page fires Lead.
-   */
-  const identifyMobileCapture = (email: string) => {
-    if (disabled) {
-      return;
-    }
-    const distinctId = normalizeAnalyticsEmail(email);
-    if (!distinctId) return;
-    tryCatch(() => {
-      gtag('config', GA_ID, { user_id: distinctId, email: distinctId });
-      fbq('init', META_PIXEL_ID, { em: distinctId });
-    }, '[Analytics] Failed to identify visitor:');
-    posthog?.identify(
-      distinctId,
-      mobileCaptureSetOnce({
-        capturedAt: new Date().toISOString(),
-        device: mobileCaptureDevice(navigator.userAgent),
-        search: window.location.search,
-      })
-    );
-  };
-
   const trackPosthog = (event: string, data?: Record<string, unknown>) => {
     sendEvent('posthog', event, data);
   };
@@ -262,7 +238,6 @@ const createAnalytics = () => {
     trackPosthog,
     trackMeta,
     trackGoogleConversion,
-    identifyMobileCapture,
   };
 };
 

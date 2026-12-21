@@ -1,7 +1,7 @@
 import { EmailUserTooltip } from '@app/features/email-message/components/email-user-tooltip';
 import { isViewerAddress } from '@app/features/email-message/core/email-user';
 import { UserIcon, type UserIconProps } from '@core/component/UserIcon';
-import { emailToMacroId } from '@core/user/macroId';
+import { emailToRoxId } from '@core/user/roxId';
 import { Key } from '@solid-primitives/keyed';
 import { Badge, Button, badgeTriggerClasses } from '@ui';
 import { createMemo, createSignal, Show } from 'solid-js';
@@ -72,8 +72,8 @@ export function EmailParticipants() {
   };
 
   const getIconProps = (p: Participant): UserIconProps => {
-    const macroId = emailToMacroId(p.email);
-    if (macroId) return { id: macroId, photoUrl: p.photoUrl };
+    const roxId = emailToRoxId(p.email);
+    if (roxId) return { id: roxId, photoUrl: p.photoUrl };
     return { email: p.email, photoUrl: p.photoUrl };
   };
 
@@ -88,33 +88,44 @@ export function EmailParticipants() {
           </div>
         )}
       </Show>
+      <Show when={viewContext.rendering.renderLabels}>
+        {(renderLabels) => (
+          <div role="listitem" class="inline-flex empty:hidden">
+            {renderLabels()()}
+          </div>
+        )}
+      </Show>
       <Key each={visibleParticipants()} by="email">
         {(participant) => (
-          <EmailUserTooltip
-            recipient={{ email: participant().email, name: participant().name }}
-            photoUrl={participant().photoUrl}
-            // A flex trigger keeps the pill off the text baseline, which an
-            // initials avatar would otherwise lower.
-            triggerClass="flex"
-          >
-            <Badge
-              role="listitem"
-              variant="outline"
-              size="sm"
-              class="gap-1.5 bg-surface-2 border-edge"
+          <div role="listitem" class="inline-flex">
+            <EmailUserTooltip
+              recipient={{
+                email: participant().email,
+                name: participant().name,
+              }}
+              photoUrl={participant().photoUrl}
+              // A flex trigger keeps the pill off the text baseline, which an
+              // initials avatar would otherwise lower.
+              triggerClass="flex"
             >
-              <UserIcon
-                {...getIconProps(participant())}
-                isDeleted={false}
+              <Badge
+                variant="outline"
                 size="sm"
-                suppressClick
-                showTooltip={false}
-              />
-              <span class="truncate max-w-32">
-                {getDisplayName(participant())}
-              </span>
-            </Badge>
-          </EmailUserTooltip>
+                class="gap-1.5 bg-surface-2 border-edge"
+              >
+                <UserIcon
+                  {...getIconProps(participant())}
+                  isDeleted={false}
+                  size="sm"
+                  suppressClick
+                  showTooltip={false}
+                />
+                <span class="truncate max-w-32">
+                  {getDisplayName(participant())}
+                </span>
+              </Badge>
+            </EmailUserTooltip>
+          </div>
         )}
       </Key>
       <Show when={hiddenCount() > 0}>

@@ -4,6 +4,7 @@
  * Presentational; `createDiffComments` places them and holds the draft.
  */
 
+import { t } from '@app/lib/i18n';
 import { Avatar, Button } from '@ui';
 import { type JSX, onMount, Show } from 'solid-js';
 
@@ -88,8 +89,8 @@ function Composer(props: {
       <textarea
         ref={textarea}
         class="min-h-16 w-full resize-y rounded-lg border border-edge bg-input px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-placeholder focus:border-input-focus"
-        placeholder={props.placeholder ?? 'Leave a comment'}
-        aria-label={props.placeholder ?? 'Comment'}
+        placeholder={props.placeholder ?? t('prPage.comment')}
+        aria-label={props.placeholder ?? t('prPage.comment')}
         value={props.value}
         onInput={(event) => props.onInput(event.currentTarget.value)}
         onKeyDown={(event) => {

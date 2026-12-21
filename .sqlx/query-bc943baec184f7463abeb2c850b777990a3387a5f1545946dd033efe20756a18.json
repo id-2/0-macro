@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO property_definitions (\n                    id, user_id, display_name, data_type, is_multi_select, is_system\n                )\n                VALUES ($1, $2, 'Tags', 'TAG'::property_data_type, TRUE, FALSE)\n                ON CONFLICT DO NOTHING\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bc943baec184f7463abeb2c850b777990a3387a5f1545946dd033efe20756a18"
+}

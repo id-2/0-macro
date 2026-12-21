@@ -3,17 +3,17 @@ mod api;
 mod config;
 mod http_safety;
 mod unfurl;
-use ::unfurl::{
-    domain::service::UnfurlServiceImpl, inbound::axum_router::UnfurlRouterState,
-    outbound::ReqwestUnfurlFetcher,
-};
 use anyhow::Context;
 use config::Config;
-use macro_entrypoint::MacroEntrypoint;
+use rox_entrypoint::RoxEntrypoint;
+use {
+    ::unfurl_core::service::UnfurlServiceImpl, ::unfurl_inbound::axum_router::UnfurlRouterState,
+    ::unfurl_outbound::ReqwestUnfurlFetcher,
+};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    MacroEntrypoint::default().init();
+    RoxEntrypoint::default().init();
 
     // Parse our configuration from the environment.
     let config = Config::from_env().context("expected to be able to generate config")?;

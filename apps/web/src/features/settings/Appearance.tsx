@@ -1,11 +1,7 @@
-import { toast } from '@core/component/Toast/Toast';
-import {
-  enableRoxOverhaulNav,
-  enableRoxOverhaulSectionQuickBar,
-  enableRoxOverhaulThemes,
-  isFeatureEnabled,
-} from '@core/constant/featureFlags';
-import { fireAndForget } from '@core/util/fireAndForget';
+import { useSoupFilterPersistence } from '@app/features/next-soup/use-soup-filter-persistence';
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
+import { enableSoupFilterPersistence } from '@core/constant/featureFlags';
 import ClipboardIcon from '@icon/system/regular/clipboard.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
@@ -41,7 +37,7 @@ import {
   saveTheme,
   updateTheme,
 } from '@theme/utils/themeUtils';
-import { Button, cn, Dropdown, Layer, ToggleSwitch } from '@ui';
+import { Button, CopyButton, cn, Dropdown, Layer, ToggleSwitch } from '@ui';
 import {
   monochromeIcons,
   setMonochromeIcons,
@@ -50,9 +46,6 @@ import {
 } from '@ui/signals/signals';
 import { createSignal, For, Show } from 'solid-js';
 import { AppearanceModePicker } from './components/appearance-mode-picker';
-import { NavigationAppearanceSection } from './components/navigation-appearance-section';
-import { SectionQuickBarSettings } from './components/section-quick-bar-settings';
-import { ThemeCollectionsPicker } from './components/theme-collections-picker';
 import { LanguageSettings } from './LanguageSettings';
 import {
   SettingsCard,
@@ -68,7 +61,7 @@ function CopyThemeButton(props: {
   size: 'icon-xs' | 'icon-md';
 }) {
   return (
-    <Button
+    <CopyButton
       aria-label={`Copy ${props.name}`}
       variant="ghost"
       size={props.size}
@@ -78,16 +71,17 @@ function CopyThemeButton(props: {
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        fireAndForget(exportTheme(props.themeId), 'theme-export');
+        return exportTheme(props.themeId);
       }}
-    >
-      <ClipboardIcon
-        class={cn(
-          props.size === 'icon-xs' ? 'size-3' : 'size-4',
-          'touch:size-4'
-        )}
-      />
-    </Button>
+      icon={
+        <ClipboardIcon
+          class={cn(
+            props.size === 'icon-xs' ? 'size-3' : 'size-4',
+            'touch:size-4'
+          )}
+        />
+      }
+    />
   );
 }
 
@@ -220,7 +214,6 @@ function createThemeEditorController(onSelect: (id: string) => void) {
       setEditingThemeId(newId);
       onSelect(newId);
     }
-    toast.success('Theme saved');
   };
 
   const deleteThemeById = (theme: ThemeV3) => {
@@ -498,8 +491,10 @@ function InterfaceThemeSelect(props: {
   );
 }
 
-export function Appearance(props: { section?: 'all' | 'themes' } = {}) {
-  const showAll = () => !props.section || props.section === 'all';
+export function Appearance() {
+  const soupFilterPersistenceFlag = useFeatureFlag(enableSoupFilterPersistence);
+  const [shouldPersistSoupFilters, setShouldPersistSoupFilters] =
+    useSoupFilterPersistence();
   const modeTheme = (mode: 'light' | 'dark') =>
     themes().find(
       (theme) =>
@@ -559,42 +554,6 @@ export function Appearance(props: { section?: 'all' | 'themes' } = {}) {
           </SettingsCard>
         </SettingsSection>
 
-        <Show when={isFeatureEnabled(enableRoxOverhaulThemes)}>
-          <SettingsSection title="Коллекции тем Rox">
-            <SettingsCard class="p-4">
-              <ThemeCollectionsPicker
-                selectedThemeId={currentThemeId()}
-                onSelectTheme={(theme) => {
-                  if (theme.mode === 'light') {
-                    setLightModeTheme(theme.id);
-                  } else {
-                    setDarkModeTheme(theme.id);
-                  }
-                  applyTheme(theme.id);
-                }}
-              />
-            </SettingsCard>
-          </SettingsSection>
-        </Show>
-
-        <Show when={showAll() && isFeatureEnabled(enableRoxOverhaulNav)}>
-          <SettingsSection title="Навигация">
-            <SettingsCard class="p-4">
-              <NavigationAppearanceSection />
-            </SettingsCard>
-          </SettingsSection>
-        </Show>
-
-        <Show
-          when={showAll() && isFeatureEnabled(enableRoxOverhaulSectionQuickBar)}
-        >
-          <SettingsSection title="Быстрые панели">
-            <SettingsCard class="p-4">
-              <SectionQuickBarSettings />
-            </SettingsCard>
-          </SettingsSection>
-        </Show>
-
         <SettingsSection title="Interface">
           <SettingsCard>
             <SettingsRow
@@ -619,12 +578,23 @@ export function Appearance(props: { section?: 'all' | 'themes' } = {}) {
                 checked={tooltipsEnabled()}
               />
             </SettingsRow>
+            <Show when={soupFilterPersistenceFlag().enabled}>
+              <SettingsRow
+                label={t('settingsNav.persistListFilters')}
+                description={t('settingsNav.persistListFiltersDescription')}
+              >
+                <ToggleSwitch
+                  size="md"
+                  aria-label={t('settingsNav.persistListFilters')}
+                  onChange={setShouldPersistSoupFilters}
+                  checked={shouldPersistSoupFilters()}
+                />
+              </SettingsRow>
+            </Show>
           </SettingsCard>
         </SettingsSection>
 
-        <Show when={showAll()}>
-          <LanguageSettings />
-        </Show>
+        <LanguageSettings />
       </SettingsPage>
     </div>
   );

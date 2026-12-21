@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                u.id,\n                u.\"stripeCustomerId\" as \"stripe_customer_id\"\n            FROM \"User\" u\n            WHERE u.\"rox_user_id\" IS NULL\n                AND u.id > $1\n            ORDER BY u.id ASC\n            LIMIT $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "stripe_customer_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "6c0a23090ef71b3a009c20f6e0931aa9f0f7f04a0f2d3fc3f06be7fc99120e17"
+}

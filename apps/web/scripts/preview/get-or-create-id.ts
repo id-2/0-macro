@@ -73,7 +73,7 @@ export function generatePreviewId(branchOverride?: string): string {
   return `${sanitized}-${nanoid}`;
 }
 
-export const PREVIEW_URL_REGEX = /https:\/\/([a-z0-9-]+)\.preview\.rox\.one/;
+export const PREVIEW_URL_REGEX = /https:\/\/([a-z0-9-]+)\.preview\.macro\.com/;
 
 export function extractPreviewIdFromBody(body: string): string | null {
   const match = body.match(PREVIEW_URL_REGEX);

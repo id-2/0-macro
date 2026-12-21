@@ -21,7 +21,7 @@ export type PrOrigin = {
   signal: PrOriginSignal;
   /** The session the pull request came from, when one is linked. */
   url?: string;
-  /** The Rox agent session that opened the pull request. */
+  /** The Macro agent session that opened the pull request. */
   sessionId?: string;
 };
 
@@ -53,7 +53,7 @@ export const PR_ORIGIN_SIGNAL_LABELS: Record<PrOriginSignal, string> = {
   branch: 'from its branch name',
 };
 
-/** The tool behind a Rox agent harness slug. */
+/** The tool behind a Macro agent harness slug. */
 export function toolForHarness(harness: string | undefined): PrOriginTool {
   if (!harness) return 'macro';
   if (harness.startsWith('claude')) return 'claude';
@@ -72,7 +72,10 @@ const SESSION_LINKS: readonly [PrOriginTool, RegExp][] = [
   ],
   ['devin', /https:\/\/app\.devin\.ai\/sessions\/[\w-]+/i],
   ['jules', /https:\/\/jules\.google\.com\/[^\s)\]"'>]+/i],
-  ['macro', /https:\/\/(?:[\w-]+\.)?rox\.one\/app\/agent\/[\w-]+/i],
+  [
+    'macro',
+    /https:\/\/(?:rox\.one|(?:[\w-]+\.)?macro\.com)\/app\/agent\/[\w-]+/i,
+  ],
 ];
 
 /** Footers and trailers that name the tool without a session link. */
@@ -119,15 +122,15 @@ const firstMatch = (
 
 /**
  * Where a pull request was started, from the strongest signal it carries: a
- * Rox agent session that opened it, a session link or footer in its
+ * Macro agent session that opened it, a session link or footer in its
  * description, the bot account that opened it, or its branch name. Pull
- * requests opened outside Rox are recognized the same way.
+ * requests opened outside Macro are recognized the same way.
  */
 export function detectPrOrigin(input: {
   description?: string | null;
   headBranch?: string | null;
   authorLogin?: string | null;
-  /** Linked Rox agent sessions; only one whose agent opened the PR counts. */
+  /** Linked Macro agent sessions; only one whose agent opened the PR counts. */
   sessions?: readonly {
     id: string;
     source: 'agent' | 'user';

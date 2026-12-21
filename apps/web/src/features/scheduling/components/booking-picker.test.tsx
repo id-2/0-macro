@@ -1,12 +1,31 @@
 process.env.TZ = 'UTC';
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { BookingRejectedError } from '../core/booking-error';
 import type { BookingReceipt, PublicEvent, PublicProfile } from '../core/types';
 import type { BookingSource } from '../primitives/booking-flow';
+import { guestWeekdays } from './booking-page-text';
 import { BookingPicker } from './booking-picker';
 
 // The scheduling project has no SVG loader for the combobox's icons, and the
@@ -32,7 +51,7 @@ const intro: PublicEvent = {
   description: 'A short hello.',
   durationMinutes: 30,
   location: '',
-  macroCall: false,
+  roxCall: false,
   googleMeet: true,
   questions: [
     { id: 'question-topic', label: 'What should we cover?', required: true },
@@ -48,7 +67,7 @@ const review: PublicEvent = {
   description: 'An hour on your designs.',
   durationMinutes: 60,
   location: 'Studio 4',
-  macroCall: false,
+  roxCall: false,
   googleMeet: false,
   questions: [],
   requiresConfirmation: true,
@@ -99,7 +118,7 @@ const october20 = 'Tuesday, October 20, 2026';
 const nineAmLabel = /^9:00\sAM$/;
 
 async function chooseNineAm(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: october20 }));
+  await user.click(screen.getByRole('gridcell', { name: october20 }));
   await user.click(await screen.findByRole('button', { name: nineAmLabel }));
 }
 
@@ -113,11 +132,11 @@ async function fillDetails(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('BookingPicker', () => {
-  it('names a Rox call on the booking page', () => {
+  it('names a Macro call on the booking page', () => {
     render(() => (
       <BookingPicker
         profile={profile}
-        event={{ ...intro, macroCall: true, googleMeet: false }}
+        event={{ ...intro, roxCall: true, googleMeet: false }}
         source={{ slots: vi.fn(), book: vi.fn() }}
         onReceipt={vi.fn()}
       />
@@ -145,7 +164,7 @@ describe('BookingPicker', () => {
     expect(screen.getByText('Intro call')).toBeTruthy();
     expect(
       (
-        screen.getByRole('button', {
+        screen.getByRole('gridcell', {
           name: 'Sunday, October 4, 2026',
         }) as HTMLButtonElement
       ).disabled
@@ -224,7 +243,7 @@ describe('BookingPicker', () => {
       />
     ));
 
-    await user.click(screen.getByRole('button', { name: october20 }));
+    await user.click(screen.getByRole('gridcell', { name: october20 }));
     expect(screen.getByRole('status').textContent).toBe('Checking calendars…');
     pending.reject(new Error('offline'));
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -263,9 +282,9 @@ describe('BookingPicker', () => {
       true
     );
 
-    pending.reject(new BookingRejectedError('That time was just taken.'));
+    pending.reject(new BookingRejectedError());
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'That time was just taken.'
+      'The request was not accepted. Check your details and refresh availability before trying again.'
     );
     await user.click(
       screen.getByRole('button', { name: '← Choose another time' })
@@ -275,7 +294,7 @@ describe('BookingPicker', () => {
     ).toBeTruthy();
   });
 
-  it('retries the same request after an uncertain response', async () => {
+  it('finishes a booking whose answer was lost by resending the same request', async () => {
     const user = userEvent.setup();
     const source: BookingSource = {
       slots: vi.fn().mockResolvedValue([nineAm]),
@@ -297,12 +316,15 @@ describe('BookingPicker', () => {
     await fillDetails(user);
     await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
 
-    const check = await screen.findByRole('button', {
-      name: 'Check booking status',
-    });
-    expect(screen.getByRole('alert').textContent).toContain(
-      'do not make another booking'
-    );
+    expect(await screen.findByText('Finishing your booking')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Finishing booking…',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
     expect(
       (
         screen.getByRole('button', {
@@ -310,11 +332,13 @@ describe('BookingPicker', () => {
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);
-    await user.click(check);
 
-    await waitFor(() => expect(onReceipt).toHaveBeenCalledWith(receipt));
+    await waitFor(() => expect(onReceipt).toHaveBeenCalledWith(receipt), {
+      timeout: 3000,
+    });
     const [first, second] = vi.mocked(source.book).mock.calls;
     expect(second).toEqual(first);
+    expect(screen.queryByText('Finishing your booking')).toBeNull();
   });
 
   it('starts over when the event changes, booking only the event on screen', async () => {
@@ -362,7 +386,7 @@ describe('BookingPicker', () => {
     );
   });
 
-  it('keeps an uncertain booking on its own event until it is resolved', async () => {
+  it('keeps a finishing booking on its own event until it is resolved', async () => {
     const user = userEvent.setup();
     const source: BookingSource = {
       slots: vi.fn().mockResolvedValue([nineAm]),
@@ -384,16 +408,15 @@ describe('BookingPicker', () => {
     await chooseNineAm(user);
     await fillDetails(user);
     await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
-    await screen.findByRole('button', { name: 'Check booking status' });
+    await screen.findByText('Finishing your booking');
 
     setEvent(review);
     expect(screen.getByText('Intro call')).toBeTruthy();
     expect(screen.queryByText('Design review')).toBeNull();
-    await user.click(
-      screen.getByRole('button', { name: 'Check booking status' })
-    );
 
-    await waitFor(() => expect(onReceipt).toHaveBeenCalledWith(receipt));
+    await waitFor(() => expect(onReceipt).toHaveBeenCalledWith(receipt), {
+      timeout: 3000,
+    });
     const [first, second] = vi.mocked(source.book).mock.calls;
     expect(second).toEqual(first);
     expect(second?.[1]).toBe('event-intro');
@@ -434,5 +457,43 @@ describe('BookingPicker', () => {
     await Promise.resolve();
     expect(source.book).not.toHaveBeenCalled();
     expect(onReceipt).not.toHaveBeenCalled();
+  });
+
+  it('aligns Monday-first weekday headers with the calendar grid columns', () => {
+    const source: BookingSource = {
+      slots: vi.fn().mockResolvedValue([nineAm]),
+      book: vi.fn().mockResolvedValue(receipt),
+    };
+    render(() => (
+      <BookingPicker
+        profile={profile}
+        event={intro}
+        source={source}
+        onReceipt={vi.fn()}
+      />
+    ));
+
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers).toHaveLength(7);
+    expect(headers[0].getAttribute('abbr')).toBe('Monday');
+    expect(headers[1].getAttribute('abbr')).toBe('Tuesday');
+    expect(headers[6].getAttribute('abbr')).toBe('Sunday');
+
+    // October 20, 2026 is a Tuesday — it must sit in column index 1 under Tuesday.
+    const tuesdayCell = screen.getByRole('gridcell', { name: october20 });
+    const rowCells = Array.from(
+      tuesdayCell.closest('tr')?.querySelectorAll('td') ?? []
+    );
+    expect(rowCells.indexOf(tuesdayCell.closest('td')!)).toBe(1);
+
+    setInterfaceLanguage('ru');
+    try {
+      const ruWeekdays = guestWeekdays().map((day) =>
+        day.initial.toLowerCase()
+      );
+      expect(ruWeekdays).toEqual(['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']);
+    } finally {
+      setInterfaceLanguage('en');
+    }
   });
 });

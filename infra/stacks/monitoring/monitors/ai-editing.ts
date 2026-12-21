@@ -11,7 +11,7 @@
 // Neither covers "the worker answers 200 but silently produces no edits", and
 // both are blind while nobody is editing. That needs the hourly canary against
 // a fixed document, which is a follow-up: POST /edit requires a short-lived
-// `documentToken` (macro_sync_service_jwt), so a probe needs somewhere to mint
+// `documentToken` (rox_sync_service_jwt), so a probe needs somewhere to mint
 // one.
 import * as datadog from '@pulumi/datadog';
 import { goalertWebhooks } from '../goalert';
@@ -53,7 +53,7 @@ ${notify({ pages: false })}`,
 
 // ReqwestEditingWorkerClient::edit reports "editing worker returned" for
 // non-2xx responses and "editing worker request failed" for transport failures
-// (crates/documents/src/outbound/editing_worker_client.rs).
+// (crates/documents/documents/outbound/src/editing_worker_client.rs).
 //
 // The callers are document-cognition-service (the EditDocument tool, 174 of
 // these in the 30 days to 2026-08-31) and cloud-storage-service (7). Note the

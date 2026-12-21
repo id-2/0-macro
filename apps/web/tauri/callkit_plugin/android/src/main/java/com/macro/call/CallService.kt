@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 class CallService : Service() {
     companion object {
         const val NOTIFICATION_ID = 7404
-        private const val CHANNEL = "macro_calls"
+        private const val CHANNEL = "rox_calls"
         internal var instance: CallService? = null
             private set
         fun start(ctx: Context, media: Boolean = false, camera: Boolean = false) {

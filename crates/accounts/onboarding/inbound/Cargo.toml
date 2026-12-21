@@ -1,0 +1,23 @@
+[package]
+edition = "2024"
+name = "onboarding_inbound"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+agent_session_core = { workspace = true, default-features = false }
+axum = { workspace = true }
+chrono = { workspace = true }
+http-body-util = { workspace = true }
+onboarding_core = { workspace = true, default-features = false }
+rate_limit_core = { workspace = true, default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+zip-inflate = { workspace = true }
+rox_authorization_core = {workspace = true, default-features = false}
+rox_authorization_inbound = {workspace = true, default-features = false}

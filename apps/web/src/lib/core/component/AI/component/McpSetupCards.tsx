@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CaretRight from '@icon/system/bold/caret-right-bold.svg?component-solid';
 import CheckIcon from '@icon/system/bold/check-bold.svg?component-solid';
 import ClipboardIcon from '@icon/system/bold/clipboard-bold.svg?component-solid';
@@ -5,8 +6,8 @@ import { Button, cn } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 import {
   CLI_COMMANDS,
-  MACRO_MCP_CONFIG,
-  MACRO_MCP_URL,
+  ROX_MCP_CONFIG,
+  ROX_MCP_URL,
   WEB_CLIENTS,
 } from './mcpConstants';
 import { useClipboardCopy } from './useClipboardCopy';
@@ -59,12 +60,12 @@ function CollapsibleCard(props: {
               {isCopied() ? (
                 <>
                   <CheckIcon class="size-3.5" />
-                  Copied
+                  {t('common.copied')}
                 </>
               ) : (
                 <>
                   <ClipboardIcon class="size-3.5" />
-                  Copy
+                  {t('settingsAgents.mcpCopy')}
                 </>
               )}
             </Button>
@@ -96,9 +97,9 @@ export function McpSetupCards(props: { class?: string }) {
         {(item) => (
           <CollapsibleCard
             label={item.label}
-            hint={item.hint}
+            hint={t(item.hintKey)}
             copyKey={item.key}
-            copyValue={MACRO_MCP_URL}
+            copyValue={ROX_MCP_URL}
             copiedKey={copiedKey}
             onCopy={copy}
           />
@@ -108,7 +109,7 @@ export function McpSetupCards(props: { class?: string }) {
       <CollapsibleCard
         label="IDE"
         copyKey="json"
-        copyValue={MACRO_MCP_CONFIG}
+        copyValue={ROX_MCP_CONFIG}
         copiedKey={copiedKey}
         onCopy={copy}
       />

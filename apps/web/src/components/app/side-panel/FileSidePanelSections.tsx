@@ -1,7 +1,9 @@
+import { useCrmRecordHiddenRows } from '@app/features/crm/crm-record-properties';
 import {
   EntityPropertiesSection,
   EntityTagsSection,
 } from '@app/features/property/side-panel/properties';
+import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
 import { useBlockId } from '@core/block';
 import { openDocument } from '@core/component/LexicalMarkdown/component/core/BlockLink';
 import { useCanEdit } from '@core/signal/permissions';
@@ -16,11 +18,13 @@ import { EntityMetadata, EntityMetadataRow } from './EntityMetadata';
 import { SidePanel, type SidePanelSectionLayout } from './SidePanel';
 
 export function FileSidePanelSections() {
+  const blockId = useBlockId();
   return (
     <>
       <FileDetailsSection order={10} />
       <FileTagsSection order={20} />
       <FilePropertiesSection order={30} />
+      <ExtensionSidePanelSections object={{ type: 'file', id: blockId }} />
     </>
   );
 }
@@ -48,6 +52,9 @@ export function DocumentFileSidePanelSections(
         documentName={props.documentName}
         canEdit={props.canEdit}
         order={30}
+      />
+      <ExtensionSidePanelSections
+        object={{ type: 'document', id: props.documentId }}
       />
     </>
   );
@@ -92,6 +99,7 @@ export function DocumentFilePropertiesSection(props: {
   canEdit: boolean;
   order?: number;
 }) {
+  const crmRecordRows = useCrmRecordHiddenRows();
   return (
     <SidePanel.Section
       id="properties"
@@ -106,6 +114,7 @@ export function DocumentFilePropertiesSection(props: {
           documentName={props.documentName}
           showTags={false}
           renderSection={renderSection}
+          {...crmRecordRows}
         />
       )}
     />
@@ -132,6 +141,7 @@ function PropertiesSectionContent(props: {
   const blockId = useBlockId();
   const canEdit = useCanEdit();
   const documentName = useBlockDocumentName();
+  const crmRecordRows = useCrmRecordHiddenRows();
 
   return (
     <EntityPropertiesSection
@@ -141,6 +151,7 @@ function PropertiesSectionContent(props: {
       documentName={documentName()}
       showTags={false}
       renderSection={props.renderSection}
+      {...crmRecordRows}
     />
   );
 }

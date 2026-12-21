@@ -6,7 +6,7 @@
  */
 
 /**
- * Who signed it in through Rox; absent once that user is deleted or
+ * Who signed it in through Macro; absent once that user is deleted or
 when it was signed in on the computer itself.
  */
 export type ClaudeAccountStatusSignedInBy = string | null;

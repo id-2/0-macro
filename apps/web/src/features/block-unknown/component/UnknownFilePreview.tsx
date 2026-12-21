@@ -1,17 +1,38 @@
-import { ContentLoading } from '@components/app/ContentLoading';
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { useQuery } from '@tanstack/solid-query';
-import { Match, Suspense, Switch } from 'solid-js';
+import { Match, Show, Suspense, Switch } from 'solid-js';
 import {
   type TextPreviewFile,
   textPreviewQueryOptions,
 } from '../queries/text-preview';
 import { UnknownContent } from './UnknownContent';
+import { UnknownSkeleton, UnknownTextSkeleton } from './UnknownSkeleton';
 
 const UnknownTextContent = lazyNamed(
   () => import('./UnknownTextContent'),
   'UnknownTextContent'
 );
+
+function resolveDocumentType(
+  file: TextPreviewFile | undefined,
+  fileName: string
+): string {
+  const fromType = file?.fileType?.trim().toLowerCase();
+  if (fromType && fromType !== 'unknown') {
+    return fromType.replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  const dot = fileName.lastIndexOf('.');
+  if (dot >= 0 && dot < fileName.length - 1) {
+    return fileName
+      .slice(dot + 1)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+  return 'unknown';
+}
 
 /**
  * Prop-driven unknown file body shared by the legacy block and Drive detail
@@ -26,8 +47,9 @@ export function UnknownFilePreview(props: {
 }) {
   const preview = useQuery(() => textPreviewQueryOptions(props.file));
   const text = () => (preview.isSuccess ? preview.data : null);
+  const documentType = () => resolveDocumentType(props.file, props.fileName);
 
-  return (
+  const builtin = () => (
     <Switch
       fallback={
         <UnknownContent
@@ -39,15 +61,35 @@ export function UnknownFilePreview(props: {
       }
     >
       <Match when={preview.isLoading}>
-        <ContentLoading />
+        <UnknownSkeleton />
       </Match>
       <Match when={text()}>
         {(value) => (
-          <Suspense fallback={<ContentLoading />}>
+          <Suspense fallback={<UnknownTextSkeleton />}>
             <UnknownTextContent text={value()} />
           </Suspense>
         )}
       </Match>
     </Switch>
+  );
+
+  return (
+    <Show when={props.file} fallback={builtin()}>
+      {(file) => (
+        <ExclusiveSlot
+          slot="document-preview"
+          qualifier={documentType() !== 'unknown' ? documentType() : undefined}
+          props={{
+            target: {
+              type: 'document',
+              id: file().documentId,
+              title: props.fileName,
+            },
+            documentType: documentType() || 'unknown',
+          }}
+          builtin={builtin}
+        />
+      )}
+    </Show>
   );
 }

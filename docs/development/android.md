@@ -1,11 +1,11 @@
 # Android development
 
-Macro's Android package is `com.macro.workspace.mobile`. Its Gradle project lives in
+Macro's Android package is `com.rox.one.mobile`. Its Gradle project lives in
 `apps/web/tauri/src-tauri/gen/android`. Keep the project and wrapper in source
 control; do not regenerate them to repair a build error.
 
 The Android-specific Tauri config overrides the shared identifier. iOS and desktop
-retain `com.macro.app.prod`. The Android activity package and native certificate
+retain `com.rox.one`. The Android activity package and native certificate
 verifier's JNI symbol must match the Android identifier.
 When switching an existing checkout, remove the obsolete ignored
 `gen/android/app/src/main/java/com/macro/app/prod/generated` directory. Tauri
@@ -93,8 +93,11 @@ networking starts.
 `just android-benchmark --serial <emulator>` (from `apps/web`) times cold start, view
 switches, opening a channel and documents, and going back, on a signed-in benchmark build,
 using the app's own perf spans so lab and Datadog field numbers compare. It navigates and
-reads only. Building the benchmark APK, the emulator settings it was baselined on, the
-private targets file and how to read its noise figures are in
+reads only. It waits for the boot `view.app` flow to end before the first timed tap, opens
+the first channel of an ordered candidate list that shows no unread (it never opens an
+unread row), and stops the run when a scenario cannot reach its starting list. Building
+the benchmark APK, the emulator settings it was baselined on, the private targets file,
+comparing two runs (`compare.ts`) and how to read its noise figures are in
 [`apps/web/scripts/android-benchmark/README.md`](../../apps/web/scripts/android-benchmark/README.md).
 Measure before and after every Android performance change with it. Add
 `--cpu-throttle 4` to slow the WebView to an Android phone's CPU when judging work on its
@@ -115,7 +118,7 @@ key replacement with Play Console; do not generate a new key for routine builds.
 
 `just android-build` preserves existing `gen/android/keystore.properties`
 configuration, including CI-provisioned signing. When it is missing, the launcher
-reuses signing files in `~/.macro-android-signing`, or fetches the existing key
+reuses signing files in `~/.rox-android-signing`, or fetches the existing key
 from Doppler and creates that private directory on the first release build.
 Other worktrees reuse the same directory through their own properties symlink.
 Install the Doppler CLI and authenticate with read access to `android-release/prd`
@@ -277,7 +280,10 @@ To release:
    It then repeats the head guard, writes the release notes' provenance
    stamp (`native tree <hash> for PR #<n>`, the twin of the iOS TestFlight
    stamp) from `main`'s hashing script, uploads the bundle to the
-   **internal** track with `status=completed`, checks the native code once
+   **internal** track with `status=completed` (a failed upload is retried
+   once with a fresh edit: Play keeps one open edit per app, so another
+   edit opened meanwhile fails the first attempt with "This edit has
+   expired"), checks the native code once
    more, and promotes it to **production** as a full rollout (Google review
    applies), recording the promotion as the `android-play/release` status.
    A failed build comments on the PR; otherwise the publisher comments the
@@ -297,7 +303,12 @@ To release:
    minutes) notices the version code being published on production, marks
    the PR head `android-play/live`, re-runs the failed jobs of the PR's latest
    `PR CI` run (the `Android Native Check` among them), and comments; the PR merges if auto-merge is
-   on.
+   on. Its status read opens a Play edit, which would invalidate a
+   publisher's, so it skips each PR while a run of `Android Play Publish` or
+   `publish-android-play.yml` is queued or running and checks it in the next
+   run. The two do not share a concurrency group: GitHub replaces a pending
+   run in a group with the next one queued, so a watcher run could cancel a
+   waiting publish.
 4. Pushes after the label: web-only commits need nothing. Native commits make
    the bundle stale: **`Android Release Drift`** cancels an in-progress build,
    removes the label and comments. A Play production release cannot be
@@ -362,7 +373,7 @@ before the publishing API can find the package. See the
 2. Download `macro-<tag>-android-arm64.aab` and its checksum from the release (or
    from the `android-release` Actions artifact for a build-only run). Verify the
    checksum before upload.
-3. In Play Console, open Rox → **Testing → Internal testing**, create a release,
+3. In Play Console, open Macro → **Testing → Internal testing**, create a release,
    and enroll in [Play App Signing](https://developer.android.com/studio/publish/app-signing).
    Decide the installed-app signing key before enrollment: a Google-generated
    signing key differs from the existing sideloaded APK certificate. Updating
@@ -391,7 +402,7 @@ In Google Cloud project `macro-435922`, enable `androidpublisher.googleapis.com`
 `iamcredentials.googleapis.com`, and `sts.googleapis.com`. Create a dedicated
 service account named `google-play-publisher`. It does not need a broad
 Google Cloud project role. In **Play Console → Users and permissions**, invite
-its email and grant app access only to `com.macro.workspace.mobile`, with
+its email and grant app access only to `com.rox.one.mobile`, with
 **View app information (read-only)**, **Release apps to testing tracks**, and
 **Release to production, exclude devices, and use Play App Signing**. The last
 permission is required for production promotion. No account-wide or billing
@@ -585,7 +596,7 @@ its internal upload and requires the approved PR identity grant described above.
 The launcher fetches Firebase configuration before both development and release
 builds. Remote notifications require the matching configuration and Google Play
 services on the device. Notification permission alone does not register the
-device: sign in to Rox and enable notifications in Settings. Android 13 and
+device: sign in to Macro and enable notifications in Settings. Android 13 and
 newer show a runtime permission prompt; older versions use the app's system
 notification setting. The **Activity** channel can also be disabled separately.
 
@@ -597,14 +608,14 @@ payload's recipient against the registered account to reject delayed pushes
 from an earlier session.
 
 For verification, test foreground, background, and ordinary process death
-separately. Background the app, then use `adb shell am kill com.macro.workspace.mobile`
+separately. Background the app, then use `adb shell am kill com.rox.one.mobile`
 for the process-dead case. Android force-stop is a different state that prevents
 FCM delivery until the user opens the app again. Also test permission and channel
 revocation, logout/account switching, repeated delivery, notification taps, and
 read/done clearing. Silent clearing uses normal-priority FCM and may be delayed
 by Doze. A local display test alone does not verify backend event delivery.
 
-The launcher requires package **com.macro.workspace.mobile** and validates these projects:
+The launcher requires package **com.rox.one.mobile** and validates these projects:
 
 | Build command | Firebase project |
 | --- | --- |
@@ -653,8 +664,8 @@ just android-build --firebase-config /absolute/path/google-services.json
 ```
 
 An explicit file bypasses the Doppler fetch and checksum pin. It still must
-contain `com.macro.workspace.mobile`, the current Android package. Other Firebase project
-IDs are allowed for forks; Rox's known dev/prod projects are still rejected
+contain `com.rox.one.mobile`, the current Android package. Other Firebase project
+IDs are allowed for forks; Macro's known dev/prod projects are still rejected
 when used with the opposite build command. Forks changing the Android package
 must also update the package validation in `scripts/android-firebase.ts` and
 configure their own backend. Local files under `firebase/dev` or `firebase/prod`
@@ -691,7 +702,7 @@ their own Firebase resources.
 
 ### Production Firebase project setup
 
-The production Android app is registered as `com.macro.workspace.mobile` in
+The production Android app is registered as `com.rox.one.mobile` in
 `macro-app-prod`; development uses `macro-app-dev-12ae0`. The Google services
 Gradle plugin and Firebase Messaging SDK are already integrated. The console's
 generic SDK snippets do not need to be added again.
@@ -724,8 +735,8 @@ the authentication receiver, without an activity chooser.
 
 Login redeems a one-time code using the existing native HTTP cookie jar.
 Gmail/calendar/GitHub linking completes server-side and refreshes queries without
-replacing the Rox session. After process death mid-flow, restart authentication;
-orphaned callbacks must not silently log in the replacement process. Rox logout
+replacing the Macro session. After process death mid-flow, restart authentication;
+orphaned callbacks must not silently log in the replacement process. Macro logout
 does not sign out of Google/GitHub in the system browser.
 
 iOS retains its existing auth/keyboard plugins. Android uses `android_mobile_plugin`
@@ -781,7 +792,7 @@ storage roots. The app removes device-info's unused legacy read/write-storage an
 battery-stat permissions from the merged manifest. Downloads already authenticated/fetched by the app preserve those
 bytes rather than reopening a URL in an unauthenticated external browser.
 
-From `apps/web`, after installing the current debug APK and letting Rox load:
+From `apps/web`, after installing the current debug APK and letting Macro load:
 
 ```sh
 ANDROID_SERIAL=<dedicated-emulator-serial> bun tests/native/android/smoke.mjs
@@ -792,14 +803,14 @@ Use a dedicated emulator with no pending personal share. The smoke test injects 
 temporary input, exercises native clipboard/export and incoming-share commands,
 verifies font-scale and display-density changes retain the WebView/draft and
 keep bottom controls inside the CSS viewport at tablet/foldable-sized windows, force-stops/relaunches
-Rox, and writes results/screenshots under
+Macro, and writes results/screenshots under
 `/tmp/macro-task03-smoke`. It never sends a message; a signed-in share composer can
 upload the test attachment as it normally does. In Gboard's settings, Physical
 keyboard → Show on-screen keyboard must be enabled to test the docked IME; the
 system setting alone can leave Gboard showing only its physical-keyboard toolbar.
 
 The plugin's tests use an isolated package (`com.macro.mobile.test`) and never
-clear Rox's data. From the generated Gradle project, build/run them with:
+clear Macro's data. From the generated Gradle project, build/run them with:
 
 ```sh
 ./gradlew :tauri-plugin-android-mobile:testDebugUnitTest :tauri-plugin-android-mobile:assembleDebugAndroidTest
@@ -819,7 +830,7 @@ physical-device matrix.
 
 ## App Links
 
-App Links require a domain association for `com.macro.workspace.mobile` and the certificate
+App Links require a domain association for `com.rox.one.mobile` and the certificate
 that signed the installed APK. From `apps/web`, generate a candidate association:
 
 ```sh
@@ -827,7 +838,7 @@ bun scripts/android-assetlinks.ts 'AA:BB:...32-byte-SHA256-fingerprint...'
 ```
 
 Publish the resulting JSON at `https://<host>/.well-known/assetlinks.json` for each
-intended host: `rox.one`, `dev.rox.one`, `staging.rox.one`. This repository
+intended host: `macro.com`, `dev.macro.com`, `staging.macro.com`. This repository
 does not automatically publish the source file to those domain roots. Production needs
 the **Play App Signing** fingerprint, not merely the upload key; keep debug
 certificates on the development host. Builds do not publish domain associations.
@@ -840,12 +851,12 @@ re-verifying. Do not force a domain to `approved` or `verified` to claim success
 After installing an APK signed with an associated certificate:
 
 ```sh
-adb shell pm verify-app-links --re-verify com.macro.workspace.mobile
-adb shell pm get-app-links com.macro.workspace.mobile
-adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.DEFAULT -c android.intent.category.BROWSABLE -d 'https://dev.rox.one/app/task/TASK_ID'
+adb shell pm verify-app-links --re-verify com.rox.one.mobile
+adb shell pm get-app-links com.rox.one.mobile
+adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.DEFAULT -c android.intent.category.BROWSABLE -d 'https://dev.macro.com/app/task/TASK_ID'
 ```
 
-Adding `-p com.macro.workspace.mobile` tests routing but does not prove domain verification.
+Adding `-p com.rox.one.mobile` tests routing but does not prove domain verification.
 Test cold/warm links, auth cancellation/retry, email-code login, relaunch with a
 session, logout/account switching, and entity links through login. Repeat with
 signed release builds and actual provider sign-in.
@@ -858,11 +869,11 @@ Publication procedure for the hosting owner:
    `/.well-known/*` origin. Confirm the endpoint returns HTTP 200 with JSON
    directly, without a redirect or an HTML fallback.
 2. Obtain the SHA-256 **app-signing** fingerprint from Play Console for
-   `com.macro.workspace.mobile`. The upload certificate is only suitable for testing
+   `com.rox.one.mobile`. The upload certificate is only suitable for testing
    locally signed builds. If staging is used for such a test, explicitly select
    the local-release certificate; keep debug certificates confined to dev.
 3. Download and retain the existing association JSON, S3 ETag and object metadata.
-   Generate the candidate Rox statement from `apps/web`:
+   Generate the candidate Macro statement from `apps/web`:
 
    ```sh
    bun scripts/android-assetlinks.ts 'PLAY_APP_SIGNING_SHA256' > /tmp/macro-assetlinks-candidate.json
@@ -908,6 +919,38 @@ and `MIN_NATIVE_BUILD_IOS`; production builds read them from
 raises. See the
 [native compatibility contract](../../apps/web/tauri/src-tauri/README.md).
 
+OTA bundles live in the app's data directory (`bundle-updates`), not its cache
+directory, which Android empties when storage runs low. The first launch of the
+release that moved them ignores the old cache copy and downloads again (see
+[OTA bundle storage](../../apps/web/tauri/src-tauri/README.md#ota-bundle-storage)).
+
+At startup, the updater rejects a saved or previously downloaded OTA whose bundle
+build is older than the binary's embedded bundle, or that is missing a file its
+completion record lists, falling back to the embedded assets when needed. That prevents an older cached OTA from automatically surviving every
+native upgrade. It does not prove reverse IPC compatibility: a later-built OTA
+or republished rollback can still contain older JS and satisfy the native floor.
+Preserve the legacy command contract on newer binaries when older bundles omit
+new arguments. The [CRM cache authority contract](../../apps/web/docs/ios-releases.md#crm-cache-command-compatibility)
+uses this rule; an omitted `generation` keeps legacy cache behavior, while a
+supplied stale generation is rejected on response writes. Reads and watches do
+not require an admission claim. Cut the store build from the final
+native tree, including this compatibility behavior.
+
+The optional cache `taskDependencyRecipe` argument is also compatible with older
+hosts: they ignore the argument and repair reciprocal links and Blocked state from
+the server response when the edit settles. Keep the durable envelope at version 3
+so a rolled-back host can still read queued commands. This additive argument does
+not raise the native floor or require a Play release; use `skip-android-update`.
+Register the Soup task replay adapter when constructing the shared native cache
+engine. Offline dependency deltas and cancellation use the browser host's policy.
+
+The optional `emailTrashRestore` field on the cache enqueue result is additive.
+Older native hosts omit it, so newer web bundles keep the existing pre-Trash
+read and server-confirmation fallback. Older web bundles ignore the extra field
+from newer native hosts. The mutation request and durable queue format are
+unchanged. This does not raise the native floor or require a Play release;
+use `skip-android-update` for this compatible change.
+
 Android ConnectivityManager reports the validated default network and takes a
 fresh snapshot on resume. Captive/unvalidated networks count as offline. Older
 native binaries lacking the command retain browser connectivity. Neither signal
@@ -937,10 +980,10 @@ build, and these results for locally installed release builds:
 | Revocation, apply on resume, unavailable store handler/listing | Embedded fallback; correct generation acknowledgment; dismissible update dialog |
 | Lower-end physical hardware | Cold/warm launch and hydration times, large lists/documents, peak PSS, background CPU/battery and Doze |
 
-Background then use `adb shell am kill com.macro.workspace.mobile` and verify the PID
+Background then use `adb shell am kill com.rox.one.mobile` and verify the PID
 has disappeared for normal process death. Force-stop/relaunch is a separate case.
-Use `adb shell am start -W -n com.macro.workspace.mobile/.MainActivity` for launch timings,
-`adb shell dumpsys meminfo com.macro.workspace.mobile` for PSS, and Perfetto/Android Studio
+Use `adb shell am start -W -n com.rox.one.mobile/.MainActivity` for launch timings,
+`adb shell dumpsys meminfo com.rox.one.mobile` for PSS, and Perfetto/Android Studio
 for rendering/CPU/battery evidence. A VM emulator cannot qualify physical battery,
 cellular handoffs, OEM memory pressure, or lower-end hardware. Do not reset shared
 device statistics or account data. Keep evidence free of credentials/content.
@@ -1009,7 +1052,7 @@ rollback verification. The local-feed APK is a test artifact: its feed override
 must be omitted from a distributed release.
 
 Actual Android OS cache eviction is not qualified: the API 36 emulator's
-`pm clear --cache-only com.macro.app.prod` command hung and did not remove the
+`pm clear --cache-only com.rox.one` command hung and did not remove the
 active OTA cache. Missing-assets/eviction recovery remains covered by updater
 unit tests. Expired-session refresh, all pending-upload and queued-write logout
 paths, actual large-document rendering/hydration, and physical memory-pressure,
@@ -1041,7 +1084,7 @@ ordinary alert.
 Call pushes are data-only, high priority, have a 60-second TTL, and include a recipient-specific
 LiveKit token and HTTPS ring-status URL. The receiver checks the registered
 account and message age. Tokens are kept in memory and never logged or persisted.
-A dropped call push logs its reason under the `MacroCall` logcat tag (another
+A dropped call push logs its reason under the `RoxCall` logcat tag (another
 account, invalid payload, stale, recently ended, or another call active).
 While ringing, the native coordinator polls the existing ring-status endpoint;
 answering rechecks it before connecting. Answered-elsewhere, cancelled, expired,
@@ -1060,8 +1103,8 @@ act on a replacement call. Android 14+ revokes full-screen access by default for
 Play installs unless the Play Console's full-screen intent declaration names calling
 as core functionality;
 check with `adb shell appops get <package> USE_FULL_SCREEN_INTENT`. Once
-notifications are on, Rox shows a toast while the setting is off; **Allow**
-opens Android's per-app setting, and the toast stays until returning to Rox
+notifications are on, Macro shows a toast while the setting is off; **Allow**
+opens Android's per-app setting, and the toast stays until returning to Macro
 finds access granted; **Dismiss** stops the prompt on that device. The return
 check runs when the page becomes visible again: the Android WebView fires no
 window `focus` when the app comes back from Settings. The
@@ -1132,15 +1175,15 @@ header and camera switching on the primary local video tile. Hold Speaker to
 select headset/Bluetooth routing.
 
 As on iOS, Back, tapping the scrim, or swiping the handle down shrinks the drawer
-to a thumbnail over Rox (you on the left, the active speaker on the right).
+to a thumbnail over Macro (you on the left, the active speaker on the right).
 Tapping it reopens the drawer, dragging snaps it to a corner, and dragging it
 past a side tucks it away; once someone else is in the call an edge tab brings
 it back, and **Open call controls** reopens the drawer. On a locked phone the drawer
-goes straight to PiP where the device supports it. Leaving Rox continues the call in system PiP:
-from the thumbnail, Rox's main activity enters PiP (auto-enter on Android 12+,
+goes straight to PiP where the device supports it. Leaving Macro continues the call in system PiP:
+from the thumbnail, Macro's main activity enters PiP (auto-enter on Android 12+,
 which needs `android:supportsPictureInPicture` on `MainActivity`) and hides the
 WebView so it keeps its size; from the drawer, the drawer enters PiP and
-reopens when Rox returns. PiP uses the same layout as iOS, its menu offers
+reopens when Macro returns. PiP uses the same layout as iOS, its menu offers
 Mute and Leave, and expanding it reopens the drawer. A tap on a system PiP
 always shows Android's menu first. Audio continues in the foreground service
 (`phoneCall|microphone|camera`) while backgrounded; camera capture stops once

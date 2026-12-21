@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import type { FoldInput } from '@core/agent-fold/client';
+import type { FoldInput, SessionFoldSnapshot } from '@core/agent-fold/client';
 import { holdMobile, MOBILE_DEVICES } from '@core/agent-session/tests/device';
 import type { FoldedStreamEvent } from '@service-agent-fold/generated/types';
 import type {
@@ -55,9 +55,10 @@ vi.mock('@core/agent-session/recently-viewed', () => ({
   isRecentlyViewed: () => false,
   retainRecentlyViewed: () => {},
 }));
-vi.mock('@queries/soup/normalized-cache', () => ({
-  refetchSoupEntity: vi.fn(async () => {}),
+const listSync = vi.hoisted(() => ({
+  refreshCreatedAgentSession: vi.fn(async () => {}),
 }));
+vi.mock('@queries/agent-session/list-sync', () => listSync);
 vi.mock('@queries/agent-session/queue-sync', () => ({
   subscribeSocketSessionStarted: () => () => {},
 }));
@@ -144,6 +145,41 @@ const snapshots = () =>
   fold.pushSession.mock.calls
     .flatMap((call) => call[1] as FoldInput[])
     .filter((input) => input.kind === 'snapshot');
+
+function modelSnapshot(model: string | null): SessionFoldSnapshot {
+  return {
+    messages: [],
+    metadata: {
+      model,
+      configOptions: [],
+      notifications: [],
+      reviewRevisions: [],
+      noopTurn: null,
+      harness: 'cursor',
+      supportedModels: [],
+      title: null,
+      availableCommands: [],
+      status: null,
+      pendingInteractions: [],
+      turn: 'idle',
+    },
+  };
+}
+
+function reportModel(snapshot: SessionFoldSnapshot, model: string) {
+  snapshot.metadata.model = model;
+  snapshot.metadata.configOptions = [
+    {
+      id: 'model',
+      name: 'Model',
+      description: null,
+      category: 'model',
+      type: 'select',
+      currentValue: model,
+      options: [{ value: model, name: model, description: null, group: null }],
+    },
+  ];
+}
 
 const TestQueryClientProvider = (props: { children: JSX.Element }) => (
   <QueryClientProvider client={new QueryClient()}>
@@ -366,6 +402,46 @@ describe('pending navigation ownership', () => {
     expect(harness.get).not.toHaveBeenCalled();
     expect(fold.closeSession).not.toHaveBeenCalled();
   });
+
+  it('retries a failed create with the same session and first prompt', async () => {
+    harness.create.mockResolvedValueOnce(
+      err([{ code: 'NETWORK_ERROR', message: 'Network error occurred' }])
+    );
+    const onFailure = vi.fn();
+    const onDelivered = vi.fn();
+    const id = startPendingSession({
+      prompt: 'Hello',
+      onFailure,
+      onDelivered,
+    });
+    await settle();
+    const destination = mount(id);
+    expect(destination.getByText('Network error occurred')).toBeDefined();
+    expect(onFailure).toHaveBeenCalledOnce();
+
+    pendingSession(id)?.retry()?.();
+    await settle();
+
+    expect(harness.create).toHaveBeenCalledTimes(2);
+    const [first, second] = harness.create.mock.calls.map(
+      ([request]) => request
+    );
+    expect(second).toEqual(first);
+    expect(second).toMatchObject({ id, prompt: 'Hello' });
+    expect(onDelivered).toHaveBeenCalledOnce();
+    expect(destination.getByText('New session')).toBeDefined();
+    expect(pendingSession(id)).toBeUndefined();
+  });
+
+  it('offers no retry once the session exists and its first prompt failed', async () => {
+    harness.control.mockResolvedValue(
+      err([{ code: 'HTTP_ERROR', message: 'Runtime is disconnected.' }])
+    );
+    const id = startPendingSession({ botId: 'persona', prompt: 'Hello' });
+    await settle();
+    expect(pendingSession(id)?.error()).toBe('Runtime is disconnected.');
+    expect(pendingSession(id)?.retry()).toBeUndefined();
+  });
 });
 
 it('retains submitting context until the first prompt is accepted', async () => {
@@ -419,7 +495,175 @@ it('restores submitting context when speed configuration fails', async () => {
   expect(harness.control).not.toHaveBeenCalled();
 });
 
+it('refuses a model release channel the backend cannot resolve', () => {
+  expect(() =>
+    startPendingSession({ prompt: 'Hello', modelOverride: 'channel:astra' })
+  ).toThrow();
+  expect(harness.create).not.toHaveBeenCalled();
+});
+
 describe('first prompt on the create', () => {
+  it('keeps an explicit model prompt unsent until the runtime reports that model', async () => {
+    const snapshot = modelSnapshot(null);
+    fold.readSession.mockResolvedValue(snapshot);
+    const onDelivered = vi.fn();
+    const id = startPendingSession({
+      prompt: 'Hello',
+      modelOverride: 'selected',
+      onDelivered,
+    });
+    await settle();
+
+    expect(harness.create.mock.calls[0][0]).toEqual({ id, model: 'selected' });
+    expect(harness.control).not.toHaveBeenCalled();
+    expect(onDelivered).not.toHaveBeenCalled();
+    expect(pendingSession(id)?.sessionId()).toBeUndefined();
+
+    reportModel(snapshot, 'selected');
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'metadata', metadata: snapshot.metadata },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'configured-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(harness.control).toHaveBeenCalledOnce();
+    expect(harness.control.mock.calls[0][1]).toMatchObject({
+      type: 'prompt',
+      prompt: 'Hello',
+    });
+    expect(onDelivered).toHaveBeenCalledOnce();
+    expect(pendingSession(id)?.sessionId()).toBe(id);
+  });
+
+  it('holds a prompt-free model override in preflight until the runtime confirms that model', async () => {
+    const snapshot = modelSnapshot(null);
+    fold.readSession.mockResolvedValue(snapshot);
+    const id = startPendingSession({
+      initialInput: 'Draft context',
+      modelOverride: 'selected',
+    });
+    await settle();
+
+    expect(harness.create.mock.calls[0][0]).toEqual({ id, model: 'selected' });
+    expect(harness.control).not.toHaveBeenCalled();
+    expect(pendingSession(id)?.initialInput).toBe('Draft context');
+    expect(pendingSession(id)?.sessionId()).toBeUndefined();
+
+    reportModel(snapshot, 'default');
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'metadata', metadata: snapshot.metadata },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'initial-config-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(harness.control).toHaveBeenCalledOnce();
+    const request: ControlRequest = harness.control.mock.calls[0][1];
+    expect(request).toMatchObject({ type: 'setModel', model: 'selected' });
+    expect(pendingSession(id)?.sessionId()).toBeUndefined();
+
+    reportModel(snapshot, 'selected');
+    snapshot.messages.push({
+      agentSessionId: id,
+      key: '1:user',
+      turn: 1,
+      author: { kind: 'user', userId: null },
+      requestId: request.actionId ?? null,
+      pending: false,
+      parts: [
+        {
+          kind: 'control',
+          control: { kind: 'set_model', model: 'selected' },
+          outcome: { kind: 'accepted' },
+        },
+      ],
+      stop: null,
+      segments: [],
+      phase: null,
+      postedAt: null,
+    });
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'metadata', metadata: snapshot.metadata },
+      { kind: 'replace', messages: snapshot.messages },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'confirmed-model-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(pendingSession(id)?.sessionId()).toBe(id);
+    expect(pendingSession(id)?.failed()).toBe(false);
+    expect(harness.control).toHaveBeenCalledOnce();
+  });
+
+  it('restores the draft without sending when an accepted model control reports a different model', async () => {
+    const snapshot = modelSnapshot('different');
+    reportModel(snapshot, 'different');
+    fold.readSession.mockResolvedValue(snapshot);
+    const onDelivered = vi.fn();
+    const onFailure = vi.fn();
+    const id = startPendingSession({
+      prompt: 'Keep this draft',
+      modelOverride: 'selected',
+      onDelivered,
+      onFailure,
+    });
+    await settle();
+
+    expect(harness.create.mock.calls[0][0]).toEqual({ id, model: 'selected' });
+    expect(harness.control).toHaveBeenCalledOnce();
+    const request: ControlRequest = harness.control.mock.calls[0][1];
+    expect(request.type).toBe('setModel');
+    expect(onDelivered).not.toHaveBeenCalled();
+    snapshot.messages.push({
+      agentSessionId: id,
+      key: '1:user',
+      turn: 1,
+      author: { kind: 'user', userId: null },
+      requestId: request.actionId ?? null,
+      pending: false,
+      parts: [
+        {
+          kind: 'control',
+          control: { kind: 'set_model', model: 'selected' },
+          outcome: { kind: 'accepted' },
+        },
+      ],
+      stop: null,
+      segments: [],
+      phase: null,
+      postedAt: null,
+    });
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'replace', messages: snapshot.messages },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'confirmed-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(pendingSession(id)?.failed()).toBe(true);
+    expect(onFailure).toHaveBeenCalledOnce();
+    expect(onDelivered).not.toHaveBeenCalled();
+    expect(harness.control).toHaveBeenCalledOnce();
+    expect(AgentSession.get(id)).toBeUndefined();
+  });
+
   it("sends the default persona's first prompt with the create and traces it from there", async () => {
     const id = startPendingSession({ prompt: 'Hello', userId: 'me' });
     await settle();
@@ -530,6 +774,15 @@ describe('first prompt on the create', () => {
       expect(request).not.toHaveProperty('promptClientId');
     }
   );
+
+  it('shows the created session through its row read, not a refetch of every list', async () => {
+    const id = startPendingSession({ prompt: 'Hello' });
+    await settle();
+
+    expect(listSync.refreshCreatedAgentSession).toHaveBeenCalledExactlyOnceWith(
+      id
+    );
+  });
 
   it("keeps an effort's first prompt for after the session is configured", async () => {
     const id = startPendingSession({

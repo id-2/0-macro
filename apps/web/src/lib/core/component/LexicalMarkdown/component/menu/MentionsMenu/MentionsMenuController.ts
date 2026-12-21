@@ -16,7 +16,9 @@ export type MentionBucketId =
   | 'dates'
   | 'openTabs'
   | 'bookingLinks'
-  | 'calendarEvents';
+  | 'calendarEvents'
+  /** A package's `composerSource`, after every host group. */
+  | `ext:${string}`;
 
 export interface BucketConfig<T extends MentionItem = MentionItem> {
   id: MentionBucketId;
@@ -31,7 +33,11 @@ export interface BucketConfig<T extends MentionItem = MentionItem> {
   holding?: () => boolean;
   /** Whether a read the category needs failed; `retry` reads it again. */
   failed?: () => boolean;
+  /** A line the category shows above its rows, such as who it can list. */
+  note?: () => string | undefined;
   retry?: () => void;
+  /** What the retry row says; People's wording when absent. */
+  failedMessage?: () => string;
 }
 
 /**

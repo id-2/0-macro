@@ -5,16 +5,19 @@ use crate::api;
 use crate::composition::api::{ApiDependencies, api_context};
 use anyhow::Context;
 use document_storage_service_client::DocumentStorageServiceClient;
-use macro_auth::middleware::decode_jwt::JwtValidationArgs;
-use macro_env::Environment;
-use macro_event_broker::{KafkaEventPublisher, MacroEventBrokerService};
-use macro_service_urls::{
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_env::Environment;
+use service_urls::{
     AuthServiceUrl, ConnectionGatewayUrl, DocumentStorageServiceUrl, StaticFileServiceUrl,
 };
 use sqlx::postgres::PgPoolOptions;
 use static_file_service_client::StaticFileServiceClient;
 use std::time::Duration;
 use tokio_util::task::TaskTracker;
+use {
+    rox_event_broker_core::RoxEventBrokerService,
+    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
+};
 
 /// Build the service from the environment and serve until shutdown.
 // Not a `pub async fn`: see CS-73.
@@ -25,9 +28,9 @@ pub fn run() -> impl Future<Output = anyhow::Result<()>> {
 async fn run_server() -> anyhow::Result<()> {
     let env = Environment::new_or_prod();
 
-    let aws_config = macro_aws_config::get_macro_aws_config().await;
+    let aws_config = rox_aws_config::get_macro_aws_config().await;
 
-    let s3_client = s3_client::S3::new(macro_aws_config::s3_client().await);
+    let s3_client = s3_client::S3::new(rox_aws_config::s3_client().await);
 
     let secretsmanager_client = secretsmanager_client::SecretsManager::new(
         aws_sdk_secretsmanager::Client::new(&aws_config),
@@ -40,7 +43,7 @@ async fn run_server() -> anyhow::Result<()> {
         .await
         .context("expected to be able to resolve config secrets")?;
 
-    // limiting to max of 200 connections (12.5% of macrodb total) in prod.
+    // At most 200 API pool connections across ten production replicas.
     let (min_connections, max_connections): (u32, u32) = match config.environment {
         Environment::Production => (3, 20),
         Environment::Develop => (1, 10),
@@ -50,18 +53,19 @@ async fn run_server() -> anyhow::Result<()> {
     let db = PgPoolOptions::new()
         .min_connections(min_connections)
         .max_connections(max_connections)
-        .connect(&config.macro_db_url)
+        .connect(&config.rox_db_url)
         .await
         .context("could not connect to db")?;
 
-    let gmail_inbox_sync_queue = macro_queues::GmailInboxSyncQueue::new();
-    let gmail_inbox_sync_retry_queue = macro_queues::GmailInboxSyncRetryQueue::new();
-    let gmail_ops_queue = macro_queues::GmailOpsQueue::new();
-    let backfill_queue = macro_queues::EmailBackfillQueue::new();
-    let email_scheduled_queue = macro_queues::EmailScheduledQueue::new();
-    let sfs_uploader_queue = macro_queues::SfsUploaderQueue::new();
-    let link_manager_queue = macro_queues::LinkManagerQueue::new();
-    let sqs_client = sqs_client::SQS::new(macro_aws_config::sqs_client().await)
+    let gmail_inbox_sync_queue = rox_queues::GmailInboxSyncQueue::new();
+    let gmail_inbox_sync_retry_queue = rox_queues::GmailInboxSyncRetryQueue::new();
+    let gmail_ops_queue = rox_queues::GmailOpsQueue::new();
+    let backfill_queue = rox_queues::EmailBackfillQueue::new();
+    let email_scheduled_queue = rox_queues::EmailScheduledQueue::new();
+    let sfs_uploader_queue = rox_queues::SfsUploaderQueue::new();
+    let link_manager_queue = rox_queues::LinkManagerQueue::new();
+    let link_maintenance_queue = rox_queues::LinkMaintenanceQueue::new();
+    let sqs_client = sqs_client::SQS::new(rox_aws_config::sqs_client().await)
         .gmail_inbox_sync_queue(&gmail_inbox_sync_queue)
         .gmail_inbox_sync_retry_queue(&gmail_inbox_sync_retry_queue)
         .gmail_ops_queue(&gmail_ops_queue)
@@ -69,7 +73,8 @@ async fn run_server() -> anyhow::Result<()> {
         .email_backfill_queue(&backfill_queue)
         .email_scheduled_queue(&email_scheduled_queue)
         .sfs_uploader_queue(&sfs_uploader_queue)
-        .email_link_manager_queue(&link_manager_queue);
+        .email_link_manager_queue(&link_manager_queue)
+        .email_link_maintenance_queue(&link_maintenance_queue);
 
     let auth_service_client = authentication_service_client::AuthServiceClient::new(
         config
@@ -111,24 +116,115 @@ async fn run_server() -> anyhow::Result<()> {
         JwtValidationArgs::new_with_secret_manager(config.environment, &secretsmanager_client)
             .await?;
     let event_broker_tracker = TaskTracker::new();
-    let macro_event_broker = MacroEventBrokerService::new(
+    let rox_event_broker = RoxEventBrokerService::new(
         KafkaEventPublisher::new(config.kafka_brokers.as_ref())
             .context("failed to create kafka event publisher")?,
-        event_broker_tracker.clone(),
+        rox_event_broker_outbound::spawner::TrackedSpawner::new(event_broker_tracker.clone()),
     );
     let connection_gateway_client = connection_gateway_client::client::ConnectionGatewayClient::new(
         config.internal_api_key.to_string(),
         ConnectionGatewayUrl::new()?.to_string(),
     );
-    let contacts_ingress = std::sync::Arc::new(contacts::domain::service::SqsContactsIngress {
-        queue: contacts::outbound::ingress::SqsContactsQueue::new(
-            aws_sdk_sqs::Client::new(&aws_config),
-            macro_queues::ContactsQueue::new().to_string(),
-        ),
-    });
+    let service_flags = crate::outlook_flags::posthog(&config)?;
+    let contacts_ingress = std::sync::Arc::new(crate::composition::contacts_producer(
+        aws_sdk_sqs::Client::new(&aws_config),
+        rox_queues::ContactsQueue::new().to_string(),
+        config.environment,
+        service_flags.clone(),
+    ));
     let read_receipts = crate::composition::read_receipts(db.clone(), env)?;
+    let agent_mailboxes =
+        std::sync::Arc::new(crate::composition::agent_mailboxes::agent_mailboxes(
+            &config,
+            db.clone(),
+            crate::outlook_flags::posthog(&config)?,
+            rox_event_broker.clone(),
+        )?);
+    let pending_webhook_check =
+        crate::composition::agent_mailboxes::ensure_webhook(&config).await?;
+    let agent_mail_arrivals =
+        std::sync::Arc::new(crate::composition::agent_mailboxes::mail_arrivals(
+            &config,
+            db.clone(),
+            rox_event_broker.clone(),
+        )?);
+    // The webhook reads the message a notification names once
+    // `enable-outlook-notified-message-reads` is on; without a PostHog key
+    // it stays off.
+    let notified_message_reads = email_core::mailbox::watches::NotifiedMessageReads::default();
+    let background_cancellation = tokio_util::sync::CancellationToken::new();
+    let background_tracker = TaskTracker::new();
+    background_tracker.spawn(crate::db_pool_usage::report(
+        db.clone(),
+        background_cancellation.clone(),
+    ));
+    background_tracker.spawn(crate::outlook_flags::run(
+        service_flags.clone(),
+        crate::outlook_flags::ServiceFlag {
+            key: crate::outlook_flags::NOTIFIED_MESSAGE_READS_FLAG,
+            context: crate::outlook_flags::OUTLOOK_SYNC_CONTEXT,
+            name: "outlook notified message reads",
+            set: {
+                let switch = notified_message_reads.clone();
+                move |on| switch.set(on)
+            },
+        },
+        background_cancellation.clone(),
+    ));
+    crate::composition::agent_mailboxes::spawn_relay(
+        agent_mail_arrivals.clone(),
+        agent_mailboxes.clone(),
+        &background_tracker,
+        background_cancellation.clone(),
+    );
+    if let Some(check) = pending_webhook_check {
+        crate::composition::agent_mailboxes::spawn_webhook_retry(
+            check,
+            &background_tracker,
+            background_cancellation.clone(),
+        );
+    }
+    crate::composition::agent_mailboxes::spawn_reconciler(
+        agent_mailboxes.clone(),
+        &background_tracker,
+        background_cancellation.clone(),
+    );
+    crate::composition::agent_mailboxes::spawn_walker(
+        agent_mailboxes.clone(),
+        &background_tracker,
+        background_cancellation.clone(),
+    );
+    let mailbox_action_chunks =
+        email_core::models::mailbox_action::MailboxActionChunking::default();
+    background_tracker.spawn(feature_flags_core::polling::run(
+        service_flags,
+        feature_flags_core::polling::DefaultOffFlag {
+            key: email_core::models::mailbox_action::MAILBOX_ACTION_CHUNKS_FLAG,
+            name: "mailbox action chunks",
+            context: feature_flags_core::ServiceContext::new(
+                email_core::models::mailbox_action::MAILBOX_ACTION_FLAGS_CONTEXT,
+            ),
+            set: {
+                let switch = mailbox_action_chunks.clone();
+                move |enabled| switch.set(enabled)
+            },
+        },
+        background_cancellation.clone().cancelled_owned(),
+    ));
+    let imap_engine = crate::composition::imap_engine(
+        &config,
+        std::sync::Arc::new(crate::outbound::imap_notifier::InProcessImapNotifier::new(
+            db.clone(),
+        )),
+        background_tracker.clone(),
+        background_cancellation.clone(),
+    )
+    .await?;
     let state = api_context(ApiDependencies {
+        imap_engine,
         read_receipts,
+        agent_mailboxes,
+        agent_mail_arrivals,
         config,
         db,
         sqs_client,
@@ -141,10 +237,16 @@ async fn run_server() -> anyhow::Result<()> {
         dss_client,
         connection_gateway_client,
         jwt_args,
-        macro_event_broker,
+        rox_event_broker,
+        event_broker_tracker: event_broker_tracker.clone(),
+        notified_message_reads,
+        mailbox_action_chunks,
     })
     .await?;
     let api_result = api::setup_and_serve(state).await;
+    background_cancellation.cancel();
+    background_tracker.close();
+    background_tracker.wait().await;
 
     tracing::info!("waiting for event broker publishes to drain");
     event_broker_tracker.close();

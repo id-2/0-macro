@@ -7,7 +7,7 @@
 import type { SystemStatusOneOfFiveStatus } from './systemStatusOneOfFiveStatus';
 
 /**
- * Rox is largely unavailable.
+ * Macro is largely unavailable.
  */
 export type SystemStatusOneOfFive = {
   /** What users should know. */

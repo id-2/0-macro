@@ -1,18 +1,21 @@
 //! Reconcile the search projection from the owning agent-session domain service.
 
+use super::backfill_gate::BackfillGate;
 use std::{collections::HashSet, sync::Arc};
 
-use agent_session::domain::{
-    events::AgentSessionLifecycleEventName,
-    model::AgentSessionId,
-    search::indexing::{SearchSnapshot, SearchSnapshotService},
-};
 use rootcause::Report;
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+use {
+    agent_session_core::events::AgentSessionLifecycleEventName,
+    agent_session_core::model::AgentSessionId,
+    agent_session_core::search::indexing::SearchSnapshot,
+    agent_session_core::search::indexing::SearchSnapshotService,
+};
 
 use super::{
+    fence::ProjectionVersion,
     jobs::JobProgress,
     models::{BackfillError, BackfillReceipt},
 };
@@ -39,23 +42,6 @@ pub trait AgentSessionSearchIndex: Send + Sync + 'static {
         index_override: Option<&str>,
         version: ProjectionVersion,
     ) -> impl Future<Output = Result<(), Report>> + Send;
-}
-
-/// Orders one session's index writes: each reconcile's version is later than
-/// every earlier reconcile's, because it is the time the database granted
-/// that reconcile's session lease.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ProjectionVersion(u64);
-
-impl ProjectionVersion {
-    /// Microseconds since the epoch at the lease grant.
-    pub fn from_grant(granted_at: chrono::DateTime<chrono::Utc>) -> Result<Self, Report> {
-        Ok(Self(u64::try_from(granted_at.timestamp_micros())?))
-    }
-
-    pub fn get(self) -> u64 {
-        self.0
-    }
 }
 
 /// What one reconcile changed in the index.
@@ -151,6 +137,7 @@ impl<S: SearchSnapshotService, I: AgentSessionSearchIndex> AgentSessionIndexServ
     pub async fn backfill(
         &self,
         req: AgentSessionBackfillRequest,
+        gate: &BackfillGate,
         progress: Arc<JobProgress>,
         cancel: CancellationToken,
     ) -> Result<BackfillReceipt, BackfillError> {
@@ -164,6 +151,11 @@ impl<S: SearchSnapshotService, I: AgentSessionSearchIndex> AgentSessionIndexServ
                 if !seen.insert(id) {
                     continue;
                 }
+                let _permit = tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => break,
+                    permit = gate.admit() => permit,
+                };
                 self.reconcile(
                     AgentSessionId::new_from_uuid(id),
                     req.index_override.as_deref(),
@@ -186,9 +178,11 @@ impl<S: SearchSnapshotService, I: AgentSessionSearchIndex> AgentSessionIndexServ
                     break;
                 }
                 for id in ids {
-                    if cancel.is_cancelled() {
-                        break;
-                    }
+                    let _permit = tokio::select! {
+                        biased;
+                        () = cancel.cancelled() => break,
+                        permit = gate.admit() => permit,
+                    };
                     self.reconcile(
                         AgentSessionId::new_from_uuid(id),
                         req.index_override.as_deref(),
@@ -202,6 +196,9 @@ impl<S: SearchSnapshotService, I: AgentSessionSearchIndex> AgentSessionIndexServ
                 }
             }
         }
-        Ok(BackfillReceipt { enqueued })
+        Ok(BackfillReceipt {
+            enqueued,
+            ..BackfillReceipt::default()
+        })
     }
 }

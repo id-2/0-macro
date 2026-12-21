@@ -4,6 +4,7 @@ import type {
   GithubRepositoryOptions,
   GithubSelectorDraft,
 } from '../core/routine-triggers';
+import { RoutinePickerSkeleton } from './routine-skeletons';
 
 function names(text: string) {
   return text
@@ -38,7 +39,7 @@ function NameList(props: {
   );
 }
 
-/** Which deliveries from Rox's GitHub app the trigger watches. */
+/** Which deliveries from Macro's GitHub app the trigger watches. */
 export function RoutineGithubSettings(props: {
   selector: GithubSelectorDraft;
   repositories: GithubRepositoryOptions;
@@ -100,7 +101,9 @@ export function RoutineGithubSettings(props: {
         <div class="max-h-36 overflow-y-auto">
           <Show
             when={!props.repositories.loading}
-            fallback={<p class="p-2 text-xs text-ink-muted">Loading…</p>}
+            fallback={
+              <RoutinePickerSkeleton label="Loading repositories" count={3} />
+            }
           >
             <Show when={props.repositories.error}>
               <p class="p-2 text-xs text-failure">

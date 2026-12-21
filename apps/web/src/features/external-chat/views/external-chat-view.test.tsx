@@ -1,3 +1,4 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import type { ChannelInputProps } from '@channel/Input/ChannelInput';
 import type { InputHandle, InputSnapshot } from '@channel/Input/types';
 import { SidePanel } from '@components/app/side-panel';
@@ -61,6 +62,7 @@ vi.mock('@channel/Input/ChannelInput', () => ({
 }));
 
 beforeEach(() => {
+  setInterfaceLanguage(Language.en);
   mocks.composer = undefined;
   vi.stubGlobal('scrollTo', vi.fn());
   vi.stubGlobal(
@@ -387,7 +389,7 @@ it('mentions chat participants from the composer as WhatsApp mentions', async ()
     },
   });
   mount(fake);
-  // The group's own people, not the sender, Rox users or agents.
+  // The group's own people, not the sender, Macro users or agents.
   expect(mocks.composer?.participants?.()).toEqual([
     {
       id: '15550001111@s.whatsapp.net',
@@ -552,7 +554,7 @@ it('renders every WhatsApp message type with Chat parts and small cards', () => 
   ).toContain('Missed group video call');
 
   expect(screen.getByText('Forwarded')).toBeTruthy();
-  // A Rox user becomes Chat's mention chip; anyone else their name.
+  // A Macro user becomes Chat's mention chip; anyone else their name.
   expect(
     document.querySelector(
       '[data-user-mention][data-user-id="macro|ben@x.test"]'
@@ -677,7 +679,7 @@ it('shows a sent image at once and keeps it in place when WhatsApp stores it', a
       body: '',
       replyTo: undefined,
       sentAt: new Date().toISOString(),
-      // DSS stores no size for files sent from Rox.
+      // DSS stores no size for files sent from Macro.
       attachments: [
         {
           ordinal: 0,

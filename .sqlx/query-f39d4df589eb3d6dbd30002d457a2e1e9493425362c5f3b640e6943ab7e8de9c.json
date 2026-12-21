@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT rox_user_id, profile_picture as \"profile_picture!\", profile_picture_hash FROM rox_user_info\n        WHERE rox_user_id = ANY($1) and profile_picture IS NOT NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "profile_picture!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "profile_picture_hash",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "f39d4df589eb3d6dbd30002d457a2e1e9493425362c5f3b640e6943ab7e8de9c"
+}

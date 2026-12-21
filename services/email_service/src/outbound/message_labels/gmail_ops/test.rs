@@ -1,7 +1,7 @@
 use super::*;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use models_email::gmail::gmail_ops::ModifyMessageLabelsPayload;
-use models_email::gmail::gmail_ops::{GmailMessageRef, ModifyMessageLabelsBatchPayload};
+use email_types::gmail::gmail_ops::ModifyMessageLabelsPayload;
+use email_types::gmail::gmail_ops::{GmailMessageRef, ModifyMessageLabelsBatchPayload};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use tracing::instrument::WithSubscriber;
@@ -26,8 +26,8 @@ impl Write for EventOutput {
 
 #[tokio::test]
 async fn retryable_listener_emits_one_debug_event_with_error_and_payload_in_its_handler_span() {
-    use models_email::gmail::gmail_ops::GmailOpsOperation;
-    use models_email::service::pubsub::{DetailedError, FailureReason};
+    use email_types::gmail::gmail_ops::GmailOpsOperation;
+    use email_types::service::pubsub::{DetailedError, FailureReason};
 
     let data = GmailOpsPubsubMessage {
         link_id: Uuid::from_u128(0xa1),
@@ -166,8 +166,94 @@ fn message_ids(payload: &ModifyMessageLabelsBatchPayload) -> Vec<Uuid> {
         .collect()
 }
 
+/// Stages `write_id` on `provider_label_id` of each message, after every
+/// write already staged.
+async fn stage(pool: &PgPool, messages: &[u128], provider_label_id: &str, write_id: Uuid) {
+    let ids: Vec<Uuid> = messages.iter().copied().map(Uuid::from_u128).collect();
+    pending_writes::mark_pending_label_writes(
+        pool,
+        Uuid::from_u128(0xa1),
+        &ids,
+        provider_label_id,
+        true,
+        write_id,
+    )
+    .await
+    .unwrap();
+}
+
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../../../fixtures", scripts("gmail_ops_label_revert"))
+)]
+async fn newer_writes_count_the_messages_with_a_live_later_write_on_each_label(pool: PgPool) {
+    let trash = Uuid::from_u128(0xf3);
+    let expired = Uuid::from_u128(0xf4);
+    let spam = Uuid::from_u128(0xf5);
+    let unread = Uuid::from_u128(0xf6);
+    stage(&pool, &[0xa, 0xb], "TRASH", trash).await;
+    stage(&pool, &[0xc], "TRASH", expired).await;
+    sqlx::query!(
+        "UPDATE email_gmail_pending_label_writes SET expires_at = now() - interval '1 minute' WHERE write_id = $1",
+        expired
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    stage(&pool, &[0xb], "SPAM", spam).await;
+    stage(&pool, &[0xa], "UNREAD", unread).await;
+    let gmail_ops = PgGmailOps(pool.clone());
+    let folders = ["TRASH".to_string(), "SPAM".to_string()];
+
+    let archive = ids(&[0xa, 0xb, 0xc]);
+    assert_eq!(
+        gmail_ops
+            .newer_writes(&archive, &folders, ARCHIVE)
+            .await
+            .unwrap(),
+        [
+            NewerLabelWrites {
+                provider_label_id: "SPAM".into(),
+                messages: 1,
+            },
+            NewerLabelWrites {
+                provider_label_id: "TRASH".into(),
+                messages: 2,
+            },
+        ]
+    );
+    assert_eq!(
+        gmail_ops
+            .newer_writes(&ids(&[0xc]), &folders, ARCHIVE)
+            .await
+            .unwrap(),
+        [],
+        "an expired write is not counted"
+    );
+    assert_eq!(
+        gmail_ops
+            .newer_writes(&ids(&[0xa, 0xb]), &["INBOX".to_string()], trash)
+            .await
+            .unwrap(),
+        [],
+        "the archive was staged before the Trash"
+    );
+    assert_eq!(
+        gmail_ops
+            .newer_writes(&archive, &folders, Uuid::from_u128(0xff))
+            .await
+            .unwrap(),
+        [],
+        "a write with no rows has nothing newer"
+    );
+}
+
+fn ids(values: &[u128]) -> Vec<Uuid> {
+    values.iter().copied().map(Uuid::from_u128).collect()
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("gmail_ops_label_revert"))
 )]
 async fn an_older_write_waits_for_a_newer_one_and_sends_once_gmail_rejects_it(pool: PgPool) {
@@ -202,7 +288,7 @@ async fn an_older_write_waits_for_a_newer_one_and_sends_once_gmail_rejects_it(po
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("gmail_ops_label_revert"))
 )]
 async fn a_confirmed_newer_write_supersedes_the_older_one(pool: PgPool) {
@@ -222,7 +308,7 @@ async fn a_confirmed_newer_write_supersedes_the_older_one(pool: PgPool) {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("gmail_ops_label_revert"))
 )]
 async fn rejected_batch_reverts_only_the_messages_its_write_was_newest_on(pool: PgPool) {
@@ -253,7 +339,7 @@ async fn rejected_batch_reverts_only_the_messages_its_write_was_newest_on(pool: 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("gmail_ops_label_revert"))
 )]
 async fn rejected_mark_read_restores_the_unread_message_and_thread(pool: PgPool) {
@@ -311,7 +397,7 @@ async fn rejected_mark_read_restores_the_unread_message_and_thread(pool: PgPool)
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("gmail_ops_label_revert"))
 )]
 async fn rejected_single_message_operation_reverts_its_message(pool: PgPool) {

@@ -1,5 +1,6 @@
+import type { EntityAppearance } from '../../../generated/storage/types.gen';
 import { iterate, paginate, unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import type { Team } from '../teams/team';
 import { SavedView, type SavedViewConfig } from './saved-view';
 
@@ -13,7 +14,7 @@ const PAGE_SIZE = 50;
  * @routing Use when creating, editing, reordering or removing saved views, the named filters in the Email or Tasks sidebar; not favorites or pins.
  */
 export class SavedViewsNamespace {
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /** A handle to a saved view by id. Details load on first access. */
   byId(id: string): SavedView {
@@ -42,6 +43,8 @@ export class SavedViewsNamespace {
     config: SavedViewConfig;
     /** Share with this team, which you must belong to; private when omitted. */
     team?: Team;
+    /** Initial icon and color metadata; retries preserve the first creation. */
+    appearance?: EntityAppearance;
   }): Promise<SavedView> {
     return SavedView.create(this.client, opts);
   }

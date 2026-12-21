@@ -1,7 +1,8 @@
 import { GOOGLE_ADS_ID } from '@app/lib/analytics/googleConversions';
 
 export const initializeGoogleAnalytics = () => {
-  const G_ID = 'G-52HPEL3FTV';
+  const G_ID = (import.meta.env.VITE_ROX_GA_ID ?? '');
+  if (!G_ID) return;
 
   // Google Analytics
   const gaScript = document.createElement('script');
@@ -21,21 +22,11 @@ export const initializeGoogleAnalytics = () => {
     gtag('config', '${GOOGLE_ADS_ID}');
   `;
   document.head.appendChild(gaInit);
-
-  // Google Tag Manager
-  const gtmScript = document.createElement('script');
-  gtmScript.innerHTML = `
-    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-M58X7PJ8');
-  `;
-  document.head.appendChild(gtmScript);
 };
 
 export const initializeMetaPixel = () => {
-  const PIXEL_ID = '639142540393286';
+  const PIXEL_ID = (import.meta.env.VITE_ROX_META_PIXEL_ID ?? '');
+  if (!PIXEL_ID) return;
 
   const fbqInit = document.createElement('script');
   fbqInit.innerHTML = `

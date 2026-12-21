@@ -6,13 +6,13 @@
  */
 
 /**
- * How Claude Code on a Rox computer is paid for: its own Claude account
-when it has an active Claude login, otherwise Rox credits.
+ * How Claude Code on a Macro computer is paid for: its own Claude account
+when it has an active Claude login, otherwise Macro credits.
  */
 export type ClaudeMode = (typeof ClaudeMode)[keyof typeof ClaudeMode];
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const ClaudeMode = {
-  macro_credits: 'macro_credits',
+  rox_credits: 'rox_credits',
   own_account: 'own_account',
 } as const;

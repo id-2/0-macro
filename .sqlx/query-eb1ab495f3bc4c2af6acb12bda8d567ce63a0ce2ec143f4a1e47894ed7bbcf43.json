@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT EXISTS (\n                SELECT 1\n                FROM calendar_accounts account\n                WHERE account.sync_status IN ('pending', 'syncing')\n                  AND (\n                        account.owner_id = $1\n                        OR EXISTS (\n                            SELECT 1\n                            FROM rox_user_links link\n                            WHERE link.link_id = account.email_link_id\n                              AND link.primary_rox_id = $1\n                        )\n                  )\n            ) AS \"is_syncing!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_syncing!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "eb1ab495f3bc4c2af6acb12bda8d567ce63a0ce2ec143f4a1e47894ed7bbcf43"
+}

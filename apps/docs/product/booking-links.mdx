@@ -4,15 +4,15 @@ icon: "calendar-check"
 description: "Public links for booking time with you or your team."
 ---
 
-<div className="book-preview" role="img" aria-label="Booking page for Rox Demo. Thursday, November 5 is selected, with times from 11:00 AM.">
-  <div className="book-preview-brand"><span>Rox</span> / Scheduling</div>
+<div className="book-preview" role="img" aria-label="Booking page for Macro Demo. Thursday, November 5 is selected, with times from 11:00 AM.">
+  <div className="book-preview-brand"><span>Macro</span> / Scheduling</div>
   <div className="book-preview-card">
     <div className="book-preview-side">
-      <div className="book-preview-host">Rox</div>
-      <div className="book-preview-title">Rox Demo</div>
-      <div>30 minutes</div>
-      <div>Rox call</div>
-      <div className="book-preview-desc">Book a call with someone from our team to discuss how Rox can help your company.</div>
+      <div className="book-preview-host">Macro</div>
+      <div className="book-preview-title">Macro Demo</div>
+      <div>30m</div>
+      <div>Macro call</div>
+      <div className="book-preview-desc">Book a call with someone from our team to discuss how Macro can help your company.</div>
       <div className="book-preview-label">Your time zone</div>
       <div className="book-preview-zone">America/New York <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6.75 9.5 5.25 5 5.25-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
     </div>
@@ -45,19 +45,21 @@ description: "Public links for booking time with you or your team."
   </div>
 </div>
 
-A booking link is a public page where guests book a meeting on your calendar. Guests do not need a Rox account. The calendar can be Google or Outlook. Bookings send a calendar invitation to all attendees, with a Google Meet link if that is configured.
+A booking link is a public page where guests book a meeting on your calendar. Guests do not need a Macro account. The calendar can be Google or Outlook. Bookings send a calendar invitation to all attendees, with a Google Meet link if that is configured.
 
-Booking links require a connected [calendar](/product/calendar).
+Booking links require a connected [calendar](/product/calendar). After you connect your first calendar, Macro creates your personal booking link the next time you open Calendar or the **Booking links** page. Until you connect one, **Booking links** in the calendar sidebar shows **Connect calendar** instead of a link, and the personal **Booking links**, **Availability** and **Booking page** tabs on the **Booking links** page show it too. If you disconnect your calendars after your booking link was created, those tabs keep your links and settings.
 
-Watch a 0:44 walkthrough of booking links in Rox.
+If a connected email account has no calendar access, **Connect calendar** asks for it instead of connecting another account.
+
+Watch a 0:44 walkthrough of booking links in Macro.
 
 <video src="https://rox.one/video/tutorials/scheduling.mp4" poster="https://rox.one/video/tutorials/scheduling-poster.jpg" controls playsInline preload="metadata" className="w-full aspect-video rounded-xl" />
 
 ## Creating a booking link
 
-1. Open **Settings → Booking links**, or click **Copy booking link** in the calendar topbar.
+1. In the calendar sidebar, under **Booking links**, click **Manage all booking links** (under **+N more** past five links). On a phone, tap **Manage booking links**.
 2. Click **New booking link**. On a team, select personal or team ownership.
-3. Set the title, duration, and availability schedule.
+3. Set the title, duration, and availability schedule. On a keyboard, the arrow keys change the duration's hours and minutes, and Page Up and Page Down change them by ten.
 4. Optional: notice time, buffers, booking window, daily limit, and guest questions.
 5. Turn on **Accept bookings** and save. New links are paused until **Accept bookings** is on.
 
@@ -77,7 +79,15 @@ Team owners and admins can edit team links. Other members can view them.
 
 ## Booking page
 
-**Booking page** sets the name and description shown to guests. Guests select a time zone, date, and time, and answer your questions. Guests receive a private receipt link to reschedule or cancel.
+**Booking page** sets the name and description shown to guests. Until you name the page, guests see your name, or your team's name on a team page. Guests select a time zone, date, and time, and answer your questions. Guests receive a private receipt link to reschedule or cancel.
+
+On a keyboard, Tab reaches the month once; the arrow keys move between days and Page Up and Page Down change the month. After guests confirm, cancel or reschedule, the keyboard moves to the confirmation, or back to where they were if it didn't go through.
+
+Guests see the booking page in their browser's language if Macro offers it, else English; guests who use Macro see the language they chose. A booking page shown in another language has a switch at the top right to read it in English, or back in their language. That browser remembers the choice for the confirmation and for rescheduling or cancelling. Your page name, description and meeting names stay as you wrote them. The line in their calendar invitation that links to the booking is in the language the page showed when they booked or rescheduled.
+
+If a booking page or a day's times can't load because of a network or server problem, it tries again by itself. If it still can't load, guests can click **Try again**.
+
+If someone else books a time just before a guest confirms or reschedules to it, the page says the time is no longer available and shows that day's times again, keeping what the guest typed.
 
 ## Bookings
 

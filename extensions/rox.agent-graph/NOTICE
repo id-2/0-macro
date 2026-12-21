@@ -1,0 +1,41 @@
+# Notices for `rox.agent-graph`
+
+`rox.agent-graph` adapts `bb-plugin-agent-graph` 0.1.0 from:
+- Upstream repository: https://github.com/nathancolgate/bb-plugin-agent-graph
+- Upstream author: Nathan Colgate (`Copyright (c) 2026 Nathan Colgate`)
+- Upstream commit SHA: `da50e63e063a147aa57041aa9e4664cc4e2f6406`
+- Upstream license: MIT (full license text in `LICENSE` in this directory and below)
+
+## List of changes for Rox
+
+| Rox file | Upstream file | Mode / changes |
+|---|---|---|
+| `apps/web/src/extensions/rox.agent-graph/core/layout.ts` | `layout.ts` | Ported under MIT. Adapted node kinds to Rox (`task`, `session`, `turn`, `tool`, `subagent`, `more`) and replaced hardcoded English fold strings with i18n callbacks. |
+| `apps/web/src/extensions/rox.agent-graph/core/reducer.ts` | `server.ts` | Rewritten as a deterministic, idempotent, order-independent event reducer with strict visibility filtering (hidden sessions/branches are dropped before insertion). |
+| `apps/web/src/extensions/rox.agent-graph/core/store.ts` | `shared.ts` | Rewritten over Rox `@macro-inc/extension-sdk` storage (`prefs/view`), per-activation memory hub, source navigation via `host.data`/`host.ui`, and `delete-data` cleanup. |
+| `apps/web/src/extensions/rox.agent-graph/views.tsx` | `graph.tsx` (React) | Rewritten in SolidJS with Rox i18n `t()` for all labels and ARIA attributes. |
+| `crates/extension_packages/src/agent_graph/*` | `server.ts` | Rewritten in Rust for Rox server-side event ingestion (`session.opened`, `session.turn-started`, `session.turn-finished`, `session.closed`, `task.linked`) with host visibility checks. |
+
+Not ported: `docs/subagents.png`, Hugeicons, shadcn/Radix UI components, 15-second polling loop, `bb agent-graph` CLI, workflow nodes, and third-party product references in upstream README.
+
+## MIT License
+
+Copyright (c) 2026 Nathan Colgate
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

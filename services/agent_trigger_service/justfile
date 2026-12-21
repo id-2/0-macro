@@ -4,6 +4,6 @@ check:
 # Run against host-exposed local Postgres and Kafka.
 run-local:
   ENVIRONMENT=local \
-    DATABASE_URL=postgres://user:password@localhost:5432/macrodb \
+    DATABASE_URL=postgres://user:password@localhost:5432/roxdb \
     KAFKA_BROKERS=localhost:9092 \
     cargo run -p agent_trigger_service

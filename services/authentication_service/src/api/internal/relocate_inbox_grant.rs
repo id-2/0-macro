@@ -8,8 +8,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use fusionauth::identity_provider::{IdentityProviderLink, LinkUserRequest};
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
@@ -22,7 +24,7 @@ pub struct RelocateInboxGrantRequest {
     /// The connector whose FusionAuth user currently holds the mailbox's Google grant.
     pub owner_fusionauth_user_id: String,
     /// When set, the dedicated user is created with this id, keeping the FusionAuth id
-    /// aligned with the mailbox's minted `macro_user.id`.
+    /// aligned with the mailbox's minted `rox_user.id`.
     #[serde(default)]
     pub desired_user_id: Option<String>,
 }
@@ -50,7 +52,7 @@ pub struct RelocateInboxGrantResponse {
 #[tracing::instrument(skip(ctx, _internal_authorization))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _internal_authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _internal_authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     extract::Json(RelocateInboxGrantRequest {
         email,
         owner_fusionauth_user_id,

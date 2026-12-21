@@ -29,7 +29,6 @@ import {
   ListLayoutProvider,
 } from '@entity';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button, EmptyStatePanel } from '@ui';
 import {
@@ -46,10 +45,29 @@ import {
 } from 'solid-js';
 import { Virtualizer, type VirtualizerHandle } from 'virtua/solid';
 import { DocumentTagBadges } from '../components/DocumentTagBadges';
+import {
+  DriveContentSkeleton,
+  DriveLoadingMoreRows,
+} from '../components/redesign/drive-empty-state';
 import { useDriveView } from '../context/drive-context';
+import { driveShareProvenanceLabel } from '../core/drive-share-provenance';
 
 export function DriveList() {
-  const { state, source, list: listState, actions } = useDriveView();
+  const {
+    state,
+    source,
+    list: listState,
+    actions,
+    shareProvenance,
+  } = useDriveView();
+  const sharedTab = () => {
+    const location = state.value().location;
+    return location.kind === 'tab' && location.tab === 'shared';
+  };
+  const shareLabel = (entity: EntityData) =>
+    sharedTab()
+      ? driveShareProvenanceLabel(shareProvenance?.get(entity))
+      : undefined;
 
   const panel = useSplitPanelOrThrow();
 
@@ -73,9 +91,6 @@ export function DriveList() {
 
   const timestamp = (entity: EntityData) => {
     const { location, sort } = state.value();
-    if (entity.type === 'database' || entity.type === 'form')
-      return entity.createdAt;
-
     if (location.kind === 'tab' && location.tab === 'recent')
       return entity.touchedAt;
     if (entity.sortTs) return entity.sortTs;
@@ -114,6 +129,8 @@ export function DriveList() {
       activeTab: 'all',
     });
 
+  const restoreListFocus = () => grid()?.focus();
+
   const actionState = toEntityActionListState({
     controller: list,
 
@@ -125,6 +142,8 @@ export function DriveList() {
 
       grid()?.focus();
     },
+
+    restoreFocus: restoreListFocus,
   });
 
   async function loadMore() {
@@ -163,6 +182,7 @@ export function DriveList() {
   });
 
   async function refresh() {
+    shareProvenance?.refresh();
     try {
       await source.refresh();
     } catch {
@@ -175,6 +195,7 @@ export function DriveList() {
     scopeId: panel.splitHotkeyScope,
     enabled: panel.isPanelActive,
     scrollHandle: virtualizer,
+    element: grid,
     navigation: {
       onNavigate: (event) => {
         if (event.kind !== 'move' || event.direction !== 1) return;
@@ -200,7 +221,7 @@ export function DriveList() {
 
     focusedEntity: () => list.focus.item()?.entity,
 
-    restoreFocus: () => grid()?.focus(),
+    restoreFocus: restoreListFocus,
 
     viewContext: actionContext,
     splitHandle: panel.handle,
@@ -282,20 +303,6 @@ export function DriveList() {
           tabIndex={0}
           class="@container/u-list relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden outline-none"
         >
-          <Show when={source.databaseError()}>
-            <div
-              role="alert"
-              class="flex shrink-0 items-center gap-2 border-b border-edge-muted p-3 text-xs text-ink-muted"
-            >
-              Databases couldn’t be loaded.
-              <Button
-                variant="secondary"
-                onClick={() => fireAndForget(refresh(), 'drive-view')}
-              >
-                Try again
-              </Button>
-            </div>
-          </Show>
           <ListLayoutProvider ref={grid}>
             <Switch>
               <Match when={!forceEmptyState() && showError()}>
@@ -316,16 +323,7 @@ export function DriveList() {
                   source.items().length === 0
                 }
               >
-                <div
-                  role="status"
-                  class="grid min-h-0 flex-1 place-items-center text-ink-muted"
-                >
-                  <SpinnerIcon
-                    aria-hidden={false}
-                    aria-label="Loading files"
-                    class="size-5 animate-spin"
-                  />
-                </div>
+                <DriveContentSkeleton mode="list" class="flex-1" />
               </Match>
               <Match when={forceEmptyState() || source.items().length === 0}>
                 <Show
@@ -396,7 +394,9 @@ export function DriveList() {
                       <TutorialRow tutorial="drive" />
                     </Show>
                   </div>
-                  <Suspense>
+                  <Suspense
+                    fallback={<DriveContentSkeleton mode="list" class="p-0" />}
+                  >
                     <Virtualizer
                       ref={(handle) => {
                         setVirtualizer(handle);
@@ -459,6 +459,15 @@ export function DriveList() {
                                   showCalendarAttendance
                                   deferInteractions={source.deferInteractions()}
                                   timestamp={timestamp(row.entity)}
+                                  titleTrailing={
+                                    <Show when={shareLabel(row.entity)}>
+                                      {(label) => (
+                                        <span class="min-w-0 shrink truncate font-normal text-ink-extra-muted">
+                                          {label()}
+                                        </span>
+                                      )}
+                                    </Show>
+                                  }
                                   highlighted={list.focus.key() === row.id}
                                   checked={list.selection.isSelected(row.id)}
                                   onMouseMove={() => {
@@ -516,13 +525,7 @@ export function DriveList() {
                           </div>
                           <Show when={index() === source.items().length - 1}>
                             <Show when={source.isLoadingMore()}>
-                              <div
-                                role="status"
-                                class="flex items-center gap-2 p-3 text-xs text-ink-muted"
-                              >
-                                <SpinnerIcon class="size-3 animate-spin" />
-                                Loading more…
-                              </div>
+                              <DriveLoadingMoreRows />
                             </Show>
                             <Show when={source.error()}>
                               <div
@@ -565,6 +568,7 @@ export function DriveList() {
               <EntitySelectionToolbar
                 selected={selected()}
                 onClear={interactions.selection.clear}
+                list={grid}
                 analyticsSource="drive_view_selection_toolbar"
               />
             </Show>

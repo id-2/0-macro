@@ -3,7 +3,7 @@ import type {
   GetProjectHandlerResponses,
 } from '../../../generated/storage/types.gen';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import type { Channel } from '../channels/channel';
 import { shareWithChannel } from '../channels/share';
 import { PropertiedEntity } from '../entity';
@@ -19,7 +19,7 @@ type ProjectDetail = GetProjectHandlerResponses[200]['data']['projectMetadata'];
 type ProjectItem =
   GetProjectContentHandlerResponses[200]['data'][number]['item'];
 
-/** A Rox project: a folder-like container for documents, chats, and subprojects. */
+/** A Macro project: a folder-like container for documents, chats, and subprojects. */
 export class Project extends PropertiedEntity<ProjectDetail> {
   /**
    * Read this project's sharing configuration.
@@ -95,7 +95,7 @@ export class Project extends PropertiedEntity<ProjectDetail> {
   }
 
   /**
-   * The project's URL in the Rox web app; hand it to users as the link.
+   * The project's URL in the Macro web app; hand it to users as the link.
    *
    * @readonly
    */
@@ -109,13 +109,13 @@ export class Project extends PropertiedEntity<ProjectDetail> {
   }
 
   /** A handle to a project by id. Details load on first access. */
-  static byId(client: MacroClient, id: string): Project {
+  static byId(client: RoxClient, id: string): Project {
     return new Project(client, id);
   }
 
   /** Create a project, optionally nested inside a parent project. */
   static async create(
-    client: MacroClient,
+    client: RoxClient,
     opts: { name: string; parent?: Project },
   ): Promise<Project> {
     const { data } = unwrap(
@@ -202,6 +202,7 @@ export class Project extends PropertiedEntity<ProjectDetail> {
   static search = entitySearch({
     filters: { project_filters: {} },
     type: 'project',
-    make: (client, hit) => new Project(client, hit.id),
+    make: (client, hit) =>
+      new Project(client, hit.id).withListed({ name: hit.name }),
   });
 }

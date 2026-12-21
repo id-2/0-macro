@@ -17,17 +17,17 @@ use axum::{
     http::{HeaderValue, StatusCode},
     response::{IntoResponse, Response},
 };
-use macro_auth::middleware::decode_jwt::decode_macro_access_token_allow_expired;
 use maud::{DOCTYPE, Markup, html};
-use model::response::ErrorResponse;
-use referral::domain::{models::ReferralCode, ports::ReferralService};
 use reqwest::{Url, header::CONTENT_TYPE};
+use rox_auth::middleware::decode_jwt::decode_macro_access_token_allow_expired;
 use serde::Deserialize;
 use serde_utils::JsonEncoded;
+use shared_types::response::ErrorResponse;
 use std::time::Duration;
 use thiserror::Error;
 use tokio::time::sleep;
 use tower_cookies::Cookies;
+use {referral_core::models::ReferralCode, referral_core::ports::ReferralService};
 
 #[cfg(test)]
 mod tests;
@@ -119,7 +119,7 @@ pub async fn handler(
     };
 
     let write_db = async |code: &SessionCode| {
-        ctx.macro_cache_client
+        ctx.rox_cache_client
             .set_mobile_login_session(code.0.as_str(), &refresh_token)
             .await
             .inspect_err(|e| {
@@ -129,7 +129,7 @@ pub async fn handler(
                     "unable to store mobile session code"
                 );
             })
-            .map_err(InnerErr::MacroCacheErr)
+            .map_err(InnerErr::RoxCacheErr)
     };
 
     let state: Option<SsoState> = if let Some(state) = params.state {
@@ -158,7 +158,7 @@ pub async fn handler(
     let just_signed_up = match decoded_user_id.as_ref() {
         Ok(user_id) => {
             append_signed_up_param_if_new_user(
-                &ctx.macro_cache_client,
+                &ctx.rox_cache_client,
                 user_id.email_str(),
                 &mut redirect_url,
             )
@@ -176,6 +176,29 @@ pub async fn handler(
         // unless they came through the agent signup page.
         if !just_signed_up && !agent_signup {
             revert_unconfirmed_agent(&ctx, user_id.as_ref(), user_id.email_str()).await;
+        }
+        match crate::service::activation::converge_pending_sso_account_if_handle_ready(
+            &ctx.db,
+            user_id.as_ref(),
+        )
+        .await
+        {
+            Ok(Some(outcome)) => {
+                ctx.spawn_provisioning_tick_for_owner(outcome.completed.account_id);
+                if outcome.newly_activated && !outcome.is_agent {
+                    ctx.spawn_post_activation_human_effects(
+                        &outcome.user_profile_id,
+                        &outcome.email,
+                    );
+                }
+            }
+            Ok(None) => {}
+            Err(error) => {
+                tracing::warn!(
+                    ?error,
+                    "unable to auto-converge pending SSO account during oauth redirect"
+                );
+            }
         }
     }
 
@@ -206,8 +229,8 @@ pub async fn handler(
 enum InnerErr {
     #[error("{0}")]
     Serde(#[from] serde_json::Error),
-    #[error("Rox Cache Err {0}")]
-    MacroCacheErr(anyhow::Error),
+    #[error("Macro Cache Err {0}")]
+    RoxCacheErr(anyhow::Error),
     #[error("Failed to parse url {0}")]
     ParseErr(#[from] url::ParseError),
     #[error("original_url is not allowed")]
@@ -224,7 +247,7 @@ impl IntoResponse for InnerErr {
                 }),
             )
                 .into_response(),
-            InnerErr::MacroCacheErr(_e) => (
+            InnerErr::RoxCacheErr(_e) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorResponse {
                     message: "unable to store session code".into(),

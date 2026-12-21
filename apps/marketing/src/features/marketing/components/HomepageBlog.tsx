@@ -15,7 +15,9 @@ export function HomepageBlog() {
     setAtEnd(track.scrollLeft >= track.scrollWidth - track.clientWidth - 4);
   };
   const move = (direction: number) => {
-    const cards = Array.from(track.children) as HTMLElement[];
+    const cards = Array.from(track.children).filter(
+      (child): child is HTMLElement => child instanceof HTMLElement
+    );
     const first = cards[0];
     if (!first) return;
     const positions = cards.map((card) => card.offsetLeft - first.offsetLeft);
@@ -43,7 +45,7 @@ export function HomepageBlog() {
       aria-labelledby="homepage-blog-title"
     >
       <header>
-        <h2 id="homepage-blog-title">From the Rox blog</h2>
+        <h2 id="homepage-blog-title">From the Macro blog</h2>
         <a href="/posts">
           View all <ArrowRight aria-hidden="true" />
         </a>
@@ -59,7 +61,7 @@ export function HomepageBlog() {
           event.stopPropagation();
           move(event.key === 'ArrowLeft' ? -1 : 1);
         }}
-        aria-label="Rox blog posts"
+        aria-label="Macro blog posts"
         tabindex="0"
       >
         <For each={homePosts}>

@@ -21,7 +21,7 @@ export function accentContrast(accent: string): '#000000' | '#ffffff' {
 
 /**
  * The variables `.form-branded` derives the page's accent tokens from, or
- * nothing for Rox's own accent. Hover and press shade the accent away from
+ * nothing for Macro's own accent. Hover and press shade the accent away from
  * its ink, so they never lose contrast with it.
  */
 export function brandingStyle(

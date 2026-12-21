@@ -7,17 +7,107 @@ import type {
   VerifyCodeResult,
 } from '../context/auth-context';
 import { isCompleteCode, RESEND_AFTER_SECONDS } from '../core/email-code';
+import { pushOnboardingToast } from '../motion/onboarding-toast-stack';
 
 export type LoginStep = 'choose' | 'email' | 'address' | 'verify' | 'passkey';
 
 const VERIFY_ERRORS = {
-  'invalid-code': 'Invalid code.',
-  'rate-limited': 'Too many attempts. Wait a minute, then try again.',
-  failed: 'Unable to perform verification.',
-} satisfies Record<Exclude<VerifyCodeResult['t'], 'verified'>, string>;
+  'invalid-code': 'Invalid code. Please try again.',
+  'rate-limited': 'Too many attempts. Wait a minute and try again.',
+  failed: 'Could not verify the code. Please try again.',
+} satisfies Record<
+  Exclude<VerifyCodeResult['t'], 'verified' | 'pending-passkey'>,
+  string
+>;
+
+const PASSKEY_LOOKUP_ERROR = 'Could not check your passkey. Please try again.';
 
 const HANDLE_ERROR =
-  'Choose 3–32 lowercase letters, numbers, dots, underscores, or hyphens. Reserved names and consecutive dots are not allowed.';
+  'Use 3 to 32 lowercase letters, numbers, dots, underscores, or hyphens. Reserved names and consecutive dots are not allowed.';
+
+export const SEND_ERROR_SIGNUP_DISABLED =
+  'Registration is currently restricted. Try another email or request access.';
+export const SEND_ERROR_ROX_DOMAIN_SIGNUP =
+  'Account not found yet. Enter your personal email to receive your sign-in code — your @rox.one address will be reserved next.';
+export const SEND_ERROR_RATE_LIMIT =
+  'Too many attempts. Wait a minute and try again.';
+export const SEND_ERROR_CREATE_USER =
+  'Could not create the account with this address. Please try another email.';
+export const SEND_ERROR_FALLBACK =
+  'Could not send the sign-in code right now. Please try again.';
+
+export function roxReservePrompt(desiredHandle: string): string {
+  return `Reserving ${desiredHandle}@rox.one — enter your personal email to receive the sign-in code.`;
+}
+
+const KNOWN_CLIENT_MESSAGES = new Set([
+  'Could not reach Rox. Please check your connection and try again.',
+  'Could not sign in. Check your email and password, then try again.',
+  'Could not start SSO sign-in for this email.',
+  SEND_ERROR_SIGNUP_DISABLED,
+  SEND_ERROR_ROX_DOMAIN_SIGNUP,
+  SEND_ERROR_RATE_LIMIT,
+  SEND_ERROR_CREATE_USER,
+  SEND_ERROR_FALLBACK,
+]);
+
+function extractServerErrorDetail(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^\s*[\[{]/.test(trimmed)) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object') {
+        const record = parsed as Record<string, unknown>;
+        for (const key of ['message', 'error', 'detail']) {
+          if (typeof record[key] === 'string' && record[key].trim()) {
+            return record[key].trim();
+          }
+        }
+      }
+    } catch {
+      // Malformed JSON still gets redacted below.
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Maps auth server errors to human-readable English messages (R-10).
+ * Never surfaces raw JSON payloads or raw technical server strings to the UI.
+ */
+export function formatSendError(
+  message: string | undefined,
+  status?: number,
+  email?: string
+): string {
+  const raw = (message ?? '').trim();
+  if (raw && KNOWN_CLIENT_MESSAGES.has(raw)) return raw;
+
+  const detail = extractServerErrorDetail(raw);
+  if (raw || status !== undefined) {
+    console.debug('[auth] sendEmailCode failed', { status, raw });
+  }
+
+  const normalized = detail.toLowerCase();
+  if (
+    status === 403 ||
+    /signup\s+is\s+not\s+allowed/i.test(normalized) ||
+    /registration\s+(is\s+)?(disabled|not\s+allowed)/i.test(normalized)
+  ) {
+    if (email && /@rox\.one$/i.test(email.trim())) {
+      return SEND_ERROR_ROX_DOMAIN_SIGNUP;
+    }
+    return SEND_ERROR_SIGNUP_DISABLED;
+  }
+  if (status === 429 || /rate[\s_-]?limit|too\s+many/i.test(normalized)) {
+    return SEND_ERROR_RATE_LIMIT;
+  }
+  if (/unable\s+to\s+create\s+user/i.test(normalized)) {
+    return SEND_ERROR_CREATE_USER;
+  }
+  return SEND_ERROR_FALLBACK;
+}
 
 type EmailLoginCapabilities = Pick<
   AuthContext,
@@ -42,6 +132,8 @@ export function createEmailLogin(
   options: {
     intent: AuthIntent;
     initialEmail?: string;
+    /** Open directly on the email or verify step when returning from an email link. */
+    initialStep?: 'email' | 'verify';
     /** Send the code for `initialEmail` right away (dev persona links). */
     autoStart?: boolean;
     /** After a verified sign-in, before the session swaps the page. */
@@ -51,7 +143,11 @@ export function createEmailLogin(
   }
 ) {
   const [step, setStep] = createSignal<LoginStep>(
-    options.initialEmail || options.fallbackNotice ? 'email' : 'choose'
+    options.initialStep === 'verify' && options.initialEmail
+      ? 'verify'
+      : options.initialEmail || options.fallbackNotice
+        ? 'email'
+        : 'choose'
   );
   const [email, setEmail] = createSignal(options.initialEmail ?? '');
   const [handle, setHandle] = createSignal('');
@@ -62,6 +158,7 @@ export function createEmailLogin(
   const [passkeyKind, setPasskeyKind] = createSignal<'enroll' | 'assert'>(
     'enroll'
   );
+  const [passkeyAttemptId, setPasskeyAttemptId] = createSignal<string>();
   const [passkeyError, setPasskeyError] = createSignal<string>();
   const [passkeyBusy, setPasskeyBusy] = createSignal(false);
   const [sending, setSending] = createSignal(false);
@@ -75,9 +172,12 @@ export function createEmailLogin(
 
   let attempt = 0;
   let verifiedAttempt: number | undefined;
+  let pendingPasskeyFromVerify: 'enroll' | 'assert' | undefined;
   const resetAttempt = () => {
     attempt += 1;
     verifiedAttempt = undefined;
+    pendingPasskeyFromVerify = undefined;
+    setPasskeyAttemptId(undefined);
   };
 
   let countdown: ReturnType<typeof setInterval> | undefined;
@@ -116,6 +216,16 @@ export function createEmailLogin(
         setVerifying(false);
         return;
       }
+      if (result.t === 'pending-passkey') {
+        verifiedAttempt = currentAttempt;
+        pendingPasskeyFromVerify = result.mode;
+        setPasskeyAttemptId(result.attemptId);
+        setPasskeyKind(result.mode);
+        setPasskeyError();
+        setStep('passkey');
+        setVerifying(false);
+        return;
+      }
       if (result.t !== 'verified') {
         setVerifying(false);
         // A rejected code must not spend another attempt on Verify.
@@ -128,6 +238,13 @@ export function createEmailLogin(
       verifiedAttempt = currentAttempt;
     }
     try {
+      if (pendingPasskeyFromVerify) {
+        setPasskeyKind(pendingPasskeyFromVerify);
+        setPasskeyError();
+        setStep('passkey');
+        setVerifying(false);
+        return;
+      }
       if (createdAccount()) {
         setPasskeyKind('enroll');
         setPasskeyError();
@@ -137,6 +254,11 @@ export function createEmailLogin(
       }
       const mode = await context.passkeyMode(address);
       if (attempt !== currentAttempt) {
+        setVerifying(false);
+        return;
+      }
+      if (mode === 'error') {
+        setVerifyError(PASSKEY_LOOKUP_ERROR);
         setVerifying(false);
         return;
       }
@@ -158,6 +280,9 @@ export function createEmailLogin(
   const send = async (withHandle: boolean): Promise<boolean> => {
     const address = email().trim();
     const chosen = handle().trim().toLowerCase();
+    const usePreReservedHandle =
+      !withHandle && Boolean(chosen) && isAllowedHandle(chosen);
+    const effectiveWithHandle = withHandle || usePreReservedHandle;
     if (sending() || !address) return false;
     if (withHandle && !chosen) return false;
     if (withHandle && !isAllowedHandle(chosen)) {
@@ -168,19 +293,34 @@ export function createEmailLogin(
     setSending(true);
     setSendError();
     try {
-      const result = await context.sendEmailCode({
+      const requestPayload = {
         email: address,
-        handle: withHandle ? chosen : undefined,
+        handle: effectiveWithHandle ? chosen : undefined,
         password: passwordRequired() ? password() : undefined,
         isAgent: options.intent === 'agent-signup',
-      });
+      };
+      let result = await context.sendEmailCode(requestPayload);
+      // Silent failover retry on transient 5xx/network hiccup so users are never stalled.
+      if (
+        result.t === 'failed' &&
+        (result.status === undefined || result.status >= 500) &&
+        !result.message.toLowerCase().includes('signup is not allowed') &&
+        !result.message.toLowerCase().includes('password')
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        result = await context.sendEmailCode(requestPayload);
+      }
       switch (result.t) {
         case 'code-sent':
-          if (withHandle) setCreatedAccount(true);
+          if (effectiveWithHandle) setCreatedAccount(true);
           setEmail(address);
           setCode('');
           setStep('verify');
           startResendCountdown();
+          pushOnboardingToast(
+            'Verification code sent',
+            `Check ${address} (including Spam)`
+          );
           if (result.autoCode) {
             setCode(result.autoCode);
             fireAndForget(verify(result.autoCode), 'email-login');
@@ -198,9 +338,28 @@ export function createEmailLogin(
           return false;
         case 'redirected':
           return false;
-        case 'failed':
-          setSendError(result.message);
+        case 'failed': {
+          // Frictionless @rox.one claim failover: if a new user types desiredhandle@rox.one,
+          // reserve that handle and ask for their personal email for the verification code.
+          const isRoxDomain403 =
+            /@rox\.one$/i.test(address) &&
+            (result.status === 403 ||
+              /signup\s+is\s+not\s+allowed/i.test(result.message));
+          if (isRoxDomain403) {
+            const desired = address
+              .split('@')[0]
+              .toLowerCase()
+              .replace(/[^a-z0-9._-]/g, '');
+            if (isAllowedHandle(desired)) {
+              setHandle(desired);
+              setEmail('');
+              setSendError(roxReservePrompt(desired));
+              return false;
+            }
+          }
+          setSendError(formatSendError(result.message, result.status, address));
           return false;
+        }
       }
     } finally {
       setSending(false);
@@ -213,12 +372,24 @@ export function createEmailLogin(
     setPasskeyError();
     const outcome =
       passkeyKind() === 'assert'
-        ? await context.assertPasskey({ email: email() })
-        : await context.registerPasskey({ email: email() });
+        ? await context.assertPasskey({
+            email: email(),
+            attemptId: passkeyAttemptId(),
+          })
+        : await context.registerPasskey({
+            email: email(),
+            attemptId: passkeyAttemptId(),
+          });
     if (outcome.t === 'failed') {
       setPasskeyBusy(false);
       setPasskeyError(outcome.message);
       return;
+    }
+    if (passkeyKind() === 'enroll') {
+      pushOnboardingToast(
+        'Passkey added',
+        'Your account is protected with a passkey'
+      );
     }
     try {
       await finish();
@@ -244,7 +415,6 @@ export function createEmailLogin(
       if (address !== email()) {
         resetAttempt();
         setCreatedAccount(false);
-        setHandle('');
       }
       return setEmail(address);
     },
@@ -254,7 +424,10 @@ export function createEmailLogin(
     sending,
     sendError,
     code,
-    setCode,
+    setCode: (value: string) => {
+      if (value !== code()) setVerifyError();
+      return setCode(value);
+    },
     verifying,
     verifyError,
     resendIn,
@@ -276,11 +449,7 @@ export function createEmailLogin(
     },
     back: () => {
       resetAttempt();
-      if (
-        step() === 'verify' ||
-        step() === 'address' ||
-        step() === 'passkey'
-      ) {
+      if (step() === 'verify' || step() === 'address' || step() === 'passkey') {
         setCode('');
         setVerifyError();
         setSendError();

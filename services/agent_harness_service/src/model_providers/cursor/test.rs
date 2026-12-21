@@ -1,11 +1,14 @@
 use std::sync::{Arc, Mutex};
 
-use agent_harness::domain::model_load::{CursorModelProbe as _, RawModelProbe};
-use agent_harness::outbound::cursor::keys::ResolvedCursorConfig;
+use agent_harness_outbound::cursor::keys::ResolvedCursorConfig;
 use axum::extract::{Request, State};
 use axum::routing::any;
 use axum::{Json, Router};
 use cursor_api_key::cipher::CursorApiKey;
+use {
+    agent_harness_core::model_load::CursorModelProbe as _,
+    agent_harness_core::model_load::RawModelProbe,
+};
 
 use super::*;
 
@@ -14,8 +17,8 @@ struct TestCursorKeys;
 impl CursorApiKeys for TestCursorKeys {
     async fn resolve(
         &self,
-        _owner: &MacroUserIdStr<'_>,
-    ) -> agent_harness::domain::error::Result<ResolvedCursorConfig> {
+        _owner: &RoxUserIdStr<'_>,
+    ) -> agent_harness_core::error::Result<ResolvedCursorConfig> {
         Ok(ResolvedCursorConfig {
             key: CursorApiKey::parse("crsr_test").unwrap(),
             default_model_id: Some("fast".to_owned()),
@@ -30,8 +33,8 @@ struct ThoughtfulUltraKeys;
 impl CursorApiKeys for ThoughtfulUltraKeys {
     async fn resolve(
         &self,
-        _owner: &MacroUserIdStr<'_>,
-    ) -> agent_harness::domain::error::Result<ResolvedCursorConfig> {
+        _owner: &RoxUserIdStr<'_>,
+    ) -> agent_harness_core::error::Result<ResolvedCursorConfig> {
         Ok(ResolvedCursorConfig {
             key: CursorApiKey::parse("crsr_test").unwrap(),
             default_model_id: Some("thoughtful".to_owned()),
@@ -45,8 +48,8 @@ struct NoCursorKey;
 impl CursorApiKeys for NoCursorKey {
     async fn resolve(
         &self,
-        _owner: &MacroUserIdStr<'_>,
-    ) -> agent_harness::domain::error::Result<ResolvedCursorConfig> {
+        _owner: &RoxUserIdStr<'_>,
+    ) -> agent_harness_core::error::Result<ResolvedCursorConfig> {
         Err(HarnessError::CursorNotConnected)
     }
 }
@@ -86,7 +89,7 @@ async fn probe_lists_models_without_creating_an_agent() {
     let provider = CursorModels::new(TestCursorKeys, format!("http://{address}"));
 
     let RawModelProbe::Options(options) = provider
-        .probe(&MacroUserIdStr::try_from_email("models@example.com").unwrap())
+        .probe(&RoxUserIdStr::try_from_email("models@example.com").unwrap())
         .await
         .unwrap()
     else {
@@ -103,7 +106,10 @@ async fn probe_lists_models_without_creating_an_agent() {
 
 #[tokio::test]
 async fn capabilities_use_the_selected_model_instead_of_the_account_default() {
-    use agent_harness::domain::capability_discovery::{CapabilityProbe, RawCapabilityProbe};
+    use {
+        agent_harness_core::capability_discovery::CapabilityProbe,
+        agent_harness_core::capability_discovery::RawCapabilityProbe,
+    };
     let calls = Arc::new(Mutex::new(Vec::new()));
     let app = Router::new()
         .fallback(any(cursor_api))
@@ -112,7 +118,7 @@ async fn capabilities_use_the_selected_model_instead_of_the_account_default() {
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let provider = CursorModels::new(TestCursorKeys, format!("http://{address}"));
-    let caller = MacroUserIdStr::try_from_email("models@example.com").unwrap();
+    let caller = RoxUserIdStr::try_from_email("models@example.com").unwrap();
     let RawCapabilityProbe::Options(options) =
         CapabilityProbe::probe(&provider, &caller, Some("thoughtful"))
             .await
@@ -135,7 +141,10 @@ async fn capabilities_use_the_selected_model_instead_of_the_account_default() {
 /// default model, and only for it: another model keeps its own default.
 #[tokio::test]
 async fn capabilities_report_the_default_effort_for_the_default_model() {
-    use agent_harness::domain::capability_discovery::{CapabilityProbe, RawCapabilityProbe};
+    use {
+        agent_harness_core::capability_discovery::CapabilityProbe,
+        agent_harness_core::capability_discovery::RawCapabilityProbe,
+    };
     let calls = Arc::new(Mutex::new(Vec::new()));
     let app = Router::new()
         .fallback(any(cursor_api))
@@ -144,7 +153,7 @@ async fn capabilities_report_the_default_effort_for_the_default_model() {
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let provider = CursorModels::new(ThoughtfulUltraKeys, format!("http://{address}"));
-    let caller = MacroUserIdStr::try_from_email("models@example.com").unwrap();
+    let caller = RoxUserIdStr::try_from_email("models@example.com").unwrap();
 
     let RawCapabilityProbe::Options(options) = CapabilityProbe::probe(&provider, &caller, None)
         .await
@@ -181,9 +190,9 @@ async fn capabilities_report_the_default_effort_for_the_default_model() {
 
 #[tokio::test]
 async fn a_caller_without_a_cursor_key_is_not_connected_rather_than_a_provider_failure() {
-    use agent_harness::domain::capability_discovery::CapabilityProbe;
+    use agent_harness_core::capability_discovery::CapabilityProbe;
     let provider = CursorModels::new(NoCursorKey, "http://127.0.0.1:9".to_owned());
-    let caller = MacroUserIdStr::try_from_email("models@example.com").unwrap();
+    let caller = RoxUserIdStr::try_from_email("models@example.com").unwrap();
 
     assert!(matches!(
         CapabilityProbe::probe(&provider, &caller, None).await,
@@ -219,10 +228,10 @@ const TEAM_SERVICE_TOKEN_BODY: &str = r#"{"code":"permission_denied","message":"
 
 #[tokio::test]
 async fn a_key_cursor_refuses_is_a_rejected_credential_for_both_probes() {
-    use agent_harness::domain::capability_discovery::CapabilityProbe;
+    use agent_harness_core::capability_discovery::CapabilityProbe;
     let (base_url, server) = refusing_cursor_api(403, TEAM_SERVICE_TOKEN_BODY).await;
     let provider = CursorModels::new(TestCursorKeys, base_url);
-    let caller = MacroUserIdStr::try_from_email("models@example.com").unwrap();
+    let caller = RoxUserIdStr::try_from_email("models@example.com").unwrap();
 
     match CursorModelProbe::probe(&provider, &caller).await {
         Err(ModelProbeError::CredentialRejected(message)) => {
@@ -241,10 +250,10 @@ async fn a_key_cursor_refuses_is_a_rejected_credential_for_both_probes() {
 
 #[tokio::test]
 async fn a_cursor_outage_is_still_a_provider_failure() {
-    use agent_harness::domain::capability_discovery::CapabilityProbe;
+    use agent_harness_core::capability_discovery::CapabilityProbe;
     let (base_url, server) = refusing_cursor_api(503, r#"{"error":"down"}"#).await;
     let provider = CursorModels::new(TestCursorKeys, base_url);
-    let caller = MacroUserIdStr::try_from_email("models@example.com").unwrap();
+    let caller = RoxUserIdStr::try_from_email("models@example.com").unwrap();
 
     assert!(matches!(
         CursorModelProbe::probe(&provider, &caller).await,

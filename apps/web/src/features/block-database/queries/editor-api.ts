@@ -29,8 +29,8 @@ export function editorTable(table: TableDetail): DatabaseTableSchema {
   };
 }
 
-/** The Rox app's implementation of the same API an embedded host supplies. */
-export function createRoxDatabaseApi(
+/** The Macro app's implementation of the same API an embedded host supplies. */
+export function createMacroDatabaseApi(
   databaseId: string,
   client: QueryClient
 ): DatabaseApi {

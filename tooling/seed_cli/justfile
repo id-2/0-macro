@@ -32,7 +32,7 @@ gmail *ARGS:
 # Reset and seed deterministic data for the local Playwright smoke suite.
 local-e2e-smoke:
   LOCAL_E2E_SEED="true" \
-  DATABASE_URL="postgres://user:password@localhost:5432/macrodb" \
+  DATABASE_URL="postgres://user:password@localhost:5432/roxdb" \
   LOCAL_AWS_URL="http://localhost:4566" \
   DOCUMENT_STORAGE_BUCKET="doc-storage" \
   AWS_ACCESS_KEY_ID="test" \
@@ -53,7 +53,7 @@ local-e2e-smoke:
 [positional-arguments]
 scenario *ARGS:
   @LOCAL_SEED="true" \
-  DATABASE_URL="${DATABASE_URL:-postgres://user:password@localhost:5432/macrodb}" \
+  DATABASE_URL="${DATABASE_URL:-postgres://user:password@localhost:5432/roxdb}" \
   LOCAL_AWS_URL="${LOCAL_AWS_URL:-http://localhost:4566}" \
   DOCUMENT_STORAGE_BUCKET="${DOCUMENT_STORAGE_BUCKET:-doc-storage}" \
   AWS_ACCESS_KEY_ID="test" \

@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import { touchHandler } from '@core/directive/touchHandler';
 import { isMobile } from '@core/mobile/isMobile';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PinIcon from '@icon/system/regular/push-pin.svg';
 import UnpinIcon from '@icon/system/regular/push-pin-slash.svg';
@@ -138,7 +138,7 @@ function ParticipantTileWrapper(props: {
           <div
             class={cn(
               'absolute top-2 right-2 z-40 flex items-center gap-1 opacity-0 pointer-events-none group-hover/tile:opacity-100 group-hover/tile:pointer-events-auto group-focus-within/tile:opacity-100 group-focus-within/tile:pointer-events-auto [&:has([data-expanded])]:opacity-100 [&:has([data-expanded])]:pointer-events-auto',
-              isMobile() && props.isPinned && 'opacity-100 pointer-events-auto'
+              isMobile() && 'opacity-100 pointer-events-auto'
             )}
           >
             {props.actions}
@@ -336,10 +336,10 @@ export function ParticipantTile(props: {
   pinEnabled: boolean;
 }) {
   const callCtx = useCallContext();
-  const macroId = () => tryMacroId(props.participant.identity);
+  const roxId = () => tryRoxId(props.participant.identity);
   const displayName = () =>
     props.participant.name?.trim() ||
-    (macroId() ? getDisplayName(macroId()) : t('calls.guest'));
+    (roxId() ? getDisplayName(roxId()) : t('calls.guest'));
 
   const cameraTrack = () => {
     callCtx.trackVersion();
@@ -388,7 +388,7 @@ export function ParticipantTile(props: {
         when={cameraTrack()}
         fallback={
           <ParticipantAvatar
-            userId={macroId()}
+            userId={roxId()}
             fallbackName={displayName()}
             avatarSize={props.avatarSize}
             mutedForYou={mutedForYou()}
@@ -442,10 +442,10 @@ export function ScreenShareTile(props: {
   pinEnabled: boolean;
 }) {
   const callCtx = useCallContext();
-  const macroId = () => tryMacroId(props.participant.identity);
+  const roxId = () => tryRoxId(props.participant.identity);
   const displayName = () =>
     props.participant.name?.trim() ||
-    (macroId() ? getDisplayName(macroId()) : t('calls.guest'));
+    (roxId() ? getDisplayName(roxId()) : t('calls.guest'));
   const screenTrack = () => {
     callCtx.trackVersion();
     return props.participant.getTrackPublication(LK_TRACK_SOURCE.ScreenShare)
@@ -474,7 +474,7 @@ export function ScreenShareTile(props: {
         </Show>
         <span data-call-stage-chip="share" class="flex items-center gap-1.5">
           <Screencast class="size-3.5 shrink-0" />
-          <Show when={macroId()}>
+          <Show when={roxId()}>
             {(id) => (
               <span
                 class={cn(

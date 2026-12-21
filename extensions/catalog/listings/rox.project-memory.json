@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.project-memory",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/memory",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Project Memory",
+        "summary": "Keep long-term project knowledge with its source, shared by every agent of the project."
+      },
+      "ru": {
+        "name": "Память проекта",
+        "summary": "Долговременные знания проекта с источником, общие для всех агентов проекта."
+      }
+    },
+    "icon": "brain",
+    "categories": [
+      "agents",
+      "knowledge"
+    ]
+  }
+}

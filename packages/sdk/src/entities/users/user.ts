@@ -1,8 +1,8 @@
 import type { UserName } from '../../../generated/auth/types.gen';
 import type { Activity } from '../../../generated/cognition/types.gen';
 import { type Mentionable, type MentionPart, wrapXml } from '../../mentions';
-import { MacroNotFoundError, unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import { RoxNotFoundError, unwrap } from '../../utils';
+import type { RoxClient } from '../../utils/client';
 import { Channel } from '../channels/channel';
 import { PropertiedEntity } from '../entity';
 import { type ProfilePicture, toProfilePicture } from './profile-picture';
@@ -11,7 +11,7 @@ import { type ProfilePicture, toProfilePicture } from './profile-picture';
 export type ActivityReport = Activity;
 
 /**
- * A Rox user. Identity lives in the auth service, so details like the
+ * A Macro user. Identity lives in the auth service, so details like the
  * display name are fetched on demand. Can be dropped into a {@link msg}
  * template to @-mention the user.
  */
@@ -29,29 +29,46 @@ export class User extends PropertiedEntity<UserName> implements Mentionable {
       }),
     );
     const entry = names.find((n: UserName) => n.id === this.id);
-    if (!entry) throw new MacroNotFoundError(`user ${this.id} not found`);
+    if (!entry) throw new RoxNotFoundError(`user ${this.id} not found`);
     return entry;
   }
 
   /** A handle to a user by id. */
-  static byId(client: MacroClient, id: string): User {
+  static byId(client: RoxClient, id: string): User {
     return new User(client, id);
   }
 
   /** A user handle seeded with an already loaded auth-service name. */
-  static fromName(client: MacroClient, name: UserName): User {
+  static fromName(client: RoxClient, name: UserName): User {
     return new User(client, name.id, name);
   }
 
+  /**
+   * Handles for users by id, seeded with their names and agent flags from one
+   * auth-service request, in the order given. An id the auth service does not
+   * name gets a plain handle that loads on first access.
+   */
+  static async named(client: RoxClient, ids: string[]): Promise<User[]> {
+    if (ids.length === 0) return [];
+    const { names } = unwrap(
+      await client.auth.getUserNamesWithEmail({ body: { user_ids: ids } }),
+    );
+    const byId = new Map(names.map((name: UserName) => [name.id, name]));
+    return ids.map((id) => {
+      const name = byId.get(id);
+      return name ? new User(client, id, name) : new User(client, id);
+    });
+  }
+
   /** A handle to the current authenticated user. */
-  static async me(client: MacroClient): Promise<User> {
+  static async me(client: RoxClient): Promise<User> {
     const { user_id } = unwrap(await client.auth.getUserInfo());
     return new User(client, user_id);
   }
 
   /**
    * This user's display name, fetched from the auth service (falling back to
-   * your email contacts when the Rox profile has none).
+   * your email contacts when the Macro profile has none).
    *
    * @returns The full name, or `undefined` if the user has no name on record.
    *
@@ -67,7 +84,7 @@ export class User extends PropertiedEntity<UserName> implements Mentionable {
    * This user's current profile picture. Reads the auth service every time,
    * so it reflects a recent change.
    *
-   * A picture set through Rox is a `StaticImage`; an older picture stored as
+   * A picture set through Macro is a `StaticImage`; an older picture stored as
    * a bare URL is an `ExternalProfilePicture`. For many users at once use
    * `macro.users.profilePictures`.
    *

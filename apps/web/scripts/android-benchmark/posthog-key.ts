@@ -2,7 +2,7 @@
  * Prints the public PostHog project key the production web app embeds, so a
  * local benchmark build evaluates the same feature flags as the shipped app.
  */
-const ORIGIN = 'https://macro.com';
+const ORIGIN = 'https://rox.one';
 const KEY = /phc_[A-Za-z0-9]{20,}/;
 
 export async function productionPosthogKey(): Promise<string | undefined> {

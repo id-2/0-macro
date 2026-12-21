@@ -1,6 +1,6 @@
 import { makePersistedState } from '@app/lib/persistence';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { ResultAsync } from 'neverthrow';
 import { createSignal, untrack } from 'solid-js';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import type {
 import { formatMessage, lookupMessage, pluralForm } from './dictionary';
 import { browserLanguage, DEFAULT_LANGUAGE, Language } from './languages';
 import en from './locales/en';
+import ru from './locales/ru';
 
 const STORAGE_KEY = 'interface-language-v1';
 
@@ -22,7 +23,7 @@ type Translation = { default: PartialDictionary };
 
 /** Translations load on demand so only the chosen language is downloaded. */
 const TRANSLATIONS: Record<
-  Exclude<Language, 'en'>,
+  Exclude<Language, 'en' | 'ru'>,
   () => Promise<Translation>
 > = {
   de: () => import('./locales/de'),
@@ -36,7 +37,6 @@ const TRANSLATIONS: Record<
   nb: () => import('./locales/nb'),
   fi: () => import('./locales/fi'),
   pl: () => import('./locales/pl'),
-  ru: () => import('./locales/ru'),
   ja: () => import('./locales/ja'),
   ko: () => import('./locales/ko'),
   'zh-Hans': () => import('./locales/zh-Hans'),
@@ -85,10 +85,31 @@ const [language, setLanguage] = makePersistedState(
   }
 );
 
-const [translation, setTranslation] = createSignal<PartialDictionary>({});
+const [translation, setTranslation] = createSignal<PartialDictionary>(
+  language() === 'ru' ? ru : {}
+);
+
+const [shownInEnglish, setShownInEnglish] = createSignal(false);
+
+/**
+ * The person's own interface language (their choice, their team's, their
+ * browser's), even while a page shows itself in English instead.
+ */
+export const ownInterfaceLanguage = language;
 
 /** The language the interface is currently shown in. */
-export const interfaceLanguage = language;
+export const interfaceLanguage = (): Language =>
+  shownInEnglish() ? Language.en : language();
+
+/**
+ * Shows the interface in English while `on`, without changing or remembering
+ * the person's own language: for a page that lets its reader switch to
+ * English (public booking pages), which turns it off again when it closes.
+ */
+export function showInEnglish(on: boolean): void {
+  setShownInEnglish(on);
+  document.documentElement.lang = interfaceLanguage();
+}
 
 /** Settles when the current language's messages are in place. */
 let loading: Promise<void> = Promise.resolve();
@@ -99,9 +120,14 @@ let loading: Promise<void> = Promise.resolve();
  */
 export function setInterfaceLanguage(next: Language): void {
   setLanguage(() => next);
-  document.documentElement.lang = next;
+  document.documentElement.lang = interfaceLanguage();
   if (next === 'en') {
     setTranslation({});
+    loading = Promise.resolve();
+    return;
+  }
+  if (next === 'ru') {
+    setTranslation(ru);
     loading = Promise.resolve();
     return;
   }
@@ -122,7 +148,7 @@ export function interfaceLanguageReady(timeoutMs: number): Promise<void> {
   ]);
 }
 
-async function loadTranslation(next: Exclude<Language, 'en'>) {
+async function loadTranslation(next: Exclude<Language, 'en' | 'ru'>) {
   const loaded = await ResultAsync.fromPromise(
     TRANSLATIONS[next](),
     (error) => error
@@ -152,7 +178,7 @@ function retryInterfaceLanguage() {
  * instead of leaving the locale out, which would follow the browser.
  */
 export function formatLocale(): string {
-  const current = language();
+  const current = interfaceLanguage();
   return sameLanguage(browserLocale, current) ? browserLocale : current;
 }
 
@@ -196,6 +222,17 @@ export function inEnglish<T>(read: () => T): T {
   }
 }
 
+/**
+ * `read()`, or `inEnglish(read)` when `english` is set: for a part that one
+ * surface shows translated and another, not translated yet, shows in English.
+ */
+export function inEnglishWhen<T>(
+  english: boolean | undefined,
+  read: () => T
+): T {
+  return english ? inEnglish(read) : read();
+}
+
 /** A plural message needs its `count`; other messages take optional values. */
 type MessageParams<K extends TranslationKey> = K extends PluralKey
   ? [params: TranslationParams & { count: number }]
@@ -211,9 +248,10 @@ export function t<K extends TranslationKey>(
   key: K,
   ...[params]: MessageParams<K>
 ): string {
-  const translated = englishOnly
-    ? undefined
-    : lookupMessage(translation(), key);
+  const translated =
+    englishOnly || shownInEnglish()
+      ? undefined
+      : lookupMessage(translation(), key);
   const message = translated ?? lookupMessage(en, key) ?? key;
   const template =
     typeof message === 'string'
@@ -221,12 +259,12 @@ export function t<K extends TranslationKey>(
       : pluralForm(
           message,
           Number(params?.count ?? 0),
-          translated ? language() : DEFAULT_LANGUAGE
+          translated ? language() : Language.en
         );
   return formatMessage(
     template,
     params,
-    englishOnly ? DEFAULT_LANGUAGE : formatLocale()
+    englishOnly ? Language.en : formatLocale()
   );
 }
 

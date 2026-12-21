@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.theme-check",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/theme-preview",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Theme Check",
+        "summary": "Preview Rox design tokens, surfaces, states, and WCAG contrast without changing your main theme."
+      },
+      "ru": {
+        "name": "Проверка тем",
+        "summary": "Предпросмотр токенов дизайна Rox, поверхностей, состояний и контраста WCAG без смены основной темы."
+      }
+    },
+    "icon": "palette",
+    "categories": [
+      "appearance",
+      "accessibility"
+    ]
+  }
+}

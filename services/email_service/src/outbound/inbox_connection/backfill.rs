@@ -1,13 +1,13 @@
 use super::*;
-use email::domain::{
-    backfill_jobs::{
-        BackfillJobQueue, BackfillJobRepository, BackfillJobService, ConnectedInboxEvents,
-        ConnectedInboxHistory, InitialBackfillError,
-    },
-    events::{EmailMacroEvent, LinkConnectedMetadata},
-};
-use macro_event_broker::MacroEventBroker;
+use rox_event_broker_core::RoxEventBroker;
 use std::sync::Arc;
+use {
+    email_core::backfill_jobs::BackfillJobQueue, email_core::backfill_jobs::BackfillJobRepository,
+    email_core::backfill_jobs::BackfillJobService, email_core::backfill_jobs::ConnectedInboxEvents,
+    email_core::backfill_jobs::ConnectedInboxHistory,
+    email_core::backfill_jobs::InitialBackfillError, email_core::events::EmailMacroEvent,
+    email_core::events::LinkConnectedMetadata,
+};
 
 pub struct InitialConnectionBackfill<R, Q, H, E> {
     pub jobs: Arc<BackfillJobService<R, Q>>,
@@ -72,13 +72,13 @@ impl ConnectedInboxHistory for ConnectionHistory {
 
 pub struct ConnectionEvents<B>(pub B);
 
-impl<B: MacroEventBroker> ConnectedInboxEvents for ConnectionEvents<B> {
+impl<B: RoxEventBroker> ConnectedInboxEvents for ConnectionEvents<B> {
     fn connected(&self, link: &Link) {
         crate::pubsub::publish_email_event(
             &self.0,
             &EmailMacroEvent::link_connected(LinkConnectedMetadata {
                 link_id: link.id,
-                owner: link.macro_id.clone(),
+                owner: link.rox_id.clone(),
                 email_address: link.email_address.0.as_ref().to_string(),
                 provider: link.provider.as_str().to_string(),
                 is_primary: link.is_primary,

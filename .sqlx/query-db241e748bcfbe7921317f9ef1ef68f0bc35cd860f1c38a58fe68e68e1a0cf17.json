@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH refused AS (\n                UPDATE in_progress_user_link SET refused_at = now()\n                WHERE id = $1 AND rox_user_id::text = $2 AND identity_link_created\n            )\n            DELETE FROM in_progress_user_link\n            WHERE id = $1 AND rox_user_id::text = $2 AND NOT identity_link_created\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "db241e748bcfbe7921317f9ef1ef68f0bc35cd860f1c38a58fe68e68e1a0cf17"
+}

@@ -1,11 +1,11 @@
 use anyhow::Context;
-use models_properties::EntityType;
 use opensearch_client::{
     OpensearchClient,
     date_format::EpochMillis,
     upsert::{project::UpsertProjectArgs, properties::IndexedProperty},
 };
-use properties::outbound::entity_properties_get_query::get_entity_properties_for_index;
+use properties_outbound::entity_properties_get_query::get_entity_properties_for_index;
+use properties_types::EntityType;
 use sqs_client::search::project::UpsertProject;
 
 /// Fetch the project's indexed properties, flattened for the search index.
@@ -38,7 +38,7 @@ pub async fn upsert_project(
 ) -> anyhow::Result<()> {
     let index_override = message.index_override.as_deref();
 
-    let project = macro_db_client::projects::get_project::get_project_for_search(
+    let project = rox_db_client::projects::get_project::get_project_for_search(
         db,
         message.project_id.as_str(),
     )

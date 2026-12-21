@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.github-agent",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/github",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "GitHub for Agents",
+        "summary": "Connect allowed repositories, pick an issue or pull request and hand its context to an agent."
+      },
+      "ru": {
+        "name": "GitHub для агента",
+        "summary": "Подключите разрешённые репозитории, выберите issue или PR и передайте его контекст агенту."
+      }
+    },
+    "icon": "git-pull-request",
+    "categories": [
+      "agents",
+      "development"
+    ]
+  }
+}

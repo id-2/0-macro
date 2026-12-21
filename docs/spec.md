@@ -4,7 +4,7 @@
 
 - Current request: read the interrupted OMP session and resume all of its unfinished tasks concurrently in parallel.
 - Session source: `/var/folders/dp/lbmf8rn9481fygd3687q6dvw0000gn/T/omp-llm-request-15caa5cf7db3ee4f.json`, SHA-256 `fbaa00b46ed4917a497b69cc0307b6128866753c0c8ed39f21394a5ef38f6065`.
-- Canonical functional acceptance remains `/Users/t/Projects/macro/prompts/00-axioms.md` through `04-enterprise.md`; this document indexes, rather than replaces, those prompts.
+- Canonical functional acceptance remains `$REPO_ROOT/prompts/00-axioms.md` through `04-enterprise.md`; this document indexes, rather than replaces, those prompts.
 - Code baseline: `28565446c8ee2933c5709f67bd8db65ba4a4dce4` on `integration/rox-enterprise`, which contains the four feature branches.
 - Mode: execute locally, verify, integrate, and commit on the integration branch. Do not push, open a PR, deploy, touch production, edit `main`, or read/write secrets.
 - The old session's completion declarations are not evidence. Its reported 48 email-service failures, missing rebrand checks, enterprise-only integration tests, and unresponsive Vite server must be reproduced or closed against the current trees.

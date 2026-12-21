@@ -94,9 +94,9 @@ Create and fill in your `.env` file based on the `.env.sample`:
 
 ### Testing
 
-When testing you will need to be running the `macrodb` and the redis cluster
+When testing you will need to be running the `roxdb` and the redis cluster
 docker images (see **local development**). You will need to export the database url
-before running `cargo test`: `export DATABASE_URL=postgres://user:password@localhost:5432/macrodb`
+before running `cargo test`: `export DATABASE_URL=postgres://user:password@localhost:5432/roxdb`
 
 ## Creating Docker Image
 

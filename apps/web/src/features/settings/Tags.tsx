@@ -1,6 +1,5 @@
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import UsersIcon from '@icon/system/regular/users-three.svg';
 import XIcon from '@icon/system/regular/x.svg';
@@ -12,17 +11,18 @@ import {
 } from '@property/tags/TagEditorDialog';
 import { useTagTeamSharingFlag } from '@property/tags/use-tag-team-sharing-flag';
 import {
+  parseTagNameConflict,
   useDeletePropertyOptionMutation,
   useMergeTagMutation,
   usePromoteTagMutation,
   useTagsQuery,
 } from '@queries/properties/tags';
 import { useCurrentTeamQuery } from '@queries/team/teams';
-import { parseTagNameConflict } from '@service-properties/client';
 import type { PropertyOptionResponse } from '@service-properties/generated/schemas/propertyOptionResponse';
 import type { TagScope } from '@service-properties/generated/schemas/tagScope';
 import type { TagSetResponse } from '@service-properties/generated/schemas/tagSetResponse';
-import { Button, Dialog, Panel, Tabs } from '@ui';
+import { Button, Dialog, Panel } from '@ui';
+import { Spinner } from '@ui/components/Spinner';
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
 import { SettingsCard, SettingsPage, SettingsSection } from './primitives';
 
@@ -79,7 +79,20 @@ function TagListSection(props: {
   const editable = () => Boolean(props.set?.definition);
 
   return (
-    <SettingsSection title={props.title} description={props.description}>
+    <SettingsSection
+      title={props.title}
+      description={props.description}
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => props.onCreate(props.scope)}
+        >
+          <PlusIcon class="size-4" />
+          New tag
+        </Button>
+      }
+    >
       <SettingsCard>
         <Show
           when={options().length > 0}
@@ -116,7 +129,7 @@ function TagListSection(props: {
                                 when={props.sharingOptionId === option.id}
                                 fallback={<UsersIcon class="size-4" />}
                               >
-                                <SpinnerIcon class="size-4 animate-spin" />
+                                <Spinner size="sm" decorative />
                               </Show>
                             </Button>
                           )}
@@ -159,7 +172,6 @@ function ConfirmDialog(props: {
   open: boolean;
   title: string;
   confirmLabel: string;
-  tone?: 'default' | 'danger';
   pending: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -195,12 +207,12 @@ function ConfirmDialog(props: {
               Cancel
             </Button>
             <Button
-              variant={props.tone === 'danger' ? 'danger' : 'secondary'}
+              variant="secondary"
               disabled={props.pending}
               onClick={props.onConfirm}
             >
               <Show when={props.pending} fallback={props.confirmLabel}>
-                <SpinnerIcon class="size-4 animate-spin" />
+                <Spinner size="sm" decorative />
               </Show>
             </Button>
           </div>
@@ -224,12 +236,6 @@ export function Tags() {
   const [pendingShare, setPendingShare] = createSignal<EditableTag | null>(
     null
   );
-  const [pendingDelete, setPendingDelete] = createSignal<EditableTag | null>(
-    null
-  );
-  const [scopeFilter, setScopeFilter] = createSignal<'all' | 'user' | 'team'>(
-    'all'
-  );
   const [conflict, setConflict] = createSignal<ShareConflict | null>(null);
 
   const tagSet = (scope: TagScope) =>
@@ -248,21 +254,10 @@ export function Tags() {
   };
 
   const removeTag = (tag: EditableTag) => {
-    setPendingDelete(tag);
-  };
-
-  const confirmDelete = () => {
-    const tag = pendingDelete();
-    if (!tag) return;
-    deleteTag.mutate(
-      {
-        propertyDefinitionId: tag.propertyDefinitionId,
-        optionId: tag.option.id,
-      },
-      {
-        onSettled: () => setPendingDelete(null),
-      }
-    );
+    deleteTag.mutate({
+      propertyDefinitionId: tag.propertyDefinitionId,
+      optionId: tag.option.id,
+    });
   };
 
   // Promotion is one-way — there is no un-share endpoint — so it is confirmed
@@ -277,13 +272,16 @@ export function Tags() {
     promoteTag.mutate(
       { optionId: tag.option.id },
       {
-        onSettled: () => setSharingOptionId(undefined),
-        onSuccess: () => setPendingShare(null),
+        // Closes the confirmation however the share ends, a share dropped
+        // at sign-out or a login change included, which reports no error.
+        onSettled: () => {
+          setSharingOptionId(undefined);
+          setPendingShare(null);
+        },
         onError: (error) => {
           // The mutation stays silent on a name collision so it can be turned
           // into a prompt here; every other failure already toasted.
           const detected = parseTagNameConflict(error);
-          setPendingShare(null);
           if (detected) {
             setConflict({
               tag,
@@ -318,51 +316,24 @@ export function Tags() {
       title="Tags"
       description="Manage personal labels and shared team labels."
       actions={
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => openCreate(scopeFilter() === 'team' ? 'team' : 'user')}
-        >
+        <Button variant="primary" size="sm" onClick={() => openCreate('user')}>
           <PlusIcon class="size-4" />
           New tag
         </Button>
       }
     >
+      <TagListSection
+        title="Personal"
+        scope="user"
+        set={tagSet('user')}
+        onCreate={openCreate}
+        onEdit={openEdit}
+        onDelete={removeTag}
+        onShare={canShare() ? shareTag : undefined}
+        sharingOptionId={sharingOptionId()}
+        deleting={deleteTag.isPending}
+      />
       <Show when={hasTeam()}>
-        <Tabs
-          aria-label="Tag scope filter"
-          size="sm"
-          value={scopeFilter()}
-          onChange={(value) => {
-            if (value === 'all' || value === 'user' || value === 'team') {
-              setScopeFilter(value);
-            }
-          }}
-          options={[
-            { value: 'all', label: 'All' },
-            { value: 'user', label: 'Personal' },
-            { value: 'team', label: 'Team' },
-          ]}
-        />
-      </Show>
-      <Show when={scopeFilter() === 'all' || scopeFilter() === 'user'}>
-        <TagListSection
-          title="Personal"
-          scope="user"
-          set={tagSet('user')}
-          onCreate={openCreate}
-          onEdit={openEdit}
-          onDelete={removeTag}
-          onShare={canShare() ? shareTag : undefined}
-          sharingOptionId={sharingOptionId()}
-          deleting={deleteTag.isPending}
-        />
-      </Show>
-      <Show
-        when={
-          hasTeam() && (scopeFilter() === 'all' || scopeFilter() === 'team')
-        }
-      >
         <TagListSection
           title="Team"
           description={teamName()}
@@ -381,22 +352,6 @@ export function Tags() {
         teamAvailable={hasTeam()}
         onClose={() => setEditorMode(null)}
       />
-
-      <ConfirmDialog
-        open={pendingDelete() !== null}
-        title="Delete tag"
-        confirmLabel="Delete"
-        tone="danger"
-        pending={deleteTag.isPending}
-        onConfirm={confirmDelete}
-        onClose={() => setPendingDelete(null)}
-      >
-        Delete{' '}
-        <span class="font-medium text-ink">
-          {optionLabel(pendingDelete()?.option)}
-        </span>
-        ? It will be removed from items that currently use it.
-      </ConfirmDialog>
 
       <ConfirmDialog
         open={pendingShare() !== null}

@@ -1,7 +1,12 @@
 import { match, P } from 'ts-pattern';
 import type { Macro } from '../../sdk/src/macro';
-import { MacroApiError, MacroError } from '../../sdk/src/utils/unwrap';
+import { RoxApiError, RoxError } from '../../sdk/src/utils/unwrap';
 import type { Catalog, Operation, PathStep } from './catalog';
+import {
+  type PolicyAssessment,
+  type PolicyControl,
+  policyAllows,
+} from './policy';
 import { DEFAULT_MAX_ITEMS, MAX_ITEMS_INPUT } from './tools';
 import { HandleInput, type InputValidators } from './validate';
 
@@ -184,7 +189,7 @@ export function describeError(error: unknown): {
 } {
   if (error instanceof OperationError)
     return { code: error.code, message: error.message };
-  if (error instanceof MacroApiError) {
+  if (error instanceof RoxApiError) {
     const code = match(error.status)
       .returnType<ErrorCode>()
       .with(400, 422, () => 'invalid')
@@ -195,12 +200,12 @@ export function describeError(error: unknown): {
       .otherwise(() => 'internal');
     // A 5xx body can describe server internals; a 4xx explains the request.
     const message =
-      error.status >= 500 ? `Rox API error ${error.status}` : error.message;
+      error.status >= 500 ? `Macro API error ${error.status}` : error.message;
     return { code, message };
   }
-  if (error instanceof MacroError)
+  if (error instanceof RoxError)
     return {
-      code: error.name === 'MacroNotFoundError' ? 'not_found' : 'invalid',
+      code: error.name === 'RoxNotFoundError' ? 'not_found' : 'invalid',
       message: error.message,
     };
   return { code: 'internal', message: 'The operation failed unexpectedly.' };
@@ -226,6 +231,10 @@ export async function runOperation(options: {
   catalog: Catalog;
   classes: HandleClasses;
   validators: InputValidators;
+  /** Host configuration only. Never read an authority from the tool input. */
+  policy?: PolicyControl;
+  /** Observe a copy of the decision for valid inputs. */
+  observePolicy?: (assessment: PolicyAssessment) => void | Promise<void>;
 }): Promise<OperationResult> {
   const { operation, input, macro, catalog, classes, validators } = options;
   try {
@@ -239,6 +248,20 @@ export async function runOperation(options: {
           )
           .join('; ')
       );
+    if (options.policy || options.observePolicy) {
+      const allowed = await policyAllows(
+        operation,
+        parsed.data,
+        options.policy,
+        options.observePolicy
+      );
+      if (!allowed)
+        throw new OperationError(
+          'forbidden',
+          'This action is not authorized by the effect policy.'
+        );
+    }
+
     const values = asObject(
       mint(parsed.data, macro._client, classes, catalog),
       'input'

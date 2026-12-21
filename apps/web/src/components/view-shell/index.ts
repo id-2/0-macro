@@ -10,7 +10,6 @@ export {
 } from './collapsed-sections';
 export {
   type ListControlOption,
-  ListFilterCountBadge,
   ListFilterDropdown,
   type ListFilterDropdownProps,
   type ListFilterGroup,
@@ -18,6 +17,7 @@ export {
   type ListGroupDropdownProps,
   ListSortDropdown,
   type ListSortDropdownProps,
+  nextGroupSelection,
   type ViewLayout,
   ViewLayoutDropdown,
   type ViewLayoutDropdownProps,

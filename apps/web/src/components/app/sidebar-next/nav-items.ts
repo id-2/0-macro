@@ -18,6 +18,7 @@ import PhoneCallFillIcon from '@icon/system/fill/phone-call-fill.svg';
 import PlugFillIcon from '@icon/system/fill/plug-fill.svg';
 import AgentFillIcon from '@icon/system/fill/sparkle-fill.svg';
 import BellIcon from '@icon/system/regular/bell.svg';
+import BlueprintIcon from '@icon/system/regular/blueprint.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import CalendarBlankIcon from '@icon/system/regular/calendar-blank.svg';
 import CalendarCheckIcon from '@icon/system/regular/calendar-check.svg';
@@ -32,8 +33,14 @@ import PasswordIcon from '@icon/system/regular/lock.svg';
 import PhoneCallIcon from '@icon/system/regular/phone-call.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
+import UsersIcon from '@icon/system/regular/users.svg';
+import BooksIcon from '@phosphor/books.svg';
+import BlueprintFillIcon from '@phosphor-fill/blueprint-fill.svg';
+import BooksFillIcon from '@phosphor-fill/books-fill.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
+import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
 import type { NavIcon } from './nav-glyph';
 import type { SidebarPrefs } from './use-sidebar-prefs';
 
@@ -110,6 +117,15 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     hotkeyToken: TOKENS.sidebar.goTo.documents,
   },
   {
+    id: 'kb',
+    get label() {
+      return t('nav.kb');
+    },
+    href: '/kb',
+    icon: BooksIcon,
+    iconActive: BooksFillIcon,
+  },
+  {
     id: 'mail',
     get label() {
       return t('nav.email');
@@ -163,6 +179,18 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: LockFillIcon,
   },
   {
+    // Ungated: every signed-in person can browse and manage extensions.
+    id: 'extensions',
+    get label() {
+      return t('extensions.title');
+    },
+    href: '/extensions',
+    icon: PuzzlePieceIcon,
+    iconActive: PuzzlePieceFillIcon,
+    hotkey: 'p',
+    hotkeyToken: TOKENS.sidebar.goTo.extensions,
+  },
+  {
     id: 'agents',
     get label() {
       return t('nav.agents');
@@ -174,6 +202,17 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     hotkeyToken: TOKENS.sidebar.goTo.agents,
   },
   {
+    id: 'skills',
+    get label() {
+      return t('nav.skills');
+    },
+    href: '/skills',
+    icon: BlueprintIcon,
+    iconActive: BlueprintFillIcon,
+    hotkey: 'k',
+    hotkeyToken: TOKENS.sidebar.goTo.skills,
+  },
+  {
     id: 'companies',
     get label() {
       return t('nav.customers');
@@ -183,6 +222,18 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: BuildingsFillIcon,
     hotkey: 'o',
     hotkeyToken: TOKENS.sidebar.goTo.companies,
+  },
+  {
+    // Ungated: every solo or team user gets their personal address book.
+    id: 'contacts',
+    get label() {
+      return t('nav.contacts');
+    },
+    href: '/contacts',
+    icon: UsersIcon,
+    iconActive: UsersIcon,
+    hotkey: 'b',
+    hotkeyToken: TOKENS.sidebar.goTo.contacts,
   },
   {
     id: 'calls',
@@ -208,7 +259,9 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
   },
   {
     id: 'activity',
-    label: 'Activity',
+    get label() {
+      return t('nav.activity');
+    },
     href: '/activity',
     icon: PulseIcon,
     iconActive: PulseFillIcon,
@@ -237,30 +290,32 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
   },
 ] satisfies SidebarNextNavItem[];
 
-/** Feature flag gates for sidebar destinations. */
+/** Availability gates for sidebar destinations. */
 export type NavItemGates = {
-  showNotifications: boolean;
   showForYou: boolean;
+  showCustomers: boolean;
   showCalls: boolean;
   showReviews: boolean;
   showActivity: boolean;
   showExternal: boolean;
-  showPasswords: boolean;
   /** User preferences for which items are shown and in what order. */
   prefs: SidebarPrefs;
 };
 
-/** Whether a feature-gated item is available for this account. */
+/**
+ * Whether a feature-gated item is available for this account. Passwords has no
+ * gate: every signed-in account gets its entry, with or without a team, and
+ * the Passwords view says what a team-less account needs to start.
+ */
 export const isNavItemAvailable = (
   item: SidebarNextNavItem,
   gates: NavItemGates
 ): boolean => {
-  if (item.id === 'notifications') return gates.showNotifications;
   if (item.id === 'for-you') return gates.showForYou;
+  if (item.id === 'companies') return gates.showCustomers;
   if (item.id === 'calls') return gates.showCalls;
   if (item.id === 'reviews') return gates.showReviews;
   if (item.id === 'activity') return gates.showActivity;
-  if (item.id === 'passwords') return gates.showPasswords;
   if (item.id === 'external') return gates.showExternal;
   return true;
 };
@@ -282,8 +337,9 @@ const withPasswords = (order: readonly string[]): readonly string[] => {
 };
 
 /**
- * Apply the user's custom order. Home stays first. Ids absent from `order`
- * keep their relative catalog position after ordered ones.
+ * Apply the user's custom order. Ids absent from `order` keep their relative
+ * catalog position after ordered ones. Orders saved before Home could move
+ * do not list it, and keep it first.
  */
 export const orderNavItems = (
   items: SidebarNextNavItem[],
@@ -294,27 +350,18 @@ export const orderNavItems = (
   const byId = new Map(items.map((item) => [item.id, item]));
   const used = new Set<string>();
   const result: SidebarNextNavItem[] = [];
-
-  const home = byId.get('home');
-  if (home) {
-    result.push(home);
-    used.add('home');
-  }
-
-  // For you sits under Home until the person gives it a place of its own.
-  const forYou = byId.get('for-you');
-  if (forYou && !order.includes('for-you')) {
-    result.push(forYou);
-    used.add('for-you');
-  }
-
-  for (const id of withPasswords(order)) {
-    if (id === 'home' || used.has(id)) continue;
+  const push = (id: string) => {
     const item = byId.get(id);
-    if (item) {
-      result.push(item);
-      used.add(id);
-    }
+    if (!item || used.has(id)) return;
+    result.push(item);
+    used.add(id);
+  };
+
+  const ids = order.includes('home') ? order : ['home', ...order];
+  for (const id of withPasswords(ids)) {
+    push(id);
+    // For you sits under Home until the person gives it a place of its own.
+    if (id === 'home' && !order.includes('for-you')) push('for-you');
   }
 
   for (const item of items) {
@@ -324,10 +371,7 @@ export const orderNavItems = (
   return result;
 };
 
-/**
- * Available items in customize-menu order — includes both shown and hidden.
- * Home is always first.
- */
+/** Available items in customize-menu order — includes both shown and hidden. */
 export const customizableNavItems = (
   gates: NavItemGates
 ): SidebarNextNavItem[] =>
@@ -338,9 +382,7 @@ export const customizableNavItems = (
 
 /** Hidden rail items, available for quick open in the More menu. */
 export const moreMenuItems = (gates: NavItemGates): SidebarNextMenuItem[] =>
-  customizableNavItems(gates).filter(
-    (item) => item.id !== 'home' && gates.prefs.hidden.has(item.id)
-  );
+  customizableNavItems(gates).filter((item) => gates.prefs.hidden.has(item.id));
 
 /**
  * The nav buttons currently on the outer rail.
@@ -351,5 +393,14 @@ export const moreMenuItems = (gates: NavItemGates): SidebarNextMenuItem[] =>
  */
 export const visibleNavItems = (gates: NavItemGates): SidebarNextNavItem[] =>
   customizableNavItems(gates).filter(
-    (item) => item.id === 'home' || !gates.prefs.hidden.has(item.id)
+    (item) => !gates.prefs.hidden.has(item.id)
   );
+
+export const HOME_NAV_ITEM: SidebarNextNavItem = SIDEBAR_NEXT_NAV_ITEMS[0];
+
+/**
+ * The default page, where the app opens: the first item on the rail, or Home
+ * when every item is hidden.
+ */
+export const defaultNavItem = (gates: NavItemGates): SidebarNextNavItem =>
+  visibleNavItems(gates)[0] ?? HOME_NAV_ITEM;

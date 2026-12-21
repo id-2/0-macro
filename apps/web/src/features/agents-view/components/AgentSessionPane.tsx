@@ -1,5 +1,8 @@
+import { DEFAULT_VIEW_SHELL_BREAKPOINT_THRESHOLDS } from '@app/components/view-shell/view-shell-layout';
 import { AgentSessionProvider } from '@app/features/block-agent/agent-session-provider';
+import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
 import { AgentComposer } from '@app/features/block-agent/component/AgentComposer';
+import { AgentComposerRegion } from '@app/features/block-agent/component/AgentComposerRegion';
 import { AgentConnections } from '@app/features/block-agent/component/AgentConnections';
 import { AgentPreviewBanner } from '@app/features/block-agent/component/AgentPreviewBanner';
 import { AgentPullRequestChip } from '@app/features/block-agent/component/AgentPullRequestChip';
@@ -12,11 +15,12 @@ import {
   useAgentSessionHeader,
 } from '@app/features/block-agent/component/agent-session-header';
 import { useAutoArchiveFileOperations } from '@app/features/block-agent/component/auto-archive-file-operations';
+import { StaleRuntimeCredentialNotice } from '@app/features/block-agent/component/StaleRuntimeCredentialNotice';
 import { AgentSidePanelSections } from '@app/features/block-agent/component/sidepanel/AgentSidePanelSections';
 import { Transcript } from '@app/features/block-agent/component/Transcript';
 import { useAgentSession } from '@app/features/block-agent/context/AgentSessionContext';
 import { createAgentRouteTarget } from '@app/features/block-agent/primitives/create-agent-route-target';
-import { MobileAgentSessionHeader } from '@app/features/block-agent/views/mobile/agent-session-header';
+import { MobileAgentSessionHeader } from '@app/features/block-agent/views/mobile/redesigned-session-header/redesigned-session-header';
 import { AgentChangesProvider } from '@app/features/changes/agent-session-changes';
 import {
   ChangesHandoff,
@@ -26,8 +30,10 @@ import {
 } from '@app/features/changes/changes';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
 import { SessionAgentRuntime } from '@app/features/runtime-sharing/views/SessionAgentRuntime';
-import { LocalRuntimePrompt } from '@app/features/settings/components/local-runtime-prompt';
+import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { interfaceLanguage } from '@app/lib/i18n';
+import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { SplitHeaderScope } from '@components/app/SplitHeaderScope';
 import { SidePanel, useSidePanel } from '@components/app/side-panel';
 import { SplitFileMenu } from '@components/app/split-layout/components/SplitFileMenu';
@@ -47,6 +53,7 @@ import { ShareTrigger } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
 import { enableAgentSessionActivity } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
+import { createOpenTracker } from '@core/internal/open-tracker';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { openExternalUrl } from '@core/util/url';
 import type { AgentSessionEntity } from '@entity';
@@ -58,7 +65,6 @@ import { EmptyStatePanel } from '@ui';
 import { type ParentProps, Show } from 'solid-js';
 import { changeSessionArchiveState } from '../../block-agent/queries/change-session-archive-state';
 import { ChatSessionInput } from './ChatComposer';
-import { SessionModelSelector } from './ModelSelector';
 import { Topbar } from './Topbar';
 
 function SessionClearance(
@@ -84,20 +90,26 @@ function SessionClearance(
 
 function SessionCommands(props: {
   entity: AgentSessionEntity;
-  onDeleted: () => void;
+  onDeleted: (sessionId: string) => void;
 }) {
   const panel = useSplitPanelOrThrow();
   useBlockEntityCommands({
     id: props.entity.id,
     scopeId: panel.splitHotkeyScope,
     resolveEntity: () => props.entity,
-    onDeleted: props.onDeleted,
+    onDeleted: (entities) => {
+      for (const entity of entities) {
+        if (entity.type === 'agent_session') props.onDeleted(entity.id);
+      }
+    },
   });
   return null;
 }
 
 /** The session's own header on touch, the one its block shows. */
-function SessionMobileHeader(props: { onDeleted: () => void }) {
+function SessionMobileHeader(props: {
+  onDeleted: (sessionId: string) => void;
+}) {
   const { metadata, session } = useAgentSession();
   const header = useAgentSessionHeader({
     session,
@@ -114,7 +126,7 @@ function SessionMobileHeader(props: { onDeleted: () => void }) {
 }
 
 function SessionContent(props: {
-  onDeleted: () => void;
+  onDeleted: (sessionId: string) => void;
   notificationSource: NotificationSource;
 }) {
   const {
@@ -126,9 +138,19 @@ function SessionContent(props: {
     session,
     sessionId,
     startupError,
+    retryStartup,
   } = useAgentSession();
   const searchTarget = createAgentRouteTarget();
   const panel = useSplitPanelOrThrow();
+  // A narrow touch pane hands the session to the agent block once measured,
+  // and BlockLoader records that open; record here only where the pane stays.
+  const paneStays = () =>
+    !isTouchDevice() ||
+    (panel.panelSize?.width ?? 0) >
+      DEFAULT_VIEW_SHELL_BREAKPOINT_THRESHOLDS.narrow;
+  createOpenTracker('agent', () =>
+    paneStays() && session() ? sessionId() : undefined
+  );
   const userId = useUserId();
   const activityFlag = useFeatureFlag(enableAgentSessionActivity);
   const persistentFloating = () => activityFlag().enabled;
@@ -208,6 +230,7 @@ function SessionContent(props: {
                 titleContent={
                   <>
                     <StaticSplitLabel
+                      weight="normal"
                       label={title()}
                       icon={
                         <Show
@@ -257,8 +280,12 @@ function SessionContent(props: {
                                     const provider =
                                       session()?.external?.provider;
                                     return provider
-                                      ? `Open in ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
-                                      : 'Open externally';
+                                      ? interfaceLanguage() === 'en'
+                                        ? `Open in ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
+                                        : `Открыть в ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
+                                      : interfaceLanguage() === 'en'
+                                        ? 'Open externally'
+                                        : 'Открыть во внешнем окне';
                                   },
                                   icon: ArrowSquareOut,
                                   condition: () =>
@@ -269,7 +296,11 @@ function SessionContent(props: {
                                   },
                                 },
                                 {
-                                  label: 'Share',
+                                  get label() {
+                                    return interfaceLanguage() === 'en'
+                                      ? 'Share'
+                                      : 'Поделиться';
+                                  },
                                   icon: ShareIcon,
                                   action: openShare,
                                 },
@@ -324,7 +355,11 @@ function SessionContent(props: {
               <section
                 class="page pane size-full min-w-0 @container/agent-session"
                 data-active
-                aria-label="Agent session"
+                aria-label={
+                  interfaceLanguage() === 'en'
+                    ? 'Agent session'
+                    : 'Сессия агента'
+                }
               >
                 <Show
                   when={!loadFailed()}
@@ -336,15 +371,27 @@ function SessionContent(props: {
                           when={accessDenied()}
                           fallback={
                             <LoadErrorPanel
-                              title="Unable to load this session"
+                              title={
+                                interfaceLanguage() === 'en'
+                                  ? 'Unable to load this session'
+                                  : 'Не удалось загрузить эту сессию'
+                              }
                               onRetry={loadRetryable() ? retryLoad : undefined}
                             />
                           }
                         >
                           <EmptyStatePanel
                             centered
-                            title="You don't have access to this session"
-                            description="Ask a participant to share it with you."
+                            title={
+                              interfaceLanguage() === 'en'
+                                ? "You don't have access to this session"
+                                : 'У вас нет доступа к этой сессии'
+                            }
+                            description={
+                              interfaceLanguage() === 'en'
+                                ? 'Ask a participant to share it with you.'
+                                : 'Попросите участника поделиться ею с вами.'
+                            }
                           />
                         </Show>
                       }
@@ -352,14 +399,37 @@ function SessionContent(props: {
                       {(error) => (
                         <EmptyStatePanel
                           centered
-                          title="The agent could not be started"
+                          title={
+                            interfaceLanguage() === 'en'
+                              ? 'The agent could not be started'
+                              : 'Не удалось запустить агента'
+                          }
                           description={error()}
+                          primaryAction={
+                            retryStartup()
+                              ? {
+                                  label:
+                                    interfaceLanguage() === 'en'
+                                      ? 'Retry'
+                                      : 'Повторить',
+                                  onClick: () => retryStartup()?.(),
+                                }
+                              : undefined
+                          }
                         />
                       )}
                     </Show>
                   }
                 >
                   <AgentPreviewBanner />
+                  <LiveArchiveContext
+                    sessionId={sessionId()}
+                    ownerId={session()?.ownerId}
+                  />
+                  <ConnectorsOutageBanner
+                    dismissible
+                    class="mx-4 mt-3 shrink-0"
+                  />
                   <SessionClearance
                     enabled={persistentFloating()}
                     class="transcript-host @min-[900px]/agent-session:pr-(--details-clearance)"
@@ -368,39 +438,45 @@ function SessionContent(props: {
                       <Transcript searchTarget={searchTarget()} />
                     </AgentConnections>
                   </SessionClearance>
-                  {/* The pane's last row on desktop, where the corner prompt sits. */}
-                  <SessionClearance
-                    enabled={persistentFloating()}
-                    holdsPrompts={!isTouchDevice()}
-                    class="dock @min-[900px]/agent-session:pr-(--details-clearance)"
-                  >
-                    <div class="composer-anchor flex flex-col gap-2">
-                      <Show
-                        when={!isSessionArchived(session())}
-                        fallback={
-                          <Show when={session()}>
-                            {(current) => (
-                              <ArchivedSessionFooter session={current()} />
+                  <AgentComposerRegion>
+                    {/* The pane's last row on desktop, where the corner prompt sits. */}
+                    <SessionClearance
+                      enabled={persistentFloating()}
+                      holdsPrompts={!isTouchDevice()}
+                      class="flex w-full justify-center shrink-0 px-4 pb-2.5 pointer-events-auto touch:px-(--mobile-chrome-gutter) touch:pb-0 @min-[900px]/agent-session:pr-[max(16px,var(--details-clearance,0px))]"
+                    >
+                      <div class="composer-anchor mx-auto flex w-full max-w-[896px] flex-col gap-2">
+                        <Show
+                          when={!isSessionArchived(session())}
+                          fallback={
+                            <Show when={session()}>
+                              {(current) => (
+                                <ArchivedSessionFooter session={current()} />
+                              )}
+                            </Show>
+                          }
+                        >
+                          <ChangesHandoff />
+                          <ReviewNotesDock />
+                          <StaleRuntimeCredentialNotice
+                            stale={session()?.runtimeCredentialStale ?? false}
+                          />
+                          <Show when={session()?.botId}>
+                            {(botId) => (
+                              <SessionAgentRuntime
+                                botId={botId()}
+                                class="px-1"
+                              />
                             )}
                           </Show>
-                        }
-                      >
-                        <ChangesHandoff />
-                        <ReviewNotesDock />
-                        <LocalRuntimePrompt />
-                        <Show when={session()?.botId}>
-                          {(botId) => (
-                            <SessionAgentRuntime botId={botId()} class="px-1" />
-                          )}
+                          <AgentComposer
+                            autofocus={!searchTarget()}
+                            input={ChatSessionInput}
+                          />
                         </Show>
-                        <AgentComposer
-                          autofocus={!searchTarget()}
-                          input={ChatSessionInput}
-                          modelSelector={SessionModelSelector}
-                        />
-                      </Show>
-                    </div>
-                  </SessionClearance>
+                      </div>
+                    </SessionClearance>
+                  </AgentComposerRegion>
                 </Show>
               </section>
             </SidePanel.Layout>
@@ -416,18 +492,21 @@ export function AgentSessionPane(props: {
   id: string;
   notificationSource: NotificationSource;
   onSessionId: (sessionId: string) => void;
-  onDeleted: () => void;
+  onDeleted: (sessionId: string) => void;
 }) {
   return (
-    <AgentSessionProvider blockId={props.id} onSessionId={props.onSessionId}>
-      <AgentChangesProvider>
-        <ChangesSplit>
-          <SessionContent
-            onDeleted={props.onDeleted}
-            notificationSource={props.notificationSource}
-          />
-        </ChangesSplit>
-      </AgentChangesProvider>
-    </AgentSessionProvider>
+    <>
+      <FloatRegion region="dock" priority={10} />
+      <AgentSessionProvider blockId={props.id} onSessionId={props.onSessionId}>
+        <AgentChangesProvider>
+          <ChangesSplit>
+            <SessionContent
+              onDeleted={props.onDeleted}
+              notificationSource={props.notificationSource}
+            />
+          </ChangesSplit>
+        </AgentChangesProvider>
+      </AgentSessionProvider>
+    </>
   );
 }

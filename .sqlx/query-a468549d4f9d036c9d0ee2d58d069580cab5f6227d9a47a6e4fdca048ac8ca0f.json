@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_audit\n               (id, occurred_at, correlation_id, operation_id, actor_id, team_id, profile_id, install_id,\n                package_id, version, action, decision, result_code)\n               VALUES ($1, now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a468549d4f9d036c9d0ee2d58d069580cab5f6227d9a47a6e4fdca048ac8ca0f"
+}

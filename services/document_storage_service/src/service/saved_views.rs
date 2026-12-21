@@ -1,17 +1,17 @@
 //! Composition of saved-view storage with the Teams-owned membership reader.
-use crm::domain::companies_repo::CompaniesRepository;
-use crm::outbound::companies_repo::CompaniesRepositoryImpl;
-use macro_user_id::user_id::MacroUserIdStr;
-use saved_views::{
-    PgViewStorage,
-    domain::{ChangeNotifier, MembershipPort, SavedViewService},
-};
+use crm_core::companies_repo::CompaniesRepository;
+use crm_outbound::companies_repo::CompaniesRepositoryImpl;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashSet;
-use teams::{
-    domain::{model::TeamError, team_repo::TeamRepository},
-    outbound::team_repo::TeamRepositoryImpl,
-};
 use uuid::Uuid;
+use {
+    saved_views_core::ChangeNotifier, saved_views_core::MembershipPort,
+    saved_views_core::SavedViewService, saved_views_outbound::PgViewStorage,
+};
+use {
+    teams_core::model::TeamError, teams_core::team_repo::TeamRepository,
+    teams_outbound::team_repo::TeamRepositoryImpl,
+};
 
 /// Teams-backed membership port for saved-view policy.
 pub struct Membership {
@@ -56,7 +56,7 @@ impl MembershipPort for Membership {
     }
 
     async fn viewer_teams(&self, viewer: &str) -> Result<Vec<Uuid>, Self::Err> {
-        let viewer = MacroUserIdStr::parse_from_str(viewer)
+        let viewer = RoxUserIdStr::parse_from_str(viewer)
             .map_err(|error| TeamError::BadRequest(error.to_string()))?;
         Ok(self
             .teams

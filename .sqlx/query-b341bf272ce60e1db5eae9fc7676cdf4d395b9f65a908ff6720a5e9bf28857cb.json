@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO entity_properties (id, entity_id, entity_type, property_definition_id, values)\n            VALUES ($1, $2, 'DOCUMENT'::property_entity_type, $3, $4)\n            ON CONFLICT (entity_id, entity_type, property_definition_id)\n            DO UPDATE SET values = EXCLUDED.values, updated_at = NOW()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b341bf272ce60e1db5eae9fc7676cdf4d395b9f65a908ff6720a5e9bf28857cb"
+}

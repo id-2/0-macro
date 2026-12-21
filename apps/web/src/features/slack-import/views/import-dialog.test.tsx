@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { webcrypto } from 'node:crypto';
 import {
   cleanup,
@@ -27,6 +28,7 @@ vi.mock('@core/mobile/virtualKeyboard', () => ({
 
 let motionStyles: HTMLStyleElement;
 beforeEach(() => {
+  setInterfaceLanguage('en');
   motionStyles = document.createElement('style');
   motionStyles.textContent =
     '* { transition-duration: 0s; animation-name: none; }';

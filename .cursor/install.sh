@@ -22,10 +22,10 @@ ensure_test_envs() {
   while IFS= read -r f; do
     [ -z "${f}" ] && continue
     mkdir -p "$(dirname "${f}")"
-    if [ -f "${f}" ] && grep -qxF "DATABASE_URL=${ROXDB_URL}" "${f}"; then
+    if [ -f "${f}" ] && grep -qxF "DATABASE_URL=${MACRODB_URL}" "${f}"; then
       continue
     fi
-    printf 'DATABASE_URL=%s\n' "${ROXDB_URL}" >>"${f}"
+    printf 'DATABASE_URL=%s\n' "${MACRODB_URL}" >>"${f}"
   done < <(crate_env_paths)
 }
 
@@ -55,7 +55,7 @@ ensure_test_envs
 just initialize_dbs
 cargo fetch --locked
 unset SQLX_OFFLINE
-cargo test --no-run -p macro_db_client
+cargo test --no-run -p rox_db_client
 
 echo "cursor-cloud install: test-ready"
 

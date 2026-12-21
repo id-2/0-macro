@@ -1,9 +1,8 @@
 import {
   EntityDetail,
   entityDetailBlockType,
-  entityDetailHostsSplitHeader,
+  entityDetailOpensMarkdown,
 } from '@app/components/entity-detail/EntityDetail';
-import { EntityDetailBreadcrumbSkeleton } from '@app/components/entity-detail/EntityDetailBreadcrumbSkeleton';
 import { EntityDetailFrame } from '@app/components/entity-detail/EntityDetailFrame';
 import type { EntityDetailTarget } from '@app/components/entity-detail/entity-detail-target';
 import { ViewBreadcrumbs, ViewShell } from '@app/components/view-shell';
@@ -12,9 +11,10 @@ import { MarkdownDetail } from '@app/features/drive-view/views/MarkdownDetail';
 import { MarkdownDetailBreadcrumbItem } from '@block-md/component/MarkdownDetailBreadcrumbItem';
 import { SidePanel } from '@components/app/side-panel';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
-import { EntityIcon } from '@core/component/EntityIcon';
+import { CrmRecordIcon } from '@core/component/CrmRecordIcon';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
 import { useDocumentShareModal } from '@core/component/TopBar/shareModal';
+import { Skeleton } from '@ui/components/Skeleton';
 import { For, type JSX, onCleanup, Show } from 'solid-js';
 import { useCrmContext } from '../context/crm-context';
 import { useCrmWorkspace } from '../context/workspace-context';
@@ -27,10 +27,11 @@ type DocumentTarget = Extract<EntityDetailTarget, { type: 'document' }>;
  * Its headers are top bars, which carry the shell's navigation controls.
  */
 export function CrmItemDetail(props: { sourceName: string }) {
+  const crm = useCrmContext();
   const route = useCrmWorkspace().host.record;
   const panel = useSplitPanelOrThrow();
   const item = () => route.item()!;
-  const records = route.records;
+  const records = () => (crm.canAccess() ? route.records() : []);
   const value = () => `item:${item().itemType}:${item().itemId}`;
   const target = (): EntityDetailTarget => {
     const current = item();
@@ -38,7 +39,7 @@ export function CrmItemDetail(props: { sourceName: string }) {
       return {
         type: 'document',
         id: current.itemId,
-        fileType: current.itemFileType ?? 'md',
+        fileType: current.itemFileType,
         ...(current.itemSubType
           ? { subType: { type: current.itemSubType } }
           : {}),
@@ -67,7 +68,7 @@ export function CrmItemDetail(props: { sourceName: string }) {
     if (!current) return;
     return { documentId: current.target.id, blockAlias: current.blockType };
   });
-  onCleanup(useCrmContext().registerTaskComposerRecord(() => records().at(-1)));
+  onCleanup(crm.registerTaskComposerRecord(() => records().at(-1)));
 
   return (
     <ViewBreadcrumbs.Root
@@ -110,7 +111,8 @@ export function CrmItemDetail(props: { sourceName: string }) {
                   onClick={crumb.onSelect}
                   tooltip={name()}
                 >
-                  <EntityIcon
+                  <CrmRecordIcon
+                    recordId={record.id}
                     targetType={
                       record.type === 'company' ? 'crm_company' : 'contact'
                     }
@@ -134,7 +136,9 @@ export function CrmItemDetail(props: { sourceName: string }) {
                   <ViewShell.TopBarTitle>
                     <ViewBreadcrumbs.Outlet
                       aria-label="CRM item location"
-                      fallback={<EntityDetailBreadcrumbSkeleton />}
+                      fallback={
+                        <Skeleton.Breadcrumb label="Loading location" />
+                      }
                     />
                   </ViewShell.TopBarTitle>
                   <ViewShell.TopBarActions>
@@ -192,7 +196,7 @@ function CrmDocumentDetail(props: {
 }) {
   const route = useCrmWorkspace().host.record;
   const markdown = () =>
-    entityDetailHostsSplitHeader(props.target) ? props.target : undefined;
+    entityDetailOpensMarkdown(props.target) ? props.target : undefined;
   const duplicate = (id: string, name: string) =>
     route.openItem({ ...props.target, name, id });
   return (

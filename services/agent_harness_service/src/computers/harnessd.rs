@@ -1,4 +1,4 @@
-//! Driving harnessd, the agent sign-in daemon on a Rox computer, through
+//! Driving harnessd, the agent sign-in daemon on a Macro computer, through
 //! the fleet's exec, and keeping the computer's login rows in step with it.
 //!
 //! Every command for a computer runs under that computer's lock, and so does
@@ -20,10 +20,13 @@ use std::time::Duration;
 
 use harness_id::HarnessId;
 use harnessd_protocol::{AgentProvider, ClaudeAccount, Request, Response};
-use harnesses::domain::account_logins::{AccountLoginChange, ProviderAccountIdentity};
-use harnesses::domain::ports::{HarnessError, HarnessService};
-use hosted_runtimes::domain::ids::ComputerId;
-use macro_user_id::user_id::MacroUserIdStr;
+use hosted_runtimes_core::ids::ComputerId;
+use rox_user_id::user_id::RoxUserIdStr;
+use {
+    harnesses_core::account_logins::AccountLoginChange,
+    harnesses_core::account_logins::ProviderAccountIdentity,
+};
+use {harnesses_core::ports::HarnessError, harnesses_core::ports::HarnessService};
 
 /// The program the control plane runs in a guest.
 pub(crate) const HARNESSD: &str = "harnessd";
@@ -48,7 +51,7 @@ pub(crate) const MAX_ANSWER_BYTES: u64 = 1024 * 1024;
 /// Send `request` to a `harnessd` process and read its one answer line.
 /// Over [`MAX_ANSWER_BYTES`] the process is dropped, which stops it.
 pub(crate) async fn exchange<Err: std::fmt::Display>(
-    process: hosted_runtimes::domain::ports::GuestProcess<Err>,
+    process: hosted_runtimes_core::ports::GuestProcess<Err>,
     request: &Request,
 ) -> Result<Response, HarnessdError> {
     use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _};
@@ -208,7 +211,7 @@ impl<Harnesses: HarnessService> Harnessd<Harnesses> {
         harness_id: HarnessId,
         computer_id: ComputerId,
         request: Request,
-        signed_in_by: Option<MacroUserIdStr<'static>>,
+        signed_in_by: Option<RoxUserIdStr<'static>>,
     ) -> Result<Response, HarnessdError> {
         let agent = request.agent();
         let _lock = self.locks.lock(computer_id).await?;
@@ -251,7 +254,7 @@ impl<Harnesses: HarnessService> Harnessd<Harnesses> {
         &self,
         harness_id: HarnessId,
         status: &Response,
-        signed_in_by: Option<MacroUserIdStr<'static>>,
+        signed_in_by: Option<RoxUserIdStr<'static>>,
     ) -> Result<(), HarnessdError> {
         let change = match status {
             Response::SignedIn {

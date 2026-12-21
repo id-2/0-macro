@@ -1,0 +1,13 @@
+# rox_env_var
+
+## What it is
+
+Reads optional and required environment variables with typed errors for service configuration.
+
+## Start here
+
+- [src/lib.rs](src/lib.rs)
+
+## Checks
+
+- `cargo test -p rox_env_var`

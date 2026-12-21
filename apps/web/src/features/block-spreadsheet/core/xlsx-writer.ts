@@ -1,14 +1,14 @@
 import {
   cellDateMention,
   cellPlainText,
-} from '@macro-inc/spreadsheet/cell-mentions';
+} from '@rox-one/spreadsheet/cell-mentions';
 import {
   parseChartReference,
   type SheetDrawing,
-} from '@macro-inc/spreadsheet/sheet-drawings';
-import { sheetTableLayouts } from '@macro-inc/spreadsheet/sheet-tables';
-import { qualifyStructuredReferences } from '@macro-inc/spreadsheet/structured-references';
-import { parseWorkbookMetadata } from '@macro-inc/spreadsheet/workbook-metadata';
+} from '@rox-one/spreadsheet/sheet-drawings';
+import { sheetTableLayouts } from '@rox-one/spreadsheet/sheet-tables';
+import { qualifyStructuredReferences } from '@rox-one/spreadsheet/structured-references';
+import { parseWorkbookMetadata } from '@rox-one/spreadsheet/workbook-metadata';
 import { strToU8, zipSync } from 'fflate';
 import type { CalculatedCell } from './calculation';
 import {
@@ -72,7 +72,7 @@ const KNOWN_ERRORS = new Set([
   '#REF!',
   '#VALUE!',
 ]);
-/** Rox's default column width in Excel character units. */
+/** Macro's default column width in Excel character units. */
 const DEFAULT_COLUMN_CHARACTERS =
   Math.round(((DEFAULT_COLUMN_WIDTH - 5) / 7) * 256) / 256;
 
@@ -193,7 +193,7 @@ function chartValues(
   };
 }
 
-/** Write Rox sheets as a SpreadsheetML package without an intermediate model. */
+/** Write Macro sheets as a SpreadsheetML package without an intermediate model. */
 export function writeXlsxWorkbook(
   input: Pick<WorkbookFileData, 'sheets' | 'images'>
 ): WorkbookFileExport {

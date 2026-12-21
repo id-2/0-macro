@@ -195,7 +195,10 @@ export class LocalStack implements EmailStack {
     .map((byte) => (byte % 36).toString(36))
     .join('')}.test`;
 
-  constructor(private readonly addresses: LocalStackAddresses) {
+  constructor(
+    private readonly addresses: LocalStackAddresses,
+    private readonly options?: { seedGoogleGrant: boolean }
+  ) {
     this.info = {
       id: 'local-stack',
       emailUrl: `${addresses.proxyUrl}/email`,
@@ -214,7 +217,8 @@ export class LocalStack implements EmailStack {
    * `ada@example.com`. The test's people keep their names and share a domain.
    */
   address(address: string): string {
-    return `${address.split('@')[0]}@${this.domain}`;
+    const [name] = address.split('@');
+    return `${name}@${this.domain}`;
   }
 
   private emulator(provider: Provider): string {
@@ -230,9 +234,13 @@ export class LocalStack implements EmailStack {
   /** Creates the mailbox at the provider unless this test already did. */
   private async mailbox(provider: Provider, address: string): Promise<void> {
     if (this.providers.has(address)) return;
+    const scopes =
+      provider === 'GMAIL' && this.options?.seedGoogleGrant === false
+        ? []
+        : undefined;
     await sendJson(`${this.emulator(provider)}/_emulator/mailboxes`, {
       method: 'POST',
-      body: { email: address },
+      body: { email: address, scopes },
     });
     this.providers.set(address, provider);
   }
@@ -258,10 +266,10 @@ export class LocalStack implements EmailStack {
     }
     const claims = JSON.parse(
       Buffer.from(token.split('.')[1], 'base64url').toString('utf8')
-    ) as { macro_user_id: string; fusion_user_id: string };
+    ) as { rox_user_id: string; fusion_user_id: string };
     const user: SignedInUser = {
       email,
-      macroUserId: claims.macro_user_id,
+      roxUserId: claims.rox_user_id,
       fusionUserId: claims.fusion_user_id,
       cookie,
     };

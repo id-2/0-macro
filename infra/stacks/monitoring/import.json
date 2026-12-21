@@ -7,7 +7,7 @@
     { "type": "datadog:index/monitor:Monitor", "name": "macro-cache-available-memory-low", "id": "1062487" },
     { "type": "datadog:index/monitor:Monitor", "name": "alb-non-200-responses", "id": "1062605" },
     { "type": "datadog:index/monitor:Monitor", "name": "rds-high-cpu", "id": "1062630" },
-    { "type": "datadog:index/monitor:Monitor", "name": "macrodb-low-burst-balance", "id": "1062636" },
+    { "type": "datadog:index/monitor:Monitor", "name": "roxdb-low-burst-balance", "id": "1062636" },
     { "type": "datadog:index/monitor:Monitor", "name": "cloud-storage-cache-high-cpu", "id": "1062685" },
     { "type": "datadog:index/monitor:Monitor", "name": "cloud-storage-cache-low-memory", "id": "1062687" },
     { "type": "datadog:index/monitor:Monitor", "name": "ecs-high-cpu", "id": "1062688" },

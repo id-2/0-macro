@@ -2,14 +2,7 @@ use crate::outbound::{
     inbox_connection::{InitialConnectionBackfill, LoginEmailIdentity},
     persistence_error::InboxPersistenceError,
 };
-use email::domain::{
-    backfill_jobs::{
-        BackfillJobQueue, BackfillJobRepository, BackfillJobService, ConnectedInboxEvents,
-        ConnectedInboxHistory,
-    },
-    mailbox::connection::{ConnectionBackfill, ConnectionError, ConnectionIdentity},
-};
-use models_email::service::{
+use email_types::service::{
     backfill::{BackfillJob, BackfillJobStatus},
     link::{Link, UserProvider},
 };
@@ -19,6 +12,14 @@ use std::{
 };
 use tracing_subscriber::{Layer, layer::SubscriberExt};
 use uuid::Uuid;
+use {
+    email_core::backfill_jobs::BackfillJobQueue, email_core::backfill_jobs::BackfillJobRepository,
+    email_core::backfill_jobs::BackfillJobService, email_core::backfill_jobs::ConnectedInboxEvents,
+    email_core::backfill_jobs::ConnectedInboxHistory,
+    email_core::mailbox::connection::ConnectionBackfill,
+    email_core::mailbox::connection::ConnectionError,
+    email_core::mailbox::connection::ConnectionIdentity,
+};
 
 #[derive(Clone, Default)]
 struct Logs(Arc<Mutex<Vec<BTreeMap<String, String>>>>);
@@ -166,7 +167,7 @@ async fn conflict_lookup_failure_retains_legacy_context_without_publishing() {
     };
     let link = Link {
         id: Uuid::from_u128(1),
-        macro_id: "macro|owner@example.com".to_owned().try_into().unwrap(),
+        rox_id: "macro|owner@example.com".to_owned().try_into().unwrap(),
         fusionauth_user_id: "fusion-owner".into(),
         email_address: "inbox@example.com".to_owned().try_into().unwrap(),
         provider: UserProvider::Gmail,

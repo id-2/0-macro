@@ -1,6 +1,7 @@
 import CheckIcon from '@icon/system/regular/check.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
 import { Button } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { For, Show } from 'solid-js';
 import type { TeamInvite } from '../context/onboarding-context';
 import { ContinueButton, SecondaryButton, SkipButton } from './controls';
@@ -12,6 +13,8 @@ export function OnTeamPanel(props: {
   invited?: number;
   finishing: boolean;
   copyingLink: boolean;
+  /** The link was just copied: the copy button shows a check. */
+  copiedLink?: boolean;
   onCopyLink: () => void;
   onContinue: () => void;
 }) {
@@ -21,33 +24,36 @@ export function OnTeamPanel(props: {
         <span class="flex size-10 items-center justify-center rounded-full bg-success-bg text-success">
           <CheckIcon class="size-5" />
         </span>
-        <p class="text-sm font-medium text-ink">You're on {props.name}</p>
+        <p class="text-sm font-medium text-ink">Вы в команде {props.name}</p>
         {/* Copy must stay true for auto-join, invite-accept, and the
             optimistic mid-create flash alike. */}
         <Show
           when={(props.invited ?? 0) > 0}
           fallback={
             <p class="max-w-xs text-xs text-ink-muted leading-snug">
-              Your team is set up — everything your teammates bring into Rox
-              is shared with you.
+              Команда создана — всё, что добавляют коллеги в Rox, доступно и
+              вам.
             </p>
           }
         >
           <p class="max-w-xs text-xs text-ink-muted leading-snug">
             {props.invited === 1
-              ? 'Invite sent. Give your teammate a heads-up: send them the invite link in Slack or a text so they know to look for the email.'
-              : `Invites sent to ${props.invited} teammates. Give them a heads-up: send the invite link in Slack or a text so they know to look for the email.`}
+              ? 'Приглашение отправлено. Предупредите коллегу: отправьте ему ссылку в Slack или сообщением, чтобы он проверил почту.'
+              : `Приглашения отправлены ${props.invited} коллегам. Предупредите их: отправьте ссылку в Slack или сообщением, чтобы они проверили почту.`}
           </p>
         </Show>
       </div>
       <ContinueButton
-        label={props.finishing ? 'Opening your workspace…' : 'Continue'}
+        label={
+          props.finishing ? 'Открываем рабочее пространство…' : 'Продолжить'
+        }
         disabled={props.finishing}
         onClick={props.onContinue}
         secondary={
           <SecondaryButton
-            label="Copy invite link"
+            label="Скопировать ссылку-приглашение"
             icon={<LinkIcon class="size-5 shrink-0" aria-hidden="true" />}
+            copied={props.copiedLink ?? false}
             disabled={props.copyingLink || props.finishing}
             onClick={props.onCopyLink}
           />
@@ -89,11 +95,20 @@ export function InvitesPanel(props: {
   );
 }
 
+/** The team panel while it loads; `message` names the wait for assistive tech. */
 export function TeamStatus(props: { message: string }) {
   return (
-    <p role="status" class="text-center text-sm text-ink-muted">
-      {props.message}
-    </p>
+    <Skeleton.Root
+      label={props.message}
+      class="flex flex-col items-center gap-3"
+    >
+      <Skeleton.Line size="lg" width={200} />
+      <span class="flex w-full flex-col gap-2">
+        <Skeleton.Box radius="full" class="h-10 w-full" />
+        <Skeleton.Box radius="full" class="h-10 w-full" />
+        <Skeleton.Box radius="full" class="h-10 w-full" />
+      </span>
+    </Skeleton.Root>
   );
 }
 

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent-traces",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/charpeni/bb-plugins",
+      "commit": "3857b64acb859ac7d4d3273a753af83d731ba1ce",
+      "path": "plugins/agent-traces",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Agent traces",
+        "summary": "Timeline of tool calls, waits, errors and subagents with secret scrubbing."
+      },
+      "ru": {
+        "name": "Трассировка агента",
+        "summary": "Временная диаграмма вызовов, ожиданий, ошибок и подагентов со скрытием секретов."
+      }
+    },
+    "icon": "activity",
+    "categories": [
+      "agents",
+      "observability"
+    ]
+  }
+}

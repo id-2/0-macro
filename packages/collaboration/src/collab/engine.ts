@@ -1,7 +1,7 @@
 import { type InferType, SyncDirection } from '@loro-mirror/core';
-import type { Attributes, Span } from '@macro-inc/observability';
+import type { Attributes, Span } from '@rox-one/observability';
 import { Mutex } from 'async-mutex';
-import type { VersionVector } from 'loro-crdt';
+import type { LoroDoc, VersionVector } from 'loro-crdt';
 import type { ResultAsync } from 'neverthrow';
 import {
   type Accessor,
@@ -22,7 +22,11 @@ import {
 } from './manager';
 import type { GenericRootSchema, LoroRawUpdate, RawUpdate } from './shared';
 import type { SnapshotStore } from './snapshot-store';
-import { peerCounterAttr, telemetrySpan } from './telemetry';
+import {
+  CollaborationHealthTelemetry,
+  peerCounterAttr,
+  telemetrySpan,
+} from './telemetry';
 
 // SnapshotStore in the engine is always Loro updates — RawUpdate.
 type LoroSnapshotStore = SnapshotStore<RawUpdate>;
@@ -81,6 +85,12 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   private readonly bindings: EngineBindings<S>;
   private readonly readonly: () => boolean;
   private readonly syncLock = new Mutex();
+  private pendingLocalWrites = 0;
+  private localWritesDrained?: Promise<void>;
+  private resolveLocalWritesDrained?: () => void;
+  private remoteImport?: { changed: boolean };
+  private deliverAfterLocalWrite = false;
+  private readonly health = CollaborationHealthTelemetry.sample();
   private unsubscribe?: () => void;
   private liveUnsubscribe?: () => void;
   private snapshotInterval?: ReturnType<typeof setInterval>;
@@ -149,7 +159,12 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     this.chatter = this.makeChatter(this.syncs.live.documentId);
     this.chatterUnsub = this.chatter.subscribe((msg) =>
       match(msg)
-        .with({ type: 'update' }, (m) => void this.handleRemoteUpdate(m.data))
+        .with({ type: 'update' }, (m) => {
+          // Another tab's edit: it is in the shared store too, so if that tab
+          // closes before sending it, this one does.
+          this.syncs.wal.noteOtherWriters();
+          void this.handleRemoteUpdate(m.data);
+        })
         .with({ type: 'awareness' }, (m) =>
           this.awareness.importRemoteAwareness(m.data)
         )
@@ -160,6 +175,8 @@ export class SyncEngine<S extends GenericRootSchema, D> {
 
     this._isRunning = true;
     this.lifecycleGeneration++;
+    this.deliverAfterLocalWrite = false;
+    this.health?.start();
 
     this.liveUnsubscribe?.();
     this.liveUnsubscribe = this.syncs.live.listen((event) =>
@@ -181,8 +198,17 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   }
 
   public stop() {
+    this.stopSync();
+    this.health?.finish();
+  }
+
+  private stopSync() {
     this._isRunning = false;
     this.lifecycleGeneration++;
+    this.deliverAfterLocalWrite = false;
+    this.resolveLocalWritesDrained?.();
+    this.localWritesDrained = undefined;
+    this.resolveLocalWritesDrained = undefined;
 
     this.unsubscribe?.();
     this.unsubscribe = undefined;
@@ -206,17 +232,47 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     this.log('info', 'engine.stop: ok');
   }
 
-  public async syncStateToLoro(state: InferType<S>) {
-    if (!this._isRunning) return;
+  public async syncStateToLoro(state: StateToSync<S>) {
+    if (!this._isRunning || this.readonly()) return;
+    const generation = this.lifecycleGeneration;
+    this.pendingLocalWrites++;
 
     await this.syncLock.runExclusive(async () => {
-      const syncResult = await this.loroManager.syncToLoro(state);
+      try {
+        if (!this.isActiveGeneration(generation) || this.readonly()) return;
+        // A builder runs here, under the lock remote updates also take, so the
+        // stored state it reads includes every earlier write and remote change.
+        const next =
+          typeof state === 'function'
+            ? state(this.loroManager.state?.state)
+            : state;
+        const syncResult = await this.loroManager.syncToLoro(next);
 
-      if (syncResult.isErr()) {
-        this.log('error', 'syncStateToLoro: failed, resetting engine', {
-          err: JSON.stringify(syncResult.error),
-        });
-        this.reset();
+        if (syncResult.isErr()) {
+          this.log('error', 'syncStateToLoro: failed, resetting engine', {
+            err: JSON.stringify(syncResult.error),
+          });
+          this.reset();
+        }
+      } finally {
+        this.pendingLocalWrites--;
+        if (this.pendingLocalWrites === 0) {
+          this.resolveLocalWritesDrained?.();
+          this.localWritesDrained = undefined;
+          this.resolveLocalWritesDrained = undefined;
+        }
+        // A queued save already appears in the editor. Deliver a remote
+        // projection only after those writes settle, including skipped or
+        // failed builders, so an older snapshot cannot erase it temporarily.
+        if (
+          this.pendingLocalWrites === 0 &&
+          this.deliverAfterLocalWrite &&
+          this.isActiveGeneration(generation)
+        ) {
+          this.deliverAfterLocalWrite = false;
+          const current = this.loroManager.state?.state;
+          if (current) this.bindings.onRemoteState(current);
+        }
       }
     });
   }
@@ -232,7 +288,8 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     const wasRunning = this._isRunning;
 
     if (wasRunning) {
-      this.stop();
+      this.health?.reset();
+      this.stopSync();
     }
     const generation = this.lifecycleGeneration;
 
@@ -292,9 +349,21 @@ export class SyncEngine<S extends GenericRootSchema, D> {
 
     if (stateUpdate.metadata.direction === SyncDirection.TO_LORO) return;
     if (stateUpdate.metadata.tags?.includes(LoroStateTag.Initialize)) return;
-    this.syncLock.runExclusive(() =>
-      this.bindings.onRemoteState(stateUpdate.state)
-    );
+    if (this.remoteImport) {
+      this.remoteImport.changed = true;
+      return;
+    }
+    const generation = this.lifecycleGeneration;
+    this.syncLock.runExclusive(() => {
+      if (!this.isActiveGeneration(generation)) return;
+      if (this.pendingLocalWrites > 0) {
+        this.deliverAfterLocalWrite = true;
+        return;
+      }
+      // A local write may have committed since this notification was queued.
+      const current = this.loroManager.state?.state;
+      if (current) this.bindings.onRemoteState(current);
+    });
   }
 
   public onLocalAwarenessChange() {
@@ -308,6 +377,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
 
   private async handleLocalUpdates(update: LoroRawUpdate) {
     if (this.readonly()) return;
+    this.health?.localBatch();
     this.log('debug', 'engine: local update, appending to WAL');
     void this.syncs.wal.append(update);
     this.chatter?.post({ type: 'update', data: update });
@@ -323,10 +393,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
       this.log('debug', 'engine: persisting snapshot', {
         operations: doc.opCount(),
       });
-      const snapshot = doc.export({
-        mode: 'shallow-snapshot',
-        frontiers: doc.oplogFrontiers(),
-      });
+      const snapshot = this.exportSnapshot(doc);
       await this.snapshotStore.save(snapshot);
       // now safe to drop WAL entries it captures. we prune only
       // after the save succeeds so that we can always recover fully.
@@ -340,52 +407,104 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     }
   }
 
+  private exportSnapshot(doc: LoroDoc): RawUpdate {
+    const frontiers = doc.oplogFrontiers();
+    const startedAt = this.health?.beginSnapshotExport();
+    let outcome: 'exported' | 'failed' = 'failed';
+
+    try {
+      const snapshot = doc.export({ mode: 'shallow-snapshot', frontiers });
+      outcome = 'exported';
+      return snapshot;
+    } finally {
+      if (startedAt !== undefined) {
+        this.health?.endSnapshotExport(startedAt, outcome);
+      }
+    }
+  }
+
   private async handleRemoteUpdate(
     update: RawUpdate
   ): Promise<'applied' | 'pending' | 'reset'> {
     const generation = this.lifecycleGeneration;
-    return this.syncLock.runExclusive(() => {
-      // A queued packet can outlive stop/reset and its document's WASM owner.
+    while (this.isActiveGeneration(generation)) {
+      // The editor captured these full states before seeing this packet.
+      // Commit them against that same base, then let Loro merge the packet.
+      // Waiting inside the mutex would block the very writes we must drain.
+      if (this.pendingLocalWrites > 0) {
+        this.localWritesDrained ??= new Promise((resolve) => {
+          this.resolveLocalWritesDrained = resolve;
+        });
+        await this.localWritesDrained;
+      }
       if (!this.isActiveGeneration(generation)) return 'applied';
-      return telemetrySpan(
-        this.syncs.live.documentId,
-        'edit.apply',
-        async (span) => {
-          span.setAttr('update.bytes', update.length);
-          const importResult = this.loroManager.importUpdate(update);
-          await Promise.resolve();
-          if (!this.isActiveGeneration(generation)) return 'applied';
-          if (importResult.isErr()) {
-            const pendingOnly = importResult.error.every(
-              (e) => e.code === LoroManagerError.ImportPending
-            );
-            if (pendingOnly) {
-              // Loro retains causally-ahead updates. Pull the missing operations
-              // rather than resetting the document.
-              this.log('debug', 'engine: remote update pending on missing ops');
-              span.setAttr('outcome', 'pending');
-              void this.convergeFromServer();
-              return 'pending';
-            }
 
-            this.log(
-              'error',
-              'engine: failed to import remote update, resetting',
-              {
-                err: JSON.stringify(importResult.error),
+      const outcome = await this.syncLock.runExclusive<
+        'applied' | 'pending' | 'reset' | 'deferred'
+      >(() => {
+        // A local snapshot can be captured while this packet waits for the lock.
+        if (!this.isActiveGeneration(generation)) return 'applied';
+        if (this.pendingLocalWrites > 0) return 'deferred';
+        return telemetrySpan(
+          this.syncs.live.documentId,
+          'edit.apply',
+          async (span) => {
+            span.setAttr('update.bytes', update.length);
+            const projection = { changed: false };
+            this.remoteImport = projection;
+            let importResult: ReturnType<SyncEngineManager<S>['importUpdate']>;
+            try {
+              importResult = this.loroManager.importUpdate(update);
+            } finally {
+              this.remoteImport = undefined;
+            }
+            if (!this.isActiveGeneration(generation)) return 'applied';
+
+            // Native imports notify the manager synchronously. Project outside
+            // that native callback, but before yielding, so the next captured
+            // editor state includes the imported operations.
+            if (projection.changed) {
+              const current = this.loroManager.state?.state;
+              if (current) this.bindings.onRemoteState(current);
+            }
+            if (!this.isActiveGeneration(generation)) return 'applied';
+            if (importResult.isErr()) {
+              const pendingOnly = importResult.error.every(
+                (e) => e.code === LoroManagerError.ImportPending
+              );
+              if (pendingOnly) {
+                // Loro retains causally-ahead updates. Pull the missing operations
+                // rather than resetting the document.
+                this.log(
+                  'debug',
+                  'engine: remote update pending on missing ops'
+                );
+                span.setAttr('outcome', 'pending');
+                void this.convergeFromServer();
+                return 'pending';
               }
-            );
-            span.error(importResult.error);
-            span.setAttr('outcome', 'reset');
-            this.reset();
-            return 'reset';
+
+              this.log(
+                'error',
+                'engine: failed to import remote update, resetting',
+                {
+                  err: JSON.stringify(importResult.error),
+                }
+              );
+              span.error(importResult.error);
+              span.setAttr('outcome', 'reset');
+              this.reset();
+              return 'reset';
+            }
+            span.setAttr('outcome', 'applied');
+            span.setAttr('did_change', importResult.value);
+            return 'applied';
           }
-          span.setAttr('outcome', 'applied');
-          span.setAttr('did_change', importResult.value);
-          return 'applied';
-        }
-      );
-    });
+        );
+      });
+      if (outcome !== 'deferred') return outcome;
+    }
+    return 'applied';
   }
 
   private handleSourceEvent(event: SyncSourceEvent) {
@@ -401,6 +520,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
         this.handleRemoteUpdate(event.snapshot);
         break;
       case 'reconnect':
+        this.health?.reconnect();
         this.log(
           'info',
           'engine: reconnect, requesting updates since current version'
@@ -515,6 +635,11 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   }
 }
 
+/** The state to write, or a function that builds it from the state stored now. */
+export type StateToSync<S extends GenericRootSchema> =
+  | InferType<S>
+  | ((stored: InferType<S> | undefined) => InferType<S>);
+
 export type ReactiveSyncEngine<S extends GenericRootSchema, D> = {
   isRunning: Accessor<boolean>;
   start: () => void;
@@ -522,7 +647,7 @@ export type ReactiveSyncEngine<S extends GenericRootSchema, D> = {
   reset: (
     snapshotThunk?: () => ResultAsync<Uint8Array, SyncError>
   ) => Promise<void>;
-  syncStateToLoro: (state: InferType<S>) => Promise<void>;
+  syncStateToLoro: (state: StateToSync<S>) => Promise<void>;
   syncAwarenessToLoro: (awareness: D) => void;
 };
 

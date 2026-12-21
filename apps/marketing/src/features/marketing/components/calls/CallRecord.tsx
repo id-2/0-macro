@@ -83,7 +83,7 @@ export function createCallPlayback(duration: number) {
 }
 export type CallPlayback = ReturnType<typeof createCallPlayback>;
 
-/** The call recording block header: label, Call Again, Ask Rox, Share. */
+/** The call recording block header: label, Call Again, Ask Macro, Share. */
 export function CallRecordTopBar(props: {
   title: string;
   onBack?: () => void;
@@ -117,14 +117,14 @@ export function CallRecordTopBar(props: {
         <Button
           variant="plain"
           size="md"
-          aria-label="Ask Rox"
+          aria-label="Ask Macro"
           onClick={props.onAsk}
           disabled={!props.onAsk}
-          tooltip="Ask Rox"
+          tooltip="Ask Macro"
           class="call-bar-action"
         >
           <Sparkle />
-          <span class="call-bar-label">Ask Rox</span>
+          <span class="call-bar-label">Ask Macro</span>
         </Button>
         <Button
           variant="plain"

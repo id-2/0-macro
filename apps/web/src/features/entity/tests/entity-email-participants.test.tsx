@@ -4,14 +4,14 @@ import { EntityEmailParticipants } from '../extractors/entity-email-participants
 import type { EmailEntity } from '../types/entity';
 
 // The viewer's address book knows notifications@cal.com as "Nathan Flurry"
-// (the first person who booked through it) and wolf@rox.one as a Rox user.
+// (the first person who booked through it) and wolf@rox.one as a Macro user.
 const addressBook: Record<string, string> = {
   'macro|notifications@cal.com': 'Nathan Flurry',
   'macro|wolf@rox.one': 'Wolf Ryan',
 };
 
 vi.mock('@core/user', () => ({
-  emailToMacroId: (email: string) => `macro|${email.toLowerCase()}`,
+  emailToRoxId: (email: string) => `macro|${email.toLowerCase()}`,
   getDisplayName: (id: string) => addressBook[id] ?? id.replace('macro|', ''),
 }));
 vi.mock('@core/context/user', () => ({
@@ -84,7 +84,7 @@ describe('EntityEmailParticipants', () => {
     expect(container.textContent).toBe('Cal.com, Nathan');
   });
 
-  it('falls back to the Rox display name when the message carries no From name', () => {
+  it('falls back to the Macro display name when the message carries no From name', () => {
     const { container } = render(() => (
       <EntityEmailParticipants
         entity={emailEntity([{ email: 'wolf@rox.one' }])}
@@ -116,7 +116,7 @@ describe('EntityEmailParticipants', () => {
     expect(container.textContent).toBe('Nathan Flurry');
   });
 
-  it("treats the row's inbox address, not the Rox login, as me", () => {
+  it("treats the row's inbox address, not the Macro login, as me", () => {
     const { container } = render(() => (
       <EntityEmailParticipants
         entity={emailEntity(

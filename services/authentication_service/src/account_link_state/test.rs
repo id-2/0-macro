@@ -39,10 +39,7 @@ fn payload_json(token: &str) -> String {
 
 #[test]
 fn payload_round_trips_deterministically() {
-    let payload = state(
-        Some("https://rox.one/app/inbox-link-callback"),
-        NOW + 3_600,
-    );
+    let payload = state(Some("https://rox.one/app/inbox-link-callback"), NOW + 3_600);
 
     let first_token = sign_account_link_state(&payload, &key()).unwrap();
     let second_token = sign_account_link_state(&payload, &key()).unwrap();
@@ -119,7 +116,7 @@ fn expiration_boundary_is_enforced_and_names_the_pending_link() {
     for current_timestamp in [NOW, NOW + 1] {
         assert_eq!(
             verify_signed_state(&token, &key(), current_timestamp),
-            Err(AccountLinkStateError::Expired { link_id: link_id() })
+            Err(AccountLinkStateError::Expired(Box::new(state(None, NOW))))
         );
     }
 }

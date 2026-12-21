@@ -1,17 +1,25 @@
 ---
 title: Add Macro MCP
 icon: "plug"
-description: Connect AI clients to the Rox MCP server.
+description: Connect AI clients to the Macro MCP server.
 ---
 
-Rox's MCP endpoint is:
+Macro's MCP endpoint is:
 
 ```text
 https://mcp-server.rox.one/mcp
 ```
 
-The server is remote; no local process is required. Authentication happens through Rox's OAuth flow when the client connects. Sign in with Google, a code sent to your email, or a password.
-MCP access is available on every Rox plan, including Free.
+The server is remote; no local process is required. Authentication happens through Macro's OAuth flow when the client connects. Sign in with Google, a code sent to your email, or a password.
+MCP access is available on every Macro plan, including Free.
+
+## Set up your Rox workspace with your AI
+
+1. On Home, open the setup card at the bottom of the sidebar. Pick your AI app and follow its connection instructions. Use the address shown in Rox, especially on a self-hosted installation.
+2. Sign in to Rox from your AI app. When Rox shows the connection as confirmed, copy the starter message into the app. If the app lists MCP prompts, you can choose `rox-setup` instead.
+3. Choose what to bring over and watch the checklist in Rox. A web chat cannot read files on your computer or retrieve your previous chats for you. You can optionally upload a standard ChatGPT or Claude JSON or ZIP export in Rox.
+
+An imported conversation is a read-only archive. To follow up, open a new Rox conversation from the archive. To connect email, a calendar, or another service, complete consent in the signed-in Rox window; your AI cannot consent for you. The window's **Undo import** action preserves existing data, items you edited after import, and services you personally connected.
 
 ## Claude
 
@@ -44,7 +52,7 @@ If your client runs on another machine, such as over SSH or in a container, a br
 1. Start the login on the remote machine. For Claude Code, run `claude mcp login macro --no-browser`. For Codex CLI, run `codex mcp login macro`.
 2. Open the printed link in a browser on your computer.
 3. Select **The app I'm connecting runs on another machine**, then choose how to sign in.
-4. After you sign in, Rox shows a link and a `curl` command. If your client asks for a redirect URL, as Claude Code does, paste the link. Otherwise, run the `curl` command on the remote machine while the client is waiting, as with Codex CLI.
+4. After you sign in, Macro shows a link and a `curl` command. If your client asks for a redirect URL, as Claude Code does, paste the link. Otherwise, run the `curl` command on the remote machine while the client is waiting, as with Codex CLI.
 
 ## IDE / JSON Configuration
 

@@ -1,6 +1,7 @@
 export default {
   // Destinations
   home: 'Home',
+  kb: 'Knowledge Base',
   notifications: 'Notifications',
   search: 'Search',
   drive: 'Drive',
@@ -12,7 +13,9 @@ export default {
   tasks: 'Tasks',
   calendar: 'Calendar',
   agents: 'Agents',
+  skills: 'Skills',
   customers: 'Customers',
+  contacts: 'Contacts',
   calls: 'Calls',
   reviews: 'Reviews',
   scheduling: 'Scheduling',
@@ -21,6 +24,14 @@ export default {
   forYou: 'For you',
   recent: 'Recent',
   settings: 'Settings',
+
+  // A view's own navigation: the sidebar toggle, and back to the list
+  showSidebar: 'Show sidebar',
+  hideSidebar: 'Hide sidebar',
+  showNavigation: 'Show navigation',
+  hideNavigation: 'Hide navigation',
+  sidebar: 'Sidebar',
+  backToList: 'Back',
 
   // Go-to shortcuts
   goTo: 'Go to {{label}}',
@@ -37,9 +48,12 @@ export default {
   // Rail buttons
   hideFromSidebar: 'Hide from sidebar',
   unreadItems: 'Unread items',
-  unseenItems: {
-    one: '{{count}} unseen item',
-    other: '{{count}} unseen items',
+  unreadNotifications: {
+    one: '{{count}} unread notification',
+    other: '{{count}} unread notifications',
+  },
+  manyUnreadNotifications: {
+    other: 'More than {{count}} unread notifications',
   },
   activeCall: 'Active call',
   returnToCall: 'Return to call',
@@ -47,7 +61,7 @@ export default {
   more: 'More',
   moreOptions: 'More options',
   create: 'Create',
-  getMobileApp: 'Get the mobile app',
+  downloads: 'Downloads',
   help: 'Help',
   helpMessage: 'Message support',
   helpCall: 'Book a call',
@@ -57,7 +71,7 @@ export default {
   // Customize sidebar
   customizeSidebar: 'Customize sidebar',
   customizeSidebarDescription:
-    'Choose which apps appear in the sidebar and drag to reorder them. Home always stays first.',
+    'Choose which apps appear in the sidebar and drag to reorder them. Rox opens to the top app.',
   moveItemUp: 'Move {{label}} up',
   moveItemDown: 'Move {{label}} down',
   dragToReorder: 'Drag to reorder',
@@ -71,10 +85,7 @@ export default {
   updateWebFailedLoadDescription:
     "Part of Rox couldn't load because a new version is out. Reload the page to use it.",
   updateReload: 'Reload',
-  updateReadyTitle: 'Update ready',
-  updateBundleDescription:
-    'A new version of the Rox desktop app has downloaded. Update to start using it.',
-  updateAction: 'Update',
+  updateApplied: 'Page reloaded to start latest version of Rox.',
   updateDesktopReadyTitle: 'Desktop app update ready',
   updateNativeDescription:
     'Restart Rox to install it, or keep working and it installs when you quit.',
@@ -82,4 +93,11 @@ export default {
   updateNativePreparingDescription:
     'Saving your work before Rox restarts to install the update.',
   updatePreparingRestart: 'Preparing to restart…',
+  updateDesktopFailedTitle: "Couldn't install the desktop app update",
+  updateNativeFailedDownloadingDescription:
+    'Rox is still on the version you had. The update is downloading again so you can try again.',
+  updateNativeFailedDescription:
+    'Rox is still on the version you had. Restart Rox to try installing the update again.',
+  updateDownloading: 'Downloading…',
+  updateTryAgain: 'Try again',
 };

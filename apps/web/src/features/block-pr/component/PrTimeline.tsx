@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { InputSnapshot } from '@channel/Input/types';
 import type { DiscussionSource } from '@core/comments/discussion';
 import {
@@ -10,8 +11,9 @@ import { ENABLE_PR_DISCUSSION_INPUT } from '@core/constant/featureFlags';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import CaretRight from '@icon/system/regular/caret-right.svg';
 import type { GithubPullRequestComment } from '@service-storage/generated/schemas';
+import { Key } from '@solid-primitives/keyed';
 import { ToggleSwitch } from '@ui';
-import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
+import { createMemo, createSignal, Match, Show, Switch } from 'solid-js';
 
 import { buildTimeline } from '../data/timeline';
 import { isGithubBotLogin } from '../util/githubMarkdown';
@@ -20,7 +22,7 @@ import { GithubMessageView } from './GithubMessageView';
 /**
  * Unified PR discussion section, styled like the task block's: a collapsible
  * "Discussion" divider over read-only GitHub comments interleaved by
- * timestamp with editable Rox discussion threads, plus a composer.
+ * timestamp with editable Macro discussion threads, plus a composer.
  */
 export function PrTimeline(props: {
   githubItems: GithubPullRequestComment[];
@@ -64,7 +66,7 @@ export function PrTimeline(props: {
           ) : (
             <CaretRight class="size-3" />
           )}
-          <span class="text-xs">Discussion</span>
+          <span class="text-xs">{t('prPage.discussion')}</span>
         </button>
         <div class="flex-1 border-t border-edge-muted" />
         <Show when={botCount() > 0}>
@@ -72,7 +74,7 @@ export function PrTimeline(props: {
             class="shrink-0"
             checked={hideBots()}
             onChange={setHideBots}
-            label={`Hide bots (${botCount()})`}
+            label={t('prPage.hideBotsCount', { count: botCount() })}
             labelClass="text-xs text-ink-muted"
           />
         </Show>
@@ -82,25 +84,46 @@ export function PrTimeline(props: {
         <DiscussionProvider source={props.source}>
           <StaticMarkdownContext>
             <div class="py-2 flex flex-col text-xs">
-              <For each={entries()}>
-                {(entry) => (
-                  <Switch>
-                    <Match when={entry.kind === 'github-comment' && entry}>
-                      {(commentEntry) => (
-                        <GithubMessageView
-                          comment={commentEntry().item}
-                          replies={commentEntry().replies}
-                        />
-                      )}
-                    </Match>
-                    <Match when={entry.kind === 'macro-thread' && entry}>
-                      {(threadEntry) => (
-                        <DiscussionThreadView thread={threadEntry().thread} />
-                      )}
-                    </Match>
-                  </Switch>
-                )}
-              </For>
+              <Key
+                each={entries()}
+                by={(entry) =>
+                  entry.kind === 'github-comment'
+                    ? `github:${entry.item.source}:${entry.item.id}`
+                    : `macro:${entry.thread.id}`
+                }
+              >
+                {(entry) => {
+                  const comment = () => {
+                    const current = entry();
+                    return current.kind === 'github-comment'
+                      ? current
+                      : undefined;
+                  };
+                  const thread = () => {
+                    const current = entry();
+                    return current.kind === 'macro-thread'
+                      ? current
+                      : undefined;
+                  };
+                  return (
+                    <Switch>
+                      <Match when={comment()}>
+                        {(commentEntry) => (
+                          <GithubMessageView
+                            comment={commentEntry().item}
+                            replies={commentEntry().replies}
+                          />
+                        )}
+                      </Match>
+                      <Match when={thread()}>
+                        {(threadEntry) => (
+                          <DiscussionThreadView thread={threadEntry().thread} />
+                        )}
+                      </Match>
+                    </Switch>
+                  );
+                }}
+              </Key>
 
               <Show when={ENABLE_PR_DISCUSSION_INPUT && props.source.canEdit()}>
                 <div class="pt-2">

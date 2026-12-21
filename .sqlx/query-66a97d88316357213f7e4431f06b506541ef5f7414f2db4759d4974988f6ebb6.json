@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT values\n        FROM entity_properties\n        WHERE entity_id = $1\n          AND entity_type = 'DOCUMENT'::property_entity_type\n          AND property_definition_id = $2\n        FOR UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "values",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "66a97d88316357213f7e4431f06b506541ef5f7414f2db4759d4974988f6ebb6"
+}

@@ -1,0 +1,98 @@
+import type { Result } from 'neverthrow';
+import {
+  type Accessor,
+  createContext,
+  type ParentProps,
+  useContext,
+} from 'solid-js';
+import type {
+  ApplyOutcome,
+  Change,
+  ExtensionDetails,
+  ExtensionFailure,
+  ExtensionPlatform,
+  ExtensionSummary,
+  Plan,
+  ProfileList,
+} from '../core/types';
+
+export type ExtensionResult<T> = Promise<Result<T, ExtensionFailure>>;
+
+/**
+ * A read the surface watches. `data` is undefined until the first answer for
+ * the current input; it stays while a later refetch fails, and `failure`
+ * then reports the failure beside it.
+ */
+export type Loadable<T> = {
+  data: Accessor<T | undefined>;
+  loading: Accessor<boolean>;
+  failure: Accessor<ExtensionFailure | undefined>;
+  retry(): void;
+};
+
+export type CatalogInput = {
+  profileId: string;
+  query: string;
+  scope: 'all' | 'installed' | 'updates';
+  category?: string;
+  compat?: 'compatible' | 'all';
+  platform?: ExtensionPlatform;
+  access?: string;
+};
+
+/**
+ * The one management service, as the surface needs it. Search matching,
+ * plans, consent and permission checks happen in the service, so the agent
+ * tool, the SDK and this UI get the same answers.
+ */
+export type ExtensionsSource = {
+  profiles(): Loadable<ProfileList>;
+  catalog(
+    input: Accessor<CatalogInput | undefined>
+  ): Loadable<ExtensionSummary[]>;
+  details(
+    input: Accessor<{ profileId: string; packageId: string } | undefined>
+  ): Loadable<ExtensionDetails>;
+  /** Writes a `planned` operation row; nothing changes yet. */
+  plan(profileId: string, changes: Change[]): ExtensionResult<Plan>;
+  /** A person's stored consent to exactly this plan digest. */
+  consent(plan: Plan): ExtensionResult<void>;
+  apply(plan: Plan): ExtensionResult<ApplyOutcome>;
+  /** The stored result or current phase of an operation whose answer was lost. */
+  operation(plan: Plan): ExtensionResult<ApplyOutcome>;
+  revoke(
+    profileId: string,
+    packageId: string,
+    capabilities: string[],
+    operationId: string
+  ): ExtensionResult<void>;
+  checkHealth(profileId: string, packageId: string): ExtensionResult<void>;
+};
+
+export type ExtensionsCapabilities = {
+  source: ExtensionsSource;
+  /** Interface language; package texts pick it, then English. */
+  language: Accessor<string>;
+  /** Platform of this device, for the "unsupported" state. */
+  device: ExtensionPlatform;
+  /** A fresh idempotency key for revoke. */
+  newOperationId(): string;
+};
+
+const ExtensionsContext = createContext<ExtensionsCapabilities>();
+
+export function ExtensionsProvider(
+  props: ParentProps<{ value: ExtensionsCapabilities }>
+) {
+  return (
+    <ExtensionsContext.Provider value={props.value}>
+      {props.children}
+    </ExtensionsContext.Provider>
+  );
+}
+
+export function useExtensions(): ExtensionsCapabilities {
+  const value = useContext(ExtensionsContext);
+  if (!value) throw new Error('ExtensionsProvider is required');
+  return value;
+}

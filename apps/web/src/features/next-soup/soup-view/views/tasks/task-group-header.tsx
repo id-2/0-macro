@@ -2,7 +2,7 @@ import type { GroupHeaderProps } from '@app/features/next-soup/create-soup-state
 import { SoupSectionHeader } from '@app/features/next-soup/soup-view/section-header';
 import { useSoupView } from '@app/features/next-soup/soup-view/soup-view-context';
 import { UserIcon } from '@core/component/UserIcon';
-import { getDisplayName, type MacroId, tryMacroId } from '@core/user';
+import { getDisplayName, type RoxId, tryRoxId } from '@core/user';
 import ChevronRightIcon from '@icon/system/regular/caret-right.svg';
 import CircleDashed from '@icon/system/regular/circle-dashed.svg';
 import { PROPERTY_OPTION_IDS, SYSTEM_PROPERTY_IDS } from '@property';
@@ -11,7 +11,7 @@ import { cn, Layer } from '@ui';
 import { createMemo, Match, Switch } from 'solid-js';
 
 const AssigneeGroupContent = (props: {
-  assigneeId: MacroId;
+  assigneeId: RoxId;
   fallbackLabel: string;
 }) => {
   const assigneeName = () =>
@@ -52,13 +52,12 @@ export const TaskGroupHeader = (
     const field = groupByField();
     if (
       field?.type !== 'property' ||
-      (field.propertyDefinitionId !== SYSTEM_PROPERTY_IDS.ASSIGNEES &&
-        field.propertyDefinitionId !== SYSTEM_PROPERTY_IDS.COMPANY_OWNER) ||
+      field.propertyDefinitionId !== SYSTEM_PROPERTY_IDS.ASSIGNEES ||
       props.group.key === ''
     ) {
       return;
     }
-    return tryMacroId(props.group.key);
+    return tryRoxId(props.group.key);
   });
 
   const statusTint = createMemo(() => {

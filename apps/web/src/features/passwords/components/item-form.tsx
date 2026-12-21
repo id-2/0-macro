@@ -27,6 +27,7 @@ function Field(props: {
   label: string;
   for: string;
   error?: string;
+  errorId?: string;
   children: JSX.Element;
 }) {
   return (
@@ -36,7 +37,9 @@ function Field(props: {
       </label>
       {props.children}
       <Show when={props.error}>
-        <span class="text-xs text-failure-ink">{props.error}</span>
+        <span id={props.errorId} role="alert" class="text-xs text-failure-ink">
+          {props.error}
+        </span>
       </Show>
     </div>
   );
@@ -53,7 +56,7 @@ export function ItemForm(props: {
   hasTotp: boolean;
   validation?: 'name' | 'url' | 'totp';
   folders: PasswordFolder[];
-  /** Sharing is chosen when an item is created; Share changes it later. */
+  /** Sharing and the initial favorite are chosen on create; detail controls change them later. */
   isNew: boolean;
   onChange: (draft: PasswordDraft) => void;
   onTotpKey: (value: string) => void;
@@ -96,6 +99,7 @@ export function ItemForm(props: {
       <Field
         label={t('passwords.name')}
         for={id('name')}
+        errorId={`${id('name')}-error`}
         error={
           props.validation === 'name' ? t('passwords.requiredName') : undefined
         }
@@ -104,6 +108,9 @@ export function ItemForm(props: {
           id={id('name')}
           value={props.draft.name}
           aria-invalid={props.validation === 'name'}
+          aria-describedby={
+            props.validation === 'name' ? `${id('name')}-error` : undefined
+          }
           autocomplete="off"
           onInput={(event) =>
             props.onChange({ ...props.draft, name: event.currentTarget.value })
@@ -115,6 +122,7 @@ export function ItemForm(props: {
           <Field
             label={t(`passwords.slot_${entry.label}`)}
             for={id(entry.slot)}
+            errorId={`${id(entry.slot)}-error`}
             error={
               entry.slot === 'url' && props.validation === 'url'
                 ? t('passwords.invalidUrl')
@@ -146,6 +154,11 @@ export function ItemForm(props: {
                   spellcheck={false}
                   aria-invalid={
                     entry.slot === 'url' && props.validation === 'url'
+                  }
+                  aria-describedby={
+                    entry.slot === 'url' && props.validation === 'url'
+                      ? `${id(entry.slot)}-error`
+                      : undefined
                   }
                   value={slotValue(entry.slot)}
                   onInput={(event) =>
@@ -221,6 +234,7 @@ export function ItemForm(props: {
         <Field
           label={t('passwords.totp')}
           for={id('totp')}
+          errorId={`${id('totp')}-error`}
           error={
             props.validation === 'totp'
               ? t('passwords.totpRequired')
@@ -234,6 +248,9 @@ export function ItemForm(props: {
             spellcheck={false}
             placeholder={t('passwords.totpSeed')}
             aria-invalid={props.validation === 'totp'}
+            aria-describedby={
+              props.validation === 'totp' ? `${id('totp')}-error` : undefined
+            }
             value={props.totpKey}
             onInput={(event) => props.onTotpKey(event.currentTarget.value)}
           />
@@ -336,13 +353,17 @@ export function ItemForm(props: {
             </Dropdown.Content>
           </Dropdown>
         </Show>
-        <Checkbox
-          checked={props.draft.favorite}
-          onChange={(favorite) => props.onChange({ ...props.draft, favorite })}
-        >
-          <Checkbox.Control />
-          <Checkbox.Label>{t('passwords.favorite')}</Checkbox.Label>
-        </Checkbox>
+        <Show when={props.isNew}>
+          <Checkbox
+            checked={props.draft.favorite}
+            onChange={(favorite) =>
+              props.onChange({ ...props.draft, favorite })
+            }
+          >
+            <Checkbox.Control />
+            <Checkbox.Label>{t('passwords.favorite')}</Checkbox.Label>
+          </Checkbox>
+        </Show>
       </div>
     </div>
   );

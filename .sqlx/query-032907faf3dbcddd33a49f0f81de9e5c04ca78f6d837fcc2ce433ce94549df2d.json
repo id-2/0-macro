@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE \"rox_user_email_verification\"\n        SET \"is_verified\" = true\n        WHERE \"email\" = $1 AND \"rox_user_id\" = $2 AND NOT \"is_verified\"\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "032907faf3dbcddd33a49f0f81de9e5c04ca78f6d837fcc2ce433ce94549df2d"
+}

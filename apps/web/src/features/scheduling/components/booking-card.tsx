@@ -1,3 +1,4 @@
+import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import {
   ContextMenuContent,
@@ -7,6 +8,7 @@ import {
 } from '@core/component/ContextMenu';
 import { touchHandler } from '@core/directive/touchHandler';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { formatDuration } from '@core/util/duration';
 import External from '@icon/system/regular/arrow-square-out.svg';
 import Calendar from '@icon/system/regular/calendar-blank.svg';
 import Check from '@icon/system/regular/check.svg';
@@ -36,6 +38,8 @@ import { SchedulingDrawerHeader } from './scheduling-drawer-header';
 export function BookingCard(props: {
   booking: Booking;
   timeZone: string;
+  /** A 12-hour (`true`) or 24-hour (`false`) clock; the locale's when unset. */
+  hour12?: boolean;
   canManageBookings: boolean;
   currentUserId: string;
   busyId: string;
@@ -106,10 +110,10 @@ export function BookingCard(props: {
         60000
     );
   const time = createMemo(() =>
-    bookingTimeRangeDisplay(props.booking, props.timeZone)
+    bookingTimeRangeDisplay(props.booking, props.timeZone, props.hour12)
   );
   const date = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(undefined, {
+    new Intl.DateTimeFormat(formatLocale(), {
       timeZone: props.timeZone,
       ...options,
     }).format(new Date(props.booking.startsAt));
@@ -164,7 +168,7 @@ export function BookingCard(props: {
             class={menu.context ? MENU_ITEM_CLASS : undefined}
             onSelect={() => showDetails(false)}
           >
-            <Info class="size-4" /> Details
+            <Info class="size-4" /> {t('scheduling.detailsAction')}
           </Item>
           <Show when={join()}>
             {(url) => (
@@ -175,7 +179,7 @@ export function BookingCard(props: {
                   window.open(url(), '_blank', 'noopener,noreferrer');
                 }}
               >
-                <External class="size-4" /> Join meeting
+                <External class="size-4" /> {t('scheduling.joinMeeting')}
               </Item>
             )}
           </Show>
@@ -192,7 +196,7 @@ export function BookingCard(props: {
                       props.onApprove(props.booking.id);
                   }}
                 >
-                  <Check class="size-4" /> Confirm
+                  <Check class="size-4" /> {t('scheduling.confirm')}
                 </Item>
               </Show>
               <Show when={props.booking.status !== 'failed'}>
@@ -204,7 +208,7 @@ export function BookingCard(props: {
                       props.onManage(props.booking.id);
                   }}
                 >
-                  <Calendar class="size-4" /> Reschedule
+                  <Calendar class="size-4" /> {t('scheduling.reschedule')}
                 </Item>
               </Show>
             </Show>
@@ -214,7 +218,9 @@ export function BookingCard(props: {
               onSelect={() => showDetails(true)}
             >
               <X class="size-4" />{' '}
-              {props.booking.status === 'pending' ? 'Decline' : 'Cancel'}
+              {props.booking.status === 'pending'
+                ? t('scheduling.decline')
+                : t('scheduling.cancel')}
             </Item>
           </Group>
         </Show>
@@ -303,7 +309,9 @@ export function BookingCard(props: {
                   <span class="min-w-0 break-words">{props.booking.title}</span>
                 </h3>
                 <Show when={(props.booking.rescheduleCount ?? 0) > 0}>
-                  <span class="text-xs text-ink-muted">Rescheduled</span>
+                  <span class="text-xs text-ink-muted">
+                    {t('scheduling.rescheduled')}
+                  </span>
                 </Show>
               </div>
               <div class="flex min-w-0 flex-col gap-1 text-sm">
@@ -348,13 +356,15 @@ export function BookingCard(props: {
                     </Show>
                   </div>
                   <Show when={time().endDate}>
-                    <span class="block">Ends {time().endDate}</span>
+                    <span class="block">
+                      {t('scheduling.endsOn', { date: time().endDate ?? '' })}
+                    </span>
                   </Show>
                 </div>
               </div>
               <span class="flex items-center gap-1.5 whitespace-nowrap">
                 <Timer aria-hidden="true" class="size-3.5 shrink-0" />
-                {duration()} mins
+                {formatDuration(duration(), interfaceLanguage())}
               </span>
               <Show when={props.hostNames}>
                 <span class="flex min-w-0 max-w-full shrink-0 items-center gap-1.5">
@@ -400,7 +410,7 @@ export function BookingCard(props: {
                   class={buttonClasses({ variant: 'secondary', size: 'md' })}
                 >
                   <External aria-hidden="true" class="size-3.5" />
-                  Join meeting
+                  {t('scheduling.joinMeeting')}
                 </a>
               )}
             </Show>
@@ -415,13 +425,13 @@ export function BookingCard(props: {
                 disabled={!!props.busyId}
                 onClick={() => props.onApprove(props.booking.id)}
               >
-                Confirm
+                {t('scheduling.confirm')}
               </Button>
             </Show>
           </div>
           <Show when={props.busyId === props.booking.id}>
             <span role="status" class="col-span-2 text-xs text-ink-muted">
-              Updating booking…
+              {t('scheduling.updatingBooking')}
             </span>
           </Show>
         </ContextMenuTrigger>
@@ -447,11 +457,11 @@ export function BookingCard(props: {
         >
           <MobileDrawer.Portal>
             <MobileDrawer.Overlay />
-            <MobileDrawer.Content aria-label="Booking actions">
+            <MobileDrawer.Content aria-label={t('scheduling.bookingActions')}>
               <MobileDrawer.Handle class="pb-1" />
               <SchedulingDrawerHeader
                 title={props.booking.title}
-                closeLabel="Close booking actions"
+                closeLabel={t('scheduling.closeBookingActions')}
                 onClose={() => setDrawerOpen(false)}
               />
               <MobileDrawer.ScrollBody

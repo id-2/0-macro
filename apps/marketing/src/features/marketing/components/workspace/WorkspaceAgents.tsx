@@ -81,7 +81,7 @@ export function WorkspaceAgents(props: {
                         ? session()?.title
                         : 'New conversation'}
             </span>
-            <Show when={conversation() && session()?.runtime !== 'Rox'}>
+            <Show when={conversation() && session()?.runtime !== 'Macro'}>
               <span class="ml-auto flex gap-2 items-center text-xs text-success">
                 <GitPull class="size-4" />
                 {pullRequest()}
@@ -225,8 +225,8 @@ export function WorkspaceAgents(props: {
                       <h1 class="text-xl text-ink mb-6">Routines</h1>
                       <p>No routines yet</p>
                       <p class="mt-2">
-                        Create a routine to run an agent on a schedule or a Rox
-                        event.
+                        Create a routine to run an agent on a schedule or a
+                        Macro event.
                       </p>
                       <p class="mt-6 text-xs">
                         Scheduling is unavailable in this local sample.
@@ -237,7 +237,7 @@ export function WorkspaceAgents(props: {
                   <div class="mx-auto max-w-3xl p-8">
                     <h1 class="text-2xl font-medium mb-6">Connections</h1>
                     <div class="text-sm text-ink-muted mb-6">
-                      Connect the tools your team already uses so Rox's agent
+                      Connect the tools your team already uses so Macro's agent
                       can work in them.
                     </div>
                     <For each={['Gmail', 'Google Calendar', 'GitHub', 'Slack']}>
@@ -255,9 +255,9 @@ export function WorkspaceAgents(props: {
                 <div class="sample-agent-catalog">
                   <h1 class="text-2xl font-medium mb-2">Agents</h1>
                   <div class="text-sm text-ink-muted leading-6 mb-6">
-                    Agents let you customize your Rox AI experience by combining
-                    a unique name, specific instructions, default model, and
-                    harness.
+                    Agents let you customize your Macro AI experience by
+                    combining a unique name, specific instructions, default
+                    model, and harness.
                   </div>
                   <div class="rounded-xl border border-edge-muted bg-surface-2 p-6 mb-8">
                     <div class="mb-5 flex items-center gap-2 text-xs font-medium text-ink-muted">
@@ -265,11 +265,12 @@ export function WorkspaceAgents(props: {
                       Bring your own agent
                     </div>
                     <h2 class="text-xl font-medium tracking-tight mb-3">
-                      Bring <span class="text-accent">Claude Code</span> to Rox.
+                      Bring <span class="text-accent">Claude Code</span> to
+                      Macro.
                     </h2>
                     <p class="text-sm text-ink-muted leading-relaxed">
                       Your agent, on your machine. Connect a runtime with
-                      roxd, then give your agent instructions and a place in
+                      macrod, then give your agent instructions and a place in
                       your workspace.
                     </p>
                   </div>

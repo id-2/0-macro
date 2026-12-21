@@ -2,12 +2,15 @@ use crate::cognition::api::context::DcsAuthorizationService;
 use anyhow::Result;
 use axum::extract::{Json, State};
 use axum::{extract, http::StatusCode};
-use macro_authorization::{OptionalMacroAuthorizationExtractor, UserOrInternalService};
-use model::chat::preview::{ChatPreview, ChatPreviewData, ChatPreviewV2, WithChatId};
 use serde::{Deserialize, Serialize};
+use shared_types::chat::preview::{ChatPreview, ChatPreviewData, ChatPreviewV2, WithChatId};
 use sqlx::PgPool;
 use std::collections::HashSet;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternalService,
+};
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct GetBatchPreviewRequest {
@@ -43,7 +46,7 @@ pub async fn handler(
     let chat_ids: Vec<String> = unique_chat_ids.into_iter().collect();
 
     let chat_preview_results =
-        macro_db_client::chat::preview::batch_get_document_preview_v2(&db, &chat_ids)
+        rox_db_client::chat::preview::batch_get_document_preview_v2(&db, &chat_ids)
             .await
             .map_err(|e| {
                 tracing::error!(error = %e,  "unable to get batch preview");

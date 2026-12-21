@@ -1,0 +1,16 @@
+id: tsx-animate-spin-only-in-spinner
+snapshots:
+  ? |
+    <SpinnerIcon class="size-4 animate-spin" />
+  : labels:
+    - source: size-4 animate-spin
+      style: primary
+      start: 20
+      end: 39
+  ? |
+    <svg class="motion-safe:animate-spin" />
+  : labels:
+    - source: motion-safe:animate-spin
+      style: primary
+      start: 12
+      end: 36

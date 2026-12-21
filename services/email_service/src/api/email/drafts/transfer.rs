@@ -4,14 +4,17 @@ use axum::{
     extract::{Path, State},
 };
 use axum_extra::extract::Cached;
-use email::inbound::axum::{
-    api_types::ApiAttachmentDraft, axum_impls::EmailLinkExtractor,
-    thread_labels_router::UpdateThreadLabelError,
-};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    email_inbound::axum::api_types::ApiAttachmentDraft,
+    email_inbound::axum::axum_impls::EmailLinkExtractor,
+    email_inbound::axum::thread_labels_router::UpdateThreadLabelError,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 /// Reuse the same operation ID when retrying after a lost response.
 #[derive(Deserialize, ToSchema)]
@@ -36,7 +39,7 @@ pub struct TransferDraftResponse {
     responses((status=200,body=TransferDraftResponse),(status=403),(status=404),(status=409),(status=500)))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<EmailSvc, AuthorizationService>>,
     Path(source_id): Path<Uuid>,
     Json(request): Json<TransferDraftRequest>,
@@ -44,8 +47,8 @@ pub async fn handler(
     let receipt = ctx
         .draft_transfers
         .transfer(
-            authorization.authorization.user.macro_user_id,
-            email::domain::draft_transfer::DraftTransferRequest {
+            authorization.authorization.user.rox_user_id,
+            email_core::draft_transfer::DraftTransferRequest {
                 draft_generation: request.draft_generation,
                 id: request.operation_id,
                 source_id,
@@ -72,12 +75,12 @@ pub struct TransferRecoveryResponse {
     params(("id"=Uuid,Path)),responses((status=200,body=TransferRecoveryResponse),(status=403),(status=500)))]
 pub async fn recover(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<TransferRecoveryResponse>, UpdateThreadLabelError> {
     let result = ctx
         .draft_transfers
-        .recover(authorization.authorization.user.macro_user_id, id)
+        .recover(authorization.authorization.user.rox_user_id, id)
         .await?;
     Ok(Json(TransferRecoveryResponse {
         committed: result.map(|r| TransferDraftResponse {

@@ -13,7 +13,7 @@ import {
   type TagMentionInfo,
   TagMentionNode,
   validTriggerPosition,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -79,9 +79,9 @@ function registerHashSymbolListener(
         $collapseInlineSearch(props.peerIdValidator);
       });
       props.menu.closeMenu();
-      return;
+      return false;
     }
-    editor.dispatchCommand(TYPE_HASH_SYMBOL_COMMAND, undefined);
+    return editor.dispatchCommand(TYPE_HASH_SYMBOL_COMMAND, undefined);
   });
 }
 

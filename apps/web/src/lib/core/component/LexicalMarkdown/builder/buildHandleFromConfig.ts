@@ -1,6 +1,6 @@
 import { handleFileFolderDrop } from '@core/util/upload';
-import type { EditorType } from '@macro-inc/lexical-core';
-import { Telemetry } from '@macro-inc/observability';
+import type { EditorType } from '@rox-one/lexical-core';
+import { Telemetry } from '@rox-one/observability';
 import type { SerializedEditorState } from 'lexical';
 import { createSignal } from 'solid-js';
 import { createLexicalWrapper } from '../context/LexicalWrapperContext';
@@ -197,6 +197,7 @@ export function buildHandleFromConfig(config: EditorConfig): EditorHandle {
           onCreateMention: config.mentions.onCreate,
           onRemoveMention: config.mentions.onRemove,
           sourceDocumentId: config.mentions.sourceDocumentId,
+          keepsAsText: config.mentions.keepsAsText,
         })
       );
     }
@@ -309,6 +310,7 @@ export function buildHandleFromConfig(config: EditorConfig): EditorHandle {
       codePlugin({
         accessories: accessoryStore,
         setAccessories: setAccessoryStore,
+        promptBlocks: config.code.promptBlocks,
       })
     );
   }

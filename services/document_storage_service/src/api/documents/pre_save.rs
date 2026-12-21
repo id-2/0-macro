@@ -15,18 +15,20 @@ use axum::{
 };
 
 use crate::api::context::{AuthorizationService, EntityAccessService};
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
 #[allow(unused_imports)]
 use futures::stream::StreamExt;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::GenericErrorResponse;
+use shared_types::response::GenericErrorResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
-use model::{
+use shared_types::{
     document::{ContentType, DocumentBasic, FileType},
     response::{GenericResponse, PresignedUrl},
 };
 
-use models_permissions::share_permission::access_level::EditAccessLevel;
+use permissions_types::share_permission::access_level::EditAccessLevel;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -47,16 +49,17 @@ pub struct Params {
             (status = 200, body=PreSaveDocumentResponse),
             (status = 401, body=GenericErrorResponse),
             (status = 404, body=GenericErrorResponse),
+            (status = 409, description = "New parts for a Word document edited in Macro: change it through the Word document tools.", body=GenericErrorResponse),
             (status = 500, body=GenericErrorResponse),
         ),
     )]
-#[tracing::instrument(skip(state, document_context, user, req, _access), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(state, document_context, user, req, _access), fields(user_id=?user.authorization.user.rox_user_id))]
 #[allow(deprecated, reason = "we just want deprecated to show up in utoipa")]
 #[deprecated(note = "we no longer support editing docx files as they are now converted to pdf.")]
 pub async fn presave_document_handler(
     _access: DocumentAccessExtractor<EditAccessLevel, EntityAccessService, AuthorizationService>,
     State(state): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     document_context: Extension<DocumentBasic>,
     Path(Params { document_id }): Path<Params>,
     Json(req): Json<PreSaveDocumentRequest>,
@@ -86,6 +89,12 @@ pub async fn presave_document_handler(
             .message("cannot perform pre save on pdf")
             .is_error(true)
             .send(StatusCode::BAD_REQUEST);
+    }
+
+    if let Some(refused) =
+        super::save_document::refuse_new_parts(&state, &document_id, &document_context).await
+    {
+        return refused;
     }
 
     tracing::trace!("finding non existing shas");

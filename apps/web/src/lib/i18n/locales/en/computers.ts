@@ -1,35 +1,16 @@
 export default {
   needsAttention: 'Needs attention — contact support',
   purchased: 'Computer purchased. Provisioning now.',
-  purchaseConfirming:
-    'Confirming your payment. Setup starts once it goes through.',
+  purchaseConfirming: 'Reserving your computer. Setup starts in a moment.',
   purchaseFailed: "Couldn't buy the computer. Please try again.",
   powerOnFailed: "Couldn't turn the computer on.",
   powerOffFailed: "Couldn't turn it off.",
-  cancelFailed: "Couldn't cancel the computer.",
-  keepFailed: "Couldn't keep the computer.",
-  restoreFailed: "Couldn't restore the computer. Try again.",
   releaseFailed: "Couldn't release the computer. Try again.",
   title: 'Rox computers',
   loadFailed: "Could not load your team's computers. Try refreshing this page.",
   getComputer: 'Get a Rox computer',
   continue: 'Continue',
-  included: 'Included',
-  cancelOn: '{{name}} cancels on {{date}}.',
-  cancelAtPeriodEnd: '{{name}} cancels at the end of this billing period.',
-  keeping: 'Keeping {{name}}.',
-  restored: '{{name}} restored',
   released: '{{name}} released',
-  billingHint:
-    'Computers are billed on your team subscription. Manage them in Settings → Machines.',
-  cancels: 'Cancels {{date}}',
-  keptUntil: 'Kept until {{date}}',
-  pastDue: 'Payment past due',
-  claudeSignInConflict:
-    'Another sign-in is in progress on this computer — try again shortly',
-  claudeStartFailed: 'Could not start Claude sign-in. Please try again.',
-  claudeCompleteFailed:
-    'Could not complete Claude sign-in. Check the code and try again.',
   claudeCreditsFailed: 'Could not switch to Rox credits. Please try again.',
   claudeSignIn: 'Sign in with Claude',
   claudeInvalidCode:
@@ -38,8 +19,6 @@ export default {
   claudeTryAgain: 'Try again',
   openClaudeSignIn: 'Open claude.ai',
   claudeSignInTitle: 'Sign in with Claude',
-  claudeSignInSteps:
-    "We'll open claude.ai in a new tab. Sign in, copy the code it shows, then come back here and paste it.",
   claudeSignInDescription:
     'Use your Claude Pro or Max plan on this computer instead of Rox credits.',
   claudeStepOpen: 'Sign in on claude.ai',
@@ -52,8 +31,7 @@ export default {
   claudeUnreachable:
     "Can't reach the computer right now. Try again in a moment.",
   claudeBusy: 'The computer is busy. Try again in a moment.',
-  claudeTimedOut:
-    "The computer didn't answer in time. Get a new link to try again.",
+  claudeTimedOut: "The computer didn't answer in time. Send the code again.",
   claudeFailed: 'Something went wrong signing in.',
   claudeStepDone: 'done',
   claudeFailedAfterClose:
@@ -75,9 +53,6 @@ export default {
     'Everyone using this computer can use this sign-in. Revoke it any time in claude.ai settings.',
   claudeCredits: 'Claude: Rox credits',
   buying: 'Buying',
-  standard: 'Standard',
-  large: 'Large',
-  xl: 'XL',
   stepCreating: 'Creating the computer',
   stepBooting: 'Starting up',
   stepConnecting: 'Connecting to Rox',
@@ -87,19 +62,31 @@ export default {
   waitingForCapacityHint:
     'Turn off or release another computer on this host to make room',
   starting: 'Starting…',
+  unhealthy: 'Not responding',
+  unhealthyHint: "It's back once it reconnects; Rox restarts it if it doesn't",
   stopping: 'Turning off',
   stopped: 'Powered off',
   failed: 'Failed',
   failedBecause: 'Setup failed: {{reason}}',
   failedHint: 'Rox is looking into it. Contact support if it stays failed.',
   retry: 'Retry',
+  retrying: 'Retrying…',
   retryFailed: "Couldn't retry. Try again.",
   releasedStatus: 'Released',
-  offerSpecs: '{{cpus}} vCPU · {{memory}} GB · {{disk}} GB',
-  computerSpecs: '{{size}} · {{cpus}} vCPU · {{memory}} GB · {{disk}} GB',
-  priceMonthly: '{{amount}}/month',
-  priceYearly: '{{amount}}/year',
-  priceInterval: '{{amount}}/{{interval}}',
+  specs: '{{cpus}} vCPU · {{memory}} GB · {{disk}} GB',
+  offerLine: '{{specs}} · {{availability}}',
+  soldOut: 'Sold out',
+  usageCpu: 'CPU',
+  usageMemoryName: 'Memory',
+  usagePercent: '{{percent}}%',
+  usageMemory: '{{used}} of {{total}} GB',
+  usageIdle: 'idle',
+  usageMeasuring: '–',
+  usageCpuChart: 'CPU use over the last day',
+  usageMemoryChart:
+    'Memory this computer uses on its own over the last day, not counting memory shared with its system image',
+  usageMemoryHint:
+    "Memory this computer uses on its own. Memory it shares with its system image isn't counted.",
   setupProgress: '{{step}} ({{position}} of {{total}})',
   more: 'More actions for {{name}}',
   finishSetup: 'Finish setup',
@@ -107,7 +94,7 @@ export default {
   turnOn: 'Turn on',
   turnOffTitle: 'Turn off {{name}}?',
   turnOffBody:
-    'Agents on this computer stop until it is turned back on. Its disk and everything on it are kept, and billing continues.',
+    'Agents on this computer stop until it is turned back on. Its disk and everything on it are kept.',
   switchToCredits: 'Switch to Rox credits',
   switchToCreditsTitle: 'Switch {{name}} to Rox credits?',
   switchToCreditsBody:
@@ -116,14 +103,6 @@ export default {
   switchToAccountBody:
     'Claude Code on this computer will use the Claude account you sign in with instead of Rox credits. This applies to everyone on the team who uses it.',
   continueToSignIn: 'Continue',
-  cancelAtEnd: 'Cancel at period end',
-  undoCancel: 'Undo cancel',
-  restore: 'Restore',
-  restoreTitle: 'Restore {{name}}?',
-  restoreBody:
-    "It's billed again on your team subscription: you're charged a prorated amount now for the rest of this billing period. The computer and its disk are kept, powered off.",
-  restoreBodyComped:
-    'It stays included at no charge. The computer and its disk are kept, powered off.',
   releaseNow: 'Release now',
   releaseDeletesAgents: {
     one: '{{count}} agent on this computer will be deleted',
@@ -135,8 +114,13 @@ export default {
   defaultAgentName: "{{name}}'s Agent",
   defaultAgentNameFallback: 'Agent',
   name: 'Name',
-  sizeTitle: 'Get a Rox computer',
+  buyTitle: 'Get a Rox computer',
   buy: 'Buy',
+  buyReadyHeadsUp:
+    "It's ready in a couple of seconds, on the list with the team's other computers.",
+  gettingIt: 'Getting your computer…',
+  noRoom:
+    'No room for a computer right now. Nothing was set up. Try again later.',
   buyHeadsUp:
     "Next you'll name your agent and sign in to Claude (Pro or Max) — have claude.ai handy.",
   stepBuy: 'Buy computer',
@@ -147,14 +131,12 @@ export default {
   stepConfigureAgentShort: 'Agent',
   stepBringAiShort: 'Your AI',
   stepCreateAgentShort: 'Create',
-  loadingSizes: 'Loading computer sizes',
-  noSizes: 'No computer sizes are available right now.',
-  noSizesReason:
+  loadingOffer: 'Loading the computer',
+  soldOutTitle: 'No computers are available right now.',
+  soldOutReason:
     "Rox's hosts have no room for a new computer. Try again later.",
   setupProgressLabel: 'Setup progress',
-  stageBilling: 'Updating billing…',
   stageSignIn: 'Sign in to Claude',
-  stageBillingDone: 'Billing updated',
   stepCreatingDone: 'Computer created',
   stepBootingDone: 'Started up',
   stepConnectingDone: 'Connected to Rox',
@@ -170,14 +152,18 @@ export default {
   preparingSignInStatus: 'Preparing sign-in… {{stage}} · {{elapsed}}',
   computerStarting: 'Computer starting',
   setupFailedReason:
-    'The computer could not be set up. Retry sets it up again at no extra charge; contact support if it fails again.',
+    'The computer could not be set up. Retry sets it up again; contact support if it fails again.',
+  agentStartFailedReason:
+    'Its computer is set up and connected. Retry starts the agent again on it; contact support if it fails again.',
   setupFailedDetails:
-    'Retry sets it up again at no extra charge. Contact support if it fails again.',
-  failedBilling: "Couldn't update billing",
+    'Retry sets it up again. Contact support if it fails again.',
   failedCreating: "Couldn't create the computer",
   failedBooting: "Couldn't start the computer",
   failedConnecting: "Couldn't connect the computer to Rox",
   failedSetup: "Couldn't set up the computer",
+  failedAgentStart: "The computer is up, but its agent didn't start",
+  agentStartFailedDetails:
+    'Retry starts the agent again on the same computer. Contact support if it fails again.',
   failedWithReason: '{{headline}}: {{reason}}',
   progressLine: '{{stage}} · {{elapsed}}',
   showSetupProgress: 'Show setup progress',
@@ -185,8 +171,7 @@ export default {
   retrySetup: 'Retry setup',
   setupFailedTitle: 'Setup failed',
   signInSkipped: 'Not needed: the agent runs on Rox credits.',
-  tryItAfterSetup: 'Try it and creating agents unlock once setup finishes.',
-  buyAfterSizesLoad: 'Buy unlocks once the sizes have loaded.',
+  buyAfterOfferLoads: 'Buy unlocks once the computer has loaded.',
   setupContinuesInBackground:
     'You can close this; setup carries on and the computer’s row shows its progress.',
   signInWaitingBody:
@@ -194,10 +179,6 @@ export default {
   setupSteps: 'Setup steps',
   signInToClaude: 'Sign in to Claude',
   signInTabTitle: '● Paste your Claude code — Rox',
-  claudeHarnessNote:
-    'We run the real Claude Code on your computer. The code you paste here goes right into the harness on your computer.',
-  almostReady: 'Almost ready',
-  almostReadyBody: 'Finishing setup on {{computer}}.',
   setupAgentTitle: "Let's set up an agent on it",
   agentName: 'Agent name',
   claudeChoice: 'Which Claude should it use?',
@@ -207,24 +188,31 @@ export default {
   claudeCreditsChoice: 'Rox credits',
   claudeCreditsChoiceHint: "Runs on Rox's API key and your team's credits.",
   setupDoneTitle: '{{agent}} is ready',
-  setupDoneBody:
-    'It runs on {{computer}}. Try {{agent}} now, or create another agent that runs there.',
-  setupDoneBodyForAgent:
-    'It runs on {{computer}}. Try {{agent}} now, or use this computer for the agent you are editing.',
-  createAgentHere: 'Create an agent on this computer',
+  setupReadyBody: 'It runs on {{computer}}. Say hi to get started.',
+  setupReadyBodyForAgent:
+    "It runs on {{computer}}. Use it for the agent you're editing.",
+  settingUpAgentTitle: 'Setting up {{agent}}',
+  settingUpAgentBody: 'This takes a few seconds.',
+  settingUpAgent: 'Setting up…',
+  finishFailedTitle: "Couldn't finish setting up {{agent}}",
+  finishFailedBody:
+    "{{computer}} is up, but its setup didn't finish. Retry to finish it.",
+  chatWithAgent: 'Chat with {{agent}}',
+  addAnotherAgent: 'Add another agent',
   setupReadyNotice: 'Your computer is ready: connect your AI and finish setup',
   setupReadyNoticeBody:
     '{{computer}} is up. Bring your AI, then create an agent on it.',
   setupFailedNotice: '{{computer}} could not be set up',
   useForThisAgent: 'Use for this agent',
-  tryIt: 'Try it',
   done: 'Done',
-  fromPrice: 'From {{price}}',
-  fromPriceLower: 'from {{price}}',
   getComputerValue: "A hosted computer where your team's agents run.",
   getComputerValueShort: 'Hosted, always on',
   factAlwaysOn: 'Always on, never sleeps',
   factClaudePlans: 'Runs on your Claude plan or Rox credits',
+  factIncluded: 'Included with your plan',
+  includedReadyInMinutes: 'Included with your plan · ready in minutes',
+  includedWithPlan:
+    'Included with your team plan. It stays until you release it.',
   getComputerLine:
     'A full computer, with your Claude sub, and a Rox agent, ready to go',
   trialBlocked:
@@ -232,26 +220,21 @@ export default {
   noPaidPlan:
     'Computers need a paid Rox plan. Your team does not have one yet.',
   rolloutDisabled: "Computers aren't available for this account yet.",
+  errorForbidden: "You can't change this computer. Ask a team owner or admin.",
   trialBillingAction: 'Go to Billing',
   errorPurchaseConflict:
-    'That size just sold out, or an earlier attempt is still being confirmed.',
-  errorPaymentFailed: "Your team's payment method was declined.",
-  errorNotPurchasable:
-    "Your team's subscription can't add a computer. Check Billing, or contact support.",
+    'The computer just sold out, or an earlier attempt is still being confirmed.',
   errorComputersUnavailable:
     "Computers aren't available right now. Try again later.",
-  offersFailed: "Couldn't load computer sizes. Try again.",
-  offersTimedOut: 'Loading computer sizes took too long. Try again.',
+  offerFailed: "Couldn't load the computer. Try again.",
+  offerTimedOut: 'Loading the computer took too long. Try again.',
   errorBillingProvider:
-    "Rox's billing provider didn't answer. Try again in a moment.",
+    "Couldn't check your team's plan. Try again in a moment.",
   errorTimedOut: 'Rox took too long to answer. Try again.',
   errorNetwork: "Couldn't reach Rox. Check your connection and try again.",
   errorSalesUnavailable:
     "Computers can't be bought right now. Try again later.",
-  errorNotRestorable: "This computer can't be restored anymore.",
   errorNameMismatch: "The name you typed doesn't match this computer.",
-  sizeLegend: 'Computer size',
-  readyInMinutes: 'ready in minutes',
   runAgentsTitle: 'Run coding agents on a Rox computer',
   newComputer: 'New Rox computer',
   onComputer: 'On a Rox computer',

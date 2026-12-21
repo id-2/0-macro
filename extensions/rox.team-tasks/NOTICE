@@ -1,0 +1,13 @@
+Rox Extension: rox.team-tasks (B02 — Team Tasks Delegation)
+License: MIT
+
+Upstream Attribution:
+  Repository : https://github.com/get-bb/bb
+  Path       : plugins/tasks
+  Revision   : de268865a1507a54a0e82d00fd9f7da97aa0f4ae
+  License    : MIT (see upstream LICENSE)
+
+Adaptation Summary:
+  Re-implemented for the Rox Extension SDK (`@macro-inc/extension-sdk`) using
+  host-brokered `tasks.read`, `tasks.write`, `sessions.read`, and `sessions.start`
+  capabilities, SolidJS panel/settings views, and full EN/RU localization.

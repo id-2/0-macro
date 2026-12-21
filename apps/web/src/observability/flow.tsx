@@ -2,7 +2,7 @@ import {
   NOOP_SPAN,
   type Span,
   type TraceContext,
-} from '@macro-inc/observability';
+} from '@rox-one/observability';
 import {
   type Accessor,
   createContext,
@@ -355,6 +355,18 @@ export function TraceFlow(props: {
   onCleanup(() => scope.node.abandon());
   return (
     <FlowContext.Provider value={scope}>{props.children}</FlowContext.Provider>
+  );
+}
+
+/**
+ * Renders work the reader does not wait for, such as content built off screen
+ * ahead of need: loads inside it never hold the enclosing flow open.
+ */
+export function OutsideFlow(props: { children: JSX.Element }): JSX.Element {
+  return (
+    <FlowContext.Provider value={undefined}>
+      {props.children}
+    </FlowContext.Provider>
   );
 }
 

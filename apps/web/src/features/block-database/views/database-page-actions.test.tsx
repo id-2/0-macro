@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { BlockItemSplitLabel } from '@components/app/split-layout/components/SplitLabel';
 import { queryClient } from '@queries/client';
 import type { DatabaseDetail } from '@service-storage/generated/schemas/databaseDetail';
@@ -13,7 +14,24 @@ import {
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { errAsync, okAsync, type ResultAsync } from 'neverthrow';
 import { type Accessor, createSignal, Show } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { toast } from '../../../lib/core/component/Toast/Toast';
 import { DatabaseTitle } from '../../database/components/database-title';
 import type { DatabaseEntityFailure } from '../../database/core/write-failure';
@@ -110,6 +128,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const customers: DatabaseDetail['database'] = {
+  id: 'db',
+  name: 'Customers',
+  owner_id: 'owner',
+  created_at: '2026-01-01T00:00:00Z',
+  project_id: null,
+  trashed_at: null,
+};
+
+const contacts: TableDetail = {
+  table: {
+    id: 'table',
+    database_id: customers.id,
+    name: 'Contacts',
+    position: 'a',
+    version: 1,
+  },
+  columns: [],
+  views: [],
+  sql_name: '"Customers"."Contacts"',
+};
+
 function setup(
   grant: DatabaseDetail['grant'] = 'owner',
   remove = vi.fn(
@@ -139,17 +179,8 @@ function setup(
         }
       />
       <DatabasePageActions
-        detail={
-          {
-            database: { id: 'db', name: 'Customers', owner_id: 'owner' },
-            grant,
-            tables: [],
-          } as unknown as DatabaseDetail
-        }
-        table={
-          selectedTable?.() ??
-          ({ table: { id: 'table', name: 'Contacts' } } as TableDetail)
-        }
+        detail={{ database: customers, grant, tables: [] }}
+        table={selectedTable?.() ?? contacts}
         entityActions={entityActions}
         onImported={vi.fn()}
         onRename={() => editTitle?.()}
@@ -275,13 +306,17 @@ describe('database page actions', () => {
   it('names an imported table apart from existing names, ignoring case and spaces', async () => {
     render(() => (
       <DatabasePageActions
-        detail={
-          {
-            database: { id: 'db', name: 'Customers', owner_id: 'owner' },
-            grant: 'owner',
-            tables: [{ table: { id: 'contacts', name: ' contacts ' } }],
-          } as unknown as DatabaseDetail
-        }
+        detail={{
+          database: customers,
+          grant: 'owner',
+          tables: [
+            {
+              ...contacts,
+              table: { ...contacts.table, id: 'contacts', name: ' contacts ' },
+              sql_name: '"Customers"." contacts "',
+            },
+          ],
+        }}
         onImported={vi.fn()}
         onRename={vi.fn()}
         onDelete={vi.fn(() => okAsync(undefined))}

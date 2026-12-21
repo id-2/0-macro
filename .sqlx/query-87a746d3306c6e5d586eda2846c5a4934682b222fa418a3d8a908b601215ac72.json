@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT link.id\n            FROM calendars calendar\n            JOIN calendar_accounts account ON account.id = calendar.account_id\n            JOIN email_links link ON link.id = account.email_link_id\n            WHERE calendar.id = $2\n              AND NOT calendar.is_deleted\n              AND account.sync_status <> 'disabled'\n              AND (\n                    link.rox_id = $1\n                    OR EXISTS (\n                        SELECT 1\n                        FROM rox_user_links delegation\n                        WHERE delegation.link_id = link.id\n                          AND delegation.primary_rox_id = $1\n                    )\n              )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "87a746d3306c6e5d586eda2846c5a4934682b222fa418a3d8a908b601215ac72"
+}

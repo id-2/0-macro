@@ -1,4 +1,4 @@
-import { buildMentionMarkdownString } from '@macro-inc/lexical-core';
+import { buildMentionMarkdownString } from '@rox-one/lexical-core';
 import type { ChatDetail, ChatMessage } from './chat';
 import { mentionPattern } from './mentions';
 import type { Mention } from './rich';
@@ -10,12 +10,12 @@ export type MessageTask = {
   title: string;
   /** A mention that opens the chat. */
   content: string;
-  /** Rox users the message mentions. */
+  /** Macro users the message mentions. */
   assigneeIds: string[];
 };
 
 /**
- * The message's text with each mention as `@<name>`. Rox users mentioned
+ * The message's text with each mention as `@<name>`. Macro users mentioned
  * at either end are left out: they become the assignees, as in Chat.
  */
 function titleText(message: ChatMessage): string {

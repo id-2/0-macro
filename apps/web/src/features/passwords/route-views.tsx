@@ -1,62 +1,45 @@
-import { ViewShell } from '@app/components/view-shell';
-import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
-import { t } from '@app/lib/i18n';
 import { useBeforeLeave } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import {
-  RedirectSplit,
   usePageViewTracking,
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
 import { SplitPanel } from '@components/app/split-panel';
-import { enablePasswords } from '@core/constant/featureFlags';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { useSettingsState } from '@core/constant/SettingsState';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { idToDisplayName } from '@core/user/util';
-import LockIcon from '@icon/system/regular/lock.svg';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { useUserNames } from '@queries/auth';
 import { isCurrentQueryAccount } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { useCurrentTeamQuery } from '@queries/team/teams';
+import { getGraphqlSoupClient } from '@service-storage/graphql-soup';
 import { createMemo, Match, onCleanup, Show, Suspense, Switch } from 'solid-js';
+import { VaultBlockedState } from './components/vault-blocked-state';
 import { PasswordsProvider } from './context/passwords-context';
+import { personalVaultId } from './core/personal-vault';
+import { PasswordsSkeleton } from './passwords-view-skeleton';
 import { createAgentRequestSource } from './queries/agent-requests';
 import { createSessionImportResume } from './queries/import-resume';
 import { passwordRecipients } from './queries/recipients';
 import { createPasswordSource } from './queries/source';
+import {
+  createGraphqlVaultMetadata,
+  hasLiveGraphqlCache,
+} from './queries/vault-metadata';
 import {
   focusFromParams,
   type PasswordsFocus,
   VaultView,
 } from './views/vault-view';
 
-function PasswordsSkeleton() {
-  return (
-    <ViewShell.Root
-      class="h-full min-h-0"
-      asidePreferenceKey="passwords"
-      aside={{ preserveDuringResize: false }}
-      main={{ preferredWidth: 480 }}
-      resizable
-    >
-      <ViewSkeleton.Sidebar
-        title={t('passwords.title')}
-        createLabel={t('passwords.newItem')}
-      >
-        <ViewSkeleton.Rows label={t('passwords.loading')} class="mt-3" />
-      </ViewSkeleton.Sidebar>
-      <ViewSkeleton.Main
-        title={t('passwords.all')}
-        controls={[t('passwords.newItem'), 1]}
-        searchPlaceholder={t('passwords.search')}
-      >
-        <ViewSkeleton.Rows label={t('passwords.loading')} class="px-2" />
-      </ViewSkeleton.Main>
-    </ViewShell.Root>
-  );
-}
-
+/**
+ * Passwords for every signed-in account. A member of a team opens that team's
+ * shared vault; an account without a team opens its own personal vault, whose
+ * id is derived from the account (`personalVaultId`), so no team is needed to
+ * start.
+ */
 function PasswordsTeamView() {
   const team = useCurrentTeamQuery();
   const names = useUserNames({
@@ -79,35 +62,41 @@ function PasswordsTeamView() {
   );
   const account = useQueryAccount();
   // Remount the vault, and drop its drafts, whenever the viewer's account,
-  // sign-in session or team changes; nothing carries across viewers.
+  // sign-in session or vault (team or personal) changes; nothing carries
+  // across viewers. A team that never loaded opens no vault: the account may
+  // belong to one, so its personal vault would be the wrong one.
   const scope = createMemo(
     () => {
       const viewer = account();
-      const teamId = team.isPending ? undefined : team.data?.team.id;
-      return viewer && teamId
-        ? {
-            account: viewer,
-            teamId,
-            key: `${viewer.userId}:${viewer.session}:${teamId}`,
-          }
-        : undefined;
+      if (!viewer || team.isPending || team.data === undefined) return;
+      const teamId = team.data?.team.id;
+      const vaultId = teamId ?? personalVaultId(viewer.userId);
+      return {
+        account: viewer,
+        personal: !teamId,
+        vaultId,
+        key: `${viewer.userId}:${viewer.session}:${vaultId}`,
+      };
     },
     undefined,
     { equals: (previous, next) => previous?.key === next?.key }
   );
   let guard: () => Promise<boolean> = async () => true;
   useBeforeLeave(() => guard());
+  // Accepting an invitation lives in team settings.
+  const { openSettings } = useSettingsState();
+  const openTeamSettings = () => openSettings('Team');
   // A notification opens Passwords on one of its items; a request for another
-  // team than the viewer's current one opens the vault without a selection.
+  // vault than the viewer's current one opens the vault without a selection.
   const panel = useSplitPanel();
   let focusRequests = 0;
   const focus = createMemo((): PasswordsFocus | undefined => {
     const content = panel?.handle.content();
     if (content?.type !== 'component' || content.id !== 'passwords') return;
-    return focusFromParams(content.params, scope()?.teamId, ++focusRequests);
+    return focusFromParams(content.params, scope()?.vaultId, ++focusRequests);
   });
   return (
-    // One panel frame for every state: loading, team failures and the vault.
+    // One panel frame for every state: loading, failure and vault.
     <SplitPanel.Root>
       <SplitPanel.Body>
         <Suspense fallback={<PasswordsSkeleton />}>
@@ -115,25 +104,17 @@ function PasswordsTeamView() {
             when={scope()}
             keyed
             fallback={
+              // A failed team reload keeps what the last answer said, so only
+              // a team that never loaded reads as failed.
               <Switch>
                 <Match when={team.isPending || !account()}>
                   <PasswordsSkeleton />
                 </Match>
                 <Match when={team.isError}>
-                  <p role="alert" class="p-4 text-sm">
-                    {t('passwords.failed')}
-                  </p>
-                </Match>
-                <Match when={true}>
-                  <div class="flex h-full flex-col items-center justify-center gap-2 p-6 text-center touch:pt-(--mobile-content-inset-top)">
-                    <LockIcon class="size-5 text-ink-extra-muted" />
-                    <h2 class="text-sm font-semibold text-ink">
-                      {t('passwords.noTeamTitle')}
-                    </h2>
-                    <p class="text-sm text-ink-muted">
-                      {t('passwords.noTeamBody')}
-                    </p>
-                  </div>
+                  <VaultBlockedState
+                    reason="failed"
+                    onRetry={() => fireAndForget(team.refetch(), 'passwords')}
+                  />
                 </Match>
               </Switch>
             }
@@ -144,6 +125,11 @@ function PasswordsTeamView() {
               const viewer = new AbortController();
               onCleanup(() => viewer.abort());
               const isCurrent = () => isCurrentQueryAccount(current.account);
+              const metadata = createGraphqlVaultMetadata(
+                getGraphqlSoupClient(),
+                current.vaultId,
+                hasLiveGraphqlCache
+              );
               return (
                 <PasswordsProvider
                   value={{
@@ -151,20 +137,24 @@ function PasswordsTeamView() {
                       key: current.key,
                       isCurrent: () => !viewer.signal.aborted && isCurrent(),
                     },
-                    source: createPasswordSource(current.teamId, {
+                    source: createPasswordSource(current.vaultId, {
                       isCurrent,
                       signal: viewer.signal,
                     }),
+                    metadata,
                     recipients,
+                    // A personal vault is shared with no one.
                     recipientsLoading: () =>
-                      team.isLoading || names().some((name) => name.loading),
+                      !current.personal &&
+                      (team.isLoading || names().some((name) => name.loading)),
                     recipientsError: () =>
-                      team.isError ||
-                      names().some((name) => Boolean(name.error)),
+                      !current.personal &&
+                      (team.isError ||
+                        names().some((name) => Boolean(name.error))),
                     writeClipboard: (value) =>
                       navigator.clipboard.writeText(value),
                     displayName: (accountId) =>
-                      getDisplayName(tryMacroId(accountId)),
+                      getDisplayName(tryRoxId(accountId)),
                     // The parser and its worker load only when a file is chosen.
                     parseExport: async (file) =>
                       (
@@ -177,11 +167,12 @@ function PasswordsTeamView() {
                     onGuard={(next) => {
                       guard = next;
                     }}
-                    agentRequests={createAgentRequestSource(current.teamId, {
+                    agentRequests={createAgentRequestSource(current.vaultId, {
                       isCurrent,
                       signal: viewer.signal,
                     })}
                     focus={focus()}
+                    onOpenTeamSettings={openTeamSettings}
                   />
                 </PasswordsProvider>
               );
@@ -192,18 +183,4 @@ function PasswordsTeamView() {
     </SplitPanel.Root>
   );
 }
-export const PasswordsRouteView = withAuth(() => {
-  const flag = useFeatureFlag(enablePasswords);
-  return (
-    <Show
-      when={flag().enabled}
-      fallback={
-        <Show when={!flag().loading}>
-          <RedirectSplit to={{ type: 'component', id: 'home' }} />
-        </Show>
-      }
-    >
-      <PasswordsTeamView />
-    </Show>
-  );
-});
+export const PasswordsRouteView = withAuth(PasswordsTeamView);

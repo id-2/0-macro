@@ -1,19 +1,25 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { useAddInboxFlow } from '@core/email-link';
-import {
-  calendarConsentScopes,
-  isExternalEmailLink,
-} from '@core/email-link/consent';
+import { calendarConsentScopes } from '@core/email-link/consent';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   useAvailabilityCalendarsQuery,
   useSetAvailabilityCalendarMutation,
 } from '@queries/calendar/availability';
 import { useEmailLinksQuery } from '@queries/email/link';
+import { ToggleSwitch } from '@ui';
 import { createMemo, createSignal, Show, Suspense } from 'solid-js';
 import { CalendarTeamSettings } from '../calendar-team/calendar-team';
-import { SettingsPage } from '../settings/primitives';
+import { CalendarTimeZoneSettings } from '../calendar-time-zone/time-zone-settings';
+import { SettingsSelect } from '../settings/components/settings-select';
+import {
+  SettingsCard,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+} from '../settings/primitives';
 import {
   type ConnectedCalendarAccount,
   ConnectedCalendars,
@@ -23,9 +29,11 @@ import {
   TurnOffCalendarDialog,
   type TurnOffCalendarTarget,
 } from './components/TurnOffCalendarDialog';
+import { useSetCalendarColor } from './hooks/use-calendar-color';
 import { useCalendarSources } from './hooks/use-calendar-sources';
 import { groupCalendarSourcesByAccount } from './utils/calendar-source-groups';
 import { useCalendarPreferences } from './utils/preferences';
+import { workingHoursTimeOptions } from './utils/working-hours';
 
 function CalendarSettingsContent() {
   const links = useEmailLinksQuery();
@@ -35,6 +43,7 @@ function CalendarSettingsContent() {
   const [preferences, setPreferences] = useCalendarPreferences();
   const availability = useAvailabilityCalendarsQuery(userId);
   const setAvailability = useSetAvailabilityCalendarMutation();
+  const setCalendarColor = useSetCalendarColor();
   const countsAsBusy = createMemo(
     () =>
       new Map(
@@ -48,12 +57,14 @@ function CalendarSettingsContent() {
   const [disconnect, setDisconnect] =
     createSignal<TurnOffCalendarTarget | null>(null);
   const ownedLinks = () =>
-    (links.isSuccess ? (links.data?.links ?? []) : [])
-      .filter(isExternalEmailLink)
-      .filter((l) => l.macro_id === userId());
+    (links.isSuccess ? (links.data?.links ?? []) : []).filter(
+      (l) =>
+        l.rox_id === userId() &&
+        (l.provider === 'GMAIL' || l.provider === 'OUTLOOK')
+    );
   const accounts = (): ConnectedCalendarAccount[] => {
     const groups = groupCalendarSourcesByAccount(
-      sources().filter((s) => s.emailLinkId)
+      sources().filter((s) => s.emailLinkId || s.provider === 'rox')
     );
     const owned = ownedLinks();
     return [
@@ -86,7 +97,7 @@ function CalendarSettingsContent() {
     try {
       await startAddInbox(options);
     } catch {
-      toast.failure('Could not connect your calendar. Please try again.');
+      toast.failure(t('calendar.settingsConnectFailed'));
     } finally {
       setConnecting(false);
     }
@@ -118,7 +129,7 @@ function CalendarSettingsContent() {
         }}
         onConnect={() =>
           fireAndForget(
-            connect({ scopes: 'gmail_and_calendar' }),
+            connect({ scopes: 'gmail_and_calendar', purpose: 'calendar' }),
             'calendar-settings'
           )
         }
@@ -136,11 +147,10 @@ function CalendarSettingsContent() {
           setPreferences('hiddenSourceIds', [...hidden]);
         }}
         accountColor={(id) => preferences.accountColors[id]}
-        sourceColor={(id) => preferences.sourceColors[id]}
         onAccountColor={(id, color) =>
           setPreferences('accountColors', id, color)
         }
-        onSourceColor={(id, color) => setPreferences('sourceColors', id, color)}
+        onSourceColor={setCalendarColor}
         countsAsBusy={(id) => countsAsBusy().get(id)}
         onCountsAsBusyChange={(id, counts) => {
           const user = userId();
@@ -153,7 +163,7 @@ function CalendarSettingsContent() {
             },
             {
               onError: () =>
-                toast.failure('Could not save which calendars make you busy'),
+                toast.failure(t('calendar.busyCalendarsSaveError')),
             }
           );
         }}
@@ -174,7 +184,9 @@ export function CalendarConnectionSettings() {
   return (
     <Suspense
       fallback={
-        <p class="px-6 text-sm text-ink-muted">Loading calendar connections…</p>
+        <p class="px-6 text-sm text-ink-muted">
+          {t('calendar.settingsLoadingConnections')}
+        </p>
       }
     >
       <CalendarSettingsContent />
@@ -182,16 +194,85 @@ export function CalendarConnectionSettings() {
   );
 }
 
-export function CalendarSettings(props: { hideCountdown?: boolean } = {}) {
+function CalendarDisplaySettingsSection() {
+  const [preferences, setPreferences] = useCalendarPreferences();
+  const timeOptions = createMemo(() =>
+    workingHoursTimeOptions(preferences.timeFormat)
+  );
+  return (
+    <SettingsSection
+      title={t('calendar.settingsDisplay')}
+      target="Schedule display"
+      description={t('calendar.settingsDisplayDescription')}
+    >
+      <SettingsCard>
+        <SettingsRow
+          label={t('calendar.highlightWeekends')}
+          target="Highlight weekends"
+          description={t('calendar.highlightWeekendsDescription')}
+        >
+          <ToggleSwitch
+            size="md"
+            label={t('calendar.highlightWeekends')}
+            labelClass="sr-only"
+            checked={preferences.highlightWeekends}
+            onChange={(checked) => setPreferences('highlightWeekends', checked)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label={t('calendar.showWorkingHours')}
+          target="Show working hours"
+          description={t('calendar.showWorkingHoursDescription')}
+        >
+          <ToggleSwitch
+            size="md"
+            label={t('calendar.showWorkingHours')}
+            labelClass="sr-only"
+            checked={preferences.showWorkingHours}
+            onChange={(checked) => setPreferences('showWorkingHours', checked)}
+          />
+        </SettingsRow>
+        <Show when={preferences.showWorkingHours}>
+          <SettingsRow
+            label={t('calendar.workingHoursStart')}
+            target="Workday starts"
+          >
+            <SettingsSelect
+              label={t('calendar.workingHoursStart')}
+              class="w-32 shrink-0"
+              options={timeOptions()}
+              value={preferences.workingHoursStart}
+              onChange={(value) => setPreferences('workingHoursStart', value)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label={t('calendar.workingHoursEnd')}
+            target="Workday ends"
+          >
+            <SettingsSelect
+              label={t('calendar.workingHoursEnd')}
+              class="w-32 shrink-0"
+              options={timeOptions()}
+              value={preferences.workingHoursEnd}
+              onChange={(value) => setPreferences('workingHoursEnd', value)}
+            />
+          </SettingsRow>
+        </Show>
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
+export function CalendarSettings() {
   return (
     <SettingsPage
-      title="Calendar"
-      description="Manage your connected accounts, calendar visibility, colors, and which calendars make you busy."
+      title={t('settingsNav.tabCalendar')}
+      description={t('calendar.settingsPageDescription')}
     >
       <CalendarConnectionSettings />
-      <Show when={!props.hideCountdown}>
-        <NextMeetingCountdownSetting />
-      </Show>
+      <CalendarDisplaySettingsSection />
+      <CalendarTimeZoneSettings />
+      <NextMeetingCountdownSetting />
       <CalendarTeamSettings />
     </SettingsPage>
   );

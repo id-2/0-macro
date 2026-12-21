@@ -8,7 +8,7 @@ export type AddRefusal =
   | { reason: 'already-added' }
   | { reason: 'disconnected' }
   | { reason: 'rate-limited' }
-  /** DSS's reason this chat can't be in Rox. */
+  /** DSS's reason this chat can't be in Macro. */
   | { reason: 'cannot-add'; why: CannotAdd }
   | { reason: 'unavailable' }
   /** DSS is behind on this account's WhatsApp work. */

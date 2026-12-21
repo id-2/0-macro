@@ -14,7 +14,7 @@ fn main_webview_loads_only_the_apps_own_documents() {
         "https://pipedream.com/_static/connect.html",
         "https://pipedream.com/_static/connect.html?token=ctok_1&app=github",
         "https://example.com/",
-        "https://macro.com/pricing",
+        "https://rox.one/pricing",
     ] {
         assert!(
             !navigation.loads_in_webview(&Url::parse(url).unwrap()),

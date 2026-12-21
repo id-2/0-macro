@@ -1,0 +1,12 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"paths": {
+			"@rox-one/lexical-core/markdown-loro-snapshot": [
+				"./src/types/markdown-loro-snapshot.d.ts"
+			],
+			"@rox-one/lexical-core": ["../../packages/lexical-core/"],
+			"@rox-one/lexical-core/*": ["../../packages/lexical-core/*"]
+		}
+	}
+}

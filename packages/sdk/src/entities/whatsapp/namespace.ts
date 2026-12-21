@@ -1,10 +1,10 @@
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { WhatsAppAccount } from './account';
 import { WhatsAppChat } from './chat';
 
 /**
- * The current user's WhatsApp account, paired through the Rox app, and its
+ * The current user's WhatsApp account, paired through the Macro app, and its
  * chat list. Added chats are external chats: read and send in them through
  * `macro.externalChats`.
  *
@@ -12,7 +12,7 @@ import { WhatsAppChat } from './chat';
  */
 export class WhatsAppNamespace {
   /** Bind existing-account operations to this authenticated client. */
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /**
    * Current owner's account, or undefined when no account has been connected.

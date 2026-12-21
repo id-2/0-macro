@@ -1,0 +1,52 @@
+# DO NOT EDIT — regenerate with `cargo x workflows` (from the repository root).
+# Source: tooling/xtask/crates/xtask_workflows/src/workflows/desktop_check.rs
+name: desktop check
+on:
+  workflow_call: {}
+permissions:
+  contents: read
+jobs:
+  test-linux:
+    name: Test on Linux
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: always
+      CARGO_PROFILE_DEV_DEBUG: limited
+      RUST_BACKTRACE: '1'
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          clean: 'false'
+          persist-credentials: 'false'
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '10000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+      - name: Free disk space
+        run: |-
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+      - name: Setup Nix dev shell
+        uses: ./.github/actions/setup-nix-dev-shell
+        with:
+          shell: tauri-linux
+        timeout-minutes: 15
+      - name: Stub the frontend build
+        run: |
+          mkdir -p apps/web/dist
+          echo '<!doctype html>' > apps/web/dist/index.html
+          echo development > apps/web/tauri/src-tauri/.macro-tauri-env
+      - name: Check the path filter covers the app's crates
+        run: cargo test --locked -p xtask_workflows paths_cover_every_local_crate_the_desktop_app_builds
+      - name: cargo test (desktop app)
+        run: cargo test --manifest-path apps/web/tauri/Cargo.toml --locked --no-fail-fast -p app -p rox_bundle_updater_plugin --lib
+      - name: show sccache stats
+        if: always()
+        run: sccache --show-stats || true
+      - name: Teardown Nix
+        if: always()
+        uses: ./.github/actions/teardown-nix

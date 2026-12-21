@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT p.link_id, el.rox_id,\n                   ARRAY(\n                       SELECT mul.primary_rox_id\n                       FROM rox_user_links mul\n                       WHERE mul.link_id = el.id AND mul.primary_rox_id <> el.rox_id\n                   ) AS \"delegates!\",\n                   p.top_filled_at, p.filled_at, p.full_read_at, p.read_at\n            FROM email_focus_inboxes p\n            JOIN email_links el ON el.id = p.link_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "rox_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "delegates!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "top_filled_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "filled_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "full_read_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "read_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "509cfe12e0cb38f7664c9f19e35fa5298d575b1e0d347273525ec0a8441ac45d"
+}

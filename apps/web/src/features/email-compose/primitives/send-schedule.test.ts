@@ -28,13 +28,15 @@ function hoursFromNow(hours: number): Date {
   return new Date(Date.now() + hours * 60 * 60 * 1000);
 }
 
-/** The send notice that offers Undo. */
+/** The send notice that offers Undo: a schedule's, or a send's while it is under way. */
 function undoOffer(context: EmailComposeContext) {
-  return vi
-    .mocked(context.notices.feedback.success)
-    .mock.calls.find(([, options]) =>
-      options?.actions?.some((action) => action.label === 'Undo')
-    );
+  const { success, loading } = context.notices.feedback;
+  return [
+    ...vi.mocked(success).mock.calls,
+    ...vi.mocked(loading).mock.calls,
+  ].find(([, options]) =>
+    options?.actions?.some((action) => action.label === 'Undo')
+  );
 }
 
 it.each(['standalone', 'reply'] as const)(
@@ -561,7 +563,7 @@ describe('send and schedule ordering', () => {
     const state = mountReplyComposer(context, undefined, { onMarkDone });
     try {
       await state.sendEmail(true);
-      const firstNotice = vi.mocked(context.notices.feedback.success).mock
+      const firstNotice = vi.mocked(context.notices.feedback.loading).mock
         .lastCall;
       state.edit('Another reply');
       await state.sendEmail(true);
@@ -578,41 +580,47 @@ describe('send and schedule ordering', () => {
     }
   });
 
-  it('keeps a newer reply when undoing an immediate send without schedule wording', async () => {
-    const context = createComposeContext();
-    vi.mocked(context.delivery.sendMessage).mockResolvedValueOnce({
-      draftId: 'draft',
-      threadId: 'thread',
-      inboxId: 'inbox',
-    });
-    vi.mocked(context.delivery.undoSend).mockImplementation(
-      async ({ onUndone }) => {
-        await onUndone();
+  it.each([
+    { draftId: 'draft', draftRestored: false },
+    { draftId: 'server-draft', draftRestored: true },
+  ])(
+    'keeps a newer reply when undoing an immediate send (draftRestored=$draftRestored)',
+    async ({ draftId, draftRestored }) => {
+      const context = createComposeContext();
+      vi.mocked(context.delivery.sendMessage).mockResolvedValueOnce({
+        draftId,
+        threadId: 'thread',
+        inboxId: 'inbox',
+      });
+      vi.mocked(context.delivery.undoSend).mockImplementation(
+        async ({ onUndone }) => {
+          await onUndone({ draftRestored });
+        }
+      );
+      const state = mountReplyComposer(context);
+      try {
+        state.edit('Earlier reply');
+        await state.sendEmail();
+        const sentNotice = undoOffer(context);
+
+        state.edit('Newer reply that must survive');
+        sentNotice?.[1]?.actions?.[0].onClick();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(
+          decodeBase64Utf8(state.collectDraft()?.body_html ?? '')
+        ).toContain('Newer reply that must survive');
+        expect(context.notices.feedback.alert).toHaveBeenCalledWith(
+          'Your newer reply was kept. The earlier message was not reopened.'
+        );
+        expect(context.notices.feedback.alert).not.toHaveBeenCalledWith(
+          expect.stringContaining('Schedule cancelled')
+        );
+      } finally {
+        state.dispose();
       }
-    );
-    const state = mountReplyComposer(context);
-    try {
-      state.edit('Earlier reply');
-      await state.sendEmail();
-      const sentNotice = undoOffer(context);
-
-      state.edit('Newer reply that must survive');
-      sentNotice?.[1]?.actions?.[0].onClick();
-      await vi.advanceTimersByTimeAsync(0);
-
-      expect(decodeBase64Utf8(state.collectDraft()?.body_html ?? '')).toContain(
-        'Newer reply that must survive'
-      );
-      expect(context.notices.feedback.alert).toHaveBeenCalledWith(
-        'Your newer reply was kept. The earlier message was not reopened.'
-      );
-      expect(context.notices.feedback.alert).not.toHaveBeenCalledWith(
-        expect.stringContaining('Schedule cancelled')
-      );
-    } finally {
-      state.dispose();
     }
-  });
+  );
 
   it('undoes mark-done while the post-send refresh is still pending', async () => {
     const composeContext = createComposeContext();
@@ -877,8 +885,36 @@ describe('send and schedule ordering', () => {
     }
   });
 
-  it('keeps a newer reply when undoing an older scheduled reply', async () => {
+  it('reopens the scheduled reply without treating its original edits as newer', async () => {
     const composeContext = createComposeContext();
+    const state = mountReplyComposer(composeContext);
+    try {
+      state.edit('Original reply');
+      state.handleSendTimeChange(new Date('2026-12-01T12:00:00Z'));
+      await state.sendEmail();
+      expect(state.savedDraftId()).toBe('draft');
+      expect(state.editingDisabled()).toBe(true);
+      const scheduledNotice = undoOffer(composeContext);
+
+      scheduledNotice?.[1]?.actions
+        ?.find(({ kind }) => kind === 'undo')
+        ?.onClick();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(state.savedDraftId()).toBe('draft');
+      expect(state.editingDisabled()).toBe(false);
+      expect(composeContext.notices.feedback.alert).not.toHaveBeenCalled();
+    } finally {
+      state.dispose();
+    }
+  });
+
+  it('keeps a reply edited while cancellation restores the scheduled draft', async () => {
+    const composeContext = createComposeContext();
+    const restore = Promise.withResolvers<void>();
+    vi.mocked(composeContext.drafts.restoreDraft).mockReturnValueOnce(
+      restore.promise
+    );
     const state = mountReplyComposer(composeContext);
     try {
       state.edit('Older scheduled reply');
@@ -888,10 +924,13 @@ describe('send and schedule ordering', () => {
         .mocked(composeContext.notices.feedback.success)
         .mock.calls.find(([text]) => text === 'Email scheduled');
 
-      state.edit('Newer reply that must survive');
       scheduledNotice?.[1]?.actions
         ?.find(({ kind }) => kind === 'undo')
         ?.onClick();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.editingDisabled()).toBe(false);
+      state.edit('Newer reply that must survive');
+      restore.resolve();
       await vi.advanceTimersByTimeAsync(0);
 
       expect(decodeBase64Utf8(state.collectDraft()?.body_html ?? '')).toContain(
@@ -900,7 +939,8 @@ describe('send and schedule ordering', () => {
       expect(composeContext.notices.feedback.alert).toHaveBeenCalledWith(
         'Your newer reply was kept. The earlier message was not reopened.'
       );
-      expect(composeContext.notices.feedback.success).toHaveBeenCalledWith(
+      // The reopened draft confirms the Undo.
+      expect(composeContext.notices.feedback.success).not.toHaveBeenCalledWith(
         'Schedule cancelled.'
       );
     } finally {
@@ -1360,9 +1400,9 @@ describe('send and schedule ordering', () => {
         expect(composeContext.drafts.saveDraft).toHaveBeenLastCalledWith(
           expect.objectContaining({
             inboxId: 'secondary',
-            previousThreadId: 'secondary-thread',
             draft: expect.objectContaining({
               db_id: 'cross-inbox-draft',
+              thread_db_id: 'secondary-thread',
               subject: 'Custom reply subject',
               cc: [expect.objectContaining({ email: 'reviewer@example.com' })],
             }),
@@ -1393,7 +1433,7 @@ describe('send and schedule ordering', () => {
     vi.mocked(composeContext.drafts.saveDraft)
       .mockImplementation(async (input) => ({
         draftId: input.draft.db_id ?? 'draft-a',
-        threadId: input.previousThreadId ?? 'thread-a',
+        threadId: input.draft.thread_db_id ?? 'thread-a',
         inboxId: input.inboxId ?? 'inbox',
       }))
       .mockReturnValueOnce(first.promise);

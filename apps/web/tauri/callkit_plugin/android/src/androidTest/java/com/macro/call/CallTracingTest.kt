@@ -86,7 +86,7 @@ class CallTracingTest {
         try {
             val id = UUID.randomUUID().toString()
             val microphoneGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().putString("recipient", "trace-test-recipient").commit()
+            context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().putString("recipient", "trace-test-recipient").commit()
             if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
             if (Build.VERSION.SDK_INT >= 34) shell("appops set ${context.packageName} USE_FULL_SCREEN_INTENT deny")
             instrumentation.runOnMainSync {
@@ -197,7 +197,7 @@ class CallTracingTest {
         } finally {
             instrumentation.runOnMainSync { Calls.end(context); CallTracing.configure(context, null, "test") }
             if (Build.VERSION.SDK_INT >= 34) shell("appops set ${context.packageName} USE_FULL_SCREEN_INTENT default")
-            context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().clear().commit()
+            context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().clear().commit()
             status.close(); backend.close(); collector.close()
         }
     }

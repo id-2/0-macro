@@ -6,7 +6,7 @@ use axum::{
 };
 use sqlx::PgPool;
 
-use model::authentication::permission::Permission;
+use shared_types::authentication::permission::Permission;
 
 /// Gets all permissions
 #[utoipa::path(
@@ -21,7 +21,7 @@ use model::authentication::permission::Permission;
     )]
 #[tracing::instrument(skip(db))]
 pub async fn handler(State(db): State<PgPool>) -> Result<Response, Response> {
-    let permissions = macro_db_client::user::permissions::get_all_permissions(&db)
+    let permissions = rox_db_client::user::permissions::get_all_permissions(&db)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "unable to get permissions");

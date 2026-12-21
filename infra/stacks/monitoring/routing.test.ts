@@ -124,7 +124,7 @@ test('every monitor renotifies while it stays in alert', () => {
 
 test('a paging monitor pages on critical and notifies otherwise', () => {
   const blocked = monitors().find(
-    (r) => r.name === 'macrodb-blocked-connections'
+    (r) => r.name === 'roxdb-blocked-connections'
   );
   expect(blocked?.inputs.message).toEndWith(
     '{{#is_alert}}Paging on-call. @webhook-goalert{{/is_alert}}{{#is_warning}}@webhook-goalert-notify{{/is_warning}}{{#is_no_data}}@webhook-goalert-notify{{/is_no_data}}{{#is_recovery}}@webhook-goalert-close @webhook-goalert-notify-close{{/is_recovery}}'
@@ -135,7 +135,7 @@ test('a paging monitor pages on critical and notifies otherwise', () => {
 test('a non-paging monitor notifies on every state', () => {
   // Grafana pages for this one, so Datadog only notifies.
   const freeable = monitors().find(
-    (r) => r.name === 'macrodb-primary-freeable-memory'
+    (r) => r.name === 'roxdb-primary-freeable-memory'
   );
   expect(freeable?.inputs.message).toEndWith(
     '{{#is_alert}}@webhook-goalert-notify{{/is_alert}}{{#is_warning}}@webhook-goalert-notify{{/is_warning}}{{#is_no_data}}@webhook-goalert-notify{{/is_no_data}}{{#is_recovery}}@webhook-goalert-notify-close{{/is_recovery}}'
@@ -156,9 +156,9 @@ test('anomaly rules recover at zero and carry their alert window', () => {
 });
 
 test('a prod monitor links to its dashboard', () => {
-  const cpu = monitors().find((r) => r.name === 'macrodb-cpu');
+  const cpu = monitors().find((r) => r.name === 'roxdb-cpu');
   expect(cpu?.inputs.message).toContain(
-    'Runbook: https://github.com/macro-inc/macro/blob/main/docs/runbooks/macrodb.md#load\nDashboard: https://us5.datadoghq.com/dashboard/macrodb-alerts/title'
+    'Runbook: https://github.com/macro-inc/macro/blob/main/docs/runbooks/roxdb.md#load\nDashboard: https://us5.datadoghq.com/dashboard/roxdb-alerts/title'
   );
 });
 
@@ -183,22 +183,56 @@ test('every prod monitor is graphed on its dashboard with its thresholds', () =>
     'computer-fleet-capacity',
     'computer-host-capacity',
     'error-logs-anomaly',
+    'event-stream-fan-out-lag',
+    'event-stream-feed-evicted-early',
+    'firecracker-create-failures',
+    'firecracker-create-failures-dev',
+    'firecracker-golden-failures',
+    'firecracker-golden-failures-dev',
+    'firecracker-golden-secret-refused',
+    'firecracker-golden-secret-refused-dev',
+    'firecracker-hibernate-failures',
+    'firecracker-hibernate-failures-dev',
+    'firecracker-host-memory',
+    'firecracker-host-memory-dev',
+    'firecracker-host-unhealthy',
+    'firecracker-host-unhealthy-dev',
+    'firecracker-reconcile-drift',
+    'firecracker-reconcile-drift-dev',
+    'firecracker-restore-latency',
+    'firecracker-restore-latency-dev',
+    'firecracker-storage-pool',
+    'firecracker-storage-pool-dev',
+    'firecracker-storage-pool-full',
+    'firecracker-storage-pool-full-dev',
+    'firecracker-wake-failures',
+    'firecracker-wake-failures-dev',
+    'imap-credentials-fleet-guard',
+    'imap-credentials-unreadable-spike',
+    'imap-host-catchup-deferred',
+    'imap-host-hint-stalled',
+    'imap-mailbox-decode-deferral-aged',
+    'imap-mailbox-decode-deferred',
+    'imap-sent-copy-unresolved',
+    'imap-unknown-sends-aged',
+    'internal-rpc-certificate-expiry',
     'kafka-consumer-lag-high',
     'kafka-consumer-not-caught-up',
-    'macrodb-blocked-connections',
-    'macrodb-cpu',
-    'macrodb-free-storage',
-    'macrodb-free-storage-forecast',
-    'macrodb-io-credits',
-    'macrodb-load',
-    'macrodb-long-transactions',
-    'macrodb-primary-connections',
-    'macrodb-primary-freeable-memory',
-    'macrodb-read-latency',
-    'macrodb-replica-connections',
-    'macrodb-replica-freeable-memory',
-    'macrodb-replica-lag',
-    'macrodb-swap',
+    'roxdb-blocked-connections',
+    'roxdb-cpu',
+    'roxdb-free-storage',
+    'roxdb-free-storage-forecast',
+    'roxdb-io-credits',
+    'roxdb-load',
+    'roxdb-long-transactions',
+    'roxdb-primary-connections',
+    'roxdb-primary-cpu-saturated',
+    'roxdb-primary-freeable-memory',
+    'roxdb-read-latency',
+    'roxdb-replica-connections',
+    'roxdb-replica-freeable-memory',
+    'roxdb-replica-lag',
+    'roxdb-swap',
     'outlook-graph-throttling',
     'outlook-mailbox-stalled',
     'outlook-message-parked-too-long',
@@ -209,9 +243,23 @@ test('every prod monitor is graphed on its dashboard with its thresholds', () =>
     'redis-memory',
     'redis-memory-forecast',
     'routine-suggestions-failures',
+    'search-dropped-events',
+    'search-email-backlog',
+    'search-email-indexer-silent',
+    'search-email-near-retention',
+    'search-failed-bulk-items',
+    'search-indexer-silent',
+    'search-live-backlog',
+    'search-near-retention',
+    'search-offset-reset',
+    'search-probe-failing',
+    'search-probe-late',
+    'search-probe-prefix-unseen',
+    'search-probe-unseen',
+    'search-refused-stale',
     'sqs-dlq-inflow',
     'sqs-email-backfill-age',
-    'sqs-email-backfill-backlog-anomaly',
+    'sqs-link-maintenance-age',
     'sqs-work-queue-age',
     'storage-pool-wait',
   ]);
@@ -220,7 +268,7 @@ test('every prod monitor is graphed on its dashboard with its thresholds', () =>
       /Dashboard: https:\/\/us5\.datadoghq\.com\/dashboard\/([\w-]+)\//
     )?.[1];
     const dashboard = dashboards().find((d) => d.name === linked);
-    const title = monitor.inputs.name.replace('[PROD] ', '');
+    const title = monitor.inputs.name.replace(/^\[(PROD|DEV)\] /, '');
     const graph = dashboard?.inputs.widgets
       .flatMap(
         (group: { groupDefinition: { widgets: unknown[] } }) =>
@@ -258,7 +306,7 @@ test('routine suggestion failures notify over an hour, above a floor', () => {
 });
 
 test('instance I/O credits alert per instance, well before they run out', () => {
-  const credits = monitors().find((r) => r.name === 'macrodb-io-credits');
+  const credits = monitors().find((r) => r.name === 'roxdb-io-credits');
   expect(credits?.inputs.query).toBe(
     'avg(last_15m):min:aws.rds.ebsiobalance{dbinstanceidentifier:macro-db-prod*} by {dbinstanceidentifier} < 40'
   );
@@ -267,7 +315,7 @@ test('instance I/O credits alert per instance, well before they run out', () => 
     warning: '70',
   });
   expect(credits?.inputs.message).toContain('{{dbinstanceidentifier.name}}');
-  expect(credits?.inputs.message).toContain('macrodb.md#io-credits');
+  expect(credits?.inputs.message).toContain('roxdb.md#io-credits');
 });
 
 test('Kafka lag alerts per prod consumer group and topic, without paging', () => {
@@ -309,7 +357,7 @@ test('pool waits alert names the environment and the pool', () => {
   expect(wait?.inputs.message).toContain(
     '{{[db.client.connection.pool.name].name}}'
   );
-  expect(wait?.inputs.message).toContain('macrodb.md#pool-waits');
+  expect(wait?.inputs.message).toContain('roxdb.md#pool-waits');
   expect(wait?.inputs.message).toContain(
     'Dashboard: https://us5.datadoghq.com/dashboard/storage-pool-saturation/title'
   );
@@ -336,4 +384,181 @@ test('pool graphs never sum or take percentiles across tasks', () => {
   expect(queries.join()).toContain(
     'max:db.client.connection.used{env:$env.value,service:cloud-storage-service} by {db.client.connection.pool.name,availability-zone}, max:db.client.connection.max{'
   );
+});
+
+test('Firecracker readiness detects lost telemetry without paging idle operations', () => {
+  const hosts = monitors().filter((r) =>
+    ['firecracker-host-unhealthy', 'firecracker-host-unhealthy-dev'].includes(
+      r.name
+    )
+  );
+  expect(hosts.length).toBe(2);
+  for (const host of hosts) {
+    expect(host.inputs.notifyNoData).toBe(true);
+    expect(host.inputs.noDataTimeframe).toBe(5);
+    expect(host.inputs.query).toContain('by {host}.fill(null) < 1');
+  }
+  for (const resource of monitors().filter(
+    (r) => r.name.startsWith('firecracker-') && !hosts.includes(r)
+  )) {
+    expect(resource.inputs.notifyNoData).not.toBe(true);
+  }
+});
+
+test('a heartbeat uses one missing-data mode', () => {
+  const heartbeats = monitors().filter((r) => r.inputs.notifyNoData === true);
+  expect(heartbeats.map((r) => r.name).sort()).toEqual([
+    'firecracker-host-unhealthy',
+    'firecracker-host-unhealthy-dev',
+    'search-email-indexer-silent',
+    'search-indexer-silent',
+  ]);
+  for (const resource of heartbeats) {
+    expect({
+      name: resource.name,
+      onMissingData: resource.inputs.onMissingData,
+    }).toEqual({ name: resource.name, onMissingData: undefined });
+  }
+  for (const name of ['search-indexer-silent', 'search-email-indexer-silent']) {
+    const silent = heartbeats.find((r) => r.name === name);
+    expect(silent?.inputs.noDataTimeframe).toBe(10);
+  }
+});
+
+test('Firecracker restore percentiles use an enabled distribution of successful snapshot launches', () => {
+  const duration = resources.find(
+    (r) => r.name === 'firecracker-restore-duration'
+  );
+  expect(duration?.inputs.compute).toEqual({
+    aggregationType: 'distribution',
+    path: '@duration',
+    includePercentiles: true,
+  });
+  expect(duration?.inputs.filter.query).toContain(
+    '@source:(golden OR hibernation) status:ok'
+  );
+  expect(duration?.inputs.groupBies).toEqual([
+    { path: 'env', tagName: 'env' },
+    { path: 'host', tagName: 'host' },
+    { path: '@source', tagName: 'source' },
+  ]);
+});
+
+test('Firecracker memory follows admission policy and unresolved drift persists before alerting', () => {
+  const memory = monitors().find((r) => r.name === 'firecracker-host-memory');
+  expect(memory?.inputs.query).toContain(
+    'computer.host.memory.used_ratio{env:prod}'
+  );
+  expect(memory?.inputs.query).toContain(
+    '/ min:computer.host.memory.high_watermark_ratio{env:prod}'
+  );
+  const drift = monitors().find(
+    (r) => r.name === 'firecracker-reconcile-drift'
+  );
+  expect(drift?.inputs.query).toBe(
+    'min(last_5m):max:firecracker_host.reconcile.drift{env:prod,service:firecracker-host} by {host} > 0'
+  );
+});
+
+test('Firecracker alerts repeat on dev, which notifies no one and never pages', () => {
+  const prod = monitors().filter(
+    (r) => r.name.startsWith('firecracker-') && !r.name.endsWith('-dev')
+  );
+  expect(prod.length).toBe(11);
+  for (const monitor of prod) {
+    const dev = monitors().find((r) => r.name === `${monitor.name}-dev`);
+    expect({
+      name: dev?.name,
+      title: dev?.inputs.name,
+      query: dev?.inputs.query,
+      tags: dev?.inputs.tags,
+      priority: dev?.inputs.priority,
+      handles: handles(dev?.inputs.message ?? ''),
+    }).toEqual({
+      name: `${monitor.name}-dev`,
+      title: monitor.inputs.name.replace('[PROD] ', '[DEV] '),
+      query: monitor.inputs.query.replaceAll('env:prod', 'env:dev'),
+      tags: ['env:dev', 'service:firecracker-host'],
+      priority: '3',
+      handles: [],
+    });
+  }
+  const dashboard = dashboards().find(
+    (r) => r.name === 'firecracker-computers-dev'
+  );
+  expect(dashboard?.inputs.title).toBe('Firecracker computer alerts (dev)');
+});
+
+test('Firecracker storage pool usage is a per-host percentage of used plus available', () => {
+  const storage = monitors().find((r) => r.name === 'firecracker-storage-pool');
+  const tags = '{env:prod,service:firecracker-host} by {host}';
+  expect(storage?.inputs.query).toBe(
+    `avg(last_15m):100 * max:firecracker_host.storage.used${tags} / (max:firecracker_host.storage.used${tags} + max:firecracker_host.storage.available${tags}) > 85`
+  );
+  expect(storage?.inputs.monitorThresholds).toEqual({
+    critical: '85',
+    warning: '70',
+  });
+  expect(storage?.inputs.priority).toBe('3');
+  const full = monitors().find(
+    (r) => r.name === 'firecracker-storage-pool-full'
+  );
+  expect(full?.inputs.query).toBe(
+    `avg(last_15m):100 * max:firecracker_host.storage.used${tags} / (max:firecracker_host.storage.used${tags} + max:firecracker_host.storage.available${tags}) > 95`
+  );
+  expect(full?.inputs.monitorThresholds).toEqual({ critical: '95' });
+  expect(full?.inputs.priority).toBe('2');
+});
+
+test('the probe judges rotation rounds per type, the crowded prefix apart and failures per operation', () => {
+  const query = (name: string) =>
+    monitors().find((r) => r.name === name)?.inputs.query as string;
+
+  for (const name of ['search-probe-late', 'search-probe-unseen']) {
+    expect(query(name)).toContain('!operation:crowded_prefix');
+    expect(query(name)).toContain('by {entity_type}.as_count()');
+  }
+  expect(query('search-probe-prefix-unseen')).toBe(
+    'sum(last_30m):sum:search.freshness.probe_rounds{env:prod,service:search-freshness-probe,operation:crowded_prefix,outcome:unseen} by {entity_type}.as_count() >= 2'
+  );
+  expect(query('search-probe-failing')).toContain(
+    'by {entity_type,operation}.as_count()'
+  );
+});
+
+test('failed bulk items alert only when they last, on complete buckets', () => {
+  const failed = monitors().find((r) => r.name === 'search-failed-bulk-items');
+  expect(failed?.inputs.query).toBe(
+    'min(last_30m):default_zero(sum:search.index.failed_bulk_items{env:prod,service:search-processing-service} by {entity_type,failure}.as_rate().rollup(avg, 300)) * 300 > 0'
+  );
+  // An unfinished 5-minute bucket reads as none; the delay keeps the alert
+  // from recovering every 5 minutes.
+  expect(failed?.inputs.evaluationDelay).toBe(420);
+});
+
+test('OpenBao watches leader churn, snapshot age and signing, paging only prod signing', () => {
+  const openbao = monitors().filter((r) => r.name.startsWith('openbao-'));
+  expect(openbao.map((r) => r.name).sort()).toEqual([
+    'openbao-jwt-sign-errors-dev',
+    'openbao-jwt-sign-errors-prod',
+    'openbao-leader-churn-dev',
+    'openbao-leader-churn-prod',
+    'openbao-snapshot-missing-dev',
+    'openbao-snapshot-missing-prod',
+  ]);
+  const query = (name: string) =>
+    openbao.find((r) => r.name === name)?.inputs.query;
+  expect(query('openbao-snapshot-missing-prod')).toBe(
+    'logs("service:openbao-prod \\"openbao raft snapshot saved\\"").index("*").rollup("count").last("2h") < 1'
+  );
+  expect(query('openbao-leader-churn-prod')).toBe(
+    'logs("service:openbao-prod \\"acquired lock, enabling active operation\\"").index("*").rollup("count").last("1h") > 2'
+  );
+  const signing = openbao.find(
+    (r) => r.name === 'openbao-jwt-sign-errors-prod'
+  );
+  expect(signing?.inputs.message).toContain('@webhook-goalert{{/is_alert}}');
+  for (const dev of openbao.filter((r) => r.name.endsWith('-dev'))) {
+    expect(handles(dev.inputs.message)).toEqual([]);
+  }
 });

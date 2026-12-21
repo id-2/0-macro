@@ -7,11 +7,12 @@ import {
 import { useActivityFeedFlag } from '@app/features/activity/use-activity-feed-flag';
 import { calendarPath } from '@app/features/calendar-view/calendar-url';
 import { CALENDAR_VIEW_ID } from '@app/features/calendar-view/types';
+import { useCustomersEntry } from '@app/features/crm/customers-entry';
+import { driveFacetsSearchUpdate } from '@app/features/drive-view/primitives/drive-search';
 import { DEFAULT_EMAIL_TAB } from '@app/features/email-view/constants';
 import { emailTabSearchUpdate } from '@app/features/email-view/email-route';
 import { requestSearchFocus } from '@app/features/next-soup/soup-view/search-controllers';
 import { useRecentViewFlag } from '@app/features/next-soup/use-recent-view-flag';
-import { useUnifiedNotificationsFlag } from '@app/features/notifications-inbox/use-unified-notifications-flag';
 import {
   InviteModal,
   setInviteModalOpen,
@@ -43,7 +44,6 @@ import {
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { type HotkeyToken, TOKENS } from '@core/hotkey/tokens';
 import type { ValidHotkey } from '@core/hotkey/types';
-import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
 import ArrowsOutIcon from '@icon/system/regular/arrows-out.svg';
@@ -54,6 +54,8 @@ import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import PaperPlaneTiltIcon from '@icon/system/regular/paper-plane-tilt.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import ActivityIcon from '@icon/system/regular/pulse.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
+import UsersIcon from '@icon/system/regular/users.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { cn } from '@ui';
 import {
@@ -79,25 +81,17 @@ export interface SidebarItem {
   standaloneHotkey?: boolean;
 }
 
-/**
- * Home answers `g i` too, unless the Notifications link is on the rail: two
- * links on one key run only the first, so `i` belongs to Notifications then.
- */
-const homeLink = (hotkey: ValidHotkey | ValidHotkey[]): SidebarItem => ({
-  id: 'home',
-  get label() {
-    return isTouchDevice() ? t('nav.notifications') : t('nav.home');
-  },
-  href: LIST_VIEW_PATHS.home,
-  get icon() {
-    return isTouchDevice() ? BellIcon : HomeIcon;
-  },
-  hotkey,
-  hotkeyToken: TOKENS.sidebar.goTo.home,
-});
-
 const SIDEBAR_LINKS = [
-  homeLink(['h', 'i']),
+  {
+    id: 'home',
+    get label() {
+      return t('nav.home');
+    },
+    href: LIST_VIEW_PATHS.home,
+    icon: HomeIcon,
+    hotkey: 'h',
+    hotkeyToken: TOKENS.sidebar.goTo.home,
+  },
   {
     id: 'search',
     get label() {
@@ -118,6 +112,17 @@ const SIDEBAR_LINKS = [
     icon: getIconConfig('agent').icon,
     hotkey: 'a',
     hotkeyToken: TOKENS.sidebar.goTo.agents,
+  },
+  {
+    id: 'routines',
+    get label() {
+      return t('agentWork.routines');
+    },
+    href: '/routines',
+    // Opens the list, as the Agents sidebar does, even from an open routine.
+    search: {},
+    icon: getIconConfig('routine').icon,
+    hotkeyToken: TOKENS.sidebar.goTo.routines,
   },
   {
     id: 'mail',
@@ -157,9 +162,9 @@ const SIDEBAR_LINKS = [
       return t('nav.documents');
     },
     href: LIST_VIEW_PATHS.documents,
-    params: {
-      initialFacets: { type: ['doc-markdown'] },
-    },
+    // Drive's filter lives in its URL, so a resumed or already-open Drive
+    // still lands filtered.
+    search: driveFacetsSearchUpdate({ type: ['doc-markdown'] }),
     icon: getIconConfig('md').icon,
     hotkey: 'd',
     hotkeyToken: TOKENS.sidebar.goTo.markdownDocuments,
@@ -212,7 +217,8 @@ export function sidebarContent(
 
 /**
  * Navigate through the layout, resuming only views that opted into retention.
- * Holding shift opens a fresh view in a new split.
+ * Search, as on the mobile dock, starts empty unless a split already shows it,
+ * which it brings up as it is. Holding shift opens a fresh view in a new split.
  */
 export function navigateToSidebarView(args: {
   viewId: SidebarItem['id'];
@@ -221,28 +227,20 @@ export function navigateToSidebarView(args: {
   shiftKey: boolean;
   openWithSplit: OpenWithSplitFn;
   referredFrom?: ReferredFrom;
-  onApplied?: () => void;
 }): SplitHandle | undefined {
-  const {
-    viewId,
-    params,
-    search,
-    shiftKey,
-    openWithSplit,
-    referredFrom,
-    onApplied,
-  } = args;
+  const { viewId, params, search, shiftKey, openWithSplit, referredFrom } =
+    args;
+  const isSearch = viewId === 'search';
 
   return openWithSplit(sidebarContent(viewId, params), {
     preferNewSplit: shiftKey,
     // A link that names its place (Email's Signal or Sent) lands there, not
     // wherever the view was left.
-    resume: !shiftKey && !search,
+    resume: !shiftKey && !search && !isSearch,
     search,
     mergeHistory: false,
-    allowDuplicate: viewId !== 'calendar',
+    allowDuplicate: isSearch ? shiftKey : viewId !== 'calendar',
     referredFrom,
-    onApplied,
   }).split;
 }
 
@@ -270,15 +268,15 @@ export const GoToHotkeys = () => {
   const activityFeedEnabled = useActivityFeedFlag();
   const recentViewEnabled = useRecentViewFlag();
   const reviews = useFeatureFlag(enableTasksReviews);
-  const notificationsEnabled = useUnifiedNotificationsFlag();
   const external = useFeatureFlag(enableWhatsappLinked);
+  const customers = useCustomersEntry();
   const links = createMemo((): SidebarItem[] =>
     buildSidebarLinks(
       activityFeedEnabled(),
       recentViewEnabled(),
       reviews().enabled,
-      notificationsEnabled(),
-      external().enabled
+      external().enabled,
+      customers()
     )
   );
 
@@ -317,14 +315,6 @@ export const GoToHotkeys = () => {
           search: link.search,
           shiftKey: !!e?.shiftKey,
           openWithSplit,
-          onApplied:
-            link.id === 'search'
-              ? () => {
-                  const split = globalSplitManager()?.activeSplit();
-                  if (split?.content().id === 'search')
-                    requestSearchFocus(split.id);
-                }
-              : undefined,
         });
         if (link.id === 'search' && handle) {
           requestSearchFocus(handle.id);
@@ -435,10 +425,46 @@ const EXTERNAL_LINK: SidebarItem = {
   hotkeyToken: TOKENS.sidebar.goTo.external,
 };
 
+const EXTENSIONS_LINK: SidebarItem = {
+  id: 'extensions',
+  get label() {
+    return t('extensions.title');
+  },
+  href: '/extensions',
+  icon: PuzzlePieceIcon,
+  // `e` and `x` are taken; `p` (plug-in) was free. Also gives the palette its
+  // "Go to Extensions" command through `GoToHotkeys`.
+  hotkey: 'p',
+  hotkeyToken: TOKENS.sidebar.goTo.extensions,
+};
+
+const SKILLS_LINK: SidebarItem = {
+  id: 'skills',
+  get label() {
+    return t('nav.skills');
+  },
+  href: '/skills',
+  icon: getIconConfig('skill').icon,
+  hotkey: 'k',
+  hotkeyToken: TOKENS.sidebar.goTo.skills,
+};
+
+const CONTACTS_LINK: SidebarItem = {
+  id: 'contacts',
+  get label() {
+    return t('nav.contacts');
+  },
+  href: '/contacts',
+  icon: UsersIcon,
+  // `b` (address book) registers "Go to Contacts" (`g b`) in the palette for solo and team users.
+  hotkey: 'b',
+  hotkeyToken: TOKENS.sidebar.goTo.contacts,
+};
+
 /**
- * Assemble the ordered sidebar link list: the static links plus the
- * flag-gated Notifications, Recent, Activity, Calls, Reviews,
- * and External entries in their correct positions. Callers subscribe to the
+ * Assemble the ordered sidebar link list: the static links and Notifications
+ * plus the flag-gated Recent, Activity, Calls, Reviews, and External entries
+ * in their correct positions. Callers subscribe to the
  * flags and pass them in, so a flag that resolves after mount still rebuilds
  * the list.
  */
@@ -446,8 +472,8 @@ export const buildSidebarLinks = (
   showActivity: boolean,
   showRecent: boolean,
   showReviews: boolean,
-  showNotifications: boolean,
-  showExternal: boolean
+  showExternal: boolean,
+  showCustomers: boolean
 ): SidebarItem[] => {
   let links: SidebarItem[] = SIDEBAR_LINKS;
 
@@ -457,12 +483,8 @@ export const buildSidebarLinks = (
   };
 
   // Home leads; Notifications, Recent and Activity follow it in that order.
-  let anchorId = 'home';
-  if (showNotifications) {
-    links = links.map((link) => (link.id === 'home' ? homeLink('h') : link));
-    insertAfter(anchorId, NOTIFICATIONS_LINK);
-    anchorId = 'notifications';
-  }
+  insertAfter('home', NOTIFICATIONS_LINK);
+  let anchorId = 'notifications';
   if (showRecent) {
     insertAfter(anchorId, RECENT_LINK);
     anchorId = 'recent';
@@ -474,14 +496,16 @@ export const buildSidebarLinks = (
     links = [...links.slice(0, idx + 1), CALLS_LINK, ...links.slice(idx + 1)];
   }
 
-  // Customers sits just after Channels (and Calls when present).
-  const customersAnchorId = ENABLE_CALLS ? 'calls' : 'channels';
-  const customersIdx = links.findIndex((l) => l.id === customersAnchorId);
-  links = [
-    ...links.slice(0, customersIdx + 1),
-    COMPANIES_LINK,
-    ...links.slice(customersIdx + 1),
-  ];
+  if (showCustomers) {
+    // Customers sits just after Channels (and Calls when present).
+    const customersAnchorId = ENABLE_CALLS ? 'calls' : 'channels';
+    const customersIdx = links.findIndex((l) => l.id === customersAnchorId);
+    links = [
+      ...links.slice(0, customersIdx + 1),
+      COMPANIES_LINK,
+      ...links.slice(customersIdx + 1),
+    ];
+  }
 
   if (showReviews) {
     // Reviews sits at the end (accessed via More menu but has a hotkey).
@@ -489,6 +513,9 @@ export const buildSidebarLinks = (
   }
 
   if (showExternal) links = [...links, EXTERNAL_LINK];
+
+  // Contacts, Extensions and Skills have no gate: available to solo and team users alike.
+  links = [...links, CONTACTS_LINK, EXTENSIONS_LINK, SKILLS_LINK];
 
   return links;
 };

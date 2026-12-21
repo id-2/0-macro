@@ -2,6 +2,8 @@
 
 use std::str::FromStr;
 
+mod sql_types;
+
 #[cfg(test)]
 pub use MockSeedDb as Db;
 #[cfg(not(test))]
@@ -17,11 +19,11 @@ use comms_db_client::messages::create_message::CreateMessageOptions;
 use comms_db_client::messages::create_message_mentions::CreateMessageMentionOptions;
 use comms_db_client::messages::seed_message::SeedMessageOptions;
 use comms_db_client::model::SimpleMention;
-use model::document::DocumentMetadata;
-use models_email::email::service;
-use models_permissions::share_permission::SharePermissionV2;
-use models_permissions::share_permission::access_level::AccessLevel;
-use models_permissions::share_permission::team_share::TeamShareCreation;
+use email_types::email::service;
+use permissions_types::share_permission::SharePermissionV2;
+use permissions_types::share_permission::access_level::AccessLevel;
+use permissions_types::share_permission::team_share::TeamShareCreation;
+use shared_types::document::DocumentMetadata;
 use uuid::Uuid;
 
 /// Everything needed to seed one scenario user.
@@ -31,11 +33,11 @@ pub struct AdoptOrSeedUserArgs {
     pub email: String,
     /// The `macro|email` user id.
     pub user_id: String,
-    /// Derived uuid used when no `macro_user` row exists for the email.
-    pub derived_macro_user_id: Uuid,
-    /// First name for `macro_user_info`.
+    /// Derived uuid used when no `rox_user` row exists for the email.
+    pub derived_rox_user_id: Uuid,
+    /// First name for `rox_user_info`.
     pub first_name: String,
-    /// Last name for `macro_user_info`.
+    /// Last name for `rox_user_info`.
     pub last_name: String,
     /// Fabricated stripe customer id used on fresh inserts.
     pub stripe_customer_id: String,
@@ -75,7 +77,7 @@ pub struct InsertCallRecordArgs {
 /// Wrapper around the database connection pool.
 #[cfg_attr(test, allow(dead_code))]
 pub struct SeedDb {
-    /// The macrodb pool
+    /// The roxdb pool
     inner: sqlx::PgPool,
 }
 
@@ -126,9 +128,9 @@ impl SeedDb {
     #[tracing::instrument(skip(self), err)]
     pub async fn create_document<'a>(
         &self,
-        args: macro_db_client::document::v2::create::CreateDocumentArgs<'a>,
+        args: rox_db_client::document::v2::create::CreateDocumentArgs<'a>,
     ) -> anyhow::Result<DocumentMetadata> {
-        macro_db_client::document::v2::create::create_document(&self.inner, args).await
+        rox_db_client::document::v2::create::create_document(&self.inner, args).await
     }
 
     /// Create a channel in the database.
@@ -195,7 +197,7 @@ impl SeedDb {
         item_id: &str,
         item_type: &str,
     ) -> anyhow::Result<()> {
-        let share_permission_id = macro_db_client::share_permission::get::get_share_permission_id(
+        let share_permission_id = rox_db_client::share_permission::get::get_share_permission_id(
             &self.inner,
             item_id,
             item_type,
@@ -204,7 +206,7 @@ impl SeedDb {
 
         let channel_id_str = channel_id.to_string();
         if let Err(e) =
-            macro_db_client::share_permission::channel_permission::create::insert_channel_share_permission(
+            rox_db_client::share_permission::channel_permission::create::insert_channel_share_permission(
                 &self.inner,
                 &share_permission_id,
                 &channel_id_str,
@@ -218,8 +220,8 @@ impl SeedDb {
         let mut tx = self.inner.begin().await?;
         entity_access_db_utils::insert_entity_access_row(
             &mut tx,
-            &macro_uuid::string_to_uuid(item_id).unwrap(),
-            model_entity::EntityType::from_str(item_type).unwrap(),
+            &rox_uuid::string_to_uuid(item_id).unwrap(),
+            entity_kind::EntityType::from_str(item_type).unwrap(),
             &channel_id.to_string(),
             entity_access_db_utils::EntityAccessSourceType::Channel,
             AccessLevel::View,
@@ -257,8 +259,8 @@ impl SeedDb {
         &self,
         labels: Vec<service::label::Label>,
     ) -> anyhow::Result<()> {
-        email::domain::message_labels::state::insert_or_update_labels(
-            &mut email::outbound::label_state_pg::PgLabelCatalog(&self.inner),
+        email_core::message_labels::state::insert_or_update_labels(
+            &mut email_outbound::label_state_pg::PgLabelCatalog(&self.inner),
             labels,
         )
         .await
@@ -308,7 +310,7 @@ impl SeedDb {
         access_level: AccessLevel,
         granted_from_project_id: Option<String>,
     ) -> anyhow::Result<()> {
-        let entity_uuid = macro_uuid::string_to_uuid(entity_id)
+        let entity_uuid = rox_uuid::string_to_uuid(entity_id)
             .map_err(|e| anyhow::anyhow!("entity id {entity_id} is not a uuid: {e:?}"))?;
         let conflict = if granted_from_project_id.is_some() {
             r#"(entity_id, entity_type, source_id, source_type, granted_from_project_id)
@@ -329,7 +331,7 @@ impl SeedDb {
             .bind(entity_type.as_ref())
             .bind(source_id)
             .bind(source_type)
-            .bind(access_level)
+            .bind(sql_types::AccessLevel::from(access_level))
             .bind(granted_from_project_id.as_deref())
             .execute(&self.inner)
             .await?;
@@ -347,7 +349,7 @@ impl SeedDb {
         channel_id: &str,
         access_level: AccessLevel,
     ) -> anyhow::Result<()> {
-        match macro_db_client::share_permission::get::get_share_permission_id(
+        match rox_db_client::share_permission::get::get_share_permission_id(
             &self.inner,
             item_id,
             item_type,
@@ -356,7 +358,7 @@ impl SeedDb {
         {
             Ok(share_permission_id) => {
                 if let Err(e) =
-                    macro_db_client::share_permission::channel_permission::create::insert_channel_share_permission(
+                    rox_db_client::share_permission::channel_permission::create::insert_channel_share_permission(
                         &self.inner,
                         &share_permission_id,
                         channel_id,
@@ -433,7 +435,7 @@ impl SeedDb {
         share_permission: &SharePermissionV2,
     ) -> anyhow::Result<()> {
         let mut transaction = self.inner.begin().await?;
-        macro_db_client::share_permission::create::create_project_permission(
+        rox_db_client::share_permission::create::create_project_permission(
             &mut transaction,
             project_id,
             share_permission,
@@ -451,7 +453,7 @@ impl SeedDb {
         share_permission: &SharePermissionV2,
     ) -> anyhow::Result<()> {
         let mut transaction = self.inner.begin().await?;
-        macro_db_client::share_permission::create::create_chat_permission(
+        rox_db_client::share_permission::create::create_chat_permission(
             &mut transaction,
             chat_id,
             share_permission,
@@ -478,10 +480,10 @@ impl SeedDb {
         .execute(transaction.as_mut())
         .await?;
 
-        macro_db_client::share_permission::channel_permission::create::create_channel_share_permissions(
+        rox_db_client::share_permission::channel_permission::create::create_channel_share_permissions(
             &mut transaction,
             &args.share_permission_id,
-            &vec![models_permissions::share_permission::channel_share_permission::ChannelSharePermission {
+            &vec![permissions_types::share_permission::channel_share_permission::ChannelSharePermission {
                 channel_id: args.channel_id.to_string(),
                 access_level: AccessLevel::Edit,
             }],
@@ -533,7 +535,7 @@ impl SeedDb {
         // dropped; readers derive `shareWithTeam` from this state.
         share_permission_db_utils::team_share::initialize(
             &mut transaction,
-            &model_entity::EntityType::Call.with_entity_string(args.call_id.to_string()),
+            &entity_kind::EntityType::Call.with_entity_string(args.call_id.to_string()),
             if args.share_with_team {
                 TeamShareCreation::Call
             } else {
@@ -581,18 +583,18 @@ impl SeedDb {
 
     /// Delegate an email link from its owner to another user.
     #[tracing::instrument(skip(self), err)]
-    pub async fn insert_macro_user_link(
+    pub async fn insert_rox_user_link(
         &self,
-        primary_macro_id: &str,
-        child_macro_id: &str,
+        primary_rox_id: &str,
+        child_rox_id: &str,
         link_id: uuid::Uuid,
     ) -> anyhow::Result<()> {
         sqlx::query!(
-            r#"INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+            r#"INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
                VALUES ($1, $2, $3)
                ON CONFLICT DO NOTHING"#,
-            primary_macro_id,
-            child_macro_id,
+            primary_rox_id,
+            child_rox_id,
             link_id,
         )
         .execute(&self.inner)
@@ -601,14 +603,14 @@ impl SeedDb {
     }
 
     /// Seed one user, adopting rows the signup webhook may already have
-    /// created for the email (their `macro_user` id wins over the derived
+    /// created for the email (their `rox_user` id wins over the derived
     /// one so login-created accounts stay intact).
     #[tracing::instrument(skip(self), err)]
     pub async fn adopt_or_seed_user(&self, args: AdoptOrSeedUserArgs) -> anyhow::Result<()> {
         let AdoptOrSeedUserArgs {
             email,
             user_id,
-            derived_macro_user_id,
+            derived_rox_user_id,
             first_name,
             last_name,
             stripe_customer_id,
@@ -620,61 +622,61 @@ impl SeedDb {
         let mut transaction = self.inner.begin().await?;
 
         let existing: Option<Uuid> =
-            sqlx::query_scalar!("SELECT id FROM macro_user WHERE email = $1 LIMIT 1", email)
+            sqlx::query_scalar!("SELECT id FROM rox_user WHERE email = $1 LIMIT 1", email)
                 .fetch_optional(transaction.as_mut())
                 .await?;
 
-        let macro_user_id = match existing {
+        let rox_user_id = match existing {
             Some(id) => id,
             None => {
                 sqlx::query!(
-                    r#"INSERT INTO macro_user (id, username, email, stripe_customer_id, has_trialed)
+                    r#"INSERT INTO rox_user (id, username, email, stripe_customer_id, has_trialed)
                        VALUES ($1, $2, $3, $4, false)"#,
-                    derived_macro_user_id,
+                    derived_rox_user_id,
                     email,
                     email,
                     stripe_customer_id,
                 )
                 .execute(transaction.as_mut())
                 .await?;
-                derived_macro_user_id
+                derived_rox_user_id
             }
         };
 
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, "stripeCustomerId", macro_user_id, "tutorialComplete", "hasOnboardingDocuments")
+            r#"INSERT INTO "User" (id, email, "stripeCustomerId", rox_user_id, "tutorialComplete", "hasOnboardingDocuments")
                VALUES ($1, $2, $3, $4, true, true)
                ON CONFLICT (id) DO UPDATE SET
-                 macro_user_id = EXCLUDED.macro_user_id,
+                 rox_user_id = EXCLUDED.rox_user_id,
                  "tutorialComplete" = true,
                  "hasOnboardingDocuments" = true"#,
             user_id,
             email,
             stripe_customer_id,
-            macro_user_id,
+            rox_user_id,
         )
         .execute(transaction.as_mut())
         .await?;
 
         sqlx::query!(
-            r#"INSERT INTO macro_user_email_verification (macro_user_id, email, is_verified)
+            r#"INSERT INTO rox_user_email_verification (rox_user_id, email, is_verified)
                VALUES ($1, $2, true)
                ON CONFLICT (email) DO UPDATE SET
-                 macro_user_id = EXCLUDED.macro_user_id,
+                 rox_user_id = EXCLUDED.rox_user_id,
                  is_verified = true"#,
-            macro_user_id,
+            rox_user_id,
             email,
         )
         .execute(transaction.as_mut())
         .await?;
 
         sqlx::query!(
-            r#"INSERT INTO macro_user_info (macro_user_id, first_name, last_name)
+            r#"INSERT INTO rox_user_info (rox_user_id, first_name, last_name)
                VALUES ($1, $2, $3)
-               ON CONFLICT (macro_user_id) DO UPDATE SET
+               ON CONFLICT (rox_user_id) DO UPDATE SET
                  first_name = EXCLUDED.first_name,
                  last_name = EXCLUDED.last_name"#,
-            macro_user_id,
+            rox_user_id,
             first_name,
             last_name,
         )
@@ -719,7 +721,7 @@ impl SeedDb {
     ) -> anyhow::Result<()> {
         sqlx::query!(
             r#"UPDATE "Document"
-               SET uploaded = true, "contentState" = 'ready', "contentLocation" = $2, "updatedAt" = NOW()
+               SET uploaded = true, "contentState" = 'ready', "contentLocation" = $2, "contentFailure" = NULL, "updatedAt" = NOW()
                WHERE id = $1"#,
             document_id,
             location,

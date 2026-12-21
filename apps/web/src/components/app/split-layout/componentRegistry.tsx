@@ -1,6 +1,13 @@
-import { parseAgentsRoute } from '@app/features/agents-view/core/route';
+import { RouteSkeleton } from '@app/components/view-shell/RouteSkeleton';
+import { AGENT_SCREEN_ROUTE_ID } from '@app/features/agent-screen/core/route';
+import { isAgentsWorkspaceRoute } from '@app/features/agents-view/core/route';
+import type { StandaloneComposerProps } from '@app/features/calendar/CalendarComposerEditor';
 import type { EventEditorInitialValues } from '@app/features/calendar/components/composer/event-form-model';
-import type { CreatedCalendarEvent } from '@app/features/calendar/hooks/use-event-editor';
+import {
+  DayDraftRangeContext,
+  isDayDraftRangeBinding,
+} from '@app/features/calendar/context/day-draft-range-context';
+import type { CreatedCalendarEvent } from '@app/features/calendar/core/composer';
 import type { CalendarEvent } from '@app/features/calendar/types';
 import {
   composePropsFromParams,
@@ -9,7 +16,6 @@ import {
 import { HomeRouteView } from '@app/features/home/route-views';
 import { parseProjectRoute } from '@app/features/projects/core/route';
 import { NOT_FOUND_ROUTE_ID } from '@app/routes/app-route';
-import { LoadingBlock } from '@core/component/LoadingBlock';
 import { DEV_MODE_ENV, LOCAL_ONLY } from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import type { ViewId } from '@core/types/view';
@@ -23,6 +29,10 @@ import {
 } from './split-router/app-route-shell';
 
 // Views load as their own chunks the first time a split opens them.
+const AgentScreenView = lazyNamed(
+  () => import('@app/features/agent-screen/route-views'),
+  'AgentScreenView'
+);
 const ForYouRouteView = lazyNamed(
   () => import('@app/features/suggestions/route-views'),
   'ForYouRouteView'
@@ -30,6 +40,22 @@ const ForYouRouteView = lazyNamed(
 const PasswordsRouteView = lazyNamed(
   () => import('@app/features/passwords/route-views'),
   'PasswordsRouteView'
+);
+const ContactsRouteView = lazyNamed(
+  () => import('@app/features/contacts/route-views'),
+  'ContactsRouteView'
+);
+const KbRouteView = lazyNamed(
+  () => import('@app/features/kb/route-views'),
+  'KbRouteView'
+);
+const SkillsRouteView = lazyNamed(
+  () => import('@app/features/skills/route-views'),
+  'SkillsRouteView'
+);
+const ExtensionsRouteView = lazyNamed(
+  () => import('@app/features/extensions/route-views'),
+  'ExtensionsRouteView'
 );
 const ActivityRouteView = lazyNamed(
   () => import('@app/features/activity/route-views'),
@@ -46,6 +72,14 @@ const AgentsRouteView = lazyNamed(
 const CalendarRouteView = lazyNamed(
   () => import('@app/features/calendar-view/route-views'),
   'CalendarRouteView'
+);
+const CalendarSearchRouteView = lazyNamed(
+  () => import('@app/features/calendar-view/calendar-search-route'),
+  'CalendarSearchRouteView'
+);
+const CalendarSettingsRouteView = lazyNamed(
+  () => import('@app/features/calendar-view/calendar-settings-route'),
+  'CalendarSettingsRouteView'
 );
 const BookingLinksRouteView = lazyNamed(
   () => import('@app/features/scheduling/route-views'),
@@ -215,7 +249,7 @@ export function resolveComponent(
           initialMeta: resolveInitialMeta('initiative-view', base.initialMeta),
         };
     }
-    if (parseAgentsRoute(name)) {
+    if (isAgentsWorkspaceRoute(name)) {
       const base = REGISTRY.get('agents');
       if (base) {
         return {
@@ -240,6 +274,11 @@ registerComponent('unified-list', () => (
 // `/component/getting-started` links land on Home.
 registerComponent('getting-started', () => (
   <RedirectSplit to={{ type: 'component', id: 'home' }} />
+));
+
+// Retired New Home: restored layouts open the Notifications view it replaced.
+registerComponent('new-home', () => (
+  <RedirectSplit to={{ type: 'component', id: 'notifications' }} />
 ));
 
 registerComponent('new-project', withAuth(CreateProjectView), {
@@ -280,6 +319,18 @@ registerComponent(
   () => composableLayout(true)
 );
 registerComponent(NOT_FOUND_ROUTE_ID, () => <NotFound />);
+// Opened as split content by `agentScreenContent` (member card, DM header,
+// Settings → Machines); the route renders the same view from the URL.
+registerComponent(AGENT_SCREEN_ROUTE_ID, (params) =>
+  typeof params.harnessId === 'string' && params.harnessId ? (
+    <AgentScreenView
+      harnessId={params.harnessId}
+      continueDriving={params.continueDriving === 'true'}
+    />
+  ) : (
+    <NotFound />
+  )
+);
 registerComponent('recent', () => <RecentRouteView />);
 registerComponent(
   'for-you',
@@ -293,11 +344,34 @@ registerComponent(
   () => composableLayout()
 );
 registerComponent(
+  'contacts',
+  () => <ContactsRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'kb',
+  (params) => <KbRouteView {...params} />,
+  () => composableLayout()
+);
+registerComponent(
+  'skills',
+  (params) => <SkillsRouteView {...params} />,
+  () => composableLayout()
+);
+registerComponent(
+  'extensions',
+  () => <ExtensionsRouteView />,
+  () => composableLayout()
+);
+registerComponent(
   'notifications',
   () => <NotificationsRouteView />,
   () => composableLayout()
 );
 registerComponent('routines', () => <AgentsRouteView />, {
+  splitPanelLayout: 'composable',
+});
+registerComponent('agents-archive', () => <AgentsRouteView />, {
   splitPanelLayout: 'composable',
 });
 registerComponent('agents', () => <AgentsRouteView />, {
@@ -329,6 +403,16 @@ registerComponent(
   () => composableLayout(true)
 );
 registerComponent(
+  'calendar-search',
+  () => <CalendarSearchRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'calendar-settings',
+  () => <CalendarSettingsRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
   'channels',
   () => <ChannelsRouteView />,
   () => composableLayout(true)
@@ -351,7 +435,7 @@ registerComponent('my-activity', () => (
   <RedirectSplit to={{ type: 'component', id: 'activity' }} />
 ));
 
-registerComponent('loading', () => <LoadingBlock />);
+registerComponent('loading', () => <RouteSkeleton />);
 registerComponent('channel-compose', () => {
   usePageViewTracking('channel-compose');
   return <ChannelCompose />;
@@ -394,16 +478,36 @@ registerComponent('agent-session-compose', () => (
 ));
 registerComponent('calendar-event-compose', (params) => {
   usePageViewTracking('calendar-event-compose');
-  return (
+  const composer = () => (
     <EventComposerSplit
       event={params?.event as CalendarEvent | undefined}
       initialValues={
         params?.initialValues as EventEditorInitialValues | undefined
       }
+      initialMetadata={
+        params?.initialMetadata as StandaloneComposerProps['initialMetadata']
+      }
+      initialError={
+        typeof params?.initialError === 'string'
+          ? params.initialError
+          : undefined
+      }
+      onCreateFailed={
+        params?.onCreateFailed as StandaloneComposerProps['onCreateFailed']
+      }
+      useConferencePreference={params?.useConferencePreference === true}
+      onPreviewReady={
+        params?.onPreviewReady as StandaloneComposerProps['onPreviewReady']
+      }
       suggestedValues={
         params?.suggestedValues as
           | Promise<Partial<EventEditorInitialValues>>
           | undefined
+      }
+      initialDrawerHeight={
+        typeof params?.initialDrawerHeight === 'number'
+          ? params.initialDrawerHeight
+          : undefined
       }
       onCalendarChange={
         params?.onCalendarChange as
@@ -421,6 +525,16 @@ registerComponent('calendar-event-compose', (params) => {
       }
     />
   );
+  const dayDraftRange = isDayDraftRangeBinding(params?.dayDraftRange)
+    ? params.dayDraftRange
+    : undefined;
+  return dayDraftRange ? (
+    <DayDraftRangeContext.Provider value={dayDraftRange}>
+      {composer()}
+    </DayDraftRangeContext.Provider>
+  ) : (
+    composer()
+  );
 });
 registerComponent('skill-compose', (params) => {
   usePageViewTracking('skill-compose');
@@ -434,6 +548,14 @@ registerComponent(
 registerComponent(
   'settings',
   () => <SettingsRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'owner-admin',
+  lazyNamed(
+    () => import('@app/features/owner-admin/OwnerAdmin'),
+    'OwnerAdminRouteView'
+  ),
   () => composableLayout(true)
 );
 registerComponent(
@@ -536,6 +658,14 @@ if (LOCAL_ONLY) {
   );
 
   registerComponent(
+    'calendar-composer-debug',
+    lazy(
+      () =>
+        import('@app/features/calendar/views/composer/CalendarComposerDebug')
+    )
+  );
+
+  registerComponent(
     'agent-cards',
     lazy(() => import('@app/features/agent-cards/debug/Gallery'))
   );
@@ -611,6 +741,23 @@ registerComponent(
   'ui',
   lazy(() => import('@app/features/ui-gallery/UiGallery'))
 );
+
+// Every extension `panel` with placement `rail` or `split` opens in this one
+// component (params `extension`, `view`); route `ext/:extensionId/:viewId`
+// shows the same view as a page. A disabled package's restored pane
+// shows the "extension is off" state; the host registry decides, not this map.
+const ExtensionViewPane = lazyNamed(
+  () => import('@app/lib/extension-host/views/extension-view-pane'),
+  'ExtensionViewPane'
+);
+registerComponent('extension-view', (params) => (
+  <ExtensionViewPane
+    params={{
+      extension: typeof params.extension === 'string' ? params.extension : '',
+      view: typeof params.view === 'string' ? params.view : '',
+    }}
+  />
+));
 
 registerComponent(
   'create-menu-demo',

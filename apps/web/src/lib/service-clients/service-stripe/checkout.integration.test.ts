@@ -14,7 +14,7 @@ const token = `header.${btoa(JSON.stringify({ exp: 4_000_000_000 }))}.signature`
 
 beforeEach(() => {
   vi.spyOn(authServiceClient, 'macroApiToken').mockResolvedValue(
-    ok({ macro_api_token: token })
+    ok({ rox_api_token: token })
   );
 });
 afterEach(() => vi.restoreAllMocks());
@@ -37,7 +37,7 @@ it.each([true, false])(
     if (offer.isErr()) throw new Error('Eligibility request failed');
     await expect(
       stripeServiceClient.createCheckoutSessionV2(
-        getFreePlanCheckoutRequest('premium', offer.value.eligible)
+        getFreePlanCheckoutRequest('premium', offer.value.eligible, 'month')
       )
     ).resolves.toBe('https://checkout.stripe.com/confirmed');
 
@@ -52,6 +52,7 @@ it.each([true, false])(
       throw new Error('Expected a JSON checkout body');
     expect(JSON.parse(body)).toMatchObject({
       plan: 'premium',
+      interval: 'month',
       onboardingTrial: eligible,
     });
     for (const [, init] of fetch.mock.calls) {

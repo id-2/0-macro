@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    INSERT INTO in_progress_user_link (id, rox_user_id, requested_google_scopes)\n                    VALUES ($1, $2, $3)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "58865e3a01236f3be475913da69b1ba535ee8eb7fdd1bfafd6d656091819d8cb"
+}

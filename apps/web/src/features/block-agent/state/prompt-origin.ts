@@ -1,7 +1,7 @@
 /**
  * What started a prompt, read from the `<m-agent-context>` block the harness
  * puts before it. The block is XML written for the model by
- * `composeAgentContextPrompt` in `@macro-inc/lexical-core`; this reads back
+ * `composeAgentContextPrompt` in `@rox-one/lexical-core`; this reads back
  * the few facts a person needs: what called the agent, where, when, and where
  * to go to see it.
  */
@@ -266,10 +266,21 @@ function readFiring(trigger: Element): Firing {
       tail: `· ${taskTitle} changed`,
       destination: taskDestination,
     }))
-    .with('email_received', () => {
+    .with('task_due', () => ({
+      tail: `· ${taskTitle} is due`,
+      destination: taskDestination,
+    }))
+    .with('task_starting', () => ({
+      tail: `· ${taskTitle} starts`,
+      destination: taskDestination,
+    }))
+    .with(P.union('email_received', 'email_labeled'), (type) => {
       const from = attribute(email, 'from');
+      const labeled = type === 'email_labeled';
+      const fallback = labeled ? '· email labeled' : '· email received';
+      const what = labeled ? 'labeled email' : 'email';
       return {
-        tail: from ? `· email from ${senderName(from)}` : '· email received',
+        tail: from ? `· ${what} from ${senderName(from)}` : fallback,
         destination: email
           ? {
               kind: 'email_thread' as const,

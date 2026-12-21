@@ -218,7 +218,7 @@ export async function makeFollowupDue(
 ): Promise<Date> {
   // To the second: the two records must hold the very same time.
   const due = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000);
-  const mine = `user_id = '${mailbox.user.macroUserId}' AND thread_id = '${threadId}' AND state = 'pending'`;
+  const mine = `user_id = '${mailbox.user.roxUserId}' AND thread_id = '${threadId}' AND state = 'pending'`;
   const records = await mailbox.stack.sql(
     `UPDATE reminder_email_followup
      SET payload = jsonb_set(payload, '{followup,remindAt}', to_jsonb('${due.toISOString()}'::text))

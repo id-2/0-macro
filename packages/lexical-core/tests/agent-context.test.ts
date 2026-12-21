@@ -430,7 +430,7 @@ describe('composeAgentContextPrompt', () => {
         name: 'pickle',
         handle: 'pickle',
       },
-      owner: { id: 'macro|wolf@macro.com', name: 'wolf@macro.com' },
+      owner: { id: 'macro|wolf@rox.one', name: 'wolf@rox.one' },
     });
     expect(text).toContain(
       '<you name="pickle" handle="pickle" id="bot|00000000-0000-0000-0000-00000000c5c5">'

@@ -3,7 +3,9 @@ import type { EntityItem } from '@core/context/quickAccess';
 import { trackMention } from '@core/signal/mention';
 import type { DateOption } from '@core/util/dateSearch/useDateSearch';
 import type { ChannelEntity, CrmCompanyEntity, EmailEntity } from '@entity';
-import { Telemetry } from '@macro-inc/observability';
+import { $createLinkNode } from '@lexical/link';
+import { Telemetry } from '@rox-one/observability';
+import { $createTextNode, $getSelection, $isRangeSelection } from 'lexical';
 import { match } from 'ts-pattern';
 import { REMOVE_INLINE_SEARCH_COMMAND } from '../../../../plugins';
 import {
@@ -16,6 +18,7 @@ import {
 import type {
   BookingLinkMentionItem,
   CalendarEventMentionItem,
+  ExtensionMentionItem,
   HandlerDependencies,
   MentionItem,
 } from '../../../../utils/mentionsUtils';
@@ -272,6 +275,28 @@ async function handleRoutineMention(
 }
 
 /**
+ * Inserts a package row as host content: a Markdown link or plain text. No
+ * node of the package's own, so the text reads the same after it is removed.
+ */
+export function insertExtensionMention(
+  editor: HandlerDependencies['editor'],
+  item: ExtensionMentionItem
+): void {
+  const { label, insert } = item.data;
+  editor.update(() => {
+    const selection = $getSelection();
+    if (!$isRangeSelection(selection)) return;
+    if (insert?.kind === 'link') {
+      const link = $createLinkNode(insert.href);
+      link.append($createTextNode(label));
+      selection.insertNodes([link, $createTextNode(' ')]);
+      return;
+    }
+    selection.insertText(insert?.kind === 'text' ? insert.text : label);
+  });
+}
+
+/**
  * Creates a handler for MentionItem selection.
  */
 export function createItemHandler(dependencies: HandlerDependencies) {
@@ -303,6 +328,8 @@ export function createItemHandler(dependencies: HandlerDependencies) {
         return await handleExternalChatMention(item.data, dependencies);
       case 'routine':
         return await handleRoutineMention(item.data, dependencies);
+      case 'extension':
+        return insertExtensionMention(dependencies.editor, item);
     }
   };
 }

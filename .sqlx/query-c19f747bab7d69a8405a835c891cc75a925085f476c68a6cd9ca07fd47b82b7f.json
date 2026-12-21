@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO enterprise_member_state (rox_user_id, disabled_at)\n                VALUES ($1, NULL)\n                ON CONFLICT (rox_user_id) DO UPDATE SET disabled_at = NULL\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c19f747bab7d69a8405a835c891cc75a925085f476c68a6cd9ca07fd47b82b7f"
+}

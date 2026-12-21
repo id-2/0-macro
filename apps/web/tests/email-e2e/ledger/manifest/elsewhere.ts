@@ -155,7 +155,7 @@ export const elsewhere = {
       action: 'Universal input: choose the Email content type',
       trigger: 'select "Content type" > Email',
       source: ['src/features/universal-input/views/universal-composer.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-306',
@@ -166,7 +166,7 @@ export const elsewhere = {
       trigger:
         'From selector; recipient inputs ("Cc/Bcc" reveals Cc and Bcc); Subject; body "Outgoing message"',
       source: ['src/features/universal-input/views/email-draft.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-049',
@@ -178,7 +178,7 @@ export const elsewhere = {
         'src/features/universal-input/views/universal-composer.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-050',
@@ -190,7 +190,7 @@ export const elsewhere = {
         'src/features/universal-input/views/universal-composer.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-051',
@@ -202,7 +202,7 @@ export const elsewhere = {
         'src/features/universal-input/views/universal-composer.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-307',
@@ -211,7 +211,7 @@ export const elsewhere = {
       action: 'Universal input: open the saved draft or sent thread',
       trigger: 'open action on the "Email draft saved" / "Email sent" result',
       source: ['src/features/universal-input/actions.ts'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-052',
@@ -482,7 +482,8 @@ export const elsewhere = {
       id: 'AX-063',
       surface: 'SX-29',
       fn: ['F-162'],
-      action: 'Toggle "New email" notifications (also hides the Mail badge)',
+      action:
+        'Toggle "New email" notifications (mail the notification service receives while it is off adds nothing to the Mail badge)',
       trigger: 'switch on the row "New email" ("When a new email arrives")',
       source: [
         'src/features/settings/Notifications.tsx',
@@ -526,9 +527,14 @@ export const elsewhere = {
       surface: 'SX-17',
       fn: ['F-042'],
       state:
-        'Unread mark on the Mail navigation entry; hidden when "New email" notifications are off',
-      trigger: 'an unread, not-done Signal thread in the loaded page',
-      source: ['src/components/app/use-navigation-unread.ts'],
+        'Unread mark on the Mail navigation entry: lit while the Notifications inbox has an unread mail row, which mail received while "New email" notifications are off does not make',
+      trigger:
+        'an unread mail row in the Notifications inbox (new mail or an email reminder; the server counts them), until it is read',
+      source: [
+        'src/components/app/use-navigation-unread.ts',
+        'src/features/notifications-inbox/queries/inbox-unread.ts',
+      ],
+      needs: 'the notification service',
     },
     {
       id: 'STX-300',
@@ -549,7 +555,7 @@ export const elsewhere = {
         'src/features/universal-input/actions.ts',
         'src/features/universal-input/core/input.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'STX-301',
@@ -559,7 +565,7 @@ export const elsewhere = {
         '"Connect Google to send email and create calendar events. Then return here to compose."',
       trigger: 'Email type with no connected inbox',
       source: ['src/features/universal-input/views/universal-composer.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'STX-302',
@@ -568,7 +574,7 @@ export const elsewhere = {
       state: 'Toast "Could not connect Google. Please try again."',
       trigger: 'Connect Google failed',
       source: ['src/features/universal-input/actions.ts'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
       note: 'tested: with a consent address the browser refuses to open, which the test answers in place of the auth service',
     },
     {
@@ -578,7 +584,7 @@ export const elsewhere = {
       state: 'Buttons "Saving…" / "Working…" while the save or send is pending',
       trigger: 'save or send pending',
       source: ['src/features/universal-input/views/universal-composer.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
       note: 'the result line ("Email draft saved" / "Email sent" and its Open) is never on screen: every host ends the universal input in the step that sets it (the menu closes; on a phone its text clears), and opens what was made (STX-977)',
     },
     {
@@ -754,11 +760,11 @@ export const elsewhere = {
       surface: 'SX-27',
       fn: ['F-157'],
       state:
-        'Setup status "Connect your calendar" / "Enable calendar" / "Calendar is off" / "Reconnect calendar": overlay on an empty grid, pill when events show',
+        'Setup status "Connect your calendar" / "Enable calendar" / "Calendar is off" / "Reconnect calendar": a notice above the grid',
       trigger:
         'no own inbox / calendar permission missing / calendar turned off / re-auth needed',
       source: ['src/features/calendar-view/components/SetupStatus.tsx'],
-      note: 'tested: the overlay on an empty grid. The pill shown over events is not',
+      note: 'tested above an empty grid; the same notice shows above events',
     },
     {
       id: 'STX-035',
@@ -798,6 +804,15 @@ export const elsewhere = {
         'Tour steps "Find the signal in your inbox" and "Move faster with shortcuts", with the Macro Mail video',
       trigger: 'start the Email tour',
       source: ['src/features/email-view/tour.ts'],
+    },
+    {
+      id: 'STX-943',
+      surface: 'SX-29',
+      fn: ['F-162'],
+      state:
+        'result: the "New email" switch shows the chosen setting, also after a reload',
+      trigger: 'after the action succeeds',
+      source: ['src/features/settings/Notifications.tsx'],
     },
     {
       id: 'STX-944',
@@ -914,7 +929,7 @@ export const elsewhere = {
         'src/features/universal-input/universal-input.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
   ],
 } as const satisfies Group;

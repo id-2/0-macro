@@ -3,6 +3,7 @@ import {
   type GoogleConversionAction,
   googleConversionSendTo,
 } from '@app/lib/analytics/googleConversions';
+import { isProductionMetaHost } from '@app/lib/analytics/metaHost';
 import {
   initializeGoogleAnalytics,
   initializeMetaPixel,
@@ -44,8 +45,8 @@ import {
  * On web, `isTouchDevice()` (checks `pointer: coarse` media query) distinguishes
  * a phone/tablet browser ('mobile-web') from a desktop browser ('desktop-web').
  */
-const DEVICE_PROPERTY = 'macro_device' as const;
-const ENVIRONMENT_PROPERTY = 'macro_environment' as const;
+const DEVICE_PROPERTY = 'rox_device' as const;
+const ENVIRONMENT_PROPERTY = 'rox_environment' as const;
 const PLAN_TIER_AT_EVENT_PROPERTY = 'plan_tier_at_event' as const;
 const HAS_PAID_ACCESS_AT_EVENT_PROPERTY = 'has_paid_access_at_event' as const;
 /**
@@ -105,7 +106,7 @@ interface UserIdentifyInfo {
   setOnce: Record<string, string>;
 }
 
-const MERGED_EMAIL_KEY = 'macro_ph_merged_email:';
+const MERGED_EMAIL_KEY = 'rox_ph_merged_email:';
 
 const readMergedEmail = (userId: string): string | null => {
   try {
@@ -131,10 +132,23 @@ interface PageViewOptions {
   location?: string;
 }
 
-const GA_ID = 'G-52HPEL3FTV';
+const GA_ID = (import.meta.env.VITE_ROX_GA_ID ?? '');
+
+/**
+ * Reads `LOCAL_ONLY` safely even when `featureFlags.ts` imports `analytics`
+ * before `LOCAL_ONLY` finishes initializing in the circular ESM graph.
+ */
+function isLocalOnly(): boolean {
+  try {
+    return LOCAL_ONLY;
+  } catch {
+    return !!import.meta.hot || import.meta.env.VITE_LOCAL_ONLY === 'true';
+  }
+}
+
 /** Local product builds do not load the company Google tag or pixel. */
-const companyPixelsEnabled =
-  !LOCAL_ONLY && import.meta.env.VITE_LOCAL_STACK !== 'true';
+const companyPixelsEnabled = () =>
+  !isLocalOnly() && import.meta.env.VITE_LOCAL_STACK !== 'true';
 
 // Meta Pixel distinguishes standard events (fbq('track', ...)) from custom
 // events (fbq('trackCustom', ...)). Calling `track` with a non-standard name
@@ -180,7 +194,9 @@ function setFlagEnvironment(
 ) {
   instance.setPersonPropertiesForFlags(
     // Local stack bundles say `local`, as local backends do.
-    { [FLAG_ENVIRONMENT_PROPERTY]: LOCAL_ONLY ? 'local' : getEnvironment() },
+    {
+      [FLAG_ENVIRONMENT_PROPERTY]: isLocalOnly() ? 'local' : getEnvironment(),
+    },
     false
   );
 }
@@ -224,6 +240,10 @@ const initializePosthog = (instance: PostHog) => {
       if (cr) {
         cr.properties = redactLinkTokenProperties(cr.properties);
         cr.properties.frontend_instance_id = frontendInstanceId;
+        // `track` adds these; PostHog's own events ($exception, $autocapture,
+        // $web_vitals, ...) skip it, so device filters would miss them.
+        cr.properties[DEVICE_PROPERTY] ??= getDeviceType();
+        cr.properties[ENVIRONMENT_PROPERTY] ??= getEnvironment();
         if (cr.$set) cr.$set = redactLinkTokenProperties(cr.$set);
         if (cr.$set_once) {
           cr.$set_once = redactLinkTokenProperties(cr.$set_once);
@@ -262,12 +282,15 @@ const createAnalytics = () => {
   const disabled = import.meta.env.DEV === true;
   // Meta can submit events through hidden frames. Native navigation handlers
   // can mistake those loads for external links and open the system browser.
-  const metaPixelEnabled = !isTauri();
+  // The production pixel stays off dev, preview, and staging hosts even when
+  // this bundle was built for production.
+  const metaPixelEnabled =
+    !isTauri() && isProductionMetaHost(window.location.hostname);
 
   const initializeProviders = () => {
     if (disabled) return;
 
-    if (!isPrivateCallPage() && companyPixelsEnabled) {
+    if (!isPrivateCallPage() && companyPixelsEnabled()) {
       tryInitialize(initializeGoogleAnalytics);
       if (metaPixelEnabled) tryInitialize(initializeMetaPixel);
     }
@@ -293,11 +316,11 @@ const createAnalytics = () => {
     try {
       match(provider)
         .with('ga', () => {
-          if (!companyPixelsEnabled) return;
+          if (!companyPixelsEnabled()) return;
           gtag('event', event, enriched);
         })
         .with('meta-pixel', () => {
-          if (!companyPixelsEnabled || !metaPixelEnabled) return;
+          if (!companyPixelsEnabled() || !metaPixelEnabled) return;
           const fbqMethod = META_STANDARD_EVENTS.has(event)
             ? 'track'
             : 'trackCustom';
@@ -376,7 +399,7 @@ const createAnalytics = () => {
     action: GoogleConversionAction,
     data?: { value?: number; currency?: string; transaction_id?: string }
   ) => {
-    if (disabled || !companyPixelsEnabled) return;
+    if (disabled || !companyPixelsEnabled()) return;
 
     try {
       gtag('event', 'conversion', {
@@ -436,7 +459,7 @@ const createAnalytics = () => {
     };
 
     try {
-      if (companyPixelsEnabled) {
+      if (companyPixelsEnabled()) {
         gtag('config', GA_ID, {
           user_id: userID,
           ...(email && { email }),
@@ -444,7 +467,7 @@ const createAnalytics = () => {
         });
 
         if (metaPixelEnabled) {
-          fbq('init', '639142540393286', {
+          fbq('init', (import.meta.env.VITE_ROX_META_PIXEL_ID ?? ''), {
             external_id: userID,
             em: email || undefined,
           });
@@ -538,7 +561,7 @@ const createAnalytics = () => {
     if (disabled) return;
 
     try {
-      if (companyPixelsEnabled) gtag('config', GA_ID, { user_id: undefined });
+      if (companyPixelsEnabled()) gtag('config', GA_ID, { user_id: undefined });
 
       // `posthog.reset()` clears the persisted groups.
       syncedTeamGroupKey = undefined;
@@ -565,7 +588,7 @@ const createAnalytics = () => {
     const environment = getEnvironment();
 
     try {
-      if (companyPixelsEnabled) {
+      if (companyPixelsEnabled()) {
         gtag('event', 'page_view', {
           [DEVICE_PROPERTY]: deviceType,
           [ENVIRONMENT_PROPERTY]: environment,

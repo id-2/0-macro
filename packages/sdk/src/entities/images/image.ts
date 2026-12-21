@@ -1,7 +1,7 @@
 import { wrapXml } from '../../mentions';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 
-/** The box Rox's editors fit a message image into, as the composer does. */
+/** The box Macro's editors fit a message image into, as the composer does. */
 const MESSAGE_IMAGE_BOX = 400;
 
 /**
@@ -30,7 +30,7 @@ export class StaticImage {
    * before it loads.
    */
   static byId(
-    client: MacroClient,
+    client: RoxClient,
     id: string,
     size?: { width: number; height: number },
   ): StaticImage {
@@ -44,14 +44,15 @@ export class StaticImage {
 
   /**
    * The `<m-image>` tag that shows this image in an agent reply, a channel
-   * message or a Markdown document. Put it on a line of its own.
+   * message or a Markdown document. Put it on a line of its own. `alt` says
+   * what it shows, as a string or `{ alt }`.
    *
    * @readonly
    */
-  toMarkdown(alt = ''): string {
+  toMarkdown(alt: string | { readonly alt?: string } = ''): string {
     return wrapXml('m-image', {
       url: this.url,
-      alt,
+      alt: typeof alt === 'string' ? alt : (alt.alt ?? ''),
       srcType: 'sfs',
       id: this.id,
       width: this.width,

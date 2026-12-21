@@ -84,7 +84,7 @@ describe('groupConversations', () => {
 
   it('returns one unlabeled group when grouping is off', () => {
     expect(groupConversations(items, (item) => item.facts, 'none')).toEqual([
-      { id: 'all', label: undefined, items },
+      { id: 'all', label: undefined, counted: false, items },
     ]);
   });
 
@@ -92,24 +92,50 @@ describe('groupConversations', () => {
     expect(
       groupConversations(items, (item) => item.facts, 'status').map((group) => [
         group.label,
+        group.counted,
         group.items.map((item) => item.id),
       ])
     ).toEqual([
-      ['Needs you', ['review']],
-      ['Working', ['hiring']],
-      ['Recent', ['kanban']],
+      ['Ждёт вас', true, ['review']],
+      ['Работает', true, ['hiring']],
+      // Recent grows with every loaded page, so it carries no count.
+      ['Недавние', false, ['kanban']],
     ]);
   });
 
   it('drops empty groups and keeps the incoming order inside a group', () => {
+    const idle = { ...hiringPlan, state: 'dormant' as const };
     expect(
-      groupConversations(items, (item) => item.facts, 'type').map((group) => [
-        group.label,
-        group.items.map((item) => item.id),
-      ])
+      groupConversations(
+        [...items, { id: 'idle', facts: idle }],
+        (item) => item.facts,
+        'status'
+      ).map((group) => [group.label, group.items.map((item) => item.id)])
     ).toEqual([
-      ['Chat', ['hiring']],
-      ['Code', ['kanban', 'review']],
+      ['Ждёт вас', ['review']],
+      ['Работает', ['hiring']],
+      ['Недавние', ['kanban', 'idle']],
+    ]);
+  });
+
+  it('keeps the Needs you heading when it is the only group', () => {
+    const waiting = [{ id: 'review', facts: reviewFix }];
+    expect(
+      groupConversations(waiting, (item) => item.facts, 'status').map(
+        (group) => group.label
+      )
+    ).toEqual(['Ждёт вас']);
+  });
+
+  it('leaves a list that is all Recent without a heading', () => {
+    const idleOnly = [
+      { id: 'kanban', facts: kanbanDrag },
+      { id: 'idle', facts: { ...hiringPlan, state: 'dormant' as const } },
+    ];
+    expect(
+      groupConversations(idleOnly, (item) => item.facts, 'status')
+    ).toEqual([
+      { id: 'all', label: undefined, counted: false, items: idleOnly },
     ]);
   });
 });

@@ -1,10 +1,10 @@
 use anyhow::Context;
-use email_api_client::GmailApiClientRepository;
-use email_api_client::domain::ports::AlwaysAllowRateLimiter;
-use email_api_client::domain::service::EmailApiClientServiceImpl;
+use email_api_client_core::ports::AlwaysAllowRateLimiter;
+use email_api_client_core::service::EmailApiClientServiceImpl;
+use email_api_client_outbound::GmailApiClientRepository;
 use email_service::outbound::email_api::StaticTokenSource;
-use models_email::email::service::link::Link;
-use models_email::service::attachment::{AttachmentSfs, AttachmentUploadMetadata};
+use email_types::email::service::link::Link;
+use email_types::service::attachment::{AttachmentSfs, AttachmentUploadMetadata};
 use sqlx::PgPool;
 use static_file_service_client::put_file::PutFileResponse;
 use tokio_retry::{Retry, strategy::ExponentialBackoff};
@@ -107,7 +107,7 @@ impl AttachmentProcessor {
         attachment: &AttachmentUploadMetadata,
         sfs_id_str: &str,
     ) -> anyhow::Result<()> {
-        let attachment_sfs_id = macro_uuid::generate_uuid_v7();
+        let attachment_sfs_id = rox_uuid::generate_uuid_v7();
         let sfs_id = Uuid::parse_str(sfs_id_str).context("Failed to parse SFS ID as UUID")?;
 
         email_db_client::attachments::sfs::insert_attachment_sfs(
@@ -125,7 +125,7 @@ impl AttachmentProcessor {
     }
 
     /// Orchestrates the full upload process for a single attachment.
-    #[instrument(skip(self), fields(file_name = ?attachment.filename, mime_type = %attachment.mime_type))]
+    #[instrument(skip(self, attachment), fields(attachment_id = %attachment.attachment_db_id, mime_type = %attachment.mime_type))]
     pub async fn upload(
         &self,
         link: &Link,

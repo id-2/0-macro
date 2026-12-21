@@ -13,7 +13,7 @@ import { toast } from '@core/component/Toast/Toast';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
 import { fireAndForget } from '@core/util/fireAndForget';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
-import { buildMentionMarkdownString } from '@macro-inc/lexical-core/utils/mentions';
+import { buildMentionMarkdownString } from '@rox-one/lexical-core/utils/mentions';
 import type { ChannelType } from '@service-cognition/generated/schemas/channelType';
 import type { ButtonSize } from '@ui';
 import { createSignal } from 'solid-js';
@@ -30,6 +30,9 @@ type ChatWithAgentEntity =
       blockParams?: Record<string, string>;
     }
   | { type: 'project'; id: string; name: string }
+  /** A task project; `project` is a legacy Drive folder. */
+  | { type: 'initiative'; id: string; name: string }
+  | { type: 'company' | 'contact'; id: string; name: string }
   | { type: 'chat'; id: string; name: string }
   | { type: 'channel'; id: string; name: string; channelType: ChannelType }
   | { type: 'pr'; id: string; url: string };
@@ -117,7 +120,7 @@ async function createAndOpenAgent(seed: {
 
 function entityMentionMarkdown(entity: ChatWithAgentEntity): string {
   if (entity.type === 'pr') {
-    // The Rox id lets the agent read the diff through the SDK.
+    // The Macro id lets the agent read the diff through the SDK.
     return buildMentionMarkdownString({
       type: 'pr',
       id: entity.id,

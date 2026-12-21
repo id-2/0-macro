@@ -1,4 +1,4 @@
-//! The Gmail emulator (`crates/gmail_emulator`).
+//! The Gmail emulator (`crates/testing/gmail_emulator`).
 //!
 //! Local sign-in is an emailed code, so the runner does not start this
 //! emulator and does not point FusionAuth's login providers at it. The
@@ -18,7 +18,7 @@ const CONTAINER_PORT: u16 = 8080;
 /// The seed inside the container.
 const SEED_MOUNT: &str = "/etc/gmail-emulator/seed.yaml";
 /// The users and mailboxes a stack starts with.
-const SEED_FILE: &str = "crates/gmail_emulator/seed.example.yaml";
+const SEED_FILE: &str = "crates/testing/gmail_emulator/seed.example.yaml";
 /// The OAuth client the services and FusionAuth present. It matches the
 /// placeholders `BootStubEnv` gives the services; the emulator accepts any.
 const CLIENT_ID: &str = "local-google-client";

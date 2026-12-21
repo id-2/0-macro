@@ -7,9 +7,11 @@ use axum::{
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::authentication::user::GetUserInfo;
-use model::response::ErrorResponse;
+use shared_types::authentication::user::GetUserInfo;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 /// Gets the calling user's info
 #[utoipa::path(
@@ -22,14 +24,14 @@ use model::response::ErrorResponse;
             (status = 500, body=ErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, authorization), fields(user_id=%authorization.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, authorization), fields(user_id=%authorization.authorization.user.rox_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, Response> {
-    let permissions = macro_db_client::user::get_permissions::get_user_permissions(
+    let permissions = rox_db_client::user::get_permissions::get_user_permissions(
         &ctx.db,
-        authorization.authorization.user.macro_user_id.as_ref(),
+        authorization.authorization.user.rox_user_id.as_ref(),
     )
     .await
     .map_err(|e| {
@@ -46,7 +48,7 @@ pub async fn handler(
     Ok((
         StatusCode::OK,
         Json(GetUserInfo {
-            user_id: authorization.authorization.user.macro_user_id.to_string(),
+            user_id: authorization.authorization.user.rox_user_id.to_string(),
             organization_id: authorization
                 .authorization
                 .user

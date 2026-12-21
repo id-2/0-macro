@@ -5,8 +5,8 @@ import type {
   CanvasTextLayout,
   CanvasUnavailable,
 } from '../../../generated/storage/types.gen';
-import type { MacroClient } from '../../utils/client';
-import { MacroApiError, unwrap } from '../../utils/unwrap';
+import type { RoxClient } from '../../utils/client';
+import { RoxApiError, unwrap } from '../../utils/unwrap';
 import {
   DocumentEditRefusedError,
   EditOutcomeUnknownError,
@@ -102,7 +102,7 @@ export interface CanvasEditResult {
   operationsApplied: number;
   /** What the editor did, in words. */
   summary: string;
-  /** Link to the canvas in the Rox web app. */
+  /** Link to the canvas in the Macro web app. */
   webUrl: string;
   /**
    * Set when the editor applied part of the edit and stopped: what it needs to
@@ -163,7 +163,7 @@ export class CanvasRenderImage extends StaticImage {
  * The canvas changed since `expectedRevision` (HTTP 409). Nothing was
  * committed: read the scene again, replan against it, and retry.
  */
-export class CanvasRevisionConflictError extends MacroApiError {
+export class CanvasRevisionConflictError extends RoxApiError {
   constructor(body: CanvasErrorBody) {
     super(409, body);
     this.name = 'CanvasRevisionConflictError';
@@ -176,7 +176,7 @@ export class CanvasRevisionConflictError extends MacroApiError {
  * item that isn't there, or asked for something the editor can't do. Nothing
  * changed; `message` says why. Fix the code and retry.
  */
-export class CanvasEditRejectedError extends MacroApiError {
+export class CanvasEditRejectedError extends RoxApiError {
   constructor(body: CanvasErrorBody) {
     super(422, body);
     this.name = 'CanvasEditRejectedError';
@@ -185,7 +185,7 @@ export class CanvasEditRejectedError extends MacroApiError {
 }
 
 /**
- * A native Rox canvas: a live, shared scene of shapes, text, connectors,
+ * A native Macro canvas: a live, shared scene of shapes, text, connectors,
  * groups and artifacts. Get one with `document.canvas()`; it reads and edits
  * the scene everyone sees, never a file copy.
  *
@@ -194,7 +194,7 @@ export class CanvasEditRejectedError extends MacroApiError {
 export class Canvas {
   /** @internal Use `document.canvas()`. */
   constructor(
-    private readonly client: MacroClient,
+    private readonly client: RoxClient,
     /** The canvas's document. */
     readonly document: Document,
   ) {}
@@ -205,7 +205,7 @@ export class Canvas {
   }
 
   /**
-   * The canvas's URL in the Rox web app.
+   * The canvas's URL in the Macro web app.
    *
    * @readonly
    */
@@ -370,7 +370,7 @@ export class Canvas {
   }
 
   /**
-   * Render the canvas to a PNG with Rox's real canvas renderer, kept as a
+   * Render the canvas to a PNG with Macro's real canvas renderer, kept as a
    * static image: show it in a reply with `toMarkdown()` (never a document
    * mention of its id), or attach it with `channel.send(text, { images })`.
    *

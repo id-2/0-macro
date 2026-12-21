@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { HeaderActionButton } from '@components/app/HeaderActionButton';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { useUserId } from '@core/context/user';
@@ -25,18 +26,18 @@ export function ChannelInviteButton(props: {
 
   return (
     <Show when={canInvite()}>
-      <HeaderActionGroup label="Sharing">
+      <HeaderActionGroup label={t('channelUi.sharing')}>
         <HeaderActionButton
           grouped
-          label="Invite"
+          label={t('channelUi.invite')}
           icon={
             <UserPlusIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
           }
-          tooltip="Invite people"
+          tooltip={t('channelUi.invitePeople')}
           onClick={() => setOpen(true)}
         />
       </HeaderActionGroup>
-      <Suspense>
+      <Suspense fallback={null}>
         <Show when={open()}>
           <ChannelInviteDialog
             channelId={props.channelId}

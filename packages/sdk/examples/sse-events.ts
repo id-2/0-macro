@@ -1,18 +1,18 @@
 import type { Env } from '../src/config';
 import type { EventName } from '../src/events/types';
-import { Rox } from '../src/macro';
+import { Macro } from '../src/macro';
 
 const actAs = process.argv[2];
-const botToken = process.env.MACRO_BOT_TOKEN;
+const botToken = process.env.ROX_BOT_TOKEN;
 if (!actAs || !botToken) {
   console.error(
-    'usage: MACRO_BOT_TOKEN=mbot_... bun examples/sse-events.ts <acting-user-id>',
+    'usage: ROX_BOT_TOKEN=mbot_... bun examples/sse-events.ts <acting-user-id>',
   );
   process.exit(1);
 }
 
-const env = (process.env.MACRO_ENV ?? 'dev') as Env;
-const bot = new Rox({ env, auth: { type: 'bot', token: botToken } });
+const env = (process.env.ROX_ENV ?? 'dev') as Env;
+const bot = new Macro({ env, auth: { type: 'bot', token: botToken } });
 const macro = bot.requestedAs(bot.users.byId(actAs));
 
 const ALL_EVENTS = [
@@ -31,6 +31,8 @@ const ALL_EVENTS = [
   'message.mentioned',
   'message.patched',
   'message.posted',
+  'message.reaction_added',
+  'message.reaction_removed',
 ] as const satisfies readonly EventName[];
 
 for (const name of ALL_EVENTS) {

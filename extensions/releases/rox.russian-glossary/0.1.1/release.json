@@ -1,0 +1,76 @@
+{
+  "archive": {
+    "fileCount": 8,
+    "format": "tar.gz",
+    "sha256": "eade4a1934d87a7ab8fa665395b967a769b83a9480b3964b7a1292013220806a",
+    "size": 10059,
+    "unpackedSize": 31300
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:16a892be27af04bf78b290f2b48f9ea792c2d1f9de5a49fa611c11c348cb400e",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extRussianGlossary.ts",
+      "sha256": "34cb0cef631ee9e7312548aa5002d380a5dfb46b0eb6edff8b680186a77c2645",
+      "size": 1908
+    },
+    {
+      "path": "locale/ru/ext-russian-glossary.json",
+      "sha256": "6c0bcc4dfccd40c7356c6fa49abc3900e7618c7122e34acc0f2bbb300ddbc671",
+      "size": 2994
+    },
+    {
+      "path": "web/dictionary.ts",
+      "sha256": "c777c721eb1043fa33c99bf60f50924b0b079913761e74ea8c17b63e57bb64f4",
+      "size": 6504
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "746ce58de9bfdc761b8fb64db3e34a38110f08cea006c7ac18103100787f5afb",
+      "size": 1097
+    },
+    {
+      "path": "web/policy.ts",
+      "sha256": "9cd0a19e6ddb15c0711f972b1a586b59d76f97a186a530b593b75d7f318bdf31",
+      "size": 5700
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "641867ad22914fa251a086294a89fa756acfdce5da6b56e44a5b9ecb2b61c43e",
+      "size": 3657
+    },
+    {
+      "path": "web/russian-glossary.test.tsx",
+      "sha256": "bc98a777407dd6fde6b8fd7ecc4e928a8743c526638461ba0295396da48dc8f0",
+      "size": 6861
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "f6d94f0c1b45de6ab14577238026c012aac12fa0ebf1bc8ee2b9d8bdf3dda9fb",
+      "size": 2579
+    }
+  ],
+  "id": "rox.russian-glossary",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

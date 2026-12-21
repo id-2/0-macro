@@ -82,14 +82,8 @@ export default {
   whatsappLength: '0:43',
   agentsTitle: 'Learn how to use Rox Agents',
   agentsBlock: 'Rox Agents',
-  agentsSnippet:
-    'Agents in your channels, tasks for agents, RoxD and unified memory',
+  agentsSnippet: 'Agents in your channels, tasks for agents and unified memory',
   agentsLength: '1:05',
-  roxdTitle: 'Learn how to use RoxD',
-  roxdBlock: 'RoxD',
-  roxdSnippet:
-    'Connect the coding agent you already use, then @mention it or assign it a task',
-  roxdLength: '1:17',
   driveTitle: 'Learn how to use Drive',
   driveBlock: 'Drive',
   driveSnippet:

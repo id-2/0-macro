@@ -42,6 +42,17 @@ export function emailSendLocked(intent: EmailSendIntent): boolean {
   return settledSendAttempt(intent)?.status !== 'CANCELLED';
 }
 
+/** A send the outbox lists: approved, not failed and not scheduled. */
+export function emailSendListed(intent: EmailSendIntent): boolean {
+  const status = settledSendAttempt(intent)?.status;
+  return (
+    emailSendLocked(intent) &&
+    intent.phase !== 'failed' &&
+    status !== 'FAILED' &&
+    !intent.metadata.payload.input.message.sendTime
+  );
+}
+
 export async function readEmailSendIntents(): Promise<EmailSendIntent[]> {
   const rows = await readLocalEmailSends();
   return usableEmailSendIntents(rows);
@@ -74,7 +85,7 @@ export async function sendEmailQueued(args: {
   signatureHtml?: string;
   restoreBodyHtml?: string | null;
   restoreBodyText?: string | null;
-  restoreBodyMacro?: string | null;
+  restoreBodyRox?: string | null;
 }) {
   args = structuredClone(args);
   const previous = (await readEmailSendIntents()).find(
@@ -114,7 +125,7 @@ export async function sendEmailQueued(args: {
       bcc: draft.bcc,
       bodyHtml: draft.bodyHtml,
       bodyText: draft.bodyText,
-      bodyMacro: draft.bodyMacro,
+      bodyRox: draft.bodyRox,
     },
     attachmentIds: args.attachmentIds,
     forwardedAttachmentIds: args.forwardedAttachmentIds,
@@ -122,7 +133,7 @@ export async function sendEmailQueued(args: {
     signatureHtml: args.signatureHtml,
     restoreBodyHtml: args.restoreBodyHtml ?? draft.bodyHtml,
     restoreBodyText: args.restoreBodyText ?? draft.bodyText,
-    restoreBodyMacro: args.restoreBodyMacro ?? draft.bodyMacro,
+    restoreBodyRox: args.restoreBodyRox ?? draft.bodyRox,
   };
   const intent: EmailSendIntent = {
     uuid: attemptId,
@@ -214,7 +225,16 @@ export async function cancelEmailSendAndConfirm(
     );
     if (latest) current = latest;
     else {
-      // Another tab may have restored or retired it. Absence alone is not Undo.
+      // Recovery may finish before this poll. Its receipt confirms the same
+      // attempt without another request to the service.
+      try {
+        const session = await emailStorageSession();
+        if (await localDraftStore.takeCancellationReceipt(session, intent.uuid))
+          return;
+      } catch {
+        // The service can still confirm when local storage is unavailable.
+      }
+      // The row can also disappear after delivery or in an older tab.
       const attempt = await fetchEmailSendStatus(
         current.metadata.payload.input.attempt
       );

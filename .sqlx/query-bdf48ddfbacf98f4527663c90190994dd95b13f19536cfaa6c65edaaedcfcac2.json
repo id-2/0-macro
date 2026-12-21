@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT \n            id,\n            email,\n            \"organizationId\" as \"organization_id?\",\n            rox_user_id as \"rox_user_id?\"\n        FROM \"User\"\n        WHERE \"email\" = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "organization_id?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "rox_user_id?",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "bdf48ddfbacf98f4527663c90190994dd95b13f19536cfaa6c65edaaedcfcac2"
+}

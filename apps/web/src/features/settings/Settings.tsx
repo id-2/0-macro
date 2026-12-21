@@ -3,6 +3,10 @@ import {
   ViewShell,
   ViewSidebar,
 } from '@app/components/view-shell';
+import {
+  useCalendarTeamSharingFlag,
+  useCalendarTimeZoneSettingFlag,
+} from '@app/features/calendar/hooks/use-calendar-ui-flag';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import {
@@ -13,9 +17,9 @@ import { MobileTopEdgeFade } from '@components/app/mobile/MobileEdgeFade';
 import { PillTabs } from '@components/app/mobile/PillTabs';
 import { SplitPanel } from '@components/app/split-panel';
 import {
-  enableMacroComputers,
-  enableRoxSettingsVariantC,
-  isFeatureEnabled,
+  enableAgentNotifications,
+  enableConversationDefaults,
+  enableWhatsappLinked,
 } from '@core/constant/featureFlags';
 import {
   type SettingsTab,
@@ -27,14 +31,22 @@ import {
   useSettingsTabs,
 } from '@core/constant/settingsTabsConfig';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
-import type { ValidHotkey } from '@core/hotkey/types';
+import { setActiveScope } from '@core/hotkey/state';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { activeTabId, setActiveTabId } from '@core/signal/settingsTab';
+import {
+  activeTabId,
+  setActiveTabId,
+  setSettingsTarget,
+  settingsTarget,
+} from '@core/signal/settingsTab';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { isPlatform } from '@core/util/platform';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
+import { useRoxComputersRollout } from '@queries/computers/computers';
 import { useSearchParams } from '@solidjs/router';
 import {
+  createEffect,
   createMemo,
   createRenderEffect,
   createSignal,
@@ -45,6 +57,7 @@ import {
   Switch,
   untrack,
 } from 'solid-js';
+import { createHttpOwnerAdminClient } from '../owner-admin/client';
 import { SettingsSearchTarget } from './components/settings-search-target';
 import { SettingsSidebar } from './components/settings-sidebar';
 import {
@@ -52,22 +65,15 @@ import {
   parseComputerSetupParam,
   requestComputerSetup,
 } from './computers/primitives/setup-request';
+import { useMobileSettings } from './context/mobile-settings';
 import {
   type SettingsSearchResult,
   searchSettings,
 } from './core/settings-search';
+import { AccountScopeProvider, ScopeSwitcher } from './rox-account';
 import { SettingsTabContent } from './SettingsTabContent';
 import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
-import {
-  getHubItem,
-  hubSubTabToLegacyTab,
-  resolveHubTarget,
-  SETTINGS_HUB_ITEMS,
-  type SettingsHubId,
-} from './variant-c/hub-config';
-import { SettingsHubContent } from './variant-c/SettingsHubContent';
-import { SettingsSidebarV2 } from './variant-c/SettingsSidebarV2';
 
 export function SettingsPanelComponentWrapper() {
   const params = useParams<{ tab?: string }>();
@@ -95,9 +101,10 @@ export function SettingsPanelComponentWrapper() {
 
 /** Old settings URLs still open their section, over the restored app surface. */
 function MobileSettingsDeepLink() {
-  const params = useParams<{ tab?: string }>();
+  const params = useParams<{ tab?: string; teamId?: string }>();
+  const mobileSettings = useMobileSettings();
   const [searchParams] = useSearchParams();
-  const { openSettings, restoreMobileDeepLink } = useSettingsState();
+  const { restoreMobileDeepLink } = useSettingsState();
 
   onMount(() => {
     // Restoring the app surface drops the URL, so a computer setup link is
@@ -106,7 +113,11 @@ function MobileSettingsDeepLink() {
       searchParams[COMPUTER_SETUP_PARAM]
     );
     if (computerId) requestComputerSetup(computerId);
-    openSettings(settingsSlugToTab(params.tab ?? '') ?? 'Account');
+    setSettingsTarget(undefined);
+    mobileSettings.openSettings(
+      settingsSlugToTab(params.tab ?? '') ?? 'Account',
+      params.teamId
+    );
     restoreMobileDeepLink();
   });
 
@@ -119,35 +130,22 @@ type SettingsPanelProps = {
 
 export function SettingsPanel(props: SettingsPanelProps) {
   const { closeSettings, activeTabId, selectTab } = useSettingsState();
+  const params = useParams<{ teamId?: string }>();
   const splitNavigate = useSplitNavigate();
-  const { groups, searchGroups, isAvailable } = useSettingsTabs();
-  const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
-  const [searchParams] = useSearchParams();
-  const [hubSubTabOverride, setHubSubTabOverride] = createSignal<{
-    tab: SettingsTab;
-    hub: SettingsHubId;
-    subTab: string;
-  }>();
+  const { groups, searchGroups } = useSettingsTabs();
   const navGroups = useTeamSettingsGroups(groups);
   // Hotkeys and touch pills follow the visible nav, which hides team pages
   // from people without a team.
   const navTabs = createMemo(() => navGroups().flatMap((group) => group.items));
+  const agentNotifications = useFeatureFlag(enableAgentNotifications);
+  const whatsappLinked = useFeatureFlag(enableWhatsappLinked);
+  const conversationDefaults = useFeatureFlag(enableConversationDefaults);
+  const calendarTimeZone = useCalendarTimeZoneSettingFlag();
+  const calendarTeamSharing = useCalendarTeamSharingFlag();
   const outlook = useOutlookAvailable();
-  const macroComputers = useFeatureFlag(enableMacroComputers);
+  const macroComputers = useRoxComputersRollout();
 
-  const activeNavigationTab = () =>
-    variantCEnabled() ? activeHubTarget().hub : activeTabId();
-  const activeHubTarget = createMemo(() => {
-    const legacyTab = activeTabId() ?? 'Account';
-    const rawSubTab = searchParams.tab;
-    const querySubTab = typeof rawSubTab === 'string' ? rawSubTab : undefined;
-    const base = resolveHubTarget(legacyTab, querySubTab);
-    const override = hubSubTabOverride();
-    if (override && override.tab === legacyTab && override.hub === base.hub) {
-      return { hub: override.hub, subTab: override.subTab };
-    }
-    return base;
-  });
+  const activeNavigationTab = activeTabId;
 
   const [searchQuery, setSearchQuery] = createSignal('');
   const [searchSelection, setSearchSelection] =
@@ -156,6 +154,12 @@ export function SettingsPanel(props: SettingsPanelProps) {
     searchSettings(searchGroups(), searchQuery(), {
       outlook: outlook(),
       macroComputers: macroComputers().enabled,
+      desktopDownload: !isPlatform('desktop'),
+      agentNotifications: agentNotifications().enabled,
+      whatsappLinked: whatsappLinked().enabled,
+      calendarTimeZone: calendarTimeZone(),
+      calendarTeamSharing: calendarTeamSharing(),
+      conversationDefaults: conversationDefaults().enabled,
     })
   );
 
@@ -165,14 +169,28 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const [attachHotkeys, settingsHotkeyScope] = useHotkeyDOMScope('settings');
   let settingsContainerRef: HTMLDivElement | undefined;
 
+  // Drop any prior search hit when an external target takes over so clearing
+  // the target at the end of its reveal window does not jump back to it, and
+  // keep the settings hotkey scope active even while a lazy target loads.
+  createEffect(() => {
+    if (!settingsTarget()) return;
+    setSearchSelection(undefined);
+    if (
+      settingsContainerRef?.getAttribute('data-hotkey-scope') ===
+      settingsHotkeyScope
+    ) {
+      setActiveScope(settingsHotkeyScope);
+    }
+  });
+
   onMount(() => {
     if (!settingsContainerRef) return;
     attachHotkeys(settingsContainerRef);
     // Activate the "settings" hotkey scope immediately so Escape (and the
-    // other settings hotkeys) work as soon as the panel opens, rather than
-    // only after the user clicks into it (the scope only activates on
-    // `focusin`).
-    settingsContainerRef.focus();
+    // other settings hotkeys) work as soon as the panel opens — including
+    // while a lazy target is still loading without moving DOM focus.
+    setActiveScope(settingsHotkeyScope);
+    if (!settingsTarget()) settingsContainerRef.focus();
   });
 
   function handleEscapeKey() {
@@ -193,7 +211,6 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   const selectRoutedTab = (tab: SettingsTab) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride(undefined);
     selectTab(tab, (next) => {
       fireAndForget(
         splitNavigate(`/settings/${settingsTabToSlug(next)}`),
@@ -202,73 +219,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
     });
   };
 
-  const selectVariantCHub = (
-    hub: SettingsHubId,
-    tab: SettingsTab,
-    subTab: string
-  ) => {
-    setSearchSelection(undefined);
-    setHubSubTabOverride({ tab, hub, subTab });
-    selectTab(tab, (next) => {
-      const slug =
-        hub === 'admin'
-          ? 'admin'
-          : (getHubItem(hub)?.slug ?? settingsTabToSlug(next));
-      const query = hub === 'admin' ? '' : `?tab=${encodeURIComponent(subTab)}`;
-      fireAndForget(splitNavigate(`/settings/${slug}${query}`), 'settings');
-    });
-  };
-
-  const handleVariantCSubTab = (subTab: string) => {
-    const hub = activeHubTarget().hub;
-    const legacyTab = hubSubTabToLegacyTab(hub, subTab);
-    selectVariantCHub(hub, legacyTab, subTab);
-  };
-
-  // Helper to navigate to a tab by index
-  function navigateToTabIndex(index: number): boolean {
-    if (variantCEnabled()) {
-      const hub = SETTINGS_HUB_ITEMS[index];
-      if (hub) {
-        selectVariantCHub(hub.id, hub.defaultTab, hub.defaultSubTab);
-        return true;
-      }
-      return false;
-    }
-    const tabs = navTabs();
-    if (index >= 0 && index < tabs.length) {
-      const tab = tabs[index];
-      if (tab) {
-        selectRoutedTab(tab.tab);
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // Register number keys 1-9 for direct tab navigation
-  for (let i = 1; i <= 9; i++) {
-    const keyNum = i;
-    function handleNumberKey() {
-      return navigateToTabIndex(keyNum - 1);
-    }
-    registerHotkey({
-      description: () => t('settingsNav.goToTab', { number: keyNum }),
-      hotkey: `${keyNum}` as ValidHotkey,
-      keyDownHandler: handleNumberKey,
-      scopeId: settingsHotkeyScope,
-      hide: true,
-    });
-  }
-
   const handleTabChange = (value: string) => {
-    if (variantCEnabled()) {
-      const hub = SETTINGS_HUB_ITEMS.find((item) => item.id === value);
-      if (hub) {
-        selectVariantCHub(hub.id, hub.defaultTab, hub.defaultSubTab);
-      }
-      return;
-    }
     if (navTabs().some((tab) => tab.tab === value)) {
       selectRoutedTab(value as SettingsTab);
     }
@@ -276,9 +227,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   // Tab list for the touch pill strip.
   const tabItems = () =>
-    variantCEnabled()
-      ? SETTINGS_HUB_ITEMS.map((hub) => ({ value: hub.id, label: hub.label }))
-      : navTabs().map((tab) => ({ value: tab.tab, label: tab.label }));
+    navTabs().map((tab) => ({ value: tab.tab, label: tab.label }));
 
   const content = () => (
     <Show when={activeTabId()}>
@@ -288,65 +237,33 @@ export function SettingsPanel(props: SettingsPanelProps) {
             searchSelection()?.tab === tab() ? searchSelection() : undefined
           }
         >
-          <Show
-            when={variantCEnabled()}
-            fallback={<SettingsTabContent tab={tab()} />}
-          >
-            <SettingsHubContent
-              hub={activeHubTarget().hub}
-              subTab={activeHubTarget().subTab}
-              onSubTabChange={handleVariantCSubTab}
-            />
-          </Show>
+          <SettingsTabContent tab={tab()} teamId={params.teamId} />
         </SettingsSearchTarget>
       )}
     </Show>
   );
 
   return (
-    <div
-      class="size-full flex flex-col outline-none"
-      classList={{ invisible: props.hide }}
-      tabIndex={0}
-      data-settings-panel
-      ref={settingsContainerRef}
-    >
-      <SplitPanel.Root>
-        <SplitPanel.Body>
-          <ViewShell.Root
-            asidePreferenceKey="settings"
-            asidePinned={isTouchDevice()}
-            resizable
-            aside={{ preserveDuringResize: false }}
-            main={{ preferredWidth: 960 }}
-          >
-            <ViewShell.Aside>
-              <Show
-                when={variantCEnabled()}
-                fallback={
-                  <SettingsSidebar
-                    groups={navGroups()}
-                    results={searchResults()}
-                    selectedResultId={
-                      searchSelection()?.tab === activeTabId()
-                        ? searchSelection()?.id
-                        : undefined
-                    }
-                    onSelectResult={(result) => {
-                      selectRoutedTab(result.tab);
-                      setSearchSelection({ ...result });
-                    }}
-                    searchable={!isTouchDevice()}
-                    searchQuery={searchQuery()}
-                    onSearchQueryChange={setSearchQuery}
-                    isItemActive={isItemActive}
-                    onSelect={selectRoutedTab}
-                    action={<TeamSidebarAction />}
-                  />
-                }
-              >
-                <SettingsSidebarV2
-                  activeHub={activeHubTarget().hub}
+    <AccountScopeProvider>
+      <div
+        class="size-full flex flex-col outline-none"
+        classList={{ invisible: props.hide }}
+        tabIndex={0}
+        data-settings-panel
+        ref={settingsContainerRef}
+      >
+        <SplitPanel.Root>
+          <SplitPanel.Body>
+            <ViewShell.Root
+              asidePreferenceKey="settings"
+              asidePinned={isTouchDevice()}
+              resizable
+              aside={{ preserveDuringResize: false }}
+              main={{ preferredWidth: 960 }}
+            >
+              <ViewShell.Aside>
+                <SettingsSidebar
+                  groups={navGroups()}
                   results={searchResults()}
                   selectedResultId={
                     searchSelection()?.tab === activeTabId()
@@ -354,33 +271,48 @@ export function SettingsPanel(props: SettingsPanelProps) {
                       : undefined
                   }
                   onSelectResult={(result) => {
+                    selectRoutedTab(result.tab);
                     setSearchSelection({ ...result });
                   }}
                   searchable={!isTouchDevice()}
                   searchQuery={searchQuery()}
                   onSearchQueryChange={setSearchQuery}
-                  onSelectHub={selectVariantCHub}
-                  showAdmin={isAvailable('Admin')}
-                  showApps={
-                    isAvailable('Desktop App') || isAvailable('Mobile App')
+                  isItemActive={isItemActive}
+                  onSelect={selectRoutedTab}
+                  action={
+                    <div class="flex flex-col gap-2 px-1 pb-1">
+                      <ScopeSwitcher
+                        compact
+                        onCreateTeam={() => selectRoutedTab('Team Workspace')}
+                        onJoinTeam={() => selectRoutedTab('Team Workspace')}
+                      />
+                      <TeamSidebarAction />
+                      <OwnerConsoleSidebarShortcut
+                        onOpen={() =>
+                          fireAndForget(
+                            splitNavigate('/owner/overview'),
+                            'owner-console'
+                          )
+                        }
+                      />
+                    </div>
                   }
-                  action={<TeamSidebarAction />}
                 />
-              </Show>
-            </ViewShell.Aside>
-            <ViewShell.Main class="relative">
-              <SettingsMainContent
-                tabs={tabItems()}
-                value={activeNavigationTab()}
-                onTabChange={handleTabChange}
-              >
-                {content()}
-              </SettingsMainContent>
-            </ViewShell.Main>
-          </ViewShell.Root>
-        </SplitPanel.Body>
-      </SplitPanel.Root>
-    </div>
+              </ViewShell.Aside>
+              <ViewShell.Main class="relative">
+                <SettingsMainContent
+                  tabs={tabItems()}
+                  value={activeNavigationTab()}
+                  onTabChange={handleTabChange}
+                >
+                  {content()}
+                </SettingsMainContent>
+              </ViewShell.Main>
+            </ViewShell.Root>
+          </SplitPanel.Body>
+        </SplitPanel.Root>
+      </div>
+    </AccountScopeProvider>
   );
 }
 
@@ -446,6 +378,41 @@ function SettingsNavigationBar() {
   return (
     <Show when={shell.aside.isCollapsed() || shell.aside.isOverlay()}>
       <ViewShell.TopBar />
+    </Show>
+  );
+}
+
+/**
+ * Visible only to server-admitted platform owners/admins (e.g. hi@rox.one or
+ * accounts granted access via `/app/owner/admins`). Opens `/owner/overview`
+ * natively inside the Rox app without requiring a manual URL.
+ */
+function OwnerConsoleSidebarShortcut(props: { onOpen: () => void }) {
+  const [admitted, setAdmitted] = createSignal(false);
+
+  onMount(() => {
+    const controller = new AbortController();
+    const client = createHttpOwnerAdminClient();
+    client
+      .fetchSession({ signal: controller.signal })
+      .then(() => {
+        if (!controller.signal.aborted) setAdmitted(true);
+      })
+      .catch(() => {
+        // Non-owners receive 401/403; keep the shortcut completely hidden.
+      });
+    return () => controller.abort();
+  });
+
+  return (
+    <Show when={admitted()}>
+      <button
+        type="button"
+        class="w-full rounded-md border border-edge-muted bg-surface-subtle px-2.5 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface"
+        onClick={() => props.onOpen()}
+      >
+        Панель владельца
+      </button>
     </Show>
   );
 }

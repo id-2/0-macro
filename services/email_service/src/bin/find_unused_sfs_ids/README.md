@@ -43,7 +43,7 @@ cargo run --bin find_unused_sfs_ids
 
 ### With Custom Configuration
 ```bash
-export DATABASE_URL="postgresql://user:pass@localhost/macrodb"
+export DATABASE_URL="postgresql://user:pass@localhost/roxdb"
 export USED_UUIDS_FILE="custom_used_uuids.txt"
 export UNUSED_UUIDS_FILE="custom_unused_uuids.txt"
 cargo run --bin find_unused_sfs_ids

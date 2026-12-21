@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.profile_picture FROM rox_user_info i JOIN \"User\" u ON u.rox_user_id = i.rox_user_id WHERE u.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "profile_picture",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "4acfcc72e14f3052c0679f60100f5df41fd4dc9c7a28d585c0ff23fa9b2416c8"
+}

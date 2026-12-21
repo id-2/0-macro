@@ -41,7 +41,7 @@ import { breakpoint, viewportWidth } from '../utils/utilBreakpoint';
 import { CtaIcon, ctaHref, ctaLabel, handleCtaClick } from '../utils/utilCta';
 import { setPageSeo } from '../utils/utilSeo';
 
-const MACRO_REPO_URL = 'https://github.com/macro-inc/macro';
+const ROX_REPO_URL = 'https://github.com/macro-inc/macro';
 
 // ---------------------------------------------------------------------------
 // Shared style fragments (matching the homepage / email / crm bento language)
@@ -161,7 +161,7 @@ function GithubStarButton() {
   });
   return (
     <a
-      href={MACRO_REPO_URL}
+      href={ROX_REPO_URL}
       target="_blank"
       rel="noreferrer"
       class="gh-cta-button"
@@ -236,7 +236,7 @@ function GithubStarButton() {
 }
 
 // ---------------------------------------------------------------------------
-// App-chrome icons (Rox product nav set)
+// App-chrome icons (Macro product nav set)
 // ---------------------------------------------------------------------------
 
 const NAV_ICONS: Record<string, Component<{ style?: JSX.CSSProperties }>> = {
@@ -273,7 +273,7 @@ function navIconStyle(props: {
   };
 }
 
-function MacroNavIcon(props: {
+function RoxNavIcon(props: {
   name: string;
   active?: boolean;
   accent?: boolean;
@@ -1473,7 +1473,7 @@ function _UnifiedInboxGraphic() {
             padding: '11px 16px',
           }}
         >
-          <MacroNavIcon name="inbox" active size={15} />
+          <RoxNavIcon name="inbox" active size={15} />
           <span
             style={{
               color: 'var(--c1)',
@@ -2170,7 +2170,7 @@ function _MentionGraphic() {
 }
 
 // ---------------------------------------------------------------------------
-// Synced comments — Rox comment ↔ GitHub
+// Synced comments — Macro comment ↔ GitHub
 // ---------------------------------------------------------------------------
 
 function SyncedCommentsGraphic() {
@@ -2186,7 +2186,7 @@ function SyncedCommentsGraphic() {
         'max-width': '560px',
       }}
     >
-      {/* Comment written in Rox */}
+      {/* Comment written in Macro */}
       <div
         style={{
           'background-color': '#0a0a0a',
@@ -2278,7 +2278,7 @@ function SyncedCommentsGraphic() {
                     'font-size': '11.5px',
                   }}
                 >
-                  commented in Rox
+                  commented in Macro
                 </span>
               </div>
               <p
@@ -2841,19 +2841,19 @@ const syncedBlock: LoopsFeatureBlock = {
     </>
   ),
   description:
-    'Comment in Rox and it posts to GitHub. Comment on GitHub and it shows up here. One thread.',
+    'Comment in Macro and it posts to GitHub. Comment on GitHub and it shows up here. One thread.',
   href: '/github#guide',
   heroShot: SyncedCommentsSpotlight,
   heroBare: true,
 };
 
 // ---------------------------------------------------------------------------
-// Comparison table (Rox vs GitHub vs Linear vs Graphite)
+// Comparison table (Macro vs GitHub vs Linear vs Graphite)
 // ---------------------------------------------------------------------------
 
 type Cell = boolean | 'partial' | string;
 
-const comparisonColumns = ['Rox', 'GitHub', 'Linear', 'Graphite'];
+const comparisonColumns = ['Macro', 'GitHub', 'Linear', 'Graphite'];
 
 const comparisonRows: { feature: string; cells: [Cell, Cell, Cell, Cell] }[] = [
   {
@@ -3125,7 +3125,7 @@ function ComparisonSection() {
   const [expanded, setExpanded] = createSignal(false);
   return (
     <section
-      aria-label="How Rox Reviews compares"
+      aria-label="How Macro Reviews compares"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',
@@ -3169,8 +3169,8 @@ function ComparisonSection() {
             'max-width': '580px',
           }}
         >
-          Your code stays on GitHub. Rox brings the PRs into your inbox, next to
-          your tasks and chat.
+          Your code stays on GitHub. Macro brings the PRs into your inbox, next
+          to your tasks and chat.
         </p>
       </div>
       <div
@@ -3390,9 +3390,9 @@ const githubExtraSections: AppSection[] = [
 
 export const RouteGithub: Component = () => {
   setPageSeo({
-    title: 'Rox Reviews — Review PRs in Your Inbox',
+    title: 'Macro Reviews — Review PRs in Your Inbox',
     description:
-      'Bring your GitHub pull requests into Rox — in your inbox alongside email and chat, @mentionable in messages and docs, with comments synced both ways, reliable notifications, tasks linked to PRs, and agents that read your PRs. Open source.',
+      'Bring your GitHub pull requests into Macro — in your inbox alongside email and chat, @mentionable in messages and docs, with comments synced both ways, reliable notifications, tasks linked to PRs, and agents that read your PRs. Open source.',
     path: '/github',
   });
 
@@ -3466,7 +3466,7 @@ export const RouteGithub: Component = () => {
               width: '100%',
             }}
           >
-            <HeroEyebrow label="Rox Reviews" mobile={mobile} />
+            <HeroEyebrow label="Macro Reviews" mobile={mobile} />
             <h1
               style={{
                 'font-family': 'display',
@@ -3574,7 +3574,7 @@ export const RouteGithub: Component = () => {
         />
       </div>
 
-      {/* 2x2 of concrete GitHub-in-Rox UI elements */}
+      {/* 2x2 of concrete GitHub-in-Macro UI elements */}
       <GithubUiGrid />
 
       {/* Comparison */}

@@ -12,5 +12,5 @@ export type FreeTierModel = (typeof FreeTierModel)[keyof typeof FreeTierModel];
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const FreeTierModel = {
-  'groq/gpt-oss-120b': 'groq/gpt-oss-120b',
+  'rox/rox-r1-max': 'rox/rox-r1-max',
 } as const;

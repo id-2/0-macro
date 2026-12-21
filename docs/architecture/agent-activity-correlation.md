@@ -7,7 +7,7 @@ into the short-lived SDK JWT. HTTP retries inside one invocation reuse that JWT
 and ID. Separate invocations get separate IDs.
 
 Managed MCP credentials carry signed `agent_session_id` provenance so code mode
-can create the same mapping for roxd sessions. The MCP credential cache includes
+can create the same mapping for macrod sessions. The MCP credential cache includes
 the session. External MCP callers and ordinary SDK credentials omit correlation.
 Neither claim grants access: the JWT's existing user and agent authorization is
 unchanged.
@@ -48,8 +48,12 @@ Activity remains in entity histories; session deletion removes correlation
 mappings but does not change those histories' retention.
 
 `GET /agent-sessions/{session_id}/activity` checks session view permission and
-returns the original recorded rows across its invocations. It does not apply
-additional permissions for the affected entities. The optional
+returns readable recorded rows across its invocations. CRM events also require
+current record access. Property changes require current access to their definition
+on every history surface, including session history and subscriptions; inaccessible
+or deleted definitions hide the entire event, including both old and new values.
+The owner retains personal-property history and team members retain team-property
+history. These checks use the primary-backed properties service. The optional
 `agentCorrelationId` filter is always constrained to that session. `limit` is
 1–100 (default 50); `beforeAt` and `beforeId` must be supplied together. Results
 sort by event time and ID descending; `nextCursor` resumes even if a corrupt row

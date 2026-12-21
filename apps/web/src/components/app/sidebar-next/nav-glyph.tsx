@@ -4,7 +4,7 @@ import { Dynamic } from 'solid-js/web';
 import { getRuneGlyph, type RuneGlyphPath } from './rune-glyphs';
 import type { SidebarIconSet } from './use-sidebar-prefs';
 
-/** Any SVG component — the rail uses the original Rox icon family. */
+/** Any SVG component — the rail uses the original Macro icon family. */
 export type NavIcon = Component<JSX.SvgSVGAttributes<SVGSVGElement>>;
 
 const SWAP = 'absolute inset-0 size-full';

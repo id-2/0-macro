@@ -1,5 +1,5 @@
 #![deny(missing_docs)]
-//! The Seed CLI to enable easy populate Rox with seed data.
+//! The Seed CLI to enable easy populate Macro with seed data.
 
 mod config;
 mod entity;
@@ -9,8 +9,8 @@ use anyhow::Context;
 use clap::Parser;
 use entity::EntityCommand;
 use fusionauth::FusionAuthClient;
-use macro_entrypoint::MacroEntrypoint;
-use macro_env::Environment;
+use rox_entrypoint::RoxEntrypoint;
+use rox_env::Environment;
 use service::{auth::Auth, db::Db};
 use sqlx::postgres::PgPoolOptions;
 
@@ -19,9 +19,9 @@ use crate::{
     service::s3::S3,
 };
 
-/// The Seed CLI for populating Rox with seed data.
+/// The Seed CLI for populating Macro with seed data.
 #[derive(Debug, Parser)]
-#[command(name = "seed_cli", about = "Seed CLI to populate Rox with seed data")]
+#[command(name = "seed_cli", about = "Seed CLI to populate Macro with seed data")]
 pub struct Cli {
     /// The entity and action to perform
     #[command(subcommand)]
@@ -32,7 +32,7 @@ pub struct Cli {
 #[tokio::main]
 pub async fn main() -> anyhow::Result<()> {
     // Force to use local tracing
-    MacroEntrypoint::new(Environment::Local).init();
+    RoxEntrypoint::new(Environment::Local).init();
     let cli = Cli::parse();
     // The gmail entity talks only to Google — dispatch it before the required
     // env vars / database connection so it works without the local stack.
@@ -72,7 +72,7 @@ pub async fn main() -> anyhow::Result<()> {
         fusionauth_client: Auth::new(fusionauth_client),
         s3: S3::new(
             &env_vars.document_storage_bucket,
-            macro_aws_config::s3_client().await,
+            rox_aws_config::s3_client().await,
         ),
         doc_content: crate::config::DocContentClients::from_env(),
     };

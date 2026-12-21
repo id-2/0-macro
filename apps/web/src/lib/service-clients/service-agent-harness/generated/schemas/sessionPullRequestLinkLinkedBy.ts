@@ -6,6 +6,6 @@
  */
 
 /**
- * The Rox user who linked it, for links a person made.
+ * The Macro user who linked it, for links a person made.
  */
 export type SessionPullRequestLinkLinkedBy = string | null;

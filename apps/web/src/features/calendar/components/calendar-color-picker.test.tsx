@@ -1,6 +1,15 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { CalendarColorPicker } from './calendar-color-picker';
 
 afterEach(cleanup);
@@ -42,10 +51,13 @@ it('previews swatches, validates hex input, and preserves the selected hue throu
     fireEvent.keyDown(field, { key: 'ArrowUp', shiftKey: true });
     fireEvent.keyDown(field, { key: 'ArrowRight', shiftKey: true });
   }
+  expect(saved).toBe('#000000');
+  fireEvent.keyUp(field, { key: 'ArrowRight' });
   expect(saved).toBe('#0000ff');
   expect(input.getAttribute('aria-invalid')).toBe('false');
   const hue = screen.getByRole('slider', { name: 'Hue' });
   fireEvent.focus(hue);
   fireEvent.keyDown(hue, { key: 'Home' });
+  fireEvent.keyUp(hue, { key: 'Home' });
   expect(saved).toBe('#ff0000');
 });

@@ -1,9 +1,12 @@
 #[cfg(test)]
 mod test;
 
-use crate::api::{
-    context::TokenContext,
-    utils::{create_access_token_cookie, create_refresh_token_cookie},
+use crate::{
+    api::{
+        context::TokenContext,
+        utils::{create_access_token_cookie, create_refresh_token_cookie},
+    },
+    service::account_lifecycle::account_access_by_profile,
 };
 use axum::{
     Extension, Json,
@@ -12,18 +15,19 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use fusionauth::{FusionAuthClient, error::FusionAuthClientError};
-use macro_auth::{
-    error::MacroAuthError,
+use rox_auth::{
+    error::RoxAuthError,
     middleware::decode_jwt::{
-        JwtValidationArgs, validate_fusionauth_access_token_allow_expired,
-        validate_macro_access_token,
+        JwtValidationArgs, decode_macro_access_token_claims_allow_expired, ensure_access_current,
+        validate_fusionauth_access_token_allow_expired, validate_macro_access_token,
     },
 };
-use model::response::UserTokensResponse;
+use shared_types::response::UserTokensResponse;
+use sqlx::PgPool;
 use std::{sync::Arc, time::Duration};
 use tower_cookies::Cookies;
 
-/// Minimum age of a token without the Rox claims before it is refreshed. A newer one most
+/// Minimum age of a token without the Macro claims before it is refreshed. A newer one most
 /// likely came from a refresh whose populate lambda just failed, and while the lambda keeps
 /// failing, every client retry (websocket reconnects refresh on each attempt) would otherwise be
 /// another FusionAuth refresh and lambda run.
@@ -73,7 +77,7 @@ impl IntoResponse for RefreshError {
             (status = 200, body = UserTokensResponse),
             (status = 400, body=String),
             (status = 401, body=String),
-            (status = 429, body=String, description = "Refresh already in progress for this user, or the access token lacks the Rox claims and was issued too recently to refresh"),
+            (status = 429, body=String, description = "Refresh already in progress for this user, or the access token lacks the Macro claims and was issued too recently to refresh"),
             (status = 500, body=String),
         )
     )]
@@ -81,9 +85,32 @@ impl IntoResponse for RefreshError {
 pub async fn handler(
     State(auth_client): State<Arc<FusionAuthClient>>,
     State(jwt): State<JwtValidationArgs>,
+    State(db): State<PgPool>,
     token_context: Extension<TokenContext>,
     cookies: Cookies,
 ) -> Result<Json<UserTokensResponse>, RefreshError> {
+    // A token minted before the account closed carries a stale access
+    // generation (or none). Refusing the refresh here keeps it from being
+    // laundered into a fresh session; the owner signs in again after restore.
+    // A database failure fails open: the refreshed token still faces the
+    // account check on every protected request.
+    if let Ok(claims) =
+        decode_macro_access_token_claims_allow_expired(&token_context.access_token, &jwt)
+    {
+        match account_access_by_profile(&db, &claims.rox_user_id).await {
+            Ok(Some(account))
+                if ensure_access_current(&claims, &account.status, account.access_generation)
+                    .is_err() =>
+            {
+                return Err(RefreshError::Unauthorized);
+            }
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(?error, "account access lookup failed during token refresh");
+            }
+        }
+    }
+
     match validate_macro_access_token(&token_context.access_token, &jwt) {
         Ok(_) => {
             // jwt is valid, return back original tokens
@@ -93,8 +120,8 @@ pub async fn handler(
                 refresh_token: token_context.refresh_token.clone(),
             }));
         }
-        Err(MacroAuthError::JwtExpired) => {}
-        // FusionAuth issues the token without the Rox claims when the JWT populate lambda
+        Err(RoxAuthError::JwtExpired) => {}
+        // FusionAuth issues the token without the Macro claims when the JWT populate lambda
         // fails; refreshing runs the lambda again.
         Err(e) => {
             match validate_fusionauth_access_token_allow_expired(&token_context.access_token, &jwt)

@@ -8,9 +8,11 @@ import {
   safeFetch,
   type TextResponse,
 } from '@core/util/safeFetch';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { err, ok, type Result } from 'neverthrow';
 import { authServiceClient, getExpiresAt } from './client';
+
+export { getPersonalAccessToken } from './client';
 
 function isExpired(token: string) {
   const expiresAt = getExpiresAt(token);
@@ -33,7 +35,7 @@ async function readMacroApiToken(generation: number) {
   const result = await authServiceClient.macroApiToken();
   assertTokenGeneration(generation);
   if (result.isErr()) throw result.error;
-  return result.value.macro_api_token;
+  return result.value.rox_api_token;
 }
 async function releaseFailedToken(promise: Promise<string>) {
   try {
@@ -81,7 +83,7 @@ export async function getMacroApiToken(): Promise<string> {
 }
 
 type TextContentType = `text/${string}`;
-type AcceptHeader<T extends ObjectLike | TextContentType> =
+type AcceptHeader<T extends ObjectLike | TextContentType | null> =
   | HeadersInit
   | (T extends TextContentType
       ? {
@@ -90,10 +92,10 @@ type AcceptHeader<T extends ObjectLike | TextContentType> =
       : {
           Accept: 'application/json';
         });
-type SafeFetchT<T extends ObjectLike | TextContentType> =
-  T extends TextContentType ? TextResponse : ObjectLike;
+type SafeFetchT<T extends ObjectLike | TextContentType | null> =
+  T extends TextContentType ? TextResponse : ObjectLike | null;
 type fetchWithAuthOptions<
-  T extends ObjectLike | TextContentType,
+  T extends ObjectLike | TextContentType | null,
   CustomErrorCode extends string,
 > = SafeFetchInit & {
   errorResponseHandler?: (
@@ -102,7 +104,7 @@ type fetchWithAuthOptions<
   headers?: AcceptHeader<T>;
 };
 export async function fetchWithAuth<
-  T extends ObjectLike | TextContentType = {},
+  T extends ObjectLike | TextContentType | null = {},
   CustomErrorCode extends string = never,
 >(
   input: RequestInfo,

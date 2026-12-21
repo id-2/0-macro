@@ -1,6 +1,7 @@
 {
-  "name": "@macro-inc/muppet",
+  "name": "@rox-one/muppet",
   "version": "0.0.0",
+  "apiLevel": 12,
   "private": true,
   "type": "module",
   "exports": {
@@ -12,7 +13,7 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.322",
-    "@macro-inc/sdk": "workspace:*",
+    "@rox-one/sdk": "workspace:*",
     "playwright-core": "1.65.0",
     "rrule-temporal": "^2.2.8",
     "temporal-spec": "^1.0.1",
@@ -20,7 +21,7 @@
     "temporal-polyfill": "1.0.6"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "bun ../../node_modules/typescript/bin/tsc --noEmit -p .",
     "test": "bun test"
   },
   "devDependencies": {

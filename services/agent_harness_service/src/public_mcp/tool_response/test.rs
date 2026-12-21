@@ -24,7 +24,7 @@ impl MarkdownImageResolver for RecordingResolver {
         })
     }
 
-    async fn resolve_dss(&self, _user_id: &MacroUserIdStr<'_>, _id: &str) -> Option<ResolvedImage> {
+    async fn resolve_dss(&self, _user_id: &RoxUserIdStr<'_>, _id: &str) -> Option<ResolvedImage> {
         panic!("channel attachments must not be resolved as document images")
     }
 
@@ -53,7 +53,7 @@ fn message(entity_type: &str, entity_id: &str) -> Value {
 async fn render(resolver: &RecordingResolver, tool: &str, value: Value) -> CallToolResult {
     tool_result_with_media(
         resolver,
-        &MacroUserIdStr::try_from_email("reader@example.com").unwrap(),
+        &RoxUserIdStr::try_from_email("reader@example.com").unwrap(),
         tool,
         &Url::parse("https://static.example/").unwrap(),
         value,
@@ -114,6 +114,26 @@ async fn timeline_returns_image_bytes_and_video_urls_including_previews() {
     assert!(video.name.contains("video-1"));
     // static/video does not identify a container MIME type.
     assert_eq!(video.mime_type, None);
+}
+
+#[tokio::test]
+async fn voice_memos_are_linked_for_an_audio_capable_tool() {
+    let resolver = RecordingResolver::default();
+    let value =
+        json!({"messages": [message("static/audio", "memo-1")], "navigation": {}, "omissions": []});
+
+    let result = render(&resolver, "ReadChannelMessages", value).await;
+
+    let enriched = assert_matching_json(&result);
+    assert_eq!(
+        enriched["messages"][0]["attachments"][0]["url"],
+        "https://static.example/file/memo-1"
+    );
+    // A voice memo is never fetched inline like an image.
+    assert!(resolver.urls.lock().unwrap().is_empty());
+    let memo = result.content[1].as_resource_link().unwrap();
+    assert_eq!(memo.uri, "https://static.example/file/memo-1");
+    assert!(memo.name.contains("memo-1"));
 }
 
 #[tokio::test]
@@ -459,4 +479,31 @@ async fn scene_media_is_not_promoted_by_unrelated_or_nested_tool_data() {
             .all(|content| content.as_image().is_none())
     );
     assert!(resolver.urls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn transient_images_become_image_blocks_and_leave_the_json() {
+    let result = render(
+        &RecordingResolver::default(),
+        "RenderPresentation",
+        json!({
+            "slides": [1, 2],
+            "transientModelMedia": [
+                { "type": "image", "mediaType": "image/png", "data": "iVBORw0KGgoA" },
+                { "type": "image", "mediaType": "image/png", "data": "iVBORw0KGgoB" },
+            ],
+        }),
+    )
+    .await;
+
+    let structured = assert_matching_json(&result);
+    assert_eq!(
+        *structured,
+        json!({ "slides": [1, 2], "imagesShownOnce": 2 })
+    );
+    let images: Vec<_> = result.content[1..]
+        .iter()
+        .map(|block| block.as_image().expect("an image block").data.clone())
+        .collect();
+    assert_eq!(images, vec!["iVBORw0KGgoA", "iVBORw0KGgoB"]);
 }

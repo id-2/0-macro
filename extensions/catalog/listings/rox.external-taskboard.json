@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.external-taskboard",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/MateoCerquetella/bb-plugins",
+      "commit": "8a64e1361f77eaf172f6f24376d714f428451d96",
+      "path": "plugins/taskboard",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "External task board",
+        "summary": "GitHub, GitLab, Gitea, Linear and Jira issues of a project as a list and a kanban board."
+      },
+      "ru": {
+        "name": "Внешняя доска задач",
+        "summary": "Задачи проекта из GitHub, GitLab, Gitea, Linear и Jira списком и канбан-доской."
+      }
+    },
+    "icon": "kanban",
+    "categories": [
+      "tasks",
+      "integrations"
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "6928dc3bc648019c5f5469389ab5ab395a404d52b6c3a13e2d1f7724ce741738",
+    "size": 8634,
+    "unpackedSize": 28362
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:7335fa73723d833cd691894549262ae197df34276c6eac01f5db186dd0aa5415",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extExternalTaskboard.ts",
+      "sha256": "7b4f9fd3f6ca7bf5c5cd1e99b9ffb2c414c81e95f5a7e6c22ccaed1aad5d37ac",
+      "size": 3182
+    },
+    {
+      "path": "locale/ru/ext-external-taskboard.json",
+      "sha256": "e71c860f2c04532399c0e5e2fc954d477a059179d5eb0f9eed57c18f76345706",
+      "size": 4561
+    },
+    {
+      "path": "web/external-taskboard.test.tsx",
+      "sha256": "4fc9e0e8f96b3ad5a766e5773918e2765fa693921994ea960f6c78ea4831f85d",
+      "size": 6744
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "a227f2b182631d80b09a30dcf321436f3be3364896ce4b4d1bc3fd50a5cc4d93",
+      "size": 1508
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "0542e002d03700fb497573a6864a03572ee5d9ea5baa93a3e9aa4e6488ba290a",
+      "size": 2590
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "bdaab3932e206122c37154459f2cc876e563c594ac9b183be4b1cbe098709420",
+      "size": 5911
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "0d927e1ec78b373b9eb43da68232e0fcbc47bd20d47d6ccf414779e1f464c48f",
+      "size": 3866
+    }
+  ],
+  "id": "rox.external-taskboard",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read",
+    "tasks.read"
+  ],
+  "permissionsSha256": "b49d2d79e9979a098b77540782050a528374a2333cc87903631d0d9c7f3857c4",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

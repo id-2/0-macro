@@ -16,7 +16,7 @@ export type ExternalChatDetailAllOf = {
   accessLevel: AccessLevel;
   /**
    * The provider's disappearing-messages timer in seconds while it is on;
-Rox keeps the messages anyway. `null` when off or unknown.
+Macro keeps the messages anyway. `null` when off or unknown.
    * @minimum 0
    */
   disappearingSeconds?: ExternalChatDetailAllOfDisappearingSeconds;

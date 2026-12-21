@@ -3,15 +3,18 @@
 use crate::pubsub::util::cg_refresh_email;
 use crate::util::process_pre_insert::sfs_map::fetch_and_upload_to_sfs;
 use connection_gateway_client::client::ConnectionGatewayClient;
-use email::domain::mailbox::contacts::sfs_upload::{
-    PhotoSyncedNotifier, SfsPhotoContacts, SfsPhotoMappings, SfsPhotoUploader,
-};
-use models_email::api::refresh::RefreshEmailEvent;
-use models_email::service::{contact::Contact, link::Link};
+use email_types::api::refresh::RefreshEmailEvent;
+use email_types::service::{contact::Contact, link::Link};
 use sqlx::PgPool;
 use static_file_service_client::StaticFileServiceClient;
 use std::collections::HashMap;
 use uuid::Uuid;
+use {
+    email_core::mailbox::contacts::sfs_upload::PhotoSyncedNotifier,
+    email_core::mailbox::contacts::sfs_upload::SfsPhotoContacts,
+    email_core::mailbox::contacts::sfs_upload::SfsPhotoMappings,
+    email_core::mailbox::contacts::sfs_upload::SfsPhotoUploader,
+};
 
 /// Original source/destination mapping queries.
 pub struct PgSfsPhotoMappings(pub PgPool);
@@ -59,12 +62,7 @@ impl SfsPhotoUploader for SfsPhotoUploadClient {
 pub struct PhotoSyncedGateway(pub ConnectionGatewayClient);
 
 impl PhotoSyncedNotifier for PhotoSyncedGateway {
-    async fn photo_synced(&self, macro_id: &str, link_id: Uuid) {
-        cg_refresh_email(
-            &self.0,
-            macro_id,
-            RefreshEmailEvent::PhotoSynced { link_id },
-        )
-        .await;
+    async fn photo_synced(&self, rox_id: &str, link_id: Uuid) {
+        cg_refresh_email(&self.0, rox_id, RefreshEmailEvent::PhotoSynced { link_id }).await;
     }
 }

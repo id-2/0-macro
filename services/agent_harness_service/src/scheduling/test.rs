@@ -4,29 +4,47 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
+use futures::future::BoxFuture;
+use scheduled_action_core::sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tower::ServiceExt;
 
-#[tokio::test]
-async fn disabled_startup_launches_neither_consumer_nor_worker() {
-    let lifecycle = ServiceLifecycle::default();
-    start_event_tasks(
-        false,
-        &lifecycle,
-        || async { panic!("disabled consumer was polled") },
-        async { panic!("disabled worker was polled") },
-    );
-    assert!(lifecycle.consumers.is_empty());
-    assert!(lifecycle.workers.is_empty());
-    lifecycle.stop();
-    lifecycle.drain().await;
+/// No run is ever open: shutdown never reaches the sponsored runs.
+struct NoSponsoredRuns;
+
+impl SponsoredRuns for NoSponsoredRuns {
+    fn open<'a>(&'a self, _: &'a SponsoredRun) -> BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn close(&self, _: rox_uuid::Uuid) -> BoxFuture<'_, anyhow::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn open_for_bot(
+        &self,
+        _: bot_id::BotId,
+    ) -> BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+        Box::pin(async { Ok(None) })
+    }
+    fn get(&self, _: rox_uuid::Uuid) -> BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+        Box::pin(async { Ok(None) })
+    }
+}
+
+fn runtime(lifecycle: ServiceLifecycle) -> SchedulingRuntime {
+    SchedulingRuntime {
+        router: Router::new(),
+        sponsorship: Arc::new(scheduled_action_core::sponsorship::DisabledSponsorshipGate),
+        binding_signer: BindingSigner::new("test binding key"),
+        sponsored_runs: Arc::new(NoSponsoredRuns),
+        lifecycle,
+    }
 }
 
 #[tokio::test]
-async fn enabled_startup_tracks_and_stops_both_background_tasks() {
+async fn startup_tracks_and_stops_both_background_tasks() {
     let lifecycle = ServiceLifecycle::default();
     let worker_shutdown = lifecycle.stop_workers.clone();
-    start_event_tasks(true, &lifecycle, std::future::pending, async move {
+    start_event_tasks(&lifecycle, std::future::pending, async move {
         worker_shutdown.cancelled().await
     });
     assert_eq!(lifecycle.consumers.len(), 1);
@@ -97,12 +115,7 @@ async fn shutdown_drains_executions() {
         completed.fetch_add(1, Ordering::SeqCst);
     });
     let executions = lifecycle.executions.clone();
-    SchedulingRuntime {
-        router: Router::new(),
-        lifecycle,
-    }
-    .shutdown()
-    .await;
+    runtime(lifecycle).shutdown().await;
     assert_eq!(finished.load(Ordering::SeqCst), 1);
     assert!(executions.is_empty());
 }
@@ -115,12 +128,7 @@ async fn one_deadline_bounds_stalled_background_work() {
     let workers = lifecycle.stop_workers.clone();
     let executions = lifecycle.stop_executions.clone();
     let started = tokio::time::Instant::now();
-    SchedulingRuntime {
-        router: Router::new(),
-        lifecycle,
-    }
-    .shutdown()
-    .await;
+    runtime(lifecycle).shutdown().await;
     assert_eq!(started.elapsed(), SHUTDOWN_TIMEOUT);
     assert!(consumers.is_cancelled());
     assert!(workers.is_cancelled());
@@ -175,7 +183,7 @@ async fn a_slow_sweep_is_followed_by_a_full_interval() {
 fn docs_router() -> Router {
     mount_router(Router::new().route(
         "/health",
-        axum::routing::get(scheduled_action::inbound::axum_router::health),
+        axum::routing::get(scheduled_action_inbound::axum_router::health),
     ))
 }
 
@@ -230,25 +238,47 @@ async fn health_is_served_at_gateway_prefix() {
 /// documentation call; a renamed symbol would leave the session guessing.
 #[test]
 fn the_suggestions_brief_names_only_real_sdk_symbols() {
-    let missing: Vec<_> = suggestions::domain::prompt::SYMBOLS
+    let missing: Vec<_> = suggestions_core::prompt::SYMBOLS
         .iter()
-        .filter(|symbol| agent_code_mode::domain::symbol_reference(symbol).is_none())
+        .filter(|symbol| agent_code_mode_core::symbol_reference(symbol).is_none())
         .collect();
     assert!(missing.is_empty(), "unknown SDK symbols: {missing:?}");
-    let reference = agent_code_mode::domain::index_digest(
-        suggestions::domain::prompt::SYMBOLS,
-        suggestions::domain::prompt::FIELDS_OF,
+    let reference = agent_code_mode_core::index_digest(
+        suggestions_core::prompt::SYMBOLS,
+        suggestions_core::prompt::FIELDS_OF,
     );
-    for symbol in suggestions::domain::prompt::SYMBOLS {
+    for symbol in suggestions_core::prompt::SYMBOLS {
         assert!(
             reference.contains(&format!("- `{symbol}`:")),
             "{symbol} isn't in the reference"
         );
     }
-    for class in suggestions::domain::prompt::FIELDS_OF {
+    for class in suggestions_core::prompt::FIELDS_OF {
         assert!(
             reference.contains(&format!("### {class}\nFields:")),
             "{class}'s fields aren't in the reference"
         );
     }
+}
+
+/// A live check's error reaches `routine.unusable_knobs`'s span, so a stored
+/// owner that doesn't parse, which carries the raw principal, stays out of it
+/// however the lookup wraps it; other errors keep their detail.
+#[test]
+fn live_check_errors_leave_out_a_stored_owner() {
+    let principal = "someone-stored-wrongly";
+    let decode = || {
+        let Err(error) = model_owner::Owner::from_principal_str(principal) else {
+            panic!("{principal} parsed");
+        };
+        sqlx::Error::Decode(Box::new(error))
+    };
+    let chat = ai_chat_core::models::ChatErr::Unknown(anyhow::Error::from(decode()));
+    for report in [live_check_error(&decode()), live_check_error(&chat)] {
+        let text = format!("{report:?} {report}");
+        assert!(!text.contains("someone"), "{text}");
+        assert!(text.contains("stored owner doesn't parse"), "{text}");
+    }
+    let timeout = live_check_error(&sqlx::Error::PoolTimedOut);
+    assert!(format!("{timeout}").contains("PoolTimedOut"), "{timeout}");
 }

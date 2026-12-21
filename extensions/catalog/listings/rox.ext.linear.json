@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.ext.linear",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/linear",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Linear",
+        "summary": "Find Linear issues by key and open them as cards."
+      },
+      "ru": {
+        "name": "Linear",
+        "summary": "Поиск задач Linear по ключу и открытие в виде карточек."
+      }
+    },
+    "icon": "check-square",
+    "categories": [
+      "connections",
+      "tasks"
+    ]
+  }
+}

@@ -91,7 +91,7 @@ printf '%s\\0' "$@" > "$CAPTURE_${command.toUpperCase()}"
       expect(captured(join(root, 'signing.args'))).toEqual([
         'scripts/android-release.ts',
         'ensure-signing',
-        join(process.env.HOME!, '.macro-android-signing'),
+        join(process.env.HOME!, '.rox-android-signing'),
         'tauri/src-tauri/gen/android/keystore.properties',
       ]);
     } else {

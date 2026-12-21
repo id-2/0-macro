@@ -5,17 +5,19 @@ use axum::{
     http::{Request, StatusCode},
     routing::post,
 };
-use macro_auth::{
-    macro_api_token::{EncodeMacroApiTokenArgs, encode_macro_api_token},
+use rox_auth::{
     middleware::decode_jwt::JwtValidationArgs,
-};
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, PgUserApiKeyAuthorizationRepo,
-    PgUserApiKeyAuthorizer,
+    rox_api_token::{EncodeMacroApiTokenArgs, encode_macro_api_token},
 };
 use std::sync::Arc;
 use tower::ServiceExt;
 use uuid::Uuid;
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
 
 const PRIVATE: &str = include_str!(
     "../../../../../../tooling/xtask/crates/xtask_local/src/local/identity/macro-api-token.local.private.pem"
@@ -30,14 +32,17 @@ fn router() -> Router {
         .acquire_timeout(std::time::Duration::from_millis(200))
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
-    let authorization = MacroAuthorizationState::new(Arc::new(AuthorizationService::new(
-        MacroAuthJwtValidator::new(JwtValidationArgs::testing_macro_token("fixture", PUBLIC)),
+    let jwt_args = JwtValidationArgs::testing_macro_token("fixture", PUBLIC);
+    let authorization = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
+        RoxAuthJwtValidator::new(jwt_args.clone()),
         InternalAuthConfig {
             api_key: "test-internal-key".to_owned(),
             default_user_id: None,
         },
-        macro_authorization::NoBotAuthorizer,
-        PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db)),
+        rox_authorization_core::ports::NoBotAuthorizer,
+        PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
+        jwt_args,
+        db,
     )));
     Router::new()
         .route("/link/gmail", post(|| async { StatusCode::OK }))
@@ -48,7 +53,7 @@ fn router() -> Router {
 fn token(agent: Option<Uuid>, routine: Option<Uuid>) -> String {
     encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|owner@example.com".into(),
+        rox_user_id: "macro|owner@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),
@@ -58,7 +63,9 @@ fn token(agent: Option<Uuid>, routine: Option<Uuid>) -> String {
         agent_correlation_id: None,
         agent_session_id: None,
         routine_id: routine,
+        routine_run: None,
         agent_scope: None,
+        artifact_id: None,
     })
     .unwrap()
 }
@@ -66,7 +73,7 @@ fn token(agent: Option<Uuid>, routine: Option<Uuid>) -> String {
 async fn start(uri: &str, bearer: &str, code_execution: bool) -> (StatusCode, String) {
     let mut request = Request::post(uri).header("authorization", format!("Bearer {bearer}"));
     if code_execution {
-        request = request.header(macro_authorization::CODE_EXECUTION_HEADER, "1");
+        request = request.header(rox_authorization_inbound::CODE_EXECUTION_HEADER, "1");
     }
     let response = router()
         .oneshot(request.body(Body::empty()).unwrap())

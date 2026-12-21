@@ -1,6 +1,6 @@
 import type { CreateDocumentRequest } from '../../../generated/storage/types.gen';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { rejectUnknownOptions } from '../../utils/options';
 import type { EmailAttachment } from '../email/attachment';
 import type { Project } from '../projects/project';
@@ -53,11 +53,11 @@ function toBlob(content: FileContent): Blob {
  *
  * `createSpreadsheet` saves the spreadsheet before it returns, so it exists even when a later step of the program throws. Keep its id across that failure: fill it inside `try`/`catch` and return `{ data: { spreadsheet: sheet, error } }` (the handle serializes as its `id` and `url`). To retry, reopen it with `macro.documents.spreadsheet(macro.documents.byId(id))`; never search recent documents for it or create another.
  *
- * ## Linking Rox items inside document content
+ * ## Linking Macro items inside document content
  *
- * `CreateDocument` content (the `fileContent` argument) is rendered with the same Markdown parser used for chat responses, channel messages, and email bodies inside the Rox app — but only for Markdown (`.md`) documents. Non-Markdown documents (e.g. PDF, CSV, PNG, XLSX, DOCX, created by passing a non-`md` `file_extension`) are stored as raw file bytes and must never contain Markdown syntax or mention tags.
+ * `CreateDocument` content (the `fileContent` argument) is rendered with the same Markdown parser used for chat responses, channel messages, and email bodies inside the Macro app — but only for Markdown (`.md`) documents. Non-Markdown documents (e.g. PDF, CSV, PNG, XLSX, DOCX, created by passing a non-`md` `file_extension`) are stored as raw file bytes and must never contain Markdown syntax or mention tags.
  *
- * For Markdown document content, link to other Rox documents, channels, chats, projects, tasks, or email threads using `<m-document-mention>` XML mention tags, e.g.:
+ * For Markdown document content, link to other Macro documents, channels, chats, projects, tasks, or email threads using `<m-document-mention>` XML mention tags, e.g.:
  *
  * `<m-document-mention>{"documentId":"{id}","documentName":"","blockName":"md","blockParams":{}}</m-document-mention>`
  *
@@ -65,9 +65,9 @@ function toBlob(content: FileContent): Blob {
  *
  * Reference a GitHub pull request with a PR chip rather than a Markdown link or bare URL: `<m-pr-mention>{"url":"https://github.com/{owner}/{repo}/pull/{number}","label":""}</m-pr-mention>`. Put the PR's github.com URL in `url`; no Macro id is needed. This applies to Markdown document content and to `SendChannelMessage` content, which uses the same Markdown syntax. The chip shows the PR's number, title, and live status and opens it in Macro, so leave `label` empty and do not repeat the number or title beside it. Issues, commits, and other GitHub pages stay Markdown links. Your own chat replies to the MCP client still link pull requests as plain Markdown URLs.
  *
- * Reference a Rox booking link with a booking-link chip rather than a Markdown link or bare URL: `<m-booking-link-mention>{"profileId":"{profile_id}","slug":"{slug}","url":"{booking_url}","label":""}</m-booking-link-mention>` (`slug` optional when linking the profile page). Put the shareable URL in `url` and the path's profile id (and slug when present) in `profileId`/`slug`. Leave `label` empty. Your own chat replies to the MCP client still link booking pages as plain Markdown URLs.
+ * Reference a Macro booking link with a booking-link chip rather than a Markdown link or bare URL: `<m-booking-link-mention>{"profileId":"{profile_id}","slug":"{slug}","url":"{booking_url}","label":""}</m-booking-link-mention>` (`slug` optional when linking the profile page). Put the shareable URL in `url` and the path's profile id (and slug when present) in `profileId`/`slug`. Leave `label` empty. Your own chat replies to the MCP client still link booking pages as plain Markdown URLs.
  *
- * This holds true even when `CreateDocument` is called through the MCP server, where you are otherwise told to link items in your own chat replies as plain Markdown URLs — that rule is about your conversational responses to the MCP client, not about content you write into a Rox document. Do NOT use plain Markdown links or bare URLs to reference other Rox items inside document content; only `<m-document-mention>` tags (and the other chip tags above) render as working links there.
+ * This holds true even when `CreateDocument` is called through the MCP server, where you are otherwise told to link items in your own chat replies as plain Markdown URLs — that rule is about your conversational responses to the MCP client, not about content you write into a Macro document. Do NOT use plain Markdown links or bare URLs to reference other Macro items inside document content; only `<m-document-mention>` tags (and the other chip tags above) render as working links there.
  *
  * The same applies to `EditDocument`: when its `instructions` ask for a mention chip (person, date/time, document, agent session, booking link, and so on) or a document-card, include the referenced item's ids and details so the editing worker can construct the correct in-app markup itself. Date chips need an ISO datetime and displayFormat; they do not need a looked-up id. Booking-link chips need profileId, url, and slug when the URL has one.
  */
@@ -122,7 +122,7 @@ export class DocumentNamespace {
   /**
    * Upload a file as a new document, up to 25 MiB: generated output such as a
    * CSV, a rendered PDF or an image, or bytes read with `Document.bytes()`.
-   * Use `create` for Markdown you want to edit in Rox.
+   * Use `create` for Markdown you want to edit in Macro.
    *
    * `name` is the filename with its extension, which sets the file type
    * (`report.pdf`, `data.csv`). `content` is the file's bytes, or a string
@@ -213,7 +213,7 @@ export class DocumentNamespace {
     };
   }
 
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /** A handle to a document by id. Details load on first access. */
   byId(id: string): Document {
@@ -297,6 +297,48 @@ export class DocumentNamespace {
       }),
     );
     return Spreadsheet.byId(this.client, result.documentId);
+  }
+
+  /**
+   * Create an empty PowerPoint deck.
+   *
+   * It is 16:9, with the Office theme, the standard layouts (Title Slide,
+   * Title and Content, Section Header, Two Content, Comparison, Title Only,
+   * Blank and more) and one empty Title Slide. It is saved before this returns: keep it even when
+   * filling it fails. Fill it with `editPresentation` (read its ids with
+   * `readPresentation` first) and check it with `renderPresentation`.
+   *
+   * @example Create a deck and fill its title slide.
+   * ```js
+   * const deck = await macro.documents.createPresentation({ name: 'Q4 review' });
+   * const outline = await deck.readPresentation();
+   * // "Slide 1 (id 256) ... shape 2 ... ctrTitle ... shape 3 ... subTitle"
+   * await deck.editPresentation([
+   *   { op: 'setText', slide: 256, shape: 2, text: 'Q4 review' },
+   *   { op: 'setText', slide: 256, shape: 3, text: 'Results and plans' },
+   *   { op: 'addSlide', layout: 'Title and Content', title: 'Highlights' },
+   * ]);
+   * const { images } = await deck.renderPresentation();
+   * return { data: { deck, outline }, images: images.map(({ image }) => image) };
+   * ```
+   *
+   * @write
+   */
+  async createPresentation(opts: {
+    name: string;
+    project?: Project;
+  }): Promise<Document> {
+    rejectUnknownOptions('documents.createPresentation', opts, {
+      name: true,
+      project: true,
+    });
+
+    const result = unwrap(
+      await this.client.storage.createPresentation({
+        body: { documentName: opts.name, projectId: opts.project?.id },
+      }),
+    );
+    return Document.byId(this.client, result.documentId);
   }
 
   /**

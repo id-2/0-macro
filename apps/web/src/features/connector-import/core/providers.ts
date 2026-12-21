@@ -1,28 +1,31 @@
+import type { RemoteFlag } from '@core/constant/featureFlags';
 import type { ImportSource } from '@service-cognition/import';
 import type { Component, JSX } from 'solid-js';
 
 export type ImportIcon = Component<JSX.SvgSVGAttributes<SVGSVGElement>>;
 
-/** The Rox surface an import fills: Drive, Tasks, the CRM, or Channels. */
+/** The Macro surface an import fills: Drive, Tasks, the CRM, or Channels. */
 export type ImportCategory = 'files' | 'tasks' | 'crm' | 'channels';
 
 export type ImportProvider = {
-  /** Pipedream app slug; also keys the provider's connection state. */
+  /** Catalog app slug; also keys the provider's connection state. */
   appSlug: string;
   name: string;
   /** What comes over, in a few words. */
   detail: string;
   icon: ImportIcon;
   /**
-   * Rox's native MCP server for the app, connected with Rox's own OAuth
-   * instead of Pipedream. Agents prefer it over a Pipedream connection.
-   */
-  mcpUrl?: string;
-  /**
    * The import ledger source the agent records copies under, so the user
    * and teammates are never handed a duplicate.
    */
   ledger?: ImportSource;
+  /** A rollout flag the row waits on; without it the row is always offered. */
+  flag?: RemoteFlag;
+  /**
+   * A rollout flag the row's `ledger` import waits on. While it is off the
+   * row is still offered, as an agent-led import without the ledger.
+   */
+  ledgerFlag?: RemoteFlag;
 };
 
 type ImportCategoryCopy = {
@@ -44,5 +47,5 @@ export type ImportCategoryConfig = ImportCategoryCopy & {
   providers: readonly ImportProvider[];
 };
 
-/** Shown on every card and dialog; grounded in Rox's security page. */
+/** Shown on every card and dialog; grounded in Macro's security page. */
 export const IMPORT_SECURITY_NOTE = 'Encrypted in transit and at rest.';

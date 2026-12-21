@@ -4,6 +4,7 @@ import type {
   TaskBoardMove,
   TaskBoardTask,
 } from '@app/features/tasks-view/core/task-board';
+import { t } from '@app/lib/i18n';
 import { confirmMergePullRequest } from '@block-pr/component/MergePullRequestButton';
 import {
   PrLinkChips,
@@ -24,8 +25,11 @@ import {
 } from '@entity/composed/list-entity/foreign';
 import { PrAgentSessionsChip } from '@entity/views/PrAgentSessionsChip';
 import { ContextMenu } from '@kobalte/core/context-menu';
-import { queryClient } from '@queries/client';
-import { soupKeys } from '@queries/soup/keys';
+import {
+  assertQueryAccount,
+  currentQueryAccount,
+  isCurrentQueryAccount,
+} from '@queries/auth/account-scope';
 import { useSetGithubPullRequestDraftMutation } from '@queries/storage/pr-draft';
 import { useMergeGithubPullRequestMutation } from '@queries/storage/pr-merge';
 import { Button } from '@ui/components/Button';
@@ -43,21 +47,15 @@ import {
 import { ReviewContextMenuContent } from './ReviewContextMenu';
 import type { ReviewsListLinks } from './ReviewsList';
 
-/** A stage set by a move, kept until the pull request itself changes. */
-type PendingStage = { stage: ReviewsBoardStage; updatedAt: unknown };
-
-const ACTION_COPY: Record<
-  ReviewsBoardAction,
-  { done: string; failed: string }
-> = {
-  merge: { done: 'Merged', failed: 'Failed to merge pull request' },
-  'convert-to-draft': {
-    done: 'Converted to draft:',
-    failed: 'Failed to convert pull request to a draft',
+const ACTION_FAILURE: Record<ReviewsBoardAction, string> = {
+  get merge() {
+    return t('reviewsView.mergeFailure');
   },
-  'mark-ready': {
-    done: 'Ready for review:',
-    failed: 'Failed to mark pull request ready for review',
+  get ['convert-to-draft']() {
+    return t('reviewsView.convertToDraftFailure');
+  },
+  get ['mark-ready']() {
+    return t('reviewsView.readyForReviewFailure');
   },
 };
 
@@ -83,22 +81,16 @@ export function ReviewsBoard(props: {
   const owner = getOwner();
   const merge = useMergeGithubPullRequestMutation();
   const setDraft = useSetGithubPullRequestDraftMutation();
-  const [pendingStages, setPendingStages] = createSignal<
-    ReadonlyMap<string, PendingStage>
-  >(new Map());
   const [moving, setMoving] = createSignal<ReadonlySet<string>>(new Set());
 
   const byId = createMemo(
     () => new Map(props.reviews.map((review) => [review.id, review]))
   );
-  const stageOf = (review: GithubPullRequestEntity) => {
-    const pending = pendingStages().get(review.id);
-    if (pending && pending.updatedAt === review.updatedAt) return pending.stage;
-    return reviewsBoardStage({
+  const stageOf = (review: GithubPullRequestEntity) =>
+    reviewsBoardStage({
       ...review.metadata,
       mergeability: props.mergeability(review.metadata),
     });
-  };
   const columns = createMemo<TaskBoardColumn[]>(() => {
     const cards = new Map<ReviewsBoardStage, TaskBoardTask[]>(
       REVIEWS_BOARD_STAGES.map((stage) => [stage.id, []])
@@ -132,7 +124,7 @@ export function ReviewsBoard(props: {
       return undefined;
     if (stageOf(review) !== move.fromLane) return undefined;
     const action = reviewsBoardAction(move.fromLane, move.toLane);
-    return action && { review, action, toStage: move.toLane };
+    return action && { review, action };
   };
 
   const updateSet = (id: string, add: boolean) =>
@@ -142,57 +134,60 @@ export function ReviewsBoard(props: {
       else next.delete(id);
       return next;
     });
-  const updatePending = (id: string, value?: PendingStage) =>
-    setPendingStages((current) => {
-      const next = new Map(current);
-      if (value) next.set(id, value);
-      else next.delete(id);
-      return next;
-    });
 
   const move = async (request: TaskBoardMove) => {
     const found = actionFor(request);
     if (!found) return false;
-    const { review, action, toStage } = found;
+    const { review, action } = found;
     const target = {
       owner: review.metadata.owner,
       repo: review.metadata.repo,
       number: review.metadata.number,
     };
-    if (
-      action === 'merge' &&
-      !(await confirmMergePullRequest(
-        { ...target, title: review.metadata.name },
-        owner
-      ))
-    )
-      return false;
+    const account = currentQueryAccount();
+    if (!account) return false;
+    if (action === 'merge') {
+      if (
+        !(await confirmMergePullRequest(
+          { ...target, title: review.metadata.name },
+          owner
+        )) ||
+        !isCurrentQueryAccount(account)
+      )
+        return false;
+    }
 
     updateSet(review.id, true);
-    updatePending(review.id, { stage: toStage, updatedAt: review.updatedAt });
     try {
       await match(action)
-        .with('merge', () => merge.mutateAsync(target))
-        .with('convert-to-draft', () =>
-          setDraft.mutateAsync({ ...target, draft: true })
-        )
-        .with('mark-ready', () =>
-          setDraft.mutateAsync({ ...target, draft: false })
-        )
+        .with('merge', () => {
+          assertQueryAccount(account);
+          return merge.mutateAsync({ ...target, queryAccount: account });
+        })
+        .with('convert-to-draft', () => {
+          assertQueryAccount(account);
+          return setDraft.mutateAsync({ ...target, draft: true });
+        })
+        .with('mark-ready', () => {
+          assertQueryAccount(account);
+          return setDraft.mutateAsync({ ...target, draft: false });
+        })
         .exhaustive();
     } catch (error) {
-      updatePending(review.id);
-      toast.failure(
-        pullRequestFailureMessage(error, ACTION_COPY[action].failed)
-      );
+      if (!isCurrentQueryAccount(account)) return false;
+      toast.failure(pullRequestFailureMessage(error, ACTION_FAILURE[action]));
       return false;
     } finally {
       updateSet(review.id, false);
     }
-    toast.success(`${ACTION_COPY[action].done} ${prDisplayName(target)}`);
-    // The routes patch the stored pull request first, so the list refetch
-    // already sees the change.
-    queryClient.invalidateQueries({ queryKey: soupKeys.astItems._def });
+    if (!isCurrentQueryAccount(account)) return false;
+    // A draft change shows as the card's new column; a merge, which can't
+    // be taken back, is confirmed.
+    if (action === 'merge') {
+      toast.success(
+        t('reviewsView.mergeSuccess', { name: prDisplayName(target) })
+      );
+    }
     return true;
   };
 
@@ -209,7 +204,7 @@ export function ReviewsBoard(props: {
         canMove={(request) => actionFor(request) !== undefined}
         onMove={move}
       >
-        <TaskBoard.Columns aria-label="Pull request board">
+        <TaskBoard.Columns aria-label={t('reviewsView.pullRequestBoard')}>
           {(column) => (
             <TaskBoard.Column>
               <TaskBoard.Header>
@@ -227,10 +222,10 @@ export function ReviewsBoard(props: {
                 {stageDescription(column().id)}
               </TaskBoard.DropOverlay>
               <TaskBoard.Cards
-                itemsLabel="pull requests"
+                itemsLabel={t('reviewsView.itemsLabel')}
                 empty={
                   <p class="px-2 py-6 text-center text-xs text-ink-extra-muted">
-                    No pull requests
+                    {t('reviewsView.noPullRequests')}
                   </p>
                 }
               >
@@ -274,10 +269,10 @@ export function ReviewsBoard(props: {
           <Button
             variant="secondary"
             size="sm"
-            disabled={props.isLoadingMore}
+            loading={props.isLoadingMore}
             onClick={props.onLoadMore}
           >
-            {props.isLoadingMore ? 'Loading…' : 'Load more pull requests'}
+            Load more pull requests
           </Button>
         </div>
       </Show>

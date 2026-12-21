@@ -16,7 +16,7 @@ import { homeCalendarRoute } from '@app/routes/routes';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { previewCalendarTarget } from '@components/app/previewTarget';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import deepEqual from 'fast-deep-equal';
 import { createSignal } from 'solid-js';
 import { homeCalendarNavigation } from './home-preview-navigation';
@@ -32,6 +32,10 @@ export function useHomeCalendarPreview(withTab: WithTab) {
   const [openCalendarSearch] = createSearchParams(calendarSearch);
   const [calendarRefocus, setCalendarRefocus] = createSignal(0);
   const calendarOpen = () => typeof calendarParams.period === 'string';
+  const calendarEventId = () =>
+    calendarOpen()
+      ? calendarSearchTarget(openCalendarSearch).eventId
+      : undefined;
 
   const openCalendarEvent = (
     entity: CalendarPreviewSelection,
@@ -87,5 +91,5 @@ export function useHomeCalendarPreview(withTab: WithTab) {
     }
   };
 
-  return { calendarOpen, calendarRefocus, openCalendarEvent };
+  return { calendarOpen, calendarEventId, calendarRefocus, openCalendarEvent };
 }

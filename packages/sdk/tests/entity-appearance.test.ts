@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import { type EntityAppearance, Macro } from '../src/macro';
-import { MacroApiError } from '../src/utils';
+import { RoxApiError } from '../src/utils';
 import { setDefaultRequestVerbHeader } from '../src/utils/activity';
 
 const originalFetch = globalThis.fetch;
@@ -83,7 +83,7 @@ for (const entry of cases) {
     expect(await entity.appearance()).toEqual({});
     refuse = true;
     await expect(entity.setAppearance(appearance)).rejects.toBeInstanceOf(
-      MacroApiError,
+      RoxApiError,
     );
     expect(await entity.appearance()).toEqual({});
     expect(reads).toBe(1);

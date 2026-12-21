@@ -19,7 +19,7 @@ export async function apiKey(
   const key = `e2e-key-${user.email}`;
   await mailbox.stack.sql(
     `INSERT INTO "UserApiKey" (id, name, hash, user_id)
-     VALUES (gen_random_uuid(), 'e2e', sha256('${key}'::bytea), '${user.macroUserId}')
+     VALUES (gen_random_uuid(), 'e2e', sha256('${key}'::bytea), '${user.roxUserId}')
      RETURNING id`
   );
   return key;
@@ -73,7 +73,7 @@ export async function grantView(
 ): Promise<void> {
   await mailbox.stack.sql(
     `INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-     VALUES ('${threadId}'::uuid, 'email_thread', '${user.macroUserId}', 'user', 'view')
+     VALUES ('${threadId}'::uuid, 'email_thread', '${user.roxUserId}', 'user', 'view')
      RETURNING entity_id`
   );
 }
@@ -89,7 +89,7 @@ export async function readStatus(
     {
       headers: {
         'x-internal-auth-key': mailbox.stack.info.internalApiKey,
-        'x-internal-macro-user-id': user.macroUserId,
+        'x-internal-macro-user-id': user.roxUserId,
         'x-internal-fusionauth-user-id': user.fusionUserId,
       },
     }

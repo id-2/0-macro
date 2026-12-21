@@ -1,0 +1,43 @@
+# Notices for `rox.ext.conversation-titles`
+
+`rox.ext.conversation-titles` adapts
+`@deepseek-ai/dsh-experimental-session-titles-bundle` and
+`@deepseek-ai/dsh-session-title-all-prompts-llm` (0.2.3-alpha.4) from
+https://github.com/deepseek-ai/deepseek-harness at commit
+`da0d9842537f4ce472691d53ad9467eaa5a0b0a8` (short rev `da0d9842`),
+paths `packages/experimental/session-titles-bundle` and
+`packages/experimental/session-title-all-prompts-llm`.
+
+## List of changes
+
+| Rox file | Upstream counterpart | Mode | Summary of change |
+|---|---|---|---|
+| `crates/extension_packages/src/conversation_titles/prompt.rs` | `session-title-all-prompts-llm/src/index.ts:83-105` | Ported to Rust | Ported language-aware system prompt with all 4 title-stability rules and JSON message framing (`{ currentTitle, messages }` / `messages`). |
+| `crates/extension_packages/src/conversation_titles/parse.rs` | `session-title-all-prompts-llm/src/index.ts:108-145` | Ported to Rust | Ported `titleFromOutput` (first non-empty line, full-line asterisk emphasis stripping with inner-marker preservation), control-character normalization, and terminal finish-reason rejection (`tool-calls`, `max-tokens`, empty). |
+| `crates/extension_packages/src/conversation_titles/retitle.rs` | `session-title-all-prompts-llm/src/index.ts:153-175` | Rewritten in Rust | Wired to Rox `model.call` + `sessions.rename`, enforced manual-title preservation (both explicit pin and out-of-band edit detection -> 0 model calls), oversized-input rejection without truncation, and event idempotency. |
+| `apps/web/src/extensions/rox.ext.conversation-titles/views.tsx` | (new in Rox) | New SolidJS UI | Added settings page, "Refresh title now" command, and "Keep this title" pin action. |
+
+Not reused: Cordis profile patch that disables built-in first-prompt naming
+(Rox retains core first-message renaming when the extension is disabled).
+
+## MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

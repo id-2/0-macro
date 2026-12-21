@@ -1,0 +1,353 @@
+//! Run a routine's agent step without taking over session authorization or runtime policy.
+
+use std::{sync::Arc, time::Duration};
+
+use agent_runtime_protocol_core::action::AgentActionId;
+use agent_session_core::{
+    model::{AgentSessionId, SessionSource},
+    routines::{
+        PrepareRoutineSession, PromptRoutineSession, RoutineActionStatus, RoutineSessionAction,
+        RoutineSessionError, RoutineSessions, ValidateRoutineSession,
+    },
+};
+use anyhow::{Context, Result};
+use bot_id::BotId;
+use bots_core::models::AgentMcpServer;
+use chrono::Utc;
+use routine_program::AgentStep;
+use rox_user_id::user_id::RoxUserIdStr;
+use trigger_context::{TriggerContext, TriggerOrigin};
+
+use super::{
+    execution::ExecutionHandle,
+    models::{
+        ExecutionResource, ExecutionResourceType, MAX_ACTION_TIME, ResolvedTaskTarget,
+        RoutineAppsError, ScheduledAction,
+    },
+    ports::{RoutineAgents, RoutineSkills},
+    sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
+};
+
+const INITIAL_POLL_DELAY: Duration = Duration::from_secs(1);
+const MAX_POLL_DELAY: Duration = Duration::from_secs(10);
+const STATUS_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_STATUS_FAILURES: u8 = 5;
+
+/// Executes agent steps through the agent-session domain.
+/// The shared executor bounds preparation and polling by its original deadline,
+/// drops in-flight reads on timeout/shutdown, and invokes `cancel` separately.
+pub struct TargetRunner<Sessions> {
+    sessions: Arc<Sessions>,
+    sponsored: Option<SponsoredRunBinder>,
+    skills: Option<Arc<dyn RoutineSkills>>,
+}
+
+/// Where a sponsored step's run is recorded as open, and what signs the
+/// binding its brain calls present.
+struct SponsoredRunBinder {
+    runs: Arc<dyn SponsoredRuns>,
+    signer: BindingSigner,
+}
+
+impl<Sessions> TargetRunner<Sessions> {
+    /// A runner that cannot run sponsored steps: one refuses rather than
+    /// letting its brain calls fall back to another payer.
+    pub fn new(sessions: Arc<Sessions>) -> Self {
+        Self {
+            sessions,
+            sponsored: None,
+            skills: None,
+        }
+    }
+
+    /// Give each agent step the skills bound to its routine, resolved when
+    /// the step's session is prepared.
+    #[must_use]
+    pub fn with_skills(mut self, skills: Arc<dyn RoutineSkills>) -> Self {
+        self.skills = Some(skills);
+        self
+    }
+
+    /// Charge sponsored steps' brain calls to their schedule's payer: each
+    /// such step opens a server-side run record in `runs` for its deadline,
+    /// hands its runtime a binding `signer` mints for that run, and closes
+    /// the record once the step ends or is cancelled.
+    #[must_use]
+    pub fn with_sponsored_runs(
+        mut self,
+        runs: Arc<dyn SponsoredRuns>,
+        signer: BindingSigner,
+    ) -> Self {
+        self.sponsored = Some(SponsoredRunBinder { runs, signer });
+        self
+    }
+}
+
+impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
+    async fn prepare(
+        &self,
+        action: &ScheduledAction,
+        step: &AgentStep,
+        apps: &[AgentMcpServer],
+        handle: &mut ExecutionHandle,
+    ) -> Result<()> {
+        let owner = action.owner_user()?;
+        let (bot_id, model) = ResolvedTaskTarget::of(step)?.session_target();
+        // Recorded before any await, so cleanup reaches a partially prepared session.
+        handle.agent = Some(bot_id);
+        let identity = session_action(owner, handle, bot_id);
+        // Resolved now, not when the routine was saved: the run uses the
+        // bindings as they stand, and a skill failing its digest check is
+        // left out. Nothing is prepared when they cannot be read.
+        let instructions = match (&self.skills, action.id) {
+            (Some(skills), Some(routine)) => skills
+                .bound_instructions(owner, routine)
+                .await
+                .context("could not resolve the routine's bound skills")?,
+            _ => None,
+        };
+        let prepared = self
+            .sessions
+            .prepare(PrepareRoutineSession {
+                billing: Default::default(),
+                instructions,
+                selection: ValidateRoutineSession {
+                    owner: identity.owner.clone(),
+                    bot_id,
+                    model: model.map(str::to_owned),
+                    mcp_servers: apps.to_vec(),
+                },
+                session_id: identity.session_id,
+                source: SessionSource::Routine,
+                visibility: action.run_visibility.into(),
+                origin: match (action.id, handle.firing) {
+                    (Some(routine), Some(firing)) => TriggerOrigin::Routine { routine, firing },
+                    _ => TriggerOrigin::Unknown,
+                },
+            })
+            .await;
+        match prepared {
+            Ok(prepared) if prepared.session_id == identity.session_id => {
+                retain_resource(handle);
+                Ok(())
+            }
+            Ok(_) => Err(RoutineSessionError::SessionMismatch.into()),
+            // A definitive admission refusal created no session. Preserve the
+            // shared type for HTTP mapping and resource-free executor cleanup.
+            Err(RoutineSessionError::Admission(error)) => Err(error.into()),
+            // Refused over the routine's apps, before any session: name them.
+            Err(RoutineSessionError::AppNotConnected) => {
+                Err(RoutineAppsError::NotConnected(app_names(apps)).into())
+            }
+            Err(RoutineSessionError::AppsUnsupported) => {
+                Err(RoutineAppsError::Unsupported(app_names(apps)).into())
+            }
+            Err(error) => {
+                // ModelMismatch proves the requested owner/session was established.
+                // Other ambiguous failures may have persisted it too; a safe,
+                // owner-checked snapshot can establish existence, never replay prepare.
+                let uncertain = matches!(
+                    error,
+                    RoutineSessionError::OperationFailed
+                        | RoutineSessionError::RuntimeUnavailable
+                        | RoutineSessionError::SessionMismatch
+                );
+                if error == RoutineSessionError::ModelMismatch
+                    || (uncertain
+                        && matches!(
+                            tokio::time::timeout(STATUS_TIMEOUT, self.sessions.status(identity))
+                                .await,
+                            Ok(Ok(_))
+                        ))
+                {
+                    retain_resource(handle);
+                }
+                Err(error.into())
+            }
+        }
+    }
+
+    async fn run(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        handle: &ExecutionHandle,
+        prompt: String,
+        context: Option<TriggerContext>,
+    ) -> Result<()> {
+        let bot_id = handle.agent.context("agent session was not prepared")?;
+        let resource = handle
+            .resource
+            .as_ref()
+            .context("agent session was not prepared")?;
+        anyhow::ensure!(
+            resource.resource_type == ExecutionResourceType::Agent
+                && resource.id == handle.session_id.to_string(),
+            "expected prepared agent session"
+        );
+        let identity = session_action(owner, handle, bot_id);
+        let Some(binding) = self.open_sponsored_run(handle, bot_id).await? else {
+            return self.deliver(identity, prompt, context, None).await;
+        };
+        let result = self.deliver(identity, prompt, context, Some(binding)).await;
+        // Ended either way: unbound brain calls for this agent go back to
+        // their ordinary payer. A run cut short is closed by `cancel`.
+        self.close_sponsored_run(handle).await;
+        result
+    }
+
+    async fn cancel(&self, owner: &RoxUserIdStr<'static>, handle: &ExecutionHandle) -> Result<()> {
+        // Also stop partially prepared sessions; resource may still be None.
+        let Some(bot_id) = handle.agent else {
+            return Ok(());
+        };
+        let stopped = self
+            .sessions
+            .cancel(session_action(owner, handle, bot_id))
+            .await;
+        // After the stop, so no brain call of the stopped turn outlives its
+        // record; closed even when the stop failed.
+        self.close_sponsored_run(handle).await;
+        stopped?;
+        Ok(())
+    }
+}
+
+impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
+    /// Deliver the step's one prompt, with its payer binding when sponsored,
+    /// and wait for its outcome.
+    async fn deliver(
+        &self,
+        identity: RoutineSessionAction,
+        prompt: String,
+        context: Option<TriggerContext>,
+        sponsorship_binding: Option<SponsorshipBindingToken>,
+    ) -> Result<()> {
+        let accepted = self
+            .sessions
+            .prompt(PromptRoutineSession {
+                action: identity.clone(),
+                prompt,
+                context,
+                withhold_content: false,
+                sponsorship_binding,
+            })
+            .await?;
+        if accepted.action_id != identity.action_id {
+            return Err(RoutineSessionError::PromptDeliveryUnknown.into());
+        }
+        self.await_completion(identity).await
+    }
+
+    /// Record a sponsored step's run as open until its deadline and mint its
+    /// binding; `None` for a step no sponsorship pays for.
+    async fn open_sponsored_run(
+        &self,
+        handle: &ExecutionHandle,
+        bot_id: BotId,
+    ) -> Result<Option<SponsorshipBindingToken>> {
+        let Some(grant) = &handle.sponsorship else {
+            return Ok(None);
+        };
+        let binder = self
+            .sponsored
+            .as_ref()
+            .context("sponsored routine steps cannot be bound to their payer here")?;
+        let run = SponsoredRun {
+            run_id: handle.session_id,
+            scheduled_action_id: grant.job_id,
+            bot_id,
+            payer: grant.payer_user_id.to_string(),
+            terms_version: grant.terms_version,
+            membership_generation: grant.membership_generation,
+            expires_at: handle
+                .deadline
+                .unwrap_or_else(|| Utc::now() + MAX_ACTION_TIME),
+        };
+        binder
+            .runs
+            .open(&run)
+            .await
+            .context("could not open the sponsored run")?;
+        Ok(Some(binder.signer.mint(&run)))
+    }
+
+    /// Close the sponsored run a step opened, if it is one. A failure leaves
+    /// the record to lapse at its deadline.
+    async fn close_sponsored_run(&self, handle: &ExecutionHandle) {
+        let (Some(binder), Some(_)) = (&self.sponsored, &handle.sponsorship) else {
+            return;
+        };
+        if let Err(error) = binder.runs.close(handle.session_id).await {
+            tracing::warn!(?error, run_id = %handle.session_id, "could not close a sponsored run");
+        }
+    }
+
+    async fn await_completion(&self, identity: RoutineSessionAction) -> Result<()> {
+        let mut delay = INITIAL_POLL_DELAY;
+        let mut failures = 0;
+        loop {
+            // Snapshot immediately: a fast runtime may finish before prompt returns.
+            // No detached tasks or fresh execution deadline: the executor's remaining
+            // budget bounds this entire loop, including each read and backoff sleep.
+            let status =
+                tokio::time::timeout(STATUS_TIMEOUT, self.sessions.status(identity.clone()))
+                    .await
+                    .unwrap_or(Err(RoutineSessionError::OperationFailed));
+            match status {
+                Ok(RoutineActionStatus::Succeeded) => return Ok(()),
+                Ok(RoutineActionStatus::Failed(reason)) => {
+                    anyhow::bail!("initial agent action failed: {reason:?}");
+                }
+                Ok(RoutineActionStatus::Pending(_)) => failures = 0,
+                Err(error) => {
+                    failures += 1;
+                    if !matches!(
+                        error,
+                        RoutineSessionError::OperationFailed
+                            | RoutineSessionError::RuntimeUnavailable
+                    ) || failures >= MAX_STATUS_FAILURES
+                    {
+                        return Err(error.into());
+                    }
+                }
+            }
+            tokio::time::sleep(delay).await;
+            delay = (delay * 2).min(MAX_POLL_DELAY);
+        }
+    }
+}
+
+fn session_action(
+    owner: &RoxUserIdStr<'static>,
+    handle: &ExecutionHandle,
+    bot_id: BotId,
+) -> RoutineSessionAction {
+    RoutineSessionAction {
+        owner: owner.clone(),
+        bot_id,
+        session_id: AgentSessionId::new_from_uuid(handle.session_id),
+        action_id: AgentActionId::from_uuid(handle.action_id),
+    }
+}
+
+/// Each app's name once: a routine can require two apps of one name
+/// (`slack` and its alias `slack_v2`).
+fn app_names(apps: &[AgentMcpServer]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for app in apps {
+        if !names.contains(&app.server_name) {
+            names.push(app.server_name.clone());
+        }
+    }
+    names
+}
+
+fn retain_resource(handle: &mut ExecutionHandle) {
+    handle.resource = Some(ExecutionResource {
+        resource_type: ExecutionResourceType::Agent,
+        id: handle.session_id.to_string(),
+    });
+}
+
+#[cfg(test)]
+mod test;

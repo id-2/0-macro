@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.specialists",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "clean-room"
+  },
+  "license": "AGPL-3.0-only",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Specialists",
+        "summary": "Independent catalog of specialist assistants with isolated conversations, project roles, and personal memory."
+      },
+      "ru": {
+        "name": "Специалисты",
+        "summary": "Независимый каталог специалистов с изолированными диалогами, ролями в проектах и личной памятью."
+      }
+    },
+    "icon": "users",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  }
+}

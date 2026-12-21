@@ -1,3 +1,4 @@
+import { DialogClosesOnNavigation } from '@components/app/mobile/close-on-navigation';
 import { FileDownloadButton } from '@core/component/FileDownload';
 import { Lightbox, LightboxToolbar } from '@core/component/Lightbox';
 import { isMobile } from '@core/mobile/isMobile';
@@ -8,6 +9,7 @@ import {
 import ChevronLeftIcon from '@icon/system/regular/caret-left.svg';
 import ChevronRightIcon from '@icon/system/regular/caret-right.svg';
 import XIcon from '@icon/system/regular/x.svg';
+import { t } from '@app/lib/i18n';
 import { Dialog } from '@kobalte/core/dialog';
 import { Button, cn } from '@ui';
 import { type Accessor, createMemo, Show } from 'solid-js';
@@ -105,8 +107,8 @@ function VideoViewerContent(props: {
         <LightboxToolbar isVisible={true}>
           <FileDownloadButton download={props.download} iconOnly />
           <Dialog.CloseButton
-            aria-label="Close"
-            tooltip="Close"
+            aria-label={t('channelUi.close')}
+            tooltip={t('channelUi.close')}
             as={Button}
             variant="ghost"
             size="icon-md"
@@ -132,7 +134,7 @@ function VideoViewerContent(props: {
             style={{ 'z-index': 'calc(var(--z-index-modal) + 1)' }}
             onClick={props.onPrevious}
             disabled={!props.onPrevious}
-            aria-label="Previous media"
+            aria-label={t('channelUi.previousMedia')}
           >
             <ChevronLeftIcon class="size-5 text-ink" />
           </button>
@@ -142,7 +144,7 @@ function VideoViewerContent(props: {
             style={{ 'z-index': 'calc(var(--z-index-modal) + 1)' }}
             onClick={props.onNext}
             disabled={!props.onNext}
-            aria-label="Next media"
+            aria-label={t('channelUi.nextMedia')}
           >
             <ChevronRightIcon class="size-5 text-ink" />
           </button>
@@ -182,6 +184,7 @@ export function MediaViewerDialog(props: MediaViewerDialogProps) {
         props.onOpenChange(open);
       }}
     >
+      <DialogClosesOnNavigation />
       <Dialog.Portal>
         <Dialog.Overlay class="fixed inset-0 z-modal scrim-glass" />
         <Show when={currentItem()}>
@@ -202,6 +205,7 @@ export function MediaViewerDialog(props: MediaViewerDialogProps) {
               <Lightbox
                 src={() => item().fullSrc}
                 imageId={() => item().id}
+                getBlob={item().getBlob}
                 onPrevious={hasPrevious() ? navigatePrevious : undefined}
                 onNext={hasNext() ? navigateNext : undefined}
                 navigationHidden={!hasMultipleItems()}

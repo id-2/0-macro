@@ -189,7 +189,7 @@ export function TaskHeroDemo() {
     <WorkspaceDesktopDemo
       heroFrame
       view="tasks"
-      label="Explore Rox Tasks"
+      label="Explore Macro Tasks"
       desktopWidth={1280}
       tasksShowcase
     />

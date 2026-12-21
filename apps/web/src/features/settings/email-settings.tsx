@@ -3,17 +3,45 @@ import {
   chosenEmailRowStyle,
   setEmailRowStyle,
 } from '@app/features/email-view/primitives/email-row-style';
+import { MailImportSettings } from '@app/features/mail-import/mail-import';
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
+import {
+  markEmailReadOnOpen,
+  setMarkEmailReadOnOpen,
+} from '@app/preferences/email-read-on-open';
+import { useHasPaidAccess } from '@core/auth/license';
+import {
+  currentModelId,
+  FREE_DEFAULT_MODEL,
+  MODEL_PRETTYNAME,
+  PAID_MODELS,
+} from '@core/component/AI/constant/model';
 import { toast } from '@core/component/Toast/Toast';
+import {
+  enableEmailDraftReply,
+  enableEmailFocus,
+} from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { useUserId } from '@core/context/user';
 import { useEmailLinks } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
+import {
+  useDraftReplySettingsQuery,
+  useSaveDraftReplySettingsMutation,
+} from '@queries/email/draft-reply';
 import { useUpdateEmailSettingsMutation } from '@queries/email/settings';
-import type { Link as EmailLink } from '@service-email/generated/schemas';
+import { queryReadyGate } from '@queries/gate';
+import type {
+  DraftReplySettings,
+  Link as EmailLink,
+} from '@service-email/generated/schemas';
 import { Button, Tabs, ToggleSwitch } from '@ui';
-import { For, Show, Suspense } from 'solid-js';
+import { Skeleton } from '@ui/components/Skeleton';
+import { createMemo, For, Show, Suspense } from 'solid-js';
+import { SettingsSelect } from './components/settings-select';
+import { SettingsRowsSkeleton } from './components/settings-skeletons';
 import { EmailCard } from './Email';
 import { RoxMailboxSettings } from './email-rox-mailbox';
 import {
@@ -22,48 +50,52 @@ import {
   SettingsRow,
   SettingsSection,
 } from './primitives';
+import { RoxMail } from './rox-account';
 import { SignatureSection } from './SignatureSection';
 
 /**
  * `displayOptions` shows the Mail row style; the phone settings sheet leaves
  * it out because phones always show Minimalist rows.
  */
-export function EmailSettings(props: {
-  displayOptions: boolean;
-  section?: 'all' | 'accounts' | 'mail';
-}) {
+export function EmailSettings(props: { displayOptions: boolean }) {
   const { openSettings } = useSettingsState();
   const isAvailable = useSettingsTabAvailable();
-  const showAll = () => !props.section || props.section === 'all';
-  const showAccounts = () => showAll() || props.section === 'accounts';
-  const showMail = () => showAll() || props.section === 'mail';
   return (
     <SettingsPage
       title="Email"
       description="Manage your inboxes and the signature you send with each account."
     >
-      <Show when={showAccounts()}>
-        <SettingsSection
-          title="Accounts"
-          description="Connect email accounts and manage their sync with Rox."
-        >
-          <div class="flex flex-col gap-2" aria-label="Mail accounts">
-            <Suspense
-              fallback={
-                <p role="status" class="text-sm text-ink-muted">
-                  Loading accounts…
-                </p>
-              }
-            >
-              <EmailCard />
-            </Suspense>
-            <Show when={showAll()}>
-              <RoxMailboxSettings />
-            </Show>
-          </div>
-        </SettingsSection>
-      </Show>
-      <Show when={showMail() && props.displayOptions}>
+      <SettingsSection
+        title="Accounts"
+        description="Connect email accounts and manage their sync with Rox."
+      >
+        <div class="flex flex-col gap-2" aria-label="Mail accounts">
+          <Suspense
+            fallback={
+              <SettingsRowsSkeleton
+                label="Loading accounts"
+                count={2}
+                leading="icon"
+              />
+            }
+          >
+            <EmailCard />
+          </Suspense>
+          <RoxMail />
+          <RoxMailboxSettings />
+        </div>
+      </SettingsSection>
+      <Suspense
+        fallback={
+          <SettingsRowsSkeleton
+            label={t('mailImport.loadingHistory')}
+            count={2}
+          />
+        }
+      >
+        <MailImportSettings />
+      </Suspense>
+      <Show when={props.displayOptions}>
         <SettingsSection
           title={t('settingsEmail.displayOptions')}
           target="Display options"
@@ -72,42 +104,34 @@ export function EmailSettings(props: {
           <EmailDisplayOptions />
         </SettingsSection>
       </Show>
-      <Show when={showMail()}>
-        <SettingsSection
-          title="Signatures"
-          description="Create a signature for each email account and preview it before sending."
-        >
-          <Suspense
-            fallback={
-              <p role="status" class="text-sm text-ink-muted">
-                Loading signatures…
-              </p>
-            }
-          >
-            <EmailSignatures />
-          </Suspense>
-        </SettingsSection>
-        <SettingsSection
-          title="Read receipts"
-          description="See when recipients open messages you send."
-        >
-          <Suspense
-            fallback={
-              <p role="status" class="text-sm text-ink-muted">
-                Loading accounts…
-              </p>
-            }
-          >
-            <EmailReadReceipts />
-          </Suspense>
-        </SettingsSection>
-      </Show>
-      <Show
-        when={
-          showAccounts() &&
-          (isAvailable('Notifications') || isAvailable('Calendar'))
-        }
+      <SettingsSection title={t('settingsEmail.behavior')} target="Behavior">
+        <EmailBehaviorOptions />
+      </SettingsSection>
+      <SettingsSection
+        title="Signatures"
+        description="Create a signature for each email account and preview it before sending."
       >
+        <Suspense fallback={<SignatureSkeleton />}>
+          <EmailSignatures />
+        </Suspense>
+      </SettingsSection>
+      <SettingsSection
+        title="Read receipts"
+        description="See when recipients open messages you send."
+      >
+        <Suspense
+          fallback={
+            <SettingsRowsSkeleton
+              label="Loading accounts"
+              count={2}
+              leading="icon"
+            />
+          }
+        >
+          <EmailReadReceipts />
+        </Suspense>
+      </SettingsSection>
+      <Show when={isAvailable('Notifications') || isAvailable('Calendar')}>
         <SettingsSection title="Related settings">
           <SettingsCard>
             <Show when={isAvailable('Notifications')}>
@@ -176,6 +200,110 @@ export function EmailDisplayOptions() {
   );
 }
 
+function EmailBehaviorOptions() {
+  return (
+    <SettingsCard>
+      <SettingsRow label={t('settingsEmail.markReadOnOpen')}>
+        <ToggleSwitch
+          size="md"
+          label={t('settingsEmail.markReadOnOpen')}
+          labelClass="sr-only"
+          checked={markEmailReadOnOpen()}
+          onChange={setMarkEmailReadOnOpen}
+        />
+      </SettingsRow>
+      <DraftReplySettingsRows />
+    </SettingsCard>
+  );
+}
+
+/** The model option that saves no model: the free model writes, unbilled. */
+const FREE_MODEL_OPTION = 'free';
+
+/**
+ * Draft reply's rows: the model a click drafts with, and drafts written
+ * ahead of time for Focus threads with theirs. The free plan has only the
+ * free model, so it gets no model rows.
+ */
+function DraftReplySettingsRows() {
+  const flag = useFeatureFlag(enableEmailDraftReply);
+  const focus = useFeatureFlag(enableEmailFocus);
+  const paid = useHasPaidAccess();
+  const settings = useDraftReplySettingsQuery(() => flag().enabled);
+  const save = useSaveDraftReplySettingsMutation();
+  const current = () => (queryReadyGate(settings) ? settings.data : undefined);
+  const modelOptions = createMemo(() => [
+    { id: FREE_MODEL_OPTION, name: t('settingsEmail.freeModel') },
+    ...PAID_MODELS.filter((model) => model !== FREE_DEFAULT_MODEL).map(
+      (model) => ({ id: model, name: MODEL_PRETTYNAME[model] })
+    ),
+  ]);
+  // A retired choice shows its replacement, which is what drafts run on.
+  const shownModel = (model: string | null | undefined) => {
+    const current = model ? currentModelId(model) : undefined;
+    return current && modelOptions().some((option) => option.id === current)
+      ? current
+      : FREE_MODEL_OPTION;
+  };
+  const savedModel = (id: string) => (id === FREE_MODEL_OPTION ? null : id);
+  const update = (change: Partial<DraftReplySettings>) => {
+    const base = current();
+    if (!base) return;
+    save.mutate(
+      { ...base, ...change },
+      { onError: () => toast.failure(t('settingsEmail.draftSettingsFailed')) }
+    );
+  };
+
+  return (
+    <Show when={flag().enabled && current()}>
+      {(value) => (
+        <>
+          <Show when={paid()}>
+            <SettingsRow
+              stackOnNarrow
+              label={t('settingsEmail.draftReplyModel')}
+            >
+              <SettingsSelect
+                label={t('settingsEmail.draftReplyModel')}
+                class="w-full @[460px]:w-auto @[460px]:min-w-64 @[460px]:max-w-[22rem]"
+                options={modelOptions()}
+                value={shownModel(value().click_model)}
+                onChange={(id) => update({ click_model: savedModel(id) })}
+              />
+            </SettingsRow>
+          </Show>
+          <Show when={focus().enabled}>
+            <SettingsRow label={t('settingsEmail.draftFocusAhead')}>
+              <ToggleSwitch
+                size="md"
+                label={t('settingsEmail.draftFocusAhead')}
+                labelClass="sr-only"
+                checked={value().ahead_enabled}
+                onChange={(on) => update({ ahead_enabled: on })}
+              />
+            </SettingsRow>
+            <Show when={paid() && value().ahead_enabled}>
+              <SettingsRow
+                stackOnNarrow
+                label={t('settingsEmail.aheadDraftModel')}
+              >
+                <SettingsSelect
+                  label={t('settingsEmail.aheadDraftModel')}
+                  class="w-full @[460px]:w-auto @[460px]:min-w-64 @[460px]:max-w-[22rem]"
+                  options={modelOptions()}
+                  value={shownModel(value().ahead_model)}
+                  onChange={(id) => update({ ahead_model: savedModel(id) })}
+                />
+              </SettingsRow>
+            </Show>
+          </Show>
+        </>
+      )}
+    </Show>
+  );
+}
+
 function EmailSignatures() {
   const userId = useUserId();
   const { query } = useEmailLinks();
@@ -196,14 +324,7 @@ function EmailSignatures() {
         </SettingsCard>
       }
     >
-      <Show
-        when={!query.isPending}
-        fallback={
-          <p role="status" class="text-sm text-ink-muted">
-            Loading signatures…
-          </p>
-        }
-      >
+      <Show when={!query.isPending} fallback={<SignatureSkeleton />}>
         <For
           each={links()}
           fallback={
@@ -213,17 +334,8 @@ function EmailSignatures() {
           }
         >
           {(link) => (
-            <Suspense
-              fallback={
-                <p role="status" class="text-sm text-ink-muted">
-                  Loading signature…
-                </p>
-              }
-            >
-              <SignatureSection
-                link={link}
-                shared={link.macro_id !== userId()}
-              />
+            <Suspense fallback={<SignatureSkeleton />}>
+              <SignatureSection link={link} shared={link.rox_id !== userId()} />
             </Suspense>
           )}
         </For>
@@ -236,14 +348,16 @@ function EmailReadReceipts() {
   const userId = useUserId();
   const { query } = useEmailLinks();
   const links = () =>
-    (query.data?.links ?? []).filter((link) => link.macro_id === userId());
+    (query.data?.links ?? []).filter((link) => link.rox_id === userId());
   return (
     <Show
       when={!query.isPending}
       fallback={
-        <p role="status" class="text-sm text-ink-muted">
-          Loading accounts…
-        </p>
+        <SettingsRowsSkeleton
+          label="Loading accounts"
+          count={2}
+          control="toggle"
+        />
       }
     >
       <Show
@@ -297,5 +411,15 @@ function ReadReceiptsRow(props: { link: EmailLink }) {
         }
       />
     </SettingsRow>
+  );
+}
+
+/** A signature's account row over its editor block. */
+function SignatureSkeleton() {
+  return (
+    <Skeleton.Root label="Loading signatures" class="flex flex-col gap-2">
+      <SettingsRowsSkeleton count={1} leading="icon" control="none" />
+      <Skeleton.Box radius="xl" class="h-44 w-full" />
+    </Skeleton.Root>
   );
 }

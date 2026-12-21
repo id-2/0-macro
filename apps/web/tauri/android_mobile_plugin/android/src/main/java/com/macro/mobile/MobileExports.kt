@@ -34,7 +34,7 @@ import java.util.concurrent.Executors
 /** Chunked JS Blob transfer keeps large exports out of a single IPC message. */
 class MobileExports(private val activity: Activity) {
     private companion object {
-        const val TAG = "MacroMobile"
+        const val TAG = "RoxMobile"
         // JS sends 256 KiB Blob slices; this is that slice base64-encoded.
         const val EXPORT_CHUNK_BYTES = 256 * 1024
         const val MAX_CHUNK_BASE64_CHARS = (EXPORT_CHUNK_BYTES + 2) / 3 * 4

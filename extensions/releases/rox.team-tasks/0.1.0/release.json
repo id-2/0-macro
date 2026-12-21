@@ -1,0 +1,59 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "c056a6ed4cb87503bae49cb0df1780da273ec77f1d184614c87e779c3e25a1b8",
+    "size": 2757,
+    "unpackedSize": 8647
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:15b3031d1b3f7f215cda9781a39aa506cd0e8a5c119212f1c983979458982f0e",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/ext-team-tasks.ts",
+      "sha256": "dc7289c906fc1d41423e19c0209ad0db7958707eff6e921909fce8bb9d70ff2e",
+      "size": 1853
+    },
+    {
+      "path": "locale/ru/ext-team-tasks.json",
+      "sha256": "ba79da60e5d51277d1c258644470638529a51c8114d5f147b5b68c58f207e44e",
+      "size": 2880
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "0267f15b459ee44ac74270c4e9144a3f400094650fc2e68db93a82b505f3af72",
+      "size": 36
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "8deff0ca1303f72a510b740416ece35a601596b3b67b4bb040c6d7b703a29133",
+      "size": 3878
+    }
+  ],
+  "id": "rox.team-tasks",
+  "permissions": [
+    "sessions.read",
+    "sessions.start",
+    "tasks.read",
+    "tasks.write"
+  ],
+  "permissionsSha256": "1b545410737ed0e817fa57ffbd4f61a5946b19b64bea63e91756747b92a1df0d",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

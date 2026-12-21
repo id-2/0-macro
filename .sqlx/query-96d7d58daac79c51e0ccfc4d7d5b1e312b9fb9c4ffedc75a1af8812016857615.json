@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE public_profiles SET visibility='private',version=version+1,updated_at=now() WHERE owner_kind='team' AND owner_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "96d7d58daac79c51e0ccfc4d7d5b1e312b9fb9c4ffedc75a1af8812016857615"
+}

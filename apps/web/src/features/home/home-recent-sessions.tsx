@@ -1,15 +1,21 @@
-import { QUERY_FILTERS_BASE } from '@app/features/next-soup/filters/query-filters';
+import {
+  defineQueryFilters,
+  soupInputFromQuery,
+} from '@app/features/next-soup/filters/filter-store';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
-import { DebugSuspense } from '@channel/DebugSuspense';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { ChatProviderIcon } from '@entity/components/ChatProviderIcon';
 import ChevronRightIcon from '@icon/system/regular/caret-right.svg';
 import {
-  type SoupItemsQueryArgs,
+  QUICK_ACCESS_FEED_OPTIONS,
   useSoupItemsQuery,
 } from '@queries/soup/items';
+import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
+import { Skeleton } from '@ui';
 import { formatDistanceToNowStrict } from 'date-fns';
-import { ErrorBoundary, For, Show } from 'solid-js';
+import { ru as ruLocale } from 'date-fns/locale';
+import { ErrorBoundary, For, Show, Suspense } from 'solid-js';
 
 /*******************************************************************************
  * CRITICAL STYLING INVARIANT — DO NOT MODIFY
@@ -46,16 +52,19 @@ const SESSION_ROW_ARROW_CLASSES =
 const DEFAULT_LIMIT = 3;
 
 /** Chats only, most recently updated first. */
-const RECENT_CHATS_ARGS: SoupItemsQueryArgs = {
-  params: { sort_method: 'updated_at', limit: 10 },
-  body: { ...QUERY_FILTERS_BASE, chat_filters: undefined },
-};
+export const RECENT_CHATS_INPUT: SoupInitialInput = soupInputFromQuery(
+  defineQueryFilters({}, { skipTargets: ['cf'] }),
+  { limit: 10, sort: { method: 'UPDATED_AT' } }
+).initial;
 
 /** The user's most recently updated AI chats, newest first. */
 export function useRecentChatSessions(limit = DEFAULT_LIMIT) {
-  const query = useSoupItemsQuery(() => RECENT_CHATS_ARGS);
+  const query = useSoupItemsQuery(
+    () => RECENT_CHATS_INPUT,
+    () => QUICK_ACCESS_FEED_OPTIONS
+  );
   return () =>
-    (query.data ?? [])
+    (query.data?.entities ?? [])
       .filter((entity) => entity.type === 'chat')
       .filter((chat) => chat.name)
       .slice(0, limit);
@@ -69,10 +78,32 @@ export function useRecentChatSessions(limit = DEFAULT_LIMIT) {
 export function RecentSessionsSection(props: { limit?: number }) {
   return (
     <ErrorBoundary fallback={() => null}>
-      <DebugSuspense name="Home.recent-sessions" fallback={null}>
+      <Suspense fallback={<RecentSessionsSkeleton count={props.limit} />}>
         <RecentSessionsContent limit={props.limit} />
-      </DebugSuspense>
+      </Suspense>
     </ErrorBoundary>
+  );
+}
+
+function RecentSessionsSkeleton(props: { count?: number }) {
+  const rows = () => Array.from({ length: Math.min(props.count ?? 3, 3) });
+  return (
+    <Skeleton.Root
+      label={
+        interfaceLanguage() === 'en'
+          ? 'Loading recent sessions'
+          : 'Загрузка недавних сессий'
+      }
+    >
+      <div class="mb-2 flex items-center px-1">
+        <Skeleton.Line width={112} />
+      </div>
+      <div class="flex flex-col gap-2">
+        <For each={rows()}>
+          {() => <Skeleton.Box radius="xl" class="h-[46px] w-full" />}
+        </For>
+      </div>
+    </Skeleton.Root>
   );
 }
 
@@ -95,7 +126,11 @@ function RecentSessionsContent(props: { limit?: number }) {
     <Show when={sessions().length > 0}>
       <section>
         <div class="mb-2 flex items-center px-1">
-          <span class="text-sm text-ink-muted">Recent sessions</span>
+          <span class="text-sm text-ink-muted">
+            {interfaceLanguage() === 'en'
+              ? 'Recent sessions'
+              : 'Недавние сессии'}
+          </span>
         </div>
         <div class="flex flex-col gap-2">
           <For each={sessions()}>
@@ -118,6 +153,8 @@ function RecentSessionsContent(props: { limit?: number }) {
                     <span class="shrink-0 text-xs tabular-nums text-ink-extra-muted">
                       {formatDistanceToNowStrict(updatedAt(), {
                         addSuffix: true,
+                        locale:
+                          interfaceLanguage() === 'en' ? undefined : ruLocale,
                       })}
                     </span>
                   )}

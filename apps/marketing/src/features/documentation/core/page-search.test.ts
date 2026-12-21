@@ -10,7 +10,7 @@ const search = createPageSearch([
   },
   {
     href: '/posts/linear-alternative',
-    title: 'Rox vs Linear',
+    title: 'Macro vs Linear',
     context: 'Blog · Comparison',
     text: 'Customer emails link to tasks and pull requests. Calendar notifications.',
   },

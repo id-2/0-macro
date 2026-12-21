@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            SELECT s.id, s.slug, s.title, s.description, s.updated_at\n            FROM skills s\n            LEFT JOIN skill_installations ui\n                ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1\n            LEFT JOIN LATERAL (\n                SELECT si.enabled\n                FROM skill_installations si\n                WHERE si.skill_id = s.id\n                  AND si.installer_kind = 'team'\n                  AND si.team_id IN (SELECT team_id FROM caller_teams)\n                ORDER BY si.updated_at DESC\n                LIMIT 1\n            ) ti ON TRUE\n            WHERE s.archived_at IS NULL\n              AND s.latest_revision_id IS NOT NULL\n              AND (\n                  s.scope_kind IN ('system', 'extension')\n                  OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)\n                  OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))\n              )\n              AND COALESCE(ui.enabled, ti.enabled, TRUE)\n            ORDER BY s.updated_at DESC, s.id ASC\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e882371288af531c6d15561b18c3e7f9c1549e5c578ed168b61964232c960beb"
+}

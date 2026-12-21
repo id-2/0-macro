@@ -269,7 +269,7 @@ fn up_allocated(
         start: Start::Fresh,
         // Off unless asked: headless stacks serve agents and CI, which should
         // not pay for building the computer image.
-        computers: args.run.computers.fleet(Fleet::Off),
+        computers: args.run.computers.fleet(),
     };
     let stack_up = super::bring_up(stage, mode, &mut instance, &args.run, &plan)?;
     if !args.infra_only {
@@ -539,6 +539,15 @@ fn remount(
     if sidecars.model_emulator {
         up.arg(super::model_emulator::SERVICE);
     }
+    if sidecars.connector {
+        up.args([super::connector::SERVICE, super::connector::DB_SERVICE]);
+    }
+    if sidecars.capsolver_emulator {
+        up.arg(super::capsolver_emulator::SERVICE);
+    }
+    if sidecars.agent_mailbox_fake_vendor {
+        up.arg(super::agent_mailbox_fake_vendor::SERVICE);
+    }
     stage.run("Remounting Rust services", &mut up)?;
     write_state(
         instance,
@@ -773,7 +782,7 @@ fn summary_json(
         "mailpit_url": mailpit_url,
         "localstack_url": format!("http://localhost:{}", instance.port(Port::LocalStack)),
         "postgres_url": format!(
-            "postgres://user:password@localhost:{}/macrodb",
+            "postgres://user:password@localhost:{}/roxdb",
             instance.port(Port::Postgres)
         ),
         "logs_cmd": format!("docker compose -p {} logs -f", instance.project_name()),

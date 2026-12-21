@@ -1,4 +1,4 @@
-import type { ConditionalStyle } from '@macro-inc/spreadsheet/sheet-rules';
+import type { ConditionalStyle } from '@rox-one/spreadsheet/sheet-rules';
 import { strFromU8 } from 'fflate';
 import { SaxesParser, type SaxesTagNS } from 'saxes';
 import {
@@ -228,7 +228,7 @@ export function withLightness(
 }
 
 export type XlsxStylesheet = {
-  /** Rox styles for a cell's `s` index, relative to `defaultFont`. */
+  /** Macro styles for a cell's `s` index, relative to `defaultFont`. */
   cellStyle: (index: number) => SpreadsheetCellStyle;
   /** The format of a conditional formatting rule's `dxfId`. */
   differentialStyle: (index: number) => ConditionalStyle | undefined;

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initSync } from '@ironcalc/wasm';
-import { createInitializedSpreadsheetCalculator } from '@macro-inc/spreadsheet/calculation';
-import { sheetPivotLayouts } from '@macro-inc/spreadsheet/pivot-layout';
+import { createInitializedSpreadsheetCalculator } from '@rox-one/spreadsheet/calculation';
+import { sheetPivotLayouts } from '@rox-one/spreadsheet/pivot-layout';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SpreadsheetCalculator } from './calculation';
@@ -215,7 +215,7 @@ describe('Excel pivot tables', () => {
   it('keeps pivot tables over data connections, without saved passwords', async () => {
     // Two caches of the workbook read data connections instead: a
     // database, with its password saved, and a Power Query query, which
-    // reads parts of the workbook Rox does not keep.
+    // reads parts of the workbook Macro does not keep.
     const files = unzipSync(corpus(UCL));
     const fromConnection = (part: string, id: number) => {
       files[part] = strToU8(
@@ -295,7 +295,7 @@ describe('Excel pivot tables', () => {
   it('downloads pivot tables without saved data that does not fit', async () => {
     const files = unzipSync(corpus(UCL));
     const part = 'xl/pivotCache/pivotCacheRecords1.xml';
-    // Records over the size Rox keeps.
+    // Records over the size Macro keeps.
     files[part] = strToU8(
       text(files, part).replace(
         '</pivotCacheRecords>',
@@ -341,7 +341,7 @@ describe('GETPIVOTDATA', () => {
       }))
     );
 
-  it('calculates lookups of the pivot tables Rox keeps, as Excel did', async () => {
+  it('calculates lookups of the pivot tables Macro keeps, as Excel did', async () => {
     const imported = await decodeXlsx(
       corpus('zenodo-ccs-cement-post-tax-dcf-model.xlsx')
     );

@@ -51,8 +51,8 @@ for (const provider of PROVIDERS) {
       // Grace is someone Ada has written with: a contact the To field suggests.
       await mailbox.stack.sql(
         `INSERT INTO contacts_connections (user1, user2)
-         VALUES (LEAST('macro|${grace}' COLLATE "C", '${mailbox.user.macroUserId}' COLLATE "C"),
-                 GREATEST('macro|${grace}' COLLATE "C", '${mailbox.user.macroUserId}' COLLATE "C"))
+         VALUES (LEAST('macro|${grace}' COLLATE "C", '${mailbox.user.roxUserId}' COLLATE "C"),
+                 GREATEST('macro|${grace}' COLLATE "C", '${mailbox.user.roxUserId}' COLLATE "C"))
          RETURNING user1`
       );
       const signature = await mailbox.api('/email/email/settings', {

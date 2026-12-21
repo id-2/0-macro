@@ -18,6 +18,7 @@ import {
 import { get_coparse_api_vpc } from '../../packages/vpc';
 import { EmailAttachmentsBucket } from './attachments-bucket';
 import { EmailFocusWorker } from './focus_worker';
+import { ImapCredentialKey } from './imap_credentials';
 import { EmailPubSubWorkers } from './pubsub_workers';
 import { EmailRefreshHandler } from './refresh_lambda';
 import {
@@ -99,15 +100,15 @@ const emailServiceRedis = new Redis('email-service-redis', {
 
 export const emailServiceRedisEndpoint = emailServiceRedis.endpoint;
 
-const MACRO_DB_URL_SECRET_NAME = config.require(`macro_db_secret_key`);
-const MACRO_DB_URL = aws.secretsmanager
+const ROX_DB_URL_SECRET_NAME = config.require(`rox_db_secret_key`);
+const ROX_DB_URL = aws.secretsmanager
   .getSecretVersionOutput({
-    secretId: MACRO_DB_URL_SECRET_NAME,
+    secretId: ROX_DB_URL_SECRET_NAME,
   })
   .apply((secret) => secret.secretString);
 
 const macroDbUrlArn: pulumi.Output<string> = aws.secretsmanager
-  .getSecretVersionOutput({ secretId: MACRO_DB_URL_SECRET_NAME })
+  .getSecretVersionOutput({ secretId: ROX_DB_URL_SECRET_NAME })
   .apply((secret) => secret.arn);
 
 const inbox_sync_queue = new Queue('email-service-gmail-webhook', {
@@ -167,6 +168,22 @@ const link_manager_queue = new Queue('email-service-refresh', {
 export const linkManagerQueueArn = pulumi.interpolate`${link_manager_queue.queue.arn}`;
 export const linkManagerQueueName = pulumi.interpolate`${link_manager_queue.queue.name}`;
 
+// The link manager's maintenance lane: the refresh handler's periodic refreshes,
+// health polls and removal sweeps, on consumers of their own. The sweep's purges
+// run for minutes each, so on the queue above they held every consumer a
+// person's inbox removal waits for.
+const link_maintenance_queue = new Queue('email-service-link-maintenance', {
+  tags,
+  visibilityTimeoutSeconds: 300,
+  alarm: {
+    // The daily removal sweep backs this queue up for hours on its own.
+    approximateAgeOfOldestMessageThreshold: 21600, // 6 hours
+  },
+});
+
+export const linkMaintenanceQueueArn = pulumi.interpolate`${link_maintenance_queue.queue.arn}`;
+export const linkMaintenanceQueueName = pulumi.interpolate`${link_maintenance_queue.queue.name}`;
+
 const scheduled_queue = new Queue('email-service-scheduled', {
   tags,
 });
@@ -197,6 +214,28 @@ const crm_cleanup_queue = new Queue('email-service-crm-cleanup', {
 
 export const crmCleanupQueueArn = pulumi.interpolate`${crm_cleanup_queue.queue.arn}`;
 export const crmCleanupQueueName = pulumi.interpolate`${crm_cleanup_queue.queue.name}`;
+
+// CRM contact population runs on its own workers, never on backfill or inbox
+// sync. Each message's group is its mailbox, so SQS hands out one population
+// per mailbox at a time. Workers back off by hiding a message, and each back-off
+// costs a receive on the next delivery, so the redrive limit only catches a
+// message that never settles. The delay is a margin for a backfilled thread to
+// commit before its contacts are read; producers also ask again after it.
+const crm_population_queue = new Queue('email-service-crm-population', {
+  tags,
+  fifoQueue: true,
+  fifoHighThroughput: true,
+  maxReceiveCount: 100,
+  visibilityTimeoutSeconds: 60,
+  delaySeconds: 10,
+  messageRetentionSeconds: 1209600, // 14 days, so a rollback doesn't lose work
+  alarm: {
+    approximateAgeOfOldestMessageThreshold: 21600, // 6 hours
+  },
+});
+
+export const crmPopulationQueueArn = pulumi.interpolate`${crm_population_queue.queue.arn}`;
+export const crmPopulationQueueName = pulumi.interpolate`${crm_population_queue.queue.name}`;
 
 // Nightly at 08:00 UTC (midnight PT): EventBridge sends a static StartJob
 // payload straight to the crm cleanup queue; the pubsub worker creates the
@@ -259,7 +298,7 @@ const contactsQueueArn: pulumi.Output<string> = contactsServiceStack
   .getOutput('contactsQueueArn')
   .apply((arn) => arn as string);
 
-const MACRO_API_TOKENS = getMacroApiToken();
+const ROX_API_TOKENS = getMacroApiToken();
 
 const cfKeyPair = new tls.PrivateKey(`cf-dist-email-key-pair-${stack}`, {
   algorithm: 'RSA',
@@ -276,7 +315,7 @@ const secretKeyArns = [
   authenticationServiceInternalApiKeyArn,
   internalAuthKeyArn,
   macroDbUrlArn,
-  MACRO_API_TOKENS.macroApiTokenPublicKeyArn,
+  ROX_API_TOKENS.macroApiTokenPublicKeyArn,
   cloudfrontSecretKey.arn,
 ];
 
@@ -287,10 +326,12 @@ const queueArns = [
   gmailOpsQueueArn,
   gmailOpsRetryQueueArn,
   linkManagerQueueArn,
+  linkMaintenanceQueueArn,
   scheduledQueueArn,
   searchEventQueueArn,
   backfillQueueArn,
   crmCleanupQueueArn,
+  crmPopulationQueueArn,
   sfsUploaderQueueArn,
   sfsDeleteQueueArn,
   contactsQueueArn,
@@ -356,6 +397,19 @@ const emailServiceRole = new aws.iam.Role('email-service-role-2', {
   ],
 });
 
+// The IMAP engine runs inside the email service and its pubsub workers, which
+// share this role. Doppler's IMAP_CREDENTIAL_KMS_KEY_ID names this alias; the
+// email service refuses to start without it.
+const imapCredentialKey = new ImapCredentialKey('imap-credentials', {
+  role: emailServiceRole,
+  deletionWindowInDays: config.requireNumber(
+    'imap_credential_kms_deletion_window_days'
+  ),
+  tags,
+});
+export const imapCredentialKmsKeyAlias = imapCredentialKey.alias;
+export const imapCredentialKmsKeyArn = imapCredentialKey.keyArn;
+
 let emailAttachmentBucket: EmailAttachmentsBucket;
 if (stack !== 'local') {
   emailAttachmentBucket = new EmailAttachmentsBucket(
@@ -381,10 +435,11 @@ emailAttachmentBucket.attachCloudfrontPolicy({
   emailServiceRoleArn: emailServiceRole.arn,
 });
 
-// Services hosting `ai_tools` stage SendEmail attachments in this bucket
+// Services hosting `agent_tools` stage SendEmail attachments in this bucket
 // (`ATTACHMENT_BUCKET`), which the scheduled sender then reads.
 export const emailAttachmentsBucketArn = emailAttachmentBucket.bucket.arn;
 export const emailAttachmentsBucketName = emailAttachmentBucket.bucket.bucket;
+export const emailAttachmentsCloudfrontUrl = cloudfrontDistribution.domain;
 
 const containerEnvVars = [
   {
@@ -452,12 +507,14 @@ const INBOX_HEALTH_POLL_INTERVAL_HOURS = config.require(
 );
 
 const emailRefreshHandler = new EmailRefreshHandler('email-refresh-handler', {
-  queueArns: [linkManagerQueueArn],
+  // The handler sends only to the maintenance queue. It keeps the other queue
+  // so a handler released before the split can still send there mid-rollout.
+  queueArns: [linkManagerQueueArn, linkMaintenanceQueueArn],
   vpc: coparse_api_vpc,
   envVars: {
-    DATABASE_URL: pulumi.interpolate`${MACRO_DB_URL}`,
+    DATABASE_URL: pulumi.interpolate`${ROX_DB_URL}`,
     ENVIRONMENT: stack,
-    RUST_LOG: 'email_refresh_handler=info,macro_http_request=info',
+    RUST_LOG: 'email_refresh_handler=info,rox_http_request=info',
     DELETE_UNUSED_AFTER_DAYS: pulumi.interpolate`${DELETE_UNUSED_AFTER_DAYS}`,
     DELETE_INACTIVE_AFTER_DAYS: pulumi.interpolate`${DELETE_INACTIVE_AFTER_DAYS}`,
     INBOX_HEALTH_POLL_INTERVAL_HOURS: pulumi.interpolate`${INBOX_HEALTH_POLL_INTERVAL_HOURS}`,
@@ -471,9 +528,9 @@ const emailScheduledHandler = new EmailScheduledHandler(
     queueArns: [scheduledQueueArn],
     vpc: coparse_api_vpc,
     envVars: {
-      DATABASE_URL: pulumi.interpolate`${MACRO_DB_URL}`,
+      DATABASE_URL: pulumi.interpolate`${ROX_DB_URL}`,
       ENVIRONMENT: stack,
-      RUST_LOG: 'email_scheduled_handler=info,macro_http_request=info',
+      RUST_LOG: 'email_scheduled_handler=info,rox_http_request=info',
     },
     tags,
   }

@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "2c548a040fbb4aa690cbb9901cd617f0e83a0dc8710f303a12f710f25b72b32c",
+    "size": 3789,
+    "unpackedSize": 12869
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:d385a1de533510e8accc6892bcd40e736ba2d27db5a2cb4fdea3b93c49177456",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentTerminals.ts",
+      "sha256": "ed62c41e61879c467e56dac22f19f27954b2613c012da3534e26940b7b85f328",
+      "size": 1820
+    },
+    {
+      "path": "locale/ru/ext-agent-terminals.json",
+      "sha256": "b49cb948205c6e4c32448c77c9386a58daff25a645295afa3210c83818a7ba53",
+      "size": 2873
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "d257aea2da9b970ce0be82b60ee528dc1acdd2f5e1ba348fc49fc2f484beb117",
+      "size": 964
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "57832b1eb11401add21720ef056aa878bb7c79b2ed63f4a8f9acd640585eafd6",
+      "size": 7212
+    }
+  ],
+  "id": "rox.agent-terminals",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

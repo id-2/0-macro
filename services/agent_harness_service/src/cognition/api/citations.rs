@@ -6,12 +6,14 @@ use axum::{
     response::Json,
     routing::get,
 };
-use macro_authorization::{
-    OptionalMacroAuthorizationExtractor, UserOrInternalService, UserOrInternalServiceAuthorization,
-};
-use macro_db_client::dcs::get_part_by_id::get_part_by_id;
-use model::citations::DocumentTextPart;
+use rox_db_client::dcs::get_part_by_id::get_part_by_id;
+use shared_types::citations::DocumentTextPart;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternalService,
+    rox_authorization_inbound::UserOrInternalServiceAuthorization,
+};
 
 pub fn router() -> Router<ApiContext> {
     Router::new().route("/{id}", get(get_citation_handler))
@@ -47,7 +49,7 @@ pub async fn get_citation_handler(
         .authorization
         .as_ref()
         .and_then(UserOrInternalServiceAuthorization::acting_user)
-        .map(|user| user.macro_user_id.as_ref());
+        .map(|user| user.rox_user_id.as_ref());
     match get_part_by_id(db, id.as_str()).await {
         Ok(Some(part)) => Ok(Json(part)),
         Ok(None) => Err((

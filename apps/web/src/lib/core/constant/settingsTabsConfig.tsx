@@ -1,43 +1,46 @@
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import settingsNavMessages from '@app/lib/i18n/locales/en/settings-nav';
+import AddressBookIcon from '@icon/system/regular/address-book.svg';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
 import BugIcon from '@icon/system/regular/bug.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
+import ChartBarIcon from '@icon/system/regular/chart-bar.svg';
 import RoutineIcon from '@icon/system/regular/clock-clockwise.svg';
+import CloudIcon from '@icon/system/regular/cloud.svg';
 import CpuIcon from '@icon/system/regular/cpu.svg';
 import CreditCardIcon from '@icon/system/regular/credit-card.svg';
 import DesktopIcon from '@icon/system/regular/desktop.svg';
-import DeviceMobileIcon from '@icon/system/regular/device-mobile-speaker.svg';
+import MobileIcon from '@icon/system/regular/device-mobile-speaker.svg';
+import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import EmailIcon from '@icon/system/regular/envelope-simple.svg';
 import GaugeIcon from '@icon/system/regular/gauge.svg';
+import GlobeIcon from '@icon/system/regular/globe.svg';
 import HardDrivesIcon from '@icon/system/regular/hard-drives.svg';
 import KeyIcon from '@icon/system/regular/key.svg';
 import KeyboardIcon from '@icon/system/regular/keyboard.svg';
+import TasksIcon from '@icon/system/regular/list-checks.svg';
+import PhoneIcon from '@icon/system/regular/phone.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import BotIcon from '@icon/system/regular/robot.svg';
+import ShieldCheckIcon from '@icon/system/regular/shield-check.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
 import SwatchesIcon from '@icon/system/regular/swatches.svg';
 import TagIcon from '@icon/system/regular/tag-simple.svg';
 import UserIconPhosphor from '@icon/system/regular/user.svg';
+import UserCircleIcon from '@icon/system/regular/user-circle.svg';
 import UserGearIcon from '@icon/system/regular/user-gear.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import UsersThreeIcon from '@icon/system/regular/users-three.svg';
 import { type Component, createMemo } from 'solid-js';
+import { match } from 'ts-pattern';
 import { useHasPermission } from '../context/user';
 import { isMobile } from '../mobile/isMobile';
 import { isNativeMobilePlatform } from '../mobile/isNativeMobilePlatform';
 import { isTouchDevice } from '../mobile/isTouchDevice';
-import { isPlatform } from '../util/platform';
-import {
-  DEV_MODE_ENV,
-  desktopApp,
-  ENABLE_APP_STORE_QR_CODE,
-  ENABLE_EMAIL,
-  enableRoxSettingsVariantC,
-  isFeatureEnabled,
-} from './featureFlags';
+import { getPlatform, isPlatform } from '../util/platform';
+import { DEV_MODE_ENV, ENABLE_EMAIL } from './featureFlags';
 import { PERMISSION_IDS } from './permissions';
 import type { SettingsTab } from './SettingsState';
 
@@ -69,6 +72,7 @@ export function isTeamSettingsGroup(group: SettingsTabGroup): boolean {
 }
 
 export type SettingsTabGroup = {
+  id: string;
   /** Shown in the interface language. */
   label: string;
   items: SettingsTabItem[];
@@ -98,11 +102,49 @@ function tabItem(
   };
 }
 
+/** The native app page is named for the app it describes. */
+function nativeAppLabelKey(): SettingsNavMessage {
+  return match(getPlatform())
+    .with('ios', () => 'tabIosApp' as const)
+    .with('android', () => 'tabAndroidApp' as const)
+    .with('desktop', 'web', () => 'tabDesktopApp' as const)
+    .exhaustive();
+}
+
+/**
+ * The installed app's version, build dates and updates. Its label and icon
+ * follow the platform, so they are getters like `tabItem`'s label.
+ */
+export const NATIVE_APP_TAB_ITEM: SettingsTabItem = {
+  tab: 'Native App',
+  keywords: [
+    'about',
+    'version',
+    'build',
+    'bundle',
+    'update',
+    'upgrade',
+    'ota',
+    'release',
+    'restart',
+  ],
+  get icon() {
+    return isPlatform('desktop') ? DesktopIcon : MobileIcon;
+  },
+  get label() {
+    return t(`settingsNav.${nativeAppLabelKey()}`);
+  },
+  get englishLabel() {
+    return settingsNavMessages[nativeAppLabelKey()];
+  },
+};
+
 /**
  * Single source of truth for the settings categories: ordering, labels, icons
  * and grouping. Consumed by the settings panel's side nav (and bottom tabs) and
- * the app sidebar's settings dropdown. Group order also defines keyboard nav
- * order (see `flatTabs` in {@link useSettingsTabs}).
+ * the app sidebar's settings dropdown. Group ids retain desktop sidebar ordering
+ * across translations and availability changes; `flatTabs` keeps the default order.
+ * Your own account comes first, then your team, then the per-block settings.
  *
  * Presentation-free and hook-free: gating lives in {@link useSettingsTabAvailable}.
  * Search keywords live on each item so the nav and the settings search share
@@ -110,71 +152,84 @@ function tabItem(
  */
 export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
   {
-    get label() {
-      return t('settingsNav.groupTeam');
-    },
-    items: [
-      tabItem('tabTeamGeneral', {
-        tab: 'Team',
-        icon: UsersThreeIcon,
-        keywords: ['team', 'workspace', 'organization', 'name', 'slug'],
-      }),
-      tabItem('tabTeamMembers', {
-        tab: 'Team Members',
-        icon: UsersIcon,
-        keywords: [
-          'team',
-          'invite',
-          'people',
-          'users',
-          'teammates',
-          'roles',
-          'seats',
-        ],
-      }),
-    ],
-  },
-  {
-    get label() {
-      return t('settingsNav.groupBlocks');
-    },
-    items: [
-      tabItem('tabEmail', {
-        tab: 'Email',
-        icon: EmailIcon,
-        keywords: ['gmail', 'inbox', 'signature', 'sync'],
-      }),
-      tabItem('tabCalendar', {
-        tab: 'Calendar',
-        icon: CalendarIcon,
-        keywords: ['google', 'accounts', 'visibility', 'colors'],
-      }),
-      tabItem('tabAgents', {
-        tab: 'Agents',
-        icon: AgentIcon,
-        keywords: ['ai', 'assistant', 'bot'],
-      }),
-      tabItem('tabRoutines', {
-        tab: 'Routines',
-        icon: RoutineIcon,
-        keywords: ['automation', 'schedule', 'scheduled', 'recurring'],
-      }),
-      tabItem('tabCrm', {
-        tab: 'CRM',
-        icon: BuildingsIcon,
-        keywords: ['contacts', 'customers', 'deals'],
-      }),
-    ],
-  },
-  {
+    id: 'personal',
     get label() {
       return t('settingsNav.groupPersonal');
     },
     items: [
+      tabItem('tabRoxOverview', {
+        tab: 'Rox Overview',
+        icon: UserCircleIcon,
+        keywords: [
+          'overview',
+          'account',
+          'rox',
+          'handle',
+          'passkey',
+          'обзор',
+          'личное',
+        ],
+      }),
       tabItem('tabAccount', {
         tab: 'Account',
         icon: UserIconPhosphor,
         keywords: ['profile', 'user', 'email', 'name'],
+      }),
+      tabItem('tabProfilePrivacy', {
+        tab: 'Profile & Privacy',
+        icon: GlobeIcon,
+        keywords: [
+          'profile',
+          'privacy',
+          'handle',
+          'noindex',
+          'dm',
+          'профиль',
+          'приватность',
+        ],
+      }),
+      tabItem('tabSecurityDevices', {
+        tab: 'Security & Devices',
+        icon: ShieldCheckIcon,
+        keywords: [
+          'security',
+          'passkey',
+          'devices',
+          'sessions',
+          'recovery',
+          'вход',
+          'устройства',
+          'безопасность',
+        ],
+      }),
+      tabItem('tabDriveStorage', {
+        tab: 'Drive Storage',
+        icon: CloudIcon,
+        keywords: [
+          'drive',
+          'storage',
+          'quota',
+          '1tb',
+          'trash',
+          'диск',
+          'хранилище',
+          'квота',
+        ],
+      }),
+      tabItem('tabContacts', {
+        tab: 'Contacts',
+        icon: AddressBookIcon,
+        keywords: [
+          'contacts',
+          'friends',
+          'requests',
+          'following',
+          'blocked',
+          'handle',
+          'контакты',
+          'друзья',
+          'заявки',
+        ],
       }),
       tabItem('tabAppearance', {
         tab: 'Appearance',
@@ -201,23 +256,116 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
         icon: CreditCardIcon,
         keywords: ['payment', 'subscription', 'invoice', 'plan'],
       }),
-      tabItem('tabDesktopApp', {
-        tab: 'Desktop App',
-        icon: DesktopIcon,
-        keywords: ['download', 'mac', 'macos', 'linux', 'version', 'update'],
+      tabItem('tabDownloads', {
+        tab: 'Downloads',
+        icon: DownloadIcon,
+        keywords: [
+          'download',
+          'install',
+          'desktop',
+          'mac',
+          'macos',
+          'linux',
+          'mobile',
+          'phone',
+          'ios',
+          'android',
+          'app',
+        ],
       }),
-      tabItem('tabMobileApp', {
-        tab: 'Mobile App',
-        icon: DeviceMobileIcon,
-        keywords: ['phone', 'ios', 'android'],
+      NATIVE_APP_TAB_ITEM,
+    ],
+  },
+  {
+    id: 'team',
+    get label() {
+      return t('settingsNav.groupTeam');
+    },
+    items: [
+      tabItem('tabTeamGeneral', {
+        tab: 'Team',
+        icon: UsersThreeIcon,
+        keywords: ['team', 'workspace', 'organization', 'name', 'slug'],
+      }),
+      tabItem('tabTeamMembers', {
+        tab: 'Team Members',
+        icon: UsersIcon,
+        keywords: [
+          'team',
+          'invite',
+          'people',
+          'users',
+          'teammates',
+          'roles',
+          'seats',
+        ],
       }),
     ],
   },
   {
+    id: 'blocks',
+    get label() {
+      return t('settingsNav.groupBlocks');
+    },
+    items: [
+      tabItem('tabEmail', {
+        tab: 'Email',
+        icon: EmailIcon,
+        keywords: ['gmail', 'inbox', 'signature', 'sync'],
+      }),
+      tabItem('tabCalendar', {
+        tab: 'Calendar',
+        icon: CalendarIcon,
+        keywords: ['google', 'accounts', 'visibility', 'colors'],
+      }),
+      tabItem('tabCalls', {
+        tab: 'Calls',
+        icon: PhoneIcon,
+        keywords: ['call', 'meeting', 'recording', 'record', 'transcript'],
+      }),
+      tabItem('tabTasks', {
+        tab: 'Tasks',
+        icon: TasksIcon,
+        keywords: ['task', 'status', 'completion', 'blocked', 'dependencies'],
+      }),
+      tabItem('tabAgents', {
+        tab: 'Agents',
+        icon: AgentIcon,
+        keywords: ['ai', 'assistant', 'bot'],
+      }),
+      tabItem('tabRoutines', {
+        tab: 'Routines',
+        icon: RoutineIcon,
+        keywords: ['automation', 'schedule', 'scheduled', 'recurring'],
+      }),
+      tabItem('tabCrm', {
+        tab: 'CRM',
+        icon: BuildingsIcon,
+        keywords: ['contacts', 'customers', 'deals'],
+      }),
+    ],
+  },
+  {
+    id: 'workspace',
     get label() {
       return t('settingsNav.groupWorkspace');
     },
     items: [
+      tabItem('tabTeamWorkspace', {
+        tab: 'Team Workspace',
+        icon: BuildingsIcon,
+        keywords: [
+          'organization',
+          'team',
+          'shared drive',
+          'applications',
+          'invite',
+          'организация',
+          'команда',
+          'общий диск',
+          'заявки',
+        ],
+      }),
       tabItem('tabTags', {
         tab: 'Tags',
         icon: TagIcon,
@@ -238,9 +386,15 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
           'import',
         ],
       }),
+      tabItem('tabExtensions', {
+        tab: 'Extensions',
+        icon: PuzzlePieceIcon,
+        keywords: ['extensions', 'plugins', 'packages', 'add-ons', 'tools'],
+      }),
     ],
   },
   {
+    id: 'developer',
     get label() {
       return t('settingsNav.groupDeveloper');
     },
@@ -266,7 +420,41 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
       tabItem('tabApiKeys', {
         tab: 'API Keys',
         icon: KeyIcon,
-        keywords: ['api', 'key', 'token', 'authentication'],
+        keywords: [
+          'api',
+          'key',
+          'token',
+          'authentication',
+          'x-macro-user-api-key',
+          'доступ к приложению',
+        ],
+      }),
+      tabItem('tabInferenceKeys', {
+        tab: 'Inference Keys',
+        icon: KeyIcon,
+        keywords: [
+          'inference',
+          'models',
+          'openai',
+          'bearer',
+          'api.rox.one',
+          'ключи моделей',
+          'модели',
+        ],
+      }),
+      tabItem('tabInferenceUsage', {
+        tab: 'Inference Usage',
+        icon: ChartBarIcon,
+        keywords: [
+          'inference',
+          'models',
+          'tokens',
+          'latency',
+          'spend',
+          'csv',
+          'расход моделей',
+          'модели',
+        ],
       }),
       tabItem('tabAccountManagers', {
         tab: 'Account Managers',
@@ -281,6 +469,7 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
     ],
   },
   {
+    id: 'admin',
     get label() {
       return t('settingsNav.groupAdmin');
     },
@@ -296,6 +485,14 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
  */
 const SETTINGS_TAB_SLUGS: Record<SettingsTab, string> = {
   Account: 'account',
+  'Rox Overview': 'overview',
+  'Profile & Privacy': 'profile-privacy',
+  'Security & Devices': 'security-devices',
+  'Drive Storage': 'storage',
+  'Inference Keys': 'inference-keys',
+  'Inference Usage': 'inference-usage',
+  'Team Workspace': 'team-workspace',
+  Contacts: 'contacts',
   'API Keys': 'api-keys',
   'Account Managers': 'account-managers',
   Notifications: 'notifications',
@@ -308,8 +505,8 @@ const SETTINGS_TAB_SLUGS: Record<SettingsTab, string> = {
   'AI Memory': 'ai-memory',
   Inbox: 'inbox',
   Shortcuts: 'shortcuts',
-  'Mobile App': 'mobile-app',
-  'Desktop App': 'desktop-app',
+  Downloads: 'downloads',
+  'Native App': 'app',
   Agent: 'mcp-server',
   Agents: 'agents',
   Routines: 'routines',
@@ -318,9 +515,12 @@ const SETTINGS_TAB_SLUGS: Record<SettingsTab, string> = {
   Team: 'team',
   'Team Members': 'team-members',
   Calendar: 'calendar',
+  Calls: 'calls',
+  Tasks: 'tasks',
   Tags: 'tags',
   CRM: 'crm',
   Connected: 'connections',
+  Extensions: 'extensions',
   Email: 'email',
   GitHub: 'github',
   Admin: 'admin',
@@ -338,10 +538,12 @@ SETTINGS_SLUG_TO_TAB.set('connections', 'Connected');
 SETTINGS_SLUG_TO_TAB.set('agent-connections', 'Connected');
 // Team connections (Slack export, GitHub App) moved into Integrations.
 SETTINGS_SLUG_TO_TAB.set('team-connections', 'Connected');
-// Variant C flat hub aliases.
-SETTINGS_SLUG_TO_TAB.set('communications', 'Email');
-SETTINGS_SLUG_TO_TAB.set('ai', 'Agents');
-SETTINGS_SLUG_TO_TAB.set('integrations', 'Connected');
+
+/**
+ * The old Mobile App and Desktop App pages: their installed-version details
+ * live on the native app page, and their downloads on Downloads.
+ */
+const LEGACY_APP_SLUGS = new Set(['mobile-app', 'desktop-app']);
 
 /** The URL slug for a settings tab (e.g. `Connected` → `connections`). */
 export const settingsTabToSlug = (tab: SettingsTab): string =>
@@ -350,8 +552,13 @@ export const settingsTabToSlug = (tab: SettingsTab): string =>
 /** Resolve a URL slug back to its settings tab, or `undefined` if unknown. */
 export const settingsSlugToTab = (
   slug: string | null | undefined
-): SettingsTab | undefined =>
-  slug ? SETTINGS_SLUG_TO_TAB.get(slug) : undefined;
+): SettingsTab | undefined => {
+  if (!slug) return undefined;
+  if (LEGACY_APP_SLUGS.has(slug)) {
+    return isPlatform('web') ? 'Downloads' : 'Native App';
+  }
+  return SETTINGS_SLUG_TO_TAB.get(slug);
+};
 
 /**
  * Returns a predicate gating which settings tabs are available given feature
@@ -360,13 +567,20 @@ export const settingsSlugToTab = (
  * surface a tab the panel won't render.
  */
 export const useSettingsTabAvailable = () => {
-  const desktopAppFlag = useFeatureFlag(desktopApp);
   const hasAdminPanel = useHasPermission(PERMISSION_IDS.WRITE_ADMIN_PANEL);
 
   return (tab: SettingsTab): boolean => {
     switch (tab) {
       case 'Appearance':
       case 'Account':
+      case 'Rox Overview':
+      case 'Profile & Privacy':
+      case 'Security & Devices':
+      case 'Drive Storage':
+      case 'Inference Keys':
+      case 'Inference Usage':
+      case 'Team Workspace':
+      case 'Contacts':
       case 'Notifications':
       case 'Usage':
       case 'Billing':
@@ -374,6 +588,8 @@ export const useSettingsTabAvailable = () => {
       case 'Email':
         return ENABLE_EMAIL;
       case 'Calendar':
+      case 'Calls':
+      case 'Tasks':
         return true;
       // Issuing and copying a key is desk work, and the mobile sheet has no
       // good place for a one-time secret.
@@ -388,26 +604,27 @@ export const useSettingsTabAvailable = () => {
       case 'CRM':
         return true;
       case 'Connected':
+      case 'Extensions':
         return true;
       case 'Shortcuts':
         return !isTouchDevice();
-      case 'Mobile App':
-        return isNativeMobilePlatform() || ENABLE_APP_STORE_QR_CODE;
-      case 'Desktop App':
-        return (
-          isPlatform('desktop') ||
-          (isPlatform('web') && desktopAppFlag().enabled)
-        );
+      // Phones, tablets and the mobile apps have no Downloads page: the
+      // desktop installers don't run there, and a phone can't scan its own
+      // screen.
+      case 'Downloads':
+        return !isNativeMobilePlatform() && !isTouchDevice();
+      // Only an installed app has a version, build and updates of its own.
+      case 'Native App':
+        return !isPlatform('web');
       case 'Agent':
         return !isNativeMobilePlatform();
       case 'Harness':
       case 'Agents':
         return true;
       // Touch hides the Agents sidebar that lists Routines on desktop, so
-      // phones and tablets reach the list here. Under Variant C, Routines
-      // lives in AI Studio on all platforms.
+      // phones and tablets reach the list here, beside Agents.
       case 'Routines':
-        return isTouchDevice() || isFeatureEnabled(enableRoxSettingsVariantC);
+        return isTouchDevice();
       case 'Bots':
         return true;
       case 'Mobile':
@@ -432,6 +649,7 @@ export const useSettingsTabs = () => {
   // rather than copying the current text into the filtered groups.
   const searchGroups = createMemo<SettingsTabGroup[]>(() =>
     SETTINGS_TAB_GROUPS.map((group) => ({
+      id: group.id,
       get label() {
         return group.label;
       },
@@ -442,6 +660,7 @@ export const useSettingsTabs = () => {
   const groups = createMemo<SettingsTabGroup[]>(() =>
     searchGroups()
       .map((group) => ({
+        id: group.id,
         get label() {
           return group.label;
         },

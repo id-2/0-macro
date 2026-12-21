@@ -1,15 +1,12 @@
-use macro_user_id::user_id::MacroUserIdStr;
-use notification::domain::models::email_notification_digest::ports::PushNotificationChecker;
+use notification_core::models::email_notification_digest::ports::PushNotificationChecker;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// Prompts the user to decide whether push notifications are enabled for a user.
 pub struct InteractivePushNotificationChecker;
 
 impl PushNotificationChecker for InteractivePushNotificationChecker {
-    async fn push_notification_enabled<'a>(
-        &self,
-        user: MacroUserIdStr<'a>,
-    ) -> Result<bool, Report> {
+    async fn push_notification_enabled<'a>(&self, user: RoxUserIdStr<'a>) -> Result<bool, Report> {
         let enabled = inquire::Confirm::new(&format!(
             "Does user \"{user}\" have push notifications enabled?"
         ))

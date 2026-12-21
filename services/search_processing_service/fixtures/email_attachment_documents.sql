@@ -5,13 +5,13 @@
 --   attachment-e  live, linked once
 --   plain-d       live, linked to nothing
 
-INSERT INTO public."macro_user" ("id", "username", "email", "stripe_customer_id")
+INSERT INTO public."rox_user" ("id", "username", "email", "stripe_customer_id")
 VALUES ('c3333333-3333-3333-3333-333333333333', 'owner@example.com', 'owner@example.com', 'stripe_id');
 
-INSERT INTO public."User" ("id", "email", "stripeCustomerId", "macro_user_id")
+INSERT INTO public."User" ("id", "email", "stripeCustomerId", "rox_user_id")
 VALUES ('macro|owner@example.com', 'owner@example.com', 'stripe_id', 'c3333333-3333-3333-3333-333333333333');
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
 VALUES ('00000000-0000-0000-0000-00000000c001', 'macro|owner@example.com', '00000000-0000-0000-0000-00000000c001',
         'owner@example.com', 'GMAIL', true, NOW(), NOW());
 

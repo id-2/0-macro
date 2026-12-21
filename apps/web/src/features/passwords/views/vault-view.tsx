@@ -1,14 +1,10 @@
-import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import { DragSessionSensors } from '@app/components/drag-drop/drag-session-sensors';
 import {
   useViewShell,
   ViewShell,
   ViewSidebar,
 } from '@app/components/view-shell';
-import {
-  ListHeader,
-  ListHeaderSearch,
-} from '@app/components/view-shell/ListHeader';
+import { ListHeader } from '@app/components/view-shell/ListHeader';
 import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
 import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
@@ -16,6 +12,7 @@ import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { MobileCreateMenu } from '@components/app/mobile/MobileCreateMenu';
 import { type PillTabItem, PillTabs } from '@components/app/mobile/PillTabs';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
+import { useListReturn } from '@components/app/split-layout/list-return';
 import { toast } from '@core/component/Toast/Toast';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -49,6 +46,7 @@ import {
 } from '../components/list-controls';
 import { NewItemMenu } from '../components/new-item-menu';
 import { ShareMenu } from '../components/share-menu';
+import { VaultBlockedState } from '../components/vault-blocked-state';
 import {
   type VaultEmptyReason,
   VaultEmptyState,
@@ -72,6 +70,7 @@ import { createVault, type VaultController } from '../primitives/vault';
 import type { AgentRequestSource } from '../queries/agent-requests';
 import { ImportDialog } from './import-dialog';
 import { ItemAgentRequests } from './item-agent-requests';
+import { VaultSearch } from './vault-search';
 
 type MobileTab = 'all' | 'favorites' | 'recent' | 'shared' | 'folders';
 
@@ -98,6 +97,10 @@ function emptyReason(vault: VaultController): VaultEmptyReason {
 
 function DetailBack(props: { onBack: () => void }) {
   const shell = useViewShell();
+  // An item in place of the list leaves on the rail's second press too.
+  useListReturn(() =>
+    shell.detail.placement() !== 'inline' ? props.onBack : undefined
+  );
   return (
     <Show when={shell.detail.placement() !== 'inline'}>
       <Button
@@ -139,7 +142,7 @@ function ItemPane(props: {
     ].join(' / ');
   return (
     <div class="flex h-full min-h-0 flex-col">
-      <header class="flex h-12 shrink-0 items-center gap-2 border-b border-edge-muted px-3">
+      <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2">
         <DetailBack onBack={props.onBack} />
         <ItemLogo
           name={props.item.name}
@@ -147,7 +150,7 @@ function ItemPane(props: {
           url={props.item.url}
           loadLogo={loadLogo(source)}
         />
-        <div class="flex min-w-0 flex-1 flex-col">
+        <div class="flex min-w-32 flex-1 flex-col">
           <h2 class="truncate text-sm font-semibold text-ink">
             {props.item.name}
           </h2>
@@ -159,10 +162,11 @@ function ItemPane(props: {
             <div
               role="group"
               aria-label={t('passwords.itemActions')}
-              class="flex shrink-0 items-center gap-2"
+              class="flex shrink-0 flex-wrap items-center gap-2"
             >
               <FavoriteToggle
                 favorite={props.item.favorite}
+                pending={props.vault.favoritePending(props.item.id)}
                 onToggle={() =>
                   fireAndForget(
                     props.vault.toggleFavorite(props.item),
@@ -257,7 +261,11 @@ function ItemPane(props: {
               <Show
                 when={
                   props.vault.failure() === 'failed' ||
-                  props.vault.failure() === 'unreachable'
+                  props.vault.failure() === 'unreachable' ||
+                  props.vault.failure() === 'serviceUnavailable' ||
+                  props.vault.failure() === 'notProvisioned' ||
+                  props.vault.failure() === 'settingUp' ||
+                  props.vault.failure() === 'vaultFailed'
                 }
               >
                 <FailureNotice failure={props.vault.failure()} class="pt-3" />
@@ -289,6 +297,7 @@ function ItemPane(props: {
                   loadCode: () =>
                     fireAndForget(props.vault.loadCode(), 'passwords'),
                   setTotp: props.vault.setTotp,
+                  clearCredentialUse: props.vault.clearCredentialUse,
                   loadHistory: () =>
                     fireAndForget(props.vault.loadHistory(), 'passwords'),
                 }}
@@ -381,7 +390,7 @@ function NewDraftPane(props: {
     <Show when={entry()}>
       {(current) => (
         <div class="flex h-full min-h-0 flex-col">
-          <header class="flex h-12 shrink-0 items-center gap-2 border-b border-edge-muted px-3">
+          <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2">
             <DetailBack onBack={props.onBack} />
             <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-edge-muted text-ink-muted">
               <Dynamic
@@ -389,7 +398,7 @@ function NewDraftPane(props: {
                 class="size-4"
               />
             </span>
-            <div class="flex min-w-0 flex-1 flex-col">
+            <div class="flex min-w-32 flex-1 flex-col">
               <h2 class="truncate text-sm font-semibold text-ink">
                 {current().draft.name.trim() || t('passwords.untitled')}
               </h2>
@@ -529,7 +538,7 @@ export function createFocusSelection(
   createEffect(() => {
     const current = focus();
     if (!current || current.focusRequestId === handledFocus) return;
-    if (!vault.items.isSuccess) return;
+    if (!vault.availableItems()) return;
     handledFocus = current.focusRequestId;
     const item = vault.loadedItems().find(({ id }) => id === current.itemId);
     if (item) vault.select(item);
@@ -541,6 +550,8 @@ export function VaultView(props: {
   /** Absent when the agent vault is off: no agent controls render. */
   agentRequests?: AgentRequestSource;
   focus?: PasswordsFocus;
+  /** Opens team settings; offered when the team has no vault to open. */
+  onOpenTeamSettings?: () => void;
 }) {
   const vault = createVault({ entry: useSplitPanel()?.handle });
   createFocusSelection(vault, () => props.focus);
@@ -594,8 +605,7 @@ export function VaultView(props: {
       });
     });
   });
-  usePending('passwords.items', () => vault.items.isLoading);
-  usePending('passwords.folders', () => vault.folders.isLoading);
+  usePending('passwords.vault', vault.listLoading);
 
   const destination = () => {
     const id = destinationFolder(vault.filter());
@@ -723,236 +733,255 @@ export function VaultView(props: {
           />
         )}
       </Show>
-      <ViewShell.Root
-        class="min-h-0 flex-1"
-        asidePreferenceKey="passwords"
-        resizable
-        aside={{ preserveDuringResize: false }}
-        main={{ preferredWidth: 480 }}
-        detail={{
-          width: 520,
-          initialWidth: 'auto',
-          min: 380,
-          max: 900,
-          whenNarrow: 'replace',
-        }}
-        detailOpen={!!selection()}
+      {/* A vault that cannot be shown gives way to its reason: no list, folder
+          or New control from an earlier load stays behind it. */}
+      <Show
+        when={!vault.blocked?.()}
+        fallback={
+          <Show when={vault.blocked?.()} keyed>
+            {(reason) => (
+              <VaultBlockedState
+                reason={reason}
+                onRetry={vault.retryConnection}
+                onOpenTeamSettings={props.onOpenTeamSettings}
+              />
+            )}
+          </Show>
+        }
       >
-        <ViewShell.Aside>
-          <VaultSidebar
-            {...sidebarProps()}
-            editing={isTouchDevice() && mobileFolders() ? undefined : editing()}
-            destination={destination()}
-            onCreate={create}
-            onImport={openImport}
-            onLock={vault.lock}
-          />
-        </ViewShell.Aside>
-        <ViewShell.Main>
-          <Show
-            when={isTouchDevice()}
-            fallback={
-              <ListHeader
-                title={
-                  <ViewSidebar.Title caret={false}>
-                    {collectionTitle(vault)}
-                  </ViewSidebar.Title>
-                }
-              >
-                <PasswordTypeControls {...typeControls()} />
-                <Show when={currentFolder()}>
-                  {(folder) => (
-                    <FolderActionsMenu
-                      name={folder().name}
-                      onCloseAutoFocus={(event) => {
-                        // A name field opens only once the menu's focus trap
-                        // has gone, so it keeps the focus it takes on mount.
-                        const editor = headerEditor;
-                        headerEditor = undefined;
-                        if (!editor) return;
-                        event.preventDefault();
-                        setEditing(editor);
-                      }}
-                      onSubfolder={() => {
-                        headerEditor = {
-                          kind: 'create',
-                          parentId: folder().id,
-                        };
-                      }}
-                      onRename={() => {
-                        headerEditor = { kind: 'rename', id: folder().id };
-                      }}
-                      onMove={() =>
-                        setEditing({ kind: 'move', id: folder().id })
-                      }
-                      onDelete={() =>
-                        setEditing({ kind: 'delete', id: folder().id })
-                      }
-                    />
-                  )}
-                </Show>
-                <NewItemMenu
-                  presentation="toolbar"
-                  destination={destination()}
-                  onCreate={create}
-                  onImport={openImport}
-                />
-                <ListHeaderSearch
-                  label={t('passwords.search')}
-                  placeholder={t('passwords.search')}
-                  value={vault.search()}
-                  onValueChange={vault.setSearch}
-                  registerFocus={() => {}}
-                />
-              </ListHeader>
-            }
-          >
-            <ViewShell.TopBar>
-              <ViewSidebar.Title caret={false}>
-                {mobileFolders()
-                  ? t('passwords.folders')
-                  : collectionTitle(vault)}
-              </ViewSidebar.Title>
-            </ViewShell.TopBar>
-            <ListChrome>
-              <ViewShell.Header>
-                <div class="flex min-w-0 flex-col gap-1">
-                  <div class="h-10 min-w-0 flex-1">
-                    <PillTabs
-                      scrollable
-                      class="-ml-(--mobile-chrome-gutter) w-[calc(100%+2*var(--mobile-chrome-gutter))] max-w-none flex-none"
-                      contentClass="px-(--mobile-chrome-gutter)"
-                      leading={<PasswordTypeDrawer {...typeControls()} />}
-                      items={mobileTabs()}
-                      value={mobileTab()}
-                      onChange={(tab) =>
-                        tab === 'folders'
-                          ? setMobileFolders(true)
-                          : selectFilter(tab)
-                      }
-                    />
-                  </div>
-                </div>
-              </ViewShell.Header>
-            </ListChrome>
-            <MobileNew
-              hasSelection={!!selection()}
+        <ViewShell.Root
+          class="min-h-0 flex-1"
+          asidePreferenceKey="passwords"
+          resizable
+          aside={{ preserveDuringResize: false }}
+          main={{ preferredWidth: 480 }}
+          detail={{
+            width: 520,
+            initialWidth: 'auto',
+            min: 380,
+            max: 900,
+            whenNarrow: 'replace',
+          }}
+          detailOpen={!!selection()}
+        >
+          <ViewShell.Aside>
+            <VaultSidebar
+              {...sidebarProps()}
+              editing={
+                isTouchDevice() && mobileFolders() ? undefined : editing()
+              }
+              destination={destination()}
               onCreate={create}
               onImport={openImport}
+              onLock={vault.lock}
             />
-          </Show>
-          <ViewShell.Content>
-            <div class="h-full overflow-auto touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+6rem)]">
-              <SectionQuickBar sectionId="passwords" />
-              <Switch>
-                <Match when={isTouchDevice() && mobileFolders()}>
-                  <div class="flex flex-col gap-(--sidebar-section-gap) px-(--sidebar-gutter) py-2">
-                    <VaultSidebarContent
-                      {...sidebarProps()}
-                      editing={editing()}
-                    />
-                  </div>
-                </Match>
-                <Match when={vault.items.isPending}>
-                  <ViewSkeleton.Rows
-                    label={t('passwords.loading')}
-                    class="px-2"
+          </ViewShell.Aside>
+          <ViewShell.Main>
+            <Show
+              when={isTouchDevice()}
+              fallback={
+                <ListHeader
+                  title={
+                    <ViewSidebar.Title caret={false}>
+                      {collectionTitle(vault)}
+                    </ViewSidebar.Title>
+                  }
+                >
+                  <PasswordTypeControls {...typeControls()} />
+                  <Show when={currentFolder()}>
+                    {(folder) => (
+                      <FolderActionsMenu
+                        name={folder().name}
+                        onCloseAutoFocus={(event) => {
+                          // A name field opens only once the menu's focus trap
+                          // has gone, so it keeps the focus it takes on mount.
+                          const editor = headerEditor;
+                          headerEditor = undefined;
+                          if (!editor) return;
+                          event.preventDefault();
+                          setEditing(editor);
+                        }}
+                        onSubfolder={() => {
+                          headerEditor = {
+                            kind: 'create',
+                            parentId: folder().id,
+                          };
+                        }}
+                        onRename={() => {
+                          headerEditor = { kind: 'rename', id: folder().id };
+                        }}
+                        onMove={() =>
+                          setEditing({ kind: 'move', id: folder().id })
+                        }
+                        onDelete={() =>
+                          setEditing({ kind: 'delete', id: folder().id })
+                        }
+                      />
+                    )}
+                  </Show>
+                  <NewItemMenu
+                    presentation="toolbar"
+                    destination={destination()}
+                    onCreate={create}
+                    onImport={openImport}
                   />
-                </Match>
-                <Match when={vault.items.isError && !vault.items.data}>
-                  <div class="flex flex-col items-start gap-2 p-4">
-                    <p role="alert" class="text-sm">
-                      {t('passwords.failed')}
-                    </p>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => vault.items.refetch()}
-                    >
-                      {t('passwords.retry')}
-                    </Button>
+                  <VaultSearch
+                    value={vault.search()}
+                    onValueChange={vault.setSearch}
+                  />
+                </ListHeader>
+              }
+            >
+              <ViewShell.TopBar>
+                <ViewSidebar.Title caret={false}>
+                  {mobileFolders()
+                    ? t('passwords.folders')
+                    : collectionTitle(vault)}
+                </ViewSidebar.Title>
+              </ViewShell.TopBar>
+              <ListChrome>
+                <ViewShell.Header>
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <div class="flex h-10 min-w-0 flex-1 items-center gap-2">
+                      <PillTabs
+                        scrollable
+                        class="-ml-(--mobile-chrome-gutter) min-w-0 flex-1"
+                        contentClass="px-(--mobile-chrome-gutter)"
+                        items={mobileTabs()}
+                        value={mobileTab()}
+                        onChange={(tab) =>
+                          tab === 'folders'
+                            ? setMobileFolders(true)
+                            : selectFilter(tab)
+                        }
+                      />
+                      <PasswordTypeDrawer {...typeControls()} />
+                    </div>
                   </div>
-                </Match>
-                <Match when={true}>
-                  <Show when={vault.unreachable()}>
-                    <div class="flex items-center gap-2 px-4 py-2">
-                      <p
-                        role="status"
-                        class="min-w-0 flex-1 text-sm text-ink-muted"
-                      >
-                        {t('passwords.unreachable')}
+                </ViewShell.Header>
+              </ListChrome>
+              <MobileNew
+                hasSelection={!!selection()}
+                onCreate={create}
+                onImport={openImport}
+              />
+            </Show>
+            <ViewShell.Content>
+              <div class="h-full overflow-auto touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+6rem)]">
+                <Switch>
+                  <Match when={isTouchDevice() && mobileFolders()}>
+                    <div class="flex flex-col gap-(--sidebar-section-gap) px-(--sidebar-gutter) py-2">
+                      <VaultSidebarContent
+                        {...sidebarProps()}
+                        editing={editing()}
+                      />
+                    </div>
+                  </Match>
+                  <Match when={vault.itemsPending()}>
+                    <ViewSkeleton.Rows
+                      label={t('passwords.loading')}
+                      class="px-2"
+                    />
+                  </Match>
+                  <Match when={vault.itemsFailed()}>
+                    <div class="flex flex-col items-start gap-2 p-4">
+                      <p role="alert" class="text-sm">
+                        {t('passwords.failed')}
                       </p>
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => vault.retryConnection()}
+                        onClick={() =>
+                          fireAndForget(vault.refreshList(), 'passwords')
+                        }
                       >
                         {t('passwords.retry')}
                       </Button>
                     </div>
-                  </Show>
-                  <ItemList
-                    items={vault.visibleItems()}
-                    drafts={vault.drafts()}
-                    selectedItemId={selectedItemId()}
-                    selectedDraftKey={selectedDraftKey()}
-                    onSelect={vault.select}
-                    onSelectDraft={vault.selectDraft}
-                    loadLogo={logo}
-                    drag={drag}
-                    groupBy={vault.groupBy()}
-                  />
-                  <Show
-                    when={
-                      vault.visibleItems().length === 0 &&
-                      vault.drafts().length === 0
-                    }
-                  >
-                    <VaultEmptyState
-                      reason={emptyReason(vault)}
-                      onCreate={create}
-                      onImport={openImport}
+                  </Match>
+                  <Match when={true}>
+                    <Show when={vault.connectionProblem()}>
+                      {(problem) => (
+                        <div class="flex items-center gap-2 px-4 py-2">
+                          <p
+                            role="status"
+                            class="min-w-0 flex-1 text-sm text-ink-muted"
+                          >
+                            {problem() === 'unreachable'
+                              ? t('passwords.unreachable')
+                              : t('passwords.serviceUnavailable')}
+                          </p>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => vault.retryConnection()}
+                          >
+                            {t('passwords.retry')}
+                          </Button>
+                        </div>
+                      )}
+                    </Show>
+                    <ItemList
+                      items={vault.visibleItems()}
+                      drafts={vault.drafts()}
+                      selectedItemId={selectedItemId()}
+                      selectedDraftKey={selectedDraftKey()}
+                      onSelect={vault.select}
+                      onSelectDraft={vault.selectDraft}
+                      loadLogo={logo}
+                      drag={drag}
+                      groupBy={vault.groupBy()}
                     />
-                  </Show>
-                </Match>
-              </Switch>
-            </div>
-          </ViewShell.Content>
-        </ViewShell.Main>
-        <ViewShell.Detail class="border-l border-edge-muted">
-          {/* Keyed: a pane gets its own value, never a getter over the Match
-              accessor, which throws a stale read once the selection moves on. */}
-          <Switch>
-            <Match when={selectedDraftKey()} keyed>
-              {(key) => (
-                <NewDraftPane
-                  vault={vault}
-                  draftKey={key}
-                  onBack={() => vault.select(undefined)}
-                />
-              )}
-            </Match>
-            <Match when={vault.selected()} keyed>
-              {(item) => (
-                <ItemPane
-                  vault={vault}
-                  item={item}
-                  now={now()}
-                  agentRequests={props.agentRequests}
-                  onBack={() => vault.select(undefined)}
-                />
-              )}
-            </Match>
-          </Switch>
-        </ViewShell.Detail>
-      </ViewShell.Root>
+                    <Show
+                      when={
+                        vault.visibleItems().length === 0 &&
+                        vault.drafts().length === 0
+                      }
+                    >
+                      <VaultEmptyState
+                        reason={emptyReason(vault)}
+                        onCreate={create}
+                        onImport={openImport}
+                      />
+                    </Show>
+                  </Match>
+                </Switch>
+              </div>
+            </ViewShell.Content>
+          </ViewShell.Main>
+          <ViewShell.Detail class="border-l border-edge-muted">
+            {/* Keyed: a pane gets its own value, never a getter over the Match
+                accessor, which throws a stale read once the selection moves on. */}
+            <Switch>
+              <Match when={selectedDraftKey()} keyed>
+                {(key) => (
+                  <NewDraftPane
+                    vault={vault}
+                    draftKey={key}
+                    onBack={() => vault.select(undefined)}
+                  />
+                )}
+              </Match>
+              <Match when={vault.selected()} keyed>
+                {(item) => (
+                  <ItemPane
+                    vault={vault}
+                    item={item}
+                    now={now()}
+                    agentRequests={props.agentRequests}
+                    onBack={() => vault.select(undefined)}
+                  />
+                )}
+              </Match>
+            </Switch>
+          </ViewShell.Detail>
+        </ViewShell.Root>
+      </Show>
       <Show when={importing()}>
         <ImportDialog
           items={vault.availableItems}
           folders={vault.loadedFolders}
-          refresh={async () => {
-            await Promise.all([vault.items.refetch(), vault.folders.refetch()]);
-          }}
+          refresh={vault.refreshList}
           onOpenFolder={(folderId) => {
             setImporting(false);
             selectFilter(folderId ? `folder:${folderId}` : 'all');

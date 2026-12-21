@@ -1,3 +1,4 @@
+import { interfaceLanguage } from '@app/lib/i18n';
 import { cn } from '@ui';
 import { type JSX, Show } from 'solid-js';
 import type { PromotionLogo } from './components/logo-stack';
@@ -20,6 +21,7 @@ export { createPromotionVisibility } from './primitives/promotion-visibility';
  * a shown card never pops in late and a hidden one never flashes.
  */
 export function SidebarPromotion(props: {
+  /** Fixed for the card's lifetime; key the card on it to change it. */
   id: string;
   /**
    * Whether the card applies (rollout flags on, goal not yet met):
@@ -49,7 +51,10 @@ export function SidebarPromotion(props: {
           action={props.action}
           secondaryAction={props.secondaryAction}
           dismissLabel={
-            props.dismissLabel ?? `Dismiss ${props.action.label.toLowerCase()}`
+            props.dismissLabel ??
+            (interfaceLanguage() === 'en'
+              ? `Dismiss ${props.action.label.toLowerCase()}`
+              : `Скрыть «${props.action.label}»`)
           }
           onDismiss={visibility.dismiss}
         />

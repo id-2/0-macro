@@ -2,7 +2,7 @@ import type {
   TableDetail,
   TableVersion,
 } from '../../../generated/storage/types.gen';
-import { MacroNotFoundError } from '../../utils';
+import { RoxNotFoundError } from '../../utils';
 import { DatabaseColumn } from './column';
 import type { AddColumnOptions, Database } from './database';
 import { DatabaseRow } from './row';
@@ -40,7 +40,7 @@ export class DatabaseTable {
     const { tables } = await this.database.schema();
     const found = tables.find((table) => table.table.id === this.id);
     if (!found) {
-      throw new MacroNotFoundError(
+      throw new RoxNotFoundError(
         `table ${this.id} is not in database ${this.database.id}`,
       );
     }
@@ -99,7 +99,9 @@ export class DatabaseTable {
   }
 
   /**
-   * Add a column to this table. See {@link Database.addColumn}.
+   * Add a column to this table. Add several one at a time or in one
+   * {@link Database.applyOps} batch: several at once with `Promise.all`
+   * conflict (409). See {@link Database.addColumn}.
    *
    * @write
    */
@@ -166,7 +168,7 @@ export class DatabaseTable {
   }
 
   /**
-   * This table's URL in the Rox web app: the database, opened on this
+   * This table's URL in the Macro web app: the database, opened on this
    * table. Hand it to users as the link to a table you built or changed.
    *
    * @readonly

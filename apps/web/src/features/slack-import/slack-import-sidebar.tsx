@@ -1,4 +1,5 @@
 import { ConnectorImportPromotion } from '@app/features/connector-import/connector-import';
+import { t } from '@app/lib/i18n';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
 import { lazyNamed } from '@core/util/lazyNamed';
 import FileZipIcon from '@icon/system/regular/file-zip.svg';
@@ -24,7 +25,7 @@ export function SlackImportSidebar() {
     <>
       <Show when={isAdmin() && teamId()}>
         {(id) => (
-          <Suspense>
+          <Suspense fallback={null}>
             <SlackImport
               teamId={id()}
               isAdmin={isAdmin()}
@@ -46,17 +47,16 @@ export function SlackImportSidebar() {
         alternatives={[
           {
             icon: FileZipIcon,
-            label: 'Import with history',
-            description:
-              'Upload a Slack export from a workspace owner or admin.',
+            label: t('connectorImport.importWithHistory'),
+            description: t('connectorImport.slackExportOwnerRequirement'),
             onSelect: (opener) => {
               if (opener) openHistory?.(opener);
             },
           },
         ]}
-        actionLabel="Import Slack"
+        actionLabel={t('connectorImport.importSlack')}
         secondaryAction={{
-          label: 'New channel',
+          label: t('channelsUi.createChannel'),
           onClick: () => openNewChannelModal(),
         }}
       />

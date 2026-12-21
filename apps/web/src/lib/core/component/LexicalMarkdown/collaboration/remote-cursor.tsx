@@ -5,9 +5,9 @@ import {
   type Awareness,
   isAwarenessWithSelection,
   type PeerAwareness,
-} from '@macro-inc/collaboration/collab/awareness';
-import type { LoroManager } from '@macro-inc/collaboration/collab/manager';
-import type { NodeIdMappings } from '@macro-inc/lexical-core';
+} from '@rox-one/collaboration/collab/awareness';
+import type { LoroManager } from '@rox-one/collaboration/collab/manager';
+import type { NodeIdMappings } from '@rox-one/lexical-core';
 import { cn } from '@ui';
 import { $getNodeByKey, $isTextNode, type LexicalEditor } from 'lexical';
 import {
@@ -22,6 +22,8 @@ import { For, Portal } from 'solid-js/web';
 import type { FloatingStyle } from '../plugins/find-and-replace';
 import { $cursorToLexicalPoint } from './cursor';
 import type { LexicalSelectionAwareness } from './LexicalAwareness';
+
+import { attachDocumentPresence } from './workspace-presence';
 
 const warn = (...args: any[]) => {
   if (DEV_MODE_ENV) {
@@ -203,6 +205,7 @@ type UseRemoteCursors = {
 export function useRemoteCursors(
   props: UseRemoteCursorsProps
 ): UseRemoteCursors {
+  attachDocumentPresence(props.editor, props.awareness.remote);
   const [remoteCursors, setRemoteCursors] = createSignal<
     RemoteCursorWithStyle[]
   >([]);
@@ -213,15 +216,20 @@ export function useRemoteCursors(
       warn("couldn't get remote cursor state");
       return;
     }
-    let cursors: RemoteCursorWithStyle[] = [];
-    props.editor.read(() => {
-      cursors = $processRemoteCursorUpdates(
-        props.editor,
-        props.loroManager,
-        props.mapping,
-        remoteCursorState
+    // Not `editor.read()`: this can run inside update listeners, where `read()`
+    // would commit a pending update and run every update listener again.
+    const cursors = props.editor
+      .getEditorState()
+      .read(
+        () =>
+          $processRemoteCursorUpdates(
+            props.editor,
+            props.loroManager,
+            props.mapping,
+            remoteCursorState
+          ),
+        { editor: props.editor }
       );
-    });
     setRemoteCursors(cursors);
   };
 

@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "fcf4ac547edc93e33f08fed2513953208b063bf5db597638ef0f6f92d6aa1d52",
+    "size": 3474,
+    "unpackedSize": 9970
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:9cb05341a6831d419ff8b4395d6c6db3cb9b26ed8357429e27725ca801b51251",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extDeepseekChatImport.ts",
+      "sha256": "9bb72706f99eae988b69bbf01931497510f18175c80d3c6119da2874d8757111",
+      "size": 2160
+    },
+    {
+      "path": "locale/ru/ext-deepseek-chat-import.json",
+      "sha256": "c59a437d3d41d60078b850e0ed6f3f0e18dc01209722b36b57b217c4048296a6",
+      "size": 3159
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "392ba0dfdbb33001e421689c81f997809a78965b9a6bdef260a60f3f9ef7b633",
+      "size": 859
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "5d1fa3d2dc1dcc2231b225a3a5ad57b9d564c5971b423763353835c5bc699354",
+      "size": 3792
+    }
+  ],
+  "id": "rox.ext.deepseek-chat-import",
+  "permissions": [
+    "documents.write",
+    "files.read"
+  ],
+  "permissionsSha256": "98240e7866195bdc67c013cb196f6ad27318fa7c09fe4183cf7ed0d32579dbc5",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

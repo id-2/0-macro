@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO promoted_shared_mailboxes (rox_id)\n        VALUES ($1)\n        ON CONFLICT (rox_id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a0bc09b98fe15b13d30e83b2314a7fdf463a1f618c964df6fa38e816e4d4451b"
+}

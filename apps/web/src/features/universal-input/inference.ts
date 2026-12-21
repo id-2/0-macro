@@ -1,4 +1,4 @@
-import { type Span, Telemetry } from '@macro-inc/observability';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { universalInputClient } from '@service-agent-harness/universal-input';
 import { UniversalInputRequestError } from '@service-agent-harness/universal-input-error';
 import {
@@ -17,7 +17,9 @@ export function createInferenceSource(
     { name: string; options: string[] }[]
   > = async () => [],
   surface: 'command-menu' | 'mobile-search' = 'command-menu',
-  parent?: () => Span | undefined
+  parent?: () => Span | undefined,
+  /** The zone an event's times are read in: the person's own, as the composer's. */
+  timeZone: () => string | undefined = () => undefined
 ): Pick<InputCapabilities, 'classify' | 'extract'> & { dispose(): void } {
   const active = new Set<Span>();
   let disposed = false;
@@ -101,9 +103,14 @@ export function createInferenceSource(
           text,
           intent,
           revision,
-          catalog,
-          searchType,
-          span
+          {
+            properties: catalog,
+            searchType,
+            parentSpan: span,
+            // A task's due date comes back as a clock time read on the
+            // device, so only an event's times are read in the person's zone.
+            timeZone: intent === 'calendar' ? timeZone() : undefined,
+          }
         );
         let fields: unknown = response.suggestions;
         if (response.intent === 'search') {

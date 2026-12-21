@@ -47,9 +47,9 @@ it('proxies real HTTP and WebSocket requests through Vite without rewriting path
       host: '127.0.0.1',
       port: 0,
       ...localDevServer({
-        MACRO_LOCAL_BACKEND_PROXY: target,
-        MACRO_LOCAL_HOSTNAME: 'Wolf-Macro-Google',
-        MACRO_LOCAL_BACKEND_ROUTES: '/auth,/connection-gateway,/i',
+        ROX_LOCAL_BACKEND_PROXY: target,
+        ROX_LOCAL_HOSTNAME: 'Wolf-Macro-Google',
+        ROX_LOCAL_BACKEND_ROUTES: '/auth,/connection-gateway,/i',
       }),
     },
   });
@@ -72,7 +72,11 @@ it('proxies real HTTP and WebSocket requests through Vite without rewriting path
     });
     expect(response.headers.get('set-cookie')).toContain('proxy-test=ok');
     // Use Node HTTP: fetch does not reliably preserve an explicit Host header.
-    for (const host of ['wolf-macro-google', 'arbitrary-host.example']) {
+    for (const host of [
+      'wolf-macro-google',
+      'devbox.example-tailnet.ts.net',
+      'arbitrary-host.example',
+    ]) {
       const request = (path: string) =>
         new Promise<{ status: number | undefined; body: string }>(
           (resolve, reject) => {

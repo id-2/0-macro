@@ -21,6 +21,7 @@ import Download from '@icon/system/regular/download.svg';
 import GitBranch from '@icon/system/regular/git-branch.svg';
 import IconLink from '@icon/system/regular/link.svg';
 import TerminalWindowIcon from '@icon/system/regular/terminal-window.svg';
+import TreeStructure from '@icon/system/regular/tree-structure.svg';
 import { queryReadyGate } from '@queries/gate';
 import { useDocumentMetadataQuery } from '@queries/storage/document-metadata';
 import { useMarkdownDocument } from '../context/markdown-document-context';
@@ -61,10 +62,11 @@ function useMarkdownShareModal() {
 }
 
 export function useMarkdownDocumentTools() {
-  const { documentId, kind, element } = useMarkdownDocument();
+  const { documentId, kind, element, state } = useMarkdownDocument();
+  const { md, setMd } = state.editor;
   const history = useHistory();
   const { displayName } = useMarkdownName();
-  const copyAsMarkdown = useCopyDocumentAsMarkdown({ silent: true });
+  const copyAsMarkdown = useCopyDocumentAsMarkdown();
   const downloadAsMarkdownText = useDownloadDocumentAsMarkdownText();
   const openShare = useMarkdownShareModal();
   const dispatchAgentActions = useDispatchAgentSplitFileActions();
@@ -125,6 +127,16 @@ export function useMarkdownDocumentTools() {
       action: () => history.enter(),
       focusTarget: () =>
         element()?.querySelector<HTMLElement>('[data-history-close]') ?? null,
+    },
+    blockOutline: {
+      label: () => t('markdownEditor.blockOutline'),
+      icon: TreeStructure,
+      condition: () =>
+        kind() === 'document' &&
+        !!md.editor &&
+        !!md.scrollContainer &&
+        !md.outlineOpen,
+      action: () => setMd('outlineOpen', true),
     },
     wideMode: {
       label: () =>

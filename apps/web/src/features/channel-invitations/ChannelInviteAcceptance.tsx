@@ -1,11 +1,12 @@
-import { LoadingBlock } from '@core/component/LoadingBlock';
 import { ThrownResultError } from '@core/util/result';
 import { RoxMark } from '@core/component/RoxMark';
 import UsersThreeIcon from '@icon/system/regular/users-three.svg';
+import { t } from '@app/lib/i18n';
 import { useUserInfo } from '@queries/auth';
 import { useJoinChannelByCodeMutation } from '@queries/channel/join-links';
 import { useLocation, useNavigate, useSearchParams } from '@solidjs/router';
 import { Button, Surface } from '@ui';
+import { Spinner } from '@ui/components/Spinner';
 import { Match, Switch } from 'solid-js';
 
 export function ChannelInviteAcceptance() {
@@ -59,7 +60,7 @@ export function ChannelInviteAcceptance() {
                   <UnauthenticatedView onLogin={handleLogin} />
                 </Match>
                 <Match when={joinMutation.isPending}>
-                  <LoadingBlock />
+                  <Spinner size="lg" class="text-ink-muted" />
                 </Match>
                 <Match when={errorCode() === 'NOT_FOUND'}>
                   <InvalidInviteLink />
@@ -84,9 +85,11 @@ function InvalidInviteLink() {
 
   return (
     <div class="w-full flex flex-col items-center gap-4 text-center">
-      <h2 class="text-lg font-medium text-ink">Invalid Invite Link</h2>
+      <h2 class="text-lg font-medium text-ink">
+        {t('channelUi.invalidInviteLink')}
+      </h2>
       <p class="text-sm text-ink-muted">
-        This channel invitation is invalid or no longer available.
+        {t('channelUi.invalidInviteDescription')}
       </p>
       <Button
         variant="secondary"
@@ -94,7 +97,7 @@ function InvalidInviteLink() {
         class="w-full"
         onClick={() => navigate('/')}
       >
-        Go to Home
+        {t('channelUi.goToHome')}
       </Button>
     </div>
   );
@@ -103,9 +106,11 @@ function InvalidInviteLink() {
 function UnauthenticatedView(props: { onLogin: () => void }) {
   return (
     <div class="w-full flex flex-col items-center gap-4 text-center">
-      <h2 class="text-lg font-medium text-ink">You've Been Invited</h2>
+      <h2 class="text-lg font-medium text-ink">
+        {t('channelUi.youHaveBeenInvited')}
+      </h2>
       <p class="text-sm text-ink-muted">
-        Sign in or create an account to accept this channel invitation.
+        {t('channelUi.signInToAcceptInvitation')}
       </p>
       <Button
         variant="secondary"
@@ -113,7 +118,7 @@ function UnauthenticatedView(props: { onLogin: () => void }) {
         class="w-full"
         onClick={props.onLogin}
       >
-        Sign In to Continue
+        {t('channelUi.signInToContinue')}
       </Button>
     </div>
   );
@@ -125,10 +130,10 @@ function JoinConfirmation(props: { onJoin: () => void }) {
       <div class="flex flex-col gap-2">
         <h2 class="flex items-center justify-center gap-2 text-lg font-medium text-ink">
           <UsersThreeIcon class="size-5" />
-          Join Channel
+          {t('channelUi.joinChannel')}
         </h2>
         <p class="text-sm text-ink-muted">
-          Confirm that you want to join this channel.
+          {t('channelUi.confirmJoinChannel')}
         </p>
       </div>
       <Button
@@ -137,7 +142,7 @@ function JoinConfirmation(props: { onJoin: () => void }) {
         class="w-full"
         onClick={props.onJoin}
       >
-        Join Channel
+        {t('channelUi.joinChannel')}
       </Button>
     </div>
   );
@@ -146,9 +151,11 @@ function JoinConfirmation(props: { onJoin: () => void }) {
 function ServerError(props: { onRetry: () => void }) {
   return (
     <div class="w-full flex flex-col items-center gap-4 text-center">
-      <h2 class="text-lg font-medium text-ink">Unable to Join Channel</h2>
+      <h2 class="text-lg font-medium text-ink">
+        {t('channelUi.unableToJoinChannel')}
+      </h2>
       <p class="text-sm text-ink-muted">
-        Something went wrong while joining the channel. Please try again.
+        {t('channelUi.joinChannelError')}
       </p>
       <Button
         variant="secondary"
@@ -156,7 +163,7 @@ function ServerError(props: { onRetry: () => void }) {
         class="w-full"
         onClick={props.onRetry}
       >
-        Try Again
+        {t('channelUi.tryAgain')}
       </Button>
     </div>
   );

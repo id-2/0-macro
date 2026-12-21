@@ -4,7 +4,7 @@ use utoipa::{
 };
 
 use crate::api::{backfill, convert, health};
-use model::{
+use shared_types::{
     convert::ConvertRequest,
     response::{EmptyResponse, ErrorResponse},
 };
@@ -46,7 +46,7 @@ impl Modify for SecurityAddon {
             ("internal" = [])
         ),
         tags(
-            (name = "convert service", description = "Rox Convert Service")
+            (name = "convert service", description = "Macro Convert Service")
         )
     )]
 pub struct ApiDoc;

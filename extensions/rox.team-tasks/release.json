@@ -1,0 +1,11 @@
+{
+  "id": "rox.team-tasks",
+  "version": "0.1.0",
+  "manifest": "rox-extension.json",
+  "web": { "entry": "apps/web/src/extensions/rox.team-tasks/index.ts" },
+  "server": null,
+  "license": "MIT",
+  "notices": ["Portions adapted from get-bb/bb plugins/tasks (MIT, Copyright (c) 2026 Michael Yong), revision de268865a1507a54a0e82d00fd9f7da97aa0f4ae: core/lifecycle.ts, core/delegate.ts"],
+  "archiveSha256": null,
+  "signature": null
+}

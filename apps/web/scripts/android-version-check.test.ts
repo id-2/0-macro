@@ -219,12 +219,12 @@ describe('PR Android version enforcement', () => {
     'apps/web/tauri/src-tauri/gen/apple/project.yml',
     'apps/web/tauri/src-tauri/Info.ios.plist',
     'apps/web/tauri/callkit_plugin/ios/Sources/CallKitPlugin.swift',
-    'apps/web/tauri/src-tauri/icons/macos/Macro.icon/icon.json',
+    'apps/web/tauri/src-tauri/icons/macos/Rox.icon/icon.json',
     'apps/web/tauri/src-tauri/tauri.macos.conf.json',
     'apps/web/tauri/src-tauri/src/linux_notification.rs',
     'apps/web/tauri/src-tauri/README.md',
     'apps/web/tauri/desktop-release.json',
-    'apps/web/tauri/src-tauri/src/desktop/roxd.rs',
+    'apps/web/tauri/src-tauri/src/desktop/macrod.rs',
     'apps/web/tauri/src-tauri/src/desktop_update/desktop.rs',
     'apps/web/tauri/desktop-cef/src/main.rs',
   ])('ignores the iOS/desktop-only path %s', (path) => {
@@ -252,16 +252,16 @@ describe('PR Android version enforcement', () => {
 
   it('requires a bump when the client cache wasm version moves', () => {
     write(
-      'crates/client/cache-wasm/Cargo.toml',
+      'crates/local_cache/cache_wasm/Cargo.toml',
       '[package]\nname = "cache-wasm"\nversion = "0.6.1"\n'
     );
     commit();
     const base = git('rev-parse', 'HEAD');
     write(
-      'crates/client/cache-wasm/Cargo.toml',
+      'crates/local_cache/cache_wasm/Cargo.toml',
       '[package]\nname = "cache-wasm"\nversion = "0.6.2"\n'
     );
-    write('crates/client/cache-core/src/lib.rs', '// cache change');
+    write('crates/local_cache/cache_core/src/lib.rs', '// cache change');
     commit();
     expect(() => checkAndroidVersion({ cwd, base })).toThrow(
       /cache wasm version moved \(0\.6\.1 → 0\.6\.2\).*just android-bump/
@@ -273,18 +273,37 @@ describe('PR Android version enforcement', () => {
 
   it('does not require a bump for client cache edits without a version bump', () => {
     write(
-      'crates/client/cache-wasm/Cargo.toml',
+      'crates/local_cache/cache_wasm/Cargo.toml',
       '[package]\nname = "cache-wasm"\nversion = "0.6.1"\n'
     );
     commit();
     const base = git('rev-parse', 'HEAD');
-    write('crates/client/cache-core/src/lib.rs', '// cache change');
-    write('crates/client/cache-wasm/Cargo.toml', '[package]\nname = "cache-wasm"\nversion = "0.6.1"\n[dependencies]\nx = "1"\n');
+    write('crates/local_cache/cache_core/src/lib.rs', '// cache change');
+    write('crates/local_cache/cache_wasm/Cargo.toml', '[package]\nname = "cache-wasm"\nversion = "0.6.1"\n[dependencies]\nx = "1"\n');
     commit();
     expect(checkAndroidVersion({ cwd, base })).toContain(
       'No Android native changes'
     );
   });
+
+  it.each(['client', 'clients'])(
+    'allows a cache wasm directory move from crates/%s without a bump',
+    (group) => {
+      const previousDir = join('crates', group, 'cache-wasm');
+      write(
+        join(previousDir, 'Cargo.toml'),
+        '[package]\nname = "cache-wasm"\nversion = "0.6.1"\n'
+      );
+      commit();
+      const base = git('rev-parse', 'HEAD');
+      mkdirSync(join(cwd, 'crates', 'local_cache'), { recursive: true });
+      git('mv', previousDir, 'crates/local_cache/cache_wasm');
+      commit();
+      expect(checkAndroidVersion({ cwd, base })).toContain(
+        'No Android native changes'
+      );
+    }
+  );
 
   it('rejects a raised Android floor on a PR that skips the release', () => {
     const base = git('rev-parse', 'HEAD');

@@ -11,6 +11,11 @@ import {
   SoupEntityContextMenu,
 } from '@app/features/soup';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
+import {
+  TransformHiddenNotice,
+  useContentTransform,
+} from '@app/lib/extension-host/views/content-transform';
+import { t } from '@app/lib/i18n';
 import { makePersistedState } from '@app/lib/persistence';
 import {
   addUnique,
@@ -19,12 +24,15 @@ import {
 } from '@app/lib/signals/store-array-updaters';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { SwipableRowProvider } from '@components/app/mobile/SwipableRow';
+import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { MenuItem } from '@core/component/ContextMenu';
 import { HotkeyTags } from '@core/hotkey/constants';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
+import EmptyStateTasksGraphic from '@design/empty-state-tasks.svg';
 import {
   type EntityData,
   EntitySelectionToolbar,
@@ -34,12 +42,12 @@ import {
 } from '@entity';
 import { soupPropertyToProperty } from '@entity/extractors-property';
 import CheckIcon from '@icon/system/regular/check.svg';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
+import SubtaskIcon from '@icon/system/regular/tree-structure.svg';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
 import { PROPERTY_OPTION_IDS, SYSTEM_PROPERTY_IDS } from '@property';
 import { useBulkSaveEntityPropertiesMutation } from '@queries/properties/entity';
 import { EntityType } from '@service-properties/generated/schemas/entityType';
-import { Button } from '@ui';
+import { Button, EmptyStatePanel } from '@ui';
 import {
   createEffect,
   createMemo,
@@ -59,6 +67,10 @@ import {
 } from '../../persistence';
 import type { TasksDataSourceItem } from '../../queries/use-tasks-query';
 import {
+  openSubtaskComposer,
+  subtaskComposerContext,
+} from '../../subtask-composer';
+import {
   type TasksListActivationMetadata,
   useTasksView,
 } from '../../tasks-view-context';
@@ -70,6 +82,14 @@ import { TASK_LIST_COLUMNS } from './task-grid-template';
 import './task-list.css';
 import { ProjectAssignmentDialog } from '@app/features/projects/projects';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { TaskRowsSkeleton } from '../../tasks-skeleton';
+
+/** Marks a disclosure key as a task's subtasks; any other key is a group. */
+const TASK_DISCLOSURE_PREFIX = 'task:';
+const disclosedTaskId = (key: string) =>
+  key.startsWith(TASK_DISCLOSURE_PREFIX)
+    ? key.slice(TASK_DISCLOSURE_PREFIX.length)
+    : undefined;
 
 const getStatusProperty = (task: TaskEntityWithProperties) => {
   const status = task.properties?.find(
@@ -93,15 +113,22 @@ export type TaskListProps = {
   referencePropertyIds?: readonly string[];
   /** Pinned above the rows, such as the main Tasks list's tutorial row. */
   listStart?: JSX.Element;
+  /** Compose rows in a host page without introducing a nested scroller. */
+  scrollContainer?: HTMLDivElement;
+  scrollStart?: number;
+  stickyInset?: number;
 };
 
 export function TaskList(props: TaskListProps) {
   const panel = useSplitPanelOrThrow();
+  const layout = useSplitLayout();
   const notificationSource = useGlobalNotificationSource();
+  const tasksView = useTasksView();
   const {
     state,
     calendar,
     showTaskProject,
+    showTaskAssignees,
     setState,
     source,
     list,
@@ -110,7 +137,8 @@ export function TaskList(props: TaskListProps) {
     scopeKey,
     filterByTag,
     filterByAssignee,
-  } = useTasksView();
+    filterByProject,
+  } = tasksView;
   const forceEmptyState = useDebugSetting(
     DEBUG_SETTING_KEYS.FORCE_EMPTY_STATES
   );
@@ -123,6 +151,41 @@ export function TaskList(props: TaskListProps) {
     );
   const toggleGroup = (groupId: string) =>
     setState('collapsedGroupIds', toggleValue(groupId));
+  const isTaskExpanded = (taskId: string) =>
+    !state.collapsedTaskIds.includes(taskId);
+  const setTaskExpanded = (taskId: string, expanded: boolean) =>
+    setState(
+      'collapsedTaskIds',
+      expanded ? removeValue(taskId) : addUnique(taskId)
+    );
+  /**
+   * An embedded host creates its own tasks, so they stay in its scope (a
+   * project's tasks join the project). One that offers no creation gets no
+   * subtasks either, as on the board.
+   */
+  const canAddSubtask = () =>
+    state.layout === 'tree' && (!!tasksView.createTask || !scopeKey);
+  /**
+   * Opens the composer for a new subtask of a task. The task is expanded
+   * first, so the subtask shows under it once saved.
+   */
+  const addSubtask = (taskId: string) => {
+    setTaskExpanded(taskId, true);
+    if (tasksView.createTask) {
+      tasksView.createTask({ composerContext: subtaskComposerContext(taskId) });
+      return;
+    }
+    openSubtaskComposer(layout, taskId);
+  };
+  /** A task row's place in the tree layout; none in the other layouts. */
+  const treeMeta = (rowId: string) => source.treeMeta?.(rowId);
+  // A subtask whose parent is not a row of its group names the parent instead.
+  const detachedParentReferenceIds = createMemo(() => {
+    const ids = props.referencePropertyIds ?? [];
+    return ids.includes(SYSTEM_PROPERTY_IDS.PARENT_TASK)
+      ? ids
+      : [...ids, SYSTEM_PROPERTY_IDS.PARENT_TASK];
+  });
 
   function openEntity(
     entity: EntityData,
@@ -219,10 +282,65 @@ export function TaskList(props: TaskListProps) {
     { storages: createTasksListEntryStorage(panel.handle, scopeKey) }
   );
 
-  const visibleRows = source.items;
+  const entityRows = createMemo(() =>
+    source.items().flatMap((row) => (row.kind === 'entity' ? [row] : []))
+  );
+  const transformedTasks = useContentTransform({
+    target: 'task-list',
+    items: entityRows,
+    idOf: (row) => row.id,
+    read: (row, field) => {
+      switch (field) {
+        case 'title':
+          return row.entity.name;
+        case 'status':
+          return getTaskStatusOptionId(row.entity);
+        case 'priority':
+        case 'assigneeId':
+        case 'projectId':
+        case 'dueDate': {
+          const prop = row.entity.properties?.find((p) => {
+            const name = p.definition.display_name.toLowerCase();
+            return (
+              p.definition.id === field ||
+              name === field.toLowerCase() ||
+              (field === 'assigneeId' && name.includes('assignee')) ||
+              (field === 'projectId' && name.includes('project')) ||
+              (field === 'dueDate' && name.includes('due'))
+            );
+          });
+          return prop ? String(prop.id) : undefined;
+        }
+        default:
+          return undefined;
+      }
+    },
+  });
+  const visibleRows = createMemo<readonly TasksDataSourceItem[]>(() => {
+    const raw = source.items();
+    const view = transformedTasks();
+    const rawEntities = entityRows();
+    const unchanged =
+      view.hidden.length === 0 &&
+      view.items.length === rawEntities.length &&
+      view.items.every((item, index) => item.id === rawEntities[index]?.id);
+    if (unchanged) return raw;
+    const ordered = view.items;
+    let entityCursor = 0;
+    const keptIds = new Set(ordered.map((item) => item.id));
+    return raw.flatMap<TasksDataSourceItem>((row) => {
+      if (row.kind !== 'entity') return [row];
+      if (!keptIds.has(row.id)) return [];
+      const replacement = ordered[entityCursor];
+      entityCursor += 1;
+      return replacement ? [replacement] : [];
+    });
+  });
   const columns = () =>
     TASK_LIST_COLUMNS.filter(
-      (column) => column !== 'initiative' || showTaskProject()
+      (column) =>
+        (column !== 'initiative' || showTaskProject()) &&
+        (column !== 'assignees' || showTaskAssignees())
     );
   const columnCount = () => columns().length;
   const [assigningProjectTasks, setAssigningProjectTasks] =
@@ -274,6 +392,8 @@ export function TaskList(props: TaskListProps) {
     return row?.kind === 'entity' ? row.entity : undefined;
   };
 
+  const restoreListFocus = () => grid()?.focus();
+
   const actionState = toEntityActionListState({
     controller: list,
     getEntity: (row) => (row.kind === 'entity' ? row.entity : undefined),
@@ -284,6 +404,7 @@ export function TaskList(props: TaskListProps) {
 
       grid()?.focus();
     },
+    restoreFocus: restoreListFocus,
   });
 
   const listInteractions = useListInteractions({
@@ -291,6 +412,7 @@ export function TaskList(props: TaskListProps) {
     scopeId: panel.splitHotkeyScope,
     scrollHandle: virtualizer,
     enabled: panel.isPanelActive,
+    element: grid,
     navigation: {
       // Hold focus at a group's last loaded task until its next page arrives;
       // a failed page lets focus continue into the next group.
@@ -323,14 +445,38 @@ export function TaskList(props: TaskListProps) {
     },
     disclosure: {
       isHeader: (row) => row.kind === 'group-header',
-      getKey: (row) =>
-        row.kind === 'section-header' ? undefined : row.groupId,
-      isExpanded: isGroupExpanded,
-      setExpanded: setGroupExpanded,
-      getFocusKey: (groupId) =>
-        visibleRows().find(
-          (row) => row.kind === 'group-header' && row.groupId === groupId
-        )?.id,
+      // In the tree layout a key that can change a task's subtasks does that;
+      // every other key goes to the row's group, as in the other layouts.
+      getKey: (row, expanding) => {
+        if (row.kind === 'section-header') return undefined;
+        if (
+          row.kind === 'entity' &&
+          treeMeta(row.id)?.childCount &&
+          isTaskExpanded(row.entity.id) !== expanding
+        ) {
+          return `${TASK_DISCLOSURE_PREFIX}${row.entity.id}`;
+        }
+        return row.groupId;
+      },
+      isExpanded: (key) => {
+        const taskId = disclosedTaskId(key);
+        return taskId === undefined
+          ? isGroupExpanded(key)
+          : isTaskExpanded(taskId);
+      },
+      setExpanded: (key, expanded) => {
+        const taskId = disclosedTaskId(key);
+        if (taskId === undefined) setGroupExpanded(key, expanded);
+        else setTaskExpanded(taskId, expanded);
+      },
+      // A collapsed group hands focus to its header; a task keeps it.
+      getFocusKey: (key, row) =>
+        disclosedTaskId(key) === undefined
+          ? visibleRows().find(
+              (header) =>
+                header.kind === 'group-header' && header.groupId === key
+            )?.id
+          : row.id,
     },
   });
 
@@ -339,7 +485,7 @@ export function TaskList(props: TaskListProps) {
     list: actionState,
     selectedEntities: selectedTasks,
     focusedEntity: focusedTask,
-    restoreFocus: () => grid()?.focus(),
+    restoreFocus: restoreListFocus,
     viewContext: entityActionViewContext,
     splitHandle: panel.handle,
     condition: panel.isPanelActive,
@@ -366,6 +512,11 @@ export function TaskList(props: TaskListProps) {
     handle.scrollTo(scrollOffset);
     restoredScroll = true;
   }
+
+  createEffect(() => {
+    const scroller = props.scrollContainer;
+    if (scroller) setViewport(scroller);
+  });
 
   let activeTab = state.tab;
   createEffect(() => {
@@ -441,12 +592,6 @@ export function TaskList(props: TaskListProps) {
     fireAndForget(source.loadMore(), 'tasks-view');
   }
 
-  const emptyMessage = () => {
-    if (state.search.trim()) return 'No tasks match this search.';
-
-    return 'No tasks in this view.';
-  };
-
   return (
     <MaybeSoupEntityActionDrawerManager>
       <div
@@ -459,7 +604,11 @@ export function TaskList(props: TaskListProps) {
         aria-multiselectable="true"
         aria-activedescendant={list.focus.key()}
         tabIndex={0}
-        class="soup-list @container/u-list relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden pb-2 pt-1 touch:pb-0 touch:pt-0 outline-none"
+        class="soup-list @container/u-list relative flex min-h-0 min-w-0 flex-col pb-2 pt-1 touch:pb-0 touch:pt-0 outline-none"
+        classList={{
+          'size-full': !props.scrollContainer,
+          'overflow-hidden': !props.scrollContainer,
+        }}
         style={{
           '--task-updated-header-width':
             timestampHeaderWidth() === undefined
@@ -467,7 +616,24 @@ export function TaskList(props: TaskListProps) {
               : `${timestampHeaderWidth()}px`,
         }}
       >
-        <div class="flex size-full min-h-0 min-w-0 flex-col px-2 @min-[640px]/u-list:px-3 mobile:px-1">
+        <Show
+          when={
+            source.dependencyLoad?.error() &&
+            props.referencePropertyIds?.some(
+              (id) =>
+                id === SYSTEM_PROPERTY_IDS.DEPENDS_ON ||
+                id === SYSTEM_PROPERTY_IDS.BLOCKING
+            )
+          }
+        >
+          <span role="alert" class="sr-only">
+            {t('entityActions.taskDependenciesFailed')}
+          </span>
+        </Show>
+        <div
+          class="flex min-h-0 min-w-0 flex-col px-2 @min-[640px]/u-list:px-3 mobile:px-1"
+          classList={{ 'size-full': !props.scrollContainer }}
+        >
           <ListLayoutProvider ref={grid}>
             <Show when={!isMobile() && !isTouchDevice()}>
               <TaskListHeader
@@ -486,11 +652,7 @@ export function TaskList(props: TaskListProps) {
                 <Match when={!forceEmptyState() && source.isLoading()}>
                   <Show
                     when={props.loadingContent !== undefined}
-                    fallback={
-                      <div class="grid min-h-0 flex-1 place-items-center text-ink-muted">
-                        <SpinnerIcon class="size-5 animate-spin" />
-                      </div>
-                    }
+                    fallback={<TaskRowsSkeleton />}
                   >
                     {props.loadingContent}
                   </Show>
@@ -522,7 +684,31 @@ export function TaskList(props: TaskListProps) {
                   <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-muted">
                     <Show
                       when={props.emptyContent !== undefined}
-                      fallback={<span>{emptyMessage()}</span>}
+                      fallback={
+                        <EmptyStatePanel
+                          centered
+                          graphic={EmptyStateTasksGraphic}
+                          graphicClass="size-32"
+                          title={
+                            state.search.trim()
+                              ? t('viewMenus.noTaskSearchResults')
+                              : t('viewMenus.noTasksToShow')
+                          }
+                          description={
+                            state.search.trim()
+                              ? t('viewMenus.emptyTaskSearch')
+                              : t('viewMenus.emptyTaskView')
+                          }
+                          class={
+                            props.scrollContainer
+                              ? 'h-auto min-h-72 overflow-visible px-4 py-8 touch:pt-8'
+                              : undefined
+                          }
+                          topSpacerClass={
+                            props.scrollContainer ? 'basis-0' : undefined
+                          }
+                        />
+                      }
                     >
                       {props.emptyContent}
                     </Show>
@@ -530,18 +716,12 @@ export function TaskList(props: TaskListProps) {
                       <Button
                         variant="secondary"
                         size="sm"
-                        disabled={source.isLoadingMore()}
+                        loading={source.isLoadingMore()}
                         onClick={() =>
                           fireAndForget(source.loadMore(), 'tasks-view')
                         }
                       >
-                        <Show
-                          when={source.isLoadingMore()}
-                          fallback="Search more results"
-                        >
-                          <SpinnerIcon class="size-3 animate-spin" />
-                          Searching
-                        </Show>
+                        Search more results
                       </Button>
                     </Show>
                   </div>
@@ -554,7 +734,10 @@ export function TaskList(props: TaskListProps) {
                     items={visibleRows()}
                     isSticky={(row) => row.kind === 'group-header'}
                     focusedIndex={list.focus.index()}
-                    touchInset
+                    scrollContainer={props.scrollContainer}
+                    scrollStart={props.scrollStart}
+                    stickyInset={props.stickyInset}
+                    touchInset={!props.scrollContainer}
                     start={
                       <>
                         <Show when={isTouchDevice() && !isMobile()}>
@@ -563,6 +746,10 @@ export function TaskList(props: TaskListProps) {
                             onTimestampWidthChange={setTimestampHeaderWidth}
                           />
                         </Show>
+                        <TransformHiddenNotice
+                          target="task-list"
+                          view={transformedTasks()}
+                        />
                         {props.listStart}
                       </>
                     }
@@ -603,6 +790,17 @@ export function TaskList(props: TaskListProps) {
                               list={actionState}
                               selectedEntities={selectedTasks}
                               viewContext={entityActionViewContext()}
+                              extraItems={
+                                <Show when={canAddSubtask()}>
+                                  <MenuItem
+                                    icon={SubtaskIcon}
+                                    text={t('create.addSubtask')}
+                                    onClick={() =>
+                                      addSubtask(entityRow().entity.id)
+                                    }
+                                  />
+                                </Show>
+                              }
                               onOpenChange={(open) => {
                                 if (!open) return;
                                 list.focus.set(entityRow().id, {
@@ -613,10 +811,32 @@ export function TaskList(props: TaskListProps) {
                               }}
                             >
                               <TaskListEntity
+                                dependencyLoad={source.dependencyLoad}
                                 referencePropertyIds={
-                                  props.referencePropertyIds
+                                  treeMeta(entityRow().id)?.detachedParentId ===
+                                  undefined
+                                    ? props.referencePropertyIds
+                                    : detachedParentReferenceIds()
                                 }
+                                treeDepth={treeMeta(entityRow().id)?.depth}
+                                treeExpanded={
+                                  treeMeta(entityRow().id)?.childCount
+                                    ? isTaskExpanded(entityRow().entity.id)
+                                    : undefined
+                                }
+                                onTreeToggle={() => {
+                                  // The rows under a collapsed task leave
+                                  // the list, so focus moves to the task.
+                                  list.focus.set(entityRow().id, {
+                                    reason: 'pointer',
+                                  });
+                                  setTaskExpanded(
+                                    entityRow().entity.id,
+                                    !isTaskExpanded(entityRow().entity.id)
+                                  );
+                                }}
                                 showProject={showTaskProject()}
+                                showAssignees={showTaskAssignees()}
                                 calendar={calendar}
                                 rowId={entityRow().id}
                                 entity={entityRow().entity}
@@ -628,6 +848,7 @@ export function TaskList(props: TaskListProps) {
                                 )}
                                 onFilterByTag={filterByTag}
                                 onFilterByAssignee={filterByAssignee}
+                                onFilterByProject={filterByProject}
                                 onMouseMove={() =>
                                   list.focus.set(entityRow().id, {
                                     reason: 'hover',
@@ -726,6 +947,7 @@ export function TaskList(props: TaskListProps) {
               <EntitySelectionToolbar
                 selected={selectedTasks()}
                 onClear={listInteractions.selection.clear}
+                list={grid}
                 analyticsSource="tasks_view_selection_toolbar"
               />
             </Show>

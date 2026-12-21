@@ -35,7 +35,7 @@ vi.mock('@queries/client', () => ({
 vi.mock('@core/component/Toast/Toast', () => ({
   toast: { failure: vi.fn() },
 }));
-vi.mock('@macro-inc/observability', () => ({
+vi.mock('@rox-one/observability', () => ({
   NOOP_SPAN: {},
   Telemetry: { error: vi.fn() },
 }));
@@ -52,7 +52,6 @@ vi.mock('@service-storage/graphql-soup', () => ({
 }));
 vi.mock('@queries/soup/cache', () => ({
   invalidateAllSoup: vi.fn(),
-  invalidateSoupEntity: vi.fn(),
   refetchSoupEntity: vi.fn(async () => {}),
 }));
 vi.mock('@queries/email/thread', () => ({ fetchAndCacheThread: vi.fn() }));

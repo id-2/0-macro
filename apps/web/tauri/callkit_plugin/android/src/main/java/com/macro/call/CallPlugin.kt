@@ -167,7 +167,7 @@ class CallPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             val json = org.json.JSONObject(invoke.parseArgs(ThemeArgs::class.java).theme)
             Calls.drawerTheme = CallTheme.parse(json)
-            activity.getSharedPreferences("macro_call_theme", android.content.Context.MODE_PRIVATE)
+            activity.getSharedPreferences("rox_call_theme", android.content.Context.MODE_PRIVATE)
                 .edit().putString("theme", json.toString()).apply()
             Calls.publish(); invoke.resolve()
         } catch (_: Exception) { invoke.reject("Invalid call drawer theme") }

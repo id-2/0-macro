@@ -1,6 +1,6 @@
 import { modelLabel } from '@core/component/AI/constant/model-label';
-import type { MagicChipStatus } from '@macro-inc/lexical-core';
-import { markdownToPlainText } from '@macro-inc/lexical-core/utils/parsers';
+import type { MagicChipStatus } from '@rox-one/lexical-core';
+import { markdownToPlainText } from '@rox-one/lexical-core/utils/parsers';
 import type {
   FoldedMessage,
   MessagePart,
@@ -30,7 +30,7 @@ export type MagicChipActivity = {
 
 /** Who is answering, for the chip's header: the persona and its model. */
 export type MagicChipHeader = {
-  /** The persona's name, e.g. `Rox Agent`. */
+  /** The persona's name, e.g. `Macro Agent`. */
   agent?: string;
   /** The model's display name, when the runtime has reported one. */
   model?: string;
@@ -259,7 +259,7 @@ function partActivity(part: MessagePart): MagicChipActivity {
         busy: true,
       }))
       .with({ kind: 'elicitation', outcome: { kind: 'declined' } }, () => ({
-        label: 'Question declined',
+        label: 'Question skipped',
         busy: true,
       }))
       .with({ kind: 'elicitation', outcome: { kind: 'cancelled' } }, () => ({
@@ -439,7 +439,7 @@ function latestChunk(response: FoldedMessage | undefined): string {
  * The row is one line of prose, so the block structure goes: fences, list
  * bullets, heading hashes and quote marks are dropped and every run of
  * whitespace becomes one space. Emphasis and inline code markers go too -
- * the row has no formatting to carry them. Rox's own `<m-*>` tags are
+ * the row has no formatting to carry them. Macro's own `<m-*>` tags are
  * resolved first, so a mention reads as its name rather than its JSON.
  *
  * An underscore between two word characters is left alone: agents write

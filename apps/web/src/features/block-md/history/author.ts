@@ -1,8 +1,8 @@
 import {
   isBotPrincipalId,
-  MACRO_AGENT_BOT_ID,
+  ROX_AGENT_BOT_ID,
 } from '@core/constant/macroAgent';
-import { isAiPeer } from '@macro-inc/collaboration/collab/ai-peer';
+import { isAiPeer } from '@rox-one/collaboration/collab/ai-peer';
 import { usePropertyUserDisplay } from '@property/hooks/usePropertyUserDisplay';
 import type { Accessor } from 'solid-js';
 import { AI_AUTHOR_PREFIX, aiAuthorOnBehalfOf, userLabel } from './utils';
@@ -15,7 +15,7 @@ export type PeerRecord = { userId: string; actor: string | null };
  * Who a peer's edits are attributed to. A peer an agent registered resolves to
  * the agent (`bot|<uuid>`); any other AI peer to `ai|<userId>`, the user it
  * edited for; a human peer to its user. An AI peer with no record (registered
- * anonymously) falls back to Rox.
+ * anonymously) falls back to Macro.
  */
 export function peerAuthorId(
   peer: string,
@@ -23,7 +23,7 @@ export function peerAuthorId(
 ): string {
   if (record?.actor) return record.actor;
   if (isAiPeer(BigInt(peer))) {
-    return record ? `${AI_AUTHOR_PREFIX}${record.userId}` : MACRO_AGENT_BOT_ID;
+    return record ? `${AI_AUTHOR_PREFIX}${record.userId}` : ROX_AGENT_BOT_ID;
   }
   return record?.userId ?? 'unknown';
 }

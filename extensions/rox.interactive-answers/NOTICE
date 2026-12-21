@@ -1,0 +1,31 @@
+rox.interactive-answers
+Part of Rox, licensed under AGPL-3.0-only (see LICENSE.txt at the repository root).
+
+This package is a rewrite. No source file, asset or text was copied from the
+work below; its design ideas informed the package: an agent answers with a
+chart, a table or a form drawn from a checked schema, the person's selection
+returns to the conversation once, and every card has a text version.
+
+  bb-plugin-genui 0.3.2
+  Copyright ComicBit and contributors
+  https://github.com/ComicBit/bb-plugin-genui
+  revision d8cac8d1781bac336214cc38981aba4a58d9c1c0
+  Licensed under the Apache License, Version 2.0 (LICENSE.bb-plugin-genui in
+  this directory). The revision carries no NOTICE file.
+
+Statement of changes against that work:
+- The view schema is Rust types in crates/dynamic_ui (Chart, Choice), decoded
+  on the server; the upstream ui spec language and its interpreter are not used.
+- Charts are inline SVG drawn by the core renderer; choices send one answer
+  through the host's card answer path.
+- The text version is dynamic_ui::view_to_markdown.
+- Not taken: app fences in an iframe, web lookups (Wikimedia, Photon,
+  OpenStreetMap), file loaders, project components, 3D scene and shader,
+  gallery, CLI, composer draft rewriting, the Excalifont font (SIL OFL),
+  images, audio and 3D assets, three.js and @shaderfrog/glsl-parser.
+
+Where the files are:
+- apps/web/src/extensions/rox.interactive-answers/ (manifest, web module)
+- crates/extension_packages/src/interactive_answers/ (agent tool `present`)
+- crates/dynamic_ui (widgets `chart`, `choice`; `view_to_markdown`)
+- apps/web/src/features/dynamic-ui/widgets/Chart.tsx, Choice.tsx

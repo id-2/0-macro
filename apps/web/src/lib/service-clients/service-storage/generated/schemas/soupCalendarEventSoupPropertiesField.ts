@@ -42,7 +42,7 @@ export interface SoupCalendarEventSoupPropertiesField {
   organizerEmail?: SoupCalendarEventSoupPropertiesFieldOrganizerEmail;
   /** Organizer display name. */
   organizerName?: SoupCalendarEventSoupPropertiesFieldOrganizerName;
-  /** Owning Rox user. */
+  /** Owning Macro user. */
   ownerId: string;
   /** Canonical status. */
   status: string;

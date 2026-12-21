@@ -1,0 +1,74 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "1ba0b25992574787c318ca355ae2611be71c3c79fa845b8d37aad189ec44dcae",
+    "size": 6903,
+    "unpackedSize": 21598
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:dd7ae9c396d408481ea235d6f2ae3626600e33472469dfa33b3886a4f19eda5a",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSessionEnvironment.ts",
+      "sha256": "097a96c6537b652acb739ff2acfe783062bfb64d83d4b9d0c802033d855af40c",
+      "size": 2467
+    },
+    {
+      "path": "locale/ru/ext-session-environment.json",
+      "sha256": "9558a3992968514e1c59f9792f1d108c99e44488b41d706ca7e5469deeae9155",
+      "size": 3557
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "abc815126a1e1d28db12ef9cbad2b7b9e68026702fd8b67fb8db2e355789f90d",
+      "size": 2063
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "e6cdd2bfcf54c62bf2e6f1ec6def6e622c5e6bfdc553f3172f68c21b64597cb2",
+      "size": 2027
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "2b38c256daa5f7d523a441e5c4a5596260b92d606f1457e0bb1a014e51c08359",
+      "size": 3482
+    },
+    {
+      "path": "web/session-environment.test.tsx",
+      "sha256": "8028cdec663498a38c93e25d138b1386c986e1a750a69784f89c6f6601739ff8",
+      "size": 5630
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "e6058c84c274430c8d3b6c7dae7a11231dc1730ba90027666a4c08c4e9e3a701",
+      "size": 2372
+    }
+  ],
+  "id": "rox.session-environment",
+  "permissions": [
+    "files.read",
+    "network.connect",
+    "process.launch",
+    "sessions.read",
+    "sessions.write"
+  ],
+  "permissionsSha256": "36275e80686d4b785123ebe4930ab8d7080fced8f82097cf20438d4583824701",
+  "platforms": [
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

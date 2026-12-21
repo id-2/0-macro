@@ -1,11 +1,29 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage, t } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { DragDropProvider, DragDropSensors } from '@thisbeyond/solid-dnd';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { CustomizeSidebarModal } from './customize-sidebar-modal';
 import { SidebarPrefsProvider, useSidebarPrefs } from './use-sidebar-prefs';
 
 vi.mock('@core/mobile/isMobile', () => ({ isMobile: () => false }));
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 beforeEach(() => {
   localStorage.removeItem('macro:sidebar:prefs');
@@ -43,12 +61,11 @@ function Modal() {
       open
       onOpenChange={() => {}}
       gates={{
-        showNotifications: false,
+        showCustomers: true,
         showForYou: false,
         showCalls: true,
         showReviews: true,
         showActivity: true,
-        showPasswords: false,
         showExternal: true,
         get prefs() {
           return prefs();
@@ -88,14 +105,30 @@ describe('sidebar customization drag sorting', () => {
     }
     fireEvent.mouseUp(document, { button: 0, clientX: 120, clientY: 200 });
     expect(
-      screen
-        .getAllByRole('button', { name: /^Reorder / })
-        .slice(0, 3)
-        .map((button) => button.getAttribute('aria-label'))
-    ).toEqual(['Reorder Email', 'Reorder Chat', 'Reorder Drive']);
-    expect(screen.queryByRole('button', { name: 'Reorder Home' })).toBeNull();
+      JSON.parse(localStorage.getItem('macro:sidebar:prefs')!).order.slice(0, 5)
+    ).toEqual(['home', 'notifications', 'mail', 'channels', 'documents']);
     expect(appCollision).not.toHaveBeenCalled();
     expect(appDragEnd).not.toHaveBeenCalled();
+  });
+
+  it('hides and moves Home like any other item', async () => {
+    render(() => (
+      <SidebarPrefsProvider>
+        <Modal />
+      </SidebarPrefsProvider>
+    ));
+    const home = await screen.findByRole<HTMLInputElement>('checkbox', {
+      name: 'Home',
+    });
+    fireEvent.click(home);
+    expect(home.checked).toBe(false);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Home' }), {
+      key: 'ArrowDown',
+    });
+
+    const stored = JSON.parse(localStorage.getItem('macro:sidebar:prefs')!);
+    expect(stored.hidden).toContain('home');
+    expect(stored.order.slice(0, 2)).toEqual(['notifications', 'home']);
   });
 
   it('reloads persisted preferences for each sidebar mount', async () => {
@@ -183,7 +216,7 @@ describe('sidebar customization drag sorting', () => {
       ));
     mount();
     const activity = await screen.findByRole<HTMLInputElement>('checkbox', {
-      name: 'Activity',
+      name: t('nav.activity'),
     });
     expect(activity.checked).toBe(false);
     fireEvent.click(activity);
@@ -193,7 +226,7 @@ describe('sidebar customization drag sorting', () => {
     expect(
       (
         await screen.findByRole<HTMLInputElement>('checkbox', {
-          name: 'Activity',
+          name: t('nav.activity'),
         })
       ).checked
     ).toBe(true);

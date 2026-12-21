@@ -1,4 +1,4 @@
-import { MACRO_NEW_PRINCIPAL_ID } from '@core/constant/macroNew';
+import { ROX_NEW_PRINCIPAL_ID } from '@core/constant/macroNew';
 import { createRoot } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRoutinePromptMentionUsers } from './routine-prompt-mention-users';
@@ -62,13 +62,13 @@ describe('useRoutinePromptMentionUsers', () => {
       const users = useRoutinePromptMentionUsers();
       expect(users().map((user) => user.id)).toEqual([
         'macro|person@example.com',
-        MACRO_NEW_PRINCIPAL_ID,
+        ROX_NEW_PRINCIPAL_ID,
       ]);
 
       state.agents = [savedAgent('saved-agent', 'Saved', 'none')];
       expect(users().map((user) => user.id)).toEqual([
         'macro|person@example.com',
-        MACRO_NEW_PRINCIPAL_ID,
+        ROX_NEW_PRINCIPAL_ID,
         'bot|saved-agent',
       ]);
       dispose();

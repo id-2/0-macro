@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attachCalendarMacroCall,
+  calendarGeneratedMacroCallUrl,
   calendarMacroCallUrl,
   macroCallUrl,
   removeCalendarMacroCall,
@@ -9,7 +10,7 @@ import {
 const URL = 'https://rox.one/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF';
 const SETUP_URL = URL.replace('/meet/', '/meet/join/');
 
-describe('Rox calendar call links', () => {
+describe('Macro calendar call links', () => {
   it('recognizes shared links in invitations and drops autojoin parameters', () => {
     expect(
       calendarMacroCallUrl({
@@ -36,6 +37,22 @@ describe('Rox calendar call links', () => {
     }
   });
 
+  it('distinguishes generated invitation content from independently pasted Macro URLs', () => {
+    expect(
+      calendarGeneratedMacroCallUrl({
+        location: URL,
+        description: `<p>Related: ${URL}</p>`,
+      })
+    ).toBeUndefined();
+    expect(
+      calendarGeneratedMacroCallUrl(
+        attachCalendarMacroCall({ description: '<p>Notes</p>' }, URL)
+      )
+    ).toBe(URL);
+    expect(
+      calendarGeneratedMacroCallUrl({ description: `Join Rox call: ${URL}` })
+    ).toBe(URL);
+  });
   it('rejects lookalike sites, credentials, unsafe protocols and malformed routes', () => {
     for (const candidate of [
       URL.replace('rox.one', 'rox.one.evil.test'),
@@ -106,34 +123,11 @@ describe('Rox calendar call links', () => {
     ).toEqual({ description: '<p>Agenda</p>', location: 'Room 2' });
   });
 
-  it('writes the Rox wording into the invitation', () => {
-    const content = attachCalendarMacroCall({ description: '' }, URL);
-    expect(content.description).toBe(
-      `<p>Join Rox call: <a href="${URL}">${URL}</a></p>`
-    );
-    expect(removeCalendarMacroCall(content, URL)).toEqual({
-      description: '',
-      location: '',
-    });
-  });
-
-  it('hides legacy invitations that say "Join Macro call"', () => {
+  it('hides generated Macro invitations even when the series URL differs', () => {
     expect(
       removeCalendarMacroCall(
         {
-          description: `<p>Join Macro call: <a href="${URL}">${URL}</a></p>`,
-          location: 'Room 2',
-        },
-        URL
-      )
-    ).toEqual({ description: '', location: 'Room 2' });
-  });
-
-  it('hides generated legacy invitations even when the series URL differs', () => {
-    expect(
-      removeCalendarMacroCall(
-        {
-          description: `<p>Join Macro call: <a href="${SETUP_URL}">${SETUP_URL}</a></p>`,
+          description: `<p>Join Rox call: <a href="${SETUP_URL}">${SETUP_URL}</a></p>`,
           location: 'Room 2',
         },
         URL

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id FROM \"User\" u JOIN rox_user m ON m.id = u.rox_user_id WHERE lower(m.email) = lower($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3eaa8ce1ca8eb0ef4770fee0d547c0aa9e91815ae9fd45922e820732022b5037"
+}

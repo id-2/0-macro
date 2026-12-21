@@ -1,17 +1,17 @@
 //! What an email-code signup's first proof writes: the proof itself in
-//! `macro_user_email_verification`, the domain team join, and the referral.
+//! `rox_user_email_verification`, the domain team join, and the referral.
 
 #[cfg(test)]
 mod test;
 
-use macro_user_id::user_id::MacroUserIdStr;
-use referral::domain::{models::ReferralCode, ports::ReferralService};
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
-use teams::domain::team_repo::TeamService;
+use teams_core::team_repo::TeamService;
+use {referral_core::models::ReferralCode, referral_core::ports::ReferralService};
 
 use crate::service::user::email_code_signup::EmailCodeSignupPort;
 
-/// The email-code signup port over MacroDB and the teams and referral services.
+/// The email-code signup port over RoxDB and the teams and referral services.
 pub(crate) struct EmailCodeSignupEffects<'a, T, R> {
     pub pool: &'a PgPool,
     pub teams: &'a T,
@@ -26,15 +26,15 @@ pub(crate) async fn claim_first_proof(
     fusionauth_user_id: &str,
     email: &str,
 ) -> anyhow::Result<bool> {
-    let macro_user_id = macro_uuid::string_to_uuid(fusionauth_user_id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(fusionauth_user_id)?;
     let claimed = sqlx::query!(
         r#"
-        UPDATE "macro_user_email_verification"
+        UPDATE "rox_user_email_verification"
         SET "is_verified" = true
-        WHERE "email" = $1 AND "macro_user_id" = $2 AND NOT "is_verified"
+        WHERE "email" = $1 AND "rox_user_id" = $2 AND NOT "is_verified"
         "#,
         email,
-        &macro_user_id,
+        &rox_user_id,
     )
     .execute(pool)
     .await?
@@ -44,7 +44,7 @@ pub(crate) async fn claim_first_proof(
 
 impl<T, R> EmailCodeSignupPort for EmailCodeSignupEffects<'_, T, R>
 where
-    T: TeamService + Sync,
+    T: TeamService<stripe_sdk_types::StripeSdk> + Sync,
     R: ReferralService + Sync,
 {
     async fn claim_first_proof(
@@ -57,7 +57,7 @@ where
 
     async fn join_domain_team(
         &self,
-        user_id: &MacroUserIdStr<'_>,
+        user_id: &RoxUserIdStr<'_>,
     ) -> anyhow::Result<Option<uuid::Uuid>> {
         let member = self.teams.try_join_team_by_domain(user_id).await?;
         Ok(member.map(|member| member.team_id))
@@ -65,7 +65,7 @@ where
 
     async fn track_referral(
         &self,
-        user_id: &MacroUserIdStr<'_>,
+        user_id: &RoxUserIdStr<'_>,
         referral_code: &str,
     ) -> anyhow::Result<()> {
         self.referrals

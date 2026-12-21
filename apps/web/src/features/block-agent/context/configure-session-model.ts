@@ -1,4 +1,5 @@
 import type { AgentSession } from '@core/agent-session/AgentSession';
+import { assertConcreteModel } from '@core/component/AI/constant/model-channels';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   type EffortSelection,
@@ -47,7 +48,7 @@ export function sessionConfigReported(
   });
 }
 
-/** Validate against the model's confirmed runtime snapshot before setting effort. */
+/** Confirm the selected model, then validate effort against its runtime snapshot. */
 export async function configureSessionModel(
   session: Pick<
     AgentSession,
@@ -56,8 +57,14 @@ export async function configureSessionModel(
   model: string | undefined,
   effort?: EffortSelection
 ) {
+  assertConcreteModel(model);
   if (model && (await session.snapshot()).metadata.model !== model) {
     await confirmSessionControl(session, { type: 'setModel', model });
+    if ((await session.snapshot()).metadata.model !== model) {
+      throw new Error(
+        'The agent did not confirm the selected model. Select a model and try again.'
+      );
+    }
   }
   if (!effort) return;
   const options = (await session.snapshot()).metadata.configOptions;

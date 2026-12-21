@@ -11,7 +11,7 @@ import type { Accessor } from 'solid-js';
 import { agentKeys } from './keys';
 
 /**
- * `Agent` plus the roxd harness binding the backend now returns; the field
+ * `Agent` plus the macrod harness binding the backend now returns; the field
  * is not yet in the generated schema.
  */
 export type AgentWithHarnessId = Agent & { harness_id?: string | null };
@@ -24,7 +24,7 @@ export type CreateAgentParams = {
   description?: string;
   handle: string;
   harness: string;
-  /** The registered roxd harness to run on; omit for built-in harnesses. */
+  /** The registered macrod harness to run on; omit for built-in harnesses. */
   harnessId?: string;
   name: string;
   instructions: string;
@@ -34,7 +34,7 @@ export type CreateAgentParams = {
   /**
    * Whether the agent's sessions approve permission requests without asking.
    * Omit to defer to the runtime's default: built-in runtimes auto-accept,
-   * roxd prompts.
+   * macrod prompts.
    */
   autoAcceptPermissions?: boolean;
   /**
@@ -64,14 +64,6 @@ export function useAgentsQuery(enabled: Accessor<boolean> = () => true) {
     enabled: enabled(),
     queryFn: fetchAgents,
   }));
-}
-
-/** The saved agents, from the cache when fresh, for imperative callers. */
-export async function fetchAgentsList(): Promise<AgentWithHarnessId[]> {
-  return await queryClient.fetchQuery({
-    queryKey: agentKeys.list.queryKey,
-    queryFn: fetchAgents,
-  });
 }
 
 export function invalidateAgents() {
