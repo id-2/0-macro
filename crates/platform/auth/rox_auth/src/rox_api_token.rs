@@ -155,9 +155,22 @@ pub fn encode_macro_api_token(args: EncodeMacroApiTokenArgs) -> anyhow::Result<S
     let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
     header.kid = Some("macro".to_string());
 
+    #[derive(serde::Serialize)]
+    struct SignedClaims {
+        #[serde(flatten)]
+        token: RoxApiToken,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        jti: Option<Uuid>,
+    }
+    let signed = SignedClaims {
+        // The broker binds the precise access token to its grant. Equal user,
+        // client label and expiry must not make two grants share one token.
+        jti: (claims.agent_scope.as_deref() == Some("mcp")).then(Uuid::new_v4),
+        token: claims,
+    };
     let token = jsonwebtoken::encode(
         &header,
-        &claims,
+        &signed,
         &jsonwebtoken::EncodingKey::from_rsa_pem(args.private_key.as_ref())
             .context("failed to create encoding key")?,
     )

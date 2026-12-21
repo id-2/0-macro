@@ -29,6 +29,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import type { NotificationSource } from '@notifications/notification-source';
 import type { AgentSessionResponse } from '@service-agent-harness/generated/schemas';
 import { isSessionArchived } from '@service-agent-harness/session-archive';
+import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
 import { useSearchParams } from '@solidjs/router';
 import { EmptyStatePanel } from '@ui';
 import {
@@ -242,6 +243,10 @@ function AgentBlockContent(props: {
               title={() => metadata()?.title ?? undefined}
             />
             <AgentPreviewBanner />
+            <LiveArchiveContext
+              sessionId={sessionId()}
+              ownerId={session()?.ownerId}
+            />
             <ConnectorsOutageBanner dismissible class="mx-4 mt-3 shrink-0" />
             {/* The Changes pane opens beside the transcript; closed, the
                 transcript keeps the whole width. */}

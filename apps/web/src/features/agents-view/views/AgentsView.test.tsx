@@ -437,6 +437,10 @@ vi.mock('../phone-list', async (importOriginal) => {
 vi.mock('@queries/favorites/favorites', () => ({
   useFavoritesData: () => () => ({ favorites: [] }),
 }));
+vi.mock('./archived-conversations/imported-archives', () => ({
+  ImportedArchives: () => null,
+  ImportedArchiveDetail: () => null,
+}));
 vi.mock(
   './archived-conversations/archived-conversations',
   async (importOriginal) => {

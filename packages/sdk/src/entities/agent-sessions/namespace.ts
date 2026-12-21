@@ -1,9 +1,11 @@
 import type {
   AgentMode,
+  ArchiveSessionInput,
   AutoArchivePreferencesBody,
   CodingPreferencesBody,
   SandboxSize,
 } from '../../../generated/agent-harness/types.gen';
+import { unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
 import {
   AgentSession,
@@ -46,6 +48,22 @@ import {
  */
 export class AgentSessionNamespace {
   constructor(private readonly client: RoxClient) {}
+
+  /**
+   * Import a bounded batch of historical conversations the user selected.
+   * Preserve names, roles and timestamps. An archive has no executable
+   * runtime and each `(source, externalId)` is deduplicated for this account.
+   *
+   * @write
+   * @idempotent
+   */
+  async import(runId: string, sessions: ArchiveSessionInput[]) {
+    return unwrap(
+      await this.client.agentHarness.importAgentSessions({
+        body: { runId, sessions },
+      }),
+    );
+  }
 
   /** A handle to an agent session by id. Details load on first access. */
   byId(id: string): AgentSession {

@@ -60,6 +60,37 @@ function listed(tools: readonly Tool[]) {
 }
 
 describe('buildTools', () => {
+  test.each(['entity', 'method'] satisfies ToolGrouping[])(
+    'the %s onboarding tools can guide and import without offering human-only actions',
+    (grouping) => {
+      const tools = buildTools(catalog, grouping);
+      const byOperation = new Map(
+        tools.flatMap((tool) =>
+          [...tool.operations.keys()].map((name) => [name, tool] as const),
+        ),
+      );
+      expect(
+        byOperation.get('onboarding.status')?.annotations.readOnlyHint,
+      ).toBe(true);
+      expect(
+        byOperation.get('onboarding.connections')?.annotations.readOnlyHint,
+      ).toBe(true);
+      for (const operation of [
+        'onboarding.start',
+        'onboarding.advance',
+        'onboarding.requestConnections',
+        'onboarding.applyWorkspace',
+        'memory.import',
+        'agentSessions.import',
+      ]) {
+        expect(byOperation.get(operation)?.annotations.readOnlyHint).toBe(
+          false,
+        );
+      }
+      expect(byOperation.has('onboarding.rollback')).toBe(false);
+    },
+  );
+
   for (const grouping of ['entity', 'method'] satisfies ToolGrouping[]) {
     test(`the ${grouping} tool list matches its snapshot`, async () => {
       await expect(

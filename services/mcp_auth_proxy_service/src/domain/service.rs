@@ -15,6 +15,7 @@ use super::{
     access_token_clients::{AccessTokenClients, client_label},
     browser_binding::BrowserBinding,
     client_name::{ClientName, ReservedClientName},
+    connection_evidence::McpConnectionEvidence,
     models::{
         AccessToken, AuthorizationStart, AuthorizeRequest, CallbackRequest, ClientDelivery,
         ClientRegistrationRequest, ClientRegistrationResponse, CodeDelivery, ConsentPrompt,
@@ -157,6 +158,36 @@ pub trait InflightAuthStore: Send + Sync {
         code: &str,
     ) -> impl Future<Output = anyhow::Result<Option<IssuedAuthorizationCode>>> + Send;
 
+    /// Stores the encrypted upstream refresh token behind an existing broker binding.
+    fn store_refresh_secret(
+        &self,
+        _digest: &str,
+        _binding: &RefreshTokenBinding,
+        _upstream: &RefreshToken,
+    ) -> impl Future<Output = anyhow::Result<()>> + Send {
+        async { anyhow::bail!("encrypted MCP refresh storage is not configured") }
+    }
+
+    /// Reads an unexpired bound credential, claiming an exclusive refresh
+    /// lease when requested. Revocation can look it up independently.
+    fn read_refresh_secret(
+        &self,
+        _digest: &str,
+        _binding: &RefreshTokenBinding,
+        _claim: bool,
+    ) -> impl Future<Output = anyhow::Result<Option<RefreshToken>>> + Send {
+        async { anyhow::bail!("encrypted MCP refresh storage is not configured") }
+    }
+
+    /// Releases a refresh claim after a transient upstream failure.
+    fn release_refresh_claim(
+        &self,
+        _digest: &str,
+        _binding: &RefreshTokenBinding,
+    ) -> impl Future<Output = anyhow::Result<()>> + Send {
+        async { anyhow::bail!("encrypted MCP refresh storage is not configured") }
+    }
+
     /// Removes expired entries when the backing store requires manual cleanup.
     fn cleanup_expired(&self) -> impl Future<Output = anyhow::Result<()>> + Send;
 }
@@ -195,6 +226,7 @@ pub struct McpAuthProxyServiceImpl<I> {
     public_url: String,
     resources: McpResources,
     rox_api_tokens: Arc<dyn RoxApiTokenMinter>,
+    connection_evidence: Option<Arc<dyn McpConnectionEvidence>>,
 }
 
 impl<I> Clone for McpAuthProxyServiceImpl<I> {
@@ -210,6 +242,7 @@ impl<I> Clone for McpAuthProxyServiceImpl<I> {
             public_url: self.public_url.clone(),
             resources: self.resources.clone(),
             rox_api_tokens: Arc::clone(&self.rox_api_tokens),
+            connection_evidence: self.connection_evidence.clone(),
         }
     }
 }
@@ -246,7 +279,19 @@ where
             public_url,
             resources,
             rox_api_tokens,
+            connection_evidence: None,
         }
+    }
+
+    /// Install the grant and request evidence recorder on the public broker.
+    pub fn with_connection_evidence(mut self, evidence: Arc<dyn McpConnectionEvidence>) -> Self {
+        self.connection_evidence = Some(evidence);
+        self
+    }
+
+    /// The evidence recorder shared by the broker and MCP transport.
+    pub fn connection_evidence(&self) -> Option<Arc<dyn McpConnectionEvidence>> {
+        self.connection_evidence.clone()
     }
 
     /// Issues the broker code for upstream tokens and returns the client
@@ -326,54 +371,75 @@ where
         self.access_token_clients.clone()
     }
 
-    /// Records the client an access token was issued to. Like a failed
-    /// rebind, a failed write costs only the label on that token's writes, so
-    /// it is logged rather than withholding a token the user approved.
-    async fn bind_access_token(&self, access_token: &str, binding: &RefreshTokenBinding) {
+    /// The transport only accepts scoped tokens bound to an actual grant.
+    async fn bind_access_token(
+        &self,
+        access_token: &str,
+        binding: &RefreshTokenBinding,
+    ) -> Result<(), TokenExchangeError> {
         self.access_token_clients
             .bind(access_token, binding)
             .await
-            .unwrap_or_else(|error| {
-                tracing::error!(
-                    error=?error,
-                    client_id = %binding.client_id,
-                    "failed to record the client an access token was issued to"
-                );
-            });
+            .map_err(TokenExchangeError::RefreshTokenBindingStore)
     }
 
-    /// The access token `resource` is given for an upstream one, and the
-    /// seconds it is valid for: the upstream token itself, or a Macro API
-    /// token signed with the client's name, which may expire sooner.
     async fn access_token_for(
         &self,
         resource: McpResource,
-        upstream: AccessToken,
+        upstream: &AccessToken,
         client_id: &str,
         expires_in: u64,
-    ) -> Result<(AccessToken, u64), TokenExchangeError> {
-        match resource {
-            McpResource::Harness => Ok((upstream, expires_in)),
-            McpResource::Chatgpt => {
-                let client_name = self
-                    .client_registrations
-                    .find_client(client_id)
-                    .await
-                    .map_err(TokenExchangeError::ClientRegistrationStore)?
-                    .and_then(|client| client_label(&client.client_name));
+    ) -> Result<(AccessToken, u64, String), TokenExchangeError> {
+        let registration = self
+            .client_registrations
+            .find_client(client_id)
+            .await
+            .map_err(TokenExchangeError::ClientRegistrationStore)?;
+        let registered = registration
+            .as_ref()
+            .and_then(|client| client_label(&client.client_name));
+        let client_name = match resource {
+            McpResource::Chatgpt => "ChatGPT",
+            McpResource::Harness => registered.as_deref().unwrap_or(UNNAMED_CLIENT_NAME),
+        };
+        let minted = self
+            .rox_api_tokens
+            .mint(upstream, Some(client_name), Duration::from_secs(expires_in))
+            .await
+            .map_err(TokenExchangeError::MintAccessToken)?;
+        Ok((
+            minted.token,
+            minted.lifetime.as_secs(),
+            client_name.to_owned(),
+        ))
+    }
 
-                let minted = self
-                    .rox_api_tokens
-                    .mint(
-                        &upstream,
-                        client_name.as_deref(),
-                        Duration::from_secs(expires_in),
-                    )
-                    .await
-                    .map_err(TokenExchangeError::MintAccessToken)?;
-                Ok((minted.token, minted.lifetime.as_secs()))
-            }
+    async fn record_grant(&self, upstream: &AccessToken, client_name: &str, renewed: bool) {
+        if let Some(evidence) = &self.connection_evidence
+            && let Err(error) = evidence.grant(upstream, client_name, renewed).await
+        {
+            // The exchange already consumed the code or rotated the provider refresh
+            // token. Deliver it and let the first authenticated request supply evidence.
+            tracing::warn!(%error, "could not record MCP OAuth connection evidence");
         }
+    }
+
+    async fn issue_refresh_handle(
+        &self,
+        upstream: &RefreshToken,
+        binding: &RefreshTokenBinding,
+    ) -> Result<RefreshToken, TokenExchangeError> {
+        let handle = RefreshToken::from(format!("mcp_r1_{}", uuid::Uuid::new_v4()));
+        let digest = refresh_token_digest(&handle);
+        self.refresh_token_bindings
+            .bind(&digest, binding)
+            .await
+            .map_err(TokenExchangeError::RefreshTokenBindingStore)?;
+        self.inflight_auth
+            .store_refresh_secret(&digest, binding, upstream)
+            .await
+            .map_err(TokenExchangeError::RefreshTokenBindingStore)?;
+        Ok(handle)
     }
 
     /// Refreshes an upstream token for the client the refresh token belongs to.
@@ -394,6 +460,11 @@ where
             .refresh_token
             .ok_or(TokenExchangeError::RefreshTokenRequired)?;
 
+        // Legacy clients must authorize again; a former upstream credential
+        // must never be accepted by the broker as one of its own handles.
+        if !refresh_token.as_str().starts_with("mcp_r1_") {
+            return Err(TokenExchangeError::UnboundRefreshToken);
+        }
         let presented_digest = refresh_token_digest(&refresh_token);
         let binding = self
             .refresh_token_bindings
@@ -422,66 +493,70 @@ where
             return Err(TokenExchangeError::RevokedGrant);
         }
 
-        let tokens = self
-            .oauth_provider
-            .refresh_access_token(&refresh_token)
+        let upstream = self
+            .inflight_auth
+            .read_refresh_secret(&presented_digest, &binding, true)
             .await
-            .map_err(|error| {
-                if let UpstreamGrantError::InvalidGrant { .. } = error {
-                    tracing::warn!(
-                        %client_id,
-                        grant_id = %binding.grant_id,
-                        %error,
-                        "upstream refused the refresh token; the client must authorize again"
-                    );
-                } else {
-                    tracing::error!(
-                        %client_id,
-                        grant_id = %binding.grant_id,
-                        %error,
-                        "upstream refresh token exchange failed"
-                    );
+            .map_err(TokenExchangeError::RefreshTokenBindingStore)?
+            .ok_or(TokenExchangeError::UnboundRefreshToken)?;
+        let tokens = match tokio::time::timeout(
+            Duration::from_secs(30),
+            self.oauth_provider.refresh_access_token(&upstream),
+        )
+        .await
+        .unwrap_or_else(|_| Err(UpstreamGrantError::Unavailable { retry_after: None }))
+        {
+            Ok(tokens) => tokens,
+            Err(error) => {
+                if !matches!(&error, UpstreamGrantError::InvalidGrant { .. }) {
+                    if let Err(error) = self
+                        .inflight_auth
+                        .release_refresh_claim(&presented_digest, &binding)
+                        .await
+                    {
+                        tracing::warn!(%error, %client_id, "could not release MCP refresh claim");
+                    }
                 }
-                TokenExchangeError::RefreshFailed(error)
-            })?;
-        // Before rebinding, so a failed mint leaves the presented token bound.
-        let (access_token, expires_in) = self
-            .access_token_for(resource, tokens.access_token, &client_id, tokens.expires_in)
+                return Err(TokenExchangeError::RefreshFailed(error));
+            }
+        };
+        let (access_token, expires_in, client_name) = self
+            .access_token_for(
+                resource,
+                &tokens.access_token,
+                &client_id,
+                tokens.expires_in,
+            )
             .await?;
 
-        let rotated_digest = refresh_token_digest(&tokens.refresh_token);
-        // The upstream token is already issued at this point. A binding write
-        // that fails costs the client its next refresh, which it recovers from
-        // by authorizing again; discarding a token the user just approved
-        // costs them the session outright. So log and hand the token over.
-        let rebound = self
-            .refresh_token_bindings
-            .bind(&rotated_digest, &binding)
-            .await
-            .inspect_err(|error| {
-                tracing::error!(error=?error, %client_id, "failed to bind rotated refresh token");
-            })
-            .is_ok();
-
+        let refresh_token = self
+            .issue_refresh_handle(&tokens.refresh_token, &binding)
+            .await?;
         self.bind_access_token(access_token.as_str(), &binding)
-            .await;
-
-        if rebound && rotated_digest != presented_digest {
-            self.refresh_token_bindings
-                .unbind(&presented_digest)
+            .await?;
+        self.refresh_token_bindings
+            .unbind(&presented_digest)
+            .await
+            .map_err(TokenExchangeError::RefreshTokenBindingStore)?;
+        if self
+            .refresh_token_bindings
+            .is_grant_revoked(&binding.grant_id)
+            .await
+            .map_err(TokenExchangeError::RefreshTokenBindingStore)?
+        {
+            self.oauth_provider
+                .revoke_refresh_token(&tokens.refresh_token)
                 .await
-                .unwrap_or_else(|error| {
-                    tracing::error!(
-                        error=?error,
-                        %client_id,
-                        "failed to drop superseded refresh token binding"
-                    );
-                });
+                .map_err(TokenExchangeError::RefreshTokenBindingStore)?;
+            return Err(TokenExchangeError::RevokedGrant);
         }
+
+        self.record_grant(&tokens.access_token, &client_name, true)
+            .await;
 
         Ok(TokenResponse {
             access_token,
-            refresh_token: tokens.refresh_token,
+            refresh_token,
             token_type: "Bearer",
             expires_in,
         })
@@ -539,10 +614,10 @@ where
             None => return Err(TokenExchangeError::CodeVerifierRequired),
         }
 
-        let (access_token, expires_in) = self
+        let (access_token, expires_in, client_name) = self
             .access_token_for(
                 resource,
-                issued.access_token,
+                &issued.access_token,
                 &issued.client_id,
                 seconds_until(issued.access_token_expires_at),
             )
@@ -552,16 +627,18 @@ where
             client_id: issued.client_id,
             grant_id: uuid::Uuid::new_v4().to_string(),
         };
-        self.refresh_token_bindings
-            .bind(&refresh_token_digest(&issued.refresh_token), &binding)
-            .await
-            .map_err(TokenExchangeError::RefreshTokenBindingStore)?;
+        let refresh_token = self
+            .issue_refresh_handle(&issued.refresh_token, &binding)
+            .await?;
         self.bind_access_token(access_token.as_str(), &binding)
+            .await?;
+
+        self.record_grant(&issued.access_token, &client_name, false)
             .await;
 
         Ok(TokenResponse {
             access_token,
-            refresh_token: issued.refresh_token,
+            refresh_token,
             token_type: "Bearer",
             expires_in,
         })
@@ -995,10 +1072,22 @@ where
             .revoke_grant(&binding.grant_id)
             .await
             .map_err(RevokeTokenError::RefreshTokenBindingStore)?;
-        self.oauth_provider
-            .revoke_refresh_token(&token)
-            .await
-            .map_err(RevokeTokenError::UpstreamRevocationFailed)?;
+        let upstream = if token.as_str().starts_with("mcp_r1_") {
+            self.inflight_auth
+                .read_refresh_secret(&digest, &binding, false)
+                .await
+                .map_err(RevokeTokenError::RefreshTokenBindingStore)?
+        } else {
+            // A client can explicitly retire its own recorded legacy grant.
+            // The raw upstream value is never returned or used for refresh.
+            Some(token)
+        };
+        if let Some(upstream) = upstream {
+            self.oauth_provider
+                .revoke_refresh_token(&upstream)
+                .await
+                .map_err(RevokeTokenError::UpstreamRevocationFailed)?;
+        }
         self.refresh_token_bindings
             .unbind(&digest)
             .await

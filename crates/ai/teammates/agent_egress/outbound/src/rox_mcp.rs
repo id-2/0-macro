@@ -328,6 +328,32 @@ impl RoxApiTokenSigner {
         self.sign(owner, lifetime_seconds, claims).await
     }
 
+    /// Mint a credential for an MCP caller or the public MCP code sandbox.
+    /// A managed session keeps its narrower scope when it already has one.
+    pub async fn mint_for_mcp(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        lifetime_seconds: usize,
+        agent_id: rox_uuid::Uuid,
+        agent_via: Option<String>,
+        correlation: Option<SignedCorrelation>,
+    ) -> Result<String, EgressError> {
+        let claims = SignedClaims {
+            agent_id: Some(agent_id),
+            agent_via,
+            agent_session_id: None,
+            agent_correlation_id: correlation.map(|correlation| correlation.id),
+            agent_scope: Some(
+                correlation
+                    .and_then(|correlation| correlation.scope)
+                    .unwrap_or(agent_attribution::scope::SessionScope::Mcp),
+            ),
+            routine_id: None,
+            routine_run: None,
+        };
+        self.sign(owner, lifetime_seconds, claims).await
+    }
+
     /// Mint an owner credential for one run of `routine_id`, signed with that
     /// routine so the events its writes produce never trigger routines, and
     /// with `run` so the AI it spends is attributed to that run; a dry run

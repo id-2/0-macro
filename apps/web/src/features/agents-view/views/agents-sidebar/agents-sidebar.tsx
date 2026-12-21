@@ -12,7 +12,7 @@ import {
   useContentTransform,
 } from '@app/lib/extension-host/views/content-transform';
 import { ExtensionSidebarGroups } from '@app/lib/extension-host/views/sidebar-groups';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { unreadFilterFn } from '@entity/utils/filter';
 import type { ObjectRef } from '@rox-one/extension-sdk';
@@ -54,6 +54,7 @@ export type DesktopAgentsSidebarProps = ConversationFiltersProps & {
   activePage?: AgentsPage;
   /** The viewer's owned agent teammates, above the conversation lists. */
   teammates?: JSX.Element;
+  importedArchives?: JSX.Element;
   onOpenPage: (page: AgentsPage) => void;
   onCreateAgent: (kind: AgentKind) => void;
   onCreateRoutine: () => void;
@@ -215,7 +216,9 @@ export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
   );
   const emptyText = () => {
     if (props.search.trim())
-      return t('agentWork.noSearchMatches', { query: props.search.trim() });
+      return interfaceLanguage() === 'en'
+        ? 'No Rox conversations match.'
+        : 'Среди диалогов Rox совпадений нет.';
     if (activeFilterCount(props.filters)) return t('agentWork.noFilterMatches');
     return t('agentWork.noConversations');
   };
@@ -381,6 +384,7 @@ export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
                   renderRows={(rows) => renderRows(rows)}
                 />
                 {renderRows(transformedConversations().items)}
+                {props.importedArchives}
                 <Show when={props.loading && visibleCount() === 0}>
                   <ConversationSkeleton />
                 </Show>

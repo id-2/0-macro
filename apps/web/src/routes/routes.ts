@@ -3,7 +3,12 @@ import {
   AGENTS_ARCHIVE_ROUTE_ID,
   AGENTS_ARCHIVE_VIEW_ID,
 } from '@app/features/agents-view/archive-navigation';
-import { agentsRouteSegments } from '@app/features/agents-view/core/route';
+import {
+  AGENTS_ARCHIVE_PATH,
+  AGENTS_WORKSPACE_MOUNT,
+  agentsRouteSegments,
+  IMPORTED_ARCHIVE_SECTION,
+} from '@app/features/agents-view/core/route';
 import { agentDetailSearch } from '@app/features/block-agent/agent-route';
 import {
   databaseDetailSearch,
@@ -501,14 +506,12 @@ export const settingsRoute = defineRoute({
   externalSearch: ['pair', 'createAgent'],
 });
 
-// The Agents list and its conversations share one workspace mount, so picking
-// a conversation swaps the pane beside the sidebar instead of rebuilding both.
-const AGENTS_WORKSPACE_MOUNT = 'agents-workspace';
+export { importedArchiveRoute } from '@app/features/agents-view/archive-navigation';
 
 export const agentsArchiveRoute = defineRoute({
   info: OPEN_TO_AGENTS,
   id: AGENTS_ARCHIVE_ROUTE_ID,
-  path: 'agents/archive',
+  path: AGENTS_ARCHIVE_PATH,
   mountKey: AGENTS_WORKSPACE_MOUNT,
   search: '*' as const,
   claim: () => ({ namespace: 'component', id: AGENTS_ARCHIVE_VIEW_ID }),
@@ -655,6 +658,7 @@ export const homeSplitRoute = defineRoute({
   id: 'view-home',
   path: 'home',
   search: '*' as const,
+  externalSearch: ['agentSetup'],
 });
 
 export const recentRoute = defineRoute({
@@ -1263,7 +1267,7 @@ export const legacyContentRoute = defineRoute({
       if (section === 'agent-dms' && conversationId) {
         return { namespace: 'block', id: `channel:${conversationId}` };
       }
-      if (section && conversationId) {
+      if (section && conversationId && section !== IMPORTED_ARCHIVE_SECTION) {
         return {
           namespace: section === 'agent-chats' ? 'chat' : 'agent',
           id: conversationId,

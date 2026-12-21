@@ -13,6 +13,7 @@ import {
   agentsRoute,
   agentsViewRoute,
   appRoute,
+  importedArchiveRoute,
   legacyContentRoute,
   notFoundRoute,
 } from '@app/routes/routes';
@@ -33,6 +34,7 @@ import {
   agentsArchiveContent,
   agentsArchiveLocation,
 } from './archive-navigation';
+import { importedArchiveRouteId } from './core/route';
 import { leaveAgentsPage } from './primitives/open-page';
 
 vi.mock('@components/app/split-layout/componentRegistry', () => ({
@@ -55,6 +57,7 @@ const definitions: SplitRoutes = {
       ...appRoute,
       children: [
         agentsArchiveRoute,
+        importedArchiveRoute,
         agentsRoute,
         agentsViewRoute,
         legacyContentRoute,
@@ -111,6 +114,20 @@ afterEach(() => {
 });
 
 describe('archived Agents route', () => {
+  it('round-trips imported archive detail independently of the active session route', () => {
+    const id = '12345678-1234-4234-a234-123456789012';
+    const path = `/agents/archive/${id}`;
+    const { manager, history } = setup(path);
+    const content = manager.activeSplit()?.content();
+    expect(content).toMatchObject({ type: 'component', id: importedArchiveRouteId(id) });
+    const location = resolveContentLocation(routes, content!);
+    expect(formatPanePath(routes, location.route)).toBe(path);
+    expect(history.read().path).toBe(path);
+    expect(splitContentFromLocation(location)).toEqual({
+      type: 'component',
+      id: importedArchiveRouteId(id),
+    });
+  });
   it('resolves archive before the agent-session parameter and survives a deep-link reload', () => {
     const route = decodePane(routes, ['agents', 'archive'])!;
     expect(formatPanePath(routes, route)).toBe('/agents/archive');

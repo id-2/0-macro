@@ -1,12 +1,9 @@
 import { interfaceLanguage, t } from '@app/lib/i18n';
+import IconOpenAI from '@core/component/AI/assets/openai.svg';
+import IconClaude from '@icon/claude-color.svg';
 import IconGoogleCalendar from '@icon/import/google-calendar.svg';
-import IconGoogleDrive from '@icon/import/google-drive.svg';
-import IconJira from '@icon/import/jira.svg';
-import IconNotion from '@icon/import/notion.svg';
 import IconGithub from '@icon/mcp-github.svg';
-import IconLinear from '@icon/mcp-linear.svg';
 import IconOutlook from '@icon/outlook-color.svg';
-import IconSlack from '@icon/slack-color.svg';
 import type { PromotionLogo } from '../components/logo-stack';
 
 type PromotionCopy = {
@@ -29,28 +26,18 @@ const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
 
 export const HOME_SETUP_PROMOTION = {
   id: 'home-setup',
-  logos: [
-    logo('Slack', IconSlack),
-    logo('Notion', IconNotion),
-    logo('Linear', IconLinear),
-    logo('GitHub', IconGithub),
-    logo('Google Drive', IconGoogleDrive),
-    logo('Jira', IconJira),
-  ],
+  logos: [logo('Claude', IconClaude), logo('ChatGPT', IconOpenAI)],
   get headline() {
-    return tr('Сделайте Rox центром работы', 'Make Rox your home base');
+    return tr('Настройте Rox с вашим ИИ', 'Set up Rox with your AI');
   },
   get pitch() {
     return tr(
-      'Подключите привычные инструменты и пригласите коллег в Rox.',
-      'Connect the tools you use every day and invite teammates to work in Rox.'
+      'Перенесите привычки и чаты, подключите рабочие сервисы.',
+      'Bring your preferences and chats, and connect the services you use.'
     );
   },
   get action() {
-    return tr('Подключить инструменты', 'Connect tools');
-  },
-  get secondaryAction() {
-    return tr('Пригласить команду', 'Invite team');
+    return tr('Начать настройку', 'Start setup');
   },
 } satisfies PromotionCopy;
 

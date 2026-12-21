@@ -14,6 +14,10 @@ pub enum MemoryError {
     InvalidLine,
     #[error("memory content must be one nonempty line and the document must fit in 32000 bytes")]
     InvalidContent,
+    #[error("memory import requires between 1 and 32 lines within the batch byte limit")]
+    InvalidImportBatch,
+    #[error("memory import requires an active onboarding run for the caller")]
+    ImportRunUnavailable,
     #[error("activity date must be a completed UTC day after the last generated day")]
     InvalidDate,
     #[error("activity is only available to its owner or a current teammate")]
@@ -81,6 +85,13 @@ pub trait MemoryService: Send + Sync + 'static {
         edit: &MemoryEdit,
     ) -> impl Future<Output = Result<ExplicitMemory>> + Send;
 
+    /// Review and merge a batch into the caller's private explicit memory.
+    fn import_explicit_memory(
+        &self,
+        user: RoxUserIdStr<'static>,
+        request: &ImportExplicitMemoryRequest,
+    ) -> impl Future<Output = Result<ImportExplicitMemoryResponse>> + Send;
+
     /// Professional activity of the caller or a current teammate, inclusive dates.
     fn get_user_activity(
         &self,
@@ -91,7 +102,10 @@ pub trait MemoryService: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Vec<Activity>>> + Send;
 }
 
-use super::models::{Activity, ExplicitMemory, MemoryEdit, MemoryKind, Piece, StagedPieces};
+use super::models::{
+    Activity, ExplicitMemory, ImportExplicitMemoryRequest, ImportExplicitMemoryResponse,
+    MemoryEdit, MemoryKind, Piece, StagedPieces,
+};
 use chrono::NaiveDate;
 
 /// A consistent generation input; profile revision guards every generated write.
@@ -139,12 +153,30 @@ pub trait ComposedMemoryRepo: MemoryRepo {
         &self,
         user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<ExplicitMemory>> + Send;
+    /// Compare-and-swap explicit memory and invalidate or shift provenance for the same line edit.
     fn save_explicit(
         &self,
         user: &RoxUserIdStr<'_>,
         expected: i64,
         content: &str,
+        edit: &MemoryEdit,
     ) -> impl Future<Output = Result<ExplicitMemory>> + Send;
+    /// Check ownership and activity before sending any content for privacy review.
+    fn check_import_run(
+        &self,
+        user: &RoxUserIdStr<'_>,
+        run_id: Uuid,
+    ) -> impl Future<Output = Result<()>> + Send;
+    /// Lock the still-active run, compare the revision, and record each appended line
+    /// in the same transaction as its text. With zero additions, only verify admission and revision.
+    fn save_import(
+        &self,
+        user: &RoxUserIdStr<'_>,
+        run_id: Uuid,
+        expected: i64,
+        content: &str,
+        appended: usize,
+    ) -> impl Future<Output = Result<()>> + Send;
     fn snapshot(
         &self,
         user: &RoxUserIdStr<'_>,

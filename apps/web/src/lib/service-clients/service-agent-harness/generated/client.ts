@@ -24,6 +24,12 @@ import type {
   AnswerToolApprovalRequest,
   AnswerToolApprovalResponse,
   AppConnectedRequest,
+  ArchiveContext,
+  ArchiveDetail,
+  ArchiveErrorBody,
+  ArchiveImportRequest,
+  ArchiveImportResponse,
+  ArchivePage,
   AutoArchiveOverridesBody,
   AutoArchivePreferencesBody,
   BrowserNetworkEvents,
@@ -44,6 +50,8 @@ import type {
   ConnectedToolSearch,
   ConnectMcpServer,
   ConnectMcpServerResponse,
+  ContinueArchiveRequest,
+  ContinueArchiveResponse,
   ControlRequest,
   ControlResponse,
   CreateAgentSessionRequest,
@@ -62,6 +70,7 @@ import type {
   GetAgentSessionActivityParams,
   LinkedTaskResponse,
   LinkTaskRequest,
+  ListAgentArchivesParams,
   ListAgentRepositoryBranchesParams,
   ListTeamAgentBrowserNetworkEventsParams,
   ListTeammateEventsParams,
@@ -1260,6 +1269,192 @@ export const createAgentSession = async (
 };
 
 /**
+ * @summary List or search the caller's archives without loading any message bodies.
+ */
+export type listAgentArchivesResponse200 = {
+  data: ArchivePage;
+  status: 200;
+};
+
+export type listAgentArchivesResponse400 = {
+  data: ArchiveErrorBody;
+  status: 400;
+};
+
+export type listAgentArchivesResponseSuccess = listAgentArchivesResponse200 & {
+  headers: Headers;
+};
+export type listAgentArchivesResponseError = listAgentArchivesResponse400 & {
+  headers: Headers;
+};
+
+export type listAgentArchivesResponse =
+  | listAgentArchivesResponseSuccess
+  | listAgentArchivesResponseError;
+
+export const getListAgentArchivesUrl = (params?: ListAgentArchivesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/agent-sessions/archives?${stringifiedParams}`
+    : `/agent-sessions/archives`;
+};
+
+export const listAgentArchives = async (
+  params?: ListAgentArchivesParams,
+  options?: RequestInit
+): Promise<listAgentArchivesResponse> => {
+  const res = await fetch(getListAgentArchivesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAgentArchivesResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listAgentArchivesResponse;
+};
+
+/**
+ * @summary Read a transcript as plain text for its owner.
+ */
+export type getAgentArchiveResponse200 = {
+  data: ArchiveDetail;
+  status: 200;
+};
+
+export type getAgentArchiveResponse404 = {
+  data: ArchiveErrorBody;
+  status: 404;
+};
+
+export type getAgentArchiveResponseSuccess = getAgentArchiveResponse200 & {
+  headers: Headers;
+};
+export type getAgentArchiveResponseError = getAgentArchiveResponse404 & {
+  headers: Headers;
+};
+
+export type getAgentArchiveResponse =
+  | getAgentArchiveResponseSuccess
+  | getAgentArchiveResponseError;
+
+export const getGetAgentArchiveUrl = (archiveId: string) => {
+  return `/agent-sessions/archives/${archiveId}`;
+};
+
+export const getAgentArchive = async (
+  archiveId: string,
+  options?: RequestInit
+): Promise<getAgentArchiveResponse> => {
+  const res = await fetch(getGetAgentArchiveUrl(archiveId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAgentArchiveResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getAgentArchiveResponse;
+};
+
+/**
+ * @summary Start a separate live session. The only imported context is an owner-only
+backlink; transcript text is never used as a prompt or runtime instructions.
+ */
+export type continueAgentArchiveResponse200 = {
+  data: ContinueArchiveResponse;
+  status: 200;
+};
+
+export type continueAgentArchiveResponse400 = {
+  data: ArchiveErrorBody;
+  status: 400;
+};
+
+export type continueAgentArchiveResponse403 = {
+  data: ArchiveErrorBody;
+  status: 403;
+};
+
+export type continueAgentArchiveResponse404 = {
+  data: ArchiveErrorBody;
+  status: 404;
+};
+
+export type continueAgentArchiveResponse409 = {
+  data: ArchiveErrorBody;
+  status: 409;
+};
+
+export type continueAgentArchiveResponse429 = {
+  data: ArchiveErrorBody;
+  status: 429;
+};
+
+export type continueAgentArchiveResponseSuccess =
+  continueAgentArchiveResponse200 & {
+    headers: Headers;
+  };
+export type continueAgentArchiveResponseError = (
+  | continueAgentArchiveResponse400
+  | continueAgentArchiveResponse403
+  | continueAgentArchiveResponse404
+  | continueAgentArchiveResponse409
+  | continueAgentArchiveResponse429
+) & {
+  headers: Headers;
+};
+
+export type continueAgentArchiveResponse =
+  | continueAgentArchiveResponseSuccess
+  | continueAgentArchiveResponseError;
+
+export const getContinueAgentArchiveUrl = (archiveId: string) => {
+  return `/agent-sessions/archives/${archiveId}/continue`;
+};
+
+export const continueAgentArchive = async (
+  archiveId: string,
+  continueArchiveRequest: ContinueArchiveRequest,
+  options?: RequestInit
+): Promise<continueAgentArchiveResponse> => {
+  const res = await fetch(getContinueAgentArchiveUrl(archiveId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(continueArchiveRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: continueAgentArchiveResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as continueAgentArchiveResponse;
+};
+
+/**
  * @summary List the sessions associated with a pull request that the caller can view.
  */
 export type agentSessionsForPullRequestResponse200 = {
@@ -1390,6 +1585,90 @@ export const agentSessionsForPullRequests = async (
     status: res.status,
     headers: res.headers,
   } as agentSessionsForPullRequestsResponse;
+};
+
+/**
+ * @summary Import read-only transcripts for the verified caller's onboarding run.
+ */
+export type importAgentSessionsResponse200 = {
+  data: ArchiveImportResponse;
+  status: 200;
+};
+
+export type importAgentSessionsResponse400 = {
+  data: ArchiveErrorBody;
+  status: 400;
+};
+
+export type importAgentSessionsResponse403 = {
+  data: ArchiveErrorBody;
+  status: 403;
+};
+
+export type importAgentSessionsResponse409 = {
+  data: ArchiveErrorBody;
+  status: 409;
+};
+
+export type importAgentSessionsResponse413 = {
+  data: ArchiveErrorBody;
+  status: 413;
+};
+
+export type importAgentSessionsResponse429 = {
+  data: ArchiveErrorBody;
+  status: 429;
+};
+
+export type importAgentSessionsResponse503 = {
+  data: ArchiveErrorBody;
+  status: 503;
+};
+
+export type importAgentSessionsResponseSuccess =
+  importAgentSessionsResponse200 & {
+    headers: Headers;
+  };
+export type importAgentSessionsResponseError = (
+  | importAgentSessionsResponse400
+  | importAgentSessionsResponse403
+  | importAgentSessionsResponse409
+  | importAgentSessionsResponse413
+  | importAgentSessionsResponse429
+  | importAgentSessionsResponse503
+) & {
+  headers: Headers;
+};
+
+export type importAgentSessionsResponse =
+  | importAgentSessionsResponseSuccess
+  | importAgentSessionsResponseError;
+
+export const getImportAgentSessionsUrl = () => {
+  return `/agent-sessions/import`;
+};
+
+export const importAgentSessions = async (
+  archiveImportRequest: ArchiveImportRequest,
+  options?: RequestInit
+): Promise<importAgentSessionsResponse> => {
+  const res = await fetch(getImportAgentSessionsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(archiveImportRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: importAgentSessionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as importAgentSessionsResponse;
 };
 
 /**
@@ -1855,6 +2134,57 @@ export const reportAgentSessionAppConnected = async (
     status: res.status,
     headers: res.headers,
   } as reportAgentSessionAppConnectedResponse;
+};
+
+/**
+ * @summary Read an archive reference only while both records belong to the caller.
+ */
+export type getAgentSessionArchiveContextResponse200 = {
+  data: ArchiveContext;
+  status: 200;
+};
+
+export type getAgentSessionArchiveContextResponse404 = {
+  data: ArchiveErrorBody;
+  status: 404;
+};
+
+export type getAgentSessionArchiveContextResponseSuccess =
+  getAgentSessionArchiveContextResponse200 & {
+    headers: Headers;
+  };
+export type getAgentSessionArchiveContextResponseError =
+  getAgentSessionArchiveContextResponse404 & {
+    headers: Headers;
+  };
+
+export type getAgentSessionArchiveContextResponse =
+  | getAgentSessionArchiveContextResponseSuccess
+  | getAgentSessionArchiveContextResponseError;
+
+export const getGetAgentSessionArchiveContextUrl = (sessionId: string) => {
+  return `/agent-sessions/${sessionId}/archive-context`;
+};
+
+export const getAgentSessionArchiveContext = async (
+  sessionId: string,
+  options?: RequestInit
+): Promise<getAgentSessionArchiveContextResponse> => {
+  const res = await fetch(getGetAgentSessionArchiveContextUrl(sessionId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAgentSessionArchiveContextResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getAgentSessionArchiveContextResponse;
 };
 
 /**

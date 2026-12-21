@@ -1,6 +1,7 @@
 //! Persisted memory components and calendar periods.
 use super::ports::{MemoryError, Result};
 use chrono::{Datelike, Duration, NaiveDate};
+use rox_uuid::Uuid;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, Display, EnumString};
@@ -89,6 +90,64 @@ pub struct ExplicitMemory {
     pub revision: i64,
 }
 
+pub const MAX_IMPORT_MEMORY_LINES: usize = 32;
+pub const MAX_IMPORT_MEMORY_BODY_BYTES: usize = 128 * 1024;
+pub(crate) const MAX_EXPLICIT_MEMORY_BYTES: usize = 32_000;
+
+pub(crate) fn valid_explicit_line(line: &str) -> bool {
+    line.len() <= MAX_EXPLICIT_MEMORY_BYTES
+        && !line.contains(['\n', '\r', '\0'])
+        && !line.trim().is_empty()
+}
+
+/// A batch of private memory statements for an active agent onboarding run.
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportExplicitMemoryRequest {
+    pub run_id: Uuid,
+    /// Between 1 and 32 one-line statements. Invalid entries are reported by index.
+    #[schema(min_items = 1, max_items = 32)]
+    pub lines: Vec<String>,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct ImportExplicitMemoryResponse {
+    /// Results in the same order as the input, without echoing its contents.
+    pub items: Vec<MemoryImportItem>,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct MemoryImportItem {
+    /// Zero-based input position.
+    pub index: usize,
+    pub status: MemoryImportStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<MemoryImportReason>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum MemoryImportStatus {
+    Added,
+    Duplicate,
+    Rejected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum MemoryImportReason {
+    InvalidLine,
+    Privacy,
+    Capacity,
+}
+
+/// Durable counts from rolling back one run's memory, excluding lines the user deleted.
+#[derive(Debug)]
+pub struct MemoryRollbackCounts {
+    pub removed: usize,
+    pub preserved: usize,
+}
+
 /// An edit to one one-based line. A revision is required to prevent replay
 /// or concurrent edits from inserting twice or deleting a different line.
 #[derive(Debug, Clone, Deserialize, JsonSchema, utoipa::ToSchema)]
@@ -102,7 +161,7 @@ pub enum MemoryEdit {
 impl MemoryEdit {
     /// Apply an edit without truncation or silently accepting an invalid line.
     pub fn apply(&self, memory: &str) -> Result<String> {
-        let mut lines: Vec<_> = memory.lines().map(str::to_owned).collect();
+        let mut lines: Vec<_> = memory.lines().collect();
         let (line, content, insert) = match self {
             Self::Insert { line, content } => (*line, Some(content), true),
             Self::Replace { line, content } => (*line, Some(content), false),
@@ -113,19 +172,19 @@ impl MemoryEdit {
             return Err(MemoryError::InvalidLine);
         }
         if let Some(content) = content {
-            if content.trim().is_empty() || content.contains(['\n', '\r']) {
+            if !valid_explicit_line(content) {
                 return Err(MemoryError::InvalidContent);
             }
             if insert {
-                lines.insert(index, content.clone());
+                lines.insert(index, content);
             } else {
-                lines[index] = content.clone();
+                lines[index] = content;
             }
         } else {
             lines.remove(index);
         }
         let result = lines.join("\n");
-        if result.len() > 32_000 {
+        if result.len() > MAX_EXPLICIT_MEMORY_BYTES {
             return Err(MemoryError::InvalidContent);
         }
         Ok(result)

@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AddConnectorServerData, AddConnectorServerErrors, AddConnectorServerResponses, AddManagedConnectorServerData, AddManagedConnectorServerErrors, AddManagedConnectorServerResponses, BrowseConnectorCatalogData, BrowseConnectorCatalogErrors, BrowseConnectorCatalogResponses, CallToolData, CallToolErrors, CallToolResponses, CancelNotionHandlerData, CancelNotionHandlerErrors, CancelNotionHandlerResponses, CancelWorkspaceHandlerData, CancelWorkspaceHandlerResponses, CompleteConnectorConnectData, CompleteConnectorConnectErrors, CompleteConnectorConnectResponses, CompleteHandlerData, CompleteHandlerErrors, CompleteHandlerResponses, CompleteManagedConnectorConnectData, CompleteManagedConnectorConnectErrors, CompleteManagedConnectorConnectResponses, ConnectorOauthCallbackData, ConnectorOauthCallbackErrors, ConnectorOauthCallbackResponses, ConnectorOauthClientMetadataData, ConnectorOauthClientMetadataResponses, CopyChatData, CopyChatErrors, CopyChatResponses, CreateChatData, CreateChatErrors, CreateChatResponses, CreateConfirmedCalendarEventData, CreateConfirmedCalendarEventErrors, CreateConfirmedCalendarEventResponses, DecisionsBatchData, DecisionsBatchErrors, DecisionsBatchResponses, DecisionsData, DecisionsErrors, DecisionsResponses, DeclineImportEntityData, DeclineImportEntityErrors, DeclineImportEntityResponses, DeleteChatData, DeleteChatErrors, DeleteChatResponses, DiscoverHandlerData, DiscoverHandlerErrors, DiscoverHandlerResponses, DismissedPromptsHandlerData, DismissedPromptsHandlerErrors, DismissedPromptsHandlerResponses, DismissPromptHandlerData, DismissPromptHandlerErrors, DismissPromptHandlerResponses, EditExplicitMemoryData, EditExplicitMemoryErrors, EditExplicitMemoryResponses, FetchWebPageData, FetchWebPageErrors, FetchWebPageResponses, FinishConnectorCallbackData, FinishConnectorCallbackErrors, FinishConnectorCallbackResponses, GenerateDatabaseQueryData, GenerateDatabaseQueryErrors, GenerateDatabaseQueryResponses, GenerateImageData, GenerateImageErrors, GenerateImageResponses, GetBatchPreviewData, GetBatchPreviewErrors, GetBatchPreviewResponses, GetChatData, GetChatErrors, GetChatHistoryBatchMessagesHandlerData, GetChatHistoryBatchMessagesHandlerErrors, GetChatHistoryBatchMessagesHandlerResponses, GetChatHistoryHandlerData, GetChatHistoryHandlerErrors, GetChatHistoryHandlerResponses, GetChatPermissionsData, GetChatPermissionsErrors, GetChatPermissionsResponses, GetChatResponses, GetChatsForAttachmentHandlerData, GetChatsForAttachmentHandlerErrors, GetChatsForAttachmentHandlerResponses, GetCitationHandlerData, GetCitationHandlerErrors, GetCitationHandlerResponses, GetMemoryHandlerData, GetMemoryHandlerErrors, GetMemoryHandlerResponses, GetStateHandler2Data, GetStateHandler2Errors, GetStateHandler2Responses, GetStateHandlerData, GetStateHandlerErrors, GetStateHandlerResponses, GetUsageHandlerData, GetUsageHandlerErrors, GetUsageHandlerResponses, GetUserActivityData, GetUserActivityErrors, GetUserActivityResponses, HealthHandlerData, HealthHandlerResponses, ImportNotionPageData, ImportNotionPageErrors, ImportNotionPageResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListImportEntitiesData, ListImportEntitiesErrors, ListImportEntitiesResponses, ListManagedConnectorsData, ListManagedConnectorsErrors, ListManagedConnectorsResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, NotionReportHandlerData, NotionReportHandlerErrors, NotionReportHandlerResponses, PatchChatData, PatchChatErrors, PatchChatResponses, PermanentlyDeleteChatData, PermanentlyDeleteChatErrors, PermanentlyDeleteChatResponses, ReadExplicitMemoryData, ReadExplicitMemoryErrors, ReadExplicitMemoryResponses, ReadMyActivityData, ReadMyActivityErrors, ReadMyActivityResponses, ReadSkillData, ReadSkillErrors, ReadSkillResponses, RejectToolCallData, RejectToolCallErrors, RejectToolCallResponses, RemoveConnectorData, RemoveConnectorErrors, RemoveConnectorResponses, RemoveManagedConnectorData, RemoveManagedConnectorErrors, RemoveManagedConnectorResponses, RevertDeleteChatData, RevertDeleteChatErrors, RevertDeleteChatResponses, RunImportHandlerData, RunImportHandlerErrors, RunImportHandlerResponses, SearchWebData, SearchWebErrors, SearchWebResponses, SendChatMessageData, SendChatMessageErrors, SendChatMessageResponses, SendConfirmedEmailData, SendConfirmedEmailErrors, SendConfirmedEmailResponses, SetPricingHandlerData, SetPricingHandlerErrors, SetPricingHandlerResponses, StartConnectorConnectData, StartConnectorConnectErrors, StartConnectorConnectResponses, StartManagedConnectorConnectData, StartManagedConnectorConnectErrors, StartManagedConnectorConnectResponses, StopChatStreamData, StopChatStreamErrors, StopChatStreamResponses, StructuredCompletionData, StructuredCompletionErrors, StructuredCompletionResponses, TrackImportEntityData, TrackImportEntityErrors, TrackImportEntityResponses, UpdateConnectorData, UpdateConnectorErrors, UpdateConnectorResponses, UpdateManagedConnectorData, UpdateManagedConnectorErrors, UpdateManagedConnectorResponses, UpdateToolCallData, UpdateToolCallErrors, UpdateToolCallResponses, UpdateToolResponseData, UpdateToolResponseErrors, UpdateToolResponseResponses, WorkspaceReportHandlerData, WorkspaceReportHandlerResponses } from './types.gen.js';
+import type { AddConnectorServerData, AddConnectorServerErrors, AddConnectorServerResponses, AddManagedConnectorServerData, AddManagedConnectorServerErrors, AddManagedConnectorServerResponses, AdvanceAgentOnboardingData, AdvanceAgentOnboardingErrors, AdvanceAgentOnboardingResponses, ApplyAgentOnboardingWorkspaceData, ApplyAgentOnboardingWorkspaceErrors, ApplyAgentOnboardingWorkspaceResponses, BrowseConnectorCatalogData, BrowseConnectorCatalogErrors, BrowseConnectorCatalogResponses, CallToolData, CallToolErrors, CallToolResponses, CancelNotionHandlerData, CancelNotionHandlerErrors, CancelNotionHandlerResponses, CancelWorkspaceHandlerData, CancelWorkspaceHandlerResponses, CompleteConnectorConnectData, CompleteConnectorConnectErrors, CompleteConnectorConnectResponses, CompleteHandlerData, CompleteHandlerErrors, CompleteHandlerResponses, CompleteManagedConnectorConnectData, CompleteManagedConnectorConnectErrors, CompleteManagedConnectorConnectResponses, ConnectorOauthCallbackData, ConnectorOauthCallbackErrors, ConnectorOauthCallbackResponses, ConnectorOauthClientMetadataData, ConnectorOauthClientMetadataResponses, CopyChatData, CopyChatErrors, CopyChatResponses, CreateChatData, CreateChatErrors, CreateChatResponses, CreateConfirmedCalendarEventData, CreateConfirmedCalendarEventErrors, CreateConfirmedCalendarEventResponses, DecisionsBatchData, DecisionsBatchErrors, DecisionsBatchResponses, DecisionsData, DecisionsErrors, DecisionsResponses, DeclineImportEntityData, DeclineImportEntityErrors, DeclineImportEntityResponses, DeleteChatData, DeleteChatErrors, DeleteChatResponses, DiscoverHandlerData, DiscoverHandlerErrors, DiscoverHandlerResponses, DismissedPromptsHandlerData, DismissedPromptsHandlerErrors, DismissedPromptsHandlerResponses, DismissPromptHandlerData, DismissPromptHandlerErrors, DismissPromptHandlerResponses, EditExplicitMemoryData, EditExplicitMemoryErrors, EditExplicitMemoryResponses, FetchWebPageData, FetchWebPageErrors, FetchWebPageResponses, FinishConnectorCallbackData, FinishConnectorCallbackErrors, FinishConnectorCallbackResponses, GenerateDatabaseQueryData, GenerateDatabaseQueryErrors, GenerateDatabaseQueryResponses, GenerateImageData, GenerateImageErrors, GenerateImageResponses, GetAgentOnboardingConnectionsData, GetAgentOnboardingConnectionsErrors, GetAgentOnboardingConnectionsResponses, GetAgentOnboardingData, GetAgentOnboardingErrors, GetAgentOnboardingResponses, GetBatchPreviewData, GetBatchPreviewErrors, GetBatchPreviewResponses, GetChatData, GetChatErrors, GetChatExportData, GetChatExportErrors, GetChatExportResponses, GetChatHistoryBatchMessagesHandlerData, GetChatHistoryBatchMessagesHandlerErrors, GetChatHistoryBatchMessagesHandlerResponses, GetChatHistoryHandlerData, GetChatHistoryHandlerErrors, GetChatHistoryHandlerResponses, GetChatPermissionsData, GetChatPermissionsErrors, GetChatPermissionsResponses, GetChatResponses, GetChatsForAttachmentHandlerData, GetChatsForAttachmentHandlerErrors, GetChatsForAttachmentHandlerResponses, GetCitationHandlerData, GetCitationHandlerErrors, GetCitationHandlerResponses, GetLatestChatExportData, GetLatestChatExportErrors, GetLatestChatExportResponses, GetMemoryHandlerData, GetMemoryHandlerErrors, GetMemoryHandlerResponses, GetStateHandler2Data, GetStateHandler2Errors, GetStateHandler2Responses, GetStateHandlerData, GetStateHandlerErrors, GetStateHandlerResponses, GetUsageHandlerData, GetUsageHandlerErrors, GetUsageHandlerResponses, GetUserActivityData, GetUserActivityErrors, GetUserActivityResponses, HealthHandlerData, HealthHandlerResponses, ImportExplicitMemoryData, ImportExplicitMemoryErrors, ImportExplicitMemoryResponses, ImportNotionPageData, ImportNotionPageErrors, ImportNotionPageResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListImportEntitiesData, ListImportEntitiesErrors, ListImportEntitiesResponses, ListManagedConnectorsData, ListManagedConnectorsErrors, ListManagedConnectorsResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, NotionReportHandlerData, NotionReportHandlerErrors, NotionReportHandlerResponses, PatchChatData, PatchChatErrors, PatchChatResponses, PermanentlyDeleteChatData, PermanentlyDeleteChatErrors, PermanentlyDeleteChatResponses, ReadExplicitMemoryData, ReadExplicitMemoryErrors, ReadExplicitMemoryResponses, ReadMyActivityData, ReadMyActivityErrors, ReadMyActivityResponses, ReadSkillData, ReadSkillErrors, ReadSkillResponses, RejectToolCallData, RejectToolCallErrors, RejectToolCallResponses, RemoveConnectorData, RemoveConnectorErrors, RemoveConnectorResponses, RemoveManagedConnectorData, RemoveManagedConnectorErrors, RemoveManagedConnectorResponses, RequestAgentOnboardingConnectionsData, RequestAgentOnboardingConnectionsErrors, RequestAgentOnboardingConnectionsResponses, RevertDeleteChatData, RevertDeleteChatErrors, RevertDeleteChatResponses, RollbackAgentOnboardingData, RollbackAgentOnboardingErrors, RollbackAgentOnboardingResponses, RunImportHandlerData, RunImportHandlerErrors, RunImportHandlerResponses, SearchWebData, SearchWebErrors, SearchWebResponses, SendChatMessageData, SendChatMessageErrors, SendChatMessageResponses, SendConfirmedEmailData, SendConfirmedEmailErrors, SendConfirmedEmailResponses, SetPricingHandlerData, SetPricingHandlerErrors, SetPricingHandlerResponses, StartAgentOnboardingData, StartAgentOnboardingErrors, StartAgentOnboardingResponses, StartConnectorConnectData, StartConnectorConnectErrors, StartConnectorConnectResponses, StartManagedConnectorConnectData, StartManagedConnectorConnectErrors, StartManagedConnectorConnectResponses, StopChatStreamData, StopChatStreamErrors, StopChatStreamResponses, StructuredCompletionData, StructuredCompletionErrors, StructuredCompletionResponses, TrackImportEntityData, TrackImportEntityErrors, TrackImportEntityResponses, UpdateConnectorData, UpdateConnectorErrors, UpdateConnectorResponses, UpdateManagedConnectorData, UpdateManagedConnectorErrors, UpdateManagedConnectorResponses, UpdateToolCallData, UpdateToolCallErrors, UpdateToolCallResponses, UpdateToolResponseData, UpdateToolResponseErrors, UpdateToolResponseResponses, UploadChatExportData, UploadChatExportErrors, UploadChatExportResponses, WorkspaceReportHandlerData, WorkspaceReportHandlerResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -593,10 +593,116 @@ export class Sdk extends HeyApiClient {
     }
 
     /**
+     * Review and import a batch of statements into the caller's private explicit memory.
+     */
+    public importExplicitMemory<ThrowOnError extends boolean = false>(options: Options<ImportExplicitMemoryData, ThrowOnError>): RequestResult<ImportExplicitMemoryResponses, ImportExplicitMemoryErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<ImportExplicitMemoryResponses, ImportExplicitMemoryErrors, ThrowOnError>({
+            url: '/memory/import',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
      * Get the authenticated user's onboarding state.
      */
     public getStateHandler2<ThrowOnError extends boolean = false>(options?: Options<GetStateHandler2Data, ThrowOnError>): RequestResult<GetStateHandler2Responses, GetStateHandler2Errors, ThrowOnError> {
         return (options?.client ?? this.client).get<GetStateHandler2Responses, GetStateHandler2Errors, ThrowOnError>({ url: '/onboarding', ...options });
+    }
+
+    public getAgentOnboarding<ThrowOnError extends boolean = false>(options?: Options<GetAgentOnboardingData, ThrowOnError>): RequestResult<GetAgentOnboardingResponses, GetAgentOnboardingErrors, ThrowOnError> {
+        return (options?.client ?? this.client).get<GetAgentOnboardingResponses, GetAgentOnboardingErrors, ThrowOnError>({ url: '/onboarding/agent', ...options });
+    }
+
+    public advanceAgentOnboarding<ThrowOnError extends boolean = false>(options: Options<AdvanceAgentOnboardingData, ThrowOnError>): RequestResult<AdvanceAgentOnboardingResponses, AdvanceAgentOnboardingErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<AdvanceAgentOnboardingResponses, AdvanceAgentOnboardingErrors, ThrowOnError>({
+            url: '/onboarding/agent/advance',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Read the most recently accepted job for an owned onboarding run.
+     */
+    public getLatestChatExport<ThrowOnError extends boolean = false>(options: Options<GetLatestChatExportData, ThrowOnError>): RequestResult<GetLatestChatExportResponses, GetLatestChatExportErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<GetLatestChatExportResponses, GetLatestChatExportErrors, ThrowOnError>({ url: '/onboarding/agent/chat-export', ...options });
+    }
+
+    /**
+     * Admit a raw JSON or ZIP export for background processing.
+     */
+    public uploadChatExport<ThrowOnError extends boolean = false>(options: Options<UploadChatExportData, ThrowOnError>): RequestResult<UploadChatExportResponses, UploadChatExportErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<UploadChatExportResponses, UploadChatExportErrors, ThrowOnError>({
+            bodySerializer: null,
+            url: '/onboarding/agent/chat-export',
+            ...options,
+            headers: {
+                'Content-Type': 'application/octet-stream',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Read an export's progress, scoped to the authenticated owner.
+     */
+    public getChatExport<ThrowOnError extends boolean = false>(options: Options<GetChatExportData, ThrowOnError>): RequestResult<GetChatExportResponses, GetChatExportErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<GetChatExportResponses, GetChatExportErrors, ThrowOnError>({ url: '/onboarding/agent/chat-export/{job_id}', ...options });
+    }
+
+    public getAgentOnboardingConnections<ThrowOnError extends boolean = false>(options?: Options<GetAgentOnboardingConnectionsData, ThrowOnError>): RequestResult<GetAgentOnboardingConnectionsResponses, GetAgentOnboardingConnectionsErrors, ThrowOnError> {
+        return (options?.client ?? this.client).get<GetAgentOnboardingConnectionsResponses, GetAgentOnboardingConnectionsErrors, ThrowOnError>({ url: '/onboarding/agent/connections', ...options });
+    }
+
+    public requestAgentOnboardingConnections<ThrowOnError extends boolean = false>(options: Options<RequestAgentOnboardingConnectionsData, ThrowOnError>): RequestResult<RequestAgentOnboardingConnectionsResponses, RequestAgentOnboardingConnectionsErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<RequestAgentOnboardingConnectionsResponses, RequestAgentOnboardingConnectionsErrors, ThrowOnError>({
+            url: '/onboarding/agent/connections',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    public rollbackAgentOnboarding<ThrowOnError extends boolean = false>(options: Options<RollbackAgentOnboardingData, ThrowOnError>): RequestResult<RollbackAgentOnboardingResponses, RollbackAgentOnboardingErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<RollbackAgentOnboardingResponses, RollbackAgentOnboardingErrors, ThrowOnError>({
+            url: '/onboarding/agent/rollback',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    public startAgentOnboarding<ThrowOnError extends boolean = false>(options: Options<StartAgentOnboardingData, ThrowOnError>): RequestResult<StartAgentOnboardingResponses, StartAgentOnboardingErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<StartAgentOnboardingResponses, StartAgentOnboardingErrors, ThrowOnError>({
+            url: '/onboarding/agent/start',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    public applyAgentOnboardingWorkspace<ThrowOnError extends boolean = false>(options: Options<ApplyAgentOnboardingWorkspaceData, ThrowOnError>): RequestResult<ApplyAgentOnboardingWorkspaceResponses, ApplyAgentOnboardingWorkspaceErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<ApplyAgentOnboardingWorkspaceResponses, ApplyAgentOnboardingWorkspaceErrors, ThrowOnError>({
+            url: '/onboarding/agent/workspace',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
     }
 
     /**

@@ -137,6 +137,7 @@ import {
   agentSignupRoute,
   agentsArchiveRoute,
   agentsRoute,
+  importedArchiveRoute,
   agentsViewRoute,
   appRoute,
   authRoute,
@@ -430,6 +431,11 @@ export function appRouteElements(): JSX.Element {
         />
         <Route
           definition={agentsArchiveRoute}
+          component={AgentsRouteView}
+          loading={AgentsViewSkeleton}
+        />
+        <Route
+          definition={importedArchiveRoute}
           component={AgentsRouteView}
           loading={AgentsViewSkeleton}
         />

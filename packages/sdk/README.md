@@ -60,6 +60,26 @@ const macro = new Rox({
 
 An API key always acts as the user who minted it. `requestedAs` is bot-only.
 
+### Workspace onboarding
+
+Open the agent setup window in Rox to enroll, or use the approved MCP connection
+to start or resume a run. With a user credential, a script can check
+`macro.onboarding.status()` and use an active run it owns:
+
+```ts
+const { run } = await macro.onboarding.status();
+if (run?.state === 'active' && run.nextStep === 'memory') {
+  const report = await macro.memory.import(run.id, ['Prefers metric units']);
+  // Inspect report.items before marking the step done.
+}
+```
+
+`macro.agentSessions.import(runId, sessions)` adds read-only conversation
+archives. Supply stable source and session identifiers; retries do not create
+duplicates. `macro.onboarding.requestConnections` returns a link to the signed-in
+Rox window, not a consent URL. Use the window for uploads, OAuth consent and
+undoing an import. Never send passwords, tokens or other secrets in imported data.
+
 #### Agent accounts
 
 An agent has its own account and seat. Invite one with

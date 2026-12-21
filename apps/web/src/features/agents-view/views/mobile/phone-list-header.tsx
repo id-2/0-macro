@@ -25,7 +25,7 @@ export function PhoneListHeader(
     <div class="flex min-w-0 items-center justify-between gap-2">
       <ViewSidebar.Toggle action="expand" presentation="pill" />
       <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-        <Show when={!props.empty}>
+        <Show when={props.archived || !props.empty}>
           <Show
             when={searchOpen() || props.search}
             fallback={
@@ -47,13 +47,15 @@ export function PhoneListHeader(
                 >
                   <SearchIcon class="size-6 shrink-0" />
                 </Button>
-                <ConversationFiltersDrawer
-                  filters={props.filters}
-                  onFilterChange={props.onFilterChange}
-                  onClearFilters={props.onClearFilters}
-                  showUnlistedRuns={props.showUnlistedRuns}
-                  onShowUnlistedRunsChange={props.onShowUnlistedRunsChange}
-                />
+                <Show when={!props.empty}>
+                  <ConversationFiltersDrawer
+                    filters={props.filters}
+                    onFilterChange={props.onFilterChange}
+                    onClearFilters={props.onClearFilters}
+                    showUnlistedRuns={props.showUnlistedRuns}
+                    onShowUnlistedRunsChange={props.onShowUnlistedRunsChange}
+                  />
+                </Show>
               </>
             }
           >

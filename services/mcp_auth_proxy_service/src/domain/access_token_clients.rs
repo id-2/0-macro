@@ -63,6 +63,9 @@ impl AccessTokenClients {
         else {
             return Ok(None);
         };
+        if self.bindings.is_grant_revoked(&binding.grant_id).await? {
+            return Ok(None);
+        }
         let name = self
             .clients
             .find_client(&binding.client_id)

@@ -141,6 +141,7 @@ fn narrowest(first: Option<SessionScope>, second: Option<SessionScope>) -> Optio
         SessionScope::Generation => 2,
         SessionScope::ArtifactUse => 3,
         SessionScope::NoSend => 4,
+        SessionScope::Mcp => 5,
     };
     match (first, second) {
         (Some(first), Some(second)) => Some(if rank(second) < rank(first) {

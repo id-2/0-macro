@@ -170,7 +170,7 @@ fn native_tool_allowed(scope: SessionScope, tool: &str) -> bool {
         ),
         // No session runs for an artifact's page yet; when one does, its
         // tools are decided then.
-        SessionScope::ArtifactView | SessionScope::ArtifactUse => false,
+        SessionScope::ArtifactView | SessionScope::ArtifactUse | SessionScope::Mcp => false,
     }
 }
 
@@ -331,21 +331,28 @@ impl UserExecutionCredentials for UserRunCredentials {
             None => None,
         };
         // Same lifetime as session runs: the 30-second deadline plus clock margin.
-        let token = self
-            .signer
-            .mint_for_agent(
-                user,
-                60,
-                Some(agent.as_uuid()),
-                caller.via().map(str::to_owned),
-                None,
-                correlation,
-            )
-            .await
-            .map_err(|error| {
-                tracing::error!(?error, "could not mint execution credential");
-                CodeModeError::Unavailable
-            })?;
+        let token = match caller {
+            ai_toolset::ToolCaller::Agent(_) => {
+                self.signer
+                    .mint_for_agent(user, 60, Some(agent.as_uuid()), None, None, correlation)
+                    .await
+            }
+            _ => {
+                self.signer
+                    .mint_for_mcp(
+                        user,
+                        60,
+                        agent.as_uuid(),
+                        caller.via().map(str::to_owned),
+                        correlation,
+                    )
+                    .await
+            }
+        }
+        .map_err(|error| {
+            tracing::error!(?error, "could not mint execution credential");
+            CodeModeError::Unavailable
+        })?;
         Ok(RunEnvironment {
             token,
             trace_headers: trace_headers(),

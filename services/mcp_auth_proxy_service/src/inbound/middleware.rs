@@ -21,6 +21,10 @@ use rox_user_id::user_id::RoxUserIdStr;
 #[derive(Clone)]
 pub struct JwtAccessToken(pub String);
 
+/// Request authenticated at the restricted ChatGPT Worker bridge.
+#[derive(Clone, Copy)]
+pub struct ChatGptWorker;
+
 /// Managed session provenance from a verified Macro API JWT.
 #[derive(Clone, Copy)]
 pub struct ManagedAgentSession(pub uuid::Uuid);
@@ -34,6 +38,11 @@ pub struct BearerAuth {
     pub clients: AccessTokenClients,
     /// Optional standard revocable user-key authorizer.
     pub user_api_keys: Option<std::sync::Arc<dyn crate::domain::user_api_keys::McpUserApiKeys>>,
+    /// The onboarding evidence store used after successful authentication.
+    pub connection_evidence:
+        Option<std::sync::Arc<dyn crate::domain::connection_evidence::McpConnectionEvidence>>,
+    /// The Worker forwards its bearer to the SDK, so only scoped MCP tokens may enter.
+    pub require_mcp_scope: bool,
 }
 
 /// Opaque ids for the caller of an MCP request, for traces: enough to tie a
@@ -143,7 +152,8 @@ pub async fn validate_bearer(
     mut request: Request<Body>,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    if let Some(keys) = &auth.user_api_keys
+    if !auth.require_mcp_scope
+        && let Some(keys) = &auth.user_api_keys
         && let Some(key) = request
             .headers()
             .get("x-macro-user-api-key")
@@ -151,6 +161,7 @@ pub async fn validate_bearer(
         && let Some(user_id) = keys.user(key).await
     {
         tracing::Span::current().record("caller", tracing::field::debug(&ToolCaller::ApiKey));
+        record_request(&auth, user_id.as_ref(), "CLI").await;
         request.extensions_mut().insert(user_id);
         request.extensions_mut().insert(McpAuthMethod::ApiKey);
         request.extensions_mut().insert(ToolCaller::ApiKey);
@@ -181,8 +192,11 @@ pub async fn validate_bearer(
     // request path; MCP calls tools at one path and has no session to scope
     // their own credentials to, so it accepts none of them. An artifact
     // page's credential is scoped even if it signs no scope.
+    let mcp_scope = matches!(&jwt_token, JwtToken::RoxApiToken(api)
+        if api.agent_scope.as_deref() == Some("mcp") && api.artifact_id.is_none()
+            && api.agent_correlation_id.is_none());
     if let JwtToken::RoxApiToken(api) = &jwt_token
-        && (api.agent_scope.is_some() || api.artifact_id.is_some())
+        && (!mcp_scope && api.agent_scope.is_some() || api.artifact_id.is_some())
     {
         tracing::warn!(
             agent_correlation_id = ?api.agent_correlation_id,
@@ -202,31 +216,57 @@ pub async fn validate_bearer(
             .extensions_mut()
             .insert(ManagedAgentSession(session));
     }
-    let (user_id, auth_method, caller, ids) = match jwt_token {
-        JwtToken::RoxAccessToken(access) => {
-            let client = match auth.clients.issued_client(&token).await {
-                Ok(client) => client,
-                Err(error) => {
-                    tracing::error!(error=?error, "could not read the client an access token was issued to");
-                    let mut response = Response::new(Body::empty());
-                    *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
-                    return response;
-                }
-            };
-            let (oauth_client_id, name) = match client {
-                Some(client) => (Some(client.id), client.name),
-                None => (None, None),
-            };
-            (
-                access.rox_user_id,
-                McpAuthMethod::OAuth,
-                ToolCaller::McpClient { name },
-                McpCallerIds {
-                    fusionauth_user_id: Some(access.root_rox_id.unwrap_or(access.fusion_user_id)),
-                    oauth_client_id,
-                },
-            )
+    let client = if matches!(&jwt_token, JwtToken::RoxAccessToken(_))
+        || mcp_scope
+        || auth.require_mcp_scope
+    {
+        match auth.clients.issued_client(&token).await {
+            Ok(client) => client,
+            Err(error) => {
+                tracing::error!(error=?error, "could not read the client an access token was issued to");
+                let mut response = Response::new(Body::empty());
+                *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+                return response;
+            }
         }
+    } else {
+        None
+    };
+    if mcp_scope && client.is_none() {
+        // Public code runs and tool forwarding have scoped signer credentials
+        // too, but only access tokens actually delivered by the broker can enter.
+        return unauthorized_response(&request, Some("invalid_token"));
+    }
+    let (oauth_client_id, name) = match client {
+        Some(client) => (
+            Some(client.id),
+            if auth.require_mcp_scope {
+                Some("ChatGPT".into())
+            } else {
+                client.name
+            },
+        ),
+        None => (None, None),
+    };
+    let (user_id, auth_method, caller, ids) = match jwt_token {
+        JwtToken::RoxAccessToken(access) => (
+            access.rox_user_id,
+            McpAuthMethod::OAuth,
+            ToolCaller::McpClient { name },
+            McpCallerIds {
+                fusionauth_user_id: Some(access.root_rox_id.unwrap_or(access.fusion_user_id)),
+                oauth_client_id,
+            },
+        ),
+        JwtToken::RoxApiToken(api) if mcp_scope || oauth_client_id.is_some() => (
+            api.rox_user_id,
+            McpAuthMethod::OAuth,
+            ToolCaller::McpClient { name },
+            McpCallerIds {
+                fusionauth_user_id: Some(api.fusion_user_id),
+                oauth_client_id,
+            },
+        ),
         JwtToken::RoxApiToken(api) => (
             api.rox_user_id,
             McpAuthMethod::ApiKey,
@@ -250,11 +290,48 @@ pub async fn validate_bearer(
         }
     };
 
+    if auth.require_mcp_scope && !mcp_scope {
+        // Legacy grants still prove connection for the account that owns the
+        // grant, but the Worker may not forward an unrestricted credential.
+        if let (Some(_), ToolCaller::McpClient { name }) = (&ids.oauth_client_id, &caller) {
+            record_request(
+                &auth,
+                user_id.as_ref(),
+                name.as_deref().unwrap_or("ChatGPT"),
+            )
+            .await;
+        }
+        return unauthorized_response(&request, Some("invalid_token"));
+    }
+    match &caller {
+        ToolCaller::McpClient { name } => {
+            record_request(
+                &auth,
+                user_id.as_ref(),
+                name.as_deref().unwrap_or("MCP client"),
+            )
+            .await;
+        }
+        ToolCaller::ApiKey => record_request(&auth, user_id.as_ref(), "CLI").await,
+        ToolCaller::Agent(_) => {}
+    }
+
     request.extensions_mut().insert(user_id);
     request.extensions_mut().insert(auth_method);
     request.extensions_mut().insert(caller);
     request.extensions_mut().insert(ids);
     request.extensions_mut().insert(JwtAccessToken(token));
+    if auth.require_mcp_scope {
+        request.extensions_mut().insert(ChatGptWorker);
+    }
 
     next.run(request).await
+}
+
+async fn record_request(auth: &BearerAuth, user_id: &str, client_name: &str) {
+    if let Some(evidence) = &auth.connection_evidence
+        && let Err(error) = evidence.request(user_id, client_name).await
+    {
+        tracing::warn!(%error, "could not record verified MCP connection evidence");
+    }
 }

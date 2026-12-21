@@ -6,6 +6,8 @@ pub mod access_token_clients;
 pub mod browser_binding;
 /// The bounded name an MCP client registers under.
 pub mod client_name;
+/// Evidence persisted after a successful grant or authenticated request.
+pub mod connection_evidence;
 /// Domain models for broker-managed OAuth state and request payloads.
 pub mod models;
 /// Domain port traits for upstream OAuth providers and broker state stores.

@@ -28,7 +28,7 @@ import { Key } from '@solid-primitives/keyed';
 import { makePersisted } from '@solid-primitives/storage';
 import { cn, Dropdown } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
-import { createEffect, createSignal, createUniqueId, Show } from 'solid-js';
+import { createEffect, createSignal, createUniqueId, type JSX, Show } from 'solid-js';
 import type { AgentKind } from '../core/agent-kind';
 import {
   activeFilterCount,
@@ -74,6 +74,7 @@ export type AgentsSidebarProps = Omit<
   modeForConversation: (conversation: AgentConversationEntity) => AgentsMode;
   activeConversationId: string | undefined;
   search: string;
+  importedArchives?: JSX.Element;
   conversations: AgentConversationEntity[];
   archived: AgentConversationEntity[];
   loading: boolean;
@@ -612,6 +613,11 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
                 </ViewSidebar.Nav>
               </CollapsibleSection.Content>
             </CollapsibleSection.Root>
+          </Show>
+          <Show when={props.importedArchives && props.search.trim()}>
+            <ViewSidebar.Nav class="min-h-0 shrink-0 basis-1/3 overflow-auto">
+              {props.importedArchives}
+            </ViewSidebar.Nav>
           </Show>
         </ViewSidebar.Content>
       </ViewSidebar.Root>

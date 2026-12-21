@@ -79,6 +79,9 @@ pub struct Config {
     /// service's own policy decides whether it does.
     #[rox_config_default(ai_billing_core::AiUsageBilling::Disabled)]
     pub enable_ai_usage_billing: ai_billing_core::AiUsageBilling,
+    /// Enable BYO-agent onboarding only after retiring legacy MCP upstream grants.
+    #[rox_config_default(false)]
+    pub enable_agent_onboarding: bool,
     /// Optional TypeSafe credential for named decisions.
     /// Without it, these endpoints respond with 503.
     pub typesafe_api_key: jev_classifier_outbound::TypesafeApiKey,
@@ -285,6 +288,7 @@ impl Config {
         Config {
             enable_ai_usage_enforcement: ai_usage_core::AiUsageEnforcement::Disabled,
             enable_ai_usage_billing: ai_billing_core::AiUsageBilling::Disabled,
+            enable_agent_onboarding: false,
             typesafe_api_key: jev_classifier_outbound::TypesafeApiKey::Unset,
             ai_usage_free_included_allowance_cents: ai_billing_core::IncludedAllowanceCents::new(
                 500,

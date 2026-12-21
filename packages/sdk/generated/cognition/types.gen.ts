@@ -50,11 +50,97 @@ export type AddServerRequest = {
     url: string;
 };
 
+export type AdvanceAgentOnboarding = {
+    runId: string;
+    step: AgentOnboardingAdvanceStep;
+};
+
+/**
+ * Ordered import milestones, each explicitly completed or skipped.
+ */
+export type AgentOnboardingAdvanceStep = 'memory' | 'history' | 'connections' | 'workspace' | 'complete';
+
+/**
+ * Whether the client can read approved files on the user's machine.
+ */
+export type AgentOnboardingCapability = 'local' | 'cloud';
+
+/**
+ * How the user selected or connected their AI client.
+ */
+export type AgentOnboardingClient = 'claude' | 'chatgpt' | 'cursor' | 'cli' | 'other';
+
+export type AgentOnboardingConnection = {
+    clientName: string;
+    connectedAt: string;
+};
+
+export type AgentOnboardingConnectionsResponse = {
+    providers: Array<AgentOnboardingProvider>;
+    setupUrl: string;
+};
+
+export type AgentOnboardingError = {
+    code: string;
+    message: string;
+};
+
+export type AgentOnboardingProvider = {
+    connected: boolean;
+    id: string;
+    label: string;
+    requested: boolean;
+};
+
+export type AgentOnboardingRun = {
+    capability: AgentOnboardingCapability;
+    client: AgentOnboardingClient;
+    completedSteps: Array<AgentOnboardingStep>;
+    id: string;
+    itemCounts: {
+        [key: string]: number;
+    };
+    nextStep?: null | AgentOnboardingStep;
+    preservedCount: number;
+    state: AgentOnboardingRunState;
+};
+
+/**
+ * State of the user's current enrollment.
+ */
+export type AgentOnboardingRunState = 'waiting' | 'active' | 'complete' | 'rolled_back';
+
+/**
+ * JSON shape polled by the Rox window and read by the external agent.
+ */
+export type AgentOnboardingStatus = {
+    connection?: null | AgentOnboardingConnection;
+    mcpUrl?: string | null;
+    run?: null | AgentOnboardingRun;
+};
+
+/**
+ * A setup milestone presented in the window or to the agent.
+ */
+export type AgentOnboardingStep = 'connect' | 'prompt' | 'memory' | 'history' | 'connections' | 'workspace' | 'complete';
+
 /**
  * Everything we use AI for. The wire / DB form of each variant is its
  * `snake_case` name.
  */
 export type AiFeature = 'chat' | 'memory' | 'automation' | 'dynamic_completions_api' | 'chat_rename' | 'call_summary' | 'channel_bot' | 'ai_projection' | 'ai_editing' | 'import' | 'agent_session' | 'agent_repository_choice' | 'agent_mode_choice' | 'agent_activity_summary' | 'dictation' | 'image_generation' | 'email_focus' | 'web_search' | 'non_billable_agent_session' | 'routine_condition' | 'routine_code_upgrade' | 'email_draft_reply' | 'email_draft_reply_free';
+
+export type ApplyAgentOnboardingWorkspaceRequest = {
+    overview?: null | StarterOverview;
+    runId: string;
+    tables?: Array<StarterTable>;
+    tasks?: Array<StarterTask>;
+    views?: Array<StarterView>;
+};
+
+export type ApplyAgentOnboardingWorkspaceResponse = {
+    items: Array<WorkspaceItemResult>;
+};
 
 /**
  * A structured part within an assistant message.
@@ -359,6 +445,56 @@ export type ChatAttachment = {
      */
     message_id?: string | null;
 };
+
+/**
+ * A typed error without filenames, chat text, provider data, or server internals.
+ */
+export type ChatExportErrorBody = {
+    /**
+     * Stable machine-readable failure code.
+     */
+    code: string;
+    /**
+     * Content-free user-facing description.
+     */
+    message: string;
+};
+
+/**
+ * Public progress for an export upload.
+ */
+export type ChatExportProgress = {
+    /**
+     * Number of already-imported conversations skipped.
+     */
+    duplicates: number;
+    error?: null | ChatExportErrorBody;
+    /**
+     * Number of conversations newly imported through this run.
+     */
+    imported: number;
+    /**
+     * Opaque job identifier.
+     */
+    jobId: string;
+    /**
+     * Number of conversations imported or matched as duplicates.
+     */
+    processed: number;
+    /**
+     * Latest observed processing phase.
+     */
+    status: ChatExportStatus;
+    /**
+     * Number of conversations found in the export, once validation finishes.
+     */
+    total?: number | null;
+};
+
+/**
+ * Public processing phase of a chat-export job.
+ */
+export type ChatExportStatus = 'queued' | 'processing' | 'complete' | 'failed';
 
 export type ChatHistory = {
     conversation: Array<ConversationRecord>;
@@ -1362,6 +1498,24 @@ export type ImportEntity = {
 };
 
 /**
+ * A batch of private memory statements for an active agent onboarding run.
+ */
+export type ImportExplicitMemoryRequest = {
+    /**
+     * Between 1 and 32 one-line statements. Invalid entries are reported by index.
+     */
+    lines: Array<string>;
+    runId: string;
+};
+
+export type ImportExplicitMemoryResponse = {
+    /**
+     * Results in the same order as the input, without echoing its contents.
+     */
+    items: Array<MemoryImportItem>;
+};
+
+/**
  * What an imported item is in its source system. Each source has its own
  * kinds; a Notion database and a Notion page, or a Linear project and a
  * Linear issue, are tracked and deduplicated separately.
@@ -1466,6 +1620,13 @@ export type JwtPayload = {
 };
 
 /**
+ * Result of looking up the latest upload in an owned run.
+ */
+export type LatestChatExport = {
+    job?: null | ChatExportProgress;
+};
+
+/**
  * Metadata for one staged Linear issue.
  */
 export type LinearIssueMeta = {
@@ -1512,8 +1673,6 @@ export type LinearIssueMeta = {
  */
 export type LinkShare = 'PUBLIC' | 'TEAM';
 
-export type RoxUserIdStr = string;
-
 /**
  * An edit to one one-based line. A revision is required to prevent replay
  * or concurrent edits from inserting twice or deleting a different line.
@@ -1537,6 +1696,19 @@ export type MemoryErrorBody = {
      */
     error: string;
 };
+
+export type MemoryImportItem = {
+    /**
+     * Zero-based input position.
+     */
+    index: number;
+    reason?: null | MemoryImportReason;
+    status: MemoryImportStatus;
+};
+
+export type MemoryImportReason = 'invalidLine' | 'privacy' | 'capacity';
+
+export type MemoryImportStatus = 'added' | 'duplicate' | 'rejected';
 
 /**
  * The user's latest memory.
@@ -2217,10 +2389,21 @@ export type RemovedConnector = {
     vendorRevoke?: null | VendorRevoke;
 };
 
+export type RequestAgentOnboardingConnections = {
+    providers: Array<string>;
+    runId: string;
+};
+
 /**
  * The role of a message participant.
  */
 export type Role = 'user' | 'assistant' | 'system';
+
+export type RollbackAgentOnboarding = {
+    runId: string;
+};
+
+export type RoxUserIdStr = string;
 
 /**
  * Why a run failed, as a closed set readers branch on instead of the error
@@ -2502,6 +2685,36 @@ export type SlackParticipant = {
     /**
      * Display name or Slack handle.
      */
+    name: string;
+};
+
+export type StartAgentOnboarding = {
+    capability?: null | AgentOnboardingCapability;
+    client?: null | AgentOnboardingClient;
+};
+
+export type StarterOverview = {
+    markdown: string;
+    title: string;
+};
+
+export type StarterTable = {
+    firstTable?: string | null;
+    key: string;
+    name: string;
+};
+
+export type StarterTask = {
+    key: string;
+    markdown?: string;
+    title: string;
+};
+
+export type StarterView = {
+    config: {
+        [key: string]: unknown;
+    };
+    key: string;
     name: string;
 };
 
@@ -3126,6 +3339,15 @@ export type WebSearchTopic = 'general' | 'news';
 export type WithChatId = {
     chat_id: string;
 };
+
+export type WorkspaceItemResult = {
+    id: string;
+    key: string;
+    kind: string;
+    status: WorkspaceStatus;
+};
+
+export type WorkspaceStatus = 'created' | 'unchanged' | 'updated' | 'preserved';
 
 export type ReadMyActivityData = {
     body?: never;
@@ -4656,6 +4878,55 @@ export type EditExplicitMemoryResponses = {
 
 export type EditExplicitMemoryResponse = EditExplicitMemoryResponses[keyof EditExplicitMemoryResponses];
 
+export type ImportExplicitMemoryData = {
+    body: ImportExplicitMemoryRequest;
+    path?: never;
+    query?: never;
+    url: '/memory/import';
+};
+
+export type ImportExplicitMemoryErrors = {
+    /**
+     * Invalid JSON or batch size
+     */
+    400: MemoryErrorBody;
+    /**
+     * Caller or onboarding run is not eligible for memory import
+     */
+    403: MemoryErrorBody;
+    /**
+     * Concurrent memory edits prevented import
+     */
+    409: MemoryErrorBody;
+    /**
+     * Request body exceeds 128 KiB
+     */
+    413: MemoryErrorBody;
+    /**
+     * Per-user import rate limit exceeded
+     */
+    429: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+    /**
+     * Privacy review or rate limiter unavailable; nothing was saved
+     */
+    503: MemoryErrorBody;
+};
+
+export type ImportExplicitMemoryError = ImportExplicitMemoryErrors[keyof ImportExplicitMemoryErrors];
+
+export type ImportExplicitMemoryResponses = {
+    /**
+     * Result for each input line
+     */
+    200: ImportExplicitMemoryResponse;
+};
+
+export type ImportExplicitMemoryResponse2 = ImportExplicitMemoryResponses[keyof ImportExplicitMemoryResponses];
+
 export type GetStateHandler2Data = {
     body?: never;
     path?: never;
@@ -4678,6 +4949,295 @@ export type GetStateHandler2Responses = {
 };
 
 export type GetStateHandler2Response = GetStateHandler2Responses[keyof GetStateHandler2Responses];
+
+export type GetAgentOnboardingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent';
+};
+
+export type GetAgentOnboardingErrors = {
+    401: unknown;
+    403: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type GetAgentOnboardingError = GetAgentOnboardingErrors[keyof GetAgentOnboardingErrors];
+
+export type GetAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type GetAgentOnboardingResponse = GetAgentOnboardingResponses[keyof GetAgentOnboardingResponses];
+
+export type AdvanceAgentOnboardingData = {
+    body: AdvanceAgentOnboarding;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/advance';
+};
+
+export type AdvanceAgentOnboardingErrors = {
+    400: AgentOnboardingError;
+    401: unknown;
+    403: AgentOnboardingError;
+    404: AgentOnboardingError;
+    409: AgentOnboardingError;
+    413: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type AdvanceAgentOnboardingError = AdvanceAgentOnboardingErrors[keyof AdvanceAgentOnboardingErrors];
+
+export type AdvanceAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type AdvanceAgentOnboardingResponse = AdvanceAgentOnboardingResponses[keyof AdvanceAgentOnboardingResponses];
+
+export type GetLatestChatExportData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Active onboarding run for this upload.
+         */
+        runId: string;
+    };
+    url: '/onboarding/agent/chat-export';
+};
+
+export type GetLatestChatExportErrors = {
+    /**
+     * Run not found for this owner
+     */
+    404: ChatExportErrorBody;
+    /**
+     * Request rate exceeded
+     */
+    429: ChatExportErrorBody;
+};
+
+export type GetLatestChatExportError = GetLatestChatExportErrors[keyof GetLatestChatExportErrors];
+
+export type GetLatestChatExportResponses = {
+    /**
+     * Latest progress, if any
+     */
+    200: LatestChatExport;
+};
+
+export type GetLatestChatExportResponse = GetLatestChatExportResponses[keyof GetLatestChatExportResponses];
+
+export type UploadChatExportData = {
+    /**
+     * Raw standard ChatGPT or Claude JSON or ZIP export, up to 32 MiB
+     */
+    body: string;
+    path?: never;
+    query: {
+        /**
+         * Active onboarding run for this upload.
+         */
+        runId: string;
+    };
+    url: '/onboarding/agent/chat-export';
+};
+
+export type UploadChatExportErrors = {
+    /**
+     * Invalid request or format
+     */
+    400: ChatExportErrorBody;
+    /**
+     * A human Rox session is required
+     */
+    403: ChatExportErrorBody;
+    /**
+     * Run not found for this owner
+     */
+    404: ChatExportErrorBody;
+    /**
+     * Run inactive or already importing
+     */
+    409: ChatExportErrorBody;
+    /**
+     * Upload exceeds bounds
+     */
+    413: ChatExportErrorBody;
+    /**
+     * Request rate or queue capacity exceeded
+     */
+    429: ChatExportErrorBody;
+    /**
+     * Upload service unavailable
+     */
+    503: ChatExportErrorBody;
+};
+
+export type UploadChatExportError = UploadChatExportErrors[keyof UploadChatExportErrors];
+
+export type UploadChatExportResponses = {
+    /**
+     * Export queued
+     */
+    202: ChatExportProgress;
+};
+
+export type UploadChatExportResponse = UploadChatExportResponses[keyof UploadChatExportResponses];
+
+export type GetChatExportData = {
+    body?: never;
+    path: {
+        /**
+         * Queued export UUID
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/onboarding/agent/chat-export/{job_id}';
+};
+
+export type GetChatExportErrors = {
+    /**
+     * Export not found for this owner
+     */
+    404: ChatExportErrorBody;
+    /**
+     * Request rate exceeded
+     */
+    429: ChatExportErrorBody;
+};
+
+export type GetChatExportError = GetChatExportErrors[keyof GetChatExportErrors];
+
+export type GetChatExportResponses = {
+    /**
+     * Current progress
+     */
+    200: ChatExportProgress;
+};
+
+export type GetChatExportResponse = GetChatExportResponses[keyof GetChatExportResponses];
+
+export type GetAgentOnboardingConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/connections';
+};
+
+export type GetAgentOnboardingConnectionsErrors = {
+    401: unknown;
+    429: unknown;
+    503: unknown;
+};
+
+export type GetAgentOnboardingConnectionsResponses = {
+    200: AgentOnboardingConnectionsResponse;
+};
+
+export type GetAgentOnboardingConnectionsResponse = GetAgentOnboardingConnectionsResponses[keyof GetAgentOnboardingConnectionsResponses];
+
+export type RequestAgentOnboardingConnectionsData = {
+    body: RequestAgentOnboardingConnections;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/connections';
+};
+
+export type RequestAgentOnboardingConnectionsErrors = {
+    400: unknown;
+    401: unknown;
+    404: unknown;
+    409: unknown;
+    413: unknown;
+    429: unknown;
+    503: unknown;
+};
+
+export type RequestAgentOnboardingConnectionsResponses = {
+    200: AgentOnboardingConnectionsResponse;
+};
+
+export type RequestAgentOnboardingConnectionsResponse = RequestAgentOnboardingConnectionsResponses[keyof RequestAgentOnboardingConnectionsResponses];
+
+export type RollbackAgentOnboardingData = {
+    body: RollbackAgentOnboarding;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/rollback';
+};
+
+export type RollbackAgentOnboardingErrors = {
+    400: AgentOnboardingError;
+    401: unknown;
+    403: AgentOnboardingError;
+    404: AgentOnboardingError;
+    409: AgentOnboardingError;
+    413: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type RollbackAgentOnboardingError = RollbackAgentOnboardingErrors[keyof RollbackAgentOnboardingErrors];
+
+export type RollbackAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type RollbackAgentOnboardingResponse = RollbackAgentOnboardingResponses[keyof RollbackAgentOnboardingResponses];
+
+export type StartAgentOnboardingData = {
+    body: StartAgentOnboarding;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/start';
+};
+
+export type StartAgentOnboardingErrors = {
+    400: AgentOnboardingError;
+    401: unknown;
+    403: AgentOnboardingError;
+    409: AgentOnboardingError;
+    413: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type StartAgentOnboardingError = StartAgentOnboardingErrors[keyof StartAgentOnboardingErrors];
+
+export type StartAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type StartAgentOnboardingResponse = StartAgentOnboardingResponses[keyof StartAgentOnboardingResponses];
+
+export type ApplyAgentOnboardingWorkspaceData = {
+    body: ApplyAgentOnboardingWorkspaceRequest;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/workspace';
+};
+
+export type ApplyAgentOnboardingWorkspaceErrors = {
+    400: unknown;
+    401: unknown;
+    404: unknown;
+    409: unknown;
+    413: unknown;
+    429: unknown;
+    503: unknown;
+};
+
+export type ApplyAgentOnboardingWorkspaceResponses = {
+    200: ApplyAgentOnboardingWorkspaceResponse;
+};
+
+export type ApplyAgentOnboardingWorkspaceResponse2 = ApplyAgentOnboardingWorkspaceResponses[keyof ApplyAgentOnboardingWorkspaceResponses];
 
 export type CompleteHandlerData = {
     body: CompleteOnboardingRequest;

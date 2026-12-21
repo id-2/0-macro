@@ -4,11 +4,9 @@
 //! is dead the moment it expires even if [`InflightAuthStore::cleanup_expired`]
 //! has not swept it yet.
 //!
-//! The upstream tokens behind an issued authorization code are the only
-//! credentials stored here. They are KMS-encrypted with the code's digest and
-//! client in the encryption context, so a row copied under another code or
-//! client does not decrypt. Codes themselves are stored as digests, like refresh
-//! tokens, so reading the table yields nothing redeemable.
+//! Upstream credentials are kept in separate KMS contexts for authorization
+//! codes and refresh handles, bound to the digest and the client. Codes and
+//! handles themselves are stored only as digests.
 
 #[cfg(test)]
 mod test;
@@ -46,6 +44,8 @@ use crate::domain::{
 /// Names the purpose in the encryption context, so no other feature's
 /// ciphertext decrypts as an authorization code's tokens.
 const MCP_OAUTH_AUTHORIZATION_CODE: Purpose = Purpose::new("mcp-oauth-authorization-code");
+const MCP_OAUTH_REFRESH: Purpose = Purpose::new("mcp-oauth-refresh");
+const REFRESH_DIGEST: ContextKey = ContextKey::new("refresh-digest");
 
 /// The scheme `tokens_ciphertext` is written with.
 const VERSION: SchemeVersion = SchemeVersion::new(1);
@@ -160,6 +160,15 @@ fn encryption_context(code_digest: &str, client_id: &str) -> anyhow::Result<Encr
         &[(CODE_DIGEST, code_digest), (CLIENT_ID, client_id)],
     )
     .context("authorization code encryption context is malformed")
+}
+
+fn refresh_context(digest: &str, client_id: &str) -> anyhow::Result<EncryptionContext> {
+    EncryptionContext::new(
+        MCP_OAUTH_REFRESH,
+        VERSION,
+        &[(REFRESH_DIGEST, digest), (CLIENT_ID, client_id)],
+    )
+    .context("MCP refresh encryption context is malformed")
 }
 
 fn delivery_from_column(deliver_manually: bool) -> CodeDelivery {
@@ -493,6 +502,98 @@ impl InflightAuthStore for PostgresAuthStore {
             redirect_uri: row.redirect_uri,
             access_token_expires_at: SystemTime::from(row.access_token_expires_at),
         }))
+    }
+
+    async fn store_refresh_secret(
+        &self,
+        digest: &str,
+        binding: &RefreshTokenBinding,
+        upstream: &RefreshToken,
+    ) -> anyhow::Result<()> {
+        let context = refresh_context(digest, &binding.client_id)?;
+        let sealed = self
+            .cipher
+            .seal(
+                &context,
+                &Plaintext::new(upstream.as_str().as_bytes().to_vec()),
+            )
+            .await?;
+        let written = sqlx::query(
+            "UPDATE mcp_oauth_refresh_token_bindings
+             SET upstream_ciphertext=$4, upstream_kms_key_id=$5, upstream_scheme_version=$6
+             WHERE refresh_token_digest=$1 AND client_id=$2 AND grant_id=$3
+               AND upstream_ciphertext IS NULL AND expires_at > now()",
+        )
+        .bind(digest)
+        .bind(&binding.client_id)
+        .bind(&binding.grant_id)
+        .bind(&sealed.ciphertext)
+        .bind(&sealed.kms_key_id)
+        .bind(sealed.version)
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        anyhow::ensure!(written == 1, "MCP refresh handle has no unused binding");
+        Ok(())
+    }
+
+    async fn read_refresh_secret(
+        &self,
+        digest: &str,
+        binding: &RefreshTokenBinding,
+        claim: bool,
+    ) -> anyhow::Result<Option<RefreshToken>> {
+        let statement = if claim {
+            "UPDATE mcp_oauth_refresh_token_bindings
+             SET rotation_claim_expires_at = now() + interval '2 minutes'
+             WHERE refresh_token_digest=$1 AND client_id=$2 AND grant_id=$3
+               AND expires_at > now() AND upstream_ciphertext IS NOT NULL
+               AND (rotation_claim_expires_at IS NULL OR rotation_claim_expires_at <= now())
+             RETURNING upstream_ciphertext, upstream_kms_key_id, upstream_scheme_version"
+        } else {
+            "SELECT upstream_ciphertext, upstream_kms_key_id, upstream_scheme_version
+             FROM mcp_oauth_refresh_token_bindings
+             WHERE refresh_token_digest=$1 AND client_id=$2 AND grant_id=$3
+               AND expires_at > now() AND upstream_ciphertext IS NOT NULL"
+        };
+        let row = sqlx::query_as::<_, (KmsCiphertext, KmsKeyArn, SchemeVersion)>(statement)
+            .bind(digest)
+            .bind(&binding.client_id)
+            .bind(&binding.grant_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        let Some((ciphertext, kms_key_id, version)) = row else {
+            return Ok(None);
+        };
+        let sealed = SealedDirect {
+            ciphertext,
+            kms_key_id,
+            version,
+        };
+        let plaintext = self
+            .cipher
+            .open(&refresh_context(digest, &binding.client_id)?, &sealed)
+            .await?;
+        Ok(Some(RefreshToken::from(std::str::from_utf8(
+            plaintext.expose(),
+        )?)))
+    }
+
+    async fn release_refresh_claim(
+        &self,
+        digest: &str,
+        binding: &RefreshTokenBinding,
+    ) -> anyhow::Result<()> {
+        sqlx::query(
+            "UPDATE mcp_oauth_refresh_token_bindings SET rotation_claim_expires_at = NULL
+             WHERE refresh_token_digest=$1 AND client_id=$2 AND grant_id=$3",
+        )
+        .bind(digest)
+        .bind(&binding.client_id)
+        .bind(&binding.grant_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     async fn cleanup_expired(&self) -> anyhow::Result<()> {
