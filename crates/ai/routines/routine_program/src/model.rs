@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::{
     knob::Knob,
-    sub_routine::{RoutineInput, SubRoutineDefinition},
+    sub_routine::{RoutineInput, SubRoutineDefinition, SubRoutineId},
 };
 
 #[cfg(test)]
@@ -36,6 +36,13 @@ pub struct RoutineProgram {
     /// before running them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sdk: Option<SdkFingerprint>,
+    /// The code steps that can spend the owner's AI allowance, its
+    /// sub-routines' included, as the check that recorded `sdk` found them.
+    /// Written only when there are some, so other programs stay readable by
+    /// replicas that don't know the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "schema", schema(ignore))]
+    pub paid_code: Vec<CodeStepRef>,
     /// Code steps write as the owner, with no agent badge: their posts,
     /// comments and emails appear written by the owner. Set only when the
     /// owner explicitly asked for the routine to act or send as them; by
@@ -55,6 +62,18 @@ pub struct RoutineProgram {
     /// one of its sub-routines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<RoutineInput>,
+}
+
+/// Names one of a program's code steps by its place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeStepRef {
+    /// The sub-routine the step belongs to; none for the routine's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_routine: Option<SubRoutineId>,
+    /// Which code step of its routine or sub-routine, counted in order from
+    /// zero.
+    pub index: usize,
 }
 
 /// Who a routine's code steps write as.
@@ -342,6 +361,7 @@ impl RoutineProgram {
             mcp_servers: Vec::new(),
             single_agent_task: false,
             sdk: None,
+            paid_code: Vec::new(),
             dangerously_operate_as_user: false,
             sub_routines: Vec::new(),
             inputs: Vec::new(),
@@ -368,6 +388,7 @@ impl RoutineProgram {
             mcp_servers: legacy.mcp_servers,
             single_agent_task: true,
             sdk: None,
+            paid_code: Vec::new(),
             dangerously_operate_as_user: false,
             sub_routines: Vec::new(),
             inputs: Vec::new(),

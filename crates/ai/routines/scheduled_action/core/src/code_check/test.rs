@@ -330,3 +330,27 @@ async fn checking_steps_reports_knobs_and_sentences_saving_would_refuse() {
         ["the sentence shows `aboutMoney`, but the step has no knob by that name"]
     );
 }
+
+#[test]
+fn the_recorded_paid_steps_are_not_configuration() {
+    let mut recorded = task(&["one"], Some(VERSION));
+    recorded["paid_code"] = json!([{ "index": 0 }]);
+    assert!(same_task(&recorded, &task(&["one"], Some(VERSION))));
+}
+
+#[tokio::test]
+async fn an_authors_list_of_paid_steps_is_never_stored() {
+    let checker = Checker::default();
+    let mut claimed = task(&["one"], None);
+    claimed["paid_code"] = json!([{ "index": 1 }]);
+
+    let checked = checked_task(&checker, &claimed, None).await.unwrap();
+    assert_eq!(checked["sdk"], VERSION);
+    assert_eq!(checked.get("paid_code"), None);
+
+    // The same code sent again is stored without a check, and without it too.
+    let again = checked_task(&checker, &claimed, Some(&checked))
+        .await
+        .unwrap();
+    assert_eq!(again.get("paid_code"), None);
+}

@@ -324,3 +324,14 @@ fn input_that_is_not_a_binding_is_malformed() {
         );
     }
 }
+
+#[test]
+fn recording_the_paid_steps_leaves_the_consent_digest_unchanged() {
+    let confirmed = checked_against("0.3.0+ctx.a");
+    let mut recorded = confirmed.clone();
+    recorded.task["paid_code"] = json!([{ "index": 0 }]);
+    assert_eq!(
+        compute_scope_digest(&confirmed),
+        compute_scope_digest(&recorded)
+    );
+}

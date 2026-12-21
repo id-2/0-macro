@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
-use crate::code_check::without_sdk;
+use crate::code_check::without_check;
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
 
@@ -954,12 +954,13 @@ fn canonicalize_json(value: &Value) -> Value {
 
 /// Canonical SHA-256 hex digest over job identity, owner, configured actions,
 /// and trigger conditions. Intentionally excludes mutable scheduler bookkeeping
-/// (`enabled`, `claimed`, `next_run_at`, `updated_at`) and the SDK the code was
-/// last checked against (`task.sdk`): an SDK release rewrites that field when
-/// the code checks unchanged, and the owner's consent must survive it.
+/// (`enabled`, `claimed`, `next_run_at`, `updated_at`) and what the last check
+/// of the code recorded (`task.sdk`, `task.paid_code`): an SDK release rewrites
+/// those fields when the code checks unchanged, and the owner's consent must
+/// survive it.
 #[must_use]
 pub fn compute_scope_digest(action: &ScheduledAction) -> String {
-    scope_digest_over(action, &without_sdk(&action.task))
+    scope_digest_over(action, &without_check(&action.task))
 }
 
 /// The digest consents confirmed before `task.sdk` was left out carry. Such a
