@@ -42,6 +42,7 @@ import { ReferralNamespace } from './entities/referrals/namespace';
 import { RoutineNamespace } from './entities/routines/namespace';
 import { SavedViewsNamespace } from './entities/saved-views/namespace';
 import { SearchNamespace } from './entities/search/namespace';
+import { SkillsNamespace } from './entities/skills/namespace';
 import { SuggestionNamespace } from './entities/suggestions/namespace';
 import { TaskTemplateNamespace } from './entities/task-templates/namespace';
 import { TaskNamespace } from './entities/tasks/namespace';
@@ -364,6 +365,9 @@ export class Macro<T extends RoxOpts = RoxOpts> {
   readonly imports: ImportNamespace;
   /** Knowledge Base: Universal Inbox, databases, Groups, Smart Groups, tags, and search. */
   readonly kb: KbNamespace;
+
+  /** Standalone Skills registry: versioned starter, personal, team, and extension skills, runtime toggles, bindings, and durable session state. */
+  readonly skills: SkillsNamespace;
   /** Search the public web and read web pages. */
   readonly web: WebNamespace;
 
@@ -465,6 +469,7 @@ export class Macro<T extends RoxOpts = RoxOpts> {
     this.audio = new AudioNamespace(client);
     this.imports = new ImportNamespace(client);
     this.kb = new KbNamespace(client);
+    this.skills = new SkillsNamespace(client);
     this.web = new WebNamespace(client);
     this.memory = new MemoryNamespace(client);
     this.activity = new ActivityNamespace(client);
@@ -855,6 +860,22 @@ export type {
 } from './entities/search/types';
 export { AccessRequest, EntityAccess } from './entities/sharing/access';
 export type { SharePermissionOptions } from './entities/sharing/permissions';
+export {
+  type BindRegisteredSkillOptions,
+  type CreateRegisteredSkillOptions,
+  type CreateSkillBindingOptions,
+  type ListRegisteredSkillsOptions,
+  type ListSkillBindingsOptions,
+  type LoadSessionSkillOptions,
+  RegisteredSkill,
+  SkillBinding,
+  type SkillBindingTarget,
+  SkillSession,
+  SkillsNamespace,
+  type ToggleRegisteredSkillOptions,
+  type UnloadSessionSkillOptions,
+  type UpdateRegisteredSkillOptions,
+} from './entities/skills';
 export {
   RevisionConflictError,
   Spreadsheet,

@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO skill_installations (\n                    id, skill_id, installer_kind, user_id, enabled, pinned_revision_id, updated_at\n                )\n                VALUES ($1, $2, 'user', $3, $4, $5, $6)\n                ON CONFLICT (user_id, skill_id) WHERE installer_kind = 'user'\n                DO UPDATE SET\n                    enabled = EXCLUDED.enabled,\n                    pinned_revision_id = COALESCE(EXCLUDED.pinned_revision_id, skill_installations.pinned_revision_id),\n                    updated_at = EXCLUDED.updated_at\n                RETURNING pinned_revision_id\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pinned_revision_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "9e9c4904a0d1fd0481685b4ec84c2eff80aab9cca57d9d09711d001858979665"
+}

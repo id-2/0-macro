@@ -818,31 +818,24 @@ pub fn build_crm_transfer_tool_context(
 
 /// Type alias for the skill service implementation used by AI tools.
 pub type ToolSkillService = skills_core::service::SkillServiceImpl<
-    skills_outbound::search_service_searcher::SearchServiceSkillSearcher,
-    skills_outbound::soup_skill_lister::SoupSkillLister<ToolSoupService>,
-    skills_outbound::document_skill_reader::DocumentSkillReader<
-        ToolDocumentService,
-        ToolEntityAccessService,
-    >,
+    skills_outbound::registry_skill_catalog::RegistrySkillCatalog<ToolSkillsRegistryService>,
+    skills_outbound::document_skill_reader::DocumentSkillReader<ToolEntityAccessService>,
 >;
 
 /// Type alias for the skill AI tool context.
 pub type ToolSkillToolContext = SkillToolContext<ToolSkillService>;
 
-/// Build the skill AI tool context from a search service client (skill
-/// search), soup service (listing), and document services (reading).
+/// Build the skill AI tool context over the skills registry, importing Drive
+/// skill documents through the document tools' access and markdown services.
 pub fn build_skill_tool_context(
-    search_service_client: Arc<search_service_client::SearchServiceClient>,
-    soup_service: Arc<ToolSoupService>,
+    skills_registry: &ToolSkillsRegistryToolContext,
     documents: &ToolDocumentToolContext,
 ) -> ToolSkillToolContext {
     SkillToolContext::new(skills_core::service::SkillServiceImpl::new(
-        skills_outbound::search_service_searcher::SearchServiceSkillSearcher::new(
-            search_service_client,
+        skills_outbound::registry_skill_catalog::RegistrySkillCatalog::new(
+            skills_registry.service.clone(),
         ),
-        skills_outbound::soup_skill_lister::SoupSkillLister::new(soup_service),
         skills_outbound::document_skill_reader::DocumentSkillReader::new(
-            documents.service.clone(),
             documents.entity_access_service.clone(),
             documents.lexical_client.clone(),
         ),
@@ -1864,6 +1857,24 @@ pub fn build_kb_tool_context(
     )))
 }
 
+/// Type alias for the standalone Skills registry service used by AI tools.
+pub type ToolSkillsRegistryService = skills_registry_core::service::SkillsRegistryServiceImpl<
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
+>;
+
+/// Type alias for the standalone Skills registry tool context.
+pub type ToolSkillsRegistryToolContext =
+    skills_registry_inbound::toolset::SkillsRegistryToolContext<ToolSkillsRegistryService>;
+
+/// Build the standalone Skills registry tool context.
+pub fn build_skills_registry_tool_context(pool: sqlx::PgPool) -> ToolSkillsRegistryToolContext {
+    skills_registry_inbound::toolset::SkillsRegistryToolContext::new(Arc::new(
+        skills_registry_core::service::SkillsRegistryServiceImpl::new(
+            skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo::new(pool),
+        ),
+    ))
+}
+
 /// Build the favorites service shared by the favorites tools and soup.
 pub fn build_favorites_service(pool: sqlx::PgPool) -> Arc<ToolFavoritesService> {
     Arc::new(favorites_core::service::FavoritesServiceImpl::new(
@@ -2579,6 +2590,9 @@ pub struct ToolServiceContext {
     pub favorites_tool_context: ToolFavoritesToolContext,
     /// Knowledge Base search, get, capture, tag, and Smart Group execution.
     pub kb_tool_context: ToolKbToolContext,
+    /// Standalone Skills registry (`skills_list`, `skills_read`, `skills_load`, `skills_unload`).
+    #[from_ref(skip)]
+    pub skills_registry_tool_context: ToolSkillsRegistryToolContext,
     /// The Discussion of any item: the same message service the document
     /// tools comment through.
     pub message_tool_context: ToolMessageToolContext,
@@ -2680,6 +2694,15 @@ impl FromRef<ToolServiceContext> for ToolCodingAgentToolContext {
             .coding_agent_tool_context
             .clone()
             .with_acting_session(context.usage_context.agent_session_id)
+    }
+}
+
+impl FromRef<ToolServiceContext> for ToolSkillsRegistryToolContext {
+    fn from_ref(context: &ToolServiceContext) -> Self {
+        context
+            .skills_registry_tool_context
+            .clone()
+            .with_session_id(context.usage_context.agent_session_id)
     }
 }
 

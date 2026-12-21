@@ -49,6 +49,10 @@ const KbRouteView = lazyNamed(
   () => import('@app/features/kb/route-views'),
   'KbRouteView'
 );
+const SkillsRouteView = lazyNamed(
+  () => import('@app/features/skills/route-views'),
+  'SkillsRouteView'
+);
 const ExtensionsRouteView = lazyNamed(
   () => import('@app/features/extensions/route-views'),
   'ExtensionsRouteView'
@@ -347,6 +351,11 @@ registerComponent(
 registerComponent(
   'kb',
   (params) => <KbRouteView {...params} />,
+  () => composableLayout()
+);
+registerComponent(
+  'skills',
+  (params) => <SkillsRouteView {...params} />,
   () => composableLayout()
 );
 registerComponent(

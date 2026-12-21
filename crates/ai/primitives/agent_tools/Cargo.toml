@@ -207,6 +207,9 @@ documents_outbound = {workspace = true, features = ["ai_tools", "attachment", "s
 kb_core = {workspace = true}
 kb_inbound = {workspace = true, features = ["ai_tools"]}
 kb_outbound = {workspace = true, features = ["postgres", "routines", "s3"]}
+skills_registry_core = {workspace = true}
+skills_registry_inbound = {workspace = true, features = ["ai_tools"]}
+skills_registry_outbound = {workspace = true, features = ["postgres"]}
 
 [dev-dependencies]
 connectors_outbound = { workspace = true, features = ["test-fakes"] }

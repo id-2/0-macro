@@ -103,6 +103,7 @@ import {
   ReviewsRouteView,
   SearchRouteView,
   SettingsRouteView,
+  SkillsRouteView,
   TasksDetailRouteView,
   TasksRouteView,
   TasksTimeTaskRouteView,
@@ -226,6 +227,7 @@ import {
   searchRoute,
   settingsRoute,
   signupRoute,
+  skillsRoute,
   taskDetailRoute,
   taskSlugRoute,
   tasksProjectsRoute,
@@ -504,6 +506,7 @@ export function appRouteElements(): JSX.Element {
           loading={ContactsViewSkeleton}
         />
         <Route definition={kbRoute} component={KbRouteView} />
+        <Route definition={skillsRoute} component={SkillsRouteView} />
         <Route definition={extensionsRoute} component={ExtensionsRouteView} />
         <Route definition={extensionViewRoute} component={ExtensionRouteView} />
         <Route

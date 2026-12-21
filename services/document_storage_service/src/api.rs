@@ -390,6 +390,12 @@ fn api_router(state: ApiContext) -> Router {
             ),
         )
         .nest(
+            "/skills/v1",
+            skills_registry_inbound::axum_router::skills_registry_router(
+                state.skills_registry_state.clone(),
+            ),
+        )
+        .nest(
             "/channel-labels",
             channel_labels_inbound::axum_router::channel_labels_router(
                 state.channel_labels_state.clone(),

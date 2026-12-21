@@ -133,6 +133,9 @@ members = [
   "crates/ai/sessions/agent_trigger/core",
   "crates/ai/sessions/agent_trigger/outbound",
   "crates/ai/sessions/dynamic_ui",
+  "crates/ai/skills_registry/core",
+  "crates/ai/skills_registry/inbound",
+  "crates/ai/skills_registry/outbound",
   "crates/ai/suggestions/suggestion_generation/core",
   "crates/ai/suggestions/suggestion_generation/inbound",
   "crates/ai/suggestions/suggestion_generation/outbound",
@@ -1517,6 +1520,9 @@ single_flight = { path = "crates/platform/db/single_flight" }
 skills_core = { path = "crates/ai/code_mode/skills/core", default-features = false }
 skills_inbound = { path = "crates/ai/code_mode/skills/inbound", default-features = false }
 skills_outbound = { path = "crates/ai/code_mode/skills/outbound", default-features = false }
+skills_registry_core = { path = "crates/ai/skills_registry/core" }
+skills_registry_inbound = { path = "crates/ai/skills_registry/inbound", default-features = false }
+skills_registry_outbound = { path = "crates/ai/skills_registry/outbound", default-features = false }
 slack_integration_core = { path = "crates/comms/slack_integration/core", default-features = false }
 slack_integration_inbound = { path = "crates/comms/slack_integration/inbound", default-features = false }
 slack_integration_outbound = { path = "crates/comms/slack_integration/outbound", default-features = false }

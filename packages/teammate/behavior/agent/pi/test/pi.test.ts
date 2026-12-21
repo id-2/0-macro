@@ -460,10 +460,10 @@ test('a wake sees the skills it is given, by name, description and file', async 
   expect(listed).toContain(skillFile);
 });
 
-test('a wake fails loudly when a skill directory it is given is missing', async () => {
+test('a wake opens without a skill directory that is not there', async () => {
   const { agent, faux } = await rig({ skills: [join(root, 'no-skills')] });
-  faux.setResponses([fauxAssistantMessage('never')]);
-  await expect(agent.wake(wake())).rejects.toThrow('skills_missing');
+  faux.setResponses([fauxAssistantMessage('ok')]);
+  expect(await agent.wake(wake())).toEqual({ kind: 'done', reply: 'ok' });
 });
 
 test('a script runs in the parent with the wake id', async () => {

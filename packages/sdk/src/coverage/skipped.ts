@@ -592,8 +592,8 @@ export const storageExcluded = [
 ] as const satisfies readonly (keyof StorageSdk)[];
 
 export const storageBacklog = [
-  // Extension packages: install, consent, profiles, and safe mode. They fit
-  // the entity model but have no SDK namespace yet.
+  // Extension package management (install, enable, consent, safe mode): the
+  // web app's extensions surface, not yet wrapped as SDK entities.
   'extensionsAudit',
   'extensionsCatalog',
   'extensionsConsent',

@@ -585,6 +585,7 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
     );
 
     let composed = test_connectors(pool.clone());
+    let skills_registry_tool_context = agent_tools::build_skills_registry_tool_context(pool.clone());
     let tool_service_context = agent_tools::ToolServiceContext {
         memory_tool_context: agent_tools::memory::build_memory_tool_context(
             pool.clone(),
@@ -667,6 +668,11 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
             entity_access_service.clone(),
         ),
         kb_tool_context,
+        skill_tool_context: agent_tools::build_skill_tool_context(
+            &skills_registry_tool_context,
+            &document_tool_context,
+        ),
+        skills_registry_tool_context,
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: agent_tools::build_team_tool_context(pool.clone()),
@@ -674,11 +680,6 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         pipeline_tool_context,
         merge_tool_context,
         crm_transfer_tool_context,
-        skill_tool_context: agent_tools::build_skill_tool_context(
-            search_service_client.clone(),
-            soup_service.clone(),
-            &document_tool_context,
-        ),
         schedule_tool_context: agent_tools::no_op_schedule_context(),
         web_search_provider: std::sync::Arc::new(web_search_outbound::tavily::TavilyClient::new(
             &web_search_outbound::tavily::TavilyApiKey::new_unset(),

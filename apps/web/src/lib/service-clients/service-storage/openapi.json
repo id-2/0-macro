@@ -36614,6 +36614,980 @@
         }
       }
     },
+    "/skills/v1/bindings": {
+      "get": {
+        "tags": ["skills"],
+        "summary": "List versioned skill bindings filtered by target kind, target ID, or skill ID.",
+        "operationId": "skills_v1_list_bindings",
+        "parameters": [
+          {
+            "name": "targetKind",
+            "in": "query",
+            "description": "Optional target entity kind filter.",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/SkillBindingTargetKind"
+                }
+              ]
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "query",
+            "description": "Optional target entity ID filter.",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
+            }
+          },
+          {
+            "name": "skillId",
+            "in": "query",
+            "description": "Optional skill UUID filter.",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSkillBindingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["skills"],
+        "summary": "Bind a versioned skill revision with verified SHA-256 digest to a Custom Agent, Routine, Teammate, or Project.",
+        "operationId": "skills_v1_create_binding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSkillBindingCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillBindingRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/skills/v1/bindings/{binding_id}": {
+      "delete": {
+        "tags": ["skills"],
+        "summary": "Unbind a versioned skill binding by binding UUID.",
+        "operationId": "skills_v1_delete_binding",
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "description": "Skill binding UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteSkillBindingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/skills/v1/sessions/{session_id}": {
+      "get": {
+        "tags": ["skills"],
+        "summary": "Resolve durable loaded and effective active skills for a runtime session.",
+        "operationId": "skills_v1_get_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "Runtime session identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillSessionState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/skills/v1/sessions/{session_id}/load": {
+      "post": {
+        "tags": ["skills"],
+        "summary": "Durably load a skill revision into a runtime session and return updated effective session state.",
+        "operationId": "skills_v1_load_session_skill",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "Runtime session identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLoadSkillCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillSessionState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/skills/v1/sessions/{session_id}/unload": {
+      "post": {
+        "tags": ["skills"],
+        "summary": "Durably unload a skill from a runtime session and return updated effective session state.",
+        "operationId": "skills_v1_unload_session_skill",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "Runtime session identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionUnloadSkillCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillSessionState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/skills/v1/skills": {
+      "get": {
+        "tags": ["skills"],
+        "summary": "List merged starter, personal, team, and extension skills with effective `enabled` state and active bindings count.",
+        "operationId": "skills_v1_list",
+        "parameters": [
+          {
+            "name": "scopeKind",
+            "in": "query",
+            "description": "Optional scope filter (`system`, `personal`, `team`, or `extension`).",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/SkillScopeKind"
+                }
+              ]
+            }
+          },
+          {
+            "name": "enabledOnly",
+            "in": "query",
+            "description": "When `true`, return only skills whose effective runtime `enabled` flag is `true`.",
+            "required": false,
+            "schema": {
+              "type": ["boolean", "null"]
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Case-insensitive substring filter over title, slug, description, and tags.",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "Optional exact lowercase tag filter.",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "query",
+            "description": "Optional team UUID filter.",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "description": "Include archived personal/team skills when `true`.",
+            "required": false,
+            "schema": {
+              "type": ["boolean", "null"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListRegisteredSkillsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["skills"],
+        "summary": "Create a personal or team skill, or fork a starter/shared skill, persisting revision 1 with verified SHA-256 digest.",
+        "operationId": "skills_v1_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRegisteredSkillCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredSkillDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/skills/v1/skills/{skill_id}": {
+      "get": {
+        "tags": ["skills"],
+        "summary": "Fetch full skill detail including latest markdown instructions, immutable revision history, and target bindings.",
+        "operationId": "skills_v1_get",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "description": "Registered skill UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredSkillDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["skills"],
+        "summary": "Soft-archive a personal or team skill.",
+        "operationId": "skills_v1_archive",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "description": "Registered skill UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveRegisteredSkillResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["skills"],
+        "summary": "Update skill metadata or publish a new immutable `skill_revisions` entry with verified SHA-256 digest.",
+        "operationId": "skills_v1_update",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "description": "Registered skill UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRegisteredSkillCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredSkillDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/skills/v1/skills/{skill_id}/toggle": {
+      "post": {
+        "tags": ["skills"],
+        "summary": "Toggle runtime `enabled` state for a skill immediately without restarting active sessions.",
+        "operationId": "skills_v1_toggle",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "path",
+            "description": "Registered skill UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleRegisteredSkillCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToggleRegisteredSkillResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/slack/imports": {
       "get": {
         "tags": ["slack"],
@@ -40380,6 +41354,78 @@
           }
         }
       },
+      "ActiveSessionSkill": {
+        "type": "object",
+        "description": "Folded skill entry currently loaded in a session.",
+        "required": [
+          "skillId",
+          "slug",
+          "title",
+          "description",
+          "scopeKind",
+          "revisionId",
+          "revisionNumber",
+          "contentSha256",
+          "markdownBody",
+          "runtimeEnabled",
+          "loadedAt"
+        ],
+        "properties": {
+          "contentSha256": {
+            "type": "string",
+            "description": "Verified SHA-256 digest of `markdown_body`."
+          },
+          "description": {
+            "type": "string",
+            "description": "Skill short description."
+          },
+          "loadedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp of the most recent `loaded` journal entry for this skill."
+          },
+          "markdownBody": {
+            "type": "string",
+            "description": "Full markdown instructions for the loaded revision."
+          },
+          "requestIndex": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The user message (counted from 0) the skill rides with; absent when loaded explicitly."
+          },
+          "revisionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Loaded immutable revision UUID."
+          },
+          "revisionNumber": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Loaded 1-based revision number."
+          },
+          "runtimeEnabled": {
+            "type": "boolean",
+            "description": "Live runtime toggle state (`false` removes the skill from `effective_skills` immediately)."
+          },
+          "scopeKind": {
+            "$ref": "#/components/schemas/SkillScopeKind",
+            "description": "Skill ownership scope."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Skill UUID."
+          },
+          "slug": {
+            "type": "string",
+            "description": "Skill slug."
+          },
+          "title": {
+            "type": "string",
+            "description": "Skill title."
+          }
+        }
+      },
       "ActivityPublicEvent": {
         "oneOf": [
           {
@@ -42595,6 +43641,23 @@
             "type": ["string", "null"],
             "format": "uuid",
             "description": "Team to open the harness to. Omit to keep it to the approving user."
+          }
+        }
+      },
+      "ArchiveRegisteredSkillResponse": {
+        "type": "object",
+        "description": "Response from `DELETE /skills/v1/skills/{skill_id}`.",
+        "required": ["skillId", "archivedAt"],
+        "properties": {
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Archive timestamp (UTC)."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Archived skill UUID."
           }
         }
       },
@@ -50148,6 +51211,59 @@
         },
         "additionalProperties": false
       },
+      "CreateRegisteredSkillCommand": {
+        "type": "object",
+        "description": "Request payload for `POST /skills/v1/skills` (create from scratch or fork an existing skill).",
+        "properties": {
+          "description": {
+            "type": ["string", "null"],
+            "description": "Short description (inherits source description when forking if omitted)."
+          },
+          "forkFromSkillId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional source skill UUID to fork from (starter, personal, team, or extension)."
+          },
+          "frontmatterJson": {
+            "description": "Optional structured frontmatter JSON object."
+          },
+          "markdownBody": {
+            "type": ["string", "null"],
+            "description": "Initial revision 1 markdown instructions (inherits source markdown when forking if omitted)."
+          },
+          "ownerTeamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Owning team UUID when creating or forking a `team` skill."
+          },
+          "scopeKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SkillScopeKind",
+                "description": "Target scope (`personal` default, or `team` when `owner_team_id` is set)."
+              }
+            ]
+          },
+          "slug": {
+            "type": ["string", "null"],
+            "description": "Optional explicit slug; derived from `title` when omitted."
+          },
+          "tags": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "Tags applied to the skill (inherits source tags when forking if omitted)."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "Skill title (optional when forking; defaults to `<Source Title> (Fork)`)."
+          }
+        }
+      },
       "CreateSavedViewDefinitionRequest": {
         "type": "object",
         "required": ["name", "config"],
@@ -50180,6 +51296,35 @@
             "type": ["string", "null"],
             "format": "uuid",
             "description": "Team to share with, which the creator must belong to."
+          }
+        }
+      },
+      "CreateSkillBindingCommand": {
+        "type": "object",
+        "description": "Request payload for `POST /skills/v1/bindings`.",
+        "required": ["targetKind", "targetId", "skillId"],
+        "properties": {
+          "expectedSha256": {
+            "type": ["string", "null"],
+            "description": "Optional expected 64-character hex SHA-256 digest verified before persisting the binding."
+          },
+          "pinnedRevisionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional specific revision UUID to pin (defaults to the skill's latest revision)."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Skill UUID to bind."
+          },
+          "targetId": {
+            "type": "string",
+            "description": "Target entity identifier."
+          },
+          "targetKind": {
+            "$ref": "#/components/schemas/SkillBindingTargetKind",
+            "description": "Target entity kind (`agent`, `routine`, or `teammate`)."
           }
         }
       },
@@ -51896,6 +53041,22 @@
           "deleted": {
             "type": "boolean",
             "description": "Whether the mention was deleted."
+          }
+        }
+      },
+      "DeleteSkillBindingResponse": {
+        "type": "object",
+        "description": "Response from `DELETE /skills/v1/bindings/{binding_id}`.",
+        "required": ["bindingId", "deleted"],
+        "properties": {
+          "bindingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Deleted binding UUID."
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "Always `true` once removed."
           }
         }
       },
@@ -68330,6 +69491,98 @@
           }
         }
       },
+      "ListRegisteredSkillsQuery": {
+        "type": "object",
+        "description": "Filter parameters for `GET /skills/v1/skills`.",
+        "properties": {
+          "enabledOnly": {
+            "type": ["boolean", "null"],
+            "description": "When `true`, return only skills whose effective runtime `enabled` flag is `true`."
+          },
+          "includeArchived": {
+            "type": ["boolean", "null"],
+            "description": "Include archived personal/team skills when `true`."
+          },
+          "query": {
+            "type": ["string", "null"],
+            "description": "Case-insensitive substring filter over title, slug, description, and tags."
+          },
+          "scopeKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SkillScopeKind",
+                "description": "Optional scope filter (`system`, `personal`, `team`, or `extension`)."
+              }
+            ]
+          },
+          "tag": {
+            "type": ["string", "null"],
+            "description": "Optional exact lowercase tag filter."
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional team UUID filter."
+          }
+        }
+      },
+      "ListRegisteredSkillsResponse": {
+        "type": "object",
+        "description": "Catalog response from `GET /skills/v1/skills`.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisteredSkillSummary"
+            },
+            "description": "Merged starter, personal, team, and extension skills visible to the caller."
+          }
+        }
+      },
+      "ListSkillBindingsQuery": {
+        "type": "object",
+        "description": "Filter parameters for `GET /skills/v1/bindings`.",
+        "properties": {
+          "skillId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional skill UUID filter."
+          },
+          "targetId": {
+            "type": ["string", "null"],
+            "description": "Optional target entity ID filter."
+          },
+          "targetKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SkillBindingTargetKind",
+                "description": "Optional target entity kind filter."
+              }
+            ]
+          }
+        }
+      },
+      "ListSkillBindingsResponse": {
+        "type": "object",
+        "description": "Response from `GET /skills/v1/bindings`.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillBindingRecord"
+            },
+            "description": "Matching version-pinned bindings visible to the caller."
+          }
+        }
+      },
       "ListWebhooksResponse": {
         "type": "object",
         "description": "Webhooks visible to the caller across their personal and team workspaces.\n\nClients deserialize this, so both derives are used.",
@@ -78117,6 +79370,251 @@
         },
         "additionalProperties": false
       },
+      "RegisteredSkillDetail": {
+        "type": "object",
+        "description": "Full skill detail including latest markdown instructions, revision history, and target bindings.",
+        "required": [
+          "id",
+          "slug",
+          "scopeKind",
+          "title",
+          "description",
+          "tags",
+          "latestRevisionId",
+          "latestRevisionNumber",
+          "latestContentSha256",
+          "latestMarkdownBody",
+          "latestFrontmatterJson",
+          "enabled",
+          "activeBindingsCount",
+          "revisions",
+          "bindings",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "activeBindingsCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of active target bindings referencing this skill."
+          },
+          "archivedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Archive timestamp when soft-deleted."
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillBindingRecord"
+            },
+            "description": "Active bindings referencing this skill."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp (UTC)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Short summary description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Effective runtime enabled state for the caller."
+          },
+          "extensionPackageId": {
+            "type": ["string", "null"],
+            "description": "Extension package ID for `extension` skills."
+          },
+          "forkedFromSkillId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Source skill UUID when forked from a starter or shared skill."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Skill UUID."
+          },
+          "latestContentSha256": {
+            "type": "string",
+            "description": "SHA-256 digest of the latest revision's markdown body."
+          },
+          "latestFrontmatterJson": {
+            "description": "Latest revision's frontmatter JSON metadata."
+          },
+          "latestMarkdownBody": {
+            "type": "string",
+            "description": "Latest revision's full markdown instructions."
+          },
+          "latestRevisionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Latest immutable revision UUID."
+          },
+          "latestRevisionNumber": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Latest 1-based revision number."
+          },
+          "ownerTeamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Owner team UUID for `team` skills."
+          },
+          "ownerUserId": {
+            "type": ["string", "null"],
+            "description": "Owner user ID for `personal` skills."
+          },
+          "pinnedRevisionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional revision UUID pinned by the caller's installation preference."
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillRevisionRecord"
+            },
+            "description": "Immutable revision history ordered newest first."
+          },
+          "scopeKind": {
+            "$ref": "#/components/schemas/SkillScopeKind",
+            "description": "Ownership scope (`system`, `personal`, `team`, or `extension`)."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL-safe slug unique within its active scope."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Normalized lowercase tags."
+          },
+          "title": {
+            "type": "string",
+            "description": "Human-readable title."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last metadata or revision update timestamp (UTC)."
+          }
+        }
+      },
+      "RegisteredSkillSummary": {
+        "type": "object",
+        "description": "Summary card row for a registered skill in `/skills/v1/skills`.",
+        "required": [
+          "id",
+          "slug",
+          "scopeKind",
+          "title",
+          "description",
+          "tags",
+          "latestRevisionId",
+          "latestRevisionNumber",
+          "latestContentSha256",
+          "enabled",
+          "activeBindingsCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "activeBindingsCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of active target bindings referencing this skill."
+          },
+          "archivedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Archive timestamp when soft-deleted."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp (UTC)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Short summary description used in catalog cards and routing."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Effective runtime enabled state for the caller."
+          },
+          "extensionPackageId": {
+            "type": ["string", "null"],
+            "description": "Extension package ID for `extension` skills."
+          },
+          "forkedFromSkillId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Source skill UUID when forked from a starter or shared skill."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Skill UUID."
+          },
+          "latestContentSha256": {
+            "type": "string",
+            "description": "SHA-256 digest of the latest revision's markdown body."
+          },
+          "latestRevisionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Latest immutable revision UUID."
+          },
+          "latestRevisionNumber": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Latest 1-based revision number."
+          },
+          "ownerTeamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Owner team UUID for `team` skills."
+          },
+          "ownerUserId": {
+            "type": ["string", "null"],
+            "description": "Owner user ID for `personal` skills."
+          },
+          "pinnedRevisionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional revision UUID pinned by the caller's installation preference."
+          },
+          "scopeKind": {
+            "$ref": "#/components/schemas/SkillScopeKind",
+            "description": "Ownership scope (`system`, `personal`, `team`, or `extension`)."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL-safe slug unique within its active scope."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Normalized lowercase tags."
+          },
+          "title": {
+            "type": "string",
+            "description": "Human-readable title."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last metadata or revision update timestamp (UTC)."
+          }
+        }
+      },
       "RemovalCommand": {
         "type": "object",
         "description": "A request to remove what one mailbox alone added.",
@@ -79800,6 +81298,26 @@
           }
         }
       },
+      "SessionLoadSkillCommand": {
+        "type": "object",
+        "description": "Request payload for `POST /skills/v1/sessions/{session_id}/load`.",
+        "properties": {
+          "revisionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional explicit revision UUID to load (defaults to pinned installation revision or latest)."
+          },
+          "skillId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Skill UUID to load (provide `skill_id` or `slug`)."
+          },
+          "slug": {
+            "type": ["string", "null"],
+            "description": "Skill slug to load when `skill_id` is omitted."
+          }
+        }
+      },
       "SessionOpenedMetadata": {
         "type": "object",
         "description": "A session was created.",
@@ -79880,6 +81398,21 @@
                 "description": "The turn that was running when it stopped, if any."
               }
             ]
+          }
+        }
+      },
+      "SessionUnloadSkillCommand": {
+        "type": "object",
+        "description": "Request payload for `POST /skills/v1/sessions/{session_id}/unload`.",
+        "properties": {
+          "skillId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Skill UUID to unload (provide `skill_id` or `slug`)."
+          },
+          "slug": {
+            "type": ["string", "null"],
+            "description": "Skill slug to unload when `skill_id` is omitted."
           }
         }
       },
@@ -80529,6 +82062,79 @@
           }
         }
       },
+      "SkillBindingRecord": {
+        "type": "object",
+        "description": "Version-pinned, SHA-256-verified binding between a skill revision and a target entity.",
+        "required": [
+          "id",
+          "targetKind",
+          "targetId",
+          "skillId",
+          "skillSlug",
+          "skillTitle",
+          "pinnedRevisionId",
+          "pinnedRevisionNumber",
+          "pinnedSha256",
+          "createdBy",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp (UTC)."
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "User ID that created the binding."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Binding UUID."
+          },
+          "pinnedRevisionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Pinned immutable revision UUID."
+          },
+          "pinnedRevisionNumber": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pinned 1-based revision number."
+          },
+          "pinnedSha256": {
+            "type": "string",
+            "description": "Verified 64-character hex SHA-256 digest of the pinned revision."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bound skill UUID."
+          },
+          "skillSlug": {
+            "type": "string",
+            "description": "Bound skill slug for display and routing."
+          },
+          "skillTitle": {
+            "type": "string",
+            "description": "Bound skill title."
+          },
+          "targetId": {
+            "type": "string",
+            "description": "Bound target entity identifier."
+          },
+          "targetKind": {
+            "$ref": "#/components/schemas/SkillBindingTargetKind",
+            "description": "Bound target entity kind (`agent`, `routine`, or `teammate`)."
+          }
+        }
+      },
+      "SkillBindingTargetKind": {
+        "type": "string",
+        "description": "Entity target kind that a versioned skill revision can be bound to.",
+        "enum": ["agent", "routine", "teammate"]
+      },
       "SkillDescriptionBody": {
         "type": "object",
         "description": "A skill's routing description.",
@@ -80536,6 +82142,146 @@
           "description": {
             "type": ["string", "null"],
             "description": "When to use the skill, in one line starting \"Use when\". Absent for a\nskill created before descriptions existed."
+          }
+        }
+      },
+      "SkillRevisionRecord": {
+        "type": "object",
+        "description": "Immutable append-only revision of a skill's markdown instructions.",
+        "required": [
+          "id",
+          "skillId",
+          "revisionNumber",
+          "contentSha256",
+          "markdownBody",
+          "frontmatterJson",
+          "createdBy",
+          "createdAt"
+        ],
+        "properties": {
+          "contentSha256": {
+            "type": "string",
+            "description": "Lowercase hex SHA-256 digest of `markdown_body`."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp (UTC)."
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "Actor user ID or `\"system\"` that published this revision."
+          },
+          "frontmatterJson": {
+            "description": "Structured frontmatter metadata captured with this revision."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Revision UUID."
+          },
+          "markdownBody": {
+            "type": "string",
+            "description": "Full markdown body for this revision."
+          },
+          "revisionNumber": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Monotonically increasing 1-based revision number."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning skill UUID."
+          }
+        }
+      },
+      "SkillScopeKind": {
+        "type": "string",
+        "description": "Ownership and visibility scope for a registered skill.",
+        "enum": ["system", "personal", "team", "extension"]
+      },
+      "SkillSessionAction": {
+        "type": "string",
+        "description": "Durable journal action recorded when a session loads or unloads a skill.",
+        "enum": ["loaded", "unloaded"]
+      },
+      "SkillSessionJournalEntry": {
+        "type": "object",
+        "description": "Single durable event row in `skill_session_journal`.",
+        "required": [
+          "id",
+          "sessionId",
+          "skillId",
+          "revisionId",
+          "action",
+          "createdAt"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SkillSessionAction",
+            "description": "Durable action (`loaded` or `unloaded`)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Event timestamp (UTC)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Journal entry UUID."
+          },
+          "requestIndex": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The user message (counted from 0) a routed load rode with; absent for explicit loads."
+          },
+          "revisionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Skill revision UUID associated with the event."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Runtime session identifier."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Skill UUID loaded or unloaded."
+          }
+        }
+      },
+      "SkillSessionState": {
+        "type": "object",
+        "description": "Resolved durable skill state for a runtime session.",
+        "required": ["sessionId", "loadedSkills", "effectiveSkills", "journal"],
+        "properties": {
+          "effectiveSkills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveSessionSkill"
+            },
+            "description": "Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified."
+          },
+          "journal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillSessionJournalEntry"
+            },
+            "description": "Chronological durable load/unload journal for this session."
+          },
+          "loadedSkills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveSessionSkill"
+            },
+            "description": "Skills currently in `loaded` state after folding the durable journal."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Runtime session identifier."
           }
         }
       },
@@ -87743,6 +89489,53 @@
           }
         }
       },
+      "ToggleRegisteredSkillCommand": {
+        "type": "object",
+        "description": "Request payload for `POST /skills/v1/skills/{skill_id}/toggle`.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Desired runtime enabled state (`true` = active immediately, `false` = disabled immediately)."
+          },
+          "pinnedRevisionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional pinned revision UUID for this installation."
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional team UUID to toggle at team installation level instead of personal level."
+          }
+        }
+      },
+      "ToggleRegisteredSkillResponse": {
+        "type": "object",
+        "description": "Response from `POST /skills/v1/skills/{skill_id}/toggle`.",
+        "required": ["skillId", "enabled", "updatedAt"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Effective enabled state after the toggle."
+          },
+          "pinnedRevisionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional pinned revision UUID on the installation record."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Toggled skill UUID."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp of the toggle mutation (UTC)."
+          }
+        }
+      },
       "TouchedColumn": {
         "type": "object",
         "description": "A column a table's changes since some version touched.",
@@ -88710,6 +90503,38 @@
           }
         },
         "additionalProperties": false
+      },
+      "UpdateRegisteredSkillCommand": {
+        "type": "object",
+        "description": "Request payload for `PATCH /skills/v1/skills/{skill_id}`.",
+        "properties": {
+          "description": {
+            "type": ["string", "null"],
+            "description": "Optional new description."
+          },
+          "frontmatterJson": {
+            "description": "Optional frontmatter JSON stored with a newly published revision."
+          },
+          "markdownBody": {
+            "type": ["string", "null"],
+            "description": "When set, appends a new immutable `skill_revisions` entry with verified SHA-256 digest."
+          },
+          "slug": {
+            "type": ["string", "null"],
+            "description": "Optional new slug."
+          },
+          "tags": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional replacement tag list."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "Optional new title."
+          }
+        }
       },
       "UpdateSavedViewDefinitionRequest": {
         "type": "object",

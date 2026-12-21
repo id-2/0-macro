@@ -6,7 +6,9 @@ tools and toolsets, embeddings, memory, MCP, dictation, web search),
 triggers, the runtime protocol), [`folds`](folds/AGENTS.md) (transcript folds),
 [`teammates`](teammates/AGENTS.md) (agent teammates, Macro computers, `macrod`),
 [`code_mode`](code_mode/AGENTS.md) (code mode, code execution, skills),
-[`routines`](routines/AGENTS.md), [`suggestions`](suggestions/AGENTS.md) and
+[`routines`](routines/AGENTS.md), [`suggestions`](suggestions/AGENTS.md),
+[`skills_registry`](skills_registry/AGENTS.md) (standalone versioned Skills
+service, runtime toggles, bindings, and durable session journal) and
 [`cloud_agents`](cloud_agents/AGENTS.md) (Codex and Cursor cloud agents,
 harness registrations, bots).
 

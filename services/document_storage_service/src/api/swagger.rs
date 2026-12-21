@@ -1759,6 +1759,7 @@ impl utoipa::Modify for FormsApiAddon {
         openapi.merge(forms_inbound::axum_router::FormsApi::openapi());
         openapi.merge(database_webhooks_inbound::axum_router::DatabaseWebhooksApi::openapi());
         openapi.merge(kb_inbound::axum_router::KbApi::openapi());
+        openapi.merge(skills_registry_inbound::axum_router::SkillsRegistryApi::openapi());
     }
 }
 

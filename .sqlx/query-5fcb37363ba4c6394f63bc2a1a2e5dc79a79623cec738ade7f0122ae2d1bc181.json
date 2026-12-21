@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            SELECT s.id, s.slug, s.title, r.id AS revision_id, r.markdown_body, r.content_sha256\n            FROM skills s\n            LEFT JOIN skill_installations ui\n                ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1\n            LEFT JOIN LATERAL (\n                SELECT si.pinned_revision_id\n                FROM skill_installations si\n                WHERE si.skill_id = s.id\n                  AND si.installer_kind = 'team'\n                  AND si.team_id IN (SELECT team_id FROM caller_teams)\n                ORDER BY si.updated_at DESC\n                LIMIT 1\n            ) ti ON TRUE\n            JOIN skill_revisions r\n                ON r.id = COALESCE(ui.pinned_revision_id, ti.pinned_revision_id, s.latest_revision_id)\n               AND r.skill_id = s.id\n            WHERE s.id = $2\n              AND s.archived_at IS NULL\n              AND (\n                  s.scope_kind IN ('system', 'extension')\n                  OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)\n                  OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))\n              )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "revision_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "markdown_body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "content_sha256",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5fcb37363ba4c6394f63bc2a1a2e5dc79a79623cec738ade7f0122ae2d1bc181"
+}

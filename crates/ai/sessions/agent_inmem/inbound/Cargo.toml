@@ -33,6 +33,7 @@ ai_usage_core = {workspace = true, default-features = false}
 cognition_core = {workspace = true, default-features = false}
 memory_core = {workspace = true, default-features = false}
 skills_core = {workspace = true,  default-features = true}
+skills_registry_core = { workspace = true }
 agent_code_mode_core = {workspace = true, default-features = false}
 agent_code_mode_inbound = {workspace = true, default-features = false}
 agent_session_core = {workspace = true, features = ["admission", "schema"], default-features = true}

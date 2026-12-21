@@ -46,6 +46,7 @@ use favorites_inbound::toolset::favorites_toolset;
 use folder_inbound::toolset::project_toolset;
 use import_core::toolset::import_toolset;
 use kb_inbound::toolset::kb_toolset;
+use skills_registry_inbound::toolset::skills_registry_toolset;
 use messages_inbound::toolset::message_toolset;
 use notification_inbound::ai_tool::{item_notification_preference_toolset, notification_toolset};
 use project_inbound::toolset::initiative_toolset;
@@ -115,7 +116,8 @@ pub use tool_context::{
     ToolNotificationToolContext, ToolPipelineService, ToolPipelineToolContext,
     ToolPipelineWorkflows, ToolProjectService, ToolProjectToolContext, ToolPropertiesService,
     ToolPropertiesToolContext, ToolReadAgentSessionContext, ToolServiceContext, ToolSkillService,
-    ToolSkillToolContext, ToolSoupService, ToolSystemPropertiesService, ToolTableEventPublisher,
+    ToolSkillToolContext, ToolSkillsRegistryService, ToolSkillsRegistryToolContext, ToolSoupService,
+    ToolSystemPropertiesService, ToolTableEventPublisher,
     ToolTeamCalendarService, ToolTeamCalendarToolContext, ToolTeamService, ToolTeamToolContext,
     ToolTimeTrackingToolContext, ToolUserEmailService, ToolViewOnlyDatabasesSqlToolContext,
     build_activity_read_service, build_booking_link_tool_context,
@@ -132,6 +134,7 @@ pub use tool_context::{
     build_pipeline_tool_context, build_project_tool_context, build_properties_service,
     build_properties_service_with_broker, build_properties_tool_context,
     build_read_agent_session_context, build_routine_tool_context, build_skill_tool_context,
+    build_skills_registry_tool_context,
     build_task_properties_adapter, build_team_calendar_tool_context, build_team_repository,
     build_team_tool_context, build_time_tracking_tool_context, merge_sharing_notices,
 };
@@ -198,6 +201,7 @@ pub(crate) fn base_toolset() -> AiToolSet {
         .add_subtoolset::<ToolProjectToolContext>(project_toolset())
         .add_subtoolset::<ToolFavoritesToolContext>(favorites_toolset())
         .add_subtoolset::<ToolKbToolContext>(kb_toolset())
+        .add_subtoolset::<ToolSkillsRegistryToolContext>(skills_registry_toolset())
         .add_subtoolset::<ToolMessageToolContext>(message_toolset())
         .add_subtoolset::<ToolInitiativeToolContext>(initiative_toolset())
         .add_subtoolset::<ToolTimeTrackingToolContext>(time_tracking_toolset())

@@ -175,6 +175,10 @@ export const KbRouteView = lazyNamed(
   () => import('@app/features/kb/route-views'),
   'KbRouteView'
 );
+export const SkillsRouteView = lazyNamed(
+  () => import('@app/features/skills/route-views'),
+  'SkillsRouteView'
+);
 export const ExtensionsRouteView = lazyNamed(
   () => import('@app/features/extensions/route-views'),
   'ExtensionsRouteView'
@@ -237,5 +241,6 @@ export const OTHER_APP_VIEWS = [
   PasswordsRouteView,
   ContactsRouteView,
   KbRouteView,
+  SkillsRouteView,
   ExtensionsRouteView,
 ];

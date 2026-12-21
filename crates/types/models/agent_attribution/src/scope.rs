@@ -287,6 +287,8 @@ const PERMANENT_DELETES: &[(&str, &str)] = &[
     ("DELETE", "/saved_views/definitions/{id}"),
     ("DELETE", "/kb/v1/smart-groups/{id}"),
     ("DELETE", "/kb/v1/smart-rules/{id}"),
+    ("DELETE", "/skills/v1/skills/{skill_id}"),
+    ("DELETE", "/skills/v1/bindings/{binding_id}"),
     ("DELETE", "/task_templates/{id}"),
     ("DELETE", "/project_templates/{id}"),
     ("DELETE", "/time/entries/{id}"),
