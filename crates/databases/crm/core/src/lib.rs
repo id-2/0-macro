@@ -40,6 +40,9 @@ pub mod email_policy_work;
 /// from CRM populate
 pub mod generic_email_domains;
 
+/// Hostnames in the domains people, agents and imported records write
+pub mod hostname;
+
 /// Persistence port for CRM companies
 pub mod companies_repo;
 /// Custom company logos and their static-image storage port.

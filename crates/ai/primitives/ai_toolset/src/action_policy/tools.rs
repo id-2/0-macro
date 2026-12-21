@@ -85,11 +85,13 @@ pub(super) fn recipients(name: &str, arguments: &Value) -> Recipients {
 }
 
 /// The web address a call to the tool `name` has Rox open, for the tools that
-/// take one.
+/// take one. Rox looks a company up on the site of a domain it is given.
 pub(super) fn opened_address<'a>(name: &str, arguments: &'a Value) -> Option<&'a Value> {
     match name {
         "WebFetch" => Some(&arguments["url"]),
         "SetCompanyLogo" => arguments["logo"].get("url"),
+        "AddCompanyDomain" => Some(&arguments["domain"]),
+        "CreateCompany" => arguments.get("domain").filter(|domain| !domain.is_null()),
         _ => None,
     }
 }

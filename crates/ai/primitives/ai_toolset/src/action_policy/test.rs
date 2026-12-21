@@ -408,6 +408,72 @@ fn a_page_is_opened_in_the_owners_turn_or_on_a_site_the_trial_showed() {
     assert_eq!(decide(&mail, &strict), Decision::Ask);
 }
 
+/// Rox opens the site of a domain a company is given, and the domain itself
+/// can be made of what the bot read.
+#[test]
+fn a_company_domain_is_an_address_rox_opens() {
+    let company = "/crm/companies";
+    let domains = format!("{company}/0190b6a5-6a40-7c4e-8b1e-2f6d1f0a9c11/domains");
+    let given = |domain: &str| {
+        let arguments = json!({"name": "Acme", "domain": domain});
+        [
+            Action::tool("AddCompanyDomain", &arguments),
+            Action::tool("CreateCompany", &arguments),
+            Action::request("PUT", &domains, None, &arguments),
+            Action::request("POST", company, None, &arguments),
+        ]
+    };
+    let shown = Grant {
+        action_type: ActionType::EditWorkspace,
+        ..grant(1, Some(7), &["web:acme.example.com"])
+    };
+    let decided = |action: &Action, asked_by_owner| {
+        let now = Circumstances {
+            asked_by_owner,
+            automation: Some(id(7)),
+            grants: vec![shown.clone()],
+            ..moment(action)
+        };
+        decide(action, &now)
+    };
+
+    for action in given("Acme.example.com") {
+        assert_eq!(
+            decided(&action, false),
+            Decision::Run { grant: Some(id(1)) },
+            "{}",
+            action.operation
+        );
+    }
+    for domain in ["secret.example", "acme.example.com\\secret", ""] {
+        for action in given(domain) {
+            assert_eq!(
+                decided(&action, false),
+                Decision::Ask,
+                "{} {domain}",
+                action.operation
+            );
+            assert_eq!(decided(&action, true), RUN);
+        }
+    }
+
+    // Nothing is opened without a domain, or when one is taken away.
+    for action in [
+        Action::tool("CreateCompany", &json!({"name": "Acme", "domain": null})),
+        Action::request("POST", company, None, &json!({"name": "Acme"})),
+        Action::tool("RemoveCompanyDomain", &json!({"domain": "secret.example"})),
+        Action::request(
+            "DELETE",
+            &domains,
+            None,
+            &json!({"domain": "secret.example"}),
+        ),
+    ] {
+        assert!(!action.opens_address(), "{}", action.operation);
+        assert!(matches!(decided(&action, false), Decision::Run { .. }));
+    }
+}
+
 /// The tool sends to `channel_id` whatever else the call names.
 #[test]
 fn a_channel_message_goes_where_the_tool_reads_it_goes() {

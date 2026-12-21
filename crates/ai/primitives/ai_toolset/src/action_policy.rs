@@ -396,7 +396,8 @@ fn recipients(
     }
 }
 
-/// The site `address` is on; unknown when it isn't plainly a web address.
+/// The site `address`, a URL or a bare domain, is on; unknown when it isn't
+/// plainly one of those.
 fn site(address: &Value) -> Recipients {
     let host = address
         .as_str()
@@ -414,6 +415,12 @@ fn requested_address<'a>(method: &str, path: &str, body: &'a Value) -> Option<&'
     }
     if method == "PUT" && matches(path, "/crm/companies/{company_id}/logo") {
         return body.get("url");
+    }
+    if method == "PUT" && matches(path, "/crm/companies/{company_id}/domains") {
+        return Some(&body["domain"]);
+    }
+    if method == "POST" && matches(path, "/crm/companies") {
+        return body.get("domain").filter(|domain| !domain.is_null());
     }
     None
 }

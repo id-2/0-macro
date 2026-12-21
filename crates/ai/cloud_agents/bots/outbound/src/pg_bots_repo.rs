@@ -1308,6 +1308,13 @@ impl BotRepo for PgBotsRepo {
         row.map(Agent::try_from).transpose()
     }
 
+    async fn is_personal(&self, bot_id: BotId) -> Result<Option<bool>, Self::Err> {
+        sqlx::query_scalar!("SELECT personal FROM bots WHERE id = $1", bot_id.as_uuid(),)
+            .fetch_optional(&self.pool)
+            .await
+            .context("failed to read whether the bot is personal")
+    }
+
     async fn harness_granted_to_team(
         &self,
         harness_id: HarnessId,

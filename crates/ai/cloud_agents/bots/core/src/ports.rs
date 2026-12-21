@@ -161,6 +161,13 @@ pub trait BotRepo: Send + Sync + 'static {
         bot_id: BotId,
     ) -> impl Future<Output = Result<Option<Agent>, Self::Err>> + Send;
 
+    /// Whether a persisted bot is a personal one, soft-deleted bots included.
+    /// None when no bot has the id.
+    fn is_personal(
+        &self,
+        bot_id: BotId,
+    ) -> impl Future<Output = Result<Option<bool>, Self::Err>> + Send;
+
     /// Check team membership.
     fn user_has_team(
         &self,

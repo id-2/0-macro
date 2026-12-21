@@ -11,6 +11,8 @@ use messages_core::api::MockMessageCommands;
 const PERSONAL: BotId = BotId::TEST_B;
 /// An agent that is not personal, which makes the same one.
 const TEAM: BotId = BotId::TEST_A;
+/// A personal bot deleted after it made the assignment.
+const DELETED: BotId = BotId::new_from_uuid(Uuid::from_u128(0xde1));
 
 fn owner() -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from_email("assigner@example.com").unwrap()
@@ -53,6 +55,10 @@ async fn process(
             agent.personal = id == PERSONAL;
             Ok([PERSONAL, TEAM].contains(&id).then_some(agent))
         })
+    });
+    bots.expect_is_personal().returning(|id| {
+        let personal = [PERSONAL, DELETED].contains(&id);
+        Box::pin(async move { Ok(Some(personal)) })
     });
     bots.expect_get_bot().returning(|id| {
         let bot = bot_id::system_bot(id).map(bots_core::models::Bot::system);
@@ -169,7 +175,16 @@ async fn another_agent_starts_only_on_the_owners_approval() {
     }
 }
 
-/// Itself it may start: it keeps to its limits there too, and the session
+#[tokio::test]
+async fn an_assignment_a_deleted_bot_left_still_needs_the_owners_approval() {
+    let assignment = made_with_a_tool(DELETED, TEAM);
+    let none = crate::fanout::test::Invocations::default();
+    let (said, started) = process(&assignment, none).await;
+    assert_eq!(said, NOT_APPROVED_REPLY);
+    assert_eq!(started, None);
+}
+
+/// Itself it may start:it keeps to its limits there too, and the session
 /// still records that the bot, not its owner, asked.
 #[tokio::test]
 async fn a_bot_that_assigns_itself_is_named_as_who_asked() {

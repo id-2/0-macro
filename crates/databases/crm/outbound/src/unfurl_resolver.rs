@@ -24,6 +24,7 @@ use std::sync::Arc;
 
 use crm_core::{
     company_metadata_resolver::{CompanyMetadataResolver, DomainResolution},
+    hostname::ascii_hostname,
     model::DomainMetadata,
 };
 use unfurl_core::ports::UnfurlService;
@@ -59,6 +60,17 @@ where
     }
 }
 
+/// The homepage of the name somebody registered, which is all that is opened.
+/// The rest of `domain` is whatever the record's author wrote, and an agent
+/// that read something private could carry it out in a label or a path to the
+/// domain's owner.
+fn homepage(domain: &str) -> Option<String> {
+    let host = ascii_hostname(domain)?;
+    let registered = psl::domain(host.as_bytes()).filter(|name| name.suffix().is_known())?;
+    let registered = std::str::from_utf8(registered.as_bytes()).ok()?;
+    Some(format!("https://{registered}"))
+}
+
 impl<U> CompanyMetadataResolver for UnfurlCompanyMetadataResolver<U>
 where
     U: UnfurlService,
@@ -66,11 +78,10 @@ where
     // The domain stays out of the span: it can come from an imported record.
     #[tracing::instrument(skip_all)]
     async fn resolve(&self, domain: &str) -> DomainResolution {
-        // Only the name somebody registered is opened. The labels under it are
-        // whatever the record's author wrote, and an agent that read something
-        // private could carry it out in them to the domain's owner.
-        let site = psl::domain_str(domain).unwrap_or(domain);
-        let url = format!("https://{site}");
+        let Some(url) = homepage(domain) else {
+            tracing::info!("not a registered domain; domain metadata unavailable");
+            return DomainResolution::Unavailable;
+        };
         match self.unfurl_service.unfurl(&url).await {
             Ok(response) => {
                 // `get_title` returns the URL string itself when no

@@ -58,6 +58,10 @@ pub trait AgentBotLookup: Send + Sync + 'static {
 
     /// Get an active bot, including a fixed system bot, by id.
     fn get_bot(&self, bot_id: BotId) -> impl Future<Output = Result<Option<Bot>>> + Send;
+
+    /// Whether a bot is a person's own, deleted or not. None when nothing is
+    /// known of the id.
+    fn is_personal(&self, bot_id: BotId) -> impl Future<Output = Result<Option<bool>>> + Send;
 }
 
 /// Team-membership facts, for agents shared with their owning team.
@@ -349,10 +353,11 @@ where
         }
     }
 
-    /// Whether `bot_id` is a person's own bot, held to the limits they set.
+    /// Whether `bot_id` is held to the limits a person set for their own bot.
+    /// What such a bot did before it was deleted still is, and so is a bot
+    /// nothing is known of.
     pub async fn is_personal_bot(&self, bot_id: BotId) -> Result<bool> {
-        let agent = self.bots.get_agent(bot_id).await?;
-        Ok(agent.is_some_and(|agent| agent.personal))
+        Ok(self.bots.is_personal(bot_id).await?.unwrap_or(true))
     }
 
     /// Recheck task access and agent ownership before an assignment starts work.
