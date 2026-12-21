@@ -168,6 +168,7 @@ They never invoke SDK methods or require access tokens.
 
 ```sh
 bun run policy
+bun run policy --summary
 bun run policy Document.delete
 bun run policy Document.delete '{}'
 bun run policy Document.delete '{"opts":{"permanent":true}}'
@@ -175,6 +176,11 @@ bun run policy Document.access.grant '{"accessLevel":"view"}'
 ```
 
 The first command lists predictions by operation, with no call arguments.
+`--summary` prints only counts: operations by registry status (`mapped`,
+`unmapped`, `stale`), by decision (`allow`, `confirm`, `deny`) and by
+reason. Run it before switching a Worker environment to `enforce`; the
+`unmapped` reason counts operations that would be denied for having no
+rule.
 A name alone covers all reviewed branches. An options object selects a
 branch using the same strict option shapes as the effect registry. For
 deletion, `{}` selects trash and `permanent: true` selects purge. Omit
