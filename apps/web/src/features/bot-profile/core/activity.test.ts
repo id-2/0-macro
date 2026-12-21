@@ -4,6 +4,8 @@ import {
   contentRows,
   type ExternalAction,
   groupWork,
+  reachOf,
+  subjectOf,
   timeLeft,
   type WorkSession,
   withNames,
@@ -114,6 +116,20 @@ describe('withNames', () => {
     expect(shown.recipients).toEqual(['a channel']);
     expect(shown.content).toEqual({ channel_id: 'c2' });
   });
+});
+
+it('tells the websites an action opens from whom it reaches', () => {
+  expect(
+    reachOf(['ada@example.com', 'web:news.example.com'], (one) => `<${one}>`)
+  ).toEqual({ recipients: ['<ada@example.com>'], sites: ['news.example.com'] });
+});
+
+it.each([
+  ['Send email to a@b.c: Re: Invoice', ['a@b.c'], 'Re: Invoice'],
+  ['Change your items: Plan', [], 'Plan'],
+  ['Send a message to channel:c1', ['channel:c1'], undefined],
+])('reads what %j is about', (summary, recipients, subject) => {
+  expect(subjectOf({ summary, recipients })).toBe(subject);
 });
 
 describe('timeLeft', () => {

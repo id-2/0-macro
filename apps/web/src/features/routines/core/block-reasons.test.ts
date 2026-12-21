@@ -10,7 +10,14 @@ describe('readBlockReasons', () => {
 
   it('keeps every known reason, in one order, and drops unknown ones', () => {
     const bot = {
-      block_reasons: ['awaiting_dry_run', 'from_a_newer_server', 'failures'],
+      block_reasons: [
+        'awaiting_dry_run',
+        'from_a_newer_server',
+        // Sent by older servers; nothing sets them any more.
+        'needs_login',
+        'plan_limit',
+        'failures',
+      ],
     };
     expect(readBlockReasons({ bot })).toEqual(['failures', 'awaiting_dry_run']);
   });

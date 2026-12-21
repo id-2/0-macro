@@ -254,7 +254,15 @@ vi.mock('./routine-apps', () => ({
   RoutineConnectApp: () => null,
   createRoutineConnectedApps: () => () => new Set(),
 }));
-vi.mock('./routine-bot-details', () => ({ RoutineBotDetails: () => null }));
+vi.mock('./routine-bot-details', () => ({
+  RoutineBotDetails: () => null,
+  RoutineDraftLine: (props: { draft: { summary: string } }) => (
+    <>{props.draft.summary}</>
+  ),
+  RoutineMixedBotNotice: (props: { agentIds: readonly string[] }) => (
+    <p>Mixed with {props.agentIds.join()}</p>
+  ),
+}));
 vi.mock('./routine-execution-picker', () => ({
   RoutineExecutionPicker: (props: {
     target: RoutineTarget;
@@ -1258,6 +1266,49 @@ describe('a bot’s routine nobody tried out', () => {
       'ada@example.com'
     );
     expect(enabled().disabled).toBe(false);
+  });
+
+  it('says that a trial lets a routine that is already on act at once', () => {
+    setSchedules([{ ...waiting, enabled: true }]);
+    const [run, setRun] = createSignal<DryRun>();
+    mocks.dryRun = run;
+    render(() => <Routine />);
+    const trial = screen.getByRole('region', { name: 'Trial run' });
+    expect(trial.textContent).toContain('doesn’t run until you try it out');
+
+    setRun({
+      runId: 'run-1',
+      state: 'finished',
+      byPerson: true,
+      current: true,
+      drafts: [
+        {
+          type: 'send_email',
+          summary: 'Send email to ada@example.com',
+          recipients: [],
+        },
+        { summary: 'Start or steer another agent', recipients: [] },
+      ],
+    });
+    expect(trial.textContent).toContain('From now on the routine does this');
+    expect(trial.textContent).not.toContain('Once you turn');
+    // No permission covers an action without a type.
+    const [email, agent] = within(trial).getAllByRole('listitem');
+    expect(email.textContent).not.toContain('every time');
+    expect(agent.textContent).toContain('ask you about this every time');
+  });
+
+  it('says why a bot among other steps can’t be tried out', () => {
+    const agent = { bot_id: waiting.bot!.bot_id, version: 1 };
+    const ask = { type: 'agent' as const, instructions: 'Sum up', agent };
+    const code = { type: 'code' as const, title: 'Count', source: 'x' };
+    setSchedules([{ ...cron, task: { steps: [code, ask] } as RoutineTask }]);
+    render(() => <Routine />);
+    expect(screen.getByText(`Mixed with ${agent.bot_id}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try it out' })).toBeNull();
+
+    setSchedules([{ ...cron, task: { steps: [ask] } as RoutineTask }]);
+    expect(screen.queryByText(/^Mixed with/)).toBeNull();
   });
 
   it('has no trial without a bot', () => {

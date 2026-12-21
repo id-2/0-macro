@@ -138,7 +138,6 @@ export type SpendSource = {
 export type ProfileLinks = {
   openAutomation(automationId: string): void;
   openTab(tab: BotProfileTab): void;
-  openPlans(): void;
 };
 
 /** What deleting the bot takes with it. */

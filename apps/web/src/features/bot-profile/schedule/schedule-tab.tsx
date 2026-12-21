@@ -198,8 +198,6 @@ function Ribbon(props: ProfileTabProps & { automations: BotAutomations }) {
       )
       .with('daily_limit', 'bot_cap', () => links.openTab('spend'))
       .with('missing_connection', () => host.openConnections())
-      .with('needs_login', () => links.openTab('connections'))
-      .with('plan_limit', () => links.openPlans())
       .exhaustive();
 
   return (

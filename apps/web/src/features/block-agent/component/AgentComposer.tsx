@@ -62,6 +62,7 @@ import {
   type QueuedPromptItem,
   QueuedPrompts,
 } from '../ui';
+import { OwnerOnlyNotice } from './OwnerOnlyNotice';
 import { PermissionRequest } from './PermissionRequest';
 import { promptActionOf } from './prompt-action';
 import { ToolApprovalRequest } from './ToolApprovalRequest';
@@ -72,9 +73,6 @@ export function AgentComposer(props: {
    * split layout and j/k navigation — same contract as Chat and Channel.
    */
   autofocus?: boolean;
-  /** The session's agent is a personal bot: Rox chooses its model, effort and
-   *  speed, so there is nothing to pick. */
-  personalBot?: boolean;
   input?: Component<AgentInputProps>;
 }) {
   const Input = props.input ?? AgentInput;
@@ -83,6 +81,8 @@ export function AgentComposer(props: {
     selectModel,
     displayName,
     userId,
+    personalBot,
+    ownerOnly,
     interactions,
     toolApprovals,
     issue,
@@ -103,12 +103,13 @@ export function AgentComposer(props: {
     () => initialInput
   );
   const changes = useOptionalChanges();
-  const readOnly = () => session()?.canEdit === false;
+  const viewOnly = () => session()?.canEdit === false;
+  const readOnly = () => viewOnly() || ownerOnly();
 
   // The fold speculates the action the moment it is issued, so success is
   // observed there; only a refusal needs saying here.
   const act = async (action: AgentAction, failure: string) => {
-    if (readOnly()) return;
+    if (action.type === 'stop' ? viewOnly() : readOnly()) return;
     try {
       const result = await issue(action);
       // A stopped agent says why in the transcript instead.
@@ -118,6 +119,12 @@ export function AgentComposer(props: {
       toast.failure(failure);
     }
   };
+
+  const stop = () =>
+    fireAndForget(
+      act({ type: 'stop' }, t('common.agentStopFailed')),
+      'agent-composer'
+    );
 
   const [configuring, setConfiguring] = createSignal(false);
   /**
@@ -149,7 +156,7 @@ export function AgentComposer(props: {
   };
 
   const effort = () =>
-    props.personalBot
+    personalBot()
       ? undefined
       : effortConfigOption(metadata()?.configOptions ?? []);
   // Session currentValue changes after confirmation; discovery retains the model default.
@@ -174,7 +181,7 @@ export function AgentComposer(props: {
   /** Macro's tier option, when the current model offers more than standard.
    * Other harnesses' speed values are theirs to interpret, so they are left alone. */
   const speedOption = () => {
-    if (props.personalBot || !isMacroHarness(session()?.harness)) return;
+    if (personalBot() || !isMacroHarness(session()?.harness)) return;
     const option = selectConfigOption(
       metadata()?.configOptions ?? [],
       'speed',
@@ -195,7 +202,7 @@ export function AgentComposer(props: {
   };
 
   const sessionModel = (): string | undefined => {
-    if (props.personalBot) return undefined;
+    if (personalBot()) return undefined;
     const model = metadata()?.model ?? undefined;
     return model && shownSessionModel(model, session()?.harness);
   };
@@ -358,7 +365,7 @@ export function AgentComposer(props: {
       <Show when={queuedItems().length > 0}>
         <div class="pb-1.5">
           <div class="mb-1 px-1 text-xs text-ink-muted">
-            {queuedItems().length} queued
+            {t('common.agentQueuedCount', { count: queuedItems().length })}
           </div>
           <div class="max-h-[25dvh] overflow-y-auto overscroll-contain">
             <QueuedPrompts
@@ -380,11 +387,11 @@ export function AgentComposer(props: {
           </div>
         </div>
       </Show>
-      {usage.notice()}
+      <Show when={!ownerOnly()}>{usage.notice()}</Show>
       <Show when={resuming()}>
         <ComposerNotice text="Waking the agent's sandbox…" active />
       </Show>
-      <Show when={pendingElicitation()}>
+      <Show when={pendingElicitation() && !ownerOnly()}>
         <ComposerNotice
           text={
             interactions.canAnswer()
@@ -407,117 +414,124 @@ export function AgentComposer(props: {
           </div>
         )}
       </For>
-      <Input
-        initialInput={initialInput}
-        draft={persistedDraft.draft()}
-        onDraftChange={persistedDraft.setDraft}
-        placeholder={
-          readOnly()
-            ? t('common.agentComposerReadOnlyPlaceholder')
-            : t('common.agentComposerPlaceholder')
+      <Show
+        when={!ownerOnly()}
+        fallback={
+          <OwnerOnlyNotice
+            owner={displayName(session()?.ownerId ?? '')}
+            onStop={busy() ? stop : undefined}
+          />
         }
-        readOnly={readOnly()}
-        sessionId={session() ? sessionId() : undefined}
-        autofocus={props.autofocus}
-        busy={busy()}
-        // Prompts go straight to the service, so sending needs a session to
-        // post to — a block whose create is still on the wire can be typed
-        // into, but not sent from, until the id lands.
-        disabled={loadFailed() || pending() || readOnly() || configuring()}
-        commands={() => metadata()?.availableCommands ?? []}
-        onSend={(markdown, attachments, turnOptions) =>
-          fireAndForget(
-            send(markdown, attachments, turnOptions),
-            'agent-composer'
-          )
-        }
-        turnOptionsSessionId={
-          isMacroHarness(session()?.harness) &&
-          session()?.ownerId === userId() &&
-          effort()?.options.some((choice) => choice.value === 'high')
-            ? sessionId()
-            : undefined
-        }
-        onEnterEmpty={steerTopRow()}
-        onStop={() =>
-          fireAndForget(
-            act({ type: 'stop' }, t('common.agentStopFailed')),
-            'agent-composer'
-          )
-        }
-        modelName={
-          props.personalBot
-            ? undefined
-            : catalogModelLabel(sessionModel(), runtimeModels())
-        }
-        supportsImages={
-          runtimeModels().find((model) => model.id === sessionModel())
-            ?.supportsImages
-        }
-        attachments={attachmentTracker.attachments()}
-        onAttachFiles={attachFiles}
-        onRemoveAttachment={(attachment) =>
-          attachmentTracker.removeAttachment(attachment.id)
-        }
-        // Installed only while a queue row exists to land on: an installed
-        // handler claims the keys (Up, and the shared plugin's other
-        // leave-at-start keys), which must keep their defaults when there is
-        // nowhere to go.
-        onNavigateUp={
-          queuedItems().length > 0 ? () => focusQueueBottom?.() : undefined
-        }
-        registerFocus={(focus) => {
-          focusInput = focus;
-        }}
-        registerQuoteInsert={registerQuoteInsert}
-        modelControl={
-          <div class="flex min-w-0 items-center gap-1">
-            {usage.meter()}
-            <Show when={!props.personalBot}>
-              <div class="min-w-0">
-                <UnifiedModelSelector
-                  state={{
-                    model:
-                      changingModel(messages(), metadata()?.model ?? null) ??
-                      sessionModel(),
-                    selection: shownModelSelection(),
-                    models: catalog(),
-                    suggestedModels: catalog(),
-                    effort: effort(),
-                    effortValue: changingEffort(),
-                    defaultEffortValue: defaultEffortValue(),
-                    effortDisabled:
-                      changingModel(messages(), metadata()?.model ?? null) !==
-                      undefined,
-                    speeds: speedOption()?.option.options.map(
-                      (option) => option.value
-                    ),
-                    speedValue: speed(),
-                    disabled:
-                      loadFailed() ||
-                      readOnly() ||
-                      pending() ||
-                      configuring() ||
-                      changingEffort() !== undefined,
-                    onModel: chooseModel,
-                    onEffort: (choice) => {
-                      if (
+      >
+        <Input
+          initialInput={initialInput}
+          draft={persistedDraft.draft()}
+          onDraftChange={persistedDraft.setDraft}
+          placeholder={
+            readOnly()
+              ? t('common.agentComposerReadOnlyPlaceholder')
+              : t('common.agentComposerPlaceholder')
+          }
+          readOnly={readOnly()}
+          sessionId={session() ? sessionId() : undefined}
+          autofocus={props.autofocus}
+          busy={busy()}
+          // Prompts go straight to the service, so sending needs a session to
+          // post to — a block whose create is still on the wire can be typed
+          // into, but not sent from, until the id lands.
+          disabled={loadFailed() || pending() || readOnly() || configuring()}
+          commands={() => metadata()?.availableCommands ?? []}
+          onSend={(markdown, attachments, turnOptions) =>
+            fireAndForget(
+              send(markdown, attachments, turnOptions),
+              'agent-composer'
+            )
+          }
+          turnOptionsSessionId={
+            isMacroHarness(session()?.harness) &&
+            session()?.ownerId === userId() &&
+            effort()?.options.some((choice) => choice.value === 'high')
+              ? sessionId()
+              : undefined
+          }
+          onEnterEmpty={steerTopRow()}
+          onStop={stop}
+          modelName={
+            personalBot()
+              ? undefined
+              : catalogModelLabel(sessionModel(), runtimeModels())
+          }
+          supportsImages={
+            runtimeModels().find((model) => model.id === sessionModel())
+              ?.supportsImages
+          }
+          attachments={attachmentTracker.attachments()}
+          onAttachFiles={attachFiles}
+          onRemoveAttachment={(attachment) =>
+            attachmentTracker.removeAttachment(attachment.id)
+          }
+          // Installed only while a queue row exists to land on: an installed
+          // handler claims the keys (Up, and the shared plugin's other
+          // leave-at-start keys), which must keep their defaults when there is
+          // nowhere to go.
+          onNavigateUp={
+            queuedItems().length > 0 ? () => focusQueueBottom?.() : undefined
+          }
+          registerFocus={(focus) => {
+            focusInput = focus;
+          }}
+          registerQuoteInsert={registerQuoteInsert}
+          modelControl={
+            <div class="flex min-w-0 items-center gap-1">
+              {usage.meter()}
+              <Show when={!personalBot()}>
+                <div class="min-w-0">
+                  <UnifiedModelSelector
+                    state={{
+                      model:
+                        changingModel(messages(), metadata()?.model ?? null) ??
+                        sessionModel(),
+                      selection: shownModelSelection(),
+                      models: catalog(),
+                      suggestedModels: catalog(),
+                      effort: effort(),
+                      effortValue: changingEffort(),
+                      defaultEffortValue: defaultEffortValue(),
+                      effortDisabled:
                         changingModel(messages(), metadata()?.model ?? null) !==
-                        undefined
-                      )
-                        return;
-                      const model = sessionModel();
-                      if (model) return chooseModel(model, choice);
-                    },
-                    onSpeed: setPreferredSpeed,
-                    onCloseAutoFocus: restoreInputFocus,
-                  }}
-                />
-              </div>
-            </Show>
-          </div>
-        }
-      />
+                        undefined,
+                      speeds: speedOption()?.option.options.map(
+                        (option) => option.value
+                      ),
+                      speedValue: speed(),
+                      disabled:
+                        loadFailed() ||
+                        readOnly() ||
+                        pending() ||
+                        configuring() ||
+                        changingEffort() !== undefined,
+                      onModel: chooseModel,
+                      onEffort: (choice) => {
+                        if (
+                          changingModel(
+                            messages(),
+                            metadata()?.model ?? null
+                          ) !== undefined
+                        )
+                          return;
+                        const model = sessionModel();
+                        if (model) return chooseModel(model, choice);
+                      },
+                      onSpeed: setPreferredSpeed,
+                      onCloseAutoFocus: restoreInputFocus,
+                    }}
+                  />
+                </div>
+              </Show>
+            </div>
+          }
+        />
+      </Show>
     </>
   );
 }

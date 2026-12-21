@@ -9,6 +9,8 @@ export type ActionRequest = {
   /** One line saying what it does. */
   summary: string;
   recipients: string[];
+  /** The websites it opens, once told apart from whom it reaches. */
+  sites?: string[];
   /** Exactly what would be done. */
   content: Record<string, unknown>;
   status: string;
@@ -129,6 +131,35 @@ export function channelIdOf(recipient: string): string | undefined {
     : undefined;
 }
 
+const SITE_RECIPIENT = 'web:';
+
+/** Whom an action reaches, by name, and which websites it opens: the server
+ *  keeps both in one list. */
+export function reachOf(
+  recipients: readonly string[],
+  name: (recipient: string) => string
+): { recipients: string[]; sites: string[] } {
+  const isSite = (recipient: string) => recipient.startsWith(SITE_RECIPIENT);
+  return {
+    recipients: recipients.filter((one) => !isSite(one)).map(name),
+    sites: recipients
+      .filter(isSite)
+      .map((site) => site.slice(SITE_RECIPIENT.length)),
+  };
+}
+
+/** What an action is about, such as an email's subject: what its summary says
+ *  after whom it reaches. */
+export function subjectOf(action: {
+  summary: string;
+  recipients: readonly string[];
+}): string | undefined {
+  const reach = action.recipients.join(', ');
+  const start = reach ? action.summary.indexOf(reach) + reach.length : 0;
+  const colon = action.summary.indexOf(': ', start);
+  return colon < 0 ? undefined : action.summary.slice(colon + 2);
+}
+
 /**
  * A request as its owner reads it: whom it reaches by name, and the ids of
  * those channels in its content by name too. A channel without a known name
@@ -160,7 +191,7 @@ export function withNames(
     );
   return {
     ...request,
-    recipients: request.recipients.map(names.recipient),
+    ...reachOf(request.recipients, names.recipient),
     content: namedRecord(request.content),
   };
 }

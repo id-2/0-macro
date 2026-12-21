@@ -14,6 +14,8 @@ export type BotProfile = {
   name: string;
   avatarUrl: string | undefined;
   deleted: boolean;
+  /** A person's own bot, not a team's; absent in a copy a payload brought. */
+  ownedByUser?: boolean;
 };
 
 type PendingRequest = {
@@ -28,6 +30,7 @@ export function toBotProfile(row: BotOwnerProfile): BotProfile {
     name: row.name,
     avatarUrl: row.avatar_url ?? undefined,
     deleted: row.deleted_at != null,
+    ownedByUser: row.owner?.type === 'user',
   };
 }
 

@@ -25,7 +25,7 @@ export default {
   state_capReachedDescription:
     'Its automations wait until {{when}}, or until you raise the cap. Your other bots go on.',
   whoRaises:
-    'The size of the limit is set by whoever runs Rox for you, not here.',
+    'The size of the limit is set by whoever runs Rox for you or by your team’s admins, not here.',
   stopped: 'What stopped',
 
   automations: 'By automation',

@@ -39,7 +39,7 @@ const ACTION_KEYS = {
   change_settings: 'botProfile.action_change_settings',
 } as const satisfies Record<ActionType, string>;
 
-function isActionType(type: string | undefined): type is ActionType {
+export function isActionType(type: string | undefined): type is ActionType {
   return type !== undefined && Object.hasOwn(ACTION_KEYS, type);
 }
 
@@ -154,7 +154,7 @@ function Actions(props: { actions: readonly DraftedKind[] | undefined }) {
           >
             <ul class="grid min-w-0 gap-1">
               <For each={actions()}>
-                {({ type, recipients }) => (
+                {({ type, recipients, sites }) => (
                   <li class="min-w-0">
                     {isActionType(type)
                       ? t(ACTION_KEYS[type])
@@ -165,6 +165,13 @@ function Actions(props: { actions: readonly DraftedKind[] | undefined }) {
                           recipients: recipients.join(', '),
                         })}
                       </span>
+                    </Show>
+                    <Show when={sites?.join(', ')}>
+                      {(opened) => (
+                        <span class="block text-ink-muted">
+                          {t('botProfile.requestSites', { sites: opened() })}
+                        </span>
+                      )}
                     </Show>
                   </li>
                 )}

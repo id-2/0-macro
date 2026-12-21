@@ -57,8 +57,6 @@ export default {
     'Its bot reached its own daily limit. It runs again when the limit resets.',
   blocked_missing_connection:
     'An app it needs isn’t connected. Connect the app to run it.',
-  blocked_needs_login: 'Its bot needs you to sign in to a site again.',
-  blocked_plan_limit: 'Your plan doesn’t allow more active routines.',
   blocked_awaiting_dry_run: 'It waits for a trial run that you approve.',
   resume: 'Resume',
   // Trying a bot's routine out on its page before turning it on.
@@ -80,6 +78,18 @@ export default {
     'An agent tried this out. Run your own trial to turn the routine on.',
   dryRun_ready:
     'Nothing was sent. Once you turn the routine on, it does this without asking you.',
+  // The same for a routine that is already on.
+  dryRunOn_required:
+    'This routine is on, but it doesn’t run until you try it out. The trial does all of its work, and nothing is sent.',
+  dryRunOn_agents:
+    'An agent tried this out. Run your own trial to let the routine do this without asking you.',
+  dryRunOn_ready:
+    'Nothing was sent. From now on the routine does this without asking you.',
+  draftAsked: 'It will ask you about this every time.',
+  // A routine that mixes a bot with code or other agents.
+  dryRunNone: 'No trial run for this routine',
+  dryRunNoneWhy:
+    'It has other steps beside those of {{bot}}, and only a routine made of one bot’s steps can be tried out. So {{bot}} asks you every time before an action it doesn’t take on its own, and the steps after it don’t run once it had to wait for your answer. To try the routine out, leave only the steps of {{bot}}.',
   dryRunNoDrafts: 'It would send and change nothing outside your workspace.',
   drafts: 'What it would do',
   draftDetails: 'Show everything it would send',

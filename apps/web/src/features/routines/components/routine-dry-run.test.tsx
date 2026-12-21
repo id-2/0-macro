@@ -30,9 +30,11 @@ describe('trying a routine out', () => {
       <RoutineDryRun
         run={run()}
         required={true}
+        enabled={false}
         disabled={false}
         onStart={onStart}
         onOpenRun={onOpenRun}
+        DraftLine={(props) => <>{props.draft.summary}</>}
       />
     ));
 

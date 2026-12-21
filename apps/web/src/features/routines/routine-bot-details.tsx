@@ -1,3 +1,6 @@
+import { actionLine } from '@app/features/bot-profile/activity/action-words';
+import { reachOf } from '@app/features/bot-profile/core/activity';
+import { findProfileBot } from '@app/features/bot-profile/core/profile-bot';
 import {
   useAutomationsSource,
   useRunCosts,
@@ -14,16 +17,72 @@ import { overlapInWords } from '@app/features/bot-profile/schedule/words';
 import { PrioritySelect } from '@app/features/bot-profile/spend/automation-row';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { useUserId } from '@core/context/user';
+import { useAgentsQuery } from '@queries/agents/agents';
+import { queryReadyGate } from '@queries/gate';
 import { createMemo, Show } from 'solid-js';
 import {
+  isActionType,
   RoutineBotCard,
   type RunForecast,
 } from './components/routine-bot-card';
 import type { RoutineBotDetailsProps } from './context/routine-slots';
-import { draftedKinds, showsDrafts } from './core/dry-run';
+import { type DraftedAction, draftedKinds, showsDrafts } from './core/dry-run';
 import { frequencyLimits } from './core/frequency';
 import { getErrorMessage } from './core/routine-draft';
 import { useSetQuietMutation } from './queries/quiet';
+
+/** One line of a trial, in the owner's language and with channels by name. */
+export function RoutineDraftLine(props: { draft: DraftedAction }) {
+  const recipientName = useRecipientNames();
+  return (
+    <>
+      {actionLine(
+        {
+          actionType: isActionType(props.draft.type)
+            ? props.draft.type
+            : undefined,
+          summary: props.draft.summary,
+          recipients: props.draft.recipients,
+        },
+        recipientName
+      )}
+    </>
+  );
+}
+
+/** Why a routine that mixes the viewer's bot with other steps has no trial;
+ *  nothing when none of its agents is their personal bot. */
+export function RoutineMixedBotNotice(props: { agentIds: readonly string[] }) {
+  const userId = useUserId();
+  const agents = useAgentsQuery();
+  const bot = createMemo(() => {
+    if (!queryReadyGate(agents)) return undefined;
+    for (const id of props.agentIds) {
+      const own = findProfileBot(agents.data, userId(), id);
+      if (own) return own;
+    }
+    return undefined;
+  });
+
+  return (
+    <Show when={bot()}>
+      {(own) => (
+        <section
+          aria-label={t('routinesList.dryRunNone')}
+          class="grid min-w-0 gap-1 rounded-xl border border-edge-muted px-4 py-3"
+        >
+          <span class="text-sm font-medium text-ink">
+            {t('routinesList.dryRunNone')}
+          </span>
+          <p class="text-sm break-words text-ink-muted">
+            {t('routinesList.dryRunNoneWhy', { bot: own().name })}
+          </p>
+        </section>
+      )}
+    </Show>
+  );
+}
 
 /** The bot's side of a routine on its page, over the bot profile's services. */
 export function RoutineBotDetails(props: RoutineBotDetailsProps) {
@@ -84,7 +143,7 @@ export function RoutineBotDetails(props: RoutineBotDetailsProps) {
     if (!run || !showsDrafts(run)) return undefined;
     return draftedKinds(run.drafts).map((kind) => ({
       ...kind,
-      recipients: kind.recipients.map(recipientName),
+      ...reachOf(kind.recipients, recipientName),
     }));
   };
 

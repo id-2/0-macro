@@ -1614,12 +1614,13 @@ function AgentEditorPage(props: {
                     checked={harnessId() === IN_MEMORY_HARNESS.id}
                     onSelect={() => handleHarnessChange(IN_MEMORY_HARNESS.id)}
                   >
-                    <Show when={!isPersonalBot()}>
+                    {/* Not a Show: with nothing to set there is no room for it either. */}
+                    {!isPersonalBot() && (
                       <div class="flex flex-col gap-3">
                         {modelField()}
                         {apiKeyField()}
                       </div>
-                    </Show>
+                    )}
                   </WhereItRunsOption>
                   <WhereItRunsOption
                     value="cursor"

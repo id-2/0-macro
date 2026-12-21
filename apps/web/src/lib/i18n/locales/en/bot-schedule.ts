@@ -64,16 +64,12 @@ export default {
   held_daily_limit: 'The daily limit for your bots is used up for it.',
   held_bot_cap: 'This bot has spent its own daily cap.',
   held_missing_connection: 'A service it needs is not connected.',
-  held_needs_login: 'The bot has to be signed in to a site again.',
-  held_plan_limit: 'Your plan allows no more active automations.',
   held_awaiting_dry_run: 'You have not tried it out yet.',
   fix_bot_paused: 'Resume the bot',
   fix_failures: 'Review the failures',
   fix_daily_limit: 'See the limit',
   fix_bot_cap: 'Raise the cap',
   fix_missing_connection: 'Connect',
-  fix_needs_login: 'Go to connections',
-  fix_plan_limit: 'See plans',
   fix_awaiting_dry_run: 'Go to the trial run',
 
   overlap:

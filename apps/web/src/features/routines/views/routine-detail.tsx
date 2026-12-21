@@ -28,6 +28,7 @@ import {
 import type { RoutineDetailSlots } from '../context/routine-slots';
 import type { RoutineDetailSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
+import { agentsBesideOtherWork } from '../core/dry-run';
 import type { HistoryRecord, HistoryResource } from '../core/history';
 import {
   awaitsDryRun,
@@ -185,6 +186,9 @@ export function RoutineDetailView(props: {
     if (!prompt()) return false;
     return props.onCopyPrompt(prompt());
   };
+  /** Agents that keep a routine of no bot from having a trial. */
+  const mixedAgents = () =>
+    schedule()?.bot ? [] : agentsBesideOtherWork(schedule()?.draft);
   /** Why the Enabled switch can't change right now. */
   const activationHint = () => {
     if (!activationDisabled() || !isOwned()) return undefined;
@@ -473,6 +477,8 @@ export function RoutineDetailView(props: {
                     <RoutineDryRun
                       run={props.source.dryRun?.()}
                       required={awaitsDryRun(routine())}
+                      enabled={isActive()}
+                      DraftLine={props.slots.DraftLine}
                       disabled={dryRunDisabled()}
                       onStart={() => props.source.startDryRun?.()}
                       onOpenRun={(id) =>
@@ -487,6 +493,9 @@ export function RoutineDetailView(props: {
                     />
                   </>
                 )}
+              </Show>
+              <Show when={isOwned() && mixedAgents().length > 0}>
+                <props.slots.MixedBotNotice agentIds={mixedAgents()} />
               </Show>
               <Show when={isOwned() && props.source.codeReview()}>
                 {(review) => (

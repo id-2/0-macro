@@ -59,9 +59,13 @@ function LimitRow(props: {
   };
 
   return (
-    <SettingsRow label={props.label} description={props.description}>
+    <SettingsRow
+      stackOnNarrow
+      label={<span class="break-words">{props.label}</span>}
+      description={props.description}
+    >
       <form
-        class="flex flex-col items-end gap-1"
+        class="flex min-w-0 flex-col gap-1 @[460px]:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           fireAndForget(save(), 'team-settings');

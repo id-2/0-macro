@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   failure: vi.fn(),
   canEdit: true,
+  ownedByUser: false,
   liveSessions: 0,
   cards: 0,
 }));
@@ -40,15 +41,27 @@ vi.mock('./queries/live-session', () => ({
 vi.mock('@queries/agent-session/session', () => ({
   useAgentSessionQuery: () => ({
     isPending: false,
-    data: { canEdit: mocks.canEdit },
+    data: {
+      canEdit: mocks.canEdit,
+      harness: 'macro-inmem',
+      ownerId: 'macro|ada@example.com',
+    },
   }),
 }));
 vi.mock('@queries/bots/profiles', () => ({
   useBotProfile: () => ({
     isPending: false,
     isError: false,
-    data: { name: 'Researcher', avatarUrl: undefined, deleted: false },
+    data: {
+      name: 'Researcher',
+      avatarUrl: undefined,
+      deleted: false,
+      ownedByUser: mocks.ownedByUser,
+    },
   }),
+}));
+vi.mock('@core/context/user', () => ({
+  useUserId: () => () => 'macro|me@example.com',
 }));
 vi.mock('@app/features/block-agent/ui/TextShimmer', () => ({
   TextShimmer: (props: { text: string }) => <>{props.text}</>,
@@ -67,12 +80,15 @@ vi.mock('@app/features/agent-dms/components/persona-avatar', () => ({
   PersonaAvatar: () => null,
 }));
 vi.mock('@app/features/agent-interactions/components/InteractionCard', () => ({
-  InteractionCard: (props: { request: { requestId: string } }) => {
+  InteractionCard: (props: {
+    request: { requestId: string };
+    controller: { canAnswer(): boolean };
+  }) => {
     mocks.cards += 1;
     return (
       <section aria-label="Question">
         {props.request.requestId}
-        <input aria-label="Answer" />
+        <input aria-label="Answer" disabled={!props.controller.canAnswer()} />
       </section>
     );
   },
@@ -170,6 +186,7 @@ function asking(requestId: string): SessionMetadata {
 beforeEach(() => {
   clearTypingIndicators();
   mocks.canEdit = true;
+  mocks.ownedByUser = false;
   mocks.liveSessions = 0;
   mocks.cards = 0;
   mocks.issue.mockResolvedValue(ok({}));
@@ -267,6 +284,24 @@ it('offers no Stop to a viewer who cannot drive the session', () => {
   const view = show(() => <AgentTyping parent={parent} threadId={null} />);
   expect(view.queryByRole('button', { name: 'Stop' })).toBeNull();
 });
+
+it.each([
+  [false, false],
+  [true, true],
+])(
+  'lets an editor answer unless it is another person’s bot: %s',
+  (theirs, locked) => {
+    mocks.ownedByUser = theirs;
+    typing('waiting');
+    setMessages([writing('')]);
+    setMetadata(asking('ask-1'));
+    const view = show(() => <AgentTyping parent={parent} threadId={null} />);
+    expect(
+      view.getByRole<HTMLInputElement>('textbox', { name: 'Answer' }).disabled
+    ).toBe(locked);
+    expect(view.getByRole('button', { name: 'Stop' })).toBeTruthy();
+  }
+);
 
 it('names the step the open run is on, and never what it ran', () => {
   typing('working');

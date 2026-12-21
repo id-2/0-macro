@@ -84,8 +84,26 @@ function ModeRow(props: { setting: ModeSetting; source: PermissionsSource }) {
   );
 }
 
+/** Types a permission limits to certain people. */
+function namesPeople(type: ActionType): boolean {
+  return (
+    REACHES_PEOPLE.has(type) ||
+    type === 'share_access' ||
+    type === 'manage_people'
+  );
+}
+
 function grantReach(grant: Grant): string {
   const recipients = grant.recipients.join(', ');
+  const sites = grant.sites?.join(', ');
+  if (sites || !namesPeople(grant.actionType)) {
+    const who = grant.automation
+      ? t('botProfile.grantAutomationAlone', {
+          name: grant.automation.name ?? t('botProfile.grantAutomationUnnamed'),
+        })
+      : t('botProfile.grantOwnAlone');
+    return sites ? `${who} · ${t('botProfile.requestSites', { sites })}` : who;
+  }
   if (!grant.automation)
     return recipients
       ? t('botProfile.grantOwnTo', { recipients })

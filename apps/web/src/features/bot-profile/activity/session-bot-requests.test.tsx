@@ -47,7 +47,7 @@ function request(id: string, sessionId: string): ActionRequest {
     actionType: 'send_message',
     operation: 'SendChannelMessage',
     summary: 'Send a message',
-    recipients: ['channel:channel-1', 'web:example.com'],
+    recipients: ['channel:channel-1'],
     content: { message: `From ${sessionId}` },
     status: 'pending',
     createdAt: new Date().toISOString(),
@@ -110,11 +110,38 @@ it('shows what this conversation asks and sends the answer', async () => {
 
   await waitFor(() => expect(cards()).toHaveLength(1));
   expect(cards()[0]?.textContent).toContain('From session-1');
-  expect(cards()[0]?.textContent).toContain('To: #general, example.com');
+  expect(cards()[0]?.textContent).toContain('To: #general');
 
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
   await waitFor(() => expect(cards()).toHaveLength(0));
   expect(sent).toEqual(['/bots/bot-1/action-requests/r1 {"answer":"approve"}']);
+});
+
+it('says which website the bot wants to open', async () => {
+  requests = [
+    {
+      ...request('r1', 'session-1'),
+      actionType: 'read',
+      operation: 'WebFetch',
+      summary: 'Open a web page at web:news.example.com',
+      recipients: ['web:news.example.com'],
+      content: { url: 'https://news.example.com/today' },
+    },
+  ];
+  open();
+
+  const card = await screen.findByRole('article', { name: 'Open a web page' });
+  expect(card.textContent).toContain('Website: news.example.com');
+  expect(card.textContent).not.toContain('To:');
+});
+
+it('sends a refusal', async () => {
+  requests = [request('r1', 'session-1')];
+  open();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+  await waitFor(() => expect(cards()).toHaveLength(0));
+  expect(sent).toEqual(['/bots/bot-1/action-requests/r1 {"answer":"deny"}']);
 });
 
 it('shows a proposed change to the bot', async () => {

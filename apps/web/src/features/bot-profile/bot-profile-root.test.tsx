@@ -272,6 +272,40 @@ describe('settings', () => {
     );
   });
 
+  it('says what a standing permission covers, by its type', () => {
+    const grant = { grantedAt: '2026-12-20T10:00:00Z' };
+    const automation = { name: 'Digest' };
+    renderProfile(
+      createFakeService({
+        grants: [
+          { ...grant, id: '1', actionType: 'send_email', recipients: [] },
+          {
+            ...grant,
+            id: '2',
+            actionType: 'read',
+            recipients: [],
+            sites: ['news.example.com'],
+            automation,
+          },
+          {
+            ...grant,
+            id: '3',
+            actionType: 'start_work',
+            recipients: [],
+            automation,
+          },
+        ],
+      }),
+      'settings'
+    );
+    for (const text of [
+      'The bot itself, to your own addresses',
+      'Automation Digest · Website: news.example.com',
+      'Automation Digest',
+    ])
+      expect(screen.getByText(text)).toBeTruthy();
+  });
+
   it('lets the bot suggest things only once its owner turns that on', async () => {
     const service = createFakeService();
     const first = renderProfile(service, 'settings');

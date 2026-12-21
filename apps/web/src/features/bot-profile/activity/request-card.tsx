@@ -7,6 +7,7 @@ import {
   timeLeft,
   type WorkSession,
 } from '../core/activity';
+import { actionTitle } from './action-words';
 
 function expiryText(expiresAt: string, now: number): string | undefined {
   const left = timeLeft(expiresAt, now);
@@ -34,10 +35,7 @@ export function RequestCard(props: {
 }) {
   const expiry = () => expiryText(props.request.expiresAt, props.now);
   const answerable = () => !!expiry() && !props.answering;
-  const title = () =>
-    props.request.actionType
-      ? t(`botProfile.action_${props.request.actionType}`)
-      : props.request.summary;
+  const title = () => actionTitle(props.request);
 
   return (
     <article
@@ -53,6 +51,13 @@ export function RequestCard(props: {
               recipients: props.request.recipients.join(', '),
             })}
           </p>
+        </Show>
+        <Show when={props.request.sites?.join(', ')}>
+          {(sites) => (
+            <p class="text-sm break-words text-ink">
+              {t('botProfile.requestSites', { sites: sites() })}
+            </p>
+          )}
         </Show>
         <Show when={props.work?.scheduled && props.work}>
           {(run) => (

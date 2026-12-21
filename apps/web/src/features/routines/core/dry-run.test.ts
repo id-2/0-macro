@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type DryRun, draftedKinds, draftText, dryRunOutcome } from './dry-run';
+import {
+  agentsBesideOtherWork,
+  type DryRun,
+  draftedKinds,
+  draftText,
+  dryRunOutcome,
+} from './dry-run';
+import { agentStep, type StepDraft } from './routine-steps';
 
 const run: DryRun = {
   runId: 'run',
@@ -39,6 +46,56 @@ describe('what a trial drafted', () => {
       },
       { type: undefined, recipients: [] },
     ]);
+  });
+});
+
+describe('which routines have no trial', () => {
+  const asks = (agentId: string) => agentStep({ kind: 'agent', agentId });
+  const code: StepDraft = {
+    id: 'code',
+    kind: 'code',
+    title: 'Count',
+    summary: '',
+    source: '',
+    knobs: [],
+  };
+  const nested = (bot_id: string) => ({
+    subRoutines: [
+      {
+        id: 'nested',
+        name: 'Nested',
+        steps: [
+          {
+            type: 'agent' as const,
+            instructions: 'Go',
+            agent: { bot_id, version: 1 },
+          },
+        ],
+      },
+    ],
+  });
+
+  it.each([
+    ['one agent', [asks('a'), asks('a')], []],
+    ['code and an agent', [code, asks('a')], ['a']],
+    [
+      'a model and an agent',
+      [agentStep({ kind: 'model', model: 'm' }), asks('a')],
+      ['a'],
+    ],
+    ['two agents', [asks('a'), asks('b')], ['a', 'b']],
+    ['code alone', [code], []],
+  ])('finds the agents that work beside others: %s', (_, steps, found) => {
+    expect(agentsBesideOtherWork({ steps })).toEqual(found);
+  });
+
+  it('counts sub-routines, whatever they ask', () => {
+    expect(
+      agentsBesideOtherWork({ steps: [asks('a')], ...nested('a') } as never)
+    ).toEqual(['a']);
+    expect(
+      agentsBesideOtherWork({ steps: [code], ...nested('b') } as never)
+    ).toEqual(['b']);
   });
 });
 
