@@ -253,7 +253,7 @@ errors are not permission grants and must not disclose another user's quota.
 | Free monthly cap reached | 402 | `ai_free_allowance_exhausted` | An upgrade, the next calendar month, or an earned invite/referral bonus lifts it |
 | Spending cap reached | 402 | `ai_overage_limit_reached` | Policy/allowance must change |
 | Overage payment failed | 402 | `ai_overage_payment_failed` | Billing problem must be resolved |
-| A routine's code without its owner's consent | 402 | `routine_consent_required` | The owner confirms the routine's spending; no retry |
+| A routine's code without its owner's consent | 402 | `routine_consent_required` | The step is recorded as paid and the routine pauses; the owner confirms its spending on its page; no retry |
 | Could not validate billing | 503 | `ai_billing_unavailable` | Retry later with bounded backoff; never execute on uncertainty |
 
 The [common HTTP body](../../crates/billing/ai_billing/inbound/src/admission.rs) is

@@ -2445,6 +2445,14 @@ impl TestSponsorshipRepo {
 }
 
 impl crate::sponsorship::SponsorshipRepository for TestSponsorshipRepo {
+    fn record_task<'a>(
+        &'a self,
+        _action: &'a ScheduledAction,
+        _task: &'a serde_json::Value,
+    ) -> futures::future::BoxFuture<'a, Result<bool>> {
+        unreachable!("these tests run no code")
+    }
+
     fn resolve_payer_context<'a>(
         &'a self,
         owner: &'a RoxUserIdStr<'static>,

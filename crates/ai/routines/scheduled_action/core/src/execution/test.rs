@@ -1248,6 +1248,20 @@ impl InMemorySponsorshipRepo {
 }
 
 impl crate::sponsorship::SponsorshipRepository for InMemorySponsorshipRepo {
+    fn record_task<'a>(
+        &'a self,
+        action: &'a ScheduledAction,
+        task: &'a serde_json::Value,
+    ) -> futures::future::BoxFuture<'a, Result<bool>> {
+        let mut state = self.state.lock().unwrap();
+        let stored = state
+            .action
+            .as_mut()
+            .filter(|stored| stored.configuration_revision == action.configuration_revision);
+        let recorded = stored.map(|stored| stored.task = task.clone()).is_some();
+        Box::pin(async move { Ok(recorded) })
+    }
+
     fn resolve_payer_context<'a>(
         &'a self,
         owner: &'a RoxUserIdStr<'static>,
@@ -1685,6 +1699,16 @@ impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
     }
 }
 
+/// The first step of a run of routine `id`.
+fn step_of(id: Uuid) -> agent_attribution::context::RoutineRun {
+    agent_attribution::context::RoutineRun {
+        routine_id: id,
+        run_id: Uuid::from_u128(1),
+        root_id: id,
+        step: Some(0),
+    }
+}
+
 #[tokio::test]
 async fn routine_code_is_admitted_only_under_a_live_consent() {
     use crate::sponsorship::{RepositorySponsorshipGate, SponsoredRoutines, SponsorshipRepository};
@@ -1696,19 +1720,22 @@ async fn routine_code_is_admitted_only_under_a_live_consent() {
     let gate = Arc::new(RepositorySponsorshipGate::new(Arc::clone(&repo)));
     let routines = SponsoredRoutines::new(gate.clone());
     let refused = Err(AiAdmissionError::RoutineConsent);
-    assert_eq!(routines.check(id).await, refused);
+    assert_eq!(routines.check(step_of(id)).await, refused);
 
     gate.confirm_current_test_helper(&paid).await;
-    assert_eq!(routines.check(id).await, Ok(()));
+    assert_eq!(routines.check(step_of(id)).await, Ok(()));
 
     let owner = RoxUserIdStr::parse_from_str(USER).unwrap();
     repo.revoke_consent(id, &owner).await.unwrap();
-    assert_eq!(routines.check(id).await, refused);
+    assert_eq!(routines.check(step_of(id)).await, refused);
 }
 
 #[tokio::test]
-async fn code_that_hides_a_paid_call_from_its_check_is_refused() {
-    use crate::sponsorship::{RepositorySponsorshipGate, SponsoredRoutines};
+async fn an_owner_is_asked_to_consent_to_a_paid_call_the_check_missed() {
+    use crate::sponsorship::{
+        RepositorySponsorshipGate, ScheduledSponsorshipGate, SponsoredRoutines,
+        SponsorshipPauseReason, SponsorshipStatus,
+    };
     use ai_billing_core::admission::RoutineConsents;
 
     let mut judged_free = action();
@@ -1722,13 +1749,22 @@ async fn code_that_hides_a_paid_call_from_its_check_is_refused() {
     let gate = Arc::new(RepositorySponsorshipGate::new(Arc::clone(&repo)));
     let routines = SponsoredRoutines::new(gate.clone());
     assert_eq!(
-        routines.check(id).await,
+        routines.check(step_of(id)).await,
         Err(AiAdmissionError::RoutineConsent)
     );
-    // Nothing is known to be paid, so its free steps aren't paused for it.
-    assert!(repo.state.lock().unwrap().pause_calls.is_empty());
+    // The step is known to be paid now, so the page asks for a consent.
+    let found_paid = {
+        let state = repo.state.lock().unwrap();
+        assert_eq!(
+            state.pause_calls,
+            [(id, SponsorshipPauseReason::MissingConsent)]
+        );
+        state.action.clone().unwrap()
+    };
+    assert_eq!(found_paid.task["paid_code"], json!([{ "index": 0 }]));
+    let view = gate.view_sponsorship(&found_paid).await.unwrap();
+    assert_eq!(view.status, SponsorshipStatus::Unconfirmed);
 
-    // A consent the owner did confirm counts, whatever the check found.
-    gate.confirm_current_test_helper(&judged_free).await;
-    assert_eq!(routines.check(id).await, Ok(()));
+    gate.confirm_current_test_helper(&found_paid).await;
+    assert_eq!(routines.check(step_of(id)).await, Ok(()));
 }
