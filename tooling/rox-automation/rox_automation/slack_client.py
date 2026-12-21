@@ -304,8 +304,8 @@ class SlackSocketListener:
                             daemon=True,
                         ).start()
             except Exception as exc:
-                self.last_error = str(exc)
-                LOG.warning("Slack Socket Mode error: %s (retry in %.1fs)", exc, backoff)
+                self.last_error = "slack_socket_failed"
+                LOG.warning("Slack Socket Mode failed (retry in %.1fs)", backoff)
             finally:
                 self.connected = False
                 if ws is not None:
@@ -318,4 +318,4 @@ class SlackSocketListener:
         try:
             self.on_event(event)
         except Exception:
-            LOG.exception("Unhandled error processing Slack event")
+            LOG.warning("Slack event processing failed")

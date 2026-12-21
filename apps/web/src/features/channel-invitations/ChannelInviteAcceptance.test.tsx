@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { fireEvent } from '@testing-library/dom';
 import { render } from 'solid-js/web';
@@ -88,6 +89,7 @@ function buttonWithText(
 }
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   mocks.authenticated = true;
   mocks.code = '9b2b1535-ab93-4071-871f-c18ad1f98164';
   mocks.error = null;

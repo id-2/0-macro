@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { dayLabel, eventSchedule, groupByDay, overlaps } from './event-time';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  dayAndTime,
+  dayLabel,
+  eventSchedule,
+  groupByDay,
+  overlaps,
+} from './event-time';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const NOW = new Date(2026, 9, 9, 12, 0);
 const at = (day: number, hour: number, minute = 0) =>
@@ -55,6 +65,32 @@ describe('agenda days', () => {
     expect(dayLabel(new Date(2026, 9, 8), NOW)).toBe('Yesterday');
     expect(dayLabel(new Date(2026, 9, 13), NOW)).toBe('Tue, Oct 13');
     expect(dayLabel(new Date(2027, 0, 4), NOW)).toBe('Mon, Jan 4, 2027');
+  });
+
+  it('uses the selected Russian locale for agenda dates and times', () => {
+    setInterfaceLanguage('ru');
+
+    expect(dayLabel(new Date(2026, 9, 10), NOW)).toBe('Завтра');
+    expect(eventSchedule(timed(at(10, 15), at(10, 15, 30)), NOW)?.time).toBe(
+      '15:00 – 15:30'
+    );
+    expect(dayAndTime(new Date(2026, 9, 10, 15), NOW)).toBe('Завтра в 15:00');
+  });
+
+  it('localizes all-day agenda labels and dates', () => {
+    setInterfaceLanguage('ru');
+
+    expect(eventSchedule(allDay('2026-10-10', '2026-10-11'), NOW)?.time).toBe(
+      'Весь день'
+    );
+    const until = new Date(2026, 9, 11).toLocaleDateString('ru', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+    expect(eventSchedule(allDay('2026-10-10', '2026-10-12'), NOW)?.time).toBe(
+      `Весь день · до ${until}`
+    );
   });
 
   it('group events by the day they start, all-day first', () => {

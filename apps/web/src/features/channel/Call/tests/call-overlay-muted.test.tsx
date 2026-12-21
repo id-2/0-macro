@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   fireEvent,
   render,
@@ -239,12 +240,16 @@ function setUpCallState(
   };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+  vi.unstubAllGlobals();
+});
 
 /** The desktop recording pill's menu or the phone island's sharing control. */
 const SHARING_CONTROL = /^(Call sharing|Recording):/;
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   mocks.mobile = false;
   localStorage.removeItem('call.layout');
   mocks.displayNames.clear();

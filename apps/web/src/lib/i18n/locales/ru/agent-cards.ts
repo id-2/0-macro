@@ -28,4 +28,10 @@ export default {
   mailUnavailableUnnamed: 'Письмо из ящика агента',
   mailFailed: 'Не удалось загрузить это письмо',
   retry: 'Повторить попытку',
+  agendaToday: 'Сегодня',
+  agendaTomorrow: 'Завтра',
+  agendaYesterday: 'Вчера',
+  agendaAllDay: 'Весь день',
+  agendaAllDayUntil: 'Весь день · до {{date}}',
+  agendaDayAndTime: '{{day}} в {{time}}',
 };

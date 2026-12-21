@@ -21,6 +21,8 @@ import {
 import { createStore } from 'solid-js/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+
 import type { ChannelsDataSource } from './queries';
 import type { ChannelsTab } from './types';
 
@@ -363,6 +365,7 @@ let setSelectedId: ReturnType<typeof createSignal<string | undefined>>[1];
 let setRows: ReturnType<typeof createSignal<ChannelEntity[]>>[1];
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.clearAllMocks();
   mocks.mobileLayout = () => false;
   mocks.touch = () => false;
@@ -407,7 +410,10 @@ beforeEach(() => {
     refresh: mocks.refresh,
   }));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 describe('Chat rollout source activation', () => {
   it('waits for the desktop flag before loading sources or mounting either experience', () => {

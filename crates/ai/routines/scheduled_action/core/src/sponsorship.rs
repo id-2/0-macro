@@ -15,6 +15,8 @@
 
 use std::collections::BTreeMap;
 
+use agent_attribution::context::RoutineRun;
+use ai_billing_core::admission::{AdmissionFuture, AiAdmissionError, RoutineConsents};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use futures::future::BoxFuture;
@@ -26,7 +28,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
-use crate::code_check::without_sdk;
+use crate::code_check::{with_paid_step, without_check};
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
 
@@ -434,358 +436,6 @@ pub struct NewSponsorshipConsent {
 /// Default sponsorship spend ceiling when presenting an unconfirmed schedule ($5.00).
 pub const DEFAULT_SUGGESTED_CEILING_MICRO_USD: i64 = 5_000_000;
 
-/// Whether a TypeScript routine code step can initiate paid AI or spawned sub-routine work.
-///
-/// The check is token-based and conservative: it follows destructuring,
-/// renamed parameters and short aliases such as `const { ai } = macro` or
-/// `const m = macro; m.ai.decide(...)`. A computed property on `macro` or an
-/// uncertain destructuring counts as paid.
-#[must_use]
-pub fn code_uses_ai(source: &str) -> bool {
-    let tokens = JsToken::lex(source);
-    let mut macro_aliases = vec!["macro".to_owned()];
-    loop {
-        let before = macro_aliases.len();
-        for i in 0..tokens.len() {
-            if let (
-                Some(JsToken::Ident(alias)),
-                Some(JsToken::Punct('=')),
-                Some(JsToken::Ident(rhs)),
-            ) = (tokens.get(i), tokens.get(i + 1), tokens.get(i + 2))
-                && macro_aliases.contains(rhs)
-                && !is_property_name(&tokens, i)
-                && !macro_aliases.contains(alias)
-            {
-                macro_aliases.push(alias.clone());
-            }
-            if let Some(
-                [
-                    JsToken::Ident(prop),
-                    JsToken::Punct(':'),
-                    JsToken::Ident(alias),
-                ],
-            ) = tokens.get(i..i + 3)
-                && prop == "macro"
-                && !macro_aliases.contains(alias)
-            {
-                macro_aliases.push(alias.clone());
-            }
-        }
-        if macro_aliases.len() == before {
-            break;
-        }
-    }
-
-    let mut routine_aliases = vec!["routines".to_owned()];
-    loop {
-        let before = routine_aliases.len();
-        for i in 0..tokens.len() {
-            if tokens.get(i) != Some(&JsToken::Punct('='))
-                || !is_assignment(&tokens, i)
-                || is_property_name(&tokens, i.saturating_sub(1))
-            {
-                continue;
-            }
-            let Some(JsToken::Ident(alias)) = i.checked_sub(1).and_then(|j| tokens.get(j)) else {
-                continue;
-            };
-            let Some(JsToken::Ident(rhs)) = tokens.get(i + 1) else {
-                continue;
-            };
-            if macro_aliases.contains(rhs)
-                && let Some((property, _)) = property_access(&tokens, i + 2)
-                && property == "routines"
-                && !routine_aliases.contains(alias)
-            {
-                routine_aliases.push(alias.clone());
-            }
-        }
-        if routine_aliases.len() == before {
-            break;
-        }
-    }
-
-    for i in 0..tokens.len() {
-        match &tokens[i] {
-            JsToken::Ident(name) if name == "subRoutines" => return true,
-            JsToken::Ident(name) if macro_aliases.contains(name) => {
-                let Some((property, next)) = property_access(&tokens, i + 1) else {
-                    continue;
-                };
-                if property == "ai" || property == "subRoutines" || property == UNKNOWN_PROPERTY {
-                    return true;
-                }
-                if property == "routines"
-                    && let Some((method, _)) = property_access(&tokens, next)
-                    && (method == "create" || method == UNKNOWN_PROPERTY)
-                {
-                    return true;
-                }
-            }
-            JsToken::Ident(name) if routine_aliases.contains(name) => {
-                if let Some((method, _)) = property_access(&tokens, i + 1)
-                    && (method == "create" || method == UNKNOWN_PROPERTY)
-                {
-                    return true;
-                }
-            }
-            JsToken::Str(value) if value == "subRoutines" => return true,
-            JsToken::Punct('=')
-                if is_assignment(&tokens, i)
-                    && i > 0
-                    && tokens.get(i - 1) == Some(&JsToken::Punct('}')) =>
-            {
-                let Some(open) = matching_open_brace(&tokens, i - 1) else {
-                    continue;
-                };
-                let entries = object_pattern_entries(&tokens, open, i - 1);
-                let Some(JsToken::Ident(rhs)) = tokens.get(i + 1) else {
-                    continue;
-                };
-                if !macro_aliases.contains(rhs) {
-                    continue;
-                }
-                if let Some((property, _)) = property_access(&tokens, i + 2) {
-                    if property == "ai" || property == "subRoutines" || property == UNKNOWN_PROPERTY
-                    {
-                        return true;
-                    }
-                    if property != "routines" {
-                        continue;
-                    }
-                    for entry in &entries {
-                        let Some((key, _, _)) = object_entry_shape(entry) else {
-                            return true;
-                        };
-                        if matches!(key.as_deref(), Some("create") | None) {
-                            return true;
-                        }
-                    }
-                    continue;
-                }
-                for entry in &entries {
-                    let Some((key, alias, nested)) = object_entry_shape(entry) else {
-                        return true;
-                    };
-                    match key.as_deref() {
-                        Some("ai" | "subRoutines") => return true,
-                        Some("routines") if nested => return true,
-                        Some("routines") => {
-                            if let Some(alias) = alias
-                                && !routine_aliases.contains(&alias)
-                            {
-                                routine_aliases.push(alias);
-                            }
-                        }
-                        Some(_) => {}
-                        None => return true,
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    false
-}
-
-const UNKNOWN_PROPERTY: &str = "\u{0}unknown";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum JsToken {
-    Ident(String),
-    Str(String),
-    Punct(char),
-    Other,
-}
-
-impl JsToken {
-    fn lex(source: &str) -> Vec<Self> {
-        let chars: Vec<char> = source.chars().collect();
-        let mut tokens = Vec::new();
-        let mut i = 0;
-        while i < chars.len() {
-            let c = chars[i];
-            if c.is_whitespace() {
-                i += 1;
-            } else if c == '/' && chars.get(i + 1) == Some(&'/') {
-                i += 2;
-                while i < chars.len() && chars[i] != '\n' {
-                    i += 1;
-                }
-            } else if c == '/' && chars.get(i + 1) == Some(&'*') {
-                i += 2;
-                while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
-                    i += 1;
-                }
-                i = (i + 2).min(chars.len());
-            } else if c == '"' || c == '\'' || c == '`' {
-                let quote = c;
-                i += 1;
-                let mut value = String::new();
-                while i < chars.len() {
-                    let ch = chars[i];
-                    if ch == '\\' {
-                        i += 2;
-                        continue;
-                    }
-                    if ch == quote {
-                        i += 1;
-                        break;
-                    }
-                    if quote == '`' && ch == '$' && chars.get(i + 1) == Some(&'{') {
-                        let start = i + 2;
-                        let mut depth = 1i32;
-                        let mut j = start;
-                        while j < chars.len() {
-                            match chars[j] {
-                                '{' => depth += 1,
-                                '}' => {
-                                    depth -= 1;
-                                    if depth == 0 {
-                                        break;
-                                    }
-                                }
-                                _ => {}
-                            }
-                            j += 1;
-                        }
-                        let inner: String = chars[start..j.min(chars.len())].iter().collect();
-                        tokens.extend(Self::lex(&inner));
-                        i = (j + 1).min(chars.len());
-                        continue;
-                    }
-                    value.push(ch);
-                    i += 1;
-                }
-                tokens.push(Self::Str(value));
-            } else if c.is_ascii_alphabetic() || c == '_' || c == '$' {
-                let start = i;
-                i += 1;
-                while i < chars.len()
-                    && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '$')
-                {
-                    i += 1;
-                }
-                tokens.push(Self::Ident(chars[start..i].iter().collect()));
-            } else if c.is_ascii_digit() {
-                i += 1;
-                while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '.') {
-                    i += 1;
-                }
-                tokens.push(Self::Other);
-            } else {
-                tokens.push(Self::Punct(c));
-                i += 1;
-            }
-        }
-        tokens
-    }
-}
-
-fn is_property_name(tokens: &[JsToken], index: usize) -> bool {
-    matches!(tokens.get(index.wrapping_sub(1)), Some(JsToken::Punct('.')))
-}
-
-fn is_assignment(tokens: &[JsToken], index: usize) -> bool {
-    if matches!(tokens.get(index + 1), Some(JsToken::Punct('=' | '>'))) {
-        return false;
-    }
-    !matches!(
-        tokens.get(index.wrapping_sub(1)),
-        Some(JsToken::Punct('=' | '!' | '<' | '>'))
-    )
-}
-
-/// Property access starting after an object expression: `.name`, `?.name`,
-/// `["name"]`, or a computed `[...]` (reported as unknown).
-fn property_access(tokens: &[JsToken], index: usize) -> Option<(String, usize)> {
-    let mut i = index;
-    if tokens.get(i) == Some(&JsToken::Punct('?')) {
-        i += 1;
-    }
-    match tokens.get(i)? {
-        JsToken::Punct('.') => match tokens.get(i + 1)? {
-            JsToken::Ident(name) => Some((name.clone(), i + 2)),
-            _ => None,
-        },
-        JsToken::Punct('[') => match tokens.get(i + 1)? {
-            JsToken::Str(name) if tokens.get(i + 2) == Some(&JsToken::Punct(']')) => {
-                Some((name.clone(), i + 3))
-            }
-            JsToken::Punct(']') => None,
-            _ => {
-                let mut j = i + 1;
-                while let Some(token) = tokens.get(j) {
-                    if token == &JsToken::Punct(']') {
-                        return Some((UNKNOWN_PROPERTY.to_owned(), j + 1));
-                    }
-                    j += 1;
-                }
-                None
-            }
-        },
-        _ => None,
-    }
-}
-
-fn matching_open_brace(tokens: &[JsToken], close: usize) -> Option<usize> {
-    let mut depth = 0i32;
-    for i in (0..=close).rev() {
-        match tokens.get(i) {
-            Some(JsToken::Punct('}')) => depth += 1,
-            Some(JsToken::Punct('{')) => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(i);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-fn object_pattern_entries(tokens: &[JsToken], open: usize, close: usize) -> Vec<Vec<JsToken>> {
-    let mut entries = Vec::new();
-    let mut start = open + 1;
-    let mut depth = 0i32;
-    for i in open + 1..close {
-        match tokens.get(i) {
-            Some(JsToken::Punct('{' | '[' | '(')) => depth += 1,
-            Some(JsToken::Punct('}' | ']' | ')')) => depth -= 1,
-            Some(JsToken::Punct(',')) if depth == 0 => {
-                entries.push(tokens[start..i].to_vec());
-                start = i + 1;
-            }
-            _ => {}
-        }
-    }
-    if start < close {
-        entries.push(tokens[start..close].to_vec());
-    }
-    entries
-}
-
-/// Returns (key, bound alias, nested pattern present). `None` means the entry
-/// is not a plain identifier/string key (for example computed).
-fn object_entry_shape(entry: &[JsToken]) -> Option<(Option<String>, Option<String>, bool)> {
-    let key = match entry.first()? {
-        JsToken::Ident(name) | JsToken::Str(name) => name.clone(),
-        _ => return None,
-    };
-    if entry.len() == 1 {
-        return Some((Some(key.clone()), Some(key), false));
-    }
-    if entry.get(1) != Some(&JsToken::Punct(':')) {
-        return Some((Some(key), None, false));
-    }
-    match entry.get(2)? {
-        JsToken::Ident(alias) => Some((Some(key), Some(alias.clone()), false)),
-        JsToken::Punct('{') => Some((Some(key), None, true)),
-        _ => None,
-    }
-}
-
 /// Whether running or evaluating this schedule can incur paid AI calls.
 #[must_use]
 pub fn requires_paid_sponsorship(action: &ScheduledAction) -> bool {
@@ -817,10 +467,12 @@ pub fn summarize_actions(task: &Value) -> (Vec<SponsorshipActionSummary>, bool) 
     let mut actions = Vec::with_capacity(program.steps.len());
     let mut requires_paid = false;
 
+    let mut code_index = 0;
     for step in &program.steps {
         match step {
             Step::Code(code) => {
-                let uses_ai = code_uses_ai(&code.source);
+                let uses_ai = program.code_is_paid(None, code_index);
+                code_index += 1;
                 requires_paid |= uses_ai;
                 actions.push(SponsorshipActionSummary {
                     kind: "code".to_owned(),
@@ -864,10 +516,11 @@ pub fn summarize_actions(task: &Value) -> (Vec<SponsorshipActionSummary>, bool) 
     }
 
     for sub in &program.sub_routines {
-        let sub_paid = sub.steps.iter().any(|step| match step {
-            Step::Agent(_) => true,
-            Step::Code(code) => code_uses_ai(&code.source),
-        });
+        let sub_paid = sub.steps.iter().any(|step| matches!(step, Step::Agent(_)))
+            || program
+                .paid_code
+                .iter()
+                .any(|step| step.sub_routine.as_ref() == Some(&sub.id));
         requires_paid |= sub_paid;
         actions.push(SponsorshipActionSummary {
             kind: "sub_routine".to_owned(),
@@ -954,12 +607,13 @@ fn canonicalize_json(value: &Value) -> Value {
 
 /// Canonical SHA-256 hex digest over job identity, owner, configured actions,
 /// and trigger conditions. Intentionally excludes mutable scheduler bookkeeping
-/// (`enabled`, `claimed`, `next_run_at`, `updated_at`) and the SDK the code was
-/// last checked against (`task.sdk`): an SDK release rewrites that field when
-/// the code checks unchanged, and the owner's consent must survive it.
+/// (`enabled`, `claimed`, `next_run_at`, `updated_at`) and what the last check
+/// of the code recorded (`task.sdk`, `task.paid_code`): an SDK release rewrites
+/// those fields when the code checks unchanged, and the owner's consent must
+/// survive it.
 #[must_use]
 pub fn compute_scope_digest(action: &ScheduledAction) -> String {
-    scope_digest_over(action, &without_sdk(&action.task))
+    scope_digest_over(action, &without_check(&action.task))
 }
 
 /// The digest consents confirmed before `task.sdk` was left out carry. Such a
@@ -1024,7 +678,16 @@ pub fn evaluate_sponsorship(
     if !requires_paid_sponsorship(action) {
         return Ok(None);
     }
+    evaluate_consent(action, latest, payer, now).map(Some)
+}
 
+/// Whether `latest` covers spending by `action` now, whatever its check found.
+fn evaluate_consent(
+    action: &ScheduledAction,
+    latest: Option<&SponsorshipRecord>,
+    payer: &PayerContext,
+    now: DateTime<Utc>,
+) -> std::result::Result<SponsorshipGrant, SponsorshipPauseReason> {
     if let Some(record) = latest
         && (record.status == SponsorshipStatus::Revoked || record.revoked_at.is_some())
     {
@@ -1088,7 +751,7 @@ pub fn evaluate_sponsorship(
         return Err(SponsorshipPauseReason::ScopeChanged);
     }
 
-    Ok(Some(SponsorshipGrant {
+    Ok(SponsorshipGrant {
         job_id,
         terms_version: record.terms_version,
         scope_digest: record.scope_digest.clone(),
@@ -1100,7 +763,7 @@ pub fn evaluate_sponsorship(
         team_id: record.team_id,
         ceiling_micro_usd: record.ceiling_micro_usd,
         term: record.term,
-    }))
+    })
 }
 
 /// Build the owner-visible `SponsorshipView` from the current action, latest
@@ -1262,6 +925,17 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
         action_id: Uuid,
     ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>>;
 
+    /// Check that `action_id` may spend at this moment, for a paid call that
+    /// its code step at `step` among all its steps is making. Unlike the other
+    /// checks it never answers that no consent is needed: the code is
+    /// spending, whatever its check found. On failure it records the step as
+    /// paid and pauses paid runs, so the owner is asked for consent.
+    fn authorize_spending(
+        &self,
+        action_id: Uuid,
+        step: Option<u16>,
+    ) -> BoxFuture<'_, Result<SponsorshipGrant>>;
+
     /// Re-check immutable terms version, current persisted scope, payer, and
     /// membership generation before each new paid send. Pauses paid runs on failure.
     fn authorize_paid_send<'a>(
@@ -1320,6 +994,35 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
     }
 }
 
+/// Answers AI admission for the routine a request's code runs in, from its
+/// live sponsorship.
+pub struct SponsoredRoutines(std::sync::Arc<dyn ScheduledSponsorshipGate>);
+
+impl SponsoredRoutines {
+    /// Answer from `gate`.
+    pub fn new(gate: std::sync::Arc<dyn ScheduledSponsorshipGate>) -> Self {
+        Self(gate)
+    }
+}
+
+impl RoutineConsents for SponsoredRoutines {
+    fn check(&self, run: RoutineRun) -> AdmissionFuture<'_> {
+        let routine_id = run.routine_id;
+        Box::pin(async move {
+            match self.0.authorize_spending(routine_id, run.step).await {
+                Ok(_) => Ok(()),
+                Err(error) if error.downcast_ref::<SponsorshipDenied>().is_some() => {
+                    Err(AiAdmissionError::RoutineConsent)
+                }
+                Err(error) => {
+                    tracing::error!(error = ?error, %routine_id, "could not read routine consent");
+                    Err(AiAdmissionError::Unavailable)
+                }
+            }
+        })
+    }
+}
+
 /// Default no-op sponsorship gate for source compatibility in isolated unit tests
 /// that do not exercise payment sponsorship. Production composition MUST inject
 /// a real [`ScheduledSponsorshipGate`].
@@ -1343,6 +1046,14 @@ impl ScheduledSponsorshipGate for DisabledSponsorshipGate {
         _action_id: Uuid,
     ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>> {
         Box::pin(async { Ok(None) })
+    }
+
+    fn authorize_spending(
+        &self,
+        _action_id: Uuid,
+        _step: Option<u16>,
+    ) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+        Box::pin(async { anyhow::bail!("this host enforces no routine consents") })
     }
 
     fn authorize_paid_send<'a>(
@@ -1416,6 +1127,14 @@ pub trait SponsorshipRepository: Send + Sync + 'static {
         &'a self,
         consent: NewSponsorshipConsent,
     ) -> BoxFuture<'a, Result<SponsorshipRecord>>;
+
+    /// Replace the bookkeeping in `action`'s stored task with `task`'s, unless
+    /// the owner changed the routine meanwhile; answers whether it was.
+    fn record_task<'a>(
+        &'a self,
+        action: &'a ScheduledAction,
+        task: &'a Value,
+    ) -> BoxFuture<'a, Result<bool>>;
 
     /// Pause paid runs for `action_id` with `reason`: marks any active consent as
     /// `paused` with `pause_reason` AND disables the schedule (`enabled = false`).
@@ -1557,6 +1276,44 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 return Err(SponsorshipDenied::from(SponsorshipPauseReason::MissingConsent).into());
             };
             self.evaluate_live(&action, None).await
+        })
+    }
+
+    fn authorize_spending(
+        &self,
+        action_id: Uuid,
+        step: Option<u16>,
+    ) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+        Box::pin(async move {
+            let (Some(action), latest) = self.repo.load_latest_for_action(action_id).await? else {
+                return Err(SponsorshipDenied::from(SponsorshipPauseReason::MissingConsent).into());
+            };
+            if let Some(grant) = self.evaluate_live(&action, None).await? {
+                return Ok(grant);
+            }
+
+            // Its last check found nothing paid: the call is hidden from the
+            // type checker, or the check hasn't been recorded yet.
+            tracing::warn!(%action_id, "routine code spends without its check knowing");
+            let since = latest.as_ref().map(|record| record.term.starts_at);
+            let payer = self
+                .repo
+                .resolve_payer_context(action.owner_user()?, Some(action_id), since)
+                .await?;
+            let reason = match evaluate_consent(&action, latest.as_ref(), &payer, Utc::now()) {
+                Ok(grant) => return Ok(grant),
+                Err(reason) => reason,
+            };
+
+            // The routine is known to be paid from here on, so its page asks
+            // the owner for the consent this call lacks.
+            if let Some(task) = step.and_then(|step| with_paid_step(&action.task, step.into()))
+                && self.repo.record_task(&action, &task).await?
+                && reason != SponsorshipPauseReason::ConsentRevoked
+            {
+                self.repo.pause_paid_runs(action_id, reason).await?;
+            }
+            Err(SponsorshipDenied::from(reason).into())
         })
     }
 
@@ -1795,71 +1552,5 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
             }
             Ok(())
         })
-    }
-}
-
-#[cfg(test)]
-mod code_uses_ai_tests {
-    use super::code_uses_ai;
-
-    #[test]
-    fn detects_direct_and_aliased_ai_calls() {
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { await macro.ai.decide({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { const { ai } = macro; await ai.decide({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro: m }) { return m.ai.decide({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { const m = macro; await m[\"ai\"].decide({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { const { ai: helper } = macro; return helper; }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { const key = 'ai'; return macro[key]; }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { return `value: ${await macro.ai.decide({})}`; }"
-        ));
-        assert!(code_uses_ai(
-            "const m = macro; const { ai } = m; await ai.decide({});"
-        ));
-    }
-
-    #[test]
-    fn detects_spawned_routines_and_subroutines() {
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { await macro.routines.create({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { const { routines } = macro; await routines.create({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { const { routines: r } = macro; await r.create({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ macro }) { const { create } = macro.routines; await create({}); }"
-        ));
-        assert!(code_uses_ai(
-            "export async function main({ subRoutines }) { await subRoutines.followup({}); }"
-        ));
-    }
-
-    #[test]
-    fn leaves_unpaid_code_alone() {
-        assert!(!code_uses_ai(
-            "export async function main({ macro }) { await macro.pages.create({}); return 1; }"
-        ));
-        assert!(!code_uses_ai(
-            "export async function main({ macro }) { const { pages } = macro; return pages.list(); }"
-        ));
-        assert!(!code_uses_ai(
-            "export async function main({ macro }) { const { routines } = macro; return routines.list(); }"
-        ));
-        assert!(!code_uses_ai("// macro.ai.decide in a comment\nreturn 1;"));
     }
 }

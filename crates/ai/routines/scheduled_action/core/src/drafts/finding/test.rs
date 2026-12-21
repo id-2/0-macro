@@ -174,6 +174,13 @@ impl RoutineCode for Areas {
         self.checker.sdk()
     }
 
+    async fn paid_steps(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> Result<Vec<routine_program::CodeStepRef>, crate::ports::CodeUnavailable> {
+        self.checker.paid_steps(program).await
+    }
+
     async fn check_program(
         &self,
         program: &routine_program::RoutineProgram,

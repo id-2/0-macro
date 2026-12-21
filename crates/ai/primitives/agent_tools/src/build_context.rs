@@ -756,6 +756,10 @@ pub async fn build_tool_service_context_from_env(
         teams_outbound::team_repo::TeamRepositoryImpl::new(pool.clone()),
         enforcement,
         pricing,
+        scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
+            pool.clone(),
+            OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone()))),
+        ),
     );
     let import_tool_context = if let Some(composed) = connectors {
         let connections = Arc::new(composed.connectors.clone());

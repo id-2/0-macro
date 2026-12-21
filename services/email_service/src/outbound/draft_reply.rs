@@ -35,6 +35,9 @@ struct WriteReplyBody<'a> {
     trigger: email_core::draft_reply::DraftReplyTrigger,
     #[serde(flatten)]
     input: &'a email_core::draft_reply::DraftReplyInput,
+    /// The routine run asking, whose consent the harness checks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    routine_run: Option<agent_attribution::context::RoutineRun>,
 }
 
 #[derive(serde::Deserialize)]
@@ -86,6 +89,7 @@ impl ReplyWriter for HarnessReplyWriter {
             model: request.model.as_ref().map(|model| model.as_str()),
             trigger: request.trigger,
             input: &request.input,
+            routine_run: agent_attribution::context::current_routine_run(),
         };
         let mut headers = reqwest::header::HeaderMap::new();
         rox_tower_layers::inject_trace_headers(&mut headers);

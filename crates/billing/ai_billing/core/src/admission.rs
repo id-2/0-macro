@@ -11,6 +11,7 @@ mod test;
 
 pub use ai_admission::{
     AdmissionFuture, AiAdmissionError, AiAdmissionService, DisabledAiAdmissionService,
+    NoRoutineRequests, RoutineConsentAdmission, RoutineConsents,
 };
 
 /// Where a user stands for new AI work, read without admitting any: what

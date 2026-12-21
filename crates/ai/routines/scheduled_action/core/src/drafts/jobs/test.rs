@@ -1076,6 +1076,36 @@ async fn a_cancel_while_finding_stops_the_drafter_before_its_session() {
     );
 }
 
+/// The job's session is admitted after the start's request, on another task.
+#[tokio::test(start_paused = true)]
+async fn a_draft_a_routine_step_starts_is_admitted_as_the_routines() {
+    use agent_attribution::context::{Attribution, RoutineRun, scope_attribution};
+    let rows = Arc::new(Rows::default());
+    let sessions = Arc::new(Sessions::new(&rows, Box::new(|_| Vec::new())));
+    let replica = Replica::new(&rows, &sessions);
+    let routine_id = Uuid::from_u128(1);
+    let run = RoutineRun {
+        routine_id,
+        run_id: Uuid::from_u128(2),
+        root_id: routine_id,
+        step: Some(0),
+    };
+    let step = Attribution {
+        routine_id: Some(routine_id),
+        routine_run: Some(run),
+        ..Attribution::default()
+    };
+
+    scope_attribution(step, replica.start(routine(BUG_REPORTS)))
+        .await
+        .unwrap();
+    replica.settled().await;
+
+    let runs = sessions.runs.lock().unwrap();
+    assert!(!runs.is_empty());
+    assert!(runs.iter().all(|seen| *seen == Some(run)), "{runs:?}");
+}
+
 /// A refused admission is the blocking route's error, and leaves nothing.
 #[tokio::test(start_paused = true)]
 async fn a_refused_admission_is_an_error_and_leaves_nothing() {

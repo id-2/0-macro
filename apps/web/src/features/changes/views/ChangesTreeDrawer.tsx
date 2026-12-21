@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import * as Dialog from '@kobalte/core/dialog';
 import { CollapseTransition } from '@ui/components/CollapseTransition';
 import { Show } from 'solid-js';
@@ -28,7 +29,7 @@ export function ChangesTreeDrawer(props: {
         fallback={<div ref={props.dock} class="size-full" />}
       >
         <Dialog.Content
-          aria-label="Changed files"
+          aria-label={t('changesView.changedFiles')}
           class="size-full outline-none"
           onInteractOutside={(event) => {
             if (
@@ -68,7 +69,7 @@ export function ChangesTreeDrawer(props: {
       <button
         type="button"
         tabIndex={-1}
-        aria-label="Close file tree backdrop"
+        aria-label={t('changesView.closeFileTreeBackdrop')}
         data-changes-tree-backdrop
         data-testid="changes-tree-backdrop"
         class="pointer-events-auto absolute inset-0 bg-modal-overlay"

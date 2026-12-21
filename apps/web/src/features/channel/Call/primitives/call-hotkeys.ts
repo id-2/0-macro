@@ -1,6 +1,7 @@
 import { IS_MAC } from '@core/constant/isMac';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { isMobile } from '@core/mobile/isMobile';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type Accessor, createEffect, on, onCleanup } from 'solid-js';
 import type { CallState } from '../CallContext';
@@ -74,7 +75,7 @@ export function createCallHotkeys(
         registerHotkey({
           ...common,
           hotkey: 'cmd+d',
-          description: 'Mute or unmute',
+          description: t('channelUi.muteOrUnmute'),
           runWithInputFocused: true,
           keyDownHandler: (event) => {
             if (event?.repeat || restoring) return true;
@@ -86,7 +87,7 @@ export function createCallHotkeys(
         registerHotkey({
           ...common,
           hotkey: 'shift+cmd+e',
-          description: 'Turn camera on or off',
+          description: t('channelUi.toggleCamera'),
           runWithInputFocused: true,
           keyDownHandler: (event) => {
             if (!event?.repeat)
@@ -97,7 +98,7 @@ export function createCallHotkeys(
         registerHotkey({
           ...common,
           hotkey: IS_MAC ? 'ctrl+cmd+f' : 'f11',
-          description: 'Enter or leave full screen',
+          description: t('channelUi.toggleFullscreen'),
           runWithInputFocused: true,
           keyDownHandler: (event) => {
             if (!fullscreen.available()) return false;

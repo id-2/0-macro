@@ -9,6 +9,7 @@ import {
 import ChevronLeftIcon from '@icon/system/regular/caret-left.svg';
 import ChevronRightIcon from '@icon/system/regular/caret-right.svg';
 import XIcon from '@icon/system/regular/x.svg';
+import { t } from '@app/lib/i18n';
 import { Dialog } from '@kobalte/core/dialog';
 import { Button, cn } from '@ui';
 import { type Accessor, createMemo, Show } from 'solid-js';
@@ -106,8 +107,8 @@ function VideoViewerContent(props: {
         <LightboxToolbar isVisible={true}>
           <FileDownloadButton download={props.download} iconOnly />
           <Dialog.CloseButton
-            aria-label="Close"
-            tooltip="Close"
+            aria-label={t('channelUi.close')}
+            tooltip={t('channelUi.close')}
             as={Button}
             variant="ghost"
             size="icon-md"
@@ -133,7 +134,7 @@ function VideoViewerContent(props: {
             style={{ 'z-index': 'calc(var(--z-index-modal) + 1)' }}
             onClick={props.onPrevious}
             disabled={!props.onPrevious}
-            aria-label="Previous media"
+            aria-label={t('channelUi.previousMedia')}
           >
             <ChevronLeftIcon class="size-5 text-ink" />
           </button>
@@ -143,7 +144,7 @@ function VideoViewerContent(props: {
             style={{ 'z-index': 'calc(var(--z-index-modal) + 1)' }}
             onClick={props.onNext}
             disabled={!props.onNext}
-            aria-label="Next media"
+            aria-label={t('channelUi.nextMedia')}
           >
             <ChevronRightIcon class="size-5 text-ink" />
           </button>

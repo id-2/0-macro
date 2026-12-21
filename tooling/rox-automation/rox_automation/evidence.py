@@ -48,18 +48,34 @@ class EvidenceBundle:
     extra_privacy_literals: tuple[str, ...] = ()
 
 
-def render_evidence_pr_body(bundle: EvidenceBundle) -> str:
-    links: list[str] = []
-    if bundle.linear_identifier and bundle.linear_url:
-        links.append(f"- **Linear:** [{bundle.linear_identifier}]({bundle.linear_url}) (`Fixes {bundle.linear_identifier}`)")
-    elif bundle.linear_identifier:
-        links.append(f"- **Linear:** `Fixes {bundle.linear_identifier}`")
+def render_public_evidence_pr_body(bundle: EvidenceBundle) -> str:
+    """Render public PR evidence, rejecting private content rather than redacting it."""
+    if any(field is not None for field in (bundle.linear_identifier, bundle.linear_url, bundle.slack_permalink)):
+        raise ValueError("Public PR evidence contains private traceability fields")
+
+    raw_body = _render_raw_evidence_pr_body(bundle)
+    literals = bundle.extra_privacy_literals
+    if not scan_and_redact_public_text(raw_body, literals).clean:
+        raise ValueError("Public PR evidence contains private text")
+
+    # Trimming and Markdown escaping can hide an exact match in the rendered text.
+    if any(
+        literal
+        and (
+            literal in bundle.objective
+            or any(literal in proof.command or literal in proof.summary for proof in bundle.commands)
+        )
+        for literal in literals
+    ):
+        raise ValueError("Public PR evidence contains private text")
+    return raw_body
+
+
+def _render_raw_evidence_pr_body(bundle: EvidenceBundle) -> str:
     if bundle.github_issue_number is not None:
-        links.append(f"- **GitHub Issue:** `Resolves #{bundle.github_issue_number}`")
-    if bundle.slack_permalink:
-        links.append(f"- **Slack Intake:** {bundle.slack_permalink}")
-    if not links:
-        links.append("- **Origin:** Autonomous task execution")
+        origin = f"- **GitHub Issue:** `Resolves #{bundle.github_issue_number}`"
+    else:
+        origin = "- **Origin:** Autonomous task execution"
 
     criteria_rows = [
         "| Criterion | Expected | Observed | Status | Proof |",
@@ -83,13 +99,13 @@ def render_evidence_pr_body(bundle: EvidenceBundle) -> str:
     artifacts_block = "\n".join(f"- {a}" for a in bundle.artifacts) if bundle.artifacts else "- Diff & test logs captured above"
     risks_block = "\n".join(f"- {r}" for r in bundle.risks) if bundle.risks else "- None identified within verified scope."
 
-    raw_body = "\n".join(
+    return "\n".join(
         [
             "## 1. Objective & Traceability",
             "",
             bundle.objective.strip(),
             "",
-            *links,
+            origin,
             "",
             "## 2. Expected vs. Observed Results",
             "",
@@ -113,7 +129,6 @@ def render_evidence_pr_body(bundle: EvidenceBundle) -> str:
             "",
         ]
     )
-    return scan_and_redact_public_text(raw_body, bundle.extra_privacy_literals).redacted_text
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,10 @@
+# Mounted into the storage container as /etc/seaweedfs/notification.toml.
+[notification.webhook]
+enabled = true
+endpoint = "http://storage_events:8080/"
+timeout_seconds = 10
+max_retries = 10
+backoff_seconds = 2
+max_backoff_seconds = 60
+event_types = ["create", "update"]
+path_prefixes = ["/buckets/doc-storage", "/buckets/static-file-storage"]

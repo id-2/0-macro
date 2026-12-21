@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import FilterIcon from '@icon/system/regular/funnel-simple.svg';
 import HashIcon from '@icon/system/regular/hash.svg';
@@ -88,8 +89,8 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
             </div>
             <Button
               variant="ghost"
-              aria-label="Close"
-              tooltip="Close"
+              aria-label={t('channelUi.close')}
+              tooltip={t('channelUi.close')}
               type="button"
               size="icon-md"
               tabIndex={-1}
@@ -102,7 +103,7 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
           <div class="flex flex-col gap-4 px-2">
             <div class="flex flex-col gap-2">
               <label>
-                <span class="sr-only">Label name</span>
+                <span class="sr-only">{t('channelsUi.labelName')}</span>
                 <Input
                   variant="bare"
                   class="h-9 px-0 text-xl/7"
@@ -110,25 +111,26 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
                   onInput={(event) => setName(event.currentTarget.value)}
                   onFocus={(event) => event.currentTarget.select()}
                   maxLength={80}
-                  placeholder="Smart label name"
+                  placeholder={t('channelsUi.smartLabelName')}
                   readOnly={saving()}
                 />
               </label>
               <Dialog.Description class="sr-only">
-                {props.scopeDescription} Matching team channels are grouped
-                automatically by name, ignoring capitalization.
+                {props.scopeDescription}                 {t('channelsUi.smartLabelDescription')}
               </Dialog.Description>
             </div>
             <div class="flex flex-col gap-2">
               <label class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted focus-within:text-ink">
-                <span class="shrink-0">Name contains</span>
+                <span class="shrink-0">
+                  {t('channelsUi.nameContains')}
+                </span>
                 <Input
                   variant="bare"
                   class="min-w-40 flex-1 px-0 text-sm"
                   value={pattern()}
                   onInput={(event) => setPattern(event.currentTarget.value)}
                   maxLength={200}
-                  placeholder="e.g. support"
+                  placeholder={t('channelsUi.labelExample')}
                   readOnly={saving()}
                 />
               </label>
@@ -146,7 +148,7 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
               disabled={saving()}
               onClick={() => props.onOpenChange(false)}
             >
-              Cancel
+              {t('channelUi.cancel')}
             </Button>
             <Button
               type="submit"
@@ -155,22 +157,22 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
               disabled={!canSubmit() || saving()}
             >
               {saving()
-                ? 'Saving…'
+                ? t('channelsUi.savingLabel')
                 : props.initial
-                  ? 'Save smart label'
-                  : 'Create smart label'}
+                  ? t('channelsUi.saveSmartLabel')
+                  : t('channelsUi.createSmartLabel')}
             </Button>
           </div>
         </form>
         <Show when={trimmedPattern()}>
           <section
-            aria-label="Matched channels"
+            aria-label={t('channelsUi.matchedChannels')}
             aria-live="polite"
             class="flex shrink-0 flex-col gap-0.5 text-sm"
           >
             <div class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-ink-muted">
               <HashIcon class="size-3.5 shrink-0" aria-hidden="true" />
-              <span>Matched channels</span>
+              <span>{t('channelsUi.matchedChannels')}</span>
               <Show when={data()}>
                 <span class="tabular-nums">{totalCount()}</span>
               </Show>
@@ -179,7 +181,7 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
               when={!preview.isPending}
               fallback={
                 <p class="px-2 py-2 text-xs text-ink-muted">
-                  Matching channels…
+                  {t('channelsUi.matchingChannels')}
                 </p>
               }
             >
@@ -187,7 +189,7 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
                 when={!preview.isError}
                 fallback={
                   <div class="flex items-center justify-between gap-2 px-2 py-1 text-xs text-ink-muted">
-                    <span>Could not load matches.</span>
+                    <span>{t('channelsUi.matchesLoadFailed')}</span>
                     <Button
                       type="button"
                       variant="ghost"
@@ -196,7 +198,7 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
                         fireAndForget(preview.refetch(), 'channels-view')
                       }
                     >
-                      Retry
+                      {t('channelUi.retry')}
                     </Button>
                   </div>
                 }

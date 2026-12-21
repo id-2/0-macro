@@ -216,3 +216,27 @@ fn test_transform_leaves_an_endpoint_by_address_alone() {
         input
     );
 }
+
+#[test]
+fn a_storage_key_needs_both_halves() {
+    let some = |value: &str| Some(value.to_owned());
+
+    assert_eq!(
+        key_pair(some("id"), some("secret")),
+        Some(("id".to_owned(), "secret".to_owned()))
+    );
+    assert_eq!(key_pair(some("id"), None), None);
+    assert_eq!(key_pair(some("id"), some(" ")), None);
+    assert_eq!(key_pair(some(""), some("secret")), None);
+}
+
+#[test]
+fn only_a_cloudfront_link_is_a_signed_distribution_url() {
+    assert!(is_signed_distribution_url(
+        "https://app.example.com/local-storage/doc/key?Expires=1&Signature=s&Key-Pair-Id=k"
+    ));
+    assert!(!is_signed_distribution_url(
+        "https://app.example.com/local-storage/doc/key?X-Amz-Signature=s"
+    ));
+    assert!(!is_signed_distribution_url("not a url"));
+}

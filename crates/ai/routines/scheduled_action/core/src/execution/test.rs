@@ -1248,6 +1248,20 @@ impl InMemorySponsorshipRepo {
 }
 
 impl crate::sponsorship::SponsorshipRepository for InMemorySponsorshipRepo {
+    fn record_task<'a>(
+        &'a self,
+        action: &'a ScheduledAction,
+        task: &'a serde_json::Value,
+    ) -> futures::future::BoxFuture<'a, Result<bool>> {
+        let mut state = self.state.lock().unwrap();
+        let stored = state
+            .action
+            .as_mut()
+            .filter(|stored| stored.configuration_revision == action.configuration_revision);
+        let recorded = stored.map(|stored| stored.task = task.clone()).is_some();
+        Box::pin(async move { Ok(recorded) })
+    }
+
     fn resolve_payer_context<'a>(
         &'a self,
         owner: &'a RoxUserIdStr<'static>,
@@ -1506,7 +1520,9 @@ async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
     let mut queued = action();
     queued.task["sdk"] = json!("0.3.0+ctx.a");
     let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
-    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(
+        Arc::clone(&repo),
+    ));
     gate.confirm_current_test_helper(&queued).await;
 
     let repo_hook = Arc::clone(&repo);
@@ -1536,7 +1552,10 @@ async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
     assert_eq!(runner.calls.load(Ordering::SeqCst), 1);
     use crate::sponsorship::ScheduledSponsorshipGate;
     let view = gate.view_sponsorship(&queued).await.unwrap();
-    assert_eq!(view.status, crate::sponsorship::SponsorshipStatus::Confirmed);
+    assert_eq!(
+        view.status,
+        crate::sponsorship::SponsorshipStatus::Confirmed
+    );
 }
 
 #[tokio::test]
@@ -1678,4 +1697,74 @@ impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
         .await
         .unwrap();
     }
+}
+
+/// The first step of a run of routine `id`.
+fn step_of(id: Uuid) -> agent_attribution::context::RoutineRun {
+    agent_attribution::context::RoutineRun {
+        routine_id: id,
+        run_id: Uuid::from_u128(1),
+        root_id: id,
+        step: Some(0),
+    }
+}
+
+#[tokio::test]
+async fn routine_code_is_admitted_only_under_a_live_consent() {
+    use crate::sponsorship::{RepositorySponsorshipGate, SponsoredRoutines, SponsorshipRepository};
+    use ai_billing_core::admission::RoutineConsents;
+
+    let paid = action();
+    let id = paid.id.unwrap();
+    let repo = Arc::new(InMemorySponsorshipRepo::active(paid.clone()));
+    let gate = Arc::new(RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let routines = SponsoredRoutines::new(gate.clone());
+    let refused = Err(AiAdmissionError::RoutineConsent);
+    assert_eq!(routines.check(step_of(id)).await, refused);
+
+    gate.confirm_current_test_helper(&paid).await;
+    assert_eq!(routines.check(step_of(id)).await, Ok(()));
+
+    let owner = RoxUserIdStr::parse_from_str(USER).unwrap();
+    repo.revoke_consent(id, &owner).await.unwrap();
+    assert_eq!(routines.check(step_of(id)).await, refused);
+}
+
+#[tokio::test]
+async fn an_owner_is_asked_to_consent_to_a_paid_call_the_check_missed() {
+    use crate::sponsorship::{
+        RepositorySponsorshipGate, ScheduledSponsorshipGate, SponsoredRoutines,
+        SponsorshipPauseReason, SponsorshipStatus,
+    };
+    use ai_billing_core::admission::RoutineConsents;
+
+    let mut judged_free = action();
+    judged_free.task = json!({ "steps": [{
+        "type": "code",
+        "title": "Decide",
+        "source": "await (macro as any).ai.decide({})",
+    }] });
+    let id = judged_free.id.unwrap();
+    let repo = Arc::new(InMemorySponsorshipRepo::active(judged_free.clone()));
+    let gate = Arc::new(RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let routines = SponsoredRoutines::new(gate.clone());
+    assert_eq!(
+        routines.check(step_of(id)).await,
+        Err(AiAdmissionError::RoutineConsent)
+    );
+    // The step is known to be paid now, so the page asks for a consent.
+    let found_paid = {
+        let state = repo.state.lock().unwrap();
+        assert_eq!(
+            state.pause_calls,
+            [(id, SponsorshipPauseReason::MissingConsent)]
+        );
+        state.action.clone().unwrap()
+    };
+    assert_eq!(found_paid.task["paid_code"], json!([{ "index": 0 }]));
+    let view = gate.view_sponsorship(&found_paid).await.unwrap();
+    assert_eq!(view.status, SponsorshipStatus::Unconfirmed);
+
+    gate.confirm_current_test_helper(&found_paid).await;
+    assert_eq!(routines.check(step_of(id)).await, Ok(()));
 }

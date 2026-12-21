@@ -7,6 +7,8 @@ use crate::{
     RolesTeamsEntitlementSource, SettlingUsageRecorder,
 };
 use ai_billing_core::TeamSeats;
+#[cfg(feature = "pg-admission")]
+use ai_billing_core::admission::{RoutineConsentAdmission, RoutineConsents};
 use ai_billing_core::{
     AiAdmissionService, AiPricing, AiUsageBilling, BillingAdmissionService, BillingServiceImpl,
     ports::NoOpSettlementTrigger,
@@ -68,15 +70,18 @@ impl SettlementRoute {
 /// Compose quota admission for hosts without an existing billing service.
 /// `teams` is the host's team-membership adapter (the teams domain's
 /// `TeamRepositoryImpl`). `pricing` is the host's mandatory startup
-/// configuration.
+/// configuration. `consents` answers for requests a routine's code makes; a
+/// host that serves none passes [`ai_billing_core::admission::NoRoutineRequests`].
 #[cfg(feature = "pg-admission")]
 pub fn pg_admission_service<T: TeamSeats>(
     pool: PgPool,
     teams: T,
     enforcement: AiUsageEnforcement,
     pricing: AiPricing,
+    consents: Arc<dyn RoutineConsents>,
 ) -> Arc<dyn AiAdmissionService> {
-    admission_service(pool.clone(), pg_roles(&pool), teams, enforcement, pricing)
+    let billing = admission_service(pool.clone(), pg_roles(&pool), teams, enforcement, pricing);
+    Arc::new(RoutineConsentAdmission::new(billing, consents))
 }
 
 /// The Postgres roles service the `pg_*` compositions read plans from.

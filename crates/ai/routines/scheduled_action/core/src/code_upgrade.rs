@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use utoipa::ToSchema;
 
+use super::code_check::record_check;
 use super::models::ScheduledAction;
 use super::nul_characters::nul_in_task;
 use super::ports::{CodeRun, CodeUpgrades, RoutineCode, ScheduledActionRepo, StepProblems};
@@ -101,7 +102,16 @@ pub async fn current_code(
         .await
         .map_err(|unavailable| anyhow!(unavailable.0))?;
     if failing.is_empty() {
-        upgrades.record_checked(action, &version).await?;
+        program.paid_code = code
+            .paid_steps(&program)
+            .await
+            .map_err(|unavailable| anyhow!(unavailable.0))?;
+        let mut task = action.task.clone();
+        let Value::Object(fields) = &mut task else {
+            bail!("a routine with code steps has an object task");
+        };
+        record_check(fields, &version, &program.paid_code);
+        upgrades.record_checked(action, &version, &task).await?;
         span.record("outcome", "checked");
         program.sdk = Some(version);
         return Ok(program);
@@ -312,6 +322,11 @@ async fn rewrite(
             )));
         }
     }
+    program.paid_code = code
+        .paid_steps(&program)
+        .await
+        .map_err(|unavailable| failed(unavailable.0))?;
+    let task = task_with(&action.task, &program).map_err(|error| (error.to_string(), None))?;
     Ok((program, task))
 }
 
@@ -328,7 +343,7 @@ fn step_context<'a>(
         .unwrap_or_default()
 }
 
-/// `task` with `program`'s steps, sub-routines and recorded SDK, keeping
+/// `task` with `program`'s steps, sub-routines and recorded check, keeping
 /// everything else.
 fn task_with(task: &Value, program: &RoutineProgram) -> Result<Value> {
     let mut task = task.clone();
@@ -342,7 +357,9 @@ fn task_with(task: &Value, program: &RoutineProgram) -> Result<Value> {
             serde_json::to_value(&program.sub_routines)?,
         );
     }
-    fields.insert("sdk".into(), serde_json::to_value(&program.sdk)?);
+    if let Some(sdk) = &program.sdk {
+        record_check(fields, sdk, &program.paid_code);
+    }
     Ok(task)
 }
 
@@ -365,7 +382,12 @@ fn bounded(reason: String) -> String {
 pub struct NoCodeUpgrades;
 
 impl CodeUpgrades for NoCodeUpgrades {
-    async fn record_checked(&self, _: &ScheduledAction, _: &SdkFingerprint) -> Result<()> {
+    async fn record_checked(
+        &self,
+        _: &ScheduledAction,
+        _: &SdkFingerprint,
+        _: &Value,
+    ) -> Result<()> {
         Ok(())
     }
 
