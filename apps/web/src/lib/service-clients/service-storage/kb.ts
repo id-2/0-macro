@@ -206,12 +206,9 @@ export function createKbClient(fetch: typeof dssFetch) {
       );
     },
     async deleteSmartRule(id: string) {
-      return await fetch<null>(
-        `/kb/v1/smart-rules/${encodeURIComponent(id)}`,
-        {
-          method: 'DELETE',
-        }
-      );
+      return await fetch<null>(`/kb/v1/smart-rules/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
     },
     async runSmartRule(id: string) {
       return await fetch<KbSmartRuleRunResult>(
