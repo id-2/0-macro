@@ -17,6 +17,7 @@ import appearance from './en/appearance';
 import bookingPage from './en/booking-page';
 import botProfile from './en/bot-profile';
 import botProposals from './en/bot-proposals';
+import botScenarios from './en/bot-scenarios';
 import botSchedule from './en/bot-schedule';
 import botSpend from './en/bot-spend';
 import calendar from './en/calendar';
@@ -171,6 +172,7 @@ export default {
   bookingPage,
   botProfile,
   botProposals,
+  botScenarios,
   botSchedule,
   botSpend,
   calendar,

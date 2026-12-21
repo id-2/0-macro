@@ -9,6 +9,9 @@ model selector. Transcripts and runtime live in `features/block-agent`.
 - `views/agents-sidebar/`: desktop sidebar and the viewer's owned agent
   teammates (`/agents/dm/<channelId>`); `phone-list.tsx` + `phone-sidebar.tsx`
   on phones.
+- `views/agents-sidebar/my-bots-section.tsx` + `core/my-bots.ts`: the viewer's
+  personal bots and external agents. Chat's circles share both; a bot's
+  profile is `features/bot-profile`.
 - `core/model-selection.ts` + `model-selector.tsx`: the one model selector,
   shared by Home, new chats, sessions, universal input, and routines.
 
@@ -28,6 +31,8 @@ model selector. Transcripts and runtime live in `features/block-agent`.
   recents. On phones mount the card with `forceMount` on `Popover.Root` and a
   `Show` inside the portal; unmounting presence-managed `Popover.Content`
   breaks Kobalte's close state. Run open-autofocus imperatively in `untrack`.
+- A personal bot (`personal`) has no `default_model`: Rox chooses it. Never show
+  or send one.
 - Custom-agent model pins stay browser-local per account and agent; never
   mutate the agent's shared default. An away machine's cached catalog
   (`cachedAt`) lists and resolves channels but never retires a kept model.

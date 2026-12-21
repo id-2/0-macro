@@ -6,6 +6,7 @@ import {
 import { AgentConversationsProvider } from '@app/features/agent-conversations/agent-conversations-provider';
 import { AgentDmComposer } from '@app/features/agent-dms/agent-dm-composer';
 import { BotProposals } from '@app/features/agents-view/views/bot-proposals';
+import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import {
   ChannelNotificationList,
   createChannelNotificationGutter,
@@ -1053,11 +1054,26 @@ export function Channel(props: ChannelProps) {
                             }
                           >
                             {/* A DM with an agent teammate shows its setup
-                              while it is added; other agents show nothing. */}
+                              while it is added, and the viewer's own bot
+                              offers ideas; other agents show nothing. */}
                             <teamAgentDm.Setup
                               fallback={
-                                <Show when={!channel()?.agentDm}>
-                                  <DirectMessageEmptyState />
+                                <Show
+                                  when={channel()?.agentDm}
+                                  fallback={<DirectMessageEmptyState />}
+                                >
+                                  {(agentDm) => (
+                                    <div class="flex min-h-0 flex-1 justify-center overflow-y-auto px-4 pt-6 pb-4 touch:px-(--mobile-chrome-gutter) touch:pt-[calc(var(--mobile-content-inset-top,0px)+1rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
+                                      <div class="macro-message-width h-fit">
+                                        <EmptyBotChat
+                                          botId={agentDm().botId}
+                                          onInsert={
+                                            channelInputHandle() && draftMessage
+                                          }
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
                                 </Show>
                               }
                             />

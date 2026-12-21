@@ -1,5 +1,6 @@
 import { promptActionOf } from '@app/features/block-agent/component/prompt-action';
 import { createRecentAgentSelections } from '@app/features/block-agent/context/recent-agent-selections';
+import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
@@ -784,6 +785,18 @@ export function NewChatPage(props: {
     );
     focusInput?.();
   };
+  /** The selected agent when it is a personal bot and answers this chat. */
+  const personalBot = () => {
+    if (props.homeLayout || mode() !== 'chat') return;
+    const saved = selected()?.persisted;
+    return saved && 'personal' in saved && saved.personal === true
+      ? saved.bot
+      : undefined;
+  };
+  const insertText = (text: string) => {
+    setDraft([draft().trim(), text].filter(Boolean).join('\n\n'));
+    focusInput?.();
+  };
   const restoreInputFocus = (event: Event) => {
     event.preventDefault();
     focusInput?.();
@@ -1237,6 +1250,13 @@ export function NewChatPage(props: {
             )}
           </Show>
           {props.belowComposer}
+          <Show when={personalBot()}>
+            {(bot) => (
+              <div class="mt-4 touch:px-(--mobile-chrome-gutter) touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
+                <EmptyBotChat botId={bot().id} onInsert={insertText} />
+              </div>
+            )}
+          </Show>
           <Show
             when={
               props.showUpdates &&
