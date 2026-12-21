@@ -1274,7 +1274,13 @@ describe('S9: personal model limits', () => {
     expect(fetchAccountQuotas).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['stored', 'cancelled', 'rejected', 'aborted'] as const)(
+  it.each([
+    'stored',
+    'cancelled',
+    'rejected',
+    'aborted',
+    'blocked-origin',
+  ] as const)(
     'handles a %s backup passkey ceremony without inventing a saved key',
     async (outcome) => {
       const controller = new AbortController();
@@ -1291,9 +1297,12 @@ describe('S9: personal model limits', () => {
         lastUsedAt: null,
       };
       const before = Object.getOwnPropertyDescriptor(navigator, 'credentials');
+      const report = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const create = vi.fn(async () => {
         if (outcome === 'aborted') controller.abort();
         if (outcome === 'cancelled') return null;
+        if (outcome === 'blocked-origin')
+          throw new DOMException('Sensitive browser details', 'SecurityError');
         return {
           type: 'public-key',
           id: 'device-key',
@@ -1342,6 +1351,10 @@ describe('S9: personal model limits', () => {
           expect(mockBridge.platformFetch).toHaveBeenCalledTimes(
             outcome === 'rejected' ? 2 : 1
           );
+          if (outcome === 'blocked-origin')
+            expect(report.mock.calls).toEqual([
+              ['[Rox Passkey] Browser registration failed:', 'SecurityError'],
+            ]);
           return;
         }
         await expect(registration).resolves.toMatchObject({
@@ -1377,6 +1390,7 @@ describe('S9: personal model limits', () => {
         });
         expect(String(calls[2]?.[0])).toMatch(/\/account\/security$/);
       } finally {
+        report.mockRestore();
         if (before) Object.defineProperty(navigator, 'credentials', before);
         else Reflect.deleteProperty(navigator, 'credentials');
       }
