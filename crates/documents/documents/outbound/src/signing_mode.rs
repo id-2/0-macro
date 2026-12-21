@@ -7,6 +7,6 @@ pub struct CloudFrontSigningMode;
 
 impl DocumentUrlSigningMode for CloudFrontSigningMode {
     fn should_sign_urls(&self) -> bool {
-        !rox_aws_config::is_local_aws()
+        rox_aws_config::distribution_urls_need_signature()
     }
 }

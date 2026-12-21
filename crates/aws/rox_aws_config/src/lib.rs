@@ -24,20 +24,63 @@ maybe_env_var! {
     pub struct LocalS3Url;
 }
 
+maybe_env_var! {
+    /// Access key for the storage at [`LocalS3Url`]. Unset, the client signs
+    /// with the SDK's published test key, so a stack reachable from outside
+    /// must set this and [`LocalS3SecretAccessKey`].
+    #[derive(Clone)]
+    pub struct LocalS3AccessKeyId;
+}
+
+maybe_env_var! {
+    /// Secret of [`LocalS3AccessKeyId`].
+    #[derive(Clone)]
+    pub struct LocalS3SecretAccessKey;
+}
+
+/// The self-hosted storage's own key pair, when both halves are set.
+fn local_s3_key_pair() -> Option<(String, String)> {
+    key_pair(
+        LocalS3AccessKeyId::new().map(|key| key.as_ref().to_owned()),
+        LocalS3SecretAccessKey::new().map(|key| key.as_ref().to_owned()),
+    )
+}
+
+/// Both halves, or `None` when either is missing or blank.
+fn key_pair(id: Option<String>, secret: Option<String>) -> Option<(String, String)> {
+    let set = |value: Option<String>| value.filter(|value| !value.trim().is_empty());
+    set(id).zip(set(secret))
+}
+
+/// Whether distribution (CloudFront-style) links must carry a signature.
+///
+/// Real AWS checks one. A throwaway local stack has nothing that could, but a
+/// self-hosted stack with its own storage key checks them at its proxy.
+pub fn distribution_urls_need_signature() -> bool {
+    !is_local_aws() || local_s3_key_pair().is_some()
+}
+
 /// Creates an S3 client.
 ///
-/// `LOCAL_S3_URL`, when set, wins over `LOCAL_AWS_URL`. The SQS client keeps
-/// reading only `LOCAL_AWS_URL`.
+/// `LOCAL_S3_URL`, when set, wins over `LOCAL_AWS_URL`, with the key pair of
+/// `LOCAL_S3_ACCESS_KEY_ID` and `LOCAL_S3_SECRET_ACCESS_KEY` when that is set.
+/// The SQS client keeps reading only `LOCAL_AWS_URL`.
 #[cfg(feature = "s3")]
 pub async fn s3_client() -> aws_sdk_s3::Client {
     let config = match LocalS3Url::new() {
         Some(url) => local_aws_config(url.as_ref()).await,
         None => get_macro_aws_config().await,
     };
-    let s3_config = aws_sdk_s3::config::Builder::from(&config)
-        .force_path_style(is_local_object_store())
-        .build();
-    aws_sdk_s3::Client::from_conf(s3_config)
+    let mut s3_config =
+        aws_sdk_s3::config::Builder::from(&config).force_path_style(is_local_object_store());
+    if LocalS3Url::new().is_some()
+        && let Some((id, secret)) = local_s3_key_pair()
+    {
+        s3_config = s3_config.credentials_provider(aws_sdk_s3::config::Credentials::new(
+            id, secret, None, None, "local-s3",
+        ));
+    }
+    aws_sdk_s3::Client::from_conf(s3_config.build())
 }
 
 /// True when object storage is a local endpoint rather than real AWS.
@@ -162,8 +205,12 @@ fn transform_internal_url(url: &str, local_aws_url: &str, public_url: Option<&st
 ///
 /// The inverse of [`transform_aws_url`]: remove the configured public endpoint's
 /// origin and proxy prefix so container clients reach LocalStack directly.
-/// Legacy localhost URLs are also supported. No-op outside local AWS.
+/// Legacy localhost URLs are also supported. No-op outside local AWS, and for a
+/// signed distribution link: only the public proxy can check its signature.
 pub fn transform_aws_url_for_internal_fetch(url: &str) -> String {
+    if distribution_urls_need_signature() && is_signed_distribution_url(url) {
+        return url.to_owned();
+    }
     let endpoint = LocalS3Url::new()
         .map(|url| url.as_ref().to_owned())
         .or_else(|| LocalAwsUrl::new().map(|url| url.as_ref().to_owned()));
@@ -172,6 +219,11 @@ pub fn transform_aws_url_for_internal_fetch(url: &str) -> String {
         return transform_internal_url(url, &endpoint, public_url.as_ref().map(|url| url.as_ref()));
     }
     url.to_string()
+}
+
+/// Whether `url` carries a CloudFront signature.
+fn is_signed_distribution_url(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|url| url.query_pairs().any(|(name, _)| name == "Key-Pair-Id"))
 }
 
 #[cfg(test)]

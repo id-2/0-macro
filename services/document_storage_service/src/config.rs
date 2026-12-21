@@ -92,6 +92,8 @@ maybe_env_vars! {
     pub struct CallRecordingS3AccessKey;
     /// AWS secret key for call recording S3 uploads.
     pub struct CallRecordingS3Secret;
+    /// Optional S3 endpoint the call recorder writes to, without a path prefix.
+    pub struct CallRecordingS3Endpoint;
     /// Optional Meta test event code — routes events to Meta's test events
     /// view instead of production tracking.
     pub struct MetaTestEventCode;
