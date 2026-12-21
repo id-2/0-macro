@@ -4,6 +4,7 @@ import { UserGroup } from '@core/component/UserGroup';
 import { useChannel } from '@core/context/channels';
 import { isMobile } from '@core/mobile/isMobile';
 import { getDisplayName, tryRoxId } from '@core/user';
+import { t } from '@app/lib/i18n';
 import PhoneIcon from '@icon/system/regular/phone.svg';
 import { Telemetry } from '@rox-one/observability';
 import { useActiveCallQuery, useLiveCallRecordQuery } from '@queries/call/call';
@@ -89,7 +90,9 @@ function JoinCallEmptyState(props: {
           showTooltip
         />
         <div class="flex flex-col items-center gap-1">
-          <h2 class="text-lg font-semibold">Call in progress</h2>
+          <h2 class="text-lg font-semibold">
+            {t('channelUi.callInProgress')}
+          </h2>
           <ParticipantNamesLine ids={participantIds()} />
         </div>
       </div>
@@ -104,7 +107,9 @@ function JoinCallEmptyState(props: {
         disabled={props.isJoining}
       >
         <PhoneIcon class="size-5" />
-        {props.isJoining ? 'Connecting...' : 'Join call'}
+        {props.isJoining
+          ? t('channelUi.connecting')
+          : t('channelUi.joinCall')}
       </Button>
     </div>
   );

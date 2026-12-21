@@ -1,5 +1,6 @@
 import { useChanges } from '@app/features/changes/changes';
 import type { ChangesController } from '@app/features/changes/primitives/create-changes';
+import { t } from '@app/lib/i18n';
 import { Tabs } from '@ui';
 import { createSignal } from 'solid-js';
 import { PrChangesView } from './pr-changes';
@@ -43,14 +44,14 @@ export function PrLargePreview(props: {
               tabs={() => (
                 <div class="bg-panel px-6 py-2">
                   <Tabs
-                    aria-label="Pull request tab"
+                    aria-label={t('prPage.pullRequestTab')}
                     value={layout.changesVisible() ? 'changes' : 'overview'}
                     onChange={(value) =>
                       value === 'changes' ? layout.open() : layout.close()
                     }
                     options={[
-                      { value: 'overview', label: 'Overview' },
-                      { value: 'changes', label: 'Changes' },
+                      { value: 'overview', label: t('prPage.overview') },
+                      { value: 'changes', label: t('prPage.changes') },
                     ]}
                   />
                 </div>

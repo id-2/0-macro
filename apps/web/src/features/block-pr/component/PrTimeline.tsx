@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { InputSnapshot } from '@channel/Input/types';
 import type { DiscussionSource } from '@core/comments/discussion';
 import {
@@ -65,7 +66,7 @@ export function PrTimeline(props: {
           ) : (
             <CaretRight class="size-3" />
           )}
-          <span class="text-xs">Discussion</span>
+          <span class="text-xs">{t('prPage.discussion')}</span>
         </button>
         <div class="flex-1 border-t border-edge-muted" />
         <Show when={botCount() > 0}>
@@ -73,7 +74,7 @@ export function PrTimeline(props: {
             class="shrink-0"
             checked={hideBots()}
             onChange={setHideBots}
-            label={`Hide bots (${botCount()})`}
+            label={t('prPage.hideBotsCount', { count: botCount() })}
             labelClass="text-xs text-ink-muted"
           />
         </Show>

@@ -1,4 +1,5 @@
 import { DiffStats } from '@app/components/diff-view';
+import { t } from '@app/lib/i18n';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import ArrowsInSimpleIcon from '@icon/system/regular/arrows-in-simple.svg';
 import ArrowsOutSimpleIcon from '@icon/system/regular/arrows-out-simple.svg';
@@ -31,8 +32,8 @@ export function ChangesHeader(props: {
     <>
       <Show when={props.mobile}>
         <Button
-          aria-label="Back to conversation"
-          tooltip="Back to conversation"
+          aria-label={t('changesView.backToConversation')}
+          tooltip={t('changesView.backToConversation')}
           variant="ghost"
           size="icon-sm"
           onClick={props.onClose}
@@ -76,8 +77,8 @@ export function ChangesHeader(props: {
                 class="inline-flex min-w-0 items-center gap-1 text-ink-subtle underline-offset-2 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                 aria-label={
                   number()
-                    ? `View pull request #${number()}`
-                    : 'View pull request'
+                    ? `${t('changesView.viewPullRequest')} #${number()}`
+                    : t('changesView.viewPullRequest')
                 }
                 title={props.range}
                 onClick={(event) => {
@@ -111,7 +112,10 @@ export function ChangesHeader(props: {
           </Show>
           <Show when={props.changeCounts}>
             {(counts) => (
-              <span class="shrink-0 px-1" aria-label="Pull request diff counts">
+              <span
+                class="shrink-0 px-1"
+                aria-label={t('changesView.pullRequestDiffCounts')}
+              >
                 <DiffStats
                   additions={counts().additions}
                   deletions={counts().deletions}
@@ -147,8 +151,8 @@ export function ChangesHeader(props: {
           </Button>
         </Show>
         <Button
-          aria-label="Close the changes pane"
-          tooltip="Close the changes pane"
+          aria-label={t('changesView.closePane')}
+          tooltip={t('changesView.closePane')}
           variant="ghost"
           size="icon-sm"
           onClick={() => props.onClose()}

@@ -1,4 +1,3 @@
-import { t } from '@app/lib/i18n';
 import {
   SearchBar,
   useViewControlHotkeys,
@@ -11,6 +10,7 @@ import {
 import { CollectionPanes } from '@app/components/view-shell/CollectionPanes';
 import { ListHeaderSearch } from '@app/components/view-shell/ListHeader';
 import { ViewCreateMenu } from '@app/features/command/view-create-menu';
+import { t } from '@app/lib/i18n';
 import {
   createSearchParams,
   type SplitNavigateOptions,
@@ -152,7 +152,7 @@ function ReviewsRoot() {
     scopeId: panel.splitHotkeyScope,
     enabled: () => panel.isPanelActive() && listVisible() && !isTouchDevice(),
     search: {
-      description: 'Search reviews',
+      description: t('reviewsView.searchScopeDescription'),
       run: () => {
         focusSearch?.();
         return true;
@@ -355,7 +355,11 @@ function ReviewsRoot() {
         when={isTouchDevice()}
         fallback={
           <ReviewsListHeader
-            scope={<ViewBreadcrumbs.Outlet aria-label="Review location" />}
+            scope={
+              <ViewBreadcrumbs.Outlet
+                aria-label={t('reviewsView.reviewLocation')}
+              />
+            }
             status={statusToggle()}
           >
             <ReviewsControls
@@ -365,7 +369,7 @@ function ReviewsRoot() {
             />
             <ViewCreateMenu presentation="toolbar" />
             <ListHeaderSearch
-              label="Search reviews"
+              label={t('reviewsView.searchReviews')}
               value={search()}
               onValueChange={setSearch}
               focusResults={() => panel.panelRef()?.focus()}
@@ -390,10 +394,10 @@ function ReviewsRoot() {
               <ReviewsFilterDrawer {...controls()} />
             </div>
             <SearchBar
-              label="Search reviews"
+              label={t('reviewsView.searchReviews')}
               value={search()}
               onValueChange={setSearch}
-              placeholder="Search reviews"
+              placeholder={t('reviewsView.searchReviews')}
             />
           </div>
           {/* The sidebar holds the toggle; without one it sits above the list. */}
@@ -448,14 +452,17 @@ function ReviewsRoot() {
         >
           <Switch>
             <Match when={listSource.isLoading()}>
-              <Skeleton.Board label="Loading pull requests" class="size-full" />
+              <Skeleton.Board
+                label={t('reviewsView.loadingPullRequests')}
+                class="size-full"
+              />
             </Match>
             <Match when={listSource.error()}>
               <div
                 role="alert"
                 class="flex size-full flex-col items-center justify-center gap-3 text-sm text-ink-muted"
               >
-                <span>Reviews couldn’t be loaded.</span>
+                <span>{t('reviewsView.reviewsLoadError')}</span>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -463,7 +470,7 @@ function ReviewsRoot() {
                     fireAndForget(listSource.retry(), 'reviews-view')
                   }
                 >
-                  Try again
+                  {t('reviewsView.tryAgain')}
                 </Button>
               </div>
             </Match>
@@ -559,7 +566,7 @@ function ReviewsRoot() {
               <Suspense
                 fallback={
                   <Skeleton.List
-                    label="Loading reviews"
+                    label={t('reviewsView.loadingReviews')}
                     variant="entity"
                     class="size-full px-2"
                   />

@@ -1,8 +1,13 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { InboundMedia } from './inbound-media';
 
-afterEach(cleanup);
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => {
+  cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 it('shows a file that fails to load as unavailable instead of loading forever', () => {
   const { container } = render(() => (

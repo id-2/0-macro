@@ -1,3 +1,5 @@
+import { formatLocale, t } from '@app/lib/i18n';
+import { formatTime } from '@core/util/date';
 import { parseLocalDate } from '@core/util/local-date';
 import type { EventTime } from '@service-storage/generated/schemas/eventTime';
 
@@ -23,13 +25,12 @@ function midnight(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-/** `3:30 PM`, or `3 PM` on the hour, as calendars write it. */
+/** Locale-formatted clock time, omitting zero minutes only in 12-hour output. */
 function clock(date: Date): string {
-  return date.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    ...(date.getMinutes() === 0 ? {} : { minute: '2-digit' }),
-    hour12: true,
-  });
+  const time = formatTime(date);
+  return date.getMinutes() === 0
+    ? time.replace(/:00(?= (?:AM|PM)$)/, '')
+    : time;
 }
 
 /** `3:00 – 3:30 PM`, keeping the meridiem once when both ends share it. */
@@ -64,7 +65,7 @@ export function eventSchedule(
           ? clock(start)
           : sameDay
             ? clockRange(start, ends)
-            : `${start.toLocaleDateString('en-US', SHORT_DAY)}, ${clock(start)} – ${ends.toLocaleDateString('en-US', SHORT_DAY)}, ${clock(ends)}`,
+            : `${start.toLocaleDateString(formatLocale(), SHORT_DAY)}, ${clock(start)} – ${ends.toLocaleDateString(formatLocale(), SHORT_DAY)}, ${clock(ends)}`,
       allDay: false,
       past: ends.getTime() <= now.getTime(),
     };
@@ -84,8 +85,10 @@ export function eventSchedule(
     start: start.getTime(),
     end: after.getTime(),
     time: multiDay
-      ? `All day · until ${last.toLocaleDateString('en-US', DAY)}`
-      : 'All day',
+      ? t('agentCards.agendaAllDayUntil', {
+          date: last.toLocaleDateString(formatLocale(), DAY),
+        })
+      : t('agentCards.agendaAllDay'),
     allDay: true,
     past: after.getTime() <= midnight(now).getTime(),
   };
@@ -95,10 +98,10 @@ export function eventSchedule(
 export function dayLabel(day: Date, now: Date = new Date()): string {
   const today = midnight(now).getTime();
   const offset = Math.round((midnight(day).getTime() - today) / 86_400_000);
-  if (offset === 0) return 'Today';
-  if (offset === 1) return 'Tomorrow';
-  if (offset === -1) return 'Yesterday';
-  return day.toLocaleDateString('en-US', {
+  if (offset === 0) return t('agentCards.agendaToday');
+  if (offset === 1) return t('agentCards.agendaTomorrow');
+  if (offset === -1) return t('agentCards.agendaYesterday');
+  return day.toLocaleDateString(formatLocale(), {
     ...DAY,
     ...(day.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
   });
@@ -106,7 +109,10 @@ export function dayLabel(day: Date, now: Date = new Date()): string {
 
 /** `Today at 3 PM`, `Tomorrow at 8:30 AM`, `Mon, Oct 13 at 9 AM`. */
 export function dayAndTime(date: Date, now: Date = new Date()): string {
-  return `${dayLabel(date, now)} at ${clock(date)}`;
+  return t('agentCards.agendaDayAndTime', {
+    day: dayLabel(date, now),
+    time: clock(date),
+  });
 }
 
 /** Entries grouped by the day they start, days and entries in time order. */

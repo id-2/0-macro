@@ -4,6 +4,7 @@ import {
   PierreFileDiff,
 } from '@app/components/diff-view/pierre/PierreFileDiff';
 import { createThemeType } from '@app/components/diff-view/pierre/theme';
+import { t } from '@app/lib/i18n';
 import File from '@icon/system/regular/file.svg';
 import { type FileDiffMetadata, Virtualizer } from '@pierre/diffs';
 import { Button, Layer, Skeleton } from '@ui';
@@ -91,7 +92,7 @@ export function DiffExcerpt(props: {
               when={workers()?.kind !== 'loading'}
               fallback={
                 <Skeleton.Root
-                  label={`Loading diff for ${props.context.path}`}
+                  label={t('prPage.loadingDiff', { path: props.context.path })}
                   class="h-[216px] overflow-hidden px-4 py-3"
                 >
                   <Skeleton.Text

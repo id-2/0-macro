@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import { CopyButton } from '@ui';
 
@@ -10,8 +11,8 @@ export function CopyFilePathButton(props: {
     <CopyButton
       variant="ghost"
       size="icon-sm"
-      tooltip="Copy path"
-      aria-label="Copy path"
+      tooltip={t('changesView.copyPath')}
+      aria-label={t('changesView.copyPath')}
       class="motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-95"
       onClick={() => props.onCopy(props.path)}
       icon={

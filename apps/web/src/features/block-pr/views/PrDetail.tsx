@@ -2,6 +2,7 @@ import { useTouchTopBarsFloat, ViewShell } from '@app/components/view-shell';
 import { ChangesSplit, ChangesToggle } from '@app/features/changes/changes';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
 import { AskMacroButton } from '@app/features/chat/ChatWithAgentButton';
+import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { HeaderActionButton } from '@components/app/HeaderActionButton';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
@@ -23,9 +24,9 @@ import { PrAgentSessionsChip } from '@entity/views/PrAgentSessionsChip';
 import IconShared from '@icon/share.svg';
 import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg';
 import IconLink from '@icon/system/regular/link.svg';
-import { normalizeGithubMarkdown } from '@rox-one/lexical-core';
 import { NotificationReadMarker } from '@notifications';
 import type { GithubPullRequestWithDetails } from '@queries/storage/github-pull-requests';
+import { normalizeGithubMarkdown } from '@rox-one/lexical-core';
 import {
   Button,
   ButtonGroup,
@@ -174,7 +175,7 @@ export function PrDetailActions(props: {
       <Show when={props.detail}>
         {(detail) => (
           <>
-            <HeaderActionGroup label="Actions">
+            <HeaderActionGroup label={t('prPage.actions')}>
               <AskMacroButton
                 grouped
                 entity={{
@@ -184,11 +185,11 @@ export function PrDetailActions(props: {
                 }}
               />
             </HeaderActionGroup>
-            <HeaderActionGroup label="Sharing">
-              <Tooltip label="Share pull request">
+            <HeaderActionGroup label={t('prPage.sharing')}>
+              <Tooltip label={t('prPage.sharePullRequest')}>
                 <HeaderActionButton
                   grouped
-                  label="Share"
+                  label={t('prPage.share')}
                   icon={
                     <IconShared class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
                   }
@@ -198,8 +199,8 @@ export function PrDetailActions(props: {
               <CopyButton
                 as={ButtonGroup.Button}
                 variant="ghost"
-                aria-label="Copy Share Link"
-                tooltip="Copy Share Link"
+                aria-label={t('prPage.copyShareLink')}
+                tooltip={t('prPage.copyShareLink')}
                 size="icon-sm"
                 onClick={copyLink}
                 icon={<IconLink class="size-3.5" />}
@@ -380,7 +381,7 @@ export function PrMetadata(props: {
             <button
               type="button"
               class={PR_PILL_CLASS}
-              aria-label="Open Changes pane"
+              aria-label={t('prPage.openChangesPane')}
               aria-expanded={changes?.layout.changesVisible()}
               onClick={() => changes?.layout.open()}
             >

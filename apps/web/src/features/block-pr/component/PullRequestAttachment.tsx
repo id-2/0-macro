@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { PullRequestEntityLink } from '@core/component/LexicalMarkdown/component/decorator/PullRequestMention';
 import EyeSlash from '@icon/system/regular/eye-slash.svg';
 import { usePrMentionQuery } from '@queries/storage/pr-mention';
@@ -27,11 +28,11 @@ export function PullRequestAttachment(props: { id: string }) {
       fallback={
         <Show
           when={!query.isLoading}
-          fallback={<Skeleton.Chip label="Loading pull request" />}
+          fallback={<Skeleton.Chip label={t('prPage.loadingPullRequest')} />}
         >
           <StatusPill>
             <EyeSlash class="size-3.5 text-ink-muted" />
-            No Access
+            {t('prPage.noAccess')}
           </StatusPill>
         </Show>
       }
