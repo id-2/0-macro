@@ -1,3 +1,4 @@
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
 import { launchPackageFirstRun } from '@app/lib/extension-host/extension-host';
 import { interfaceLanguage, t } from '@app/lib/i18n';
@@ -12,6 +13,7 @@ import {
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
 import { SplitPanel } from '@components/app/split-panel';
+import { enableExtensionSurfacesV2 } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
 import { extensionsClient } from '@queries/extensions/client';
@@ -37,7 +39,11 @@ function devicePlatform(): ExtensionPlatform {
   return 'linux';
 }
 
-function parseTab(value: string | undefined): ExtensionsTab {
+function parseTab(
+  value: string | undefined,
+  guideEnabled: boolean
+): ExtensionsTab {
+  if (value === 'guide' && !guideEnabled) return 'browse';
   return EXTENSIONS_TABS.find((tab) => tab === value) ?? 'browse';
 }
 
@@ -54,6 +60,7 @@ export const ExtensionsRouteView = withAuth(() => {
   const [search, setSearch] = createSearchParams(extensionsSearch);
   const navigate = useNavigate();
   const extensionHost = useOptionalExtensionHost();
+  const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),
@@ -87,7 +94,7 @@ export const ExtensionsRouteView = withAuth(() => {
           <ExtensionsProvider value={capabilities}>
             <ExtensionsRoot
               location={{
-                tab: () => parseTab(params.tab),
+                tab: () => parseTab(params.tab, surfacesFlag().enabled),
                 packageId: () => params.packageId || undefined,
                 search: () => search,
               }}

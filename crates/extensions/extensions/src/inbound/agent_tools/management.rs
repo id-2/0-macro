@@ -1,4 +1,4 @@
-//! The nine profile management tools (contract section 9.1, plus safe mode).
+//! The ten profile management tools (contract section 9.1, plus surfaces and safe mode).
 //!
 //! Each tool is an adapter of one operation of [`ExtensionManagement`]. It
 //! holds no policy and no repository handle. It builds a program [`Caller`]
@@ -21,7 +21,7 @@ use super::ports::{
     ApplyOutcome, ApplyRequest, Caller, Change, DeleteDataOutcome, DeleteDataRequest,
     ExtensionManagement, HealthQuery, HealthReport, InstallFilter, ListQuery, ManagementError,
     PackageDetails, Plan, PlanRequest, ProfileInstalls, ReadQuery, ReadSection, RevokeOutcome,
-    RevokeRequest, SafeModeOutcome, SearchQuery, SearchResult,
+    RevokeRequest, SafeModeOutcome, SearchQuery, SearchResult, SurfacesQuery, SurfacesReport,
 };
 
 /// What the management tools need: the service port and the session the
@@ -341,6 +341,48 @@ impl AsyncTool<ExtensionAgentToolContext> for ReadExtensionHealth {
     }
 }
 
+/// Read the extension surface catalog and live exclusive slot holders.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(
+    title = "ReadExtensionSurfaces",
+    description = "Read the extension surface catalog (contribution kinds, UI slots, capabilities, declarative list transforms, host events, and safe mode rules) together with the active exclusive slot holders of the user's profile. Changes nothing."
+)]
+pub struct ReadExtensionSurfaces {
+    /// Profile.
+    #[schemars(description = "Extension profile id; omit for the user's selected profile")]
+    #[serde(default)]
+    pub profile_id: Option<Uuid>,
+}
+
+impl ToolAnnotated for ReadExtensionSurfaces {
+    const ANNOTATIONS: ToolAnnotations = ToolAnnotations::read_only("Read extension surfaces");
+}
+
+#[async_trait]
+impl AsyncTool<ExtensionAgentToolContext> for ReadExtensionSurfaces {
+    type Output = SurfacesReport;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn call(
+        &self,
+        context: ServiceContext<ExtensionAgentToolContext>,
+        request: RequestContext,
+    ) -> ToolResult<Self::Output> {
+        let caller = context.caller(&request);
+        context
+            .management
+            .surfaces(
+                &caller,
+                SurfacesQuery {
+                    profile_id: self.profile_id,
+                },
+            )
+            .await
+            .map_err(tool_error)
+    }
+}
+
 /// Plan a change.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -581,13 +623,14 @@ impl AsyncTool<ExtensionAgentToolContext> for SetExtensionSafeMode {
     }
 }
 
-/// The nine management tools, registered once in `ai_tools`.
+/// The ten management tools, registered once in `ai_tools`.
 pub fn management_toolset() -> AsyncToolCollection<ExtensionAgentToolContext> {
     AsyncToolCollection::new()
         .add_tool::<SearchExtensions, ExtensionAgentToolContext>()
         .add_tool::<ReadExtension, ExtensionAgentToolContext>()
         .add_tool::<ListProfileExtensions, ExtensionAgentToolContext>()
         .add_tool::<ReadExtensionHealth, ExtensionAgentToolContext>()
+        .add_tool::<ReadExtensionSurfaces, ExtensionAgentToolContext>()
         .add_tool::<PlanExtensionChange, ExtensionAgentToolContext>()
         .add_tool::<ApplyExtensionChange, ExtensionAgentToolContext>()
         .add_tool::<RevokeExtensionPermissions, ExtensionAgentToolContext>()
@@ -595,6 +638,6 @@ pub fn management_toolset() -> AsyncToolCollection<ExtensionAgentToolContext> {
         .add_tool::<SetExtensionSafeMode, ExtensionAgentToolContext>()
 }
 
-/// Machine names of the nine tools with their effect class, for the
+/// Machine names of the ten tools with their effect class, for the
 /// SDK-tag snapshot test and for hosts that list them.
 pub use crate::domain::models::MANAGEMENT_TOOLS;

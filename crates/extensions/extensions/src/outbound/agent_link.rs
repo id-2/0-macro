@@ -17,10 +17,9 @@ use crate::inbound::agent_link::{
 use crate::inbound::agent_tools::ports::{
     ApplyOutcome, ApplyRequest, Caller, DeleteDataOutcome, DeleteDataRequest, ExtensionManagement,
     HealthQuery, HealthReport, HostToolDecision, ListQuery, ManagementError, PackageAgentContext,
-    PackageDetails,
-    PackageToolCall, PackageToolFacts, PackageToolRegistration, PackageToolResult, Plan,
-    PlanRequest, ProfileInstalls, ReadQuery, RevokeOutcome, RevokeRequest, SearchQuery,
-    SearchResult, ToolDecision,
+    PackageDetails, PackageToolCall, PackageToolFacts, PackageToolRegistration, PackageToolResult,
+    Plan, PlanRequest, ProfileInstalls, ReadQuery, RevokeOutcome, RevokeRequest, SafeModeOutcome,
+    SearchQuery, SearchResult, SurfacesQuery, SurfacesReport, ToolDecision,
 };
 
 /// How long a turn waits for its package tool listing.
@@ -128,6 +127,15 @@ impl ExtensionManagement for AgentLinkClient {
         self.call(paths::HEALTH, caller, query, CALL_TIMEOUT).await
     }
 
+    async fn surfaces(
+        &self,
+        caller: &Caller,
+        query: SurfacesQuery,
+    ) -> Result<SurfacesReport, ManagementError> {
+        self.call(paths::SURFACES, caller, query, CALL_TIMEOUT)
+            .await
+    }
+
     async fn plan(&self, caller: &Caller, request: PlanRequest) -> Result<Plan, ManagementError> {
         self.call(paths::PLAN, caller, request, CALL_TIMEOUT).await
     }
@@ -155,6 +163,15 @@ impl ExtensionManagement for AgentLinkClient {
         request: DeleteDataRequest,
     ) -> Result<DeleteDataOutcome, ManagementError> {
         self.call(paths::DELETE_DATA, caller, request, CALL_TIMEOUT)
+            .await
+    }
+
+    async fn set_safe_mode(
+        &self,
+        caller: &Caller,
+        on: bool,
+    ) -> Result<SafeModeOutcome, ManagementError> {
+        self.call(paths::SET_SAFE_MODE, caller, on, CALL_TIMEOUT)
             .await
     }
 
