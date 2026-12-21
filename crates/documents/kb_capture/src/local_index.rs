@@ -202,8 +202,7 @@ pub fn rescan_directory(
     Ok(LocalIndexScanReport { snapshot, deltas })
 }
 
-/// Stateful in-place local folder index supporting full rescans, targeted path watcher events,
-/// and background polling watchers.
+/// Stateful in-place local folder index supporting full rescans and targeted path watcher events.
 #[derive(Debug, Clone)]
 pub struct LocalFolderIndex {
     snapshot: LocalIndexSnapshot,
