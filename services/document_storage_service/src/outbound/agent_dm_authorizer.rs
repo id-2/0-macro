@@ -1,6 +1,5 @@
 //! Persona names and pictures for private agent conversations.
 
-use bot_id::BotId;
 use bots_core::ports::BotRepo;
 use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
