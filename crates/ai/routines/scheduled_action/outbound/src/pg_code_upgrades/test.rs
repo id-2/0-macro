@@ -177,7 +177,8 @@ impl scheduled_action_core::ports::RoutineCode for Checks {
     async fn paid_steps(
         &self,
         _: &routine_program::RoutineProgram,
-    ) -> Result<Vec<routine_program::CodeStepRef>, scheduled_action_core::ports::CodeUnavailable> {
+    ) -> Result<Vec<routine_program::CodeStepRef>, scheduled_action_core::ports::CodeUnavailable>
+    {
         Ok(Vec::new())
     }
 

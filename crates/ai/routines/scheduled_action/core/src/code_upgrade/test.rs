@@ -532,7 +532,11 @@ async fn code_brought_to_a_new_sdk_is_known_to_be_paid_before_it_runs() {
     let (code, upgrades) = (Code::default(), Upgrades::default());
     // Checked before paid steps were recorded.
     let old = routine("await macro.ai.decide(x)", Some("0.2.0+old"));
-    assert!(!RoutineProgram::from_task(&old.task).unwrap().code_is_paid(None, 0));
+    assert!(
+        !RoutineProgram::from_task(&old.task)
+            .unwrap()
+            .code_is_paid(None, 0)
+    );
 
     let program = upgrade(&code, &upgrades, &old).await.unwrap();
     assert!(program.code_is_paid(None, 0));

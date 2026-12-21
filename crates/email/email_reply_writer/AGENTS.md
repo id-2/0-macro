@@ -16,9 +16,7 @@ metering; the email service reads the thread and saves the draft
   `instruction` guides the reply; `current_draft` rewrites the composer’s latest
   text. The email service returns rewrites without persisting them; the mounted
   web composer applies and saves them in place. Older writers ignore these fields.
-  `routine_run` names the routine run asking, since the call carries the
-  internal key, not the run's token: the reply is admitted and metered as the
-  run's, so it needs the routine's consent.
+  `routine_run` names the routine run asking, whose consent admission checks.
 - `ReplyWriterService::choose`: the chosen model while it is in the host's
   catalog and the person is on a paid plan, billed (`AiFeature::EmailDraftReply`,
   admitted before the call, 402 on a used-up allowance); otherwise the free
@@ -42,8 +40,7 @@ metering; the email service reads the thread and saves the draft
 ## Gotchas
 
 - The request and response JSON are copied by the email service's harness
-  client (`services/email_service/src/outbound/draft_reply.rs`);
-  change both together.
+  client (`services/email_service/src/outbound/draft_reply.rs`); change both.
 - Never log a model error's text or the thread: both can quote the mail.
   The model call runs inside `genai_telemetry::withhold_content`, so its
   GenAI spans carry no prompt or reply either; keep any new model call in it.

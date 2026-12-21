@@ -16,8 +16,9 @@ use scheduled_action_core::models::ScheduledAction;
 use scheduled_action_core::ports::ScheduledActionRepo;
 use scheduled_action_core::sponsorship::{
     NewSponsorshipConsent, PayerContext, RepositorySponsorshipGate, SponsoredRoutines,
-    SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState, SponsorshipPauseReason, SponsorshipRecord, SponsorshipRepository,
-    SponsorshipReserveOutcome, SponsorshipStatus, SponsorshipTerm,
+    SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState, SponsorshipPauseReason,
+    SponsorshipRecord, SponsorshipRepository, SponsorshipReserveOutcome, SponsorshipStatus,
+    SponsorshipTerm,
 };
 
 use crate::pg_payer_resolver::PgPayerResolver;
