@@ -1,0 +1,256 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.openspec-review",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "file-code",
+    "categories": [
+      "documents",
+      "specs"
+    ]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "openspec-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extOpenspecReview",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "openspec-panel",
+      "titleKey": "panel_openspec_review",
+      "placement": "side-panel",
+      "objectTypes": [
+        "document",
+        "project"
+      ],
+      "icon": "file-code",
+      "handler": "openspecPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "review-spec",
+      "titleKey": "action_review_spec",
+      "objectTypes": [
+        "document"
+      ],
+      "selection": "single",
+      "icon": "check-square",
+      "handler": "reviewSpec"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-comments",
+      "titleKey": "tool_list_comments_title",
+      "description": "List OpenSpec review comments with proposed patches, severity levels, and transition state for a specification document.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "specId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "status": {
+            "enum": [
+              "open",
+              "applied",
+              "dismissed",
+              "resolved",
+              "all"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "blocker",
+              "major",
+              "minor",
+              "nit",
+              "all"
+            ]
+          }
+        },
+        "required": [
+          "specId"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "documents.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolListComments"
+    },
+    {
+      "kind": "agentTool",
+      "id": "apply-comment",
+      "titleKey": "tool_apply_comment_title",
+      "description": "Transition an OpenSpec review comment (apply, dismiss, resolve, or reopen) using an optimistic ifRevision guard.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "specId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "action": {
+            "enum": [
+              "apply",
+              "dismiss",
+              "resolve",
+              "reopen"
+            ]
+          },
+          "ifRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "actorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "specId",
+          "commentId",
+          "action",
+          "ifRevision"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "documents.read",
+        "documents.write"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolApplyComment"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    },
+    {
+      "capability": "documents.write",
+      "reasonKey": "perm_documents_write_reason",
+      "scope": {
+        "kind": "team"
+      }
+    },
+    {
+      "capability": "projects.read",
+      "reasonKey": "perm_projects_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "require-revision-match",
+      "labelKey": "setting_require-revision-match_label",
+      "descriptionKey": "setting_require-revision-match_help",
+      "default": true
+    },
+    {
+      "type": "enum",
+      "key": "default-severity-filter",
+      "labelKey": "setting_default-severity-filter_label",
+      "descriptionKey": "setting_default-severity-filter_help",
+      "options": [
+        {
+          "value": "all",
+          "labelKey": "ui_severity_all"
+        },
+        {
+          "value": "blocker",
+          "labelKey": "ui_severity_blocker"
+        },
+        {
+          "value": "major",
+          "labelKey": "ui_severity_major"
+        },
+        {
+          "value": "minor",
+          "labelKey": "ui_severity_minor"
+        },
+        {
+          "value": "nit",
+          "labelKey": "ui_severity_nit"
+        }
+      ],
+      "default": "all"
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120,
+    "storageBytes": 2097152
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.provider-antigravity",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "sparkles",
+    "categories": ["agents", "developer-tools"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": [
+      "listing_cap_models",
+      "listing_cap_quotas",
+      "listing_cap_compaction"
+    ],
+    "keywordKeys": ["kw_antigravity", "kw_acp", "kw_provider"],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "antigravity-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extProviderAntigravity",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "antigravity-icon",
+      "titleKey": "slot_provider_icon_title",
+      "slot": "provider-icon",
+      "mode": "exclusive",
+      "qualifiers": ["antigravity"],
+      "handler": "providerIconSlot"
+    },
+    {
+      "kind": "panel",
+      "id": "antigravity-panel",
+      "titleKey": "panel_antigravity",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "sparkles",
+      "handler": "antigravityPanel"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "antigravity-adapter",
+      "titleKey": "adapter_antigravity_title",
+      "scheme": "antigravity-acp",
+      "handler": "adapterAntigravity"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run",
+      "titleKey": "tool_run_title",
+      "description": "Run one prompt through the paired Antigravity ACP provider CLI in the active session directory. Fails closed when no runtime executor is attached and never exposes raw credentials or child stderr.",
+      "hint": "write",
+      "openWorld": true,
+      "alwaysListed": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "reasoning": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          }
+        },
+        "required": ["prompt"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 30000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolRun"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "process.launch",
+      "optional": true,
+      "scope": {
+        "kind": "machine"
+      },
+      "reasonKey": "perm_process_launch_reason"
+    },
+    {
+      "capability": "agents.delegate",
+      "optional": true,
+      "scope": {
+        "kind": "team"
+      },
+      "reasonKey": "perm_agents_delegate_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "executable-path",
+      "labelKey": "setting_executable_path_label",
+      "descriptionKey": "setting_executable_path_help",
+      "maxLength": 256,
+      "default": "agy"
+    },
+    {
+      "type": "string",
+      "key": "model",
+      "labelKey": "setting_model_label",
+      "descriptionKey": "setting_model_help",
+      "maxLength": 128,
+      "default": "gemini-2.5-pro"
+    },
+    {
+      "type": "enum",
+      "key": "reasoning-effort",
+      "labelKey": "setting_reasoning_label",
+      "descriptionKey": "setting_reasoning_help",
+      "options": [
+        { "value": "low", "labelKey": "reasoning_low" },
+        { "value": "medium", "labelKey": "reasoning_medium" },
+        { "value": "high", "labelKey": "reasoning_high" }
+      ],
+      "default": "medium"
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120,
+    "storageBytes": 2097152
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

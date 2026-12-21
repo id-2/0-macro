@@ -1,0 +1,38 @@
+// Namespace `extFactory`: package `rox.factory`.
+export default {
+  card_name: 'Software factory',
+  card_summary: 'Specialist Kanban board and PR verdict log.',
+  card_description:
+    'Coordinate work across planner, builder, QA, designer, reviewer, and security roles on a Kanban board. Filter blocked tasks and record pull request review verdicts.',
+  help_overview:
+    'Drag tasks between specialist role lanes, toggle the blocked filter to focus on stuck items, and inspect the verdict log tab for recent PR decisions.',
+  panel_factory: 'Software factory',
+  tool_board_title: 'Factory board',
+  tool_assign_title: 'Assign factory task',
+  tool_verdict_title: 'Record PR verdict',
+  perm_tasks_read_reason: 'Read tasks and review status for the factory board.',
+  perm_tasks_write_reason:
+    'Move tasks across specialist role lanes and update blocked flags.',
+  tab_board: 'Kanban board',
+  tab_verdicts: 'PR verdict log',
+  role_planner: 'Planner',
+  role_builder: 'Builder',
+  role_qa: 'QA',
+  role_designer: 'Designer',
+  role_reviewer: 'Reviewer',
+  role_security: 'Security',
+  verdict_approved: 'Approved',
+  verdict_changes_requested: 'Changes requested',
+  verdict_blocked: 'Blocked',
+  filter_blocked_only: 'Blocked only',
+  badge_blocked: 'Blocked',
+  action_move_to: 'Move lane',
+  empty_verdicts: 'No PR verdicts recorded yet.',
+  empty_tasks: 'No matching factory tasks.',
+  aria_factory_panel: 'Software factory panel',
+  aria_blocked_filter: 'Show blocked tasks only',
+  aria_verdict_log: 'PR verdict log',
+  toast_task_moved: 'Task moved to {{role}}',
+  diag_missing_tasks_read: 'Permission tasks.read is revoked.',
+  diag_missing_tasks_write: 'Permission tasks.write is revoked.',
+};

@@ -1,0 +1,133 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.harness",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "gauge",
+    "categories": [
+      "agents",
+      "observability"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extHarness",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "harness-panel",
+      "titleKey": "panel_harness",
+      "placement": "side-panel",
+      "objectTypes": [
+        "project",
+        "agent-session"
+      ],
+      "icon": "gauge",
+      "handler": "harnessPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "status",
+      "titleKey": "tool_status_title",
+      "description": "Inspect the agent harness capability matrix and live diagnostics badges without reading secrets.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runtimeId": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": [
+        "runtimes.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolStatus"
+    },
+    {
+      "kind": "agentTool",
+      "id": "eval",
+      "titleKey": "tool_eval_title",
+      "description": "Read the harness evaluation scorecard with pass rates and regression status per benchmark suite.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "suite": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "sessionId": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": [
+        "runtimes.read",
+        "sessions.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolEval"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "runtimes.read",
+      "reasonKey": "perm_runtimes_read_reason"
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

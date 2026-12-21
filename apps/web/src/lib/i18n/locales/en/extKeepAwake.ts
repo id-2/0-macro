@@ -1,0 +1,41 @@
+export default {
+  card_name: 'Keep Awake',
+  card_summary:
+    'Manage Screen Wake Lock leases with timed presets, slider duration, and countdown.',
+  card_description:
+    'Request and release browser Screen Wake Lock leases to keep the display awake during long builds or sessions. Supports timed leases from 15 minutes to 8 hours or indefinite mode, shows a live countdown timer, and releases automatically on expiry, disable, or cleanup. Reports unsupported browsers honestly.',
+  help_overview:
+    'Use the status bar toggle or settings page to start a timed or indefinite wake lock lease. If the browser does not expose navigator.wakeLock, the extension reports the limitation without pretending a lock is active.',
+  listing_first_run: 'Toggle Keep Awake',
+  slot_keep_awake_status: 'Keep Awake status',
+  command_toggle: 'Toggle Keep Awake',
+  panel_settings: 'Keep Awake',
+  'setting_default-duration-minutes_label': 'Default duration (minutes)',
+  'setting_default-duration-minutes_help':
+    'Lease length between 15 and 480 minutes when indefinite mode is off.',
+  'setting_default-indefinite_label': 'Start in indefinite mode by default',
+  ui_status_off: 'Awake off',
+  ui_status_active: 'Awake active',
+  ui_status_indefinite: 'Indefinite',
+  ui_status_unsupported: 'Wake Lock unsupported',
+  ui_unsupported_title: 'Screen Wake Lock API unavailable',
+  ui_unsupported_detail:
+    'This browser or environment does not support navigator.wakeLock.screen. No display lock is active.',
+  ui_enable_lock: 'Keep display awake',
+  ui_release_lock: 'Release wake lock',
+  ui_duration_preset_label: 'Duration preset',
+  ui_duration_slider_label: 'Custom duration (minutes)',
+  ui_indefinite_label: 'Keep awake indefinitely',
+  ui_preset_15: '15 minutes',
+  ui_preset_30: '30 minutes',
+  ui_preset_60: '1 hour',
+  ui_preset_120: '2 hours',
+  ui_preset_240: '4 hours',
+  ui_preset_480: '8 hours',
+  ui_preset_indefinite: 'Indefinite',
+  ui_countdown_label: 'Remaining lease time',
+  ui_released_toast: 'Wake lock released.',
+  ui_enabled_toast: 'Wake lock active.',
+  ui_failed_toast: 'Failed to acquire wake lock.',
+  ui_unsupported_toast: 'Screen Wake Lock is not supported in this browser.',
+} as const;

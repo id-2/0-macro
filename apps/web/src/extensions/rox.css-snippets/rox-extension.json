@@ -1,0 +1,78 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.css-snippets",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "code",
+    "categories": ["appearance", "chat"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extCssSnippets", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "styleSlot",
+      "id": "chat-snippets",
+      "titleKey": "style_slot_snippets",
+      "slot": "chat-surface",
+      "allowedTokens": [
+        "--rox-chat-radius",
+        "--rox-chat-density-gap",
+        "--rox-ext-bubble-border",
+        "--rox-ext-code-radius"
+      ],
+      "handler": "chatSnippetStyles"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "rounded-bubbles",
+      "labelKey": "setting_rounded-bubbles_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "compact-density",
+      "labelKey": "setting_compact-density_label",
+      "default": false
+    },
+    {
+      "type": "boolean",
+      "key": "framed-bubbles",
+      "labelKey": "setting_framed-bubbles_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "crisp-code-radius",
+      "labelKey": "setting_crisp-code-radius_label",
+      "default": false
+    },
+    {
+      "type": "string",
+      "key": "custom-radius",
+      "labelKey": "setting_custom-radius_label",
+      "maxLength": 128,
+      "default": ""
+    }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}
