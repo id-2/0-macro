@@ -27,7 +27,9 @@ impl NativeToolGate for Gate {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -120,7 +122,9 @@ impl NativeToolGate for Open {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -973,7 +977,9 @@ async fn a_scoped_session_calls_no_connected_apps_tool_directly() {
         };
         for tool in ["mcp__slack__send_message", "mcp__linear__list_issues"] {
             assert!(
-                gate.refuse_remote_mcp(session, tool).await.is_some(),
+                gate.refuse_remote_mcp(session, None, tool, &serde_json::Value::Null)
+                    .await
+                    .is_some(),
                 "{scope:?} {tool}"
             );
         }
@@ -984,7 +990,12 @@ async fn a_scoped_session_calls_no_connected_apps_tool_directly() {
     };
     assert_eq!(
         unscoped
-            .refuse_remote_mcp(session, "mcp__slack__send_message")
+            .refuse_remote_mcp(
+                session,
+                None,
+                "mcp__slack__send_message",
+                &serde_json::Value::Null
+            )
             .await,
         None
     );
@@ -994,7 +1005,12 @@ async fn a_scoped_session_calls_no_connected_apps_tool_directly() {
     };
     assert!(
         unreadable
-            .refuse_remote_mcp(session, "mcp__slack__send_message")
+            .refuse_remote_mcp(
+                session,
+                None,
+                "mcp__slack__send_message",
+                &serde_json::Value::Null
+            )
             .await
             .is_some()
     );

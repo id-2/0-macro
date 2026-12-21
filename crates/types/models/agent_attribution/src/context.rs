@@ -52,6 +52,9 @@ tokio::task_local! {
     static ATTRIBUTION: Attribution;
     /// Set once the request being handled refused a sharing change.
     static SHARING_REFUSED: Arc<AtomicBool>;
+    /// Whether the owner allowed the request being handled (see
+    /// [`owner_allowed`]).
+    static OWNER_ALLOWED: bool;
     /// Set while the work files items privately (see [`filing_privately`]).
     static PRIVATE_FILING: ();
 }
@@ -77,6 +80,20 @@ pub fn current_session() -> Option<Uuid> {
 /// `current_session` is not.
 pub fn current_scope() -> Option<SessionScope> {
     attribution().scope
+}
+
+/// Whether the request being handled is a personal bot's that its owner
+/// allowed: by approving exactly this, by a standing grant that covers its
+/// recipients, or by their mode for it. It is set only at the request's
+/// boundary, after the check, so a route that asks a program for the user's
+/// confirmation takes this in its place.
+pub fn owner_allowed() -> bool {
+    OWNER_ALLOWED.try_with(|allowed| *allowed).unwrap_or(false)
+}
+
+/// Handle a request whose owner allowed it, or not (see [`owner_allowed`]).
+pub async fn with_owner_allowed<F: Future>(allowed: bool, handling: F) -> F::Output {
+    OWNER_ALLOWED.scope(allowed, handling).await
 }
 
 /// A request that changes who an item is shared with, refused to the scope

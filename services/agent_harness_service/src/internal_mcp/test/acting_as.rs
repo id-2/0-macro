@@ -71,6 +71,7 @@ async fn execute_code_takes_only_a_role_as_acting_as() {
             code_mode: Some(Arc::new(code_mode.clone())),
             cognition: None,
             reviews: Arc::new(OnceLock::new()),
+            program_approvals: None,
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
             app_url: "https://rox.one".into(),
         },

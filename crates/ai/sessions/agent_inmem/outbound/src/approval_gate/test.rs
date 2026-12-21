@@ -2,8 +2,6 @@ use std::sync::Mutex;
 
 use agent_runtime_protocol_core::action::AgentActionId;
 use agent_runtime_protocol_core::tool_approval::ToolApprovalStatus;
-use agent_session_core::model::TurnPrompter;
-use rox_user_id::user_id::RoxUserIdStr;
 use {
     agent_egress_core::approval::ApprovalAnswer, agent_egress_core::approval::ToolApproval,
     agent_egress_core::approval::ToolApprovalAnswers,
@@ -16,6 +14,8 @@ use {
     agent_session_core::testing::InMemoryAgentSessionRepo,
     agent_session_core::testing::test_agent_session,
 };
+
+use bots_core::action_modes::{HeldAnswer, Origin, Permit, Review, Stop, models::ActionRequest};
 
 use super::*;
 
@@ -297,4 +297,273 @@ async fn abandoning_a_held_call_cancels_its_approval_and_a_later_approval_is_ref
             .await,
         Err(agent_egress_core::approval::ToolApprovalError::NotPending)
     ));
+}
+
+/// A personal bot's action modes that answer every review the same way, and
+/// remember what came of it.
+struct Modes {
+    review: Review,
+    answered: Mutex<Vec<HeldAnswer>>,
+    begun: std::sync::atomic::AtomicUsize,
+    waiting: Mutex<Vec<bool>>,
+}
+
+impl Modes {
+    fn new(review: Review) -> Arc<Self> {
+        Arc::new(Self {
+            review,
+            answered: Mutex::default(),
+            begun: Default::default(),
+            waiting: Mutex::default(),
+        })
+    }
+
+    fn begun(&self) -> usize {
+        self.begun.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+type ModesResult<T> = Result<T, bots_core::action_modes::ActionModesError>;
+
+#[async_trait::async_trait]
+impl BotActions for Modes {
+    async fn is_personal(&self, _: uuid::Uuid) -> ModesResult<bool> {
+        Ok(self.review != Review::NotPersonal)
+    }
+
+    async fn review(&self, _: uuid::Uuid, _: &Action, _: Origin) -> ModesResult<Review> {
+        Ok(self.review.clone())
+    }
+
+    async fn set_waiting(&self, _: uuid::Uuid, waiting: bool) -> ModesResult<()> {
+        self.waiting.lock().unwrap().push(waiting);
+        Ok(())
+    }
+
+    async fn answered(
+        &self,
+        _: uuid::Uuid,
+        _: &Action,
+        request: &ActionRequest,
+        answer: HeldAnswer,
+    ) -> ModesResult<Review> {
+        self.answered.lock().unwrap().push(answer);
+        Ok(match answer {
+            HeldAnswer::Approved => Review::Run(Permit::testing(Some(request.id))),
+            _ => Review::Stop(Stop {
+                code: "owner_declined",
+                message: "The owner said no.".to_owned(),
+            }),
+        })
+    }
+
+    async fn begin(&self, _: &Permit) -> ModesResult<()> {
+        self.begun.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn program_requests(
+        &self,
+        _: uuid::Uuid,
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> ModesResult<Vec<ActionRequest>> {
+        Ok(match &self.review {
+            Review::Ask(request) => vec![(**request).clone()],
+            _ => Vec::new(),
+        })
+    }
+
+    async fn resolve_request(&self, _: &ActionRequest, answer: HeldAnswer) -> ModesResult<()> {
+        self.answered.lock().unwrap().push(answer);
+        Ok(())
+    }
+}
+
+fn question(session: AgentSessionId) -> Review {
+    let now = chrono::Utc::now();
+    Review::Ask(Box::new(ActionRequest {
+        id: uuid::Uuid::now_v7(),
+        bot_id: bot_id::BotId::TEST_A,
+        session_id: session.as_uuid(),
+        action_type: Some(ai_toolset::action_policy::ActionType::SendEmail),
+        operation: "SendEmail".to_owned(),
+        summary: "Send email to friend@example.com".to_owned(),
+        recipients: vec!["friend@example.com".to_owned()],
+        content: serde_json::json!({"subject": "Report"}),
+        status: bots_core::action_modes::models::RequestStatus::Pending,
+        created_at: now,
+        expires_at: now + chrono::TimeDelta::hours(24),
+    }))
+}
+
+/// A rig whose session runs a personal bot held to `modes`.
+fn personal(modes: &Arc<Modes>, mut rig: Rig) -> Rig {
+    rig.gate = OwnerApprovalGate::new(rig.sessions.clone(), Arc::clone(&rig.approvals))
+        .with_bot_actions(modes.clone(), Arc::clone(&rig.approvals));
+    rig
+}
+
+/// Answer the one held card with `answer`.
+async fn answer_card(rig: &Rig, answer: ApprovalAnswer) {
+    rig.heard.requested.notified().await;
+    let held = rig.store.all().remove(0);
+    // The bot asks, not the person whose turn it is.
+    assert_eq!(held.requested_by, None);
+    rig.approvals
+        .answer(rig.session, held.id, answer, &owner())
+        .await
+        .unwrap();
+}
+
+/// Even in the owner's own turn, a call their bot asks about waits for them,
+/// and is recorded before it runs.
+#[tokio::test]
+async fn a_personal_bots_call_waits_for_its_owners_answer() {
+    let arguments = serde_json::json!({"acting_as": "owner"});
+    for (answer, heard, begun) in [
+        (ApprovalAnswer::Approve, HeldAnswer::Approved, 1),
+        (ApprovalAnswer::Deny, HeldAnswer::Denied, 0),
+    ] {
+        let rig = rig();
+        let modes = Modes::new(question(rig.session));
+        let rig = personal(&modes, rig);
+        prompted_by(&rig, Some(owner())).await;
+        let check = rig.gate.check(rig.session, "SendEmail", &arguments);
+        let (verdict, ()) = tokio::join!(check, answer_card(&rig, answer));
+        let expected = if begun == 1 {
+            NativeToolVerdict::RunAs(owner())
+        } else {
+            NativeToolVerdict::Refuse("The owner said no.".to_owned())
+        };
+        assert_eq!(verdict, expected);
+        assert_eq!(*modes.answered.lock().unwrap(), [heard]);
+        assert_eq!(modes.begun(), begun);
+        assert_eq!(*modes.waiting.lock().unwrap(), [true, false]);
+    }
+}
+
+/// A personal bot's question can't be approved for good: the answer would
+/// cover other recipients too.
+#[tokio::test]
+async fn a_personal_bots_question_takes_no_standing_approval() {
+    let rig = rig();
+    let modes = Modes::new(question(rig.session));
+    let rig = personal(&modes, rig);
+    prompted_by(&rig, Some(owner())).await;
+    let arguments = serde_json::json!({"acting_as": "owner"});
+    let check = rig.gate.check(rig.session, "SendEmail", &arguments);
+    let answer = async {
+        rig.heard.requested.notified().await;
+        let held = rig.store.all().remove(0);
+        let refused = rig
+            .approvals
+            .answer(
+                rig.session,
+                held.id,
+                ApprovalAnswer::ApproveAndRemember,
+                &owner(),
+            )
+            .await;
+        assert!(matches!(
+            refused,
+            Err(agent_egress_core::approval::ToolApprovalError::NobodyToRemember)
+        ));
+        rig.approvals
+            .answer(rig.session, held.id, ApprovalAnswer::Deny, &owner())
+            .await
+            .unwrap();
+    };
+    let (verdict, ()) = tokio::join!(check, answer);
+    assert!(matches!(verdict, NativeToolVerdict::Refuse(_)));
+}
+
+/// What the modes stop is stopped at once, on both kinds of tools, with
+/// nothing for the owner to answer.
+#[tokio::test]
+async fn a_stopped_call_reaches_neither_the_tool_nor_the_owner() {
+    let modes = Modes::new(Review::Stop(Stop {
+        code: "bot_paused",
+        message: "Paused.".to_owned(),
+    }));
+    let rig = personal(&modes, rig());
+    prompted_by(&rig, Some(owner())).await;
+    let arguments = serde_json::json!({"acting_as": "owner"});
+    assert_eq!(
+        rig.gate.check(rig.session, "SendEmail", &arguments).await,
+        NativeToolVerdict::Refuse("Paused.".to_owned())
+    );
+    assert_eq!(
+        rig.gate
+            .refuse_remote_mcp(rig.session, Some("slack"), "mcp__slack__post", &arguments)
+            .await,
+        Some("Paused.".to_owned())
+    );
+    assert!(rig.store.all().is_empty());
+    assert_eq!(modes.begun(), 0);
+}
+
+/// Another agent's session is decided as if there were no modes at all.
+#[tokio::test]
+async fn another_agents_calls_are_decided_as_before() {
+    let modes = Modes::new(Review::NotPersonal);
+    let rig = personal(&modes, rig());
+    prompted_by(&rig, Some(owner())).await;
+    let arguments = serde_json::json!({"acting_as": "owner"});
+    assert_eq!(
+        rig.gate.check(rig.session, "SendEmail", &arguments).await,
+        NativeToolVerdict::RunAs(owner())
+    );
+    assert_eq!(
+        rig.gate
+            .refuse_remote_mcp(rig.session, Some("slack"), "mcp__slack__post", &arguments)
+            .await,
+        None
+    );
+    assert!(!rig.gate.programs_wait_for_owner(rig.session).await);
+    assert!(
+        rig.gate
+            .settle(rig.session, chrono::Utc::now())
+            .await
+            .is_empty()
+    );
+    assert!(rig.store.all().is_empty());
+}
+
+/// Stopping the turn withdraws the question, so the owner is not left with a
+/// card that does nothing.
+#[tokio::test]
+async fn abandoning_a_bots_question_withdraws_it() {
+    let rig = rig();
+    let modes = Modes::new(question(rig.session));
+    let rig = personal(&modes, rig);
+    prompted_by(&rig, Some(owner())).await;
+    let arguments = serde_json::json!({"acting_as": "owner"});
+    let check = rig.gate.check(rig.session, "SendEmail", &arguments);
+    tokio::select! {
+        _ = check => panic!("the call is held until the owner answers"),
+        () = rig.heard.requested.notified() => {}
+    }
+    rig.heard.resolved.notified().await;
+    assert_eq!(*modes.answered.lock().unwrap(), [HeldAnswer::Withdrawn]);
+}
+
+/// A program's refused request is shown to the owner once the program ends,
+/// and the model hears what to do next.
+#[tokio::test]
+async fn a_programs_requests_are_asked_about_after_it_ends() {
+    let rig = rig();
+    let modes = Modes::new(question(rig.session));
+    let rig = personal(&modes, rig);
+    prompted_by(&rig, Some(owner())).await;
+    assert!(rig.gate.programs_wait_for_owner(rig.session).await);
+    let settle = rig.gate.settle(rig.session, chrono::Utc::now());
+    let (lines, ()) = tokio::join!(settle, answer_card(&rig, ApprovalAnswer::Approve));
+    assert_eq!(
+        lines,
+        [
+            "Send email to friend@example.com: the owner approved it. It is not done yet: send \
+             exactly the same request again to do it."
+        ]
+    );
+    assert_eq!(*modes.answered.lock().unwrap(), [HeldAnswer::Approved]);
 }

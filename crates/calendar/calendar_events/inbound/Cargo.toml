@@ -20,6 +20,7 @@ gateway-refresh = ["dep:tokio-util", "postgres", "calendar_events_core/gateway-r
 postgres = ["dep:tokio", "calendar_events_core/postgres"]
 
 [dependencies]
+agent_attribution = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 ai_toolset = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }

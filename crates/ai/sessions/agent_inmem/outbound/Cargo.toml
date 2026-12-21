@@ -5,6 +5,7 @@ publish = false
 version = "0.1.0"
 
 [dependencies]
+agent_attribution = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 agent-client-protocol = { workspace = true }
 agent_inmem_core = { workspace = true, default-features = false }
@@ -14,12 +15,15 @@ anyhow = { workspace = true }
 async-trait = { workspace = true }
 attachment = { workspace = true }
 bot_id = { workspace = true }
+bots_core = { workspace = true }
 bytes = { workspace = true }
+chrono = { workspace = true }
 dashmap = { workspace = true }
 entity_kind = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
 http-body-util = { workspace = true }
+rox_user_id = { workspace = true }
 rox_uuid = { workspace = true }
 mcp_toolset = { workspace = true }
 model_owner = { workspace = true }
@@ -42,6 +46,7 @@ agent_runtime_protocol_core = {workspace = true, features = ["transport"], defau
 agent_session_core = {workspace = true, features = ["admission", "schema"], default-features = true}
 
 [dev-dependencies]
+bots_core = { workspace = true, features = ["test-utils"] }
 agent_session_core = { workspace = true, features = ["test-utils"] }
 cognition_core = { workspace = true }
 jev_classifier_core = { workspace = true }
@@ -52,7 +57,6 @@ agent_inmem_core = { workspace = true, features = ["test-utils"] }
 bot_id = { workspace = true, features = ["test-utils"] }
 futures = { workspace = true }
 rox_db_migrator = { workspace = true }
-rox_user_id = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "test-util"] }
 tokio-util = { workspace = true }
 trigger_context = { workspace = true }

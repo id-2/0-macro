@@ -50,6 +50,19 @@ fn toolset() -> AsyncToolCollection<SessionToolContext> {
         .add_tool::<TaskPullRequestsTool, SessionToolContext>()
 }
 
+/// The names of every tool this server offers.
+#[cfg(test)]
+pub(super) fn tool_names() -> Vec<String> {
+    let session = toolset().tools.into_keys();
+    let code = agent_code_mode_inbound::toolset::toolset()
+        .tools
+        .into_keys();
+    let reviews = agent_code_mode_inbound::reviews::toolset()
+        .tools
+        .into_keys();
+    session.chain(code).chain(reviews).collect()
+}
+
 /// Admit only the explicitly configured egress origins and standard gateway hosts.
 pub(super) fn configured_hosts(urls: &[&str]) -> anyhow::Result<Vec<String>> {
     use anyhow::Context as _;
@@ -103,6 +116,9 @@ pub(super) struct InternalTools {
     pub(super) cognition: Option<Arc<dyn Cognition>>,
     pub(super) reviews: Arc<OnceLock<ReviewService>>,
     pub(super) gate: Arc<dyn agent_inmem_core::tool_gate::NativeToolGate>,
+    /// Asks the owner about what a personal bot's program was refused.
+    pub(super) program_approvals:
+        Option<Arc<dyn agent_inmem_outbound::approval_gate::ProgramApprovals>>,
     /// Macro app origin, for links back to the calling session.
     pub(super) app_url: Arc<str>,
 }
@@ -308,6 +324,7 @@ impl InternalTools {
                 let mut request_context =
                     RequestContext::new(acting_user.clone()).with_genai_telemetry(false);
                 request_context.cancel = context.ct.clone();
+                let started = chrono::Utc::now();
                 let result = tools
                     .try_tool_call(
                         CodeModeToolContext {
@@ -324,7 +341,13 @@ impl InternalTools {
                 let result = match result {
                     // A failed program is a completed execution with a receipt.
                     // MCP errors discard structured content in some runtimes.
-                    Ok(value) => code_result(value),
+                    Ok(mut value) => {
+                        if request.name == "ExecuteCode" {
+                            self.ask_about_requests(grant.id, started, &context.ct, &mut value)
+                                .await;
+                        }
+                        code_result(value)
+                    }
                     Err(error) => {
                         CallToolResult::error(vec![ContentBlock::text(error.description)])
                     }
@@ -360,6 +383,35 @@ impl InternalTools {
             Err(error) => CallToolResult::error(vec![ContentBlock::text(error.description)]),
         };
         Ok(result.into())
+    }
+}
+
+impl InternalTools {
+    /// Ask the owner about the requests a personal bot's program needed them
+    /// for, and add what they said to the execution's receipt.
+    async fn ask_about_requests(
+        &self,
+        session: agent_session_core::model::AgentSessionId,
+        started: chrono::DateTime<chrono::Utc>,
+        cancel: &tokio_util::sync::CancellationToken,
+        receipt: &mut serde_json::Value,
+    ) {
+        /// How far another service's clock may run behind this one's: it is
+        /// the one that dates the request.
+        const CLOCK_SKEW: chrono::TimeDelta = chrono::TimeDelta::minutes(1);
+        let Some(approvals) = &self.program_approvals else {
+            return;
+        };
+        let answers = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return,
+            answers = approvals.settle(session, started - CLOCK_SKEW) => answers,
+        };
+        if !answers.is_empty()
+            && let Some(receipt) = receipt.as_object_mut()
+        {
+            receipt.insert("ownerAnswers".to_owned(), answers.into());
+        }
     }
 }
 

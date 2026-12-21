@@ -27,6 +27,10 @@ ACP shapes â†’ `crates/ai/sessions/agent_runtime_protocol`; the session entity â
   owner approval only when that account differs from the requester. Native tools using
   nobody's access still ask the gate. A held approval watches `request_context.cancel`
   (`check_unless_cancelled`), or a stopped turn stays alive.
+- A personal bot's calls, native and remote, also go by its owner's action modes
+  (`outbound/src/approval_gate/bots.rs`). Its questions are held with nobody as the
+  requester, so they take no standing approval; what its code was refused is asked
+  about after `ExecuteCode` ends (`ProgramApprovals`).
 - Conversation turns always run code mode: a catalog without the `mcp__macro_internal__`
   code tools fails the turn (`code_tools_listed`). Keep `NameSearch`, `ContentSearch` and
   `ListEntities` native; `ReadChat` stays out of both runtime catalogs.

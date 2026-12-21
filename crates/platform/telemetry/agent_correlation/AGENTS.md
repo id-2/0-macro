@@ -39,6 +39,10 @@ changes the acting user. A signed `agent_scope` (`SessionScope`: `generation`,
   `by_program()` (agent, routine or page) marks label events `automated`, so
   a routine's writes never start it again and programs' writes count against
   routines' automated run budget.
+- `PersonalBot` is not a list: `propagate` asks `CorrelationState::program_actions`
+  (the owner's action modes) before the handler, and a service without it only
+  reads for such a credential. An allowed external action runs unscoped with
+  `context::owner_allowed()` set; anything else keeps the scope.
 - Never check session state: accepted work can finish after a session ends.
 
 ## Checks

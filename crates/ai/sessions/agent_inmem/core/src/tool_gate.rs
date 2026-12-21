@@ -35,16 +35,33 @@ pub trait NativeToolGate: Send + Sync + 'static {
 
     /// May `session` call `tool`, an MCP tool of any server but the harness's
     /// internal one (connected apps, custom servers, previews), at all? The
-    /// egress proxy still resolves its account and approvals; this only
-    /// refuses calls the session's scope never makes. `Some` is the refusal
-    /// the model is told. Required, so a gate that wraps another decides it
-    /// rather than letting every call through.
+    /// egress proxy still resolves its account and approvals; this refuses
+    /// calls the session's scope never makes, and holds a personal bot's to
+    /// its owner's action modes. `server` is the one the tool was registered
+    /// under. `Some` is the refusal the model is told. Required, so a gate
+    /// that wraps another decides it rather than letting every call through.
     fn refuse_remote_mcp<'a>(
         &'a self,
         session: AgentSessionId,
+        server: Option<&'a str>,
         tool: &'a str,
+        arguments: &'a serde_json::Value,
     ) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>>;
+
+    /// Whether running a program in `session` may wait for the owner: they
+    /// are asked about a personal bot's requests before its execution
+    /// answers. The turn then waits on a person rather than hanging. Only a
+    /// gate that asks them says yes, and one that wraps it passes that on.
+    fn programs_wait_for_owner<'a>(
+        &'a self,
+        _session: AgentSessionId,
+    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(async { false })
+    }
 }
+
+/// The tool that runs a program, whose host may ask the owner about it.
+pub const EXECUTE_CODE_TOOL: &str = "ExecuteCode";
 
 /// Lets every call through: tests, and tooling with no owner to ask.
 #[derive(Clone, Copy, Debug, Default)]
@@ -63,7 +80,9 @@ impl NativeToolGate for UngatedNativeTools {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _session: AgentSessionId,
+        _server: Option<&'a str>,
         _tool: &'a str,
+        _arguments: &'a serde_json::Value,
     ) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }

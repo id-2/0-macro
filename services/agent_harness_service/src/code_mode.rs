@@ -171,6 +171,8 @@ fn native_tool_allowed(scope: SessionScope, tool: &str) -> bool {
         // No session runs for an artifact's page yet; when one does, its
         // tools are decided then.
         SessionScope::ArtifactView | SessionScope::ArtifactUse => false,
+        // Its owner's action modes decide, which the inner gate asks.
+        SessionScope::PersonalBot => true,
     }
 }
 
@@ -206,24 +208,37 @@ impl NativeToolGate for ScopedToolGate {
     /// (connected apps, custom servers, previews): the egress proxy that
     /// carries the call knows nothing of the scope, and a tool's read-only
     /// hint is its server's own claim. Its code's route to connected apps is
-    /// refused by the scope too.
+    /// refused by the scope too. A personal bot's owner decides instead.
     fn refuse_remote_mcp<'a>(
         &'a self,
         session: agent_session_core::model::AgentSessionId,
+        server: Option<&'a str>,
         tool: &'a str,
+        arguments: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async move {
             match self.scopes.scope(session.as_uuid()).await {
+                Ok(None | Some(SessionScope::PersonalBot)) => {
+                    self.inner
+                        .refuse_remote_mcp(session, server, tool, arguments)
+                        .await
+                }
                 Ok(Some(_)) => Some(format!(
                     "This session can't use {tool}; it reaches no app outside Macro."
                 )),
-                Ok(None) => self.inner.refuse_remote_mcp(session, tool).await,
                 Err(error) => {
                     tracing::error!(?error, "could not read a session's scope");
                     Some(SCOPE_UNREAD.to_owned())
                 }
             }
         })
+    }
+
+    fn programs_wait_for_owner<'a>(
+        &'a self,
+        session: agent_session_core::model::AgentSessionId,
+    ) -> std::pin::Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        self.inner.programs_wait_for_owner(session)
     }
 }
 

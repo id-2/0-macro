@@ -27,12 +27,15 @@ impl CorrelationRepository for Repository {
     }
     async fn find(&self, id: Uuid) -> Result<Option<Correlation>, CorrelationError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        // 1: an unscoped session; 6: a generation session.
-        Ok([1, 6].contains(&id.as_u128()).then_some(Correlation {
+        // 1: an unscoped session; 6: a generation session; 7: a personal bot's.
+        Ok([1, 6, 7].contains(&id.as_u128()).then_some(Correlation {
             session_id: Uuid::from_u128(2),
             agent_id: Uuid::from_u128(3),
-            scope: (id == Uuid::from_u128(6))
-                .then_some(agent_attribution::scope::SessionScope::Generation),
+            scope: match id.as_u128() {
+                6 => Some(SessionScope::Generation),
+                7 => Some(SessionScope::PersonalBot),
+                _ => None,
+            },
         }))
     }
 }
@@ -72,6 +75,7 @@ async fn optional_claim_is_validated_before_a_handler_can_use_it() {
     });
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: repository.clone(),
     };
     for bearer in [None, Some(token(None, None))] {
@@ -143,6 +147,7 @@ async fn propagate_scopes_the_signed_routine_beside_the_correlation() {
     });
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: repository.clone(),
     };
     let app = axum::Router::new()
@@ -218,6 +223,7 @@ async fn propagate_scopes_the_signed_routine_run() {
 
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -303,6 +309,7 @@ async fn a_scoped_session_is_refused_outside_its_scope() {
 
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -359,6 +366,7 @@ async fn a_scoped_session_is_refused_outside_its_scope() {
         .into_parts();
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -382,6 +390,7 @@ async fn a_signed_scope_is_refused_outside_it_without_a_lookup() {
     });
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: repository.clone(),
     };
     let app = axum::Router::new()
@@ -436,6 +445,7 @@ async fn a_handler_reads_the_signed_scope_when_none_is_stored() {
 
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -510,6 +520,7 @@ async fn a_page_is_a_program_held_to_its_signed_scope() {
 
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -828,6 +839,7 @@ async fn propagate_refuses_tokens_of_different_users() {
 
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -923,6 +935,7 @@ async fn a_refused_sharing_change_is_answered_as_a_refusal() {
 
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -988,6 +1001,7 @@ async fn ordinary_agents_reach_policy_put_while_restricted_agents_do_not() {
 
     let state = CorrelationState {
         jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        program_actions: None,
         repository: Arc::new(Repository {
             calls: AtomicUsize::new(0),
         }),
@@ -1027,4 +1041,155 @@ async fn ordinary_agents_reach_policy_put_while_restricted_agents_do_not() {
             "{scope:?}",
         );
     }
+}
+
+/// Answers as told, and remembers what it was asked.
+struct Actions {
+    verdict: agent_correlation_core::program_actions::ProgramVerdict,
+    asked: std::sync::Mutex<Vec<(Uuid, String, serde_json::Value)>>,
+}
+
+#[async_trait]
+impl ProgramActions for Actions {
+    async fn review(
+        &self,
+        request: agent_correlation_core::program_actions::ProgramRequest<'_>,
+    ) -> Result<agent_correlation_core::program_actions::ProgramVerdict, rootcause::Report> {
+        self.asked.lock().unwrap().push((
+            request.session,
+            format!("{} {}", request.method, request.path),
+            request.body.clone(),
+        ));
+        Ok(self.verdict.clone())
+    }
+}
+
+/// A router that says what its handler was given, behind [`propagate`].
+fn personal_bot_app(actions: Option<Arc<Actions>>) -> axum::Router {
+    let state = CorrelationState {
+        jwt: JwtValidationArgs::testing_macro_token("fixture", PUBLIC),
+        repository: Arc::new(Repository {
+            calls: AtomicUsize::new(0),
+        }),
+        program_actions: actions.map(|actions| actions as Arc<dyn ProgramActions>),
+    };
+    axum::Router::new()
+        .fallback(|body: String| async move {
+            format!(
+                "{body} allowed={} scope={:?}",
+                agent_attribution::context::owner_allowed(),
+                agent_attribution::context::current_scope().map(SessionScope::as_str),
+            )
+        })
+        .layer(axum::middleware::from_fn_with_state(state, propagate))
+}
+
+async fn send(app: axum::Router, bearer: &str, method: &str) -> (StatusCode, String) {
+    use tower::ServiceExt;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(method)
+                .uri("/email/messages")
+                .header("authorization", format!("Bearer {bearer}"))
+                .body(axum::body::Body::from(r#"{"message":1}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
+/// Every request of a personal bot's program is asked about first, with its
+/// session and its whole body. An allowed one reaches the handler intact; a
+/// refused one never does.
+#[tokio::test]
+async fn a_personal_bots_requests_wait_for_its_owners_choice() {
+    use agent_correlation_core::program_actions::{ProgramRefusal, ProgramVerdict};
+    let agent = Some(Uuid::from_u128(3));
+    // Signed with the credential, or only stored with the correlation.
+    let signed = mint(Some(Uuid::from_u128(1)), agent, None, Some("personal_bot"));
+    let stored = mint(Some(Uuid::from_u128(7)), agent, None, None);
+    let refusal = ProgramRefusal {
+        code: "owner_approval_required",
+        message: "Ask first.".to_owned(),
+        request_id: Some(Uuid::from_u128(9)),
+    };
+    for bearer in [&signed, &stored] {
+        for (verdict, status, answer) in [
+            (
+                ProgramVerdict::Allow,
+                StatusCode::OK,
+                r#"{"message":1} allowed=false scope=Some("personal_bot")"#,
+            ),
+            (
+                ProgramVerdict::AllowAsOwner,
+                StatusCode::OK,
+                r#"{"message":1} allowed=true scope=None"#,
+            ),
+            (
+                ProgramVerdict::Refuse(refusal.clone()),
+                StatusCode::FORBIDDEN,
+                r#"{"code":"owner_approval_required","message":"Ask first.","requestId":"00000000-0000-0000-0000-000000000009"}"#,
+            ),
+        ] {
+            let actions = Arc::new(Actions {
+                verdict,
+                asked: std::sync::Mutex::default(),
+            });
+            let app = personal_bot_app(Some(actions.clone()));
+            assert_eq!(send(app, bearer, "POST").await, (status, answer.to_owned()));
+            assert_eq!(
+                *actions.asked.lock().unwrap(),
+                [(
+                    Uuid::from_u128(2),
+                    "POST /email/messages".to_owned(),
+                    serde_json::json!({"message": 1})
+                )]
+            );
+        }
+    }
+}
+
+/// Where nobody can be asked, a personal bot's program only reads. Any other
+/// agent's program is never asked about.
+#[tokio::test]
+async fn only_personal_bots_are_asked_about_and_nobody_to_ask_means_no() {
+    use agent_correlation_core::program_actions::ProgramVerdict;
+    let agent = Some(Uuid::from_u128(3));
+    let personal = mint(Some(Uuid::from_u128(1)), agent, None, Some("personal_bot"));
+    assert_eq!(
+        send(personal_bot_app(None), &personal, "POST").await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(personal_bot_app(None), &personal, "GET").await.0,
+        StatusCode::OK
+    );
+
+    let actions = Arc::new(Actions {
+        verdict: ProgramVerdict::AllowAsOwner,
+        asked: std::sync::Mutex::default(),
+    });
+    // A credential that names no session has no owner's choice to go by.
+    let unbound = mint(None, agent, None, Some("personal_bot"));
+    assert_eq!(
+        send(personal_bot_app(Some(actions.clone())), &unbound, "POST")
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    let team = token(Some(Uuid::from_u128(1)), agent);
+    assert_eq!(
+        send(personal_bot_app(Some(actions.clone())), &team, "POST").await,
+        (
+            StatusCode::OK,
+            r#"{"message":1} allowed=false scope=None"#.to_owned()
+        )
+    );
+    assert!(actions.asked.lock().unwrap().is_empty());
 }

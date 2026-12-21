@@ -23,6 +23,11 @@ pub enum SessionScope {
     /// run does, and changes nothing. A name of its own, so a later change for
     /// artifacts leaves dry runs alone.
     ArtifactView,
+    /// Code a personal bot runs. On its own it only reads and stores files
+    /// nobody else sees; every other request goes to the owner's action modes,
+    /// which a service asks before it handles the request. A service that
+    /// can't ask them refuses it.
+    PersonalBot,
     /// An artifact's page used by someone with "Can use" or above: it changes
     /// the person's own items as a run that sends nothing does, but reaches
     /// nobody and deletes nothing for good. A name of its own, so a later
@@ -381,6 +386,9 @@ pub const POST_READS: &[(&str, &str)] = &[
     ("POST", "/projects/preview"),
 ];
 
+/// Storing a file: it stays with its uploader until something else shares it.
+const FILE_UPLOADS: &[(&str, &str)] = &[("PUT", "/api/file"), ("POST", "/api/file")];
+
 impl SessionScope {
     /// Its stored name.
     pub fn as_str(self) -> &'static str {
@@ -390,6 +398,7 @@ impl SessionScope {
             Self::DryRun => "dry_run",
             Self::ArtifactView => "artifact_view",
             Self::ArtifactUse => "artifact_use",
+            Self::PersonalBot => "personal_bot",
         }
     }
 
@@ -401,6 +410,7 @@ impl SessionScope {
             "dry_run" => Some(Self::DryRun),
             "artifact_view" => Some(Self::ArtifactView),
             "artifact_use" => Some(Self::ArtifactUse),
+            "personal_bot" => Some(Self::PersonalBot),
             _ => None,
         }
     }
@@ -452,6 +462,9 @@ impl SessionScope {
                     && !listed(TEAM_MEMBERSHIP_CHANGES, method, path)
             }
             Self::DryRun | Self::ArtifactView => listed(POST_READS, method, path),
+            Self::PersonalBot => {
+                listed(POST_READS, method, path) || listed(FILE_UPLOADS, method, path)
+            }
         }
     }
 
@@ -465,7 +478,8 @@ impl SessionScope {
             | Self::NoSend
             | Self::DryRun
             | Self::ArtifactView
-            | Self::ArtifactUse => false,
+            | Self::ArtifactUse
+            | Self::PersonalBot => false,
         }
     }
 }

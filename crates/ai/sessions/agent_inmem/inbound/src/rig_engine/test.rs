@@ -145,7 +145,9 @@ impl NativeToolGate for RecordingGate {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -1198,7 +1200,9 @@ impl NativeToolGate for SelectedActor {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -1258,7 +1262,9 @@ impl NativeToolGate for HeldForOwner {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -1353,7 +1359,9 @@ impl NativeToolGate for RefusesRemoteMcp {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         tool: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         self.0.lock().unwrap().push(tool.to_owned());
         Box::pin(async { Some("outside this session's scope".to_owned()) })
@@ -1532,7 +1540,9 @@ impl NativeToolGate for RefusesTools {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }

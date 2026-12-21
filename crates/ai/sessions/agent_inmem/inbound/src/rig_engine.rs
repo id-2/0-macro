@@ -51,7 +51,9 @@ use agent_inmem_core::auto_model::{AutoModelSelector, DefaultAutoModel, JevAutoM
 use agent_inmem_core::engine::{AgentIdentity, ReplyDelivery, TurnEngine, TurnRequest};
 use agent_inmem_core::entity_routing::{EntityRoutingPolicy, NoEntityRouting};
 use agent_inmem_core::skill_routing::{NoSkillRouting, SessionSkills, SkillRoutingPolicy};
-use agent_inmem_core::tool_gate::{NativeToolGate, NativeToolVerdict, UngatedNativeTools};
+use agent_inmem_core::tool_gate::{
+    EXECUTE_CODE_TOOL, NativeToolGate, NativeToolVerdict, UngatedNativeTools,
+};
 use agent_inmem_core::turn_docs::SessionDocs;
 
 #[path = "rig_engine/opener.rs"]
@@ -192,6 +194,29 @@ impl<Context> GatedToolSet<Context> {
                 .and_then(|remote| remote.server_of(tool_name))
                 != Some(agent_inmem_core::mcp::ROX_INTERNAL_MCP_NAME)
     }
+
+    /// Why a remote MCP tool may not be called now. The gate may hold the
+    /// call for the owner, so the turn waits on them and a cancelled one
+    /// gives up.
+    async fn refuse_remote(
+        &self,
+        cancel: &CancellationToken,
+        tool_name: &str,
+        arguments: &serde_json::Value,
+    ) -> Option<String> {
+        let server = self
+            .remote
+            .as_ref()
+            .and_then(|remote| remote.server_of(tool_name));
+        let _waiting = self.awaiting.begin();
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => Some(TURN_CANCELLED.to_owned()),
+            refusal = self
+                .gate
+                .refuse_remote_mcp(self.session, server, tool_name, arguments) => refusal,
+        }
+    }
 }
 
 impl<Context> AiToolSet<Context> for GatedToolSet<Context>
@@ -208,7 +233,9 @@ where
         Box::pin(async move {
             let mut request_context = request_context;
             if self.reaches_remote_server(tool_name)
-                && let Some(reason) = self.gate.refuse_remote_mcp(self.session, tool_name).await
+                && let Some(reason) = self
+                    .refuse_remote(&request_context.cancel, tool_name, json)
+                    .await
             {
                 return Ok(Err(ai_toolset::ToolCallError {
                     internal_error: anyhow::anyhow!("{tool_name} was refused before dispatch"),
@@ -270,6 +297,11 @@ where
             if request_context.cancel.is_cancelled() {
                 return Ok(Err(cancelled_call(tool_name)));
             }
+            let runs_program = !native
+                && !self.reaches_remote_server(tool_name)
+                && tool_name.ends_with(EXECUTE_CODE_TOOL);
+            let _waiting = (runs_program && self.gate.programs_wait_for_owner(self.session).await)
+                .then(|| self.awaiting.begin());
             self.tools
                 .dispatch_tool_call(context, request_context, tool_name, &arguments)
                 .await

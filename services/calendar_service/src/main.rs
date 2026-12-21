@@ -388,7 +388,8 @@ async fn main() -> anyhow::Result<()> {
         correlation: agent_correlation_inbound::CorrelationState::new(
             agent_correlation_outbound::PgCorrelationRepository(db.clone()),
             jwt_args,
-        ),
+        )
+        .with_program_actions(personal_bot_actions(&db)),
         config: Arc::new(config),
         authorization_state,
         calendar_service,
@@ -493,4 +494,23 @@ impl calendar_events_outbound::rox_provider::RoxInviteEmailSender for ResendInvi
             }
         })
     }
+}
+
+/// Asks the owner's action modes about each request of a personal bot's code.
+fn personal_bot_actions(
+    pool: &sqlx::PgPool,
+) -> Arc<dyn agent_correlation_core::program_actions::ProgramActions> {
+    use bots_outbound::action_modes::{BotProgramActions, PgActionModes, RoutineRuns};
+    let runs = RoutineRuns::new(
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(pool.clone())),
+        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            pool.clone(),
+        )),
+    );
+    let modes = bots_core::action_modes::ActionModes::new(
+        PgActionModes::new(pool.clone()),
+        Arc::new(runs),
+        Arc::new(bots_outbound::pg_bots_repo::PgBotsRepo::new(pool.clone())),
+    );
+    Arc::new(BotProgramActions(Arc::new(modes)))
 }

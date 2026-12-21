@@ -245,6 +245,18 @@ fn a_program_cannot_create_an_event_the_user_has_not_seen() {
     assert!(refuse_program_create(CredentialAttribution::Person, &browser).is_ok());
 }
 
+/// What a personal bot's owner allowed takes the place of a review, for that
+/// request alone.
+#[tokio::test]
+async fn an_event_its_owner_allowed_needs_no_review() {
+    use agent_attribution::context::with_owner_allowed;
+    let create = async || {
+        refuse_program_create(CredentialAttribution::Agent, &axum::http::HeaderMap::new()).is_ok()
+    };
+    assert!(with_owner_allowed(true, create()).await);
+    assert!(!with_owner_allowed(false, create()).await);
+}
+
 #[test]
 fn an_owner_routine_code_step_creates_events_but_an_agent_program_does_not() {
     let mut code_step = axum::http::HeaderMap::new();
