@@ -975,6 +975,7 @@ version = "0.1.0"
 dependencies = [
  "agent-client-protocol",
  "agent_api_keys_core",
+ "agent_attribution",
  "agent_egress_core",
  "agent_fold_core",
  "agent_runtime_protocol_core",
@@ -2389,6 +2390,7 @@ dependencies = [
  "rox_event_broker_outbound",
  "rox_queues",
  "rox_user_id",
+ "scheduled_action_outbound",
  "schemars 1.2.1",
  "search_service_client",
  "search_types",
@@ -2610,9 +2612,11 @@ dependencies = [
 name = "ai_admission"
 version = "0.1.0"
 dependencies = [
+ "agent_attribution",
  "ai_usage_core",
  "axum",
  "rox_user_id",
+ "rox_uuid",
  "serde",
  "serde_json",
  "strum 0.27.2",

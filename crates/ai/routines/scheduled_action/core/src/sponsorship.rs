@@ -15,6 +15,7 @@
 
 use std::collections::BTreeMap;
 
+use ai_billing_core::admission::{AdmissionFuture, AiAdmissionError, RoutineConsents};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use futures::future::BoxFuture;
@@ -972,6 +973,40 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
         _limit: i64,
     ) -> BoxFuture<'_, Result<usize>> {
         Box::pin(async { Ok(0) })
+    }
+}
+
+/// Answers AI admission for the routine a request's code runs in, from its
+/// live sponsorship.
+pub struct SponsoredRoutines(std::sync::Arc<dyn ScheduledSponsorshipGate>);
+
+impl SponsoredRoutines {
+    /// Answer from `gate`.
+    pub fn new(gate: std::sync::Arc<dyn ScheduledSponsorshipGate>) -> Self {
+        Self(gate)
+    }
+}
+
+impl RoutineConsents for SponsoredRoutines {
+    fn check(&self, routine_id: Uuid) -> AdmissionFuture<'_> {
+        Box::pin(async move {
+            match self.0.authorize_queued_action_id(routine_id).await {
+                Ok(Some(_)) => Ok(()),
+                // Its check found nothing paid, yet its code is spending: the
+                // call was hidden from the type checker.
+                Ok(None) => {
+                    tracing::warn!(%routine_id, "routine judged free asked for paid AI");
+                    Err(AiAdmissionError::RoutineConsent)
+                }
+                Err(error) if error.downcast_ref::<SponsorshipDenied>().is_some() => {
+                    Err(AiAdmissionError::RoutineConsent)
+                }
+                Err(error) => {
+                    tracing::error!(error = ?error, %routine_id, "could not read routine consent");
+                    Err(AiAdmissionError::Unavailable)
+                }
+            }
+        })
     }
 }
 

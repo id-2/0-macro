@@ -41,13 +41,14 @@ pub fn spawn_initial_chat_rename(
     stream_id: String,
     initial_question: String,
 ) {
-    tokio::spawn(async move {
+    // Captured: a routine step's chat is named on the routine's consent too.
+    tokio::spawn(agent_attribution::context::capture(async move {
         if let Err(err) =
             rename_initial_chat(ctx, user_id, chat_id, stream_id, initial_question).await
         {
             tracing::warn!(error=?err, "failed to auto-rename initial chat");
         }
-    });
+    }));
 }
 
 #[tracing::instrument(skip(ctx, initial_question), err)]

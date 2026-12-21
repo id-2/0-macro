@@ -150,6 +150,16 @@ where
     ) -> agent_session_core::error::Result<AcceptedControl> {
         let action = DeliverAction::control(event);
         let action_id = action.id;
+        // The session's worker admits the turn too, but outside this request,
+        // where a routine step's run is no longer known.
+        if agent_attribution::context::current_routine_run().is_some()
+            && matches!(action.action, AgentAction::Prompt(_))
+        {
+            self.inner
+                .admit_session_id_as(id, action.actor.as_ref(), None)
+                .await
+                .map_err(into_session_error)?;
+        }
         let outcome = self
             .execute(id, HarnessCommand::Deliver(action))
             .await

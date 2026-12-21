@@ -186,6 +186,7 @@ soup_outbound = {workspace = true, features = ["ai_tools"], default-features = f
 stripe_sdk_types = {workspace = true}
 teams_core = {workspace = true,  default-features = false}
 teams_inbound = {workspace = true, features = ["ai_tools"], default-features = false}
+scheduled_action_outbound = {workspace = true, default-features = false}
 teams_outbound = {workspace = true, features = ["ai_billing"], default-features = false}
 system_properties_core = {workspace = true, default-features = false}
 system_properties_outbound = {workspace = true, default-features = false}

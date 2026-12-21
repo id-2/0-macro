@@ -167,6 +167,7 @@ async fn run() -> anyhow::Result<()> {
         teams_outbound::team_repo::TeamRepositoryImpl::new(pool.clone()),
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
+        Arc::new(ai_billing_core::admission::NoRoutineRequests),
     );
     let documents = DocumentStorageServiceClient::new(
         config.document_storage_service_auth_key.clone(),

@@ -1141,3 +1141,65 @@ async fn an_allowance_refusal_is_not_an_error_span_but_an_unreachable_check_is()
         );
     }
 }
+
+/// Refuses while the request being served is a routine run's.
+struct NoRoutineSpending;
+
+impl AiAdmissionService for NoRoutineSpending {
+    fn admit<'a>(&'a self, _: &'a RoxUserIdStr<'_>, _: AiFeature) -> AdmissionFuture<'a> {
+        let refused = agent_attribution::context::current_routine_run().is_some();
+        Box::pin(async move {
+            if refused {
+                return Err(AiAdmissionError::RoutineConsent);
+            }
+            Ok(())
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_routine_steps_prompt_is_admitted_as_the_routines_before_it_queues() {
+    use agent_attribution::context::{Attribution, RoutineRun, scope_attribution};
+
+    let repo = InMemoryAgentSessionRepo::new();
+    let service = harness_sharing_repo(repo.clone()).with_session_funding(
+        agent_api_keys_core::SessionFunding::new(
+            Arc::new(agent_api_keys_core::NoAgentKeys),
+            Arc::new(NoRoutineSpending),
+        ),
+    );
+    let id = session(
+        &repo,
+        bot_id::ROX_CODER_BOT_ID,
+        "opencode",
+        Owner::User(staff_sender()),
+    )
+    .await;
+    let routine_id = rox_uuid::generate_uuid_v7();
+    let step = Attribution {
+        routine_id: Some(routine_id),
+        routine_run: Some(RoutineRun {
+            routine_id,
+            run_id: rox_uuid::generate_uuid_v7(),
+            root_id: routine_id,
+            step: Some(0),
+        }),
+        ..Attribution::default()
+    };
+
+    let prompt = ControlEvent {
+        action: AgentAction::prompt("keep going"),
+        action_id: None,
+        actor: Some(staff_sender()),
+        context: None,
+        client: None,
+        prompter: agent_session_core::model::PrompterKind::User,
+    };
+    assert!(
+        scope_attribution(step, service.control_event(id, prompt))
+            .await
+            .is_err()
+    );
+    assert!(service.queued_controls(id).await.unwrap().is_empty());
+    assert_no_provisioning(&service);
+}
