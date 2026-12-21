@@ -18,16 +18,21 @@ pub mod compose;
 /// Provider-independent model, ports and services.
 pub mod domain {
     pub mod authority;
+    pub mod contribution_toggles;
     pub mod curator_queue;
+    pub mod dependencies;
+    pub mod drafts;
     pub mod host_calls;
     pub mod journal;
     pub mod lifecycle;
     pub mod models;
+    pub mod packs;
     pub mod ports;
     pub mod safe_mode;
     pub mod secrets;
     pub mod service;
     pub mod slot_holders;
+    pub mod theme;
 }
 
 /// Adapters called by other crates: agent tools and the HTTP API.
@@ -43,5 +48,6 @@ pub mod outbound {
     pub mod authority_pg;
     pub mod caller_rights_pg;
     pub mod curator_queue_pg;
+    pub mod http_tls;
     pub mod postgres;
 }
