@@ -3,6 +3,7 @@ import {
   canvasVersion,
   readCanvasFile,
 } from './document-format';
+import { isJsonCanvas, jsonCanvasToLegacy } from './json-canvas';
 import { type LegacyTextCodec, migrateLegacyCanvas } from './migrate-legacy';
 
 export type CanvasLoadResult =
@@ -14,6 +15,13 @@ export function loadCanvasFile(
   text: LegacyTextCodec
 ): CanvasLoadResult {
   try {
+    if (isJsonCanvas(value)) {
+      const file = migrateLegacyCanvas(jsonCanvasToLegacy(value), text);
+      return {
+        kind: 'next',
+        file: { ...file, legacy: { version: 1, source: value, notes: [] } },
+      };
+    }
     return {
       kind: 'next',
       file:

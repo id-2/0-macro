@@ -5,6 +5,9 @@ parts into a Bill Of Materials (BOM) in RoxDB. The upload-finalize step that
 triggers it is `document_upload_finalizer_handler`. `README.md` has local setup
 and the manual invoke payload.
 
+A self-hosted stack has no Lambda: `docx_unzip_local_worker` (`src/local_sqs.rs`)
+feeds the same handler from a queue. Both build `Context::from_env`.
+
 ## Checks
 
 - `cargo test -p docx_unzip_handler` needs local RoxDB (`just run_dbs`,
