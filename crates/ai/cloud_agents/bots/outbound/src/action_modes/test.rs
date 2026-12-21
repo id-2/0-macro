@@ -1225,6 +1225,12 @@ async fn an_owner_reads_requests_and_drafts_in_their_language(pool: PgPool) {
         .execute(&rig.pool)
         .await
         .unwrap();
+    let owner = person().user;
+    let edited = RoutineActionModes(rig.modes.clone())
+        .routine_edited(&owner)
+        .await
+        .unwrap();
+    assert!(edited.0.contains("автоматизацию изменили"));
     let expected = "Отправить письмо (friend@example.com): Report";
     let asked = rig.asked(&email_to(FRIEND)).await;
     assert_eq!(asked.summary, expected);

@@ -67,6 +67,7 @@ where
                     .cloned()
                     .collect(),
                 code_context: handle.code_context.clone(),
+                configuration_revision: handle.configuration_revision,
                 sponsorship: handle.sponsorship.clone(),
                 trial: handle.dry_run.then_some(WaitingTrial {
                     by_person: handle.tried_by_owner,
@@ -163,6 +164,7 @@ where
             }),
             steps: so_far.steps,
             code_context: so_far.code_context,
+            configuration_revision: so_far.configuration_revision,
             run: so_far.info,
             sponsorship: so_far.sponsorship,
             dry_run: so_far.trial.is_some(),
@@ -176,6 +178,9 @@ where
             ..ExecutionHandle::for_run(token)
         };
 
+        // Its records are of the steps it began, which the routine may have
+        // lost, moved or gained others among.
+        let edited = handle.configuration_revision != Some(action.configuration_revision);
         // Every step before the agent left a record.
         let agent_step = handle.steps.len();
         let agent_record = |error: Option<String>| StepRecord {
@@ -216,7 +221,14 @@ where
                 .go_on(&action, &handle, answers_prompt(&asked))
                 .await?;
             handle.steps.push(agent_record(None));
-            self.runner.run_rest(&action, &mut handle).await
+            if !edited {
+                return self.runner.run_rest(&action, &mut handle).await;
+            }
+            // Kept only when code follows the agent.
+            if handle.code_context.is_none() {
+                return Ok(());
+            }
+            Err(answers.routine_edited(action.owner_user()?).await?.into())
         };
         let result = bounded(
             deadline,
@@ -237,7 +249,7 @@ where
             false => trigger(handle.run.as_ref()),
         };
         let Some(event) = event else {
-            if result.is_ok() && handle.tried_by_owner {
+            if result.is_ok() && handle.tried_by_owner && !edited {
                 self.allow_what_was_tried(&action, run_id).await;
             }
             self.conclude(&action, (id, token), &handle, trigger, started_at, &result)

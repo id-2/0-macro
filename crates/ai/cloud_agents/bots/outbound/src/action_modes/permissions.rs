@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use ai_toolset::action_policy::Wording;
 use anyhow::{Result, anyhow};
 use async_trait::async_trait;
 use bot_id::BotId;
@@ -15,7 +16,7 @@ use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::{
     dry_run::{DraftDetails, DraftedAction, RoutinePermissions},
-    waiting_runs::{AskedAction, OwnerAnswer, OwnerAnswers},
+    waiting_runs::{AskedAction, OwnerAnswer, OwnerAnswers, RoutineEdited},
 };
 use uuid::Uuid;
 
@@ -143,5 +144,19 @@ impl<Repo: ActionModesRepo> OwnerAnswers for RoutineActionModes<Repo> {
                 })
             })
             .collect())
+    }
+
+    async fn routine_edited(&self, owner: &RoxUserIdStr<'static>) -> Result<RoutineEdited> {
+        let message = match self.0.wording(owner).await.map_err(failed)? {
+            Wording::English => {
+                "The automation was changed while this run waited for your answer, so the steps \
+                 after the bot didn't run."
+            }
+            Wording::Russian => {
+                "Пока запуск ждал вашего ответа, автоматизацию изменили, поэтому шаги после бота \
+                 не выполнены."
+            }
+        };
+        Ok(RoutineEdited(message.to_owned()))
     }
 }

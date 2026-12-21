@@ -172,8 +172,10 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   (`waiting_runs`): it holds its routine's slot without a process, goes on in
   the same session once answered, and expires without counting as a failure.
   What its steps did and what its code reads is kept with it (`RunSoFar`), so
-  the code after its agent runs too. A run whose process dies after it was taken
-  up ends there, like any other: nothing it did is repeated.
+  the code after its agent runs too, unless the routine was edited meanwhile:
+  then the agent finishes and the run ends (`RoutineEdited`). A run whose
+  process dies after it was taken up ends there, like any other: nothing it did
+  is repeated.
 - A bot's own initiative (`initiative`) isn't a routine. What it can't do is
   decided by its toolset (`READ_TOOLS` in the harness's
   `scheduling/initiative.rs`), never by action modes: add only tools that read.

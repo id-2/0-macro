@@ -12,7 +12,8 @@ use crate::sponsorship::{
     ScheduledSponsorshipGate, SponsorshipGrant,
 };
 use crate::waiting_runs::{
-    AskedAction, OwnerAnswer, OwnerAnswers, RunContinuations, TakenRun, WaitingRun, WaitingRuns,
+    AskedAction, OwnerAnswer, OwnerAnswers, RoutineEdited, RunContinuations, TakenRun, WaitingRun,
+    WaitingRuns,
 };
 
 /// One run at a time that waits, what its owner answered, and what its agent
@@ -35,6 +36,9 @@ struct Waits {
 }
 
 use crate::event_runs::EventRunKey;
+
+/// What the owner reads of a routine edited while its run waited.
+const EDITED: &str = "Автоматизацию изменили.";
 
 #[async_trait::async_trait]
 impl WaitingRuns for Waits {
@@ -77,6 +81,10 @@ impl WaitingRuns for Waits {
 impl OwnerAnswers for Waits {
     async fn of_run(&self, _: Uuid, _: DateTime<Utc>) -> Result<Vec<AskedAction>> {
         Ok(self.asked.lock().unwrap().clone())
+    }
+
+    async fn routine_edited(&self, _: &RoxUserIdStr<'static>) -> Result<RoutineEdited> {
+        Ok(RoutineEdited(EDITED.into()))
     }
 }
 
@@ -448,6 +456,85 @@ async fn the_steps_after_an_approved_action_run_once_on_what_came_before() {
     );
     assert!(steps.iter().all(|step| step["error"].is_null()));
     assert!(executor.repo.claim.lock().unwrap().is_none());
+}
+
+/// The steps of an edited routine are not the ones its run began: its agent does
+/// what was approved, and the run ends there and says why.
+#[tokio::test]
+async fn no_step_runs_after_the_agent_of_a_routine_edited_meanwhile() {
+    // A run that waited since before revisions were kept may have been edited.
+    for revision_kept in [true, false] {
+        let (waits, log, code) = (
+            Arc::new(Waits::default()),
+            Log::answering(BeginRun::Started, false),
+            Arc::new(Code::default()),
+        );
+        let executor = running_steps(&waits, &log, &code);
+        start_waiting(&executor, &mixed_routine(), &waits).await;
+
+        if revision_kept {
+            // Its first step is gone, so every other is one place earlier.
+            let mut edited = mixed_routine();
+            edited.task["steps"].as_array_mut().unwrap().remove(0);
+            edited.configuration_revision = edited.configuration_revision.next().unwrap();
+            *waits.action.lock().unwrap() = Some(edited);
+        } else {
+            waits.waiting.lock().unwrap()[0]
+                .so_far
+                .configuration_revision = None;
+        }
+        // Waiting once more doesn't make it the routine it began with.
+        let until = Utc::now() + chrono::Duration::hours(24);
+        let asks_again = WaitsForOwner { until }.into();
+        waits.turn_ends.lock().unwrap().push(asks_again);
+        *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
+        take_up(&executor, &waits).await;
+        take_up(&executor, &waits).await;
+
+        assert_eq!(waits.told.lock().unwrap().len(), 2);
+        assert_eq!(titles(&code), ["read", "check"]);
+        assert_eq!(log.finished.lock().unwrap()[0].1, RunStatus::Cancelled);
+        let records = executor.repo.records.lock().unwrap();
+        assert_eq!(records[0].result["error"], EDITED);
+        let steps = records[0].result["steps"].as_array().unwrap();
+        assert_eq!(steps.len(), 3);
+        assert!(steps[2]["error"].is_null());
+        assert!(executor.repo.claim.lock().unwrap().is_none());
+    }
+}
+
+/// With nothing left to run, an edit doesn't matter to a run. What a trial of
+/// the routine as it was showed is not allowed to the edited one.
+#[tokio::test]
+async fn an_edited_routines_run_that_ends_with_its_agent_completes() {
+    let (waits, log) = (
+        Arc::new(Waits::default()),
+        Log::answering(BeginRun::Started, false),
+    );
+    let action = bots_action();
+    let allowed = Arc::new(Allowed::default());
+    let executor = asking(&waits, &log, &action).with_permissions(allowed.clone());
+    let trial = NewDryRun {
+        by_person: true,
+        event: None,
+    };
+    executor
+        .execute_dry_run(action.clone(), trial)
+        .await
+        .unwrap();
+    drain(&executor).await;
+    executor.tracker.reopen();
+
+    let configuration_revision = action.configuration_revision.next().unwrap();
+    *waits.action.lock().unwrap() = Some(ScheduledAction {
+        configuration_revision,
+        ..action
+    });
+    *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
+    take_up(&executor, &waits).await;
+
+    assert!(executor.repo.records.lock().unwrap()[0].is_success);
+    assert!(allowed.0.lock().unwrap().is_empty());
 }
 
 /// Its cap holds across the wait: spent, the run ends with its agent.

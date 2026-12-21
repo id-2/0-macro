@@ -17,7 +17,8 @@ use tracing::Instrument;
 
 use crate::dry_run::{DefinitionDigest, DryRun, NewDryRun, RoutinePermissions};
 use crate::event_runs::{
-    ClaimToken, ClaimedEventRun, EventExecutionResult, EventExecutor, EventRunOutcome, Unfinished,
+    ClaimToken, ClaimedEventRun, ConfigurationRevision, EventExecutionResult, EventExecutor,
+    EventRunOutcome, Unfinished,
 };
 use crate::event_trigger::EventReference;
 use crate::models::{
@@ -62,6 +63,8 @@ pub struct ExecutionHandle {
     /// What the run's code reads about it, once its agent started and code
     /// follows: kept with a run that waits.
     pub code_context: Option<serde_json::Value>,
+    /// The routine's configuration the steps are from, once a run has one.
+    pub configuration_revision: Option<ConfigurationRevision>,
     /// The routine's earlier runs, as its code reads them.
     pub history: RunHistory,
     /// What started this run and when, once the runner knows.
@@ -102,6 +105,7 @@ impl Default for ExecutionHandle {
             agent: None,
             steps: Vec::new(),
             code_context: None,
+            configuration_revision: None,
             history: RunHistory::default(),
             run: None,
             firing: None,
@@ -714,7 +718,12 @@ fn execution_record(
         is_success: result.is_ok(),
         result: serde_json::to_value(
             ExecutionResult::new(resource, result.as_ref().err().map(ToString::to_string))
-                .with_steps(handle.steps.clone(), action.configuration_revision)
+                .with_steps(
+                    handle.steps.clone(),
+                    handle
+                        .configuration_revision
+                        .unwrap_or(action.configuration_revision),
+                )
                 .with_run(handle.run.clone())
                 .with_stopped(result.as_ref().is_err_and(|error| error.is::<RunStopped>())),
         )
@@ -877,6 +886,7 @@ where
                     Some(_) => trigger_context::origin::RoutineCause::Manual,
                     None => firing.cause(),
                 }),
+                configuration_revision: Some(action.configuration_revision),
                 dry_run: dry_run.is_some(),
                 tried_by_owner: dry_run.is_some_and(|trial| trial.by_person),
                 sample_event: dry_run.is_some() && waits_for_events && firing.event().is_none(),
@@ -954,6 +964,7 @@ where
         let deadline = run.deadline.min(run.started_at + MAX_ACTION_TIME);
         let mut handle = ExecutionHandle {
             firing: Some(RoutineRun::Event(&run.run).cause()),
+            configuration_revision: Some(run.action.configuration_revision),
             joined_events: run.joined.clone(),
             deadline: Some(deadline),
             turn_started_at: run.started_at,
