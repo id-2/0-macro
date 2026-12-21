@@ -89,12 +89,32 @@ pub struct DraftedAction {
     pub action_type: Option<String>,
     /// What it would do, in one line.
     pub summary: String,
+    /// What else to say of it, for a client that words it itself.
+    #[serde(default)]
+    pub details: DraftDetails,
     /// Whom it would reach.
     pub recipients: Vec<String>,
     /// Exactly what it would have sent; absent when that is too large to keep.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Object, nullable = false)]
     pub content: Option<Value>,
+}
+
+/// What a drafted action's summary says beside its type and recipients.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct DraftDetails {
+    /// What it does when that is narrower than its type, e.g. `open_page`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub special: Option<String>,
+    /// The connected app's tool it uses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub tool: Option<String>,
+    /// What it is about, such as an email's subject.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub subject: Option<String>,
 }
 
 /// A routine's latest trial, for its owner.

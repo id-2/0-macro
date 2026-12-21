@@ -54,6 +54,7 @@ impl RoutinePermissions for Trials {
         Ok(vec![DraftedAction {
             action_type: Some("send_email".into()),
             summary: "Send email to ada@example.com".into(),
+            details: Default::default(),
             recipients: vec!["ada@example.com".into()],
             content: None,
         }])
