@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, test, vi } from 'vitest';
 import type { BookingLinkDraft } from '../../sdk/generated/calendar/types.gen';
+import type { Document } from '../../sdk/src/entities/documents/document';
 import { Macro } from '../../sdk/src/macro';
 import { generateAdapters, planRequest } from '../scripts/openapi';
 import { runOperation } from './call';
@@ -22,7 +23,9 @@ function operation(name: string) {
 type Recorded = { method: string; url: string; body: string | undefined };
 
 /** A Macro client whose requests answer from `respond`, recording each. */
-function macroAnswering(respond: (request: Recorded) => Response) {
+function macroAnswering(
+  respond: (request: Recorded, authorization: string | null) => Response
+) {
   const requests: Recorded[] = [];
   vi.stubGlobal(
     'fetch',
@@ -31,7 +34,7 @@ function macroAnswering(respond: (request: Recorded) => Response) {
       const body = request.body ? await request.text() : undefined;
       const recorded = { method: request.method, url: request.url, body };
       requests.push(recorded);
-      return respond(recorded);
+      return respond(recorded, request.headers.get('authorization'));
     }
   );
   const macro = new Macro({
@@ -48,6 +51,140 @@ function macroAnswering(respond: (request: Recorded) => Response) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('Document.content consumer contract', () => {
+  const id = '0192f4c8-doc';
+  const operationName = 'Document.content';
+  const textURL = `https://storage.test/documents/${id}/text-content`;
+  const exportURL = `https://storage.test/documents/${id}/export`;
+  const fileURL = 'https://object-store.test/content?signature=synthetic';
+  const assessment = {
+    decision: 'confirm',
+    reason: 'conditional',
+    effects: ['document.read', 'document.download'],
+  } satisfies PolicyAssessment;
+
+  function consumer(respond: Parameters<typeof macroAnswering>[0]) {
+    const { macro, requests } = macroAnswering(respond);
+    const operationOptions = {
+      operation: operation(operationName),
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+    };
+    return { macro, requests, operationOptions };
+  }
+
+  test.each([
+    '# Notes',
+    '',
+  ])('reads the SDK text as-is without exporting (%j)', async (text) => {
+    expectTypeOf<Document['content']>().toEqualTypeOf<() => Promise<string>>();
+    const { macro, requests } = consumer(() => Response.json({ text }));
+    const result: string = await macro.documents.byId(id).content();
+    expect(result).toBe(text);
+    expect(requests).toEqual([
+      { method: 'GET', url: textURL, body: undefined },
+    ]);
+  });
+
+  test('allows the null-text export and signed download only after confirmation', async () => {
+    const authorizations: (string | null)[] = [];
+    const { operationOptions, requests } = consumer(
+      ({ url }, authorization) => {
+        authorizations.push(authorization);
+        if (url === textURL) return Response.json({ text: null });
+        if (url === exportURL) {
+          return Response.json({ presigned_url: fileURL });
+        }
+        if (url === fileURL)
+          return new Response('synthetic downloaded content');
+        throw new Error(`Unexpected URL: ${url}`);
+      }
+    );
+    const started = Promise.withResolvers<void>();
+    const approval = Promise.withResolvers<boolean>();
+    const confirm = vi.fn(() => {
+      started.resolve();
+      return approval.promise;
+    });
+    const pending = runOperation({
+      ...operationOptions,
+      input: { document: id },
+      policy: { mode: 'enforce', operations: [operationName], confirm },
+    });
+    await Promise.race([
+      started.promise,
+      pending.then(() => {
+        throw new Error('Operation finished before asking for confirmation');
+      }),
+    ]);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(assessment);
+    expect(requests).toEqual([]);
+    approval.resolve(true);
+    const result = await pending;
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toEqual({
+      result: 'synthetic downloaded content',
+      url: `https://app.test/app/md/${id}`,
+    });
+    expect(requests).toEqual(
+      [textURL, exportURL, fileURL].map((url) => ({
+        method: 'GET',
+        url,
+        body: undefined,
+      }))
+    );
+    expect(authorizations).toEqual([
+      'Bearer test-token',
+      'Bearer test-token',
+      null,
+    ]);
+  });
+
+  test('rejects malformed input before consulting the policy or issuing requests', async () => {
+    const { operationOptions, requests } = consumer(() => Response.json({}));
+    const observePolicy = vi.fn();
+    const result = await runOperation({
+      ...operationOptions,
+      input: { document: 123 },
+      observePolicy,
+    });
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'invalid' },
+    });
+    expect(observePolicy).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
+  });
+
+  test('denies a read-only profile and a declined confirmation without any requests', async () => {
+    const { operationOptions, requests } = consumer(() => Response.json({}));
+    const confirm = vi.fn(async () => false);
+    const policy: PolicyControl = {
+      mode: 'enforce',
+      operations: [operationName],
+      confirm,
+    };
+    const options = { ...operationOptions, input: { document: id } };
+
+    const readOnly = await runOperation({
+      ...options,
+      policy: { ...policy, effects: ['document.read'] },
+    });
+    expect(readOnly.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(confirm).not.toHaveBeenCalled();
+
+    const declined = await runOperation({ ...options, policy });
+    expect(declined.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(assessment);
+    expect(requests).toEqual([]);
+  });
 });
 
 describe('runOperation', () => {
@@ -453,11 +590,6 @@ describe('shadow policy', () => {
   });
 
   test('estimates the strictest possible action before a response and preserves its conditions', () => {
-    expect(assessPolicy(operation('Document.content'))).toEqual({
-      decision: 'confirm',
-      reason: 'conditional',
-      effects: ['document.read', 'document.download'],
-    });
     const deletion = operation('Document.delete');
     expect(assessPolicy(deletion).decision).toBe('confirm');
     expect(assessPolicy(deletion, {}).decision).toBe('allow');

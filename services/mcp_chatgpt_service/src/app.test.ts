@@ -123,17 +123,40 @@ describe('createHandler', () => {
     expect(names).not.toContain('documents_read');
   });
 
-  test('tools/call runs the operation as the bearer token', async () => {
-    const requests: { url: string; authorization: string | null }[] = [];
+  test.each([
+    {
+      op: 'Document.permission',
+      path: '/entity/document/doc-1/permissions',
+      payload: { permission: 'view' },
+      result: { permission: 'view' },
+    },
+    {
+      op: 'Document.content',
+      path: '/documents/doc-1/text-content',
+      payload: { text: '# Synthetic document' },
+      result: '# Synthetic document',
+    },
+  ])('tools/call runs $op as the bearer token', async ({
+    op,
+    path,
+    payload,
+    result,
+  }) => {
+    const requests: {
+      method: string;
+      url: string;
+      authorization: string | null;
+    }[] = [];
     vi.stubGlobal(
       'fetch',
       async (input: Request | string, init?: RequestInit) => {
         const request = new Request(input, init);
         requests.push({
+          method: request.method,
           url: request.url,
           authorization: request.headers.get('authorization'),
         });
-        return Response.json({ permission: 'view' });
+        return Response.json(payload);
       }
     );
     const handle = createHandler(parseConfig(BINDINGS));
@@ -143,21 +166,23 @@ describe('createHandler', () => {
         'tools/call',
         {
           name: 'documents_read',
-          arguments: { op: 'Document.permission', document: 'doc-1' },
+          arguments: { op, document: 'doc-1' },
         },
         'user-token'
       )
     );
+    expect(response.status).toBe(200);
     const body = await response.json();
 
     expect(requests).toEqual([
       {
-        url: 'https://storage.test/entity/document/doc-1/permissions',
+        method: 'GET',
+        url: `https://storage.test${path}`,
         authorization: 'Bearer user-token',
       },
     ]);
     expect(body.result.structuredContent).toEqual({
-      result: { permission: 'view' },
+      result,
       url: 'https://dev.rox.one/app/md/doc-1',
     });
   });
