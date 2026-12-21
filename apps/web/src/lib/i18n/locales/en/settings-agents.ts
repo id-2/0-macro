@@ -160,4 +160,8 @@ export default {
   mcpServerTitle: 'Rox MCP server',
   mcpServerDescription: 'Connect other agents and tools to your Rox workspace.',
   mcpConnectClient: 'Connect a client',
+  mcpCopy: 'Copy',
+  mcpClaudeWebHint: 'Settings → Connectors → Add custom connector',
+  mcpChatGptWebHint:
+    'Settings → Apps → Advanced settings → enable Developer mode, then Create App',
 };
