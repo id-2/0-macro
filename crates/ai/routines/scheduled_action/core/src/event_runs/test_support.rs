@@ -47,7 +47,7 @@ pub fn configuration() -> EventActionConfiguration {
         .unwrap(),
         activated_at: Utc::now() - chrono::Duration::days(1),
         parent_id: None,
-        takes_queued_events: false,
+        bot: None,
     }
 }
 
@@ -513,6 +513,7 @@ pub struct Executor {
     /// The other events each run took.
     pub joined: Mutex<Vec<Vec<EventId>>>,
     pub outcomes: Mutex<VecDeque<EventRunOutcome>>,
+    pub unfinished: Mutex<Option<Unfinished>>,
 }
 impl EventExecutor for Executor {
     async fn execute(
@@ -533,7 +534,7 @@ impl EventExecutor for Executor {
                 .pop_front()
                 .unwrap_or(EventRunOutcome::Succeeded),
             record: None,
-            waits_for_owner: false,
+            unfinished: *self.unfinished.lock().unwrap(),
         }
     }
 }
@@ -552,11 +553,11 @@ impl EventConditionCheck for Conditions {
         owner: &RoxUserIdStr<'static>,
         run: &AuthorizedEventRun,
         conditions: &[jev_classifier_core::YesNoQuestion],
-        usage: ai_usage_core::RoutineUsage,
+        usage: ai_usage_core::UsageContext,
     ) -> Result<ConditionVerdict, ConditionError> {
         assert!(run.access.authorizes(owner, &run.pending.event));
         self.calls.lock().unwrap().push(conditions.to_vec());
-        self.usages.lock().unwrap().push(usage);
+        self.usages.lock().unwrap().extend(usage.routine);
         self.verdicts
             .lock()
             .unwrap()

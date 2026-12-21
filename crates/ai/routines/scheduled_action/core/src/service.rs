@@ -52,7 +52,9 @@ mod sub_routines;
 use super::block_reasons::{BlockReason, OwnerDecision, RoutinePreferences};
 use super::run_stops::RunStops;
 use super::target_validation::{ModelOnlyTargets, keep_inputs, require_explicit_selection};
-use bot_binding::{Actor, BotStores, RoutineChange, changed_binding, needs_owner, new_binding};
+use bot_binding::{
+    Actor, BotStores, Consent, RoutineChange, changed_binding, needs_owner, new_binding,
+};
 use sub_routines::check_definitions;
 
 #[cfg(any(test, feature = "test-utils"))]
@@ -562,6 +564,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         suggestion_id: Option<Uuid>,
         sub_routine: Option<SubRoutine>,
         actor: Actor,
+        consent: Consent,
         checked: Option<&serde_json::Value>,
     ) -> Result<ScheduledAction>
     where
@@ -580,8 +583,10 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             owner_type: owner.owner_type(),
         })?;
         let mut input = input;
-        let bot = self.bot_of_task(owner_user, &input.task, None).await?;
-        let (bot, enabled) = new_binding(actor, bot, input.enabled)?;
+        let bot = self
+            .bot_of_task(owner_user, &input.task, None, consent)
+            .await?;
+        let (bot, enabled) = new_binding(actor, bot, input.enabled, consent)?;
         input.enabled = enabled;
         // An agent's pick stands in for the default, or a template's look.
         let appearance = match input.appearance.take() {
@@ -679,7 +684,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             self.check_conditions(&input.trigger),
             self.targets.validate_task(&input.task, owner).await,
             check_definitions(&input.task).map_err(anyhow::Error::from),
-            self.bot_of_task(owner, &input.task, None).await.map(|_| ()),
+            self.bot_of_task(owner, &input.task, None, Consent::Needed)
+                .await
+                .map(|_| ()),
         ];
         for result in found {
             if let Err(error) = result {
@@ -866,7 +873,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             && input.enabled
             && requires_paid_sponsorship(&action)
             && self
-                .bot_of_task(action.owner_user()?, &input.task, Some(&action))
+                .bot_of_task(
+                    action.owner_user()?,
+                    &input.task,
+                    Some(&action),
+                    Consent::Needed,
+                )
                 .await?
                 .is_none()
             && let Err(error) = self.sponsorship.authorize_queue_start(&action).await
@@ -880,7 +892,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         // replaces the task whole, so it never inherits them.
         let mut input = input;
         input.task = keep_inputs(&action.task, std::mem::take(&mut input.task));
-        let updated = self.replace_one(action, input, false, None, actor).await?;
+        let updated = self
+            .replace_one(action, input, false, None, actor, Consent::Needed)
+            .await?;
         if updated.sub_routine.is_none() && updated.enabled != was_enabled {
             self.follow_parent(&updated, actor).await;
         }
@@ -975,6 +989,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         with_parent: bool,
         spawned_by: Option<Uuid>,
         actor: Actor,
+        consent: Consent,
     ) -> Result<ScheduledAction>
     where
         Targets: TaskTargetValidator,
@@ -1007,12 +1022,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         };
         if !disable_only {
             let bot = self
-                .bot_of_task(action.owner_user()?, &input.task, Some(&action))
+                .bot_of_task(action.owner_user()?, &input.task, Some(&action), consent)
                 .await?;
-            action.bot = changed_binding(actor, action.bot.take(), bot, change)?;
+            action.bot = changed_binding(actor, action.bot.take(), bot, change, consent)?;
             // What it does now is off until its owner tries it out and
             // switches it on.
-            if change.work && action.bot.is_some() {
+            if change.work && action.bot.is_some() && consent == Consent::Needed {
                 input.enabled = false;
             }
         }
@@ -1457,6 +1472,7 @@ where
             None,
             None,
             Actor::Program,
+            Consent::Needed,
             None,
         )
         .await
@@ -1499,6 +1515,7 @@ where
                     None,
                     None,
                     actor,
+                    Consent::Needed,
                     None,
                 )
                 .await
@@ -1588,6 +1605,7 @@ where
             None,
             None,
             actor,
+            Consent::Needed,
             None,
         )
         .await
@@ -1610,6 +1628,7 @@ where
                 Some(suggestion_id),
                 None,
                 actor,
+                Consent::Needed,
                 None,
             )
             .await?;

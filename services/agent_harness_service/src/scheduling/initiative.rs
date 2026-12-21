@@ -25,6 +25,7 @@ use scheduled_action_core::initiative::{
     BotChats, InitiativeBot, InitiativeRun, Initiatives, OwnerZones, ProposalWriter,
 };
 
+use super::run_results::ResultChats;
 use crate::routine_code::OwnerTimeZones;
 
 #[cfg(test)]
@@ -223,14 +224,19 @@ pub(super) struct DirectChats<Channels, Access> {
     pub(super) access: Arc<Access>,
 }
 
-#[async_trait::async_trait]
-impl<Channels: AgentDmRepo, Access: EntityAccessService> BotChats
-    for DirectChats<Channels, Access>
-{
-    async fn post(&self, bot: &InitiativeBot, text: &str) -> Result<()> {
+impl<Channels: AgentDmRepo, Access: EntityAccessService> DirectChats<Channels, Access> {
+    /// Post `content` as `bot` in its chat with `owner`, under `id` if given.
+    async fn post_as(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        id: Option<uuid::Uuid>,
+        content: String,
+        notification_policy: PostMessageNotificationPolicy,
+    ) -> Result<()> {
         let chat = self
             .channels
-            .ensure(bot.owner.clone(), bot.bot_id)
+            .ensure(owner.clone(), bot)
             .await
             .map_err(anyhow::Error::from)?
             .dm;
@@ -238,8 +244,8 @@ impl<Channels: AgentDmRepo, Access: EntityAccessService> BotChats
         let access: EntityAccessReceipt<MessageWrite> = self
             .access
             .generate_bot_entity_access_receipt(
-                bot.bot_id,
-                BotAccessScope::user(bot.owner.clone()),
+                bot,
+                BotAccessScope::user(owner.clone()),
                 &parent.entity_id(),
                 parent.access_entity_type(),
             )
@@ -249,10 +255,10 @@ impl<Channels: AgentDmRepo, Access: EntityAccessService> BotChats
             .post(
                 access,
                 PostMessage {
-                    id: None,
+                    id,
                     attribution: MessageAttribution::ActingUser,
-                    notification_policy: PostMessageNotificationPolicy::Default,
-                    content: text.to_owned(),
+                    notification_policy,
+                    content,
                     thread_id: None,
                     anchor: None,
                     mentions: Vec::new(),
@@ -263,6 +269,39 @@ impl<Channels: AgentDmRepo, Access: EntityAccessService> BotChats
             .await
             .map_err(anyhow::Error::from)?;
         Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl<Channels: AgentDmRepo, Access: EntityAccessService> BotChats
+    for DirectChats<Channels, Access>
+{
+    async fn post(&self, bot: &InitiativeBot, text: &str) -> Result<()> {
+        let policy = PostMessageNotificationPolicy::Default;
+        self.post_as(&bot.owner, bot.bot_id, None, text.to_owned(), policy)
+            .await
+    }
+}
+
+#[async_trait::async_trait]
+impl<Channels: AgentDmRepo, Access: EntityAccessService> ResultChats
+    for DirectChats<Channels, Access>
+{
+    async fn post_quietly(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        id: uuid::Uuid,
+        text: String,
+    ) -> Result<()> {
+        self.post_as(
+            owner,
+            bot,
+            Some(id),
+            text,
+            PostMessageNotificationPolicy::Silent,
+        )
+        .await
     }
 }
 

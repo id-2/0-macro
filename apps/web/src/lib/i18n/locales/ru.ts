@@ -101,6 +101,7 @@ import suggestions from './ru/suggestions';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
 import teamAgents from './ru/team-agents';
+import teamBotLimits from './ru/team-bot-limits';
 import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
@@ -211,6 +212,7 @@ export default {
   tabs,
   taskDates,
   teamAgents,
+  teamBotLimits,
   teamJoin,
   teammatePeople,
   teammateSidebar,

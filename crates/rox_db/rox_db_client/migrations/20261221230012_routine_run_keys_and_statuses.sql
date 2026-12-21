@@ -1,3 +1,7 @@
+-- Foreign keys briefly lock the tables they name against writes; give up
+-- instead of queueing in front of others.
+SET LOCAL lock_timeout = '5s';
+
 -- Every start of a routine, under what started it: its planned time, the event
 -- or, by hand, the run itself. One firing is one row, so it can't run twice,
 -- and one routine has at most one row still open. Rows go with their routine.

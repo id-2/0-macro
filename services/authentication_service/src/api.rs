@@ -50,6 +50,7 @@ mod permissions_extractor;
 mod registration;
 mod session;
 pub(crate) mod signup_policy;
+mod team_bot_limits;
 mod user;
 
 pub use user::stripe::StripePrices;
@@ -332,6 +333,7 @@ fn api_router(state: ApiContext) -> Router {
                 authorization_state: state.authorization_state.clone(),
             }),
         )
+        .merge(team_bot_limits::router())
         .merge(hosted_runtimes_inbound::axum_router::team_router(
             computer_router_state(&state),
         ))

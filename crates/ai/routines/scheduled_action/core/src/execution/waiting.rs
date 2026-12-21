@@ -1,6 +1,6 @@
 //! Letting a run wait for its owner, and taking it up again.
 
-use routine_program::{StepPath, StepResult};
+use routine_program::{Step, StepPath, StepResult};
 
 use super::*;
 use crate::block_reasons::BlockReason;
@@ -65,6 +65,7 @@ where
             routine_id,
             routine_name: action.name.clone(),
             run_id: handle.session_id,
+            bot: handle.agent,
         });
         Ok(())
     }
@@ -126,7 +127,7 @@ where
         let token = ClaimToken::try_from(run.run_id)?;
         let deadline = now + MAX_ACTION_TIME;
         let mut handle = ExecutionHandle {
-            agent: action.bot.as_ref().map(|bot| bot.bot_id),
+            agent: run.agent,
             resource: Some(ExecutionResource {
                 resource_type: ExecutionResourceType::Agent,
                 id: run.run_id.to_string(),
@@ -140,6 +141,9 @@ where
             ..ExecutionHandle::for_run(token)
         };
 
+        let steps = RoutineProgram::from_task(&action.task).map_or(Vec::new(), |task| task.steps);
+        let asking = |step: &Step| matches!(step, Step::Agent(_));
+        let agent_step = steps.iter().position(asking).unwrap_or(0);
         let turn = async {
             if run.stop_requested {
                 return Err(RunStopped.into());
@@ -164,7 +168,14 @@ where
             self.sponsorship.authorize_paid_send(action, None).await?;
             sessions
                 .go_on(action, &handle, answers_prompt(&asked))
-                .await
+                .await?;
+            // What the steps before it returned was only in memory.
+            anyhow::ensure!(
+                steps.len() <= agent_step + 1,
+                "The agent finished after you answered it. The steps after it didn't run: they \
+                 can't once a run has waited for an approval."
+            );
+            Ok(())
         };
         let result = bounded(
             deadline,
@@ -177,7 +188,7 @@ where
         };
 
         handle.steps.push(StepRecord {
-            path: StepPath::root(0),
+            path: StepPath::root(agent_step),
             result: StepResult::Agent {
                 error: result.as_ref().err().map(ToString::to_string),
             },

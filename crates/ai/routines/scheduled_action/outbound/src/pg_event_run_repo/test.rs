@@ -114,7 +114,7 @@ fn completion(run: &ClaimedEventRun, outcome: EventRunOutcome) -> FinalizeEventR
         token: run.token,
         finished_at: Utc::now(),
         execution: EventExecutionResult {
-            waits_for_owner: false,
+            unfinished: None,
             outcome,
             record: Some(ActionExecutionRecord {
                 id: None,
@@ -180,6 +180,113 @@ async fn an_events_run_that_waits_is_left_alone_until_it_is_taken_up(pool: PgPoo
     assert_eq!(finalized, FinalizationResult::Finalized);
     assert_eq!(state(&pool, run.run.pending.key()).await.0, "finished");
     assert_eq!(repo.recent_events(&owner()).await.unwrap(), [event]);
+}
+
+/// The event ends when nobody took its run up; so does the run's own record,
+/// or every pass over waiting runs would find it again.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_waiting_run_whose_event_is_given_up_ends_too(pool: PgPool) {
+    use crate::pg_waiting_runs::PgWaitingRuns;
+    use scheduled_action_core::run_lifecycle::{NewRun, RunKey, RunLog as _};
+    use scheduled_action_core::waiting_runs::{WaitingRun, WaitingRuns as _};
+    let (repo, id, event) = setup(&pool).await;
+    admit(&repo, id, &event).await;
+    let pending = repo.pending_runs(page(10)).await.unwrap();
+    let run = claim(&repo, pending[0].clone()).await.unwrap();
+    let run_id = run.token.as_uuid();
+    crate::pg_run_log::PgRunLog::new(pool.clone())
+        .begin(NewRun {
+            action_id: id,
+            key: RunKey::Event(event.event_id()),
+            run_id,
+            started_at: run.started_at,
+            dry_run: None,
+        })
+        .await
+        .unwrap();
+    let waiting = PgWaitingRuns::new(pool.clone());
+    waiting
+        .wait(WaitingRun {
+            run_id,
+            action_id: id,
+            until: Utc::now(),
+            info: None,
+        })
+        .await
+        .unwrap();
+    let later = Utc::now() + chrono::Duration::hours(1);
+    assert_eq!(waiting.due(later, 10).await.unwrap(), [run_id]);
+
+    assert_eq!(repo.reconcile(later, page(10)).await.unwrap(), 1);
+
+    assert!(waiting.due(later, 10).await.unwrap().is_empty());
+    let status = sqlx::query_scalar!(
+        "SELECT status FROM scheduled_action_run WHERE run_id = $1 AND finished_at IS NOT NULL",
+        run_id,
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(status, "expired");
+}
+
+/// A run put off gives back every event it took, whole and in order.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_run_put_off_makes_its_events_pending_again(pool: PgPool) {
+    use scheduled_action_core::run_lifecycle::{NewRun, RunKey, RunLog as _};
+    let (repo, id, head) = setup(&pool).await;
+    let next = new_event(generate_uuid_v7());
+    for event in [&head, &next] {
+        admit(&repo, id, event).await;
+    }
+    sqlx::query!(
+        r#"UPDATE scheduled_action_event_run
+           SET event_context = event_context || '{"github": {"payload": {"ref": "main"}}}'"#
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let contexts = async || {
+        sqlx::query_scalar!(
+            "SELECT event_context FROM scheduled_action_event_run WHERE state = 'pending' ORDER BY admission_order"
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    let admitted = contexts().await;
+    sqlx::query!(
+        "UPDATE scheduled_action_event_run SET event_context = event_context - 'github' WHERE event_id = $1",
+        head.event_id().as_uuid(),
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let pending = repo.pending_runs(page(10)).await.unwrap();
+    let run = claim(&repo, pending[0].clone()).await.unwrap();
+    let log = crate::pg_run_log::PgRunLog::new(pool.clone());
+    log.begin(NewRun {
+        action_id: id,
+        key: RunKey::Event(head.event_id()),
+        run_id: run.token.as_uuid(),
+        started_at: run.started_at,
+        dry_run: None,
+    })
+    .await
+    .unwrap();
+    let joined = repo.join_queued(id, run.token, &[next.event_id()]).await;
+    assert_eq!(joined.unwrap(), [next.event_id()]);
+
+    let later = Utc::now() + chrono::Duration::minutes(2);
+    log.postpone(run.token.as_uuid(), later).await.unwrap();
+
+    assert!(repo.pending_runs(page(10)).await.unwrap().is_empty());
+    assert_eq!(contexts().await[1], admitted[1]);
+    sqlx::query!("UPDATE scheduled_action SET postponed_until = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(repo.pending_runs(page(10)).await.unwrap()[0].event, head);
 }
 
 fn owner() -> RoxUserIdStr<'static> {
@@ -453,7 +560,7 @@ fn invalid_configuration_classifications_do_not_include_persisted_content() {
     fn row() -> ConfigurationRow {
         ConfigurationRow {
             parent_id: None,
-            belongs_to_bot: false,
+            bot_id: None,
             action_id: generate_uuid_v7(),
             owner: USER.into(),
             enabled: true,
@@ -505,7 +612,7 @@ async fn a_bots_routine_holds_twenty_events_and_its_run_takes_them_together(pool
     .await
     .unwrap();
     let configuration = repo.current_configuration(id).await.unwrap().unwrap();
-    assert!(configuration.takes_queued_events);
+    assert!(configuration.bot.is_some());
 
     let mut events = vec![head];
     events.extend((1..MAX_QUEUED_EVENTS).map(|_| new_event(generate_uuid_v7())));

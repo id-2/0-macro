@@ -12,7 +12,7 @@ use crate::bot_limit::{
 };
 
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 /// `NOTIFY` channel for a changed size, sent when the change commits. Whoever
 /// stops and resumes automations listens and reads the sizes again.
@@ -135,7 +135,15 @@ impl<Spend: BotSpendReader> BotLimitStore for PgBotLimits<Spend> {
                     JOIN bot_daily_limit AS size ON size.team_id = member.team_id
                     WHERE member.user_id = $1) AS of_team,
                    (SELECT limit_micros FROM bot_daily_limit
-                    WHERE user_id IS NULL AND team_id IS NULL) AS of_platform
+                    WHERE user_id IS NULL AND team_id IS NULL) AS of_platform,
+                   (SELECT size.limit_micros
+                    FROM team_user AS member
+                    JOIN bot_team_limit AS size
+                        ON size.team_id = member.team_id
+                        AND (size.user_id = member.user_id OR size.user_id IS NULL)
+                    WHERE member.user_id = $1
+                    ORDER BY size.user_id NULLS LAST
+                    LIMIT 1) AS by_team_admins
             "#,
             user.as_ref(),
         )
@@ -146,6 +154,7 @@ impl<Spend: BotSpendReader> BotLimitStore for PgBotLimits<Spend> {
             user: row.of_user,
             team: row.of_team,
             platform: row.of_platform,
+            by_team_admins: row.by_team_admins,
         })
     }
 

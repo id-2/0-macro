@@ -198,6 +198,8 @@ impl Modify for StableTags {
                 crate::api::codex::configure,
                 crate::api::cursor_api_key::get_cursor_api_key::handler,
                 crate::api::cursor_api_key::put_cursor_api_key::handler,
+                crate::api::team_bot_limits::get_handler,
+                crate::api::team_bot_limits::put_handler,
                 crate::api::agent_api_keys::get_handler,
                 crate::api::agent_api_keys::put_handler,
                 crate::api::agent_api_keys::delete_handler,

@@ -292,7 +292,9 @@ pub trait SubRoutines: Send + Sync + 'static {
     ) -> impl Future<Output = Result<bool>> + Send;
 
     /// Make a sub-routine a top-level routine: it forgets its parent, the run
-    /// that created it and its key. `None` when it has no parent.
+    /// that created it and its key. A personal bot's is off then, waiting to
+    /// be tried out: its owner agreed to it only with its parent. `None` when
+    /// it has no parent.
     fn detach(&self, id: &Uuid) -> impl Future<Output = Result<Option<ScheduledAction>>> + Send;
 
     /// The sub-routines of `parent` that `runs` created, each with its run.
@@ -1531,12 +1533,18 @@ pub enum RunEnd {
 pub struct FinishedRoutineRun {
     pub owner: RoxUserIdStr<'static>,
     pub routine_id: Uuid,
+    /// The run, which is also its agent session's id.
+    pub run_id: Uuid,
+    /// The personal bot the routine belongs to.
+    pub bot: Option<bot_id::BotId>,
     pub routine_name: String,
     /// The name of the routine it follows, when it is a sub-routine.
     pub parent_name: Option<String>,
     pub trigger: RunTrigger,
     pub target: RunTarget,
     pub end: RunEnd,
+    /// Why it didn't succeed, for its owner alone: it can quote their data.
+    pub error: Option<String>,
     pub duration: chrono::Duration,
     /// The apps the routine needs connected, by name, when the run failed
     /// because one of them is not; empty otherwise.
@@ -1553,6 +1561,8 @@ pub struct WaitingRoutineRun {
     pub routine_name: String,
     /// The run, which is also its agent session's id.
     pub run_id: Uuid,
+    /// The bot that asks. `None` for a routine that belongs to none.
+    pub bot: Option<bot_id::BotId>,
 }
 
 /// Told about every finished routine run, e.g. for product analytics.

@@ -122,8 +122,27 @@ impl SessionActions for NoSessions {
     }
 }
 
+/// The runtime of these bots' sessions is gone.
+struct NoRuntime;
+
+impl SessionActions for NoRuntime {
+    fn execute(
+        &self,
+        _: RoxUserIdStr<'static>,
+        _: Uuid,
+        _: SessionAction,
+    ) -> Pin<Box<dyn Future<Output = Result<SessionActionResult, SessionActionError>> + Send + '_>>
+    {
+        Box::pin(async { Err(SessionActionError::Unconfirmed) })
+    }
+}
+
 /// The bot routes' services as this process composes them, over its database.
 fn bot_changes(pool: &PgPool) -> BotChanges {
+    bot_changes_with(pool, Arc::new(NoSessions))
+}
+
+fn bot_changes_with(pool: &PgPool, sessions: Arc<dyn SessionActions>) -> BotChanges {
     let bots: BotServiceImpl<_, _, _, UncheckedMcpApps> = BotServiceImpl::new(
         PgBotsRepo::new(pool.clone()),
         NoopMacroEventBroker,
@@ -149,7 +168,7 @@ fn bot_changes(pool: &PgPool) -> BotChanges {
         EventRoutinesOn,
         None::<Connectors>,
     );
-    compose(pool, bots, Arc::new(skills), routines, Arc::new(NoSessions))
+    compose(pool, bots, Arc::new(skills), routines, sessions)
 }
 
 /// Save a routine of `bot_id` that runs every morning, switched off.
@@ -594,5 +613,51 @@ async fn an_approved_routine_is_held_to_the_rules_of_the_app(pool: PgPool) -> an
         matches!(&refused, Some(BotError::BadRequest(message)) if message.contains("limit")),
         "{refused:?}"
     );
+    Ok(())
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_deletion_finishes_though_a_session_never_stops(pool: PgPool) -> anyhow::Result<()> {
+    insert_owner_with_two_bots(&pool).await?;
+    let [deleted, _] = BOTS;
+    sqlx::query!(
+        r#"INSERT INTO agent_session
+               (id, owner_id, bot_id, model, harness, workspace, for_warming, turn_state)
+           VALUES ($1, $2, $3, 'test', 'in-memory', '', false, 'running')"#,
+        Uuid::now_v7(),
+        OWNER,
+        deleted.as_uuid(),
+    )
+    .execute(&pool)
+    .await?;
+    save_routine(&pool, deleted, &[], |_| {}).await?;
+    let changes = bot_changes_with(&pool, Arc::new(NoRuntime));
+    let began = async |ago: chrono::Duration| {
+        sqlx::query!(
+            "UPDATE bot_deletions SET started_at = $1",
+            chrono::Utc::now() - ago
+        )
+        .execute(&pool)
+        .await
+    };
+
+    // It may still stop: nothing is removed under a run that goes on.
+    let refused = changes
+        .lifecycle
+        .delete(owner(), BotCaller::Owner, deleted)
+        .await;
+    assert!(refused.is_err());
+    began(chrono::Duration::minutes(30)).await?;
+    assert_eq!(changes.lifecycle.finish_deletions().await?, 0);
+
+    began(chrono::Duration::hours(2)).await?;
+    assert_eq!(changes.lifecycle.finish_deletions().await?, 1);
+    let left = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "left!" FROM scheduled_action WHERE bot_id = $1"#,
+        deleted.as_uuid(),
+    )
+    .fetch_one(&pool)
+    .await?;
+    assert_eq!(left, 0);
     Ok(())
 }

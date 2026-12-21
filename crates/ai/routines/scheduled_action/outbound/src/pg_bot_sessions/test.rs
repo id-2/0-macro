@@ -4,9 +4,11 @@ use rox_uuid::generate_uuid_v7;
 use serde_json::json;
 
 use super::*;
+use crate::pg_bot_routines::test::{bots_routine, insert_agent};
 use crate::pg_scheduled_action_repo::test::{
     USER_A, insert_user, sample_action, test_repo, user_owner,
 };
+use scheduled_action_core::block_reasons::BotRoutine;
 use scheduled_action_core::models::{ActionExecutionRecord, ScheduledAction, SubRoutine};
 use scheduled_action_core::ports::ScheduledActionRepo;
 
@@ -45,13 +47,10 @@ async fn session(pool: &PgPool, bot: Uuid, routine: Option<Uuid>, age: Duration)
 async fn a_bots_session_is_its_routines_run_only_while_the_run_lasts(pool: PgPool) {
     insert_user(&pool, USER_A).await;
     let repo = test_repo(pool.clone());
-    let parent = repo
-        .create_action(sample_action(user_owner(USER_A), "parent"), None)
-        .await
-        .unwrap()
-        .id
-        .unwrap();
+    let bot = insert_agent(&pool, USER_A, "usage-agent", "in-memory").await;
+    let parent = bots_routine(&pool, USER_A, bot, &[]).await.id.unwrap();
     let child_action = ScheduledAction {
+        bot: Some(BotRoutine::new(bot)),
         sub_routine: Some(SubRoutine {
             parent_id: parent,
             created_by_run_id: generate_uuid_v7(),
@@ -66,16 +65,7 @@ async fn a_bots_session_is_its_routines_run_only_while_the_run_lasts(pool: PgPoo
         .unwrap()
         .id
         .unwrap();
-    let bot = generate_uuid_v7();
-    sqlx::query!(
-        r#"INSERT INTO bots (id, kind, name, handle, has_agent, owner_user_id)
-           VALUES ($1, 'owned', 'Agent', 'usage-agent', true, $2)"#,
-        bot,
-        USER_A,
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
+    let bot = bot.as_uuid();
 
     let minutes = Duration::minutes;
     let running = session(&pool, bot, Some(child), minutes(1)).await;
@@ -109,6 +99,7 @@ async fn a_bots_session_is_its_routines_run_only_while_the_run_lasts(pool: PgPoo
                 run_id: Some(running),
                 step: None,
             }),
+            held_to_limit: true,
         })
     );
     for talking in [chat, ended, cut_off] {
@@ -117,10 +108,41 @@ async fn a_bots_session_is_its_routines_run_only_while_the_run_lasts(pool: PgPoo
             Some(BotSession {
                 bot_id: bot,
                 running: None,
+                held_to_limit: false,
             })
         );
     }
     // No user owns Rox's own agent.
     assert_eq!(sessions.find(rox).await.unwrap(), None);
     assert_eq!(sessions.find(generate_uuid_v7()).await.unwrap(), None);
+}
+
+/// Only a run the daily limit admits is background work: any other would be
+/// spent from no limit at all.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_run_of_a_routine_that_isnt_the_bots_own_is_no_background_work(pool: PgPool) {
+    insert_user(&pool, USER_A).await;
+    let repo = test_repo(pool.clone());
+    let personal = insert_agent(&pool, USER_A, "mail", "in-memory").await;
+    let external = insert_agent(&pool, USER_A, "coder", "cursor").await;
+    let unbound = repo
+        .create_action(sample_action(user_owner(USER_A), "mixed"), None)
+        .await
+        .unwrap()
+        .id;
+    let of_personal = bots_routine(&pool, USER_A, personal, &[]).await.id;
+    let of_external = bots_routine(&pool, USER_A, external, &[]).await.id;
+    let sessions = PgBotSessions::new(pool.clone());
+
+    for (bot, routine, held_to_limit) in [
+        (personal, of_personal, true),
+        (personal, unbound, false),
+        (external, of_external, false),
+        (external, of_personal, false),
+    ] {
+        let run = session(&pool, bot.as_uuid(), routine, Duration::minutes(1)).await;
+        let found = sessions.find(run).await.unwrap().unwrap();
+        assert_eq!(found.running.map(|run| run.routine_id), routine);
+        assert_eq!(found.held_to_limit, held_to_limit, "{bot} in {routine:?}");
+    }
 }

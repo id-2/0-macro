@@ -1,3 +1,7 @@
+-- Foreign keys briefly lock the tables they name against writes; give up
+-- instead of queueing in front of others.
+SET LOCAL lock_timeout = '5s';
+
 -- What a personal bot may do without its owner, what it asked them, and what
 -- it did outside their workspace. New tables only. Bots are soft-deleted, so
 -- the cascades cover hard deletes; a deleted bot's session stops at the bot.

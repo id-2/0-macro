@@ -200,6 +200,10 @@ async fn each_turn_reads_what_is_in_force_now(pool: PgPool) {
         "{memories}"
     );
     assert!(memories.contains("kind=\"data\""), "{memories}");
+    // It was written from the owner's own mail and calendar.
+    let stranger = RoxUserIdStr::try_from_email("bob@example.com").unwrap();
+    let theirs = contexts.for_turn(session, &stranger, bot).await;
+    assert!(!theirs.memories(None).contains("Answer Bea"));
     assert!(
         second
             .modes

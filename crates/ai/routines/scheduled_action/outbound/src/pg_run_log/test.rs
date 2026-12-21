@@ -327,3 +327,54 @@ async fn a_time_that_comes_while_a_run_waits_is_skipped(pool: PgPool) {
         .next_run_at;
     assert!(next.unwrap() > Utc::now());
 }
+
+/// It waits for other runs of its owner's to end: what it runs on stays due,
+/// but it lets other routines go first meanwhile.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_run_put_off_leaves_its_firing_due_a_little_later(pool: PgPool) {
+    let f = fixture(pool).await;
+    let repo = test_repo(f.pool.clone());
+    let due = Utc::now() - Duration::minutes(1);
+    sqlx::query!(
+        "UPDATE scheduled_action SET next_run_at = $2 WHERE id = $1",
+        f.routine,
+        due
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    let stored = repo.get_action(&f.routine).await.unwrap().unwrap();
+    let token = repo
+        .claim_action(
+            &f.routine,
+            stored.configuration_revision,
+            stored.next_run_at,
+        )
+        .await
+        .unwrap();
+    let run = NewRun {
+        action_id: f.routine,
+        key: RunKey::Planned(due),
+        run_id: token.as_uuid(),
+        started_at: Utc::now(),
+        dry_run: None,
+    };
+    f.log.begin(run).await.unwrap();
+    let polled = async || {
+        let due = repo.get_next_unclaimed_actions(10).await.unwrap();
+        due.iter().any(|action| action.id == Some(f.routine))
+    };
+
+    let later = Utc::now() + Duration::minutes(2);
+    f.log.postpone(run.run_id, later).await.unwrap();
+
+    assert!(f.statuses().await.is_empty());
+    assert!(!polled().await);
+    assert!(f.log.postpone(run.run_id, later).await.is_err());
+    sqlx::query!("UPDATE scheduled_action SET postponed_until = now()")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    assert!(polled().await, "the same firing is still due");
+    assert_eq!(f.begin(RunKey::Planned(due)).await.1, BeginRun::Started);
+}

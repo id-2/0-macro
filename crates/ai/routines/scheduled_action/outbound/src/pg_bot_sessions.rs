@@ -31,7 +31,10 @@ impl PgBotSessions {
         // ends, so a routine's session is running until the record exists and
         // for as long after as its last turns may still be recorded. A run cut
         // off without a record is over once its time limit has passed, counted
-        // from when it last went on after a wait for its owner.
+        // from when it last went on after a wait for its owner. While it waits
+        // nothing works for it: what is said in its session then is talk.
+        // Only a run of the personal bot's own routine is held to the daily
+        // limit; a routine that also does other work belongs to no bot.
         let row = sqlx::query!(
             r#"
             SELECT session.bot_id,
@@ -43,7 +46,12 @@ impl PgBotSessions {
                    )) AND NOT EXISTS (
                        SELECT 1 FROM action_execution_record AS run
                        WHERE run.id = session.id AND run.end_time < $3
-                   )) AS "running!"
+                   ) AND NOT EXISTS (
+                       SELECT 1 FROM scheduled_action_run AS waiting
+                       WHERE waiting.run_id = session.id AND waiting.waiting_until IS NOT NULL
+                   )) AS "running!",
+                   (bot.personal AND routine.bot_id IS NOT DISTINCT FROM session.bot_id)
+                       AS "held_to_limit!"
             FROM agent_session AS session
             JOIN bots AS bot ON bot.id = session.bot_id AND bot.owner_user_id IS NOT NULL
             LEFT JOIN agent_session_source AS origin
@@ -62,6 +70,7 @@ impl PgBotSessions {
             let routine = row.routine_id.zip(row.root_id).filter(|_| row.running);
             BotSession {
                 bot_id: row.bot_id,
+                held_to_limit: routine.is_some() && row.held_to_limit,
                 running: routine.map(|(routine_id, root_id)| RoutineUsage {
                     routine_id,
                     root_id,

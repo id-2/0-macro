@@ -17,8 +17,12 @@ pub struct BotSession {
     /// The bot.
     pub bot_id: Uuid,
     /// The routine run the session is carrying out now. `None` in a
-    /// conversation, a finished run's follow-up chat included.
+    /// conversation: a finished run's follow-up chat, and talk while a run
+    /// waits for its owner.
     pub running: Option<RoutineUsage>,
+    /// Whether the run is held to its owner's daily limit for bots, which
+    /// then pays for it. Only a personal bot's own routine is.
+    pub held_to_limit: bool,
 }
 
 /// Looks up the user-owned bot behind an agent session.
@@ -32,8 +36,10 @@ pub trait BotSessions: Send + Sync {
 }
 
 /// Record every event of a user-owned bot's session as that bot's. While the
-/// session carries out a routine run, its billable usage is recorded as
-/// [`AiFeature::BotBackground`] of that run, whatever feature spent it.
+/// session carries out a routine run the daily limit for bots pays for, its
+/// billable usage is recorded as [`AiFeature::BotBackground`] of that run,
+/// whatever feature spent it. Any other run stays what it was: background work
+/// has no allowance, so without a limit nobody would pay for it.
 ///
 /// The session is looked up off the recording call. When the lookup fails the
 /// event is recorded as it came, so usage is never lost.
@@ -85,6 +91,7 @@ fn attribute(event: &mut UsageEvent, session: BotSession) {
     // Usage nobody is billed for, such as a session's title, stays apart from
     // what the owner's daily limit is spent on.
     if let Some(run) = session.running
+        && session.held_to_limit
         && is_billable_feature(event.feature)
     {
         event.feature = AiFeature::BotBackground;

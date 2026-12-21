@@ -2,6 +2,8 @@
 //! agent transport are adapter concerns; admission and authorization policy are
 //! domain concerns.
 
+use ai_usage_core::{AiFeature, RoutineUsage, UsageContext};
+use bot_id::BotId;
 use chrono::{DateTime, Utc};
 use entity_access_core::models::{
     EntityAccessReceipt, EntityType, RequiredPermission, ViewAccessLevel, ViewOnly,
@@ -199,10 +201,10 @@ pub struct EventActionConfiguration {
     /// The routine this one follows, when a routine's run created it: its
     /// AI spend totals under that one.
     pub parent_id: Option<Uuid>,
-    /// Whether one run takes every event that waited while the routine was
-    /// busy, as a personal bot's does. Any other routine runs once per event:
-    /// its code reads a single triggering item.
-    pub takes_queued_events: bool,
+    /// The personal bot it belongs to. One run of such a routine takes every
+    /// event that waited while it was busy. Any other routine runs once per
+    /// event: its code reads a single triggering item.
+    pub bot: Option<BotId>,
 }
 
 #[derive(Debug, Clone)]
@@ -315,14 +317,21 @@ impl AuthorizedEventRun {
 }
 
 impl EventActionConfiguration {
-    /// What run `run`'s AI, its condition check's too, is recorded against.
-    pub fn usage(&self, run: ClaimToken) -> ai_usage_core::RoutineUsage {
-        ai_usage_core::RoutineUsage {
-            routine_id: self.action_id,
-            root_id: self.parent_id.unwrap_or(self.action_id),
-            run_id: Some(run.as_uuid()),
-            step: None,
-        }
+    /// What `owner`'s condition check for run `run` is recorded as. A personal
+    /// bot's is its background work, which the daily limit for bots pays for.
+    pub fn condition_usage(&self, owner: RoxUserIdStr<'static>, run: ClaimToken) -> UsageContext {
+        let feature = match self.bot {
+            Some(_) => AiFeature::BotBackground,
+            None => AiFeature::RoutineCondition,
+        };
+        UsageContext::new(feature, owner)
+            .with_bot(self.bot.map(|bot| bot.as_uuid()))
+            .with_routine(Some(RoutineUsage {
+                routine_id: self.action_id,
+                root_id: self.parent_id.unwrap_or(self.action_id),
+                run_id: Some(run.as_uuid()),
+                step: None,
+            }))
     }
 
     fn check_pending(&self, pending: &PendingEventRun) -> Result<(), CancellationReason> {
@@ -377,9 +386,18 @@ pub enum FinalizationResult {
 pub struct EventExecutionResult {
     pub outcome: EventRunOutcome,
     pub record: Option<ActionExecutionRecord>,
-    /// The run is not over: it waits for its owner and keeps its claim, so
-    /// there is nothing to finalize yet ([`crate::waiting_runs`]).
-    pub waits_for_owner: bool,
+    /// Set when the run is not over, so there is nothing to finalize.
+    pub unfinished: Option<Unfinished>,
+}
+
+/// Why an event's run is not over although its execution is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unfinished {
+    /// It keeps its claim until its owner answers ([`crate::waiting_runs`]).
+    WaitsForOwner,
+    /// It never started: its events are pending again
+    /// ([`crate::run_lifecycle::RunLog::postpone`]).
+    Postponed,
 }
 
 pub struct FinalizeEventRun {
@@ -452,7 +470,8 @@ pub trait EventRunRepository: Send + Sync + 'static {
 
     /// End the pending runs of `events` as taken by the action's run under
     /// claim `token`, which must be the one in progress. The events taken: one
-    /// that is no longer pending is left out.
+    /// that is no longer pending is left out. They keep an external delivery's
+    /// payload until that run ends, as it may still be postponed.
     fn join_queued(
         &self,
         action_id: Uuid,

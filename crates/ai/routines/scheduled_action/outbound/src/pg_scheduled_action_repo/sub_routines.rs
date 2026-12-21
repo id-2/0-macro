@@ -247,7 +247,12 @@ impl<B: BotFacts + 'static> SubRoutines for PgScheduledActionRepo<B> {
             r#"
             UPDATE scheduled_action
             SET parent_id = NULL, created_by_run_id = NULL, child_key = NULL,
-                paused_by_parent = FALSE, updated_at = now()
+                paused_by_parent = FALSE, updated_at = now(),
+                enabled = enabled AND bot_id IS NULL,
+                block_reasons = CASE
+                    WHEN bot_id IS NULL OR $2 = ANY(block_reasons) THEN block_reasons
+                    ELSE array_append(block_reasons, $2)
+                END
             WHERE id = $1 AND parent_id IS NOT NULL
             RETURNING id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                       updated_at, next_run_at, enabled, trigger_type, event_filters,
@@ -256,6 +261,7 @@ impl<B: BotFacts + 'static> SubRoutines for PgScheduledActionRepo<B> {
                       bot_id, bot_priority, bot_quiet, block_reasons
             "#,
             *id,
+            BlockReason::AwaitingDryRun.as_str(),
         )
         .fetch_optional(&self.pool)
         .await?

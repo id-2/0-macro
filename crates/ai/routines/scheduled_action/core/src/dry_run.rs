@@ -210,7 +210,7 @@ impl<Events: RecentEvents, Access: CurrentOwnerAccess> DryRunEvents
             filters: filters.clone(),
             activated_at: DateTime::<Utc>::MIN_UTC,
             parent_id: routine.parent_id(),
-            takes_queued_events: true,
+            bot: None,
         };
 
         for event in recent {

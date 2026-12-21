@@ -45,6 +45,7 @@ impl WaitingRuns for Waits {
         let run = waiting.remove(index);
         Ok(Some(TakenRun {
             run_id: run.run_id,
+            agent: Some(bot_id::ROX_NEW_BOT_ID),
             action: self.action.lock().unwrap().clone().unwrap(),
             started_at: now,
             turn_started_at: now,
@@ -69,7 +70,13 @@ impl OwnerAnswers for Waits {
 
 /// The run's agent, told an answer, ends its turn.
 impl RunContinuations for Waits {
-    async fn go_on(&self, _: &ScheduledAction, _: &ExecutionHandle, text: String) -> Result<()> {
+    async fn go_on(
+        &self,
+        _: &ScheduledAction,
+        handle: &ExecutionHandle,
+        text: String,
+    ) -> Result<()> {
+        assert_eq!(handle.agent, Some(bot_id::ROX_NEW_BOT_ID));
         self.told.lock().unwrap().push(text);
         Ok(())
     }
@@ -260,7 +267,8 @@ async fn an_events_run_is_finalized_only_once_its_wait_is_over() {
     let executor = asking(&waits, &log, &action);
 
     let result = executor.execute(&run, std::future::pending()).await;
-    assert!(result.waits_for_owner && result.record.is_none());
+    assert_eq!(result.unfinished, Some(Unfinished::WaitsForOwner));
+    assert!(result.record.is_none());
     assert!(log.finished.lock().unwrap().is_empty());
 
     *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
@@ -308,4 +316,121 @@ async fn a_trial_takes_no_firing_and_is_recorded_as_one() {
         DefinitionDigest::of(&action.task, &action.trigger).unwrap()
     );
     assert!(observer.0.lock().unwrap()[0].dry_run);
+}
+
+/// A routine from before bots had automations may have code around its bot, and
+/// belongs to none: whose session waits is known from the session.
+#[tokio::test]
+async fn an_approved_action_goes_on_in_a_routine_that_also_runs_code() {
+    let code =
+        json!({ "type": "code", "title": "File it", "source": "export async function main() {}" });
+    let ask = json!({
+        "type": "agent",
+        "agent": { "bot_id": bot_id::ROX_NEW_BOT_ID },
+        "instructions": "Send it",
+    });
+    for (steps, place, error) in [
+        (json!([code, ask]), "1", None),
+        // Its results are gone with the process that waited, so the rest of
+        // its steps can't run. Its owner is told rather than left to think so.
+        (
+            json!([ask, code]),
+            "0",
+            Some("The steps after it didn't run"),
+        ),
+    ] {
+        let (waits, log) = (
+            Arc::new(Waits::default()),
+            Log::answering(BeginRun::Started, false),
+        );
+        let mixed = ScheduledAction {
+            task: json!({ "steps": steps }),
+            ..action()
+        };
+        let executor = asking(&waits, &log, &mixed);
+        start_waiting(&executor, &mixed, &waits).await;
+
+        *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
+        take_up(&executor, &waits).await;
+
+        assert_eq!(waits.told.lock().unwrap().len(), 1);
+        let records = executor.repo.records.lock().unwrap();
+        assert_eq!(records[0].is_success, error.is_none());
+        assert_eq!(records[0].result["steps"][0]["path"], place);
+        let said = records[0].result["error"].as_str().unwrap_or_default();
+        assert!(said.contains(error.unwrap_or_default()), "{said}");
+        assert!(executor.repo.claim.lock().unwrap().is_none());
+    }
+}
+
+/// What trials allowed.
+#[derive(Default)]
+struct Allowed(Mutex<Vec<(Uuid, Option<Uuid>)>>);
+
+#[async_trait::async_trait]
+impl crate::dry_run::RoutinePermissions for Allowed {
+    async fn drafts(&self, _: Uuid) -> Result<Vec<crate::dry_run::DraftedAction>> {
+        unimplemented!()
+    }
+
+    async fn allow(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        _: bot_id::BotId,
+        routine: Uuid,
+        run: Option<Uuid>,
+    ) -> Result<()> {
+        assert_eq!(owner.as_ref(), USER);
+        self.0.lock().unwrap().push((routine, run));
+        Ok(())
+    }
+
+    async fn end(&self, _: &RoxUserIdStr<'static>, _: bot_id::BotId, _: Uuid) -> Result<()> {
+        unimplemented!()
+    }
+}
+
+/// A routine from before trials is on already: nobody will switch it on for
+/// its owner's trial to count.
+#[tokio::test]
+async fn an_owners_trial_of_a_routine_that_is_on_allows_what_it_showed() {
+    for (enabled, by_person, fails, allows) in [
+        (true, true, false, true),
+        (true, false, false, false),
+        (true, true, true, false),
+        // Switching it on does.
+        (false, true, false, false),
+    ] {
+        let action = ScheduledAction {
+            enabled,
+            ..bots_action()
+        };
+        let runner = Runner {
+            fail_run: fails,
+            ..Runner::default()
+        };
+        runner.finish.cancel();
+        let log = Log::answering(BeginRun::Started, false);
+        let allowed = Arc::new(Allowed::default());
+        let executor = executor(Repo::default(), runner)
+            .with_run_log(log.clone())
+            .with_permissions(allowed.clone());
+        let trial = NewDryRun {
+            by_person,
+            event: None,
+        };
+
+        executor
+            .execute_dry_run(action.clone(), trial)
+            .await
+            .unwrap();
+        drain(&executor).await;
+
+        let run = log.begun.lock().unwrap()[0].run_id;
+        let expected: Vec<_> = allows
+            .then_some((action.id.unwrap(), Some(run)))
+            .into_iter()
+            .collect();
+        assert_eq!(*allowed.0.lock().unwrap(), expected);
+    }
 }

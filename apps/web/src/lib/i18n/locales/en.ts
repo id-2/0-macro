@@ -153,6 +153,7 @@ import suggestions from './en/suggestions';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
 import teamAgents from './en/team-agents';
+import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
@@ -317,6 +318,7 @@ export default {
   tabs,
   taskDates,
   teamAgents,
+  teamBotLimits,
   teamJoin,
   teamMembers,
   teammatePeople,

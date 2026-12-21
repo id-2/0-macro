@@ -21,7 +21,7 @@ ALTER TABLE scheduled_action
     ADD CONSTRAINT scheduled_action_block_reasons_valid
         CHECK (block_reasons <@ ARRAY[
             'bot_paused', 'failures', 'daily_limit', 'bot_cap', 'missing_connection',
-            'needs_login', 'plan_limit', 'awaiting_dry_run'
+            'awaiting_dry_run'
         ]::TEXT[]) NOT VALID;
 
 COMMENT ON COLUMN scheduled_action.bot_id IS

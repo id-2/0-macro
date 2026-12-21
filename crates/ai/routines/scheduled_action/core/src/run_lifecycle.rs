@@ -11,13 +11,14 @@ use agent_session_core::routines::RoutineSessionError;
 use ai_admission::bot_limit::BotLimitReached;
 use ai_billing_core::AiAdmissionError;
 use anyhow::Result;
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::dry_run::DryRun;
 use super::event_trigger::EventId;
+use super::models::RoutineAppsError;
 use super::ports::RoutineRun;
 use super::sponsorship::{SponsorshipDenied, SponsorshipPauseReason};
 
@@ -26,6 +27,10 @@ mod test;
 
 /// Failed runs in a row that stop a bot's routine.
 pub const FAILURES_BEFORE_STOP: i32 = 3;
+
+/// How long a run waits to be tried again when its owner's runs in progress may
+/// still spend what is left of their daily limit.
+pub const POSTPONED_FOR: Duration = Duration::minutes(2);
 
 /// Events a bot's routine holds while it is busy; its next run takes them all.
 pub const MAX_QUEUED_EVENTS: u16 = 20;
@@ -117,6 +122,13 @@ impl RunStatus {
         }
         if error.is::<BotLimitReached>() {
             return Self::LimitReached;
+        }
+        // It waits for its owner to connect the app, however often it comes up.
+        if matches!(
+            error.downcast_ref(),
+            Some(RoutineAppsError::NotConnected(_))
+        ) {
+            return Self::Cancelled;
         }
         // A refusal of the agent's prompt keeps the session's own error type.
         let refusal = match error.downcast_ref::<RoutineSessionError>() {
@@ -218,6 +230,13 @@ pub trait RunLog: Send + Sync + 'static {
     /// taken over, and one open under another key is closed as cancelled.
     async fn begin(&self, run: NewRun) -> Result<BeginRun>;
 
+    /// Take back run `run_id`, which began and did nothing: forget it, give its
+    /// routine's claim back, and make the events it took pending again. Its
+    /// firing or events are due as before, but not started before `until`, so
+    /// routines that wait can't keep others from their turn. Fails, changing
+    /// nothing, when the run no longer holds its claim.
+    async fn postpone(&self, run_id: Uuid, until: DateTime<Utc>) -> Result<()>;
+
     /// Close run `run_id` as `status`. A failure adds to its bot's routine's
     /// count and stops the routine at [`FAILURES_BEFORE_STOP`]; a completed
     /// run restarts it. A bot's routine's firings that came due meanwhile are
@@ -258,6 +277,10 @@ pub struct NoRunLog;
 impl RunLog for NoRunLog {
     async fn begin(&self, _run: NewRun) -> Result<BeginRun> {
         Ok(BeginRun::Started)
+    }
+
+    async fn postpone(&self, _run_id: Uuid, _until: DateTime<Utc>) -> Result<()> {
+        anyhow::bail!("no run on record to put off")
     }
 
     async fn finish(&self, _run_id: Uuid, _status: RunStatus, _at: DateTime<Utc>) -> Result<bool> {

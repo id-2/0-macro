@@ -7,6 +7,11 @@
 //! priority and resumes it after failures.
 //! A program that acts for a personal bot is held to the same for every
 //! routine of the owner, or the bot could act through one that isn't its own.
+//!
+//! What a run of a routine makes is part of that routine: its owner agreed to
+//! it with its parent ([`Consent::WithParent`]), so it runs without a trial of
+//! its own. It gets no further than its parent: each of its actions goes by
+//! the bot's action modes and what the parent is allowed.
 
 use super::*;
 use crate::block_reasons::{
@@ -39,6 +44,15 @@ impl Actor {
     }
 }
 
+/// Where the owner agreed to what a saved routine does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Consent {
+    /// Nowhere yet: a bot's routine starts off, waiting to be tried out.
+    Needed,
+    /// With the routine whose run makes this one its sub-routine.
+    WithParent,
+}
+
 /// A change a write makes to a stored routine.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RoutineChange {
@@ -60,6 +74,7 @@ pub(super) fn new_binding(
     actor: Actor,
     bot: Option<BotId>,
     enabled: bool,
+    consent: Consent,
 ) -> Result<(Option<BotRoutine>, bool)> {
     let Some(bot) = bot else {
         if actor == Actor::PersonalBot {
@@ -68,6 +83,9 @@ pub(super) fn new_binding(
         return Ok((None, enabled));
     };
     let mut binding = BotRoutine::new(bot);
+    if consent == Consent::WithParent {
+        return Ok((Some(binding), enabled));
+    }
     // Its owner tries it out and then switches it on.
     binding.block_reasons = vec![BlockReason::AwaitingDryRun];
     Ok((Some(binding), false))
@@ -80,8 +98,12 @@ pub(super) fn changed_binding(
     stored: Option<BotRoutine>,
     bot: Option<BotId>,
     change: RoutineChange,
+    consent: Consent,
 ) -> Result<Option<BotRoutine>> {
     let mut binding = stored.or_else(|| bot.map(BotRoutine::new));
+    if consent == Consent::WithParent {
+        return Ok(binding);
+    }
     let person = actor.is_person();
     let guarded = !person && (binding.is_some() || actor == Actor::PersonalBot);
 
@@ -205,12 +227,13 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
     /// The personal bot of `owner`'s that a routine with `task` belongs to.
     /// `stored` is the routine it replaces: one that belongs to a bot stays
     /// that bot's, and one that already mixed a personal bot with other steps
-    /// stays as it was, without a bot.
+    /// stays as it was, without a bot. So does one made by a routine that did.
     pub(super) async fn bot_of_task(
         &self,
         owner: &RoxUserIdStr<'static>,
         task: &serde_json::Value,
         stored: Option<&ScheduledAction>,
+        consent: Consent,
     ) -> Result<Option<BotId>> {
         let (Some(bots), Some(agents)) = (&self.bots, TaskAgents::of(task)) else {
             return Ok(None);
@@ -241,10 +264,44 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         let mixed_before = stored
             .and_then(|action| TaskAgents::of(&action.task))
             .is_some_and(|before| before.other_work && before.bots.contains(&personal));
-        if mixed_before {
+        if mixed_before || consent == Consent::WithParent {
             return Ok(None);
         }
         Err(ActionPolicyError::BotRoutineOnlyAsksBot.into())
+    }
+
+    /// Whether the owner agreed to `task` with `parent`, whose run `run` makes
+    /// it a sub-routine. A personal bot's own words stand for its parent's only
+    /// while they ask nobody but the bot itself: another agent, or code, would
+    /// act by other permissions.
+    pub(super) async fn consent_of_parent(
+        &self,
+        parent: &ScheduledAction,
+        run: &RunningRun,
+        task: &serde_json::Value,
+        actor: Actor,
+    ) -> Result<Consent> {
+        let untried = |bot: &BotRoutine| bot.is_blocked_by(BlockReason::AwaitingDryRun);
+        if parent.bot.as_ref().is_some_and(untried) {
+            return Ok(Consent::Needed);
+        }
+        if actor != Actor::PersonalBot {
+            return Ok(Consent::WithParent);
+        }
+
+        // A run's id is its session's.
+        let bot = match &self.bots {
+            Some(bots) => bots.personal.of_session(run.run_id).await?,
+            None => None,
+        };
+        let only_itself = TaskAgents::of(task).is_some_and(|agents| {
+            !agents.other_work && agents.bots.iter().all(|asked| Some(*asked) == bot)
+        });
+        Ok(if only_itself {
+            Consent::WithParent
+        } else {
+            Consent::Needed
+        })
     }
 
     /// Lift the stop repeated failures put on `action`, if it has a bot, and

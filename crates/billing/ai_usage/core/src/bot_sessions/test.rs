@@ -15,6 +15,7 @@ const RUNNING: Uuid = Uuid::from_u128(2);
 const CHATTING: Uuid = Uuid::from_u128(3);
 const TEAMS: Uuid = Uuid::from_u128(4);
 const UNREADABLE: Uuid = Uuid::from_u128(5);
+const RUNNING_UNLIMITED: Uuid = Uuid::from_u128(6);
 const RUN: RoutineUsage = RoutineUsage {
     routine_id: Uuid::from_u128(10),
     root_id: Uuid::from_u128(11),
@@ -34,10 +35,17 @@ impl BotSessions for Sessions {
                 RUNNING => Ok(Some(BotSession {
                     bot_id: BOT,
                     running: Some(RUN),
+                    held_to_limit: true,
+                })),
+                RUNNING_UNLIMITED => Ok(Some(BotSession {
+                    bot_id: BOT,
+                    running: Some(RUN),
+                    held_to_limit: false,
                 })),
                 CHATTING => Ok(Some(BotSession {
                     bot_id: BOT,
                     running: None,
+                    held_to_limit: false,
                 })),
                 UNREADABLE => Err(anyhow::anyhow!("the database is away")),
                 _ => Ok(None),
@@ -66,6 +74,11 @@ async fn a_bots_session_spends_as_the_bot_and_its_run_as_background() {
             Some(RUNNING),
             AiFeature::ChatRename,
             (AiFeature::ChatRename, Some(BOT), None),
+        ),
+        (
+            Some(RUNNING_UNLIMITED),
+            AiFeature::AgentSession,
+            (AiFeature::AgentSession, Some(BOT), None),
         ),
         (
             Some(CHATTING),

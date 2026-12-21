@@ -5,12 +5,13 @@
 //! release, already takes into account.
 
 use anyhow::{Context, Result};
+use bot_id::BotId;
 use chrono::{DateTime, Utc};
 use rox_uuid::Uuid;
 use sqlx::PgPool;
 use sqlx::types::Json;
 
-use crate::pg_event_run_repo::PgEventRunRepo;
+use crate::pg_event_run_repo::{PgEventRunRepo, close_run};
 use crate::pg_scheduled_action_repo::ActionRow;
 use scheduled_action_core::block_reasons::BlockReason;
 use scheduled_action_core::event_runs::{
@@ -142,9 +143,10 @@ impl WaitingRuns for PgWaitingRuns {
         .fetch_optional(&mut *tx)
         .await?;
         let Some(action) = action else {
-            // Its claim went stale and another run took the routine; that one
-            // closed this row when it began.
-            tx.rollback().await?;
+            // Its claim went stale, or its event was given up. Nothing goes on
+            // with it, and left open it would come up in every pass.
+            close_run(&mut tx, run, now).await?;
+            tx.commit().await?;
             return Ok(None);
         };
 
@@ -157,7 +159,8 @@ impl WaitingRuns for PgWaitingRuns {
             WHERE run.run_id = $1 AND before.run_id = run.run_id
               AND run.waiting_until IS NOT NULL AND run.finished_at IS NULL
             RETURNING run.started_at, before.resumed_at, run.stop_requested_at,
-                      before.waiting_state AS "waiting_state: Json<Option<RunInfo>>"
+                      before.waiting_state AS "waiting_state: Json<Option<RunInfo>>",
+                      (SELECT bot_id FROM agent_session WHERE id = run.run_id) AS agent
             "#,
             run,
             now,
@@ -185,6 +188,7 @@ impl WaitingRuns for PgWaitingRuns {
         let action_id = action.id;
         Ok(Some(TakenRun {
             run_id: run,
+            agent: taken.agent.map(BotId::new_from_uuid),
             action: ScheduledAction::try_from(action)?,
             started_at: taken.started_at,
             turn_started_at: taken.resumed_at.unwrap_or(taken.started_at),

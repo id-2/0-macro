@@ -8,7 +8,7 @@ use agent_session_outbound::bot_runs::BotSessionRuns;
 use bot_id::BotId;
 use bots_core::{
     browser_access::ports::BrowserAccessRepo,
-    lifecycle::{BotCleanupStep, BotLifecycle, BotLifecycleService},
+    lifecycle::{BotCleanupStep, BotLifecycle, BotLifecycleService, BotRuns, RunsToStop},
     ports::BotService,
     proposals::{
         BotChangeGate, BotProposalService, BotProposals, BotRoutineChanges, PersonalBotChanges,
@@ -34,6 +34,11 @@ mod test;
 
 /// How often deletions that stopped part way are taken up again.
 const DELETION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+
+/// How long a deletion waits for the bot's sessions to stop: longer than a
+/// routine's run may take. A session that can't be stopped by then has nothing
+/// left that would stop it.
+const STOP_PATIENCE: chrono::Duration = chrono::Duration::hours(1);
 
 /// What the bot routes need beyond the bot service itself.
 pub(crate) struct BotChanges {
@@ -72,7 +77,10 @@ where
         lifecycle: Arc::new(BotLifecycleService::new(
             bots,
             repo,
-            Arc::new(BotSessionRuns::new(db.clone(), sessions)),
+            Arc::new(RunsOfBots {
+                runs: BotSessionRuns::new(db.clone(), sessions),
+                db: db.clone(),
+            }),
             routine_holds,
             cleanup,
         )),
@@ -103,6 +111,58 @@ pub(crate) async fn finish_deletions(
                 });
             }
         }
+    }
+}
+
+/// A bot's sessions, whose failure to stop holds a deletion up only for
+/// [`STOP_PATIENCE`]: one whose runtime is gone never confirms it, and the
+/// bot's data would stay for ever. A deleted bot's action is refused whatever
+/// its session does.
+struct RunsOfBots {
+    runs: BotSessionRuns,
+    db: PgPool,
+}
+
+impl RunsOfBots {
+    async fn has_waited_enough(&self, bot_id: BotId) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar!(
+            r#"
+            SELECT EXISTS (
+                SELECT 1 FROM bot_deletions WHERE bot_id = $1 AND started_at < $2
+            ) AS "waited!"
+            "#,
+            bot_id.as_uuid(),
+            chrono::Utc::now() - STOP_PATIENCE,
+        )
+        .fetch_one(&self.db)
+        .await
+    }
+}
+
+#[async_trait::async_trait]
+impl BotRuns for RunsOfBots {
+    async fn stop(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot_id: BotId,
+        runs: RunsToStop,
+    ) -> Result<(), anyhow::Error> {
+        let Err(error) = self.runs.stop(owner, bot_id, runs).await else {
+            return Ok(());
+        };
+        if !self.has_waited_enough(bot_id).await? {
+            return Err(error);
+        }
+        tracing::warn!(?error, %bot_id, "deleting a bot whose sessions never stopped");
+        Ok(())
+    }
+
+    async fn close_chats(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot_id: BotId,
+    ) -> Result<(), anyhow::Error> {
+        self.runs.close_chats(owner, bot_id).await
     }
 }
 

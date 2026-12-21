@@ -87,7 +87,8 @@ pub trait BotRunLedger: Send + Sync + 'static {
     async fn lock(&self, routine: Uuid) -> Result<Option<Box<dyn LockedRun>>>;
 
     /// What is set aside for `run` while it is in progress. `None` for a run
-    /// the limit didn't admit.
+    /// the limit didn't admit, and for one that waits for its owner: what is
+    /// said in its session then is no work of the run.
     async fn reserved(&self, run: Uuid) -> Result<Option<i64>>;
 
     /// Whose routine `id` is, and its bot side. `None` when it has no bot.

@@ -15,7 +15,8 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 - Owns the daily limit on what a user's personal bots spend on background
   work: `bot_limit` (sizes, caps, arithmetic, the `BotLimitStore` port),
   `bot_runs` (admission of an agent session's work by its run) and, with the
-  `postgres` feature, `pg_bot_limits`.
+  `postgres` feature, `pg_bot_limits` and `pg_team_limits` (what a team's
+  admins set for it and its members).
 - Not here: admitting a run under the limit and stopping automations →
   `scheduled_action_core::bot_limits`.
 - Not here: the billing-backed implementation, `BillingAdmissionService` →
@@ -34,6 +35,8 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 
 - The daily limit for bots holds whatever `ENABLE_AI_USAGE_ENFORCEMENT` and
   `ENABLE_AI_USAGE_BILLING` say, and refuses when it can't be read.
+- What team admins set only lowers what the platform or the owner console set
+  (`LimitSizes::resolve`). `authentication_service` serves it.
 - `bot_runs::in_session` marks work with a task local, which a spawned task
   doesn't inherit: enter it again there.
 - Error codes and messages are a public API contract; the tests in

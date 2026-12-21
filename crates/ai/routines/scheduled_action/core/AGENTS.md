@@ -11,7 +11,7 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 - `code_check`: Code steps are type-checked against the SDK and the step contract before a routine is saved, and the saved tas…
 - `code_upgrade`: Bring a routine's code to the SDK the executor has now, before a run uses it.
 - `drafts`: AI drafts a routine, or one step of one, from a person's words.
-- `dry_run`: Trying a bot's routine out: what it would do outside Rox is drafted, and a person's successful trial lets it be switched on.
+- `dry_run`: Trying a bot's routine out: what it would do outside Rox is drafted, and a person's successful trial lets it be switched on. A sub-routine made in a run of a tried routine needs none (`service/bot_binding.rs`).
 - `event_rollout`: Who may use event triggers, decided per routine owner by a PostHog flag.
 - `event_runs`: Durable event-run contracts.
 - `event_trigger`: Routine-owned event eligibility and exact selector matching.
@@ -23,6 +23,6 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 - `models`
 - `ports`
 - `program_runner`: Run a routine's program: its steps in order, running code and handing off to its agent.
-- `run_lifecycle`: One run per firing, the actions a run took outside Macro, and stopping a bot's routine that keeps failing.
+- `run_lifecycle`: One run per firing, the actions a run took outside Macro, putting off a bot's run that only other runs' reservations refuse, and stopping a bot's routine that keeps failing.
 - `waiting_runs`: Bots' runs that wait for their owner's approval, and going on with them once it is given or too late.
 - also: `read_service`, `routine_limit`, `run_stops`, `service`, `suggestions`, `target_runner`, `target_validation`, `templates`, `trace_context`

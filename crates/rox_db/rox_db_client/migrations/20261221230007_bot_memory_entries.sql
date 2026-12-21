@@ -1,3 +1,7 @@
+-- Foreign keys briefly lock the tables they name against writes; give up
+-- instead of queueing in front of others.
+SET LOCAL lock_timeout = '5s';
+
 -- What a user's own agent remembers, one row per entry. Bots are soft-deleted, so
 -- deleting an agent removes its rows explicitly; the cascades cover hard deletes.
 CREATE TABLE bot_memory_entries (

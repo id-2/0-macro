@@ -42,3 +42,17 @@ fn only_a_run_whose_work_failed_counts_as_failed() {
         RunStatus::Cancelled
     );
 }
+
+#[test]
+fn a_run_refused_for_a_disconnected_app_is_no_failure_of_its_work() {
+    let refused = |error: RoutineAppsError| RunStatus::of(&Err(error.into()));
+    let apps = || vec!["Notion".to_owned()];
+    assert_eq!(
+        refused(RoutineAppsError::NotConnected(apps())),
+        RunStatus::Cancelled
+    );
+    assert_eq!(
+        refused(RoutineAppsError::Unsupported(apps())),
+        RunStatus::Failed
+    );
+}

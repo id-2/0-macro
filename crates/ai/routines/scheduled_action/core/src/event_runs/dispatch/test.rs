@@ -166,7 +166,7 @@ fn queue_behind(repo: &Repo, pending: &PendingEventRun) -> PendingEventRun {
 #[tokio::test]
 async fn a_bots_run_takes_every_event_that_waited() {
     let (repo, access, executor, pending) = setup();
-    repo.0.lock().unwrap().configurations[0].takes_queued_events = true;
+    repo.0.lock().unwrap().configurations[0].bot = Some(bot_id::ROX_NEW_BOT_ID);
     let waiting: Vec<_> = (0..9)
         .map(|_| queue_behind(&repo, &pending).event.event_id())
         .collect();
@@ -201,7 +201,7 @@ async fn a_bots_run_takes_only_queued_events_that_meet_the_condition() {
     let (repo, access, executor, pending) = setup();
     {
         let mut state = repo.0.lock().unwrap();
-        state.configurations[0].takes_queued_events = true;
+        state.configurations[0].bot = Some(bot_id::ROX_NEW_BOT_ID);
         state.configurations[0].filters = serde_json::from_value(
             json!([{"events":["document.updated"], "condition": "Is it a contract?"}]),
         )
@@ -332,7 +332,7 @@ async fn two_events_queue_during_execution_then_failure_does_not_block_next() {
         execution: EventExecutionResult {
             outcome: EventRunOutcome::Failed,
             record: None,
-            waits_for_owner: false,
+            unfinished: None,
         },
     })
     .await
@@ -862,5 +862,23 @@ async fn task_date_runs_need_their_own_rollout() {
             result == DispatchResult::Cancelled(CancellationReason::NotEnabled),
             !rolled_out
         );
+    }
+}
+
+/// A run that was put back or waits isn't over: writing how it ended would
+/// drop its events, or free its routine too early.
+#[tokio::test]
+async fn an_unfinished_run_is_not_finalized() {
+    for (unfinished, result) in [
+        (Unfinished::WaitsForOwner, DispatchResult::Waiting),
+        (Unfinished::Postponed, DispatchResult::NotStarted),
+    ] {
+        let (repo, access, executor, pending) = setup();
+        *executor.unfinished.lock().unwrap() = Some(unfinished);
+        let service = EventDispatchService::new(repo.clone(), access, executor, ROLLED_OUT);
+
+        assert_eq!(dispatch(&service, pending).await.unwrap(), result);
+
+        assert!(repo.0.lock().unwrap().finished.is_empty());
     }
 }

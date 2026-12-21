@@ -99,6 +99,43 @@ impl RunLog for PgRunLog {
         })
     }
 
+    async fn postpone(&self, run_id: Uuid, until: DateTime<Utc>) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        // The routine's row first, as every other writer of its runs.
+        let action_id = sqlx::query_scalar!(
+            r#"
+            UPDATE scheduled_action
+            SET claimed = NULL, claim_token = NULL, postponed_until = $2, updated_at = now()
+            WHERE claim_token = $1
+              AND id = (SELECT action_id FROM scheduled_action_run
+                        WHERE run_id = $1 AND finished_at IS NULL)
+            RETURNING id
+            "#,
+            run_id,
+            until,
+        )
+        .fetch_optional(&mut *tx)
+        .await?
+        .context("the run lost its routine")?;
+        sqlx::query!("DELETE FROM scheduled_action_run WHERE run_id = $1", run_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query!(
+            r#"
+            UPDATE scheduled_action_event_run
+            SET state = 'pending', claim_token = NULL, started_at = NULL, deadline = NULL,
+                finished_at = NULL, outcome = NULL
+            WHERE action_id = $1 AND claim_token = $2
+            "#,
+            action_id,
+            run_id,
+        )
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     async fn finish(&self, run_id: Uuid, status: RunStatus, at: DateTime<Utc>) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
         let closed = sqlx::query!(

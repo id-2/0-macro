@@ -7,6 +7,7 @@
 //! expired, which is no failure.
 
 use anyhow::Result;
+use bot_id::BotId;
 use chrono::{DateTime, Duration, Utc};
 use rox_uuid::Uuid;
 
@@ -85,6 +86,9 @@ pub struct WaitingRun {
 #[derive(Debug, Clone)]
 pub struct TakenRun {
     pub run_id: Uuid,
+    /// The agent whose session it is, which a routine that belongs to no bot
+    /// doesn't say.
+    pub agent: Option<BotId>,
     pub action: ScheduledAction,
     /// When it first started.
     pub started_at: DateTime<Utc>,

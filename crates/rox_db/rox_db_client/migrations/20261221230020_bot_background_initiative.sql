@@ -1,3 +1,7 @@
+-- Foreign keys briefly lock the tables they name against writes; give up
+-- instead of queueing in front of others.
+SET LOCAL lock_timeout = '5s';
+
 -- Whether a personal bot looks for things to propose on its own. A bot without
 -- a row doesn't: only its owner turns it on. Unrelated to project initiatives.
 CREATE TABLE bot_background_initiative (

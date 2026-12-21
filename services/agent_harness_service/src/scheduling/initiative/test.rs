@@ -192,6 +192,12 @@ async fn proposals_are_the_bots_messages_in_its_chat_with_the_owner(pool: PgPool
     };
     chats.post(&bot(), "1. Answer Bea.").await.unwrap();
     chats.post(&bot(), "1. Move the call.").await.unwrap();
+    let run = rox_uuid::generate_uuid_v7();
+    let result = "**Morning brief**\n\nAll quiet.".to_owned();
+    chats
+        .post_quietly(&bot().owner, bot().bot_id, run, result)
+        .await
+        .unwrap();
 
     let posted = sqlx::query!(
         r#"
@@ -209,7 +215,14 @@ async fn proposals_are_the_bots_messages_in_its_chat_with_the_owner(pool: PgPool
     .await
     .unwrap();
     let contents: Vec<&str> = posted.iter().map(|row| row.content.as_str()).collect();
-    assert_eq!(contents, ["1. Answer Bea.", "1. Move the call."]);
+    assert_eq!(
+        contents,
+        [
+            "1. Answer Bea.",
+            "1. Move the call.",
+            "**Morning brief**\n\nAll quiet."
+        ]
+    );
     for row in &posted {
         assert_eq!(row.owner, OWNER);
         // Posted by the bot: only the owner's own message starts a turn here.

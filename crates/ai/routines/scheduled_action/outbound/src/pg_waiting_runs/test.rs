@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ai_admission::bot_runs::AdmittedRuns as _;
 use ai_usage_core::BotSessions as _;
 use chrono::Duration;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
@@ -9,6 +10,7 @@ use serde_json::json;
 use super::*;
 use crate::PgBotSessions;
 use crate::pg_bot_routines::test::{bots_routine, insert_agent};
+use crate::pg_bot_run_ledger::PgBotRunLedger;
 use crate::pg_run_log::PgRunLog;
 use crate::pg_run_stops::PgStopRelay;
 use crate::pg_scheduled_action_repo::test::{USER_A, insert_user, test_repo};
@@ -179,6 +181,7 @@ async fn a_waiting_run_keeps_its_slot_for_the_day_and_is_taken_up_once(pool: PgP
     let now = Utc::now();
     let taken = f.runs.take(run, now).await.unwrap().unwrap();
     assert_eq!(taken.action.id, Some(f.routine));
+    assert_eq!(taken.agent.map(|agent| agent.as_uuid()), Some(f.bot));
     assert!(taken.turn_started_at < now && !taken.stop_requested);
     assert!(matches!(
         taken.info.unwrap().started_by,
@@ -267,6 +270,63 @@ async fn a_run_taken_up_hours_later_is_still_its_routines(pool: PgPool) {
     f.runs.take(run, Utc::now()).await.unwrap().unwrap();
 
     assert_eq!(running().await.unwrap().routine_id, f.routine);
+}
+
+/// While it waits its owner may talk in its session, which their chat
+/// allowance pays for.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn talk_in_a_waiting_runs_session_is_no_background_work(pool: PgPool) {
+    let f = fixture(pool).await;
+    let run = f.start(Duration::minutes(1)).await;
+    sqlx::query!(
+        "UPDATE scheduled_action_run SET reserved_micros = 5000000 WHERE run_id = $1",
+        run
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    let ledger = PgBotRunLedger::new(f.pool.clone());
+    let sessions = PgBotSessions::new(f.pool.clone());
+    let in_background = async || {
+        let running = sessions.find(run).await.unwrap().unwrap().running;
+        (ledger.is_admitted(run).await.unwrap(), running.is_some())
+    };
+    assert_eq!(in_background().await, (true, true));
+
+    f.wait(run, Utc::now() + Duration::hours(1)).await;
+    assert_eq!(in_background().await, (false, false));
+
+    f.runs.take(run, Utc::now()).await.unwrap().unwrap();
+    assert_eq!(in_background().await, (true, true));
+}
+
+/// Its routine was claimed again, or its event given up: nothing else closes
+/// the record, and it would hold a place in every pass.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_waiting_run_whose_claim_is_gone_is_closed_when_it_comes_up(pool: PgPool) {
+    let f = fixture(pool).await;
+    let run = f.start(Duration::minutes(1)).await;
+    f.wait(run, Utc::now()).await;
+    sqlx::query!(
+        "UPDATE scheduled_action SET claimed = NULL, claim_token = NULL WHERE id = $1",
+        f.routine
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    assert_eq!(f.due().await, [run]);
+
+    assert!(f.runs.take(run, Utc::now()).await.unwrap().is_none());
+
+    assert!(f.due().await.is_empty());
+    let status = sqlx::query_scalar!(
+        "SELECT status FROM scheduled_action_run WHERE run_id = $1 AND finished_at IS NOT NULL",
+        run
+    )
+    .fetch_one(&f.pool)
+    .await
+    .unwrap();
+    assert_eq!(status, "expired");
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

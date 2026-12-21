@@ -640,6 +640,7 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             WHERE enabled AND trigger_type IN ('cron', 'once', 'multiple') AND next_run_at IS NOT NULL
               AND block_reasons = '{}'
               AND (claimed IS NULL OR claimed < $1)
+              AND (postponed_until IS NULL OR postponed_until <= now())
             ORDER BY next_run_at ASC, id ASC
             LIMIT $2
             "#,

@@ -8,6 +8,7 @@ use rootcause::Report;
 use scheduled_action_core::block_reasons::BotRoutine;
 use serde::Serialize;
 
+use super::super::readers::test::Reading;
 use super::*;
 
 const OWNER: &str = "macro|owner@example.com";
@@ -55,7 +56,10 @@ fn routines(count: usize) -> Vec<LimitedRoutine> {
 #[tokio::test]
 async fn a_spent_limit_names_what_it_stopped_in_the_inbox_only() {
     let ingress = Arc::new(CapturingIngress::default());
-    let notices = IngressBotLimitNotices(Arc::clone(&ingress));
+    let notices = IngressBotLimitNotices {
+        ingress: Arc::clone(&ingress),
+        readers: Arc::new(Reading(Wording::English)),
+    };
     let owner = RoxUserIdStr::parse_from_str(OWNER).unwrap();
 
     notices
@@ -78,9 +82,17 @@ async fn a_spent_limit_names_what_it_stopped_in_the_inbox_only() {
 
 #[test]
 fn a_message_counts_the_automations_it_does_not_name() {
-    let warning = body(LimitNotice::Warning, &day(41_239_999), &routines(12));
-    assert!(warning.contains("$41.23 of today's $50.00"), "{warning}");
-    assert!(warning.ends_with("Routine 10 and 2 more."), "{warning}");
-    let nothing_stopped = body(LimitNotice::Warning, &day(41_000_000), &[]);
+    let warning =
+        |wording, spent, stopped: &[_]| body(wording, LimitNotice::Warning, &day(spent), stopped);
+    let english = warning(Wording::English, 41_239_999, &routines(12));
+    assert!(english.contains("$41.23 of today's $50.00"), "{english}");
+    assert!(english.ends_with("Routine 10 and 2 more."), "{english}");
+    let russian = warning(Wording::Russian, 41_239_999, &routines(12));
+    assert!(
+        russian.contains("$41.23 из дневного лимита $50.00"),
+        "{russian}"
+    );
+    assert!(russian.ends_with("Routine 10 и ещё 2."), "{russian}");
+    let nothing_stopped = warning(Wording::English, 41_000_000, &[]);
     assert!(!nothing_stopped.contains("Paused"));
 }

@@ -5,6 +5,7 @@ use crate::block_reasons::{
 };
 use crate::ports::RequestSessions;
 use crate::sponsorship::RepositorySponsorshipGate;
+use crate::target_validation::test::OTHER_BOT;
 use bot_id::BotId;
 
 const CORRELATION: Uuid = Uuid::from_u128(31);
@@ -32,7 +33,8 @@ pub(super) fn bot() -> BotId {
 #[async_trait::async_trait]
 impl PersonalBots for Bots {
     async fn is_personal(&self, owner: &RoxUserIdStr<'static>, bot_id: BotId) -> Result<bool> {
-        Ok(owner.as_ref() == USER && bot_id == bot())
+        let theirs = [bot(), BotId::new_from_uuid(OTHER_BOT)];
+        Ok(owner.as_ref() == USER && theirs.contains(&bot_id))
     }
 
     async fn of_session(&self, session: Uuid) -> Result<Option<BotId>> {
@@ -456,5 +458,146 @@ async fn a_bots_routine_does_nothing_but_ask_that_bot() {
                 .await,
             refusal,
         );
+    }
+}
+
+/// `routine` has a run in progress, whose agent works in `SESSION`.
+fn start_run(service: &Service, routine: &ScheduledAction) {
+    service.repo.running.lock().unwrap().push(RunningRun {
+        routine_id: routine.id.unwrap(),
+        parent_id: routine.parent_id(),
+        owner: routine.owner.clone(),
+        run_id: SESSION,
+    });
+}
+
+/// `routine`'s code step.
+fn code_of(routine: &ScheduledAction) -> RunCaller {
+    RunCaller {
+        routine: routine.id,
+        ..Requester::Program.into()
+    }
+}
+
+async fn make(
+    service: &Service,
+    prompt: &str,
+    caller: RunCaller,
+    key: &str,
+) -> Result<ScheduledAction> {
+    let mut input = bots_routine();
+    input.task["user_prompt"] = json!(prompt);
+    let key = Some(SubRoutineKey::new(key).unwrap());
+    service
+        .create_action_from(&user_principal(), input, caller, key)
+        .await
+        .map(SavedAction::into_action)
+}
+
+fn reasons(action: &ScheduledAction) -> &[BlockReason] {
+    &action.bot.as_ref().unwrap().block_reasons
+}
+
+/// Its owner switched the parent on, code and all. Each run gives its bot the
+/// day's work anew, which must not wait for them every time.
+#[tokio::test]
+async fn what_a_routines_code_makes_for_a_bot_runs_with_its_parents_consent() {
+    let service = setup();
+    let parent = create(&service, code_routine(), Requester::Person)
+        .await
+        .unwrap();
+    start_run(&service, &parent);
+
+    let child = make(&service, "monday", code_of(&parent), "daily")
+        .await
+        .unwrap();
+    assert!(child.enabled);
+    assert_eq!(child.bot.as_ref().unwrap().bot_id, bot());
+    assert!(reasons(&child).is_empty());
+    let again = make(&service, "tuesday", code_of(&parent), "daily")
+        .await
+        .unwrap();
+    assert_eq!(again.id, child.id);
+    assert!(again.enabled && reasons(&again).is_empty());
+
+    // Its owner's own choice still stands.
+    let id = child.id.unwrap();
+    service
+        .set_enabled(edit_receipt(id), false, Requester::Person)
+        .await
+        .unwrap();
+    let kept = make(&service, "wednesday", code_of(&parent), "daily")
+        .await
+        .unwrap();
+    assert!(!kept.enabled);
+
+    // Changed outside a run it is a routine like any other.
+    let mut changed = bots_routine();
+    changed.task["user_prompt"] = json!("something else");
+    let changed = service
+        .update_action(edit_receipt(id), update(changed), Requester::Person)
+        .await
+        .unwrap();
+    assert_eq!(reasons(&changed), [BlockReason::AwaitingDryRun]);
+}
+
+#[tokio::test]
+async fn a_bots_run_makes_sub_routines_only_for_itself() {
+    let service = setup();
+    let id = switched_on(&service).await;
+    let parent = service.repo.get_action(&id).await.unwrap().unwrap();
+    start_run(&service, &parent);
+
+    let child = make(&service, "follow up", bot_program(), "a")
+        .await
+        .unwrap();
+    assert!(child.enabled && reasons(&child).is_empty());
+
+    // Another bot may be allowed what this one isn't, and code asks nobody.
+    let mut of_other = bots_routine();
+    of_other.task["agent"]["bot_id"] = json!(OTHER_BOT);
+    let of_other = create(&service, of_other, bot_program()).await.unwrap();
+    assert!(!of_other.enabled);
+    assert_eq!(reasons(&of_other), [BlockReason::AwaitingDryRun]);
+    assert_policy(
+        create(&service, code_routine(), bot_program()).await,
+        ActionPolicyError::NeedsOwner(OwnerDecision::CreateRoutine),
+    );
+
+    // Nor does a routine nobody has tried out pass anything on.
+    block(&service, id, &[BlockReason::AwaitingDryRun]);
+    let untried = make(&service, "later", bot_program(), "b").await.unwrap();
+    assert!(!untried.enabled);
+    assert_eq!(reasons(&untried), [BlockReason::AwaitingDryRun]);
+}
+
+/// A definition its owner saved before bots' routines were kept apart.
+#[tokio::test]
+async fn a_definition_that_mixes_code_with_a_bot_still_spawns() {
+    let service = setup();
+    let parent = create(&service, code_routine(), Requester::Person)
+        .await
+        .unwrap();
+    service.repo.actions.lock().unwrap()[0].task["sub_routines"] = json!([{
+        "id": "follow_up",
+        "name": "Follow up",
+        "trigger": { "type": "once", "after_minutes": 60 },
+        "steps": [
+            { "type": "code", "title": "File it", "source": "export async function main() {}" },
+            { "type": "agent", "agent": agent_task()["agent"], "instructions": "Summarize" },
+        ],
+    }]);
+    start_run(&service, &parent);
+
+    for (caller, key) in [(code_of(&parent), "a"), (bot_program(), "b")] {
+        let request =
+            serde_json::from_value(json!({ "subRoutine": "follow_up", "key": key })).unwrap();
+        let spawned = service
+            .spawn_sub_routine(&user_principal(), request, caller)
+            .await
+            .unwrap()
+            .into_action();
+        assert_eq!(spawned.parent_id(), parent.id);
+        assert!(spawned.bot.is_none());
     }
 }

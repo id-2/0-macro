@@ -16,15 +16,15 @@ const TEAM_AGENT: Uuid = Uuid::from_u128(3);
 const TEAM: Uuid = Uuid::from_u128(4);
 const DOLLAR: i64 = 1_000_000;
 
-fn user(id: &str) -> RoxUserIdStr<'static> {
+pub(crate) fn user(id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(id.to_owned()).unwrap()
 }
 
-fn noon() -> DateTime<Utc> {
+pub(crate) fn noon() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 21, 12, 0, 0).unwrap()
 }
 
-fn limits(pool: &PgPool) -> BotLimits {
+pub(crate) fn limits(pool: &PgPool) -> BotLimits {
     let rates = FallbackTokenRates {
         input: 5.0,
         output: 25.0,
@@ -35,7 +35,7 @@ fn limits(pool: &PgPool) -> BotLimits {
     BotLimits::new(Arc::new(PgBotLimits::new(pool.clone(), spend)))
 }
 
-async fn insert_user(pool: &PgPool, id: &str) {
+pub(crate) async fn insert_user(pool: &PgPool, id: &str) {
     let email = id.trim_start_matches("macro|");
     let account = rox_uuid::generate_uuid_v7();
     sqlx::query!(
@@ -119,7 +119,7 @@ async fn spend(pool: &PgPool, bot: Uuid, feature: &str, at: DateTime<Utc>, dolla
     .unwrap();
 }
 
-async fn set_size(pool: &PgPool, scope: LimitScope, micros: Option<i64>) {
+pub(crate) async fn set_size(pool: &PgPool, scope: LimitScope, micros: Option<i64>) {
     let mut conn = pool.acquire().await.unwrap();
     store_size(&mut conn, &scope, micros, Uuid::from_u128(5))
         .await

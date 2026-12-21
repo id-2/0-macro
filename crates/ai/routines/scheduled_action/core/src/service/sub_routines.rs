@@ -10,6 +10,7 @@ use routine_program::{SubRoutineDefinition, SubRoutineTrigger};
 use serde_json::Value;
 use tracing::Instrument;
 
+use super::bot_binding::Consent;
 use super::*;
 use crate::models::{ActionExecutionRecord, ActionKind, CreatedRoutine, Schedule, SpawnSubRoutine};
 
@@ -162,9 +163,10 @@ where
             checked,
             default_timed,
         };
-        let actor = self.creator(principal, caller).await?;
+        // The steps are the parent's own, which its owner saved, whoever asks
+        // for them.
         let saved = self
-            .create_sub_routine(principal, input, run, key, actor, Some(spawned))
+            .create_sub_routine(principal, input, run, key, Actor::Program, Some(spawned))
             .await;
         let outcome = match &saved {
             Ok(SavedAction::Created(_)) => "created",
@@ -210,6 +212,9 @@ where
         if paused_by_parent {
             input.enabled = false;
         }
+        let consent = self
+            .consent_of_parent(&parent, &run, &input.task, actor)
+            .await?;
         // A repeated key keeps the look its sub-routine was created with, but
         // refuses a pick it couldn't save, as the first create does.
         if let Some(pick) = &input.appearance {
@@ -221,7 +226,14 @@ where
             && let Some(existing) = self.repo.child_by_key(&parent_id, key).await?
         {
             return self
-                .update_keyed(existing, input, &run, respawn, paused_by_parent, actor)
+                .update_keyed(
+                    existing,
+                    input,
+                    &run,
+                    respawn,
+                    paused_by_parent,
+                    (actor, consent),
+                )
                 .await;
         }
         let link = SubRoutine {
@@ -243,6 +255,7 @@ where
                 None,
                 Some(link),
                 actor,
+                consent,
                 checked.as_ref(),
             )
             .await;
@@ -256,8 +269,15 @@ where
                     .child_by_key(&parent_id, key)
                     .await?
                     .ok_or(error)?;
-                self.update_keyed(existing, input, &run, respawn, paused_by_parent, actor)
-                    .await
+                self.update_keyed(
+                    existing,
+                    input,
+                    &run,
+                    respawn,
+                    paused_by_parent,
+                    (actor, consent),
+                )
+                .await
             }
             (Err(error), _) => Err(error),
         }
@@ -270,11 +290,14 @@ where
         run: &RunningRun,
         respawn: Option<bool>,
         paused_by_parent: bool,
-        actor: Actor,
+        (actor, consent): (Actor, Consent),
     ) -> Result<SavedAction> {
-        // Off until its owner switches it on, however often it is created.
+        // One its owner switched off stays off, however often it is created,
+        // as does one they haven't switched on yet.
         if !actor.is_person() && existing.bot.is_some() {
-            input.enabled = existing.enabled;
+            let follows = |link: &SubRoutine| link.paused_by_parent;
+            let held = existing.sub_routine.as_ref().is_some_and(follows);
+            input.enabled &= existing.enabled || (held && consent == Consent::WithParent);
         }
         if respawn == Some(true)
             && let Some(trigger) = retried_firing(&existing, run)
@@ -294,7 +317,7 @@ where
                 .is_some_and(|link| link.created_by_run_id != run.run_id);
         let revision = existing.configuration_revision;
         let mut updated = self
-            .replace_one(existing, input, paused_by_parent, spawning, actor)
+            .replace_one(existing, input, paused_by_parent, spawning, actor, consent)
             .await?;
         if spawned_before
             && updated.configuration_revision == revision
@@ -368,7 +391,10 @@ where
                     appearance: None,
                 };
                 let child_id = child.id;
-                match self.replace_one(child, input, true, None, actor).await {
+                let followed = self
+                    .replace_one(child, input, true, None, actor, Consent::Needed)
+                    .await;
+                match followed {
                     Ok(_) => changed += 1,
                     Err(error) => {
                         failed += 1;

@@ -1,11 +1,18 @@
--- Give each owner's live personal bots distinct handles, ignoring case, so the
--- next migration can make that unique. The oldest bot keeps its handle; the
--- others get the first free `-2`, `-3`, ... Running it again changes nothing
--- unless new duplicates appeared.
+-- Give each owner's live personal bots distinct handles, ignoring case, and keep
+-- them so. The oldest bot keeps its handle; the others get the first free `-2`,
+-- `-3`, ... Running it again changes nothing unless new duplicates appeared.
+--
+-- One transaction that holds off writes of `bots`, never reads: a duplicate the
+-- running release saved in between would fail the index and stop the rollout. The
+-- table is small enough for that to take a moment. From here on that release is
+-- refused a personal bot with a handle its owner uses.
 
 SET LOCAL lock_timeout = '5s';
 
+LOCK TABLE bots IN SHARE ROW EXCLUSIVE MODE;
+
 DO $$
+#variable_conflict use_variable
 DECLARE
     duplicate RECORD;
     suffix_number INTEGER;
@@ -47,6 +54,25 @@ BEGIN
         UPDATE bots
         SET handle = renamed, updated_at = now()
         WHERE id = duplicate.id;
+
+        INSERT INTO personal_bot_release_notices (user_id, renamed)
+        SELECT id, jsonb_build_array(jsonb_build_object('from', duplicate.handle, 'to', renamed))
+        FROM "User"
+        WHERE id = duplicate.owner_user_id
+        ON CONFLICT (user_id) DO UPDATE
+        SET renamed = personal_bot_release_notices.renamed || EXCLUDED.renamed;
     END LOOP;
 END;
 $$;
+
+-- Bots without an agent and agents on other runtimes may repeat a handle.
+CREATE UNIQUE INDEX IF NOT EXISTS bots_personal_handle_idx
+    ON bots (owner_user_id, lower(handle))
+    WHERE personal AND deleted_at IS NULL;
+
+INSERT INTO personal_bot_release_notices (user_id)
+SELECT DISTINCT bot.owner_user_id
+FROM bots AS bot
+JOIN "User" AS owner ON owner.id = bot.owner_user_id
+WHERE bot.personal AND bot.deleted_at IS NULL
+ON CONFLICT (user_id) DO NOTHING;

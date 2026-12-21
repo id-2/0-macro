@@ -1124,6 +1124,10 @@ impl RunLog for Log {
         Ok(self.begin.clone())
     }
 
+    async fn postpone(&self, _: Uuid, _: DateTime<Utc>) -> Result<()> {
+        unimplemented!()
+    }
+
     async fn finish(&self, run_id: Uuid, status: RunStatus, _: DateTime<Utc>) -> Result<bool> {
         self.finished.lock().unwrap().push((run_id, status));
         Ok(self.stops)
@@ -1924,14 +1928,52 @@ async fn a_bots_run_starts_only_with_its_share_of_the_daily_limit() {
         .await
         .unwrap();
 
-    // The run in progress may still spend all of it.
+    // The run in progress may still spend all of it: this one is put off with
+    // its firing, or its event, still due.
     let refusing = bots_executor();
-    let refused = refusing.execute_action(action_of(&world, second)).await;
+    let due = action_of(&world, second);
+    let refused = refusing.execute_action(due.clone()).await;
     assert!(refused.unwrap_err().is::<BotLimitReached>());
     drain(&refusing).await;
+    assert_eq!(world.postponed.lock().unwrap().len(), 1);
+    assert_eq!(refusing.repo.rescheduled.load(Ordering::SeqCst), 0);
+    assert!(refusing.repo.records.lock().unwrap().is_empty());
+    let of_event = event_run();
+    let of_event = ClaimedEventRun {
+        action: due.clone(),
+        run: AuthorizedEventRun {
+            pending: PendingEventRun {
+                action_id: second,
+                ..of_event.run.pending
+            },
+            ..of_event.run
+        },
+        ..of_event
+    };
+    let result = bots_executor()
+        .execute(&of_event, std::future::pending())
+        .await;
+    assert_eq!(result.unfinished, Some(Unfinished::Postponed));
+    assert_eq!(
+        world.postponed.lock().unwrap().last(),
+        Some(&of_event.token.as_uuid())
+    );
+    assert!(world.ended.lock().unwrap().is_empty());
+
+    // Started by hand it takes no firing, so there is nothing to keep.
+    let by_hand = bots_executor();
+    let later = Some(Utc::now() + chrono::Duration::hours(1));
+    let refused = by_hand
+        .execute_action(ScheduledAction {
+            next_run_at: later,
+            ..due
+        })
+        .await;
+    assert!(refused.unwrap_err().is::<BotLimitReached>());
+    drain(&by_hand).await;
     assert_eq!(*world.ended.lock().unwrap(), [RunStatus::LimitReached]);
-    assert_eq!(refusing.runner.preparations.load(Ordering::SeqCst), 0);
-    assert_eq!(refusing.repo.releases.load(Ordering::SeqCst), 1);
+    assert_eq!(by_hand.runner.preparations.load(Ordering::SeqCst), 0);
+    assert_eq!(by_hand.repo.releases.load(Ordering::SeqCst), 1);
 
     // Spent for good: the firing isn't even claimed.
     world.spend(bot, 5 * DOLLAR);

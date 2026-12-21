@@ -3,6 +3,7 @@
 //! Every mutation locks the action before its runs. This serializes admission,
 //! configuration changes and manual/event claims without locking other actions.
 
+use bot_id::BotId;
 use chrono::{DateTime, Utc};
 use entity_kind::EntityAppearance;
 use model_owner::Owner;
@@ -51,7 +52,7 @@ struct ConfigurationRow {
     event_filters: Value,
     event_activated_at: DateTime<Utc>,
     parent_id: Option<Uuid>,
-    belongs_to_bot: bool,
+    bot_id: Option<Uuid>,
 }
 
 /// Deliberately excludes persisted content and underlying parser errors.
@@ -82,7 +83,7 @@ impl TryFrom<ConfigurationRow> for EventActionConfiguration {
                 .map_err(|_| InvalidConfiguration::Filters)?,
             activated_at: row.event_activated_at,
             parent_id: row.parent_id,
-            takes_queued_events: row.belongs_to_bot,
+            bot: row.bot_id.map(BotId::new_from_uuid),
         })
     }
 }
@@ -143,7 +144,7 @@ impl EventRunRepository for PgEventRunRepo {
             r#"
             SELECT id AS action_id, owner, enabled, configuration_revision,
                    event_filters AS "event_filters!", event_activated_at AS "event_activated_at!",
-                   parent_id, bot_id IS NOT NULL AS "belongs_to_bot!"
+                   parent_id, bot_id
             FROM scheduled_action
             WHERE enabled AND block_reasons = '{}' AND event_filters IS NOT NULL
               AND ($1::uuid IS NULL OR id > $1)
@@ -195,7 +196,7 @@ impl EventRunRepository for PgEventRunRepo {
             SELECT id AS action_id, owner, (enabled AND block_reasons = '{}') AS "enabled!",
                    configuration_revision,
                    event_filters AS "event_filters!", event_activated_at AS "event_activated_at!",
-                   parent_id, bot_id IS NOT NULL AS "belongs_to_bot!"
+                   parent_id, bot_id
             FROM scheduled_action WHERE id = $1 AND event_filters IS NOT NULL
             "#,
             action_id,
@@ -318,6 +319,7 @@ impl EventRunRepository for PgEventRunRepo {
             WHERE a.enabled AND a.block_reasons = '{}' AND a.event_filters IS NOT NULL
               AND a.configuration_revision = r.configuration_revision
               AND (a.claimed IS NULL OR a.claimed < $1)
+              AND (a.postponed_until IS NULL OR a.postponed_until <= now())
               AND NOT EXISTS (SELECT 1 FROM scheduled_action_event_run s WHERE s.action_id = a.id AND s.state = 'started')
             ORDER BY r.admission_order
             LIMIT $2 FOR UPDATE OF a SKIP LOCKED
@@ -374,8 +376,7 @@ impl EventRunRepository for PgEventRunRepo {
             r#"
             UPDATE scheduled_action_event_run AS queued
             SET state = 'finished', finished_at = now(), outcome = $4,
-                claim_token = run.claim_token, started_at = run.started_at, deadline = run.deadline,
-                event_context = queued.event_context #- '{github,payload}'
+                claim_token = run.claim_token, started_at = run.started_at, deadline = run.deadline
             FROM scheduled_action_event_run AS run
             WHERE run.action_id = $1 AND run.claim_token = $2 AND run.state = 'started'
               AND queued.action_id = $1 AND queued.event_id = ANY($3) AND queued.state = 'pending'
@@ -639,6 +640,7 @@ impl EventRunRepository for PgEventRunRepo {
         )
         .execute(&mut *tx)
         .await?;
+        drop_joined_payloads(&mut tx, run.key.action_id, run.token.as_uuid()).await?;
         release_claim(&mut tx, run.key.action_id, run.token.as_uuid()).await?;
         tx.commit().await?;
         Ok(FinalizationResult::Finalized)
@@ -799,7 +801,9 @@ impl EventRunRepository for PgEventRunRepo {
             .await?;
             if let Some(updated) = updated {
                 if let Some(token) = updated.claim_token {
+                    drop_joined_payloads(&mut tx, candidate.action_id, token).await?;
                     release_claim(&mut tx, candidate.action_id, token).await?;
+                    close_run(&mut tx, token, now).await?;
                 }
                 affected += 1;
             }
@@ -878,6 +882,48 @@ async fn drop_past_queue(
     .execute(&mut **tx)
     .await?;
     Ok(dropped.rows_affected() > 0)
+}
+
+/// Drop the payloads of the events run `token`, which is over, took along.
+async fn drop_joined_payloads(
+    tx: &mut Transaction<'_, Postgres>,
+    action_id: Uuid,
+    token: Uuid,
+) -> Result<(), Report> {
+    sqlx::query!(
+        r#"
+        UPDATE scheduled_action_event_run
+        SET event_context = event_context #- '{github,payload}'
+        WHERE action_id = $1 AND claim_token = $2 AND event_context #> '{github,payload}' IS NOT NULL
+        "#,
+        action_id,
+        token,
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// Close the record of run `run`, which nobody will go on with: one that
+/// waited for its owner ran out of time, any other died.
+pub(crate) async fn close_run(
+    tx: &mut Transaction<'_, Postgres>,
+    run: Uuid,
+    now: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        r#"
+        UPDATE scheduled_action_run
+        SET status = CASE WHEN waiting_until IS NULL THEN 'cancelled' ELSE 'expired' END,
+            finished_at = $2, waiting_until = NULL, waiting_state = NULL
+        WHERE run_id = $1 AND finished_at IS NULL
+        "#,
+        run,
+        now,
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 
 async fn release_claim(

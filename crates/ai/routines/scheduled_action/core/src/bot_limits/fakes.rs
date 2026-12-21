@@ -33,6 +33,8 @@ pub struct World {
     pub told: Mutex<Vec<String>>,
     /// How runs on record ended.
     pub ended: Mutex<Vec<RunStatus>>,
+    /// The runs that were put off.
+    pub postponed: Mutex<Vec<Uuid>>,
 }
 
 pub fn owner() -> RoxUserIdStr<'static> {
@@ -205,6 +207,15 @@ impl RunLog for World {
     async fn begin(&self, run: NewRun) -> Result<BeginRun> {
         self.start_as(run.action_id, run.run_id);
         Ok(BeginRun::Started)
+    }
+
+    async fn postpone(&self, run_id: Uuid, _: DateTime<Utc>) -> Result<()> {
+        self.runs
+            .lock()
+            .unwrap()
+            .retain(|(_, run)| run.run_id != run_id);
+        self.postponed.lock().unwrap().push(run_id);
+        Ok(())
     }
 
     async fn finish(&self, run_id: Uuid, status: RunStatus, _: DateTime<Utc>) -> Result<bool> {

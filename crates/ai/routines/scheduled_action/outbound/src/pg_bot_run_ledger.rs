@@ -171,7 +171,7 @@ impl BotRunLedger for PgBotRunLedger {
         Ok(sqlx::query_scalar!(
             r#"
             SELECT reserved_micros FROM scheduled_action_run
-            WHERE run_id = $1 AND finished_at IS NULL
+            WHERE run_id = $1 AND finished_at IS NULL AND waiting_until IS NULL
             "#,
             run,
         )

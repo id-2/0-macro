@@ -38,6 +38,7 @@ fn runtime(lifecycle: ServiceLifecycle) -> SchedulingRuntime {
         sponsored_runs: Arc::new(NoSponsoredRuns),
         waiting_runs: Arc::new(|_| Box::pin(async {})),
         initiatives: Arc::new(|_, _| unreachable!("no test brings proposals")),
+        result_chats: Arc::default(),
         ready: tokio::sync::watch::channel(true).1,
         lifecycle,
     }

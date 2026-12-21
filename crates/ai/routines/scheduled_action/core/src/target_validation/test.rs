@@ -9,6 +9,8 @@ use std::sync::Mutex;
 
 pub const BOT: &str = "01960000-0000-7000-8000-000000000001";
 pub const OWNER: &str = "macro|routine-owner@rox.one";
+/// Another agent the owner can use.
+pub const OTHER_BOT: rox_uuid::Uuid = rox_uuid::Uuid::from_u128(33);
 
 #[derive(Default)]
 pub struct Sessions {
@@ -26,7 +28,10 @@ impl RoutineSessions for Sessions {
         if command.owner.as_ref() != OWNER {
             return Err(RoutineSessionError::Forbidden);
         }
-        if command.bot_id.to_string() != BOT && command.bot_id != bot_id::ROX_NEW_BOT_ID {
+        let known = command.bot_id.to_string() == BOT
+            || command.bot_id == bot_id::ROX_NEW_BOT_ID
+            || command.bot_id.as_uuid() == OTHER_BOT;
+        if !known {
             return Err(RoutineSessionError::PersonaUnavailable);
         }
         if let Some(error) = *self.error.lock().unwrap() {

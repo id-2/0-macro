@@ -20,6 +20,8 @@ use tokio_util::task::TaskTracker;
 use tracing::Instrument;
 use uuid::Uuid;
 
+use super::readers::{Readers, Wording};
+
 /// The namespace the messages' ids are derived in, so sending one again
 /// creates no second one. Fixed forever.
 const NOTIFICATION_ID_NAMESPACE: Uuid = Uuid::from_u128(0x6b1d_52f0_8c3e_4a7b_9f04_d1e6_27ab_53c8);
@@ -27,8 +29,12 @@ const NOTIFICATION_ID_NAMESPACE: Uuid = Uuid::from_u128(0x6b1d_52f0_8c3e_4a7b_9f
 /// Automations a message names; the rest are counted.
 const NAMED: usize = 10;
 
-/// Sends limit messages through the notification ingress.
-pub struct IngressBotLimitNotices<Ingress>(pub Arc<Ingress>);
+/// Sends limit messages through the notification ingress, in their readers'
+/// languages.
+pub(super) struct IngressBotLimitNotices<Ingress> {
+    pub(super) ingress: Arc<Ingress>,
+    pub(super) readers: Arc<dyn Readers>,
+}
 
 #[async_trait::async_trait]
 impl<Ingress: NotificationIngress> BotLimitNotices for IngressBotLimitNotices<Ingress> {
@@ -54,7 +60,7 @@ impl<Ingress: NotificationIngress> BotLimitNotices for IngressBotLimitNotices<In
             notification_entity: entity,
             secondary_notification_entity: None,
             notification: PingMetadata {
-                body: body(notice, day, stopped),
+                body: body(self.readers.wording(owner).await, notice, day, stopped),
                 entity_name: None,
                 agent: Some(PingAgent {
                     id: bot_id::ROX_NEW_BOT_ID.as_uuid(),
@@ -68,7 +74,7 @@ impl<Ingress: NotificationIngress> BotLimitNotices for IngressBotLimitNotices<In
         }
         .into_request_with_id(id)
         .with_conn_gateway();
-        self.0
+        self.ingress
             .send_notification(request)
             .await
             .map_err(|error| anyhow::anyhow!("could not send a bot limit message: {error}"))?;
@@ -76,15 +82,33 @@ impl<Ingress: NotificationIngress> BotLimitNotices for IngressBotLimitNotices<In
     }
 }
 
-fn body(notice: LimitNotice, day: &LimitDay, stopped: &[LimitedRoutine]) -> String {
+fn body(
+    wording: Wording,
+    notice: LimitNotice,
+    day: &LimitDay,
+    stopped: &[LimitedRoutine],
+) -> String {
     let limit = dollars(day.limit.micros);
-    let mut body = match notice {
-        LimitNotice::Warning => format!(
-            "Your bots have used {} of today's {limit} limit, more than {WARNING_PERCENT}%. \
-             Important automations keep running until it is used up.",
-            dollars(day.spent_micros),
+    let spent = dollars(day.spent_micros);
+    let mut body = match (wording, notice) {
+        (Wording::English, LimitNotice::Warning) => format!(
+            "Your bots have used {spent} of today's {limit} limit, more than {WARNING_PERCENT}%. \
+             Important automations keep running until it is used up."
         ),
-        LimitNotice::Spent => format!("Your bots have used up today's {limit} limit."),
+        (Wording::English, LimitNotice::Spent) => {
+            format!("Your bots have used up today's {limit} limit.")
+        }
+        (Wording::Russian, LimitNotice::Warning) => format!(
+            "Ваши боты израсходовали {spent} из дневного лимита {limit}, больше \
+             {WARNING_PERCENT}%. Важные автоматизации работают, пока лимит не кончится."
+        ),
+        (Wording::Russian, LimitNotice::Spent) => {
+            format!("Ваши боты израсходовали дневной лимит {limit}.")
+        }
+    };
+    let (paused, and_more) = match wording {
+        Wording::English => (" Paused until midnight UTC: ", ("and", "more")),
+        Wording::Russian => (" Остановлены до полуночи UTC: ", ("и ещё", "")),
     };
     if !stopped.is_empty() {
         let names: Vec<&str> = stopped
@@ -92,10 +116,12 @@ fn body(notice: LimitNotice, day: &LimitDay, stopped: &[LimitedRoutine]) -> Stri
             .take(NAMED)
             .map(|routine| routine.name.as_str())
             .collect();
-        body.push_str(" Paused until midnight UTC: ");
+        body.push_str(paused);
         body.push_str(&names.join(", "));
         if stopped.len() > NAMED {
-            body.push_str(&format!(" and {} more", stopped.len() - NAMED));
+            let (and, more) = and_more;
+            let rest = format!(" {and} {} {more}", stopped.len() - NAMED);
+            body.push_str(rest.trim_end());
         }
         body.push('.');
     }

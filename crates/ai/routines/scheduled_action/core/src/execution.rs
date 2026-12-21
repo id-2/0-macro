@@ -15,9 +15,9 @@ use rox_uuid::{Uuid, generate_uuid_v7};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use tracing::Instrument;
 
-use crate::dry_run::{DefinitionDigest, DryRun, NewDryRun};
+use crate::dry_run::{DefinitionDigest, DryRun, NewDryRun, RoutinePermissions};
 use crate::event_runs::{
-    ClaimToken, ClaimedEventRun, EventExecutionResult, EventExecutor, EventRunOutcome,
+    ClaimToken, ClaimedEventRun, EventExecutionResult, EventExecutor, EventRunOutcome, Unfinished,
 };
 use crate::event_trigger::EventReference;
 use crate::models::{
@@ -30,7 +30,8 @@ use crate::ports::{
     ScheduledActionExecutor, ScheduledActionLiveUpdate, ScheduledActionRepo, ScheduledAgentRunner,
 };
 use crate::run_lifecycle::{
-    AlreadyActed, BeginRun, ExternalAction, NewRun, NoRunLog, RunHalted, RunKey, RunLog, RunStatus,
+    AlreadyActed, BeginRun, ExternalAction, NewRun, NoRunLog, POSTPONED_FOR, RunHalted, RunKey,
+    RunLog, RunStatus,
 };
 use crate::run_stops::{RunStops, StopWatch};
 use crate::sponsorship::{
@@ -131,6 +132,7 @@ pub struct InProcessExecutor<Rpo, Live, Runner> {
     observer: Arc<dyn RoutineRunObserver>,
     runs: Arc<dyn RunLog>,
     waiting: Option<WaitingStores>,
+    permissions: Option<Arc<dyn RoutinePermissions>>,
     stops: RunStops,
     tracker: TaskTracker,
     cancellation: CancellationToken,
@@ -154,6 +156,7 @@ impl<Rpo, Live, Runner> Clone for InProcessExecutor<Rpo, Live, Runner> {
             observer: self.observer.clone(),
             runs: self.runs.clone(),
             waiting: self.waiting.clone(),
+            permissions: self.permissions.clone(),
             stops: self.stops.clone(),
             tracker: self.tracker.clone(),
             cancellation: self.cancellation.clone(),
@@ -185,6 +188,7 @@ where
             observer: Arc::new(()),
             runs: Arc::new(NoRunLog),
             waiting: None,
+            permissions: None,
             stops: RunStops::default(),
             tracker,
             cancellation,
@@ -228,6 +232,13 @@ where
         answers: Arc<dyn OwnerAnswers>,
     ) -> Self {
         self.waiting = Some(WaitingStores { runs, answers });
+        self
+    }
+
+    /// Let a routine that is on do what its owner's trial of it drafted, kept
+    /// in `permissions`. One that is off gets that when it is switched on.
+    pub fn with_permissions(mut self, permissions: Arc<dyn RoutinePermissions>) -> Self {
+        self.permissions = Some(permissions);
         self
     }
 
@@ -351,6 +362,37 @@ where
             .context("recording a routine run timed out")?
     }
 
+    /// The refusal of run `run_id` of `action`, which began and did nothing
+    /// yet, once it was put off because its owner's runs in progress may still
+    /// spend what is left of their daily limit. `None` when it goes on: it was
+    /// admitted, or is refused for good when it is prepared.
+    async fn put_off(&self, action: &ScheduledAction, run_id: Uuid) -> Option<anyhow::Error> {
+        if action.bot.is_none() {
+            return None;
+        }
+        let refusal = self
+            .sponsorship
+            .authorize_paid_send(action, None)
+            .await
+            .err()?;
+        if !matches!(refusal.downcast_ref(), Some(BotLimitReached::Reserved)) {
+            return None;
+        }
+
+        let postponed = self.runs.postpone(run_id, Utc::now() + POSTPONED_FOR);
+        match tokio::time::timeout(BOOKKEEPING_TIMEOUT, postponed).await {
+            Ok(Ok(())) => Some(refusal),
+            Ok(Err(error)) => {
+                tracing::error!(?error, %run_id, "could not put a run off");
+                None
+            }
+            Err(_) => {
+                tracing::error!(%run_id, "putting a run off timed out");
+                None
+            }
+        }
+    }
+
     /// Record how the run ended and tell the observer. A store that fails
     /// leaves the run open until the routine's next one closes it.
     async fn finish(
@@ -389,6 +431,28 @@ where
                 self.observer.quiet_run_finished(finished);
             }
             _ => self.observer.run_finished(finished),
+        }
+    }
+
+    /// The owner's trial `run` of `action` ran to the end: a routine that is on
+    /// already, such as one from before trials, may do what it showed. The
+    /// claim is still held, so `action` is what the routine does.
+    async fn allow_what_was_tried(&self, action: &ScheduledAction, run: Uuid) {
+        let (Some(permissions), Some(bot), Some(id), true, Ok(owner)) = (
+            &self.permissions,
+            &action.bot,
+            action.id,
+            action.enabled,
+            action.owner_user(),
+        ) else {
+            return;
+        };
+        let allowed = permissions.allow(owner, bot.bot_id, id, Some(run));
+        match tokio::time::timeout(BOOKKEEPING_TIMEOUT, allowed).await {
+            Ok(Ok(())) => {}
+            // It goes on asking, and another trial allows it.
+            Ok(Err(error)) => tracing::error!(?error, action_id = %id, "could not allow a trial"),
+            Err(_) => tracing::error!(action_id = %id, "allowing a trial timed out"),
         }
     }
 
@@ -514,6 +578,11 @@ const CANCELLATION_TIMEOUT: Duration = Duration::from_secs(10);
 #[error("scheduled action cancelled")]
 struct ExecutionCancelled;
 
+/// An event's run was put off: its events are pending again.
+#[derive(Debug, thiserror::Error)]
+#[error("the run was put off")]
+struct PutOff;
+
 /// What a stopped run's history says.
 #[derive(Debug, thiserror::Error)]
 #[error("Stopped")]
@@ -608,11 +677,14 @@ fn finished_run(
     Some(FinishedRoutineRun {
         owner: action.owner_user().ok()?.clone(),
         routine_id: action.id?,
+        run_id: handle.session_id,
+        bot: action.bot.as_ref().map(|bot| bot.bot_id),
         routine_name: action.name.clone(),
         parent_name,
         trigger,
         target,
         end,
+        error: result.as_ref().err().map(ToString::to_string),
         duration: Utc::now() - started_at,
         apps_to_connect,
         dry_run: handle.dry_run,
@@ -761,6 +833,14 @@ where
                     return;
                 }
             };
+            // Put off before its firing is consumed: it is tried again soon.
+            if matches!(firing, RoutineRun::Scheduled { .. })
+                && acted_before.is_empty()
+                && let Some(refusal) = executor.put_off(&action, token.as_uuid()).await
+            {
+                let _ = ready_tx.send(Err(refusal));
+                return;
+            }
             // Consume a scheduled firing before anything runs. If this process
             // dies mid-run, its claim goes stale and the poller would otherwise
             // find the same firing due and repeat every step's side effects;
@@ -829,6 +909,11 @@ where
                 RoutineRun::Scheduled { .. } => RunTrigger::Scheduled,
                 _ => RunTrigger::Manual,
             };
+            if result.is_ok() && dry_run.is_some_and(|trial| trial.by_person) {
+                executor
+                    .allow_what_was_tried(&action, token.as_uuid())
+                    .await;
+            }
             executor
                 .conclude(&action, (id, token), &handle, trigger, start_time, &result)
                 .await;
@@ -884,7 +969,15 @@ where
                 )
                 .await?;
             match begun {
-                BeginRun::Started => {}
+                BeginRun::Started => {
+                    if self
+                        .put_off(&run.action, run.token.as_uuid())
+                        .await
+                        .is_some()
+                    {
+                        return Err(PutOff.into());
+                    }
+                }
                 BeginRun::ActedBefore(actions) => refuse_repeat(actions)?,
                 BeginRun::AlreadyRan => anyhow::bail!("this event already ran its routine"),
             }
@@ -905,12 +998,16 @@ where
             stoppable(self.stops.watch(), run.token.as_uuid(), execution),
         )
         .await;
+        let unfinished = |unfinished| EventExecutionResult {
+            outcome: EventRunOutcome::Interrupted,
+            record: None,
+            unfinished: Some(unfinished),
+        };
+        if result.as_ref().is_err_and(|error| error.is::<PutOff>()) {
+            return unfinished(Unfinished::Postponed);
+        }
         let Some(result) = self.unless_it_waits(&run.action, &handle, result).await else {
-            return EventExecutionResult {
-                outcome: EventRunOutcome::Interrupted,
-                record: None,
-                waits_for_owner: true,
-            };
+            return unfinished(Unfinished::WaitsForOwner);
         };
         let trigger = RunTrigger::Event(run.run.pending.event.event_name());
         let record = self
@@ -940,6 +1037,6 @@ fn event_result(result: &Result<()>, record: ActionExecutionRecord) -> EventExec
             Err(_) => EventRunOutcome::Failed,
         },
         record: Some(record),
-        waits_for_owner: false,
+        unfinished: None,
     }
 }

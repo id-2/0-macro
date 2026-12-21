@@ -515,15 +515,39 @@ async fn existing_routines_of_a_personal_bot_are_bound_and_keep_running(pool: Pg
     .await
     .unwrap();
     tx.commit().await.unwrap();
+    let check = async |paused: bool| {
+        for (id, bound) in &routines {
+            let routine = stored(&pool, *id).await;
+            assert!(routine.enabled);
+            let mut binding = BotRoutine::new(bot);
+            if paused {
+                binding.block_reasons = vec![BlockReason::BotPaused];
+            }
+            assert_eq!(routine.bot, bound.then_some(binding), "{}", routine.task);
+        }
+    };
+    check(false).await;
 
-    for (id, bound) in routines {
-        let routine = stored(&pool, id).await;
-        assert!(routine.enabled);
-        assert_eq!(
-            routine.bot,
-            bound.then(|| BotRoutine::new(bot)),
-            "{}",
-            routine.task
-        );
+    // The release still running saves them as it did before; the new one binds
+    // the same ones later.
+    let repeat = PgBotRoutines::new(pool.clone());
+    for paused in [false, true] {
+        sqlx::query!("UPDATE scheduled_action SET bot_id = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query!(
+            "UPDATE bots SET paused_at = CASE WHEN $2 THEN now() END,
+                             paused_by = CASE WHEN $2 THEN 'owner' END
+             WHERE id = $1",
+            bot.as_uuid(),
+            paused,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(repeat.bind_unbound().await.unwrap(), 2);
+        assert_eq!(repeat.bind_unbound().await.unwrap(), 0);
+        check(paused).await;
     }
 }

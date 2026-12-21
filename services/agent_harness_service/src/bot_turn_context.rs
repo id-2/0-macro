@@ -368,9 +368,10 @@ impl<Sessions: AgentSessionRepo> BotTurnContexts<Sessions> {
         );
         let (run, services) = session_parts.unwrap_or_default();
         // Told as one of the bot's notes, which it reads as data: it was
-        // written from what other people sent.
+        // written from what other people sent. Only its owner's modes can be
+        // read, so a session of anybody else hears nothing of it.
         let mut memory = memory.unwrap_or_default();
-        if let Some(proposal) = proposal.flatten() {
+        if let Some(proposal) = proposal.flatten().filter(|_| modes.is_some()) {
             memory.push(format!("{PROPOSED}\n{proposal}"));
         }
 

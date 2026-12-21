@@ -50,6 +50,25 @@ fn the_most_specific_size_holds() {
 }
 
 #[test]
+fn a_teams_admins_only_lower_what_the_platform_allows() {
+    let sizes = |platform, by_team_admins| LimitSizes {
+        platform,
+        by_team_admins,
+        ..LimitSizes::default()
+    };
+    let lower = sizes(None, Some(10 * DOLLAR)).resolve();
+    assert_eq!(
+        (lower.micros, lower.source),
+        (10 * DOLLAR, LimitSource::Team)
+    );
+    let higher = sizes(Some(5 * DOLLAR), Some(10 * DOLLAR)).resolve();
+    assert_eq!(
+        (higher.micros, higher.source),
+        (5 * DOLLAR, LimitSource::Platform)
+    );
+}
+
+#[test]
 fn levels_change_exactly_at_their_share() {
     for (spent, level) in [
         (0, LimitLevel::Open),

@@ -46,10 +46,6 @@ pub enum BlockReason {
     BotCap,
     /// A service it needs is not connected.
     MissingConnection,
-    /// Its bot has to be signed in to a site again.
-    NeedsLogin,
-    /// The owner's plan allows no more active routines.
-    PlanLimit,
     /// Its owner hasn't tried it out as it is now.
     AwaitingDryRun,
 }

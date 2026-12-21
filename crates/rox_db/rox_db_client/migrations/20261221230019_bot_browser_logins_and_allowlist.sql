@@ -1,3 +1,7 @@
+-- Foreign keys briefly lock the tables they name against writes; give up
+-- instead of queueing in front of others.
+SET LOCAL lock_timeout = '5s';
+
 -- Where a personal bot's browser may go, and what it is signed in to. New
 -- tables only, owned by crates/ai/cloud_agents/bots. Bots are soft-deleted, so
 -- deleting one removes its rows explicitly; the cascades cover hard deletes.

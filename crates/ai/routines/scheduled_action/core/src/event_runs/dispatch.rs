@@ -22,7 +22,8 @@ mod test;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DispatchResult {
     Cancelled(CancellationReason),
-    /// Another worker won, the action is busy, or configuration changed.
+    /// Another worker won, the action is busy, configuration changed, or the
+    /// run was put off.
     NotStarted,
     /// The run waits for its owner; whoever takes it up again finalizes it.
     Waiting,
@@ -173,7 +174,7 @@ impl<
             Eligible::Yes(authorized) => authorized.run,
             Eligible::Ended(result) => return Ok(result),
         };
-        let queued = if configuration.takes_queued_events {
+        let queued = if configuration.bot.is_some() {
             self.queued_with(&pending, &configuration).await?
         } else {
             Vec::new()
@@ -198,8 +199,10 @@ impl<
         // The committed claim is the linearization point. Do not reload config
         // or undo execution for a disable/update after this point.
         let execution = self.executor.execute(&run, cancellation).await;
-        if execution.waits_for_owner {
-            return Ok(DispatchResult::Waiting);
+        match execution.unfinished {
+            Some(Unfinished::WaitsForOwner) => return Ok(DispatchResult::Waiting),
+            Some(Unfinished::Postponed) => return Ok(DispatchResult::NotStarted),
+            None => {}
         }
         let finalized = self
             .repository
@@ -407,7 +410,7 @@ impl<
                     owner,
                     &eligible.run,
                     &conditions,
-                    configuration.usage(token),
+                    configuration.condition_usage(owner.clone(), token),
                 )
                 .await
             {

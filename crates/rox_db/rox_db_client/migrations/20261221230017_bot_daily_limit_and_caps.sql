@@ -15,6 +15,20 @@ CREATE TABLE bot_daily_limit (
 
 CREATE INDEX bot_daily_limit_team_idx ON bot_daily_limit (team_id) WHERE team_id IS NOT NULL;
 
+-- What a team's admins let its members' bots spend in a day: a row for a
+-- member, or without one for the team. It only lowers `bot_daily_limit`.
+CREATE TABLE bot_team_limit (
+    team_id UUID NOT NULL REFERENCES team (id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES "User" (id) ON DELETE CASCADE ON UPDATE CASCADE,
+    limit_micros BIGINT NOT NULL CHECK (limit_micros >= 0),
+    -- The admin who set it. It outlives their account.
+    set_by TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT bot_team_limit_scope_unique UNIQUE NULLS NOT DISTINCT (team_id, user_id)
+);
+
+CREATE INDEX bot_team_limit_user_idx ON bot_team_limit (user_id) WHERE user_id IS NOT NULL;
+
 -- What a bot's owner lets it spend on background work: in a UTC day, and in
 -- one run. NULL is no daily cap of its own and the run cap in code.
 CREATE TABLE bot_spend_cap (
@@ -46,3 +60,11 @@ COMMENT ON COLUMN scheduled_action_run.reserved_micros IS
 -- the table was created with the release this ships in.
 CREATE INDEX scheduled_action_run_completed_idx
     ON scheduled_action_run (action_id, started_at DESC) WHERE status = 'completed';
+
+-- When a routine whose run found the rest of the limit set aside for others may
+-- be tried again. Its firing or event stays due. No default: no rewrite.
+ALTER TABLE scheduled_action
+    ADD COLUMN postponed_until TIMESTAMPTZ;
+
+COMMENT ON COLUMN scheduled_action.postponed_until IS
+    'Not started before this: the owner''s runs in progress may still spend what is left of the daily limit.';

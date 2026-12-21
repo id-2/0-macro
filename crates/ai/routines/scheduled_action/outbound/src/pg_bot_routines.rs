@@ -31,6 +31,51 @@ impl PgBotRoutines {
         Self { pool }
     }
 
+    /// Bind the routines that only ask one of their owner's personal bots and
+    /// belong to none: saved by a release from before bots had routines, which
+    /// still runs while its successor starts, or for an agent that became a
+    /// personal bot since. They keep running, unless their bot is paused. How
+    /// many there were.
+    #[tracing::instrument(name = "routine.bind_unbound", skip_all, err)]
+    pub async fn bind_unbound(&self) -> Result<u64> {
+        // As the migration that bound the ones there were.
+        let bound = sqlx::query!(
+            r#"
+            WITH asks AS (
+                SELECT routine.id, bot.id AS bot_id, bot.paused_at IS NOT NULL AS paused
+                FROM scheduled_action AS routine
+                JOIN bots AS bot
+                    ON bot.personal
+                    AND bot.deleted_at IS NULL
+                    AND bot.owner_user_id = routine.owner
+                    AND bot.id::TEXT = lower(CASE
+                      WHEN routine.task -> 'steps' IS NULL
+                          THEN routine.task #>> '{agent,bot_id}'
+                      WHEN jsonb_typeof(routine.task -> 'steps') = 'array'
+                          AND routine.task -> 'steps' -> 1 IS NULL
+                          AND routine.task -> 'sub_routines' -> 0 IS NULL
+                          AND routine.task #>> '{steps,0,type}' = 'agent'
+                          THEN routine.task #>> '{steps,0,agent,bot_id}'
+                  END)
+                WHERE routine.bot_id IS NULL
+                FOR UPDATE OF routine SKIP LOCKED
+            )
+            UPDATE scheduled_action AS routine
+            SET bot_id = asks.bot_id,
+                block_reasons = CASE
+                    WHEN asks.paused THEN array_append(routine.block_reasons, $1)
+                    ELSE routine.block_reasons
+                END
+            FROM asks
+            WHERE routine.id = asks.id
+            "#,
+            BlockReason::BotPaused.as_str(),
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(bound.rows_affected())
+    }
+
     /// The routines in `scope` that belong to a bot.
     async fn in_scope(&self, scope: &BlockScope) -> Result<Vec<Uuid>> {
         match scope {

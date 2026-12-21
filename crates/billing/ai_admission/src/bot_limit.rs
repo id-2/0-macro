@@ -55,7 +55,8 @@ pub struct DailyLimit {
     pub source: LimitSource,
 }
 
-/// The sizes set for a user, their team and everyone, where set.
+/// The sizes set for a user, their team and everyone, where set. The first
+/// three are the platform's; what the team's admins set only lowers them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LimitSizes {
     /// For the user.
@@ -64,11 +65,25 @@ pub struct LimitSizes {
     pub team: Option<i64>,
     /// For everyone.
     pub platform: Option<i64>,
+    /// By the admins of the user's team, for the user or else for the team.
+    pub by_team_admins: Option<i64>,
 }
 
 impl LimitSizes {
-    /// The most specific size that is set.
+    /// The most specific size the platform set, or what the team's admins set
+    /// when that is less.
     pub fn resolve(self) -> DailyLimit {
+        let allowed = self.allowed();
+        match self.by_team_admins {
+            Some(micros) if micros < allowed.micros => DailyLimit {
+                micros,
+                source: LimitSource::Team,
+            },
+            _ => allowed,
+        }
+    }
+
+    fn allowed(self) -> DailyLimit {
         let (micros, source) = match self {
             Self {
                 user: Some(micros), ..

@@ -486,6 +486,10 @@ impl RunLog for WaitLog {
         unimplemented!()
     }
 
+    async fn postpone(&self, _: Uuid, _: chrono::DateTime<Utc>) -> Result<()> {
+        unimplemented!()
+    }
+
     async fn finish(
         &self,
         _: Uuid,

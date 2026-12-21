@@ -30,10 +30,14 @@ use {
 mod bot_limit_notices;
 pub mod config;
 mod initiative;
+mod missing_apps;
+mod readers;
+mod release_notice;
 mod routine_analytics;
 mod routine_drafting;
 mod routine_run_notifications;
 pub mod routine_suggestions;
+mod run_results;
 mod task_dates;
 mod waiting_runs;
 use config::Config;
@@ -189,6 +193,9 @@ const BOT_LIMIT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 /// How often bots' automations that wait for an app are checked, for how long
 /// one stays stopped after its owner connected it.
 const MISSING_APP_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// How often routines saved without their personal bot are looked for: the
+/// release this one replaces saves them so while both run.
+const UNBOUND_SWEEP_INTERVAL: Duration = Duration::from_secs(5 * 60);
 /// How often the generation sweep marks generations whose process died
 /// interrupted and deletes the sessions left behind.
 const GENERATION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
@@ -807,6 +814,7 @@ pub struct SchedulingRuntime {
     pub sponsored_runs: Arc<dyn scheduled_action_core::sponsorship::SponsoredRuns>,
     waiting_runs: waiting_runs::Pass,
     initiatives: initiative::Compose,
+    result_chats: Arc<std::sync::OnceLock<Arc<dyn run_results::ResultChats>>>,
     ready: tokio::sync::watch::Receiver<bool>,
     lifecycle: ServiceLifecycle,
 }
@@ -831,23 +839,25 @@ impl SchedulingRuntime {
     }
 
     /// Let the bots whose owners allow it look around each working morning,
-    /// reading with `tools`, and post what they propose in their chats through
-    /// `messages`. Without it none does.
+    /// reading with `tools`, and post what they propose, and what their
+    /// automations found, in their chats through `messages`. Without it none
+    /// does.
     pub fn bring_proposals(
         &self,
         pool: &sqlx::PgPool,
         tools: agent_tools::ToolServiceContext,
         messages: Arc<dyn messages_core::api::MessageCommands>,
     ) -> Result<()> {
-        let chats = initiative::DirectChats {
+        let chats = Arc::new(initiative::DirectChats {
             channels: channels_outbound::pg_channels_repo::PgChannelsRepo::new(pool.clone()),
             messages,
             access: Arc::new(EntityAccessServiceImpl::new(PgAccessRepository::new(
                 pool.clone(),
             ))),
-        };
+        });
+        let _ = self.result_chats.set(chats.clone());
         let writer = initiative::ReadingWriter::new(tools)?;
-        let initiatives = Arc::new((self.initiatives)(Arc::new(writer), Arc::new(chats)));
+        let initiatives = Arc::new((self.initiatives)(Arc::new(writer), chats));
         let stop = self.lifecycle.stop_workers.clone();
         spawn_ticker(
             &self.lifecycle,
@@ -1022,13 +1032,38 @@ where
     // A personal bot's runs need no sponsorship: the same gate holds them to
     // their owner's daily limit instead, whatever the AI usage switches say.
     let bot_routines = PgBotRoutines::new(db.clone());
+    let readers: Arc<dyn readers::Readers> = Arc::new(readers::PgReaders(db.clone()));
+    {
+        let routines = bot_routines.clone();
+        spawn_sweep(&lifecycle, UNBOUND_SWEEP_INTERVAL, move || {
+            let routines = routines.clone();
+            async move {
+                if let Ok(bound @ 1..) = routines.bind_unbound().await {
+                    tracing::info!(bound, "bound routines to their personal bots");
+                }
+            }
+        });
+    }
+    {
+        let (db, ingress) = (db.clone(), Arc::clone(&notifications));
+        let readers = Arc::clone(&readers);
+        spawn_sweep(&lifecycle, release_notice::INTERVAL, move || {
+            let (db, ingress) = (db.clone(), Arc::clone(&ingress));
+            let readers = Arc::clone(&readers);
+            async move {
+                // Its span records a failure; the next pass tries again.
+                let _ = release_notice::send_due(&db, ingress.as_ref(), &readers).await;
+            }
+        });
+    }
     let bot_limits = Arc::new(BotLimitKeeper::new(
         crate::bot_turn_context::bot_limits(&db),
         Arc::new(PgBotRunLedger::new(db.clone())),
         Arc::new(bot_routines.clone()),
-        Arc::new(bot_limit_notices::IngressBotLimitNotices(Arc::clone(
-            &notifications,
-        ))),
+        Arc::new(bot_limit_notices::IngressBotLimitNotices {
+            ingress: Arc::clone(&notifications),
+            readers: Arc::clone(&readers),
+        }),
     ));
     let sponsorship: Arc<dyn scheduled_action_core::sponsorship::ScheduledSponsorshipGate> =
         Arc::new(BotLimitGate::new(
@@ -1136,6 +1171,18 @@ where
         lifecycle.stop_workers.clone(),
     )
     .await;
+    let result_chats = Arc::new(std::sync::OnceLock::new());
+    let run_results = run_results::RunResults {
+        answers: Arc::new(run_results::SessionAnswers(
+            agent_session_outbound::postgres::PgAgentSessionRepo::new(
+                db.clone(),
+                registrar.clone(),
+            ),
+        )),
+        readers: Arc::clone(&readers),
+        chats: Arc::clone(&result_chats),
+        tracker: lifecycle.executions.clone(),
+    };
     let dispatcher_executor = InProcessExecutor::new(
         Arc::clone(&repo),
         runner,
@@ -1145,6 +1192,7 @@ where
     )
     .with_stops(run_stops.clone())
     .with_run_log(run_log)
+    .with_permissions(bot_permissions.clone())
     .with_waiting_runs(Arc::new(PgWaitingRuns::new(db.clone())), bot_permissions)
     .with_admission(Arc::clone(&ai_admission))
     .with_sponsorship(Arc::clone(&sponsorship))
@@ -1158,15 +1206,25 @@ where
                     &db,
                 ),
             ),
-            bot_limit_notices::ReviewLimitAfterRuns {
-                limits: Arc::clone(&bot_limits),
-                tracker: lifecycle.executions.clone(),
-            },
+            (
+                bot_limit_notices::ReviewLimitAfterRuns {
+                    limits: Arc::clone(&bot_limits),
+                    tracker: lifecycle.executions.clone(),
+                },
+                missing_apps::HoldUntilConnected {
+                    routines: Arc::new(bot_routines.clone()),
+                    tracker: lifecycle.executions.clone(),
+                },
+            ),
         ),
-        QuietSuccesses(routine_run_notifications::RoutineRunNotifications::new(
-            notifications,
-            lifecycle.executions.clone(),
-        )),
+        (
+            run_results,
+            QuietSuccesses(routine_run_notifications::RoutineRunNotifications::new(
+                notifications,
+                readers,
+                lifecycle.executions.clone(),
+            )),
+        ),
     )));
     let service_executor = Arc::new(dispatcher_executor.clone());
     let waiting_runs: waiting_runs::Pass = {
@@ -1782,6 +1840,7 @@ where
         router,
         waiting_runs,
         initiatives,
+        result_chats,
         ready: waiting_ready,
         lifecycle,
         sponsorship,
