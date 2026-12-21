@@ -348,6 +348,7 @@ impl Config {
             ai_editing_worker_url: AiEditingWorkerUrl::unwrap_new().to_string(),
             document_permission_jwt: DocumentPermissionJwt::Comptime("DOCUMENT_PERMISSION_JWT"),
             kafka_brokers: KafkaBrokers::Comptime("localhost:9092"),
+            openai_api_key: OpenaiApiKey::Comptime(""),
             enable_non_user_owners: EnableNonUserOwners::Unset,
         }
     }

@@ -333,7 +333,9 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         s3_client.clone(),
         "test-bucket".to_string(),
         "test-openai-key".to_string(),
-    );
+        "test-internal-key",
+    )
+    .expect("kb tool context");
     let s3_upload_adapter = documents_outbound::s3_upload_url::S3UploadUrlAdapter::new(
         s3_client,
         "test-bucket",
