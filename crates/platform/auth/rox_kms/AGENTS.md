@@ -9,11 +9,9 @@ AES-256-GCM, bound to a `Purpose`, a scheme version and an owner. Model caller:
 - `src/purpose.rs`: `Purpose`, `ContextKey` (kebab-case, checked at compile time).
   `src/context.rs`: `EncryptionContext` (`new`, `unmigrated`), its KMS map and
   associated data. `src/direct.rs`, `envelope.rs`, `wrapper.rs`: the three schemes.
-- Owns the `Kms` port, `AwsKms`, `ScalewayKms` (`scaleway` feature, `src/scaleway.rs`;
-  no composition root wires it yet), the `KmsSigning` port (`src/signing.rs`),
-  `FakeKms` (`fake` feature) and the column types.
-  Not here: each feature's purpose, keys, golden vectors, value normalization and
-  plaintext encoding; they live with the feature.
+- Owns the `Kms` and `KmsSigning` ports, `AwsKms`, `ScalewayKms` (`scaleway` feature,
+  not wired yet), `FakeKms` (`fake` feature) and the column types. Not here: each
+  feature's purpose, keys, golden vectors, value normalization and plaintext encoding.
 
 ## Recipes
 
@@ -42,12 +40,10 @@ AES-256-GCM, bound to a `Purpose`, a scheme version and an owner. Model caller:
 - `open` refuses a row whose version differs from the context's before calling KMS.
 - Decrypt uses the row's `kms_key_id` (`writer`/`reader`) or only the configured
   key (`pinned`, WhatsApp); keep each caller's choice.
-- Scaleway: the associated data is the purpose, the version and the whole
-  `kms_map()` under a fixed domain string. Never change that encoding: rows stop opening.
-- `ScalewayKms` reports no `invalid_ciphertext`, and takes only key UUIDs or its
-  own recorded `scw:<region>:<uuid>`: rows recorded with an AWS ARN do not open.
-- Scaleway's signature format is undocumented; `ScalewayKms` accepts only DER.
+- Never change `ScalewayKms`'s associated-data encoding (purpose, version,
+  `kms_map()`): rows stop opening. It takes key UUIDs and `scw:` ids, not AWS
+  ARNs, reports no `invalid_ciphertext`, and accepts only DER signatures.
 - `KmsError` exposes retryability and explicit ciphertext rejection. Never log
-  the AWS error detail.
+  a provider's error detail.
 
 Rules: `.agents/rules/rust/security.md` (CS-72).

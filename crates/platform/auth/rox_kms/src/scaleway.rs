@@ -20,10 +20,17 @@ use aes_gcm::aead::OsRng;
 use aes_gcm::aead::rand_core::RngCore;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue};
+use nom::Parser;
+use nom::bytes::complete::{tag, take_until};
+use nom::character::complete::char;
+use nom::combinator::all_consuming;
+use nom::sequence::delimited;
+use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use reqwest::{Method, StatusCode, redirect};
 use serde::{Deserialize, Serialize};
+use service_urls::ScalewayApiUrl;
 use tracing::Span;
+use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::aws::record_outcome;
@@ -35,7 +42,6 @@ use crate::secret::Plaintext;
 use crate::signing::KmsSigning;
 use crate::types::{KmsCiphertext, KmsKeyArn, KmsKeyId};
 
-const API_URL: &str = "https://api.scaleway.com";
 const AUTH_HEADER: &str = "x-auth-token";
 /// Prefix of the recorded `kms_key_id`: `scw:<region>:<key uuid>`.
 const KEY_PREFIX: &str = "scw:";
@@ -45,6 +51,17 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Waits before each retry of a throttled or unavailable call.
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(100), Duration::from_millis(400)];
+/// The longest `Retry-After` a call waits out; a longer one fails at once.
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(2);
+
+#[derive(Clone, Copy, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case")]
+enum Operation {
+    Encrypt,
+    Decrypt,
+    Sign,
+    PublicKey,
+}
 
 /// A Scaleway region that serves Key Manager.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +96,7 @@ impl FromStr for ScalewayRegion {
 }
 
 /// [`ScalewayKms`] could not be built. Never carries the secret.
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum ScalewayConfigError {
     /// The region serves no Key Manager.
     #[error("unknown Scaleway region")]
@@ -89,7 +106,10 @@ pub enum ScalewayConfigError {
     MalformedSecretKey,
     /// The HTTP client could not be built.
     #[error("could not build the Scaleway HTTP client")]
-    HttpClient,
+    HttpClient(#[source] reqwest::Error),
+    /// The API URL override cannot be read.
+    #[error(transparent)]
+    ApiUrl(#[from] service_urls::ServiceUrlVarErr),
 }
 
 /// [`Kms`] over Scaleway Key Manager.
@@ -144,7 +164,7 @@ impl ScalewayKms {
     /// Calls Key Manager in `region` as the IAM application owning
     /// `secret_key`.
     pub fn new(region: ScalewayRegion, secret_key: &str) -> Result<Self, ScalewayConfigError> {
-        Self::at(API_URL, region, secret_key)
+        Self::at(ScalewayApiUrl::new()?.as_ref(), region, secret_key)
     }
 
     fn at(
@@ -164,7 +184,7 @@ impl ScalewayKms {
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
             .build()
-            .map_err(|_| ScalewayConfigError::HttpClient)?;
+            .map_err(ScalewayConfigError::HttpClient)?;
         Ok(Self {
             http,
             base_url: base_url.to_owned(),
@@ -176,20 +196,18 @@ impl ScalewayKms {
     /// The key's UUID from a configured id or a recorded `scw:` one. Anything
     /// else is refused before it can reach the request path.
     fn key_uuid<'a>(&self, key: &'a KmsKeyId) -> Result<&'a str, KmsError> {
-        let id = match key.as_str().strip_prefix(KEY_PREFIX) {
-            Some(recorded) => recorded
-                .split_once(':')
-                .filter(|(region, _)| *region == self.region.as_str())
-                .map(|(_, id)| id)
-                .ok_or(KmsError::refused())?,
-            None => key.as_str(),
+        type Parsed<'a, Output> = nom::IResult<&'a str, Output, nom::error::Error<&'a str>>;
+        let prefixed: Parsed<'a, &str> = tag(KEY_PREFIX).parse(key.as_str());
+        let id = match prefixed {
+            Ok((recorded, _)) => {
+                let in_region: Parsed<'a, _> =
+                    (tag(self.region.as_str()), char(':')).parse(recorded);
+                in_region.map_err(|_| KmsError::refused())?.0
+            }
+            Err(_) => key.as_str(),
         };
-        let is_uuid = id.len() == 36
-            && id.bytes().enumerate().all(|(index, byte)| match index {
-                8 | 13 | 18 | 23 => byte == b'-',
-                _ => byte.is_ascii_hexdigit(),
-            });
-        if is_uuid {
+        // 36 characters is the hyphenated form, the only one Scaleway uses.
+        if id.len() == 36 && Uuid::try_parse(id).is_ok() {
             Ok(id)
         } else {
             Err(KmsError::refused())
@@ -201,9 +219,10 @@ impl ScalewayKms {
         &self,
         method: Method,
         key: &KmsKeyId,
-        operation: &str,
+        operation: Operation,
         body: Option<Zeroizing<Vec<u8>>>,
     ) -> Result<Zeroizing<Vec<u8>>, KmsError> {
+        let operation: &str = operation.into();
         let url = format!(
             "{}/key-manager/v1alpha1/regions/{}/keys/{}/{operation}",
             self.base_url,
@@ -211,6 +230,7 @@ impl ScalewayKms {
             self.key_uuid(key)?,
         );
         let mut delays = RETRY_DELAYS.iter();
+        let mut retries = 0_u32;
         let mut failed_status = None;
         loop {
             let mut headers = HeaderMap::new();
@@ -221,6 +241,7 @@ impl ScalewayKms {
             if let Some(body) = &body {
                 request = request.body(body.to_vec());
             }
+            let mut retry_after = None;
             let outcome = match request.send().await {
                 Ok(response) => {
                     let status = response.status();
@@ -232,17 +253,27 @@ impl ScalewayKms {
                             .map_err(|_| KmsError::unavailable())
                     } else {
                         failed_status = Some(status);
+                        retry_after = response
+                            .headers()
+                            .get(RETRY_AFTER)
+                            .and_then(|value| value.to_str().ok())
+                            .and_then(|seconds| seconds.parse().ok())
+                            .map(Duration::from_secs);
                         Err(classify(status))
                     }
                 }
                 Err(_) => Err(KmsError::unavailable()),
             };
+            let waits_too_long = retry_after.is_some_and(|wait| wait > MAX_RETRY_AFTER);
             match outcome {
-                Err(error) if error.is_retryable() => match delays.next() {
-                    Some(delay) => tokio::time::sleep(*delay).await,
-                    None => return finish(Err(error), failed_status),
+                Err(error) if error.is_retryable() && !waits_too_long => match delays.next() {
+                    Some(delay) => {
+                        retries += 1;
+                        tokio::time::sleep(retry_after.unwrap_or_default().max(*delay)).await;
+                    }
+                    None => return finish(Err(error), retries, failed_status),
                 },
-                other => return finish(other, failed_status),
+                other => return finish(other, retries, failed_status),
             }
         }
     }
@@ -250,7 +281,7 @@ impl ScalewayKms {
     async fn post<Request: Serialize, Response: for<'de> Deserialize<'de>>(
         &self,
         key: &KmsKeyId,
-        operation: &str,
+        operation: Operation,
         request: &Request,
     ) -> Result<Response, KmsError> {
         let body = serde_json::to_vec(request).map_err(|_| KmsError::refused())?;
@@ -270,7 +301,7 @@ impl ScalewayKms {
         let response: EncryptResponse = self
             .post(
                 key,
-                "encrypt",
+                Operation::Encrypt,
                 &EncryptRequest {
                     plaintext: &plaintext,
                     associated_data: &STANDARD.encode(associated_data(context)),
@@ -293,11 +324,14 @@ impl ScalewayKms {
     }
 }
 
-/// Records the last failed status on the caller's span, if the call failed.
+/// Records on the caller's span how many retries a call took, and the last
+/// status if it failed.
 fn finish<Value>(
     result: Result<Value, KmsError>,
+    retries: u32,
     failed_status: Option<StatusCode>,
 ) -> Result<Value, KmsError> {
+    Span::current().record("kms.retries", retries);
     if let (Err(_), Some(status)) = (&result, failed_status) {
         Span::current().record("http.status_code", status.as_u16());
     }
@@ -370,11 +404,14 @@ fn is_der_signature(signature: &[u8]) -> bool {
 
 /// The DER inside a `PUBLIC KEY` PEM block.
 fn public_key_der(pem: &str) -> Result<Vec<u8>, KmsError> {
-    let body = pem
-        .trim()
-        .strip_prefix("-----BEGIN PUBLIC KEY-----")
-        .and_then(|rest| rest.strip_suffix("-----END PUBLIC KEY-----"))
-        .ok_or(KmsError::refused())?;
+    const END: &str = "-----END PUBLIC KEY-----";
+    let block: nom::IResult<&str, &str> = all_consuming(delimited(
+        tag("-----BEGIN PUBLIC KEY-----"),
+        take_until(END),
+        tag(END),
+    ))
+    .parse(pem.trim());
+    let (_, body) = block.map_err(|_| KmsError::refused())?;
     let compact: String = body.split_ascii_whitespace().collect();
     decode(&compact)
 }
@@ -389,6 +426,7 @@ impl Kms for ScalewayKms {
             kms.key_id = key.as_str(),
             kms.outcome = tracing::field::Empty,
             http.status_code = tracing::field::Empty,
+            kms.retries = tracing::field::Empty,
         ),
         err,
     )]
@@ -411,6 +449,7 @@ impl Kms for ScalewayKms {
             kms.key_id = key.as_str(),
             kms.outcome = tracing::field::Empty,
             http.status_code = tracing::field::Empty,
+            kms.retries = tracing::field::Empty,
         ),
         err,
     )]
@@ -424,7 +463,7 @@ impl Kms for ScalewayKms {
             let response: DecryptResponse = self
                 .post(
                     key,
-                    "decrypt",
+                    Operation::Decrypt,
                     &DecryptRequest {
                         ciphertext: &STANDARD.encode(ciphertext.as_bytes()),
                         associated_data: &STANDARD.encode(associated_data(context)),
@@ -452,6 +491,7 @@ impl Kms for ScalewayKms {
             kms.key_id = key.as_str(),
             kms.outcome = tracing::field::Empty,
             http.status_code = tracing::field::Empty,
+            kms.retries = tracing::field::Empty,
         ),
         err,
     )]
@@ -484,15 +524,27 @@ impl KmsSigning for ScalewayKms {
     #[tracing::instrument(
         name = "kms.public_key",
         skip_all,
-        fields(kms.key_id = key.as_str(), http.status_code = tracing::field::Empty),
+        fields(
+            kms.key_id = key.as_str(),
+            kms.outcome = tracing::field::Empty,
+            http.status_code = tracing::field::Empty,
+            kms.retries = tracing::field::Empty,
+        ),
         err,
     )]
     async fn public_key(&self, key: &KmsKeyId) -> Result<(Vec<u8>, String), KmsError> {
-        let id = self.key_uuid(key)?.to_owned();
-        let response = self.call(Method::GET, key, "public-key", None).await?;
-        let response: PublicKeyResponse =
-            serde_json::from_slice(&response).map_err(|_| KmsError::refused())?;
-        Ok((public_key_der(&response.pem)?, id))
+        let result = async {
+            let id = self.key_uuid(key)?.to_owned();
+            let response = self
+                .call(Method::GET, key, Operation::PublicKey, None)
+                .await?;
+            let response: PublicKeyResponse =
+                serde_json::from_slice(&response).map_err(|_| KmsError::refused())?;
+            Ok((public_key_der(&response.pem)?, id))
+        }
+        .await;
+        record_outcome(&result);
+        result
     }
 
     #[tracing::instrument(
@@ -502,6 +554,7 @@ impl KmsSigning for ScalewayKms {
             kms.key_id = key.as_str(),
             kms.outcome = tracing::field::Empty,
             http.status_code = tracing::field::Empty,
+            kms.retries = tracing::field::Empty,
         ),
         err,
     )]
@@ -513,7 +566,7 @@ impl KmsSigning for ScalewayKms {
             let response: SignResponse = self
                 .post(
                     key,
-                    "sign",
+                    Operation::Sign,
                     &SignRequest {
                         digest: &STANDARD.encode(digest),
                     },

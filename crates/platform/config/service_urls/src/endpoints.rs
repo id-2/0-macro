@@ -470,6 +470,16 @@ service_url! {
 }
 
 service_url! {
+    /// Scaleway API root, for `rox_kms`'s Key Manager adapter. Scaleway's host
+    /// in every environment; override it to run against a stand-in.
+    pub struct ScalewayApiUrl {
+        local: "https://api.scaleway.com",
+        dev: "https://api.scaleway.com",
+        prod: "https://api.scaleway.com",
+    }
+}
+
+service_url! {
     /// TypeSafe API base, which serves the Jev decision models. TypeSafe's
     /// host in every environment; override it to run against the model
     /// stand-in of `crates/testing/email_e2e`, or a local stack's. Read by

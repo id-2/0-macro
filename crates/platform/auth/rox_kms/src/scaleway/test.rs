@@ -233,6 +233,23 @@ async fn a_retry_that_succeeds_is_a_success() {
 }
 
 #[tokio::test]
+async fn a_long_retry_after_is_not_waited_out() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(429).insert_header("retry-after", "30"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let error = client(&server)
+        .encrypt(&key(), &context("a"), &Plaintext::new(b"x".to_vec()))
+        .await
+        .unwrap_err();
+
+    assert!(error.is_retryable());
+}
+
+#[tokio::test]
 async fn refusals_are_not_retried_and_redirects_are_not_followed() {
     for status in [302, 400, 403, 404] {
         let server = MockServer::start().await;
@@ -323,12 +340,12 @@ async fn public_key_turns_pem_into_der() {
 
 #[test]
 fn a_blank_secret_or_unknown_region_fails_to_build() {
-    assert_eq!(
-        ScalewayKms::new(ScalewayRegion::FrPar, "  ").err(),
-        Some(ScalewayConfigError::MalformedSecretKey)
-    );
-    assert_eq!(
+    assert!(matches!(
+        ScalewayKms::new(ScalewayRegion::FrPar, "  "),
+        Err(ScalewayConfigError::MalformedSecretKey)
+    ));
+    assert!(matches!(
         "eu-west-1".parse::<ScalewayRegion>(),
         Err(ScalewayConfigError::UnknownRegion)
-    );
+    ));
 }

@@ -8,6 +8,8 @@ use crate::types::KmsKeyId;
 /// The KMS operations token signers need.
 ///
 /// Both answers are DER, whatever the provider sends on the wire.
+// `async_trait` keeps the port object-safe, for the `Arc<dyn KmsSigning>` a
+// composition root holds once it picks the provider at startup.
 #[async_trait::async_trait]
 pub trait KmsSigning: Send + Sync {
     /// The public half of `key` (SubjectPublicKeyInfo DER) and the key's bare

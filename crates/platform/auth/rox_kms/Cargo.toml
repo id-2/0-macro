@@ -10,10 +10,14 @@ fake = []
 # `ScalewayKms`, the adapter over Scaleway Key Manager.
 scaleway = [
   "dep:base64",
+  "dep:nom",
   "dep:reqwest",
   "dep:rox_tower_layers",
   "dep:serde_json",
+  "dep:service_urls",
+  "dep:strum",
   "dep:tokio",
+  "dep:uuid",
 ]
 
 [dependencies]
@@ -22,14 +26,18 @@ async-trait = { workspace = true }
 aws-sdk-kms = { workspace = true }
 aws-types = { workspace = true }
 base64 = { workspace = true, optional = true }
+nom = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 rox_tower_layers = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true, optional = true }
+service_urls = { workspace = true, optional = true }
 sqlx = { workspace = true }
+strum = { workspace = true, optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["time"], optional = true }
 tracing = { workspace = true }
+uuid = { workspace = true, optional = true }
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 zeroize = { workspace = true }
 

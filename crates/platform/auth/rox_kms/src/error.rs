@@ -1,5 +1,5 @@
-//! Errors. KMS errors carry a coarse classification and omit AWS details and
-//! secrets. The detailed refusal belongs in CloudTrail.
+//! Errors. KMS errors carry a coarse classification and omit provider details
+//! and secrets. The detailed refusal belongs in the provider's audit log.
 
 /// A KMS call failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
