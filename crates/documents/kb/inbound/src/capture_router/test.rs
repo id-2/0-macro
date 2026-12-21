@@ -26,8 +26,7 @@ use kb_core::{
         KbSourceRequest,
     },
     models::{
-        CaptureSource, CreateKbRecordCommand, InboxState, KbError, KbRecordSummary,
-        kb_record_uri,
+        CaptureSource, CreateKbRecordCommand, InboxState, KbError, KbRecordSummary, kb_record_uri,
     },
 };
 

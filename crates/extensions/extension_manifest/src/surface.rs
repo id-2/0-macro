@@ -127,10 +127,9 @@ impl SlotId {
     /// The mode the place fixes; a manifest repeats it.
     pub fn mode(self) -> SlotMode {
         match self {
-            Self::ChatCodeBlock
-            | Self::DocumentPreview
-            | Self::TaskCard
-            | Self::ToolResultView => SlotMode::Exclusive,
+            Self::ChatCodeBlock | Self::DocumentPreview | Self::TaskCard | Self::ToolResultView => {
+                SlotMode::Exclusive
+            }
             _ => SlotMode::Additive,
         }
     }

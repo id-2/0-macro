@@ -2082,7 +2082,11 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
         let job_id = uuid::Uuid::now_v7();
         let signer = BindingSigner::new(SECRET);
         let run = sponsored_run(job_id, BOT, open_until());
-        let expired = sponsored_run(job_id, BOT, chrono::Utc::now() - chrono::Duration::seconds(1));
+        let expired = sponsored_run(
+            job_id,
+            BOT,
+            chrono::Utc::now() - chrono::Duration::seconds(1),
+        );
         let other_agents = sponsored_run(job_id, OTHER_BOT, open_until());
         let mint = |run: &SponsoredRun| signer.mint(run).expose_secret().to_owned();
         let cases = [
