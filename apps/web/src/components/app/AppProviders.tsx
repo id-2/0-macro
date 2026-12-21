@@ -32,6 +32,7 @@ import { useIsAuthenticated, useUserId, useUserInfo } from '@core/context/user';
 import { useEmailLinks } from '@core/email-link';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { createBlockOrchestrator } from '@core/orchestrator';
+import { clearRoxActivity } from '@core/rox-activity';
 import { getShownEmailFor } from '@core/user/displayName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -52,7 +53,7 @@ import {
 } from '@service-connection/client';
 import { useResumeFolderUploads } from '@service-storage/util/pendingFolderUploads';
 import { ImperativeDialogHost } from '@ui';
-import { createEffect, type ParentProps } from 'solid-js';
+import { createEffect, on, onCleanup, type ParentProps } from 'solid-js';
 
 function ConfiguredGlobalAppStateProvider(props: ParentProps) {
   const authenticated = useIsAuthenticated();
@@ -167,6 +168,8 @@ function ConfiguredGlobalAppStateProvider(props: ParentProps) {
  */
 export function AppProviders(props: ParentProps) {
   const userId = useUserId();
+  createEffect(on(userId, clearRoxActivity, { defer: true }));
+  onCleanup(clearRoxActivity);
   useQuerySync(userId);
   const channelDirectory = useChannelDirectory();
   useSoupBackfills(userId, () =>

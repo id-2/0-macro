@@ -1,4 +1,7 @@
-import { isAgentsWorkspaceRoute } from '@app/features/agents-view/core/route';
+import {
+  isAgentsWorkspaceRoute,
+  parseAgentsRoute,
+} from '@app/features/agents-view/core/route';
 import { NextMeetingBadgePill } from '@app/features/meetings/components/next-meeting-badge-pill';
 import { unreadLabel } from '@app/features/notifications-inbox/core/inbox-unread';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
@@ -13,11 +16,14 @@ import {
 } from '@components/app/app-sidebar/sidebar';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { MenuItem, MenuSeparator } from '@core/component/ContextMenu';
+import { RoxLiveMark } from '@core/component/RoxLiveMark';
 import { TOKENS } from '@core/hotkey/tokens';
+import { roxOverview } from '@core/rox-activity';
+import { roxStageLabel } from '@core/rox-activity/label';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PhoneCallIcon from '@icon/system/fill/phone-call-fill.svg';
 import { Button, cn, Hotkey } from '@ui';
-import { Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { unreadDescription } from '../unread-description';
 import { getLeftDensity, getTopDensity } from './density-config';
 import { NavGlyph } from './nav-glyph';
@@ -83,6 +89,47 @@ export const ListNav = (props: ListNavProps) => {
         ? topSpec().showLabel
         : leftSpec().showLabel
       : false;
+  const activity = createMemo(() => {
+    if (props.item.id === 'home') return roxOverview();
+    if (props.item.id !== 'agents') return;
+    const pane = globalSplitManager()?.activeSplit()?.content();
+    const conversation =
+      pane?.type === 'component'
+        ? parseAgentsRoute(pane.id)?.conversation
+        : undefined;
+    const session =
+      pane?.type === 'agent'
+        ? pane.id
+        : conversation?.type === 'agent_session'
+          ? conversation.id
+          : undefined;
+    if (!session) return;
+    const view = roxOverview(session);
+    if (view.selected) return { ...view, stage: view.selected };
+  });
+  const status = () => {
+    const view = activity();
+    if (!view) return;
+    const stage = roxStageLabel(view.stage);
+    if (
+      props.item.id !== 'home' ||
+      view.active + view.approvals + view.errors + view.queued < 2
+    )
+      return stage;
+    return t('nav.roxCounts', {
+      stage,
+      active: view.active,
+      approvals: view.approvals,
+      errors: view.errors,
+      queued: view.queued,
+    });
+  };
+  const tooltip = () => {
+    const action = t('nav.goTo', { label: props.item.label });
+    const stage = status();
+    return stage ? t('nav.roxNav', { action, stage }) : action;
+  };
+
   const labelSize = () =>
     isTop() ? topSpec().labelSize : leftSpec().labelSize;
 
@@ -219,6 +266,7 @@ export const ListNav = (props: ListNavProps) => {
         )}
         aria-description={
           [
+            status(),
             props.unread &&
               (unreadDescription(props.unreadCount) ?? t('nav.unreadItems')),
             props.activeCall && t('nav.activeCall'),
@@ -228,7 +276,7 @@ export const ListNav = (props: ListNavProps) => {
             .join('. ') || undefined
         }
         tooltip={{
-          content: t('nav.goTo', { label: props.item.label }),
+          content: tooltip(),
           placement: isTop() ? 'bottom' : 'right',
           hotkey: props.item.hotkeyToken
             ? [TOKENS.sidebar.goToLeader, props.item.hotkeyToken]
@@ -251,15 +299,27 @@ export const ListNav = (props: ListNavProps) => {
         onMouseDown={onMouseDown}
         onClick={onClick}
       >
-        <NavGlyph
-          icon={props.item.icon}
-          iconActive={props.item.iconActive}
-          filled={isActive()}
-          itemId={props.item.id}
-          iconSet={iconSet()}
-          size={iconSize()}
-          class="size-5"
-        />
+        <Show
+          when={activity()}
+          fallback={
+            <NavGlyph
+              icon={props.item.icon}
+              iconActive={props.item.iconActive}
+              filled={isActive()}
+              itemId={props.item.id}
+              iconSet={iconSet()}
+              size={iconSize()}
+              class="size-5"
+            />
+          }
+        >
+          {(view) => (
+            <RoxLiveMark
+              stage={view().stage}
+              size={Math.max(24, iconSize() ?? 20)}
+            />
+          )}
+        </Show>
         <Show when={showLabel()}>
           <span
             aria-hidden="true"

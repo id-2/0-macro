@@ -25,6 +25,7 @@
  * view in Settings → Debug (`sync-debug.ts`).
  */
 
+import { beginRoxActivity } from '@core/rox-activity';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type {
   SyncFailure,
@@ -162,6 +163,21 @@ function appFailure(error: unknown): SyncRunOutcome {
   };
 }
 
+/**
+ * Report only an active stream or page fetch. Retry delays and waiting on
+ * another tab do not count. Release on interruption even if the host never
+ * settles the promise it was asked to abort.
+ */
+export function withSyncActivity<A, E>(
+  transfer: Effect.Effect<A, E>
+): Effect.Effect<A, E> {
+  return Effect.acquireUseRelease(
+    Effect.sync(() => beginRoxActivity('syncing')),
+    () => transfer,
+    (end) => Effect.sync(end)
+  );
+}
+
 /** How one attempt at a stream ended: `boxed` when the time box stopped it,
  * its outcome then holding what it wrote (`partial`). */
 type StreamAttempt = { outcome: SyncRunOutcome; boxed: boolean };
@@ -236,6 +252,7 @@ function attemptStream(
       signal.removeEventListener('abort', interrupted);
     }
   }).pipe(
+    withSyncActivity,
     Effect.onInterrupt(() =>
       Effect.tryPromise(() => host.stop()).pipe(Effect.ignore)
     )

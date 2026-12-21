@@ -53,6 +53,7 @@ import {
 import { createSignal, For, Show } from 'solid-js';
 import { AppearanceModePicker } from './components/appearance-mode-picker';
 import { NavigationAppearanceSection } from './components/navigation-appearance-section';
+import { RoxMarkSettings } from './components/rox-mark-settings';
 import { SectionQuickBarSettings } from './components/section-quick-bar-settings';
 import { ThemeCollectionsPicker } from './components/theme-collections-picker';
 import { LanguageSettings } from './LanguageSettings';
@@ -563,6 +564,8 @@ export function Appearance(props: { section?: 'all' | 'themes' } = {}) {
             </Show>
           </SettingsCard>
         </SettingsSection>
+
+        <RoxMarkSettings />
 
         <Show when={isFeatureEnabled(enableRoxOverhaulThemes)}>
           <SettingsSection title="Коллекции тем Rox">

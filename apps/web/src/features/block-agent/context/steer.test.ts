@@ -1,6 +1,10 @@
+import { clearRoxActivity, roxOverview } from '@core/rox-activity';
+import { agentHarnessServiceClient } from '@service-agent-harness/client';
 import type { QueuedActionDto } from '@service-agent-harness/generated/schemas';
+import { ok } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
 import { describe, expect, it, vi } from 'vitest';
+import { createQueueController } from './create-queue-controller';
 import { createSteering } from './steer';
 
 const first: QueuedActionDto = {
@@ -35,6 +39,39 @@ const fourth: QueuedActionDto = {
   actorUserId: null,
   createdAt: '2026-10-02T00:00:03Z',
 };
+
+describe('session queue', () => {
+  it('ignores a queue response after disposal even if the session id is unchanged', async () => {
+    const request =
+      Promise.withResolvers<
+        Awaited<ReturnType<typeof agentHarnessServiceClient.queue>>
+      >();
+    const queue = vi
+      .spyOn(agentHarnessServiceClient, 'queue')
+      .mockReturnValue(request.promise);
+    const mount = (id: string) =>
+      createRoot((dispose) => {
+        createQueueController({ sessionId: () => id, messages: () => [] });
+        return dispose;
+      });
+    const leave = mount('left');
+    leave();
+    clearRoxActivity();
+    const dispose = mount('active');
+    try {
+      expect(queue).toHaveBeenCalledWith('left');
+      request.resolve(ok({ entries: [first] }));
+      await request.promise;
+      await Promise.resolve();
+      expect(roxOverview('active').selected).toBe('queued');
+      expect(roxOverview('left').selected).toBeUndefined();
+    } finally {
+      dispose();
+      queue.mockRestore();
+      clearRoxActivity();
+    }
+  });
+});
 
 describe('createSteering', () => {
   it('shows three consecutive force-sends at once and steers each exactly once, in press order', async () => {

@@ -29,6 +29,7 @@ import {
   readSession,
   type SessionFoldSnapshot,
 } from '@core/agent-fold/client';
+import { publishRoxStage } from '@core/rox-activity';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   AgentSessionLogUnavailable,
@@ -61,6 +62,7 @@ import {
 } from './load-telemetry';
 import { frameDelivery, PromptTrace } from './prompt-telemetry';
 import { createdRecently, forgetSessionCreated } from './recently-created';
+import { stageFromSessionFold } from './rox-stage';
 import { publishSessionTurn } from './session-turn';
 import { typedInClientId } from './ui-client';
 
@@ -949,6 +951,7 @@ export class AgentSession {
       pushed.length > 0
         ? frameDelivery('socket', pushed)
         : snapshot && frameDelivery('snapshot', snapshot.rows);
+    const current = this.settled;
     const run = this.chain.then(async () => {
       if (this.closed) return;
       const events = await pushSession(this.id, inputs);
@@ -961,6 +964,17 @@ export class AgentSession {
       }
       const projectionStartedAt = performance.now();
       for (const listener of this.listeners) listener(events);
+      // The warm cache is only for painting. It may belong to an older turn.
+      if (current) {
+        const stage = stageFromSessionFold(
+          this.id,
+          this.turn,
+          events,
+          snapshot?.rows ?? pushed,
+          !!snapshot
+        );
+        if (stage) publishRoxStage(this.id, stage);
+      }
       if (snapshot) {
         this.trace.projected(
           projectionStartedAt,

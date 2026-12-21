@@ -13,6 +13,7 @@
  */
 
 import { toast } from '@core/component/Toast/Toast';
+import { setRoxQueue } from '@core/rox-activity';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   subscribeAgentSessionQueue,
@@ -63,17 +64,15 @@ export function createQueueController(options: {
 }): QueueController {
   const [queued, setQueued] = createSignal<QueuedActionDto[]>([]);
 
-  // Whether an `agent_session_queue` event has arrived for this session on
-  // the current socket session. Once true the socket is the only writer:
-  // baseline responses are discarded and no further GETs go out. Reset when
-  // the socket reopens (events may have been missed) or the session changes.
-  //
-  // The one latch is the whole reconciliation. An event is always the full
-  // queue, so events need no ordering among themselves, and a baseline
-  // response identifies itself by the session it was fetched for.
-  let socketAuthoritative = false;
+  // A socket event, a newer GET or disposal invalidates an outstanding GET.
+  // An unmounted controller may still read the same session id after logout.
+  let generation = 0;
+  onCleanup(() => {
+    generation++;
+  });
 
   const baseline = async () => {
+    const request = ++generation;
     const sessionId = untrack(options.sessionId);
     if (!sessionId) return;
     const result = await agentHarnessServiceClient
@@ -82,16 +81,17 @@ export function createQueueController(options: {
     // Discarded when an event beat it here, or when it answers for a session
     // this block no longer shows. A failed baseline keeps the last known
     // entries; the next socket event or reconnect supersedes it anyway.
-    if (socketAuthoritative || sessionId !== untrack(options.sessionId)) return;
+    if (request !== generation || sessionId !== untrack(options.sessionId))
+      return;
     if (result === undefined || result.isErr()) return;
     setQueued(result.value.entries);
+    setRoxQueue(sessionId, result.value.entries.length > 0);
   };
 
   // A session switch drops the old session's entries immediately — they were
   // never this session's — then baselines the new one.
   createEffect(
     on(options.sessionId, () => {
-      socketAuthoritative = false;
       setQueued([]);
       fireAndForget(baseline(), 'agent-queue');
     })
@@ -102,7 +102,7 @@ export function createQueueController(options: {
   onCleanup(
     subscribeAgentSessionQueue((event) => {
       if (event.agentSessionId !== untrack(options.sessionId)) return;
-      socketAuthoritative = true;
+      generation++;
       setQueued(event.entries);
     })
   );
@@ -111,7 +111,6 @@ export function createQueueController(options: {
   // while it was down, so re-baseline once and let events take over again.
   onCleanup(
     subscribeSocketSessionStarted(() => {
-      socketAuthoritative = false;
       fireAndForget(baseline(), 'agent-queue');
     })
   );
