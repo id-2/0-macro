@@ -32,6 +32,7 @@ import { NativeShareSheet } from '@app/features/sharing/native-share-sheet/Nativ
 import { StatusBanner } from '@app/features/system-status/components/StatusBanner';
 import { useBannerStatus } from '@app/features/system-status/primitives/use-banner-status';
 import { ShowFeatureFlag } from '@app/lib/analytics/posthog';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { mountGlobalFocusListener } from '@app/signal/focus';
 import { CreateChannelModal } from '@channel/CreateChannelModal';
 import { GoToHotkeys } from '@components/app/app-sidebar/sidebar';
@@ -368,6 +369,14 @@ export function AppChrome(props: ParentProps) {
           </SidebarPrefsProvider>
         </ItemDndProvider>
       </div>
+      <Show when={!isTouchDevice() && isAuthenticated()}>
+        <div
+          class="shrink-0 flex items-center gap-2 border-t border-edge-muted px-3 py-1 text-xs text-ink-muted empty:hidden"
+          data-extension-status-bar
+        >
+          <AdditiveSlot slot="status-bar-item" props={{}} />
+        </div>
+      </Show>
       <Show when={isTouchDevice() && isAuthenticated()}>
         <FloatRegionHost navigationEdge={dockEdge()} />
         <Suspense fallback={null}>

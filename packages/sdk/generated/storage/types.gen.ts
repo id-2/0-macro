@@ -263,6 +263,60 @@ export type ActiveMeetingsResponse = {
 };
 
 /**
+ * Folded skill entry currently loaded in a session.
+ */
+export type ActiveSessionSkill = {
+    /**
+     * Verified SHA-256 digest of `markdown_body`.
+     */
+    contentSha256: string;
+    /**
+     * Skill short description.
+     */
+    description: string;
+    /**
+     * Timestamp of the most recent `loaded` journal entry for this skill.
+     */
+    loadedAt: string;
+    /**
+     * Full markdown instructions for the loaded revision.
+     */
+    markdownBody: string;
+    /**
+     * The user message (counted from 0) the skill rides with; absent when loaded explicitly.
+     */
+    requestIndex?: number | null;
+    /**
+     * Loaded immutable revision UUID.
+     */
+    revisionId: string;
+    /**
+     * Loaded 1-based revision number.
+     */
+    revisionNumber: number;
+    /**
+     * Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).
+     */
+    runtimeEnabled: boolean;
+    /**
+     * Skill ownership scope.
+     */
+    scopeKind: SkillScopeKind;
+    /**
+     * Skill UUID.
+     */
+    skillId: string;
+    /**
+     * Skill slug.
+     */
+    slug: string;
+    /**
+     * Skill title.
+     */
+    title: string;
+};
+
+/**
  * Activities the recipient may see were recorded.
  */
 export type ActivityPublicEvent = {
@@ -1757,6 +1811,20 @@ export type ApprovePairingRequest = {
      * Team to open the harness to. Omit to keep it to the approving user.
      */
     team_id?: string | null;
+};
+
+/**
+ * Response from `DELETE /skills/v1/skills/{skill_id}`.
+ */
+export type ArchiveRegisteredSkillResponse = {
+    /**
+     * Archive timestamp (UTC).
+     */
+    archivedAt: string;
+    /**
+     * Archived skill UUID.
+     */
+    skillId: string;
 };
 
 /**
@@ -3855,6 +3923,62 @@ export type CanvasUnavailable = {
      * Why no referenced resource was loaded.
      */
     reason: string;
+};
+
+/**
+ * Request body for `POST /kb/v1/capture`.
+ */
+export type CaptureKbSourceCommand = {
+    /**
+     * Target KB database ID (defaults to the caller's Universal Inbox database).
+     */
+    databaseId?: string | null;
+    /**
+     * Target Group `"Project"."id"` (if omitted, records land in `inbox` state).
+     */
+    groupId?: string | null;
+    /**
+     * Source to read from.
+     */
+    kind: KbExternalSourceKind;
+    /**
+     * Inline Telegram export JSON (`telegram_export` only).
+     */
+    payload?: string | null;
+    /**
+     * Extra tag names applied to every captured record.
+     */
+    tags?: Array<string>;
+    /**
+     * Optional timed-text transcript URL (`youtube` only).
+     */
+    transcriptUrl?: string | null;
+    /**
+     * Public `http(s)` URL of the page, feed, post, video, paper, or thread (all kinds except `telegram_export`).
+     */
+    url?: string | null;
+};
+
+/**
+ * Response body for `POST /kb/v1/capture`.
+ */
+export type CaptureKbSourceResult = {
+    /**
+     * Items dropped because their body duplicated an earlier item.
+     */
+    duplicateCount: number;
+    /**
+     * Items the source returned before de-duplication and the item cap.
+     */
+    fetchedCount: number;
+    /**
+     * Records created, in source order.
+     */
+    records: Array<KbRecordSummary>;
+    /**
+     * Items dropped because the source returned more than [`MAX_CAPTURE_ITEMS`].
+     */
+    truncatedCount: number;
 };
 
 /**
@@ -6693,6 +6817,16 @@ export type CreateKbRecordCommand = {
 };
 
 /**
+ * Command to replicate a KB record into another Group inside the same KB database.
+ */
+export type CreateKbReplicantCommand = {
+    /**
+     * Target Group `"Project"."id"` within the record's KB database.
+     */
+    groupId: string;
+};
+
+/**
  * Command to create a KB Smart Group in `saved_view`.
  */
 export type CreateKbSmartGroupCommand = {
@@ -6720,6 +6854,40 @@ export type CreateKbSmartGroupCommand = {
      * Sort direction.
      */
     sortDirection?: KbSortDirection;
+};
+
+/**
+ * Command to create an automated KB Smart Rule inside a KB database.
+ */
+export type CreateKbSmartRuleCommand = {
+    /**
+     * Actions executed on matching records.
+     */
+    actions: Array<KbSmartRuleAction>;
+    /**
+     * Target KB database UUID.
+     */
+    databaseId: string;
+    /**
+     * Whether the rule is active for automatic triggers (`true` by default).
+     */
+    enabled?: boolean;
+    /**
+     * Filter query expression matching records in `database_id`.
+     */
+    filterQuery?: string;
+    /**
+     * Display name for the Smart Rule.
+     */
+    name: string;
+    /**
+     * Minutes between runs; required for `scheduled` and rejected otherwise.
+     */
+    scheduleIntervalMinutes?: number | null;
+    /**
+     * Lifecycle trigger (`on_import`, `on_tag`, `scheduled`, or `manual`).
+     */
+    triggerKind: KbSmartRuleTrigger;
 };
 
 /**
@@ -6910,6 +7078,45 @@ export type CreateProjectTemplateRequest = {
     teamId?: string | null;
 };
 
+/**
+ * Request payload for `POST /skills/v1/skills` (create from scratch or fork an existing skill).
+ */
+export type CreateRegisteredSkillCommand = {
+    /**
+     * Short description (inherits source description when forking if omitted).
+     */
+    description?: string | null;
+    /**
+     * Optional source skill UUID to fork from (starter, personal, team, or extension).
+     */
+    forkFromSkillId?: string | null;
+    /**
+     * Optional structured frontmatter JSON object.
+     */
+    frontmatterJson?: unknown;
+    /**
+     * Initial revision 1 markdown instructions (inherits source markdown when forking if omitted).
+     */
+    markdownBody?: string | null;
+    /**
+     * Owning team UUID when creating or forking a `team` skill.
+     */
+    ownerTeamId?: string | null;
+    scopeKind?: null | SkillScopeKind;
+    /**
+     * Optional explicit slug; derived from `title` when omitted.
+     */
+    slug?: string | null;
+    /**
+     * Tags applied to the skill (inherits source tags when forking if omitted).
+     */
+    tags?: Array<string> | null;
+    /**
+     * Skill title (optional when forking; defaults to `<Source Title> (Fork)`).
+     */
+    title?: string | null;
+};
+
 export type CreateSavedViewDefinitionRequest = {
     appearance?: null | EntityAppearance;
     /**
@@ -6930,6 +7137,32 @@ export type CreateSavedViewDefinitionRequest = {
      * Team to share with, which the creator must belong to.
      */
     sharedTeamId?: string | null;
+};
+
+/**
+ * Request payload for `POST /skills/v1/bindings`.
+ */
+export type CreateSkillBindingCommand = {
+    /**
+     * Optional expected 64-character hex SHA-256 digest verified before persisting the binding.
+     */
+    expectedSha256?: string | null;
+    /**
+     * Optional specific revision UUID to pin (defaults to the skill's latest revision).
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Skill UUID to bind.
+     */
+    skillId: string;
+    /**
+     * Target entity identifier.
+     */
+    targetId: string;
+    /**
+     * Target entity kind (`agent`, `routine`, or `teammate`).
+     */
+    targetKind: SkillBindingTargetKind;
 };
 
 /**
@@ -8207,6 +8440,20 @@ export type DateRangeOperator = 'contains' | 'doesNotContain' | 'endsBefore' | '
 export type DeleteEntityMentionResponse = {
     /**
      * Whether the mention was deleted.
+     */
+    deleted: boolean;
+};
+
+/**
+ * Response from `DELETE /skills/v1/bindings/{binding_id}`.
+ */
+export type DeleteSkillBindingResponse = {
+    /**
+     * Deleted binding UUID.
+     */
+    bindingId: string;
+    /**
+     * Always `true` once removed.
      */
     deleted: boolean;
 };
@@ -12828,6 +13075,10 @@ export type ExtensionChange = {
         [key: string]: unknown;
     } | null;
     /**
+     * Seconds an `enable` lasts before it turns back, at most 3600.
+     */
+    ttl?: number | null;
+    /**
      * Target release for `install` and `update`; absent means the newest allowed one.
      */
     version?: string | null;
@@ -12904,6 +13155,14 @@ export type ExtensionEffectiveIdentity = {
  */
 export type ExtensionEffectivePackage = {
     /**
+     * Whether an agent turned it on for a time.
+     */
+    enabledByAgent?: boolean;
+    /**
+     * End of a temporary enable; absent when the package stays on.
+     */
+    expiresAt?: string | null;
+    /**
      * Live granted capabilities admitted by team policy.
      */
     grantedCapabilities: Array<string>;
@@ -12938,6 +13197,14 @@ export type ExtensionEffectiveSet = {
      * Enabled, policy-admitted packages sorted by package id.
      */
     packages: Array<ExtensionEffectivePackage>;
+    safeMode?: null | ExtensionSafeMode;
+    /**
+     * Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>/<contribution id>`.
+     * The service picks it; a place without an entry shows its built-in view.
+     */
+    slotHolders?: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -13442,6 +13709,58 @@ export type ExtensionRevokeRequest = {
      * Caller-minted idempotency key; the same id with another body gives `idempotency_key_reused`.
      */
     operationId: string;
+};
+
+/**
+ * An active safe mode record.
+ */
+export type ExtensionSafeMode = {
+    /**
+     * Device that reported a launch flag or a crash loop.
+     */
+    deviceId?: string | null;
+    /**
+     * When it started.
+     */
+    enteredAt: string;
+    /**
+     * Why it is on.
+     */
+    reason: ExtensionSafeModeReason;
+    /**
+     * Package ids whose load was cut.
+     */
+    suspects?: Array<string>;
+};
+
+/**
+ * Body of `POST /safe-mode`.
+ */
+export type ExtensionSafeModeEnter = {
+    /**
+     * Reporting device.
+     */
+    deviceId?: string | null;
+    /**
+     * Why. `agent` is reserved for program callers and answers `invalid_input` here.
+     */
+    reason: ExtensionSafeModeReason;
+    /**
+     * Package ids whose load was cut, for `crash_loop`.
+     */
+    suspects?: Array<string>;
+};
+
+/**
+ * Why safe mode is on.
+ */
+export type ExtensionSafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agent';
+
+/**
+ * Answer of the safe mode endpoints.
+ */
+export type ExtensionSafeModeState = {
+    safeMode?: null | ExtensionSafeMode;
 };
 
 /**
@@ -17335,6 +17654,68 @@ export type KbBootstrapResponse = {
 };
 
 /**
+ * A candidate destination Group ranked by KB Classify.
+ */
+export type KbClassifyGroupSuggestion = {
+    /**
+     * Candidate Group `"Project"."id"`.
+     */
+    groupId: string;
+    /**
+     * Candidate Group display name.
+     */
+    groupName: string;
+    /**
+     * Signals contributing to this recommendation (`vector_similarity`, `lexical_overlap`, `tag_overlap`, `group_name_match`).
+     */
+    reasons: Array<string>;
+    /**
+     * Similarity / confidence score in `0.0..=1.0`.
+     */
+    score: number;
+};
+
+/**
+ * Ranked auto-filing recommendations returned by `POST /kb/v1/records/{id}/classify`.
+ */
+export type KbClassifyResponse = {
+    /**
+     * Classified record ID.
+     */
+    recordId: string;
+    /**
+     * Top ranked destination Groups in the record's KB database.
+     */
+    suggestedGroups: Array<KbClassifyGroupSuggestion>;
+    /**
+     * Top ranked Tags not yet applied to the record.
+     */
+    suggestedTags: Array<KbClassifyTagSuggestion>;
+};
+
+/**
+ * A candidate Tag ranked by KB Classify.
+ */
+export type KbClassifyTagSuggestion = {
+    /**
+     * Optional hex color.
+     */
+    color?: string | null;
+    /**
+     * Tag display name.
+     */
+    name: string;
+    /**
+     * Existing `property_options.id`, when present in an accessible Tag Set.
+     */
+    optionId?: string | null;
+    /**
+     * Similarity / confidence score in `0.0..=1.0`.
+     */
+    score: number;
+};
+
+/**
  * A Knowledge Base container backed by a root `"Project"`.
  */
 export type KbDatabase = {
@@ -17377,6 +17758,11 @@ export type KbDatabase = {
 };
 
 /**
+ * External knowledge source a capture request reads from.
+ */
+export type KbExternalSourceKind = 'web_page' | 'feed' | 'x_post' | 'youtube' | 'arxiv' | 'reddit' | 'telegram_export';
+
+/**
  * A nested Group folder inside a Knowledge Base, backed by `"Project"`.
  */
 export type KbGroup = {
@@ -17409,7 +17795,7 @@ export type KbGroup = {
      */
     projectId: string;
     /**
-     * Count of non-deleted KB records currently filed in this group.
+     * Count of non-deleted KB records currently filed or replicated in this group.
      */
     recordCount: number;
     /**
@@ -17457,6 +17843,10 @@ export type KbRecordDetail = {
      */
     captureSource: CaptureSource;
     /**
+     * Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true.
+     */
+    contentLocation?: string | null;
+    /**
      * SHA-256 hex digest of captured bytes/text.
      */
     contentSha256?: string | null;
@@ -17474,11 +17864,11 @@ export type KbRecordDetail = {
      */
     fileType: string;
     /**
-     * Group `"Project"."id"` if filed.
+     * Primary Group `"Project"."id"` if filed.
      */
     groupId?: string | null;
     /**
-     * Group name if filed.
+     * Primary Group name if filed.
      */
     groupName?: string | null;
     /**
@@ -17494,9 +17884,17 @@ export type KbRecordDetail = {
      */
     inboxState: InboxState;
     /**
+     * True when this record has one or more Replicant group memberships.
+     */
+    isReplicant?: boolean;
+    /**
      * Owning KB database ID.
      */
     kbDatabaseId: string;
+    /**
+     * Detected or supplied MIME type.
+     */
+    mimeType?: string | null;
     /**
      * Title / filename.
      */
@@ -17505,6 +17903,10 @@ export type KbRecordDetail = {
      * Accessible entities referenced by this record.
      */
     outboundLinks: Array<KbLink>;
+    /**
+     * Secondary Group `"Project"."id"`s where this record is replicated.
+     */
+    replicantGroupIds?: Array<string>;
     /**
      * Top 10 ranked related KB records.
      */
@@ -17526,6 +17928,10 @@ export type KbRecordDetail = {
      */
     updatedAt: string;
     /**
+     * True when the raw file blob is stored in object storage and retrievable via `/blob`.
+     */
+    uploaded?: boolean;
+    /**
      * Canonical `rox://kb/<id>` URI.
      */
     uri: string;
@@ -17544,6 +17950,10 @@ export type KbRecordSummary = {
      */
     captureSource: CaptureSource;
     /**
+     * Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true.
+     */
+    contentLocation?: string | null;
+    /**
      * Creation timestamp.
      */
     createdAt: string;
@@ -17552,11 +17962,11 @@ export type KbRecordSummary = {
      */
     fileType: string;
     /**
-     * Current Group `"Project"."id"` when filed or scoped.
+     * Current primary Group `"Project"."id"` when filed.
      */
     groupId?: string | null;
     /**
-     * Current Group name.
+     * Current primary Group name.
      */
     groupName?: string | null;
     /**
@@ -17568,9 +17978,17 @@ export type KbRecordSummary = {
      */
     inboxState: InboxState;
     /**
+     * True when this record has one or more Replicant group memberships.
+     */
+    isReplicant?: boolean;
+    /**
      * Owning KB database ID.
      */
     kbDatabaseId: string;
+    /**
+     * Detected or supplied MIME type (`application/pdf`, `image/png`, `text/markdown`, etc.).
+     */
+    mimeType?: string | null;
     /**
      * Record title / filename.
      */
@@ -17579,6 +17997,10 @@ export type KbRecordSummary = {
      * Deterministic relevance score in `0.0..=1.0`.
      */
     rank: number;
+    /**
+     * Secondary Group `"Project"."id"`s where this record is replicated.
+     */
+    replicantGroupIds?: Array<string>;
     /**
      * Short preview snippet from extracted text.
      */
@@ -17595,6 +18017,10 @@ export type KbRecordSummary = {
      * Last update timestamp.
      */
     updatedAt: string;
+    /**
+     * True when the raw file blob is stored in object storage and retrievable via `/blob`.
+     */
+    uploaded?: boolean;
     /**
      * Canonical item link (`rox://kb/<id>`).
      */
@@ -17828,6 +18254,134 @@ export type KbSmartGroupRunResult = {
 };
 
 /**
+ * A persisted Smart Rule automating tagging, replication, and filing inside a KB database.
+ */
+export type KbSmartRule = {
+    /**
+     * Ordered actions executed when a record matches `filter_query`.
+     */
+    actions: Array<KbSmartRuleAction>;
+    /**
+     * Creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Creator user ID.
+     */
+    createdBy: string;
+    /**
+     * Owning `kb_databases.id`.
+     */
+    databaseId: string;
+    /**
+     * Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.
+     */
+    enabled: boolean;
+    /**
+     * Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).
+     */
+    filterQuery: string;
+    /**
+     * `kb_smart_rules.id` (UUIDv7).
+     */
+    id: string;
+    /**
+     * When a `scheduled` rule last ran.
+     */
+    lastRunAt?: string | null;
+    /**
+     * Rule display name.
+     */
+    name: string;
+    /**
+     * When an enabled `scheduled` rule runs next.
+     */
+    nextRunAt?: string | null;
+    /**
+     * Minutes between runs of a `scheduled` rule; `None` for every other trigger.
+     */
+    scheduleIntervalMinutes?: number | null;
+    /**
+     * Trigger event.
+     */
+    triggerKind: KbSmartRuleTrigger;
+    /**
+     * Last update timestamp.
+     */
+    updatedAt: string;
+};
+
+/**
+ * An automated action executed by a KB Smart Rule on matching records.
+ */
+export type KbSmartRuleAction = {
+    kind: 'add_tags';
+    /**
+     * Tag names to add.
+     */
+    tags: Array<string>;
+} | {
+    /**
+     * Target Group `"Project"."id"`.
+     */
+    groupId: string;
+    kind: 'replicate_to_group';
+} | {
+    /**
+     * Target Group `"Project"."id"`.
+     */
+    groupId: string;
+    kind: 'move_to_group';
+} | {
+    kind: 'run_routine';
+    /**
+     * Routine (scheduled action) ID.
+     */
+    routineId: string;
+};
+
+/**
+ * Execution summary returned after manually running a KB Smart Rule.
+ */
+export type KbSmartRuleRunResult = {
+    /**
+     * Routines this run could not start; the record actions still applied.
+     */
+    failedRoutineIds?: Array<string>;
+    /**
+     * Count of accessible records in the database that matched `filter_query`.
+     */
+    matchedCount: number;
+    /**
+     * IDs of records on which rule actions were applied.
+     */
+    modifiedRecordIds: Array<string>;
+    /**
+     * Executed Smart Rule definition.
+     */
+    rule: KbSmartRule;
+    /**
+     * Routines this run started through `run_routine` actions.
+     */
+    startedRoutineIds?: Array<string>;
+};
+
+/**
+ * Trigger lifecycle event for a KB Smart Rule.
+ */
+export type KbSmartRuleTrigger = 'on_import' | 'on_tag' | 'scheduled' | 'manual';
+
+/**
+ * Response wrapper for listing Smart Rules on a KB database (`GET /kb/v1/databases/{id}/smart-rules`).
+ */
+export type KbSmartRulesResponse = {
+    /**
+     * Smart Rules configured on the database.
+     */
+    rules: Array<KbSmartRule>;
+};
+
+/**
  * Sort direction for KB search and Smart Group execution.
  */
 export type KbSortDirection = 'asc' | 'desc';
@@ -17853,6 +18407,38 @@ export type KbTag = {
      * `property_options.id`.
      */
     optionId: string;
+};
+
+/**
+ * Database-wide tag entry with live record count for sidebar navigation.
+ */
+export type KbTagCount = {
+    /**
+     * Optional hex color (`#RRGGBB`).
+     */
+    color?: string | null;
+    /**
+     * Human-readable tag name.
+     */
+    name: string;
+    /**
+     * Representative `property_options.id`.
+     */
+    optionId: string;
+    /**
+     * Number of accessible non-deleted KB records carrying this tag in scope.
+     */
+    recordCount: number;
+};
+
+/**
+ * Response wrapper for database-wide tag listing (`GET /kb/v1/tags`).
+ */
+export type KbTagCountsResponse = {
+    /**
+     * Tags applied across accessible KB records with live counts.
+     */
+    tags: Array<KbTagCount>;
 };
 
 /**
@@ -18048,6 +18634,68 @@ export type ListDatabaseWebhooksResponse = {
      * Oldest first.
      */
     webhooks: Array<DatabaseWebhookResponse>;
+};
+
+/**
+ * Filter parameters for `GET /skills/v1/skills`.
+ */
+export type ListRegisteredSkillsQuery = {
+    /**
+     * When `true`, return only skills whose effective runtime `enabled` flag is `true`.
+     */
+    enabledOnly?: boolean | null;
+    /**
+     * Include archived personal/team skills when `true`.
+     */
+    includeArchived?: boolean | null;
+    /**
+     * Case-insensitive substring filter over title, slug, description, and tags.
+     */
+    query?: string | null;
+    scopeKind?: null | SkillScopeKind;
+    /**
+     * Optional exact lowercase tag filter.
+     */
+    tag?: string | null;
+    /**
+     * Optional team UUID filter.
+     */
+    teamId?: string | null;
+};
+
+/**
+ * Catalog response from `GET /skills/v1/skills`.
+ */
+export type ListRegisteredSkillsResponse = {
+    /**
+     * Merged starter, personal, team, and extension skills visible to the caller.
+     */
+    items: Array<RegisteredSkillSummary>;
+};
+
+/**
+ * Filter parameters for `GET /skills/v1/bindings`.
+ */
+export type ListSkillBindingsQuery = {
+    /**
+     * Optional skill UUID filter.
+     */
+    skillId?: string | null;
+    /**
+     * Optional target entity ID filter.
+     */
+    targetId?: string | null;
+    targetKind?: null | SkillBindingTargetKind;
+};
+
+/**
+ * Response from `GET /skills/v1/bindings`.
+ */
+export type ListSkillBindingsResponse = {
+    /**
+     * Matching version-pinned bindings visible to the caller.
+     */
+    items: Array<SkillBindingRecord>;
 };
 
 /**
@@ -24331,6 +24979,186 @@ export type RegisterUploads = {
 };
 
 /**
+ * Full skill detail including latest markdown instructions, revision history, and target bindings.
+ */
+export type RegisteredSkillDetail = {
+    /**
+     * Count of active target bindings referencing this skill.
+     */
+    activeBindingsCount: number;
+    /**
+     * Archive timestamp when soft-deleted.
+     */
+    archivedAt?: string | null;
+    /**
+     * Active bindings referencing this skill.
+     */
+    bindings: Array<SkillBindingRecord>;
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Short summary description.
+     */
+    description: string;
+    /**
+     * Effective runtime enabled state for the caller.
+     */
+    enabled: boolean;
+    /**
+     * Extension package ID for `extension` skills.
+     */
+    extensionPackageId?: string | null;
+    /**
+     * Source skill UUID when forked from a starter or shared skill.
+     */
+    forkedFromSkillId?: string | null;
+    /**
+     * Skill UUID.
+     */
+    id: string;
+    /**
+     * SHA-256 digest of the latest revision's markdown body.
+     */
+    latestContentSha256: string;
+    /**
+     * Latest revision's frontmatter JSON metadata.
+     */
+    latestFrontmatterJson: unknown;
+    /**
+     * Latest revision's full markdown instructions.
+     */
+    latestMarkdownBody: string;
+    /**
+     * Latest immutable revision UUID.
+     */
+    latestRevisionId: string;
+    /**
+     * Latest 1-based revision number.
+     */
+    latestRevisionNumber: number;
+    /**
+     * Owner team UUID for `team` skills.
+     */
+    ownerTeamId?: string | null;
+    /**
+     * Owner user ID for `personal` skills.
+     */
+    ownerUserId?: string | null;
+    /**
+     * Optional revision UUID pinned by the caller's installation preference.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Immutable revision history ordered newest first.
+     */
+    revisions: Array<SkillRevisionRecord>;
+    /**
+     * Ownership scope (`system`, `personal`, `team`, or `extension`).
+     */
+    scopeKind: SkillScopeKind;
+    /**
+     * URL-safe slug unique within its active scope.
+     */
+    slug: string;
+    /**
+     * Normalized lowercase tags.
+     */
+    tags: Array<string>;
+    /**
+     * Human-readable title.
+     */
+    title: string;
+    /**
+     * Last metadata or revision update timestamp (UTC).
+     */
+    updatedAt: string;
+};
+
+/**
+ * Summary card row for a registered skill in `/skills/v1/skills`.
+ */
+export type RegisteredSkillSummary = {
+    /**
+     * Count of active target bindings referencing this skill.
+     */
+    activeBindingsCount: number;
+    /**
+     * Archive timestamp when soft-deleted.
+     */
+    archivedAt?: string | null;
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Short summary description used in catalog cards and routing.
+     */
+    description: string;
+    /**
+     * Effective runtime enabled state for the caller.
+     */
+    enabled: boolean;
+    /**
+     * Extension package ID for `extension` skills.
+     */
+    extensionPackageId?: string | null;
+    /**
+     * Source skill UUID when forked from a starter or shared skill.
+     */
+    forkedFromSkillId?: string | null;
+    /**
+     * Skill UUID.
+     */
+    id: string;
+    /**
+     * SHA-256 digest of the latest revision's markdown body.
+     */
+    latestContentSha256: string;
+    /**
+     * Latest immutable revision UUID.
+     */
+    latestRevisionId: string;
+    /**
+     * Latest 1-based revision number.
+     */
+    latestRevisionNumber: number;
+    /**
+     * Owner team UUID for `team` skills.
+     */
+    ownerTeamId?: string | null;
+    /**
+     * Owner user ID for `personal` skills.
+     */
+    ownerUserId?: string | null;
+    /**
+     * Optional revision UUID pinned by the caller's installation preference.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Ownership scope (`system`, `personal`, `team`, or `extension`).
+     */
+    scopeKind: SkillScopeKind;
+    /**
+     * URL-safe slug unique within its active scope.
+     */
+    slug: string;
+    /**
+     * Normalized lowercase tags.
+     */
+    tags: Array<string>;
+    /**
+     * Human-readable title.
+     */
+    title: string;
+    /**
+     * Last metadata or revision update timestamp (UTC).
+     */
+    updatedAt: string;
+};
+
+/**
  * A request to remove what one mailbox alone added.
  */
 export type RemovalCommand = {
@@ -25444,6 +26272,24 @@ export type SessionIdentity = {
 };
 
 /**
+ * Request payload for `POST /skills/v1/sessions/{session_id}/load`.
+ */
+export type SessionLoadSkillCommand = {
+    /**
+     * Optional explicit revision UUID to load (defaults to pinned installation revision or latest).
+     */
+    revisionId?: string | null;
+    /**
+     * Skill UUID to load (provide `skill_id` or `slug`).
+     */
+    skillId?: string | null;
+    /**
+     * Skill slug to load when `skill_id` is omitted.
+     */
+    slug?: string | null;
+};
+
+/**
  * A session was created.
  */
 export type SessionOpenedMetadata = {
@@ -25501,6 +26347,20 @@ export type SessionStoppedMetadata = {
      */
     reason: string;
     turn_in_flight?: null | InFlightTurnSummary;
+};
+
+/**
+ * Request payload for `POST /skills/v1/sessions/{session_id}/unload`.
+ */
+export type SessionUnloadSkillCommand = {
+    /**
+     * Skill UUID to unload (provide `skill_id` or `slug`).
+     */
+    skillId?: string | null;
+    /**
+     * Skill slug to unload when `skill_id` is omitted.
+     */
+    slug?: string | null;
 };
 
 /**
@@ -25917,6 +26777,61 @@ export type SimpleMention = {
 };
 
 /**
+ * Version-pinned, SHA-256-verified binding between a skill revision and a target entity.
+ */
+export type SkillBindingRecord = {
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * User ID that created the binding.
+     */
+    createdBy: string;
+    /**
+     * Binding UUID.
+     */
+    id: string;
+    /**
+     * Pinned immutable revision UUID.
+     */
+    pinnedRevisionId: string;
+    /**
+     * Pinned 1-based revision number.
+     */
+    pinnedRevisionNumber: number;
+    /**
+     * Verified 64-character hex SHA-256 digest of the pinned revision.
+     */
+    pinnedSha256: string;
+    /**
+     * Bound skill UUID.
+     */
+    skillId: string;
+    /**
+     * Bound skill slug for display and routing.
+     */
+    skillSlug: string;
+    /**
+     * Bound skill title.
+     */
+    skillTitle: string;
+    /**
+     * Bound target entity identifier.
+     */
+    targetId: string;
+    /**
+     * Bound target entity kind (`agent`, `routine`, or `teammate`).
+     */
+    targetKind: SkillBindingTargetKind;
+};
+
+/**
+ * Entity target kind that a versioned skill revision can be bound to.
+ */
+export type SkillBindingTargetKind = 'agent' | 'routine' | 'teammate';
+
+/**
  * A skill's routing description.
  */
 export type SkillDescriptionBody = {
@@ -25925,6 +26840,110 @@ export type SkillDescriptionBody = {
      * skill created before descriptions existed.
      */
     description?: string | null;
+};
+
+/**
+ * Immutable append-only revision of a skill's markdown instructions.
+ */
+export type SkillRevisionRecord = {
+    /**
+     * Lowercase hex SHA-256 digest of `markdown_body`.
+     */
+    contentSha256: string;
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Actor user ID or `"system"` that published this revision.
+     */
+    createdBy: string;
+    /**
+     * Structured frontmatter metadata captured with this revision.
+     */
+    frontmatterJson: unknown;
+    /**
+     * Revision UUID.
+     */
+    id: string;
+    /**
+     * Full markdown body for this revision.
+     */
+    markdownBody: string;
+    /**
+     * Monotonically increasing 1-based revision number.
+     */
+    revisionNumber: number;
+    /**
+     * Owning skill UUID.
+     */
+    skillId: string;
+};
+
+/**
+ * Ownership and visibility scope for a registered skill.
+ */
+export type SkillScopeKind = 'system' | 'personal' | 'team' | 'extension';
+
+/**
+ * Durable journal action recorded when a session loads or unloads a skill.
+ */
+export type SkillSessionAction = 'loaded' | 'unloaded';
+
+/**
+ * Single durable event row in `skill_session_journal`.
+ */
+export type SkillSessionJournalEntry = {
+    /**
+     * Durable action (`loaded` or `unloaded`).
+     */
+    action: SkillSessionAction;
+    /**
+     * Event timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Journal entry UUID.
+     */
+    id: string;
+    /**
+     * The user message (counted from 0) a routed load rode with; absent for explicit loads.
+     */
+    requestIndex?: number | null;
+    /**
+     * Skill revision UUID associated with the event.
+     */
+    revisionId: string;
+    /**
+     * Runtime session identifier.
+     */
+    sessionId: string;
+    /**
+     * Skill UUID loaded or unloaded.
+     */
+    skillId: string;
+};
+
+/**
+ * Resolved durable skill state for a runtime session.
+ */
+export type SkillSessionState = {
+    /**
+     * Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.
+     */
+    effectiveSkills: Array<ActiveSessionSkill>;
+    /**
+     * Chronological durable load/unload journal for this session.
+     */
+    journal: Array<SkillSessionJournalEntry>;
+    /**
+     * Skills currently in `loaded` state after folding the durable journal.
+     */
+    loadedSkills: Array<ActiveSessionSkill>;
+    /**
+     * Runtime session identifier.
+     */
+    sessionId: string;
 };
 
 /**
@@ -30542,6 +31561,46 @@ export type TimerState = {
 };
 
 /**
+ * Request payload for `POST /skills/v1/skills/{skill_id}/toggle`.
+ */
+export type ToggleRegisteredSkillCommand = {
+    /**
+     * Desired runtime enabled state (`true` = active immediately, `false` = disabled immediately).
+     */
+    enabled: boolean;
+    /**
+     * Optional pinned revision UUID for this installation.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Optional team UUID to toggle at team installation level instead of personal level.
+     */
+    teamId?: string | null;
+};
+
+/**
+ * Response from `POST /skills/v1/skills/{skill_id}/toggle`.
+ */
+export type ToggleRegisteredSkillResponse = {
+    /**
+     * Effective enabled state after the toggle.
+     */
+    enabled: boolean;
+    /**
+     * Optional pinned revision UUID on the installation record.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Toggled skill UUID.
+     */
+    skillId: string;
+    /**
+     * Timestamp of the toggle mutation (UTC).
+     */
+    updatedAt: string;
+};
+
+/**
  * A column a table's changes since some version touched.
  */
 export type TouchedColumn = {
@@ -31125,6 +32184,33 @@ export type UpdateKbSmartGroupCommand = {
 };
 
 /**
+ * Command to update an existing KB Smart Rule.
+ */
+export type UpdateKbSmartRuleCommand = {
+    /**
+     * Optional replacement action list.
+     */
+    actions?: Array<KbSmartRuleAction> | null;
+    /**
+     * Optional enabled toggle.
+     */
+    enabled?: boolean | null;
+    /**
+     * Optional replacement filter query.
+     */
+    filterQuery?: string | null;
+    /**
+     * Optional replacement display name.
+     */
+    name?: string | null;
+    /**
+     * Optional replacement run interval for a `scheduled` rule.
+     */
+    scheduleIntervalMinutes?: number | null;
+    triggerKind?: null | KbSmartRuleTrigger;
+};
+
+/**
  * Changes to a meeting's title or scheduled time; omitted values stay unchanged.
  */
 export type UpdateMeetingRequest = {
@@ -31178,6 +32264,36 @@ export type UpdateProjectTemplateRequest = {
      * Revision observed when editing began.
      */
     revision: number;
+};
+
+/**
+ * Request payload for `PATCH /skills/v1/skills/{skill_id}`.
+ */
+export type UpdateRegisteredSkillCommand = {
+    /**
+     * Optional new description.
+     */
+    description?: string | null;
+    /**
+     * Optional frontmatter JSON stored with a newly published revision.
+     */
+    frontmatterJson?: unknown;
+    /**
+     * When set, appends a new immutable `skill_revisions` entry with verified SHA-256 digest.
+     */
+    markdownBody?: string | null;
+    /**
+     * Optional new slug.
+     */
+    slug?: string | null;
+    /**
+     * Optional replacement tag list.
+     */
+    tags?: Array<string> | null;
+    /**
+     * Optional new title.
+     */
+    title?: string | null;
 };
 
 export type UpdateSavedViewDefinitionRequest = {
@@ -42209,6 +43325,67 @@ export type ExtensionsConsentResponses = {
 
 export type ExtensionsConsentResponse = ExtensionsConsentResponses[keyof ExtensionsConsentResponses];
 
+export type ExtensionsSafeModeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode';
+};
+
+export type ExtensionsSafeModeErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeError = ExtensionsSafeModeErrors[keyof ExtensionsSafeModeErrors];
+
+export type ExtensionsSafeModeResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeResponse = ExtensionsSafeModeResponses[keyof ExtensionsSafeModeResponses];
+
+export type ExtensionsSafeModeEnterData = {
+    body: ExtensionSafeModeEnter;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode';
+};
+
+export type ExtensionsSafeModeEnterErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeEnterError = ExtensionsSafeModeEnterErrors[keyof ExtensionsSafeModeEnterErrors];
+
+export type ExtensionsSafeModeEnterResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeEnterResponse = ExtensionsSafeModeEnterResponses[keyof ExtensionsSafeModeEnterResponses];
+
+export type ExtensionsSafeModeExitData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode/exit';
+};
+
+export type ExtensionsSafeModeExitErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeExitError = ExtensionsSafeModeExitErrors[keyof ExtensionsSafeModeExitErrors];
+
+export type ExtensionsSafeModeExitResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeExitResponse = ExtensionsSafeModeExitResponses[keyof ExtensionsSafeModeExitResponses];
+
 export type ExternalChatsData = {
     body?: never;
     path?: never;
@@ -44122,6 +45299,30 @@ export type KbBootstrapResponses = {
 
 export type KbBootstrapResponse2 = KbBootstrapResponses[keyof KbBootstrapResponses];
 
+export type KbCaptureSourceData = {
+    body: CaptureKbSourceCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/capture';
+};
+
+export type KbCaptureSourceErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    422: ErrorResponse;
+    500: ErrorResponse;
+    502: ErrorResponse;
+};
+
+export type KbCaptureSourceError = KbCaptureSourceErrors[keyof KbCaptureSourceErrors];
+
+export type KbCaptureSourceResponses = {
+    200: CaptureKbSourceResult;
+};
+
+export type KbCaptureSourceResponse = KbCaptureSourceResponses[keyof KbCaptureSourceResponses];
+
 export type KbCreateDatabaseData = {
     body: CreateKbDatabaseCommand;
     path?: never;
@@ -44143,6 +45344,32 @@ export type KbCreateDatabaseResponses = {
 };
 
 export type KbCreateDatabaseResponse = KbCreateDatabaseResponses[keyof KbCreateDatabaseResponses];
+
+export type KbListSmartRulesData = {
+    body?: never;
+    path: {
+        /**
+         * KB Database ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/databases/{id}/smart-rules';
+};
+
+export type KbListSmartRulesErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbListSmartRulesError = KbListSmartRulesErrors[keyof KbListSmartRulesErrors];
+
+export type KbListSmartRulesResponses = {
+    200: KbSmartRulesResponse;
+};
+
+export type KbListSmartRulesResponse = KbListSmartRulesResponses[keyof KbListSmartRulesResponses];
 
 export type KbCreateGroupData = {
     body: CreateKbGroupCommand;
@@ -44241,6 +45468,127 @@ export type KbUpdateRecordResponses = {
 };
 
 export type KbUpdateRecordResponse = KbUpdateRecordResponses[keyof KbUpdateRecordResponses];
+
+export type KbGetRecordBlobData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID or canonical rox://kb/<id> URI
+         */
+        id: string;
+    };
+    query?: {
+        /**
+         * Force attachment Content-Disposition when true
+         */
+        download?: boolean;
+    };
+    url: '/kb/v1/records/{id}/blob';
+};
+
+export type KbGetRecordBlobErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbGetRecordBlobError = KbGetRecordBlobErrors[keyof KbGetRecordBlobErrors];
+
+export type KbGetRecordBlobResponses = {
+    /**
+     * Raw file bytes
+     */
+    200: Array<number>;
+};
+
+export type KbGetRecordBlobResponse = KbGetRecordBlobResponses[keyof KbGetRecordBlobResponses];
+
+export type KbClassifyRecordData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID or canonical rox://kb/<id> URI
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}/classify';
+};
+
+export type KbClassifyRecordErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbClassifyRecordError = KbClassifyRecordErrors[keyof KbClassifyRecordErrors];
+
+export type KbClassifyRecordResponses = {
+    200: KbClassifyResponse;
+};
+
+export type KbClassifyRecordResponse = KbClassifyRecordResponses[keyof KbClassifyRecordResponses];
+
+export type KbAddReplicantData = {
+    body: CreateKbReplicantCommand;
+    path: {
+        /**
+         * Document ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}/replicants';
+};
+
+export type KbAddReplicantErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbAddReplicantError = KbAddReplicantErrors[keyof KbAddReplicantErrors];
+
+export type KbAddReplicantResponses = {
+    200: KbRecordDetail;
+};
+
+export type KbAddReplicantResponse = KbAddReplicantResponses[keyof KbAddReplicantResponses];
+
+export type KbRemoveReplicantData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID
+         */
+        id: string;
+        /**
+         * Replicant Group Project ID
+         */
+        group_id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}/replicants/{group_id}';
+};
+
+export type KbRemoveReplicantErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbRemoveReplicantError = KbRemoveReplicantErrors[keyof KbRemoveReplicantErrors];
+
+export type KbRemoveReplicantResponses = {
+    200: KbRecordDetail;
+};
+
+export type KbRemoveReplicantResponse = KbRemoveReplicantResponses[keyof KbRemoveReplicantResponses];
 
 export type KbUpdateRecordTagsData = {
     body: UpdateKbRecordTagsCommand;
@@ -44391,6 +45739,130 @@ export type KbRunSmartGroupResponses = {
 };
 
 export type KbRunSmartGroupResponse = KbRunSmartGroupResponses[keyof KbRunSmartGroupResponses];
+
+export type KbCreateSmartRuleData = {
+    body: CreateKbSmartRuleCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/smart-rules';
+};
+
+export type KbCreateSmartRuleErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbCreateSmartRuleError = KbCreateSmartRuleErrors[keyof KbCreateSmartRuleErrors];
+
+export type KbCreateSmartRuleResponses = {
+    200: KbSmartRule;
+};
+
+export type KbCreateSmartRuleResponse = KbCreateSmartRuleResponses[keyof KbCreateSmartRuleResponses];
+
+export type KbDeleteSmartRuleData = {
+    body?: never;
+    path: {
+        /**
+         * Smart Rule ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-rules/{id}';
+};
+
+export type KbDeleteSmartRuleErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbDeleteSmartRuleError = KbDeleteSmartRuleErrors[keyof KbDeleteSmartRuleErrors];
+
+export type KbDeleteSmartRuleResponses = {
+    200: unknown;
+};
+
+export type KbUpdateSmartRuleData = {
+    body: UpdateKbSmartRuleCommand;
+    path: {
+        /**
+         * Smart Rule ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-rules/{id}';
+};
+
+export type KbUpdateSmartRuleErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbUpdateSmartRuleError = KbUpdateSmartRuleErrors[keyof KbUpdateSmartRuleErrors];
+
+export type KbUpdateSmartRuleResponses = {
+    200: KbSmartRule;
+};
+
+export type KbUpdateSmartRuleResponse = KbUpdateSmartRuleResponses[keyof KbUpdateSmartRuleResponses];
+
+export type KbRunSmartRuleData = {
+    body?: never;
+    path: {
+        /**
+         * Smart Rule ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-rules/{id}/run';
+};
+
+export type KbRunSmartRuleErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbRunSmartRuleError = KbRunSmartRuleErrors[keyof KbRunSmartRuleErrors];
+
+export type KbRunSmartRuleResponses = {
+    200: KbSmartRuleRunResult;
+};
+
+export type KbRunSmartRuleResponse = KbRunSmartRuleResponses[keyof KbRunSmartRuleResponses];
+
+export type KbListTagsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional KB database UUID filter
+         */
+        databaseId?: string;
+    };
+    url: '/kb/v1/tags';
+};
+
+export type KbListTagsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbListTagsError = KbListTagsErrors[keyof KbListTagsErrors];
+
+export type KbListTagsResponses = {
+    200: KbTagCountsResponse;
+};
+
+export type KbListTagsResponse = KbListTagsResponses[keyof KbListTagsResponses];
 
 export type MessageTimelineData = {
     body?: never;
@@ -47211,6 +48683,350 @@ export type PatchViewHandlerError = PatchViewHandlerErrors[keyof PatchViewHandle
 export type PatchViewHandlerResponses = {
     200: unknown;
 };
+
+export type SkillsV1ListBindingsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional target entity kind filter.
+         */
+        targetKind?: null | SkillBindingTargetKind;
+        /**
+         * Optional target entity ID filter.
+         */
+        targetId?: string | null;
+        /**
+         * Optional skill UUID filter.
+         */
+        skillId?: string | null;
+    };
+    url: '/skills/v1/bindings';
+};
+
+export type SkillsV1ListBindingsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ListBindingsError = SkillsV1ListBindingsErrors[keyof SkillsV1ListBindingsErrors];
+
+export type SkillsV1ListBindingsResponses = {
+    200: ListSkillBindingsResponse;
+};
+
+export type SkillsV1ListBindingsResponse = SkillsV1ListBindingsResponses[keyof SkillsV1ListBindingsResponses];
+
+export type SkillsV1CreateBindingData = {
+    body: CreateSkillBindingCommand;
+    path?: never;
+    query?: never;
+    url: '/skills/v1/bindings';
+};
+
+export type SkillsV1CreateBindingErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1CreateBindingError = SkillsV1CreateBindingErrors[keyof SkillsV1CreateBindingErrors];
+
+export type SkillsV1CreateBindingResponses = {
+    200: SkillBindingRecord;
+};
+
+export type SkillsV1CreateBindingResponse = SkillsV1CreateBindingResponses[keyof SkillsV1CreateBindingResponses];
+
+export type SkillsV1DeleteBindingData = {
+    body?: never;
+    path: {
+        /**
+         * Skill binding UUID
+         */
+        binding_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/bindings/{binding_id}';
+};
+
+export type SkillsV1DeleteBindingErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1DeleteBindingError = SkillsV1DeleteBindingErrors[keyof SkillsV1DeleteBindingErrors];
+
+export type SkillsV1DeleteBindingResponses = {
+    200: DeleteSkillBindingResponse;
+};
+
+export type SkillsV1DeleteBindingResponse = SkillsV1DeleteBindingResponses[keyof SkillsV1DeleteBindingResponses];
+
+export type SkillsV1GetSessionData = {
+    body?: never;
+    path: {
+        /**
+         * Runtime session identifier
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/sessions/{session_id}';
+};
+
+export type SkillsV1GetSessionErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1GetSessionError = SkillsV1GetSessionErrors[keyof SkillsV1GetSessionErrors];
+
+export type SkillsV1GetSessionResponses = {
+    200: SkillSessionState;
+};
+
+export type SkillsV1GetSessionResponse = SkillsV1GetSessionResponses[keyof SkillsV1GetSessionResponses];
+
+export type SkillsV1LoadSessionSkillData = {
+    body: SessionLoadSkillCommand;
+    path: {
+        /**
+         * Runtime session identifier
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/sessions/{session_id}/load';
+};
+
+export type SkillsV1LoadSessionSkillErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1LoadSessionSkillError = SkillsV1LoadSessionSkillErrors[keyof SkillsV1LoadSessionSkillErrors];
+
+export type SkillsV1LoadSessionSkillResponses = {
+    200: SkillSessionState;
+};
+
+export type SkillsV1LoadSessionSkillResponse = SkillsV1LoadSessionSkillResponses[keyof SkillsV1LoadSessionSkillResponses];
+
+export type SkillsV1UnloadSessionSkillData = {
+    body: SessionUnloadSkillCommand;
+    path: {
+        /**
+         * Runtime session identifier
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/sessions/{session_id}/unload';
+};
+
+export type SkillsV1UnloadSessionSkillErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1UnloadSessionSkillError = SkillsV1UnloadSessionSkillErrors[keyof SkillsV1UnloadSessionSkillErrors];
+
+export type SkillsV1UnloadSessionSkillResponses = {
+    200: SkillSessionState;
+};
+
+export type SkillsV1UnloadSessionSkillResponse = SkillsV1UnloadSessionSkillResponses[keyof SkillsV1UnloadSessionSkillResponses];
+
+export type SkillsV1ListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional scope filter (`system`, `personal`, `team`, or `extension`).
+         */
+        scopeKind?: null | SkillScopeKind;
+        /**
+         * When `true`, return only skills whose effective runtime `enabled` flag is `true`.
+         */
+        enabledOnly?: boolean | null;
+        /**
+         * Case-insensitive substring filter over title, slug, description, and tags.
+         */
+        query?: string | null;
+        /**
+         * Optional exact lowercase tag filter.
+         */
+        tag?: string | null;
+        /**
+         * Optional team UUID filter.
+         */
+        teamId?: string | null;
+        /**
+         * Include archived personal/team skills when `true`.
+         */
+        includeArchived?: boolean | null;
+    };
+    url: '/skills/v1/skills';
+};
+
+export type SkillsV1ListErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ListError = SkillsV1ListErrors[keyof SkillsV1ListErrors];
+
+export type SkillsV1ListResponses = {
+    200: ListRegisteredSkillsResponse;
+};
+
+export type SkillsV1ListResponse = SkillsV1ListResponses[keyof SkillsV1ListResponses];
+
+export type SkillsV1CreateData = {
+    body: CreateRegisteredSkillCommand;
+    path?: never;
+    query?: never;
+    url: '/skills/v1/skills';
+};
+
+export type SkillsV1CreateErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1CreateError = SkillsV1CreateErrors[keyof SkillsV1CreateErrors];
+
+export type SkillsV1CreateResponses = {
+    200: RegisteredSkillDetail;
+};
+
+export type SkillsV1CreateResponse = SkillsV1CreateResponses[keyof SkillsV1CreateResponses];
+
+export type SkillsV1ArchiveData = {
+    body?: never;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}';
+};
+
+export type SkillsV1ArchiveErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ArchiveError = SkillsV1ArchiveErrors[keyof SkillsV1ArchiveErrors];
+
+export type SkillsV1ArchiveResponses = {
+    200: ArchiveRegisteredSkillResponse;
+};
+
+export type SkillsV1ArchiveResponse = SkillsV1ArchiveResponses[keyof SkillsV1ArchiveResponses];
+
+export type SkillsV1GetData = {
+    body?: never;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}';
+};
+
+export type SkillsV1GetErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1GetError = SkillsV1GetErrors[keyof SkillsV1GetErrors];
+
+export type SkillsV1GetResponses = {
+    200: RegisteredSkillDetail;
+};
+
+export type SkillsV1GetResponse = SkillsV1GetResponses[keyof SkillsV1GetResponses];
+
+export type SkillsV1UpdateData = {
+    body: UpdateRegisteredSkillCommand;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}';
+};
+
+export type SkillsV1UpdateErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1UpdateError = SkillsV1UpdateErrors[keyof SkillsV1UpdateErrors];
+
+export type SkillsV1UpdateResponses = {
+    200: RegisteredSkillDetail;
+};
+
+export type SkillsV1UpdateResponse = SkillsV1UpdateResponses[keyof SkillsV1UpdateResponses];
+
+export type SkillsV1ToggleData = {
+    body: ToggleRegisteredSkillCommand;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}/toggle';
+};
+
+export type SkillsV1ToggleErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ToggleError = SkillsV1ToggleErrors[keyof SkillsV1ToggleErrors];
+
+export type SkillsV1ToggleResponses = {
+    200: ToggleRegisteredSkillResponse;
+};
+
+export type SkillsV1ToggleResponse = SkillsV1ToggleResponses[keyof SkillsV1ToggleResponses];
 
 export type ListSlackImportsData = {
     body?: never;

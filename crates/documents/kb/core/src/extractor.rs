@@ -1,4 +1,4 @@
-//! Synchronous clean-room text, metadata, `.eml`, and `@link` extraction.
+//! Synchronous clean-room text, metadata, MIME, `.eml`, and `@link` extraction.
 
 #[cfg(test)]
 mod test;
@@ -19,8 +19,48 @@ const MAX_EML_MULTIPART_DEPTH: usize = 8;
 const MAX_PDF_STREAM_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_TOTAL_PDF_DECOMPRESSED_BYTES: usize = MAX_KB_PAYLOAD_BYTES;
 
-/// Extract plain text, SHA-256, byte size, structured metadata, and `@links`
-/// from a KB record capture command.
+/// Resolve canonical MIME content type from normalized file extension and magic bytes.
+pub fn infer_mime_type(file_type: &str, bytes: &[u8]) -> String {
+    if bytes.starts_with(b"%PDF-") {
+        return "application/pdf".to_string();
+    }
+    if bytes.len() >= 8 && bytes[..8] == [137, 80, 78, 71, 13, 10, 26, 10] {
+        return "image/png".to_string();
+    }
+    if bytes.len() >= 3 && bytes[..3] == [0xFF, 0xD8, 0xFF] {
+        return "image/jpeg".to_string();
+    }
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        return "image/gif".to_string();
+    }
+    if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        return "image/webp".to_string();
+    }
+
+    match file_type
+        .trim()
+        .trim_start_matches('.')
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "pdf" => "application/pdf".to_string(),
+        "png" => "image/png".to_string(),
+        "jpg" | "jpeg" => "image/jpeg".to_string(),
+        "webp" => "image/webp".to_string(),
+        "gif" => "image/gif".to_string(),
+        "svg" => "image/svg+xml".to_string(),
+        "md" | "markdown" => "text/markdown; charset=utf-8".to_string(),
+        "html" | "htm" => "text/html; charset=utf-8".to_string(),
+        "eml" => "message/rfc822".to_string(),
+        "txt" => "text/plain; charset=utf-8".to_string(),
+        "json" => "application/json".to_string(),
+        "csv" => "text/csv; charset=utf-8".to_string(),
+        _ => "application/octet-stream".to_string(),
+    }
+}
+
+/// Extract plain text, raw bytes, MIME type, SHA-256, byte size, structured metadata,
+/// and `@links` from a KB record capture command.
 pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, KbError> {
     let raw_bytes = decode_raw_bytes(cmd)?;
     let (file_type, inferred_title) = resolve_file_type_and_title(cmd);
@@ -83,6 +123,14 @@ pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, 
                     .to_string();
             }
         }
+        "jpg" | "jpeg" | "webp" | "gif" => {
+            extracted_text = format!(
+                "{resolved_title} {file_type} image {}",
+                cmd.content.as_deref().unwrap_or("")
+            )
+            .trim()
+            .to_string();
+        }
         _ => {
             if let Some(html) = &cmd.html {
                 let plain = strip_html_tags(html);
@@ -117,14 +165,25 @@ pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, 
         source_meta.insert("sourceUrl".to_string(), serde_json::json!(url));
     }
 
-    let digest_input: &[u8] = if !raw_bytes.is_empty() {
-        &raw_bytes
+    let persisted_bytes: Vec<u8> = if !raw_bytes.is_empty() {
+        raw_bytes
+    } else if cmd.document_id.is_none() && !extracted_text.is_empty() {
+        extracted_text.as_bytes().to_vec()
+    } else {
+        Vec::new()
+    };
+
+    let digest_input: &[u8] = if !persisted_bytes.is_empty() {
+        &persisted_bytes
     } else {
         extracted_text.as_bytes()
     };
     let byte_size = digest_input.len() as i64;
     let content_sha256 = sha256_hex(digest_input);
+    let mime_type = infer_mime_type(&file_type, &persisted_bytes);
+    source_meta.insert("mimeType".to_string(), serde_json::json!(&mime_type));
     let snippet = build_snippet(&extracted_text);
+
     // Extract mentions from raw inputs before HTML stripping removes `<m-document-mention>` tags.
     let mut mentioned_document_ids = Vec::new();
     for src in [
@@ -146,6 +205,10 @@ pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, 
     Ok(ExtractedPayload {
         name: resolved_title,
         file_type,
+        mime_type,
+        raw_bytes: persisted_bytes,
+        content_location: None,
+        uploaded: false,
         extracted_text,
         snippet,
         content_sha256,
@@ -217,13 +280,23 @@ fn resolve_file_type_and_title(cmd: &CreateKbRecordCommand) -> (String, String) 
     let inferred_ext = raw_title
         .rsplit_once('.')
         .map(|(_, ext)| ext.trim().to_ascii_lowercase())
-        .filter(|ext| !ext.is_empty() && ext.len() <= 16);
+        .filter(|ext| !ext.is_empty() && ext.len() <= 16)
+        .map(|ext| match ext.as_str() {
+            "markdown" => "md".to_string(),
+            "htm" => "html".to_string(),
+            _ => ext,
+        });
 
     let explicit_ft = cmd
         .file_type
         .as_deref()
         .map(|ft| ft.trim().trim_start_matches('.').to_ascii_lowercase())
-        .filter(|ft| !ft.is_empty());
+        .filter(|ft| !ft.is_empty())
+        .map(|ft| match ft.as_str() {
+            "markdown" => "md".to_string(),
+            "htm" => "html".to_string(),
+            _ => ft,
+        });
 
     let file_type = if let Some(ft) = explicit_ft {
         ft

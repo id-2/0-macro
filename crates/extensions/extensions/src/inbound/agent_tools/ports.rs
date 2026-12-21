@@ -781,6 +781,18 @@ pub trait ExtensionManagement: Send + Sync + 'static {
         caller: &Caller,
         query: HealthQuery,
     ) -> Result<HealthReport, ManagementError>;
+    /// The surface catalog with the caller's live exclusive slot holders. Writes nothing. Hosts
+    /// without the platform answer `host_unavailable`.
+    async fn surfaces(
+        &self,
+        _caller: &Caller,
+        _query: SurfacesQuery,
+    ) -> Result<SurfacesReport, ManagementError> {
+        Err(ManagementError::new(
+            codes::HOST_UNAVAILABLE,
+            "Extensions are not available here.",
+        ))
+    }
     /// `plan`. Writes one operation row in phase `planned` and no profile row.
     async fn plan(&self, caller: &Caller, request: PlanRequest) -> Result<Plan, ManagementError>;
     /// `apply`. For a [`CallerKind::Program`] without a matching consent row the
@@ -852,6 +864,29 @@ pub trait ExtensionManagement: Send + Sync + 'static {
             "Extensions are not available here.",
         ))
     }
+}
+
+/// Query of `ReadExtensionSurfaces`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SurfacesQuery {
+    /// Profile; the caller's selected profile when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_id: Option<Uuid>,
+}
+
+/// Result of `ReadExtensionSurfaces`: the same shape the Plugin Guide copies for an agent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SurfacesReport {
+    /// The surface catalog (`surfaces.json`).
+    pub catalog: extension_manifest::SurfaceCatalog,
+    /// Exclusive slot holders of the profile: `<slot>[:<qualifier>]` to `<package>/<contribution>`.
+    pub slot_holders: BTreeMap<String, String>,
+    /// Enabled package ids of the profile, sorted; empty in safe mode.
+    pub enabled_packages: Vec<String>,
+    /// Whether safe mode is on for the caller.
+    pub safe_mode: bool,
 }
 
 /// Result of `SetExtensionSafeMode`.

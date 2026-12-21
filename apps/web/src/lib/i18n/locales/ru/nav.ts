@@ -12,6 +12,7 @@ export default {
   tasks: 'Задачи',
   calendar: 'Календарь',
   agents: 'Агенты',
+  skills: 'Навыки',
   customers: 'Клиенты',
   contacts: 'Контакты',
   calls: 'Звонки',

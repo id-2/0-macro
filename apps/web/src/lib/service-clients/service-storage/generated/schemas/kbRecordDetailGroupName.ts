@@ -6,6 +6,6 @@
  */
 
 /**
- * Group name if filed.
+ * Primary Group name if filed.
  */
 export type KbRecordDetailGroupName = string | null;

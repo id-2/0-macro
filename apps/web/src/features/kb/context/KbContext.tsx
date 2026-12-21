@@ -2,8 +2,6 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { debouncedDependent } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { throwOnErr } from '@core/util/result';
-import { storageServiceClient } from '@service-storage/client';
 import type { KbRecordSummary } from '@service-storage/generated/schemas/kbRecordSummary';
 import type { KbSmartGroup } from '@service-storage/generated/schemas/kbSmartGroup';
 import type { KbSortField } from '@service-storage/generated/schemas/kbSortField';
@@ -20,11 +18,13 @@ import {
 import { fileToCreateKbRecordCommand } from '../core/file-capture';
 import { buildKbUri, parseKbUri } from '../core/kb-uri';
 import {
+  createKbRecord,
   invalidateKbAll,
   type KbScope,
   useKbBootstrapQuery,
   useKbRecordDetailQuery,
   useKbRecordsQuery,
+  useKbTagsQuery,
 } from '../queries/use-kb';
 
 export type KbInspectorTab = 'info' | 'preview' | 'links' | 'seeAlso' | 'tags';
@@ -32,10 +32,16 @@ export type KbInspectorTab = 'info' | 'preview' | 'links' | 'seeAlso' | 'tags';
 export type KbDialogState =
   | { kind: 'closed' }
   | { kind: 'new-database' }
-  | { kind: 'new-group'; databaseId: string }
+  | {
+      kind: 'new-group';
+      databaseId: string;
+      parentGroupId?: string;
+      parentGroupName?: string;
+    }
   | { kind: 'quick-capture' }
   | { kind: 'new-smart-group' }
-  | { kind: 'edit-smart-group'; smartGroup: KbSmartGroup };
+  | { kind: 'edit-smart-group'; smartGroup: KbSmartGroup }
+  | { kind: 'smart-rules'; databaseId: string };
 
 export interface KbInitialParams {
   recordId?: string;
@@ -134,6 +140,15 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
   });
   const detailQuery = useKbRecordDetailQuery(selectedRecordId);
 
+  const tagsDatabaseFilter = createMemo(() => {
+    const current = scope();
+    if (current.kind === 'database' || current.kind === 'group') {
+      return current.databaseId || undefined;
+    }
+    return undefined;
+  });
+  const tagsQuery = useKbTagsQuery(tagsDatabaseFilter);
+
   const applyInitialParams = (next: KbInitialParams) => {
     const key = serializeInitial(next);
     if (key === lastInitialKey) return;
@@ -183,8 +198,16 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     fireAndForget(recordsQuery.fetchNextPage(), 'kb');
   };
 
-  // Collect all known tags across visible records for sidebar filtering.
+  // Prefer database-wide server tag counts so the sidebar displays all tags across the database,
+  // falling back to tags on loaded records while the tag list query is resolving.
   const visibleTags = createMemo(() => {
+    const serverTags = tagsQuery.data;
+    if (serverTags !== undefined) {
+      return serverTags.map((tag) => ({
+        name: tag.name,
+        count: tag.recordCount,
+      }));
+    }
     const map = new Map<string, number>();
     for (const item of visibleRecords()) {
       for (const tag of item.tags) {
@@ -293,9 +316,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
                 ? 'mail_forward'
                 : batch.source,
             });
-            const created = await throwOnErr(() =>
-              storageServiceClient.kb.createRecord(cmd)
-            );
+            const created = await createKbRecord(cmd);
             capturedIds.push(created.id);
           } catch {
             failedCount += 1;
@@ -341,6 +362,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     setDialog,
     bootstrapQuery,
     recordsQuery,
+    tagsQuery,
     visibleRecords,
     hasMoreRecords,
     loadMoreRecords,
@@ -361,10 +383,14 @@ export type KbContextValue = ReturnType<typeof createKbContextValue>;
 const KbContext = createContext<KbContextValue>();
 
 export function KbProvider(
-  props: ParentProps<{ initial?: Accessor<KbInitialParams> }>
+  props: ParentProps<{
+    initial?: Accessor<KbInitialParams>;
+    value?: KbContextValue;
+  }>
 ) {
-  const value = createKbContextValue(props.initial?.() ?? {});
+  const value = props.value ?? createKbContextValue(props.initial?.() ?? {});
   createEffect(() => {
+    if (props.value) return;
     const next = props.initial?.();
     if (next) value.applyInitialParams(next);
   });

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            SELECT s.id\n            FROM skills s\n            WHERE s.slug = $2\n              AND s.archived_at IS NULL\n              AND (\n                  s.scope_kind IN ('system', 'extension')\n                  OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)\n                  OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))\n              )\n            ORDER BY\n                CASE s.scope_kind\n                    WHEN 'personal' THEN 0\n                    WHEN 'team' THEN 1\n                    WHEN 'extension' THEN 2\n                    ELSE 3\n                END ASC,\n                s.updated_at DESC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "95873aaf1db721a6ee8f76c308975dafdcbea5fc31ee634a7f90b26ea41b5a4b"
+}

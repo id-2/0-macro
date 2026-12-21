@@ -2,6 +2,7 @@ export {
   type CreateKbDatabaseOptions,
   type CreateKbGroupOptions,
   KbDatabase,
+  type KbTagSummary,
 } from './database';
 export { KbGroup } from './group';
 export {
@@ -13,6 +14,9 @@ export {
   type SearchKbOptions,
 } from './namespace';
 export {
+  type KbClassifyGroupHit,
+  type KbClassifyResult,
+  type KbClassifyTagHit,
   KbRecord,
   type KbSeeAlsoHit,
   type UpdateKbRecordOptions,
@@ -25,3 +29,10 @@ export {
   type KbSmartGroupFilter,
   type UpdateKbSmartGroupOptions,
 } from './smart-group';
+export {
+  type CreateKbSmartRuleOptions,
+  KbSmartRule,
+  type KbSmartRuleActionSpec,
+  type KbSmartRuleExecution,
+  type UpdateKbSmartRuleOptions,
+} from './smart-rule';

@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, skill_id, revision_number, content_sha256, markdown_body,\n                   frontmatter_json, created_by, created_at\n            FROM skill_revisions\n            WHERE id = $2 AND skill_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "skill_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "revision_number",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "content_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "markdown_body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "frontmatter_json",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d961c448fc14c2d7f195255b8f73feb2fb27b1f9c945040571960971dce181b1"
+}

@@ -170,6 +170,11 @@ use {
     kb_outbound::pg_kb_repo::PgKbRepo,
 };
 use {
+    skills_registry_core::service::SkillsRegistryServiceImpl,
+    skills_registry_inbound::axum_router::SkillsRegistryRouterState,
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
+};
+use {
     notification_core::service::NotificationReaderService,
     notification_core::service::PlatformArnConfig,
     notification_core::service::SqsNotificationIngress,
@@ -1398,8 +1403,12 @@ async fn run_server() -> anyhow::Result<()> {
         )),
     ));
     let extensions_state = extensions_platform.router_state(authorization_state.clone());
+    let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
+        db.clone(),
+        extensions_platform.catalog(),
+    );
     let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
-        extensions_platform.management(),
+        extensions_platform.management_with_tools(extensions_tools),
         extensions_platform.tool_decision(),
         dss_auth_key.as_ref(),
     );
@@ -1421,10 +1430,6 @@ async fn run_server() -> anyhow::Result<()> {
         transcriber: Arc::new(
             extensions::inbound::http::dictation::UnconfiguredDictationTranscriber,
         ),
-        authorization: authorization_state.clone(),
-    };
-    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
-        pool: db.clone(),
         authorization: authorization_state.clone(),
     };
     consumer_tracker.spawn(crate::extensions_runtime::run_lifecycle_consumer(
@@ -1847,7 +1852,7 @@ async fn run_server() -> anyhow::Result<()> {
         authorization_state.clone(),
     );
     let task_dedup_service: Arc<dyn TaskDuplicateDetection> = Arc::new(TaskDedupService::new(
-        TextEmbedding3Small::new(openai_api_key),
+        TextEmbedding3Small::new(openai_api_key.clone()),
         PgTaskVectorDb::new(db.clone()),
         CohereReranker::new(cohere_api_key),
         Arc::new(AgentDuplicateJudge::new(
@@ -2197,9 +2202,30 @@ async fn run_server() -> anyhow::Result<()> {
             document_ai_usage,
         ));
     // The file-document routes read and write what the matching AI tools do.
+    let s3_raw_client = rox_aws_config::s3_client().await;
+    let kb_service = Arc::new(KbServiceImpl::with_adapters(
+        PgKbRepo::new(db.clone()),
+        kb_outbound::s3_blob_store::S3KbBlobStore::new(
+            s3_raw_client.clone(),
+            config.document_storage_bucket.to_string(),
+        ),
+        kb_outbound::model_embedder::ModelKbEmbedder::new(TextEmbedding3Small::new(
+            openai_api_key.clone(),
+        )),
+        kb_outbound::routine_runner::RoutineServiceKbRunner::new(
+            routines_outbound::RoutineClient::new(
+                service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
+                config.internal_api_key.as_ref(),
+            )?,
+        ),
+    ));
+    consumer_tracker.spawn(crate::kb_smart_rules::run(
+        kb_service.clone(),
+        consumer_cancellation_token.clone(),
+    ));
     let document_files = Arc::new(documents_outbound::s3_document_files::S3DocumentFiles::new(
         db.clone(),
-        rox_aws_config::s3_client().await,
+        s3_raw_client,
         config.document_storage_bucket.to_string(),
     ));
     let word_documents = Arc::new(documents_core::word_document::WordDocumentService::new(
@@ -2211,6 +2237,27 @@ async fn run_server() -> anyhow::Result<()> {
         document_files.clone(),
         config.document_permission_jwt.as_ref().to_string(),
     ));
+    // Extension host calls act through the same document, task, message and
+    // model services the app uses, with the caller's own access.
+    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
+        pool: db.clone(),
+        authorization: authorization_state.clone(),
+        host_calls: Arc::new(crate::extensions_host_calls::HostCallBackends {
+            workspace: Arc::new(crate::extensions_host_calls::ServiceWorkspace {
+                documents: document_service.clone(),
+                access: entity_access_service.clone(),
+                editing_worker: editing_worker.clone(),
+                document_permission_jwt: config.document_permission_jwt.as_ref().to_string(),
+                properties: system_properties_service.clone(),
+                messages: message_service.clone(),
+            }),
+            platform: extensions_platform.clone(),
+            recorder: ai_usage_outbound::composition::pg_recorder_with_enforcement(
+                db.clone(),
+                config.enable_ai_usage_enforcement,
+            ),
+        }),
+    };
     let bot_trigger_router = channel_bots_inbound::BotTriggerRouter::new_with_admission(
         message_service.clone(),
         conversation_access.clone(),
@@ -3253,6 +3300,9 @@ async fn run_server() -> anyhow::Result<()> {
             event_broker_tracker.clone(),
         ),
     ));
+    // The KB REST routes and the external source capture route write through one service.
+    let kb_source_fetcher = kb_outbound::http_source_fetcher::HttpKbSourceFetcher::new()
+        .context("failed to build the knowledge base capture HTTP client")?;
     let api_context = ApiContext {
         search_term_matching,
         search_lanes: Arc::new(search_service_core::search_lanes::SearchLanes::new(
@@ -3280,8 +3330,18 @@ async fn run_server() -> anyhow::Result<()> {
             entity_access_service.clone(),
             authorization_state.clone(),
         ),
-        kb_state: KbRouterState::new(
-            Arc::new(KbServiceImpl::new(PgKbRepo::new(db.clone()))),
+        kb_state: KbRouterState::new(kb_service.clone(), authorization_state.clone()),
+        kb_capture_state: kb_inbound::capture_router::KbCaptureRouterState::new(
+            Arc::new(kb_core::capture::KbCaptureService::new(
+                kb_service,
+                kb_source_fetcher,
+            )),
+            authorization_state.clone(),
+        ),
+        skills_registry_state: SkillsRegistryRouterState::new(
+            Arc::new(SkillsRegistryServiceImpl::new(PgSkillsRegistryRepo::new(
+                db.clone(),
+            ))),
             authorization_state.clone(),
         ),
         favorites_service,

@@ -6,6 +6,6 @@
  */
 
 /**
- * Group `"Project"."id"` if filed.
+ * Primary Group `"Project"."id"` if filed.
  */
 export type KbRecordDetailGroupId = string | null;

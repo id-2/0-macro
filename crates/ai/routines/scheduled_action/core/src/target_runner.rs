@@ -24,7 +24,7 @@ use super::{
         ExecutionResource, ExecutionResourceType, MAX_ACTION_TIME, ResolvedTaskTarget,
         RoutineAppsError, ScheduledAction,
     },
-    ports::RoutineAgents,
+    ports::{RoutineAgents, RoutineSkills},
     sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
 };
 
@@ -39,6 +39,7 @@ const MAX_STATUS_FAILURES: u8 = 5;
 pub struct TargetRunner<Sessions> {
     sessions: Arc<Sessions>,
     sponsored: Option<SponsoredRunBinder>,
+    skills: Option<Arc<dyn RoutineSkills>>,
 }
 
 /// Where a sponsored step's run is recorded as open, and what signs the
@@ -55,7 +56,16 @@ impl<Sessions> TargetRunner<Sessions> {
         Self {
             sessions,
             sponsored: None,
+            skills: None,
         }
+    }
+
+    /// Give each agent step the skills bound to its routine, resolved when
+    /// the step's session is prepared.
+    #[must_use]
+    pub fn with_skills(mut self, skills: Arc<dyn RoutineSkills>) -> Self {
+        self.skills = Some(skills);
+        self
     }
 
     /// Charge sponsored steps' brain calls to their schedule's payer: each
@@ -86,11 +96,21 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         // Recorded before any await, so cleanup reaches a partially prepared session.
         handle.agent = Some(bot_id);
         let identity = session_action(owner, handle, bot_id);
+        // Resolved now, not when the routine was saved: the run uses the
+        // bindings as they stand, and a skill failing its digest check is
+        // left out. Nothing is prepared when they cannot be read.
+        let instructions = match (&self.skills, action.id) {
+            (Some(skills), Some(routine)) => skills
+                .bound_instructions(owner, routine)
+                .await
+                .context("could not resolve the routine's bound skills")?,
+            _ => None,
+        };
         let prepared = self
             .sessions
             .prepare(PrepareRoutineSession {
                 billing: Default::default(),
-                instructions: None,
+                instructions,
                 selection: ValidateRoutineSession {
                     owner: identity.owner.clone(),
                     bot_id,

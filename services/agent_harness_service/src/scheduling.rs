@@ -945,7 +945,12 @@ where
         ProgramRunner::new(
             Arc::new(
                 TargetRunner::new(Arc::clone(&sessions))
-                    .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone()),
+                    .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone())
+                    .with_skills(Arc::new(
+                        scheduled_action_outbound::registry_routine_skills::RegistryRoutineSkills::new(
+                            agent_tools::build_skills_registry_tool_context(db.clone()).service,
+                        ),
+                    )),
             ),
             Arc::clone(&event_content),
         )

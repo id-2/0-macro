@@ -8,6 +8,9 @@ use uuid::Uuid;
 /// Canonical URI scheme prefix for Knowledge Base items.
 pub const KB_URI_PREFIX: &str = "rox://kb/";
 
+/// Content-addressed object storage prefix for raw Knowledge Base blobs.
+pub const KB_BLOB_KEY_PREFIX: &str = "kb/blobs/";
+
 /// Default pagination limit for KB search and Smart Group runs.
 pub const DEFAULT_KB_LIMIT: i64 = 25;
 
@@ -23,12 +26,29 @@ pub const MAX_KB_BASE64_LEN: usize = 14 * 1024 * 1024;
 /// Maximum number of tag names or option IDs allowed in a single tag mutation batch.
 pub const MAX_KB_TAG_BATCH: usize = 64;
 
+/// Maximum number of actions allowed on a single KB Smart Rule.
+pub const MAX_KB_SMART_RULE_ACTIONS: usize = 16;
+
+/// Shortest interval between runs of a `scheduled` Smart Rule, in minutes.
+pub const MIN_KB_SMART_RULE_INTERVAL_MINUTES: i32 = 15;
+
+/// Longest interval between runs of a `scheduled` Smart Rule (30 days), in minutes.
+pub const MAX_KB_SMART_RULE_INTERVAL_MINUTES: i32 = 43_200;
+
+/// Expected vector dimensionality for KB embeddings.
+pub const KB_EMBEDDING_DIMS: usize = 1536;
+
 /// Kind discriminator stored inside `saved_view.config`.
 pub const KB_SMART_GROUP_KIND: &str = "kb_smart_group";
 
 /// Build the canonical `rox://kb/<document_id>` URI for a KB record.
 pub fn kb_record_uri(document_id: &str) -> String {
     format!("{KB_URI_PREFIX}{document_id}")
+}
+
+/// Build the content-addressed `kb/blobs/<sha256>` storage key for a raw KB file blob.
+pub fn kb_blob_key(sha256_hex: &str) -> String {
+    format!("{KB_BLOB_KEY_PREFIX}{sha256_hex}")
 }
 
 /// Parse a raw document ID or canonical `rox://kb/<document_id>` URI.
@@ -47,7 +67,8 @@ pub fn parse_kb_record_id(input: &str) -> Result<String, KbError> {
         ));
     }
 
-    if let Some(rest) = trimmed.strip_prefix(KB_URI_PREFIX) {
+    if lower.starts_with(KB_URI_PREFIX) {
+        let rest = &trimmed[KB_URI_PREFIX.len()..];
         let id = rest.split(['?', '#']).next().unwrap_or("").trim();
         if id.is_empty() || id.contains('/') {
             return Err(KbError::BadRequest("invalid rox://kb/<id> URI".into()));
@@ -67,7 +88,7 @@ pub fn parse_kb_record_id(input: &str) -> Result<String, KbError> {
 /// Domain errors for Knowledge Base operations.
 #[derive(Debug, Error)]
 pub enum KbError {
-    /// Target record, group, database, or smart group was not found or not accessible.
+    /// Target record, group, database, smart group, or smart rule was not found or not accessible.
     #[error("knowledge base item not found")]
     NotFound,
     /// Caller lacks permission for the requested action.
@@ -225,6 +246,20 @@ pub struct KbTag {
     pub color: Option<String>,
 }
 
+/// Database-wide tag entry with live record count for sidebar navigation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KbTagCount {
+    /// Representative `property_options.id`.
+    pub option_id: Uuid,
+    /// Human-readable tag name.
+    pub name: String,
+    /// Optional hex color (`#RRGGBB`).
+    pub color: Option<String>,
+    /// Number of accessible non-deleted KB records carrying this tag in scope.
+    pub record_count: i64,
+}
+
 /// A Knowledge Base container backed by a root `"Project"`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -265,7 +300,7 @@ pub struct KbGroup {
     pub is_inbox_group: bool,
     /// Optional icon identifier.
     pub icon: Option<String>,
-    /// Count of non-deleted KB records currently filed in this group.
+    /// Count of non-deleted KB records currently filed or replicated in this group.
     pub record_count: i64,
     /// Creation timestamp.
     pub created_at: DateTime<Utc>,
@@ -363,6 +398,168 @@ pub struct KbSmartGroup {
     pub updated_at: DateTime<Utc>,
 }
 
+/// Trigger lifecycle event for a KB Smart Rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[cfg_attr(feature = "ai_tools", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum KbSmartRuleTrigger {
+    /// Evaluated automatically when a record is imported or captured into the database.
+    OnImport,
+    /// Evaluated automatically when tags are modified on a record in the database.
+    OnTag,
+    /// Run across the database every `scheduleIntervalMinutes` as the rule's creator.
+    Scheduled,
+    /// Evaluated only when explicitly executed via Run Rule.
+    Manual,
+}
+
+impl KbSmartRuleTrigger {
+    /// Database string representation.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OnImport => "on_import",
+            Self::OnTag => "on_tag",
+            Self::Scheduled => "scheduled",
+            Self::Manual => "manual",
+        }
+    }
+
+    /// Parse from database string representation.
+    pub fn parse(value: &str) -> Result<Self, KbError> {
+        match value {
+            "on_import" => Ok(Self::OnImport),
+            "on_tag" => Ok(Self::OnTag),
+            "scheduled" => Ok(Self::Scheduled),
+            "manual" => Ok(Self::Manual),
+            other => Err(KbError::BadRequest(format!(
+                "invalid smart rule triggerKind: {other}"
+            ))),
+        }
+    }
+}
+
+/// Resolve the run interval a Smart Rule stores for `trigger`.
+///
+/// `requested` is the interval the caller sent; `stored` is the rule's current
+/// interval on update. A `scheduled` rule needs an interval in
+/// `MIN_KB_SMART_RULE_INTERVAL_MINUTES..=MAX_KB_SMART_RULE_INTERVAL_MINUTES`;
+/// any other trigger keeps none, and sending one with it is rejected.
+pub fn resolve_smart_rule_interval(
+    trigger: KbSmartRuleTrigger,
+    requested: Option<i32>,
+    stored: Option<i32>,
+) -> Result<Option<i32>, KbError> {
+    if trigger != KbSmartRuleTrigger::Scheduled {
+        return match requested {
+            Some(_) => Err(KbError::BadRequest(
+                "scheduleIntervalMinutes is only allowed on scheduled smart rules".into(),
+            )),
+            None => Ok(None),
+        };
+    }
+    let interval = requested.or(stored).ok_or_else(|| {
+        KbError::BadRequest("scheduled smart rules require scheduleIntervalMinutes".into())
+    })?;
+    if !(MIN_KB_SMART_RULE_INTERVAL_MINUTES..=MAX_KB_SMART_RULE_INTERVAL_MINUTES)
+        .contains(&interval)
+    {
+        return Err(KbError::BadRequest(format!(
+            "scheduleIntervalMinutes must be between {MIN_KB_SMART_RULE_INTERVAL_MINUTES} and {MAX_KB_SMART_RULE_INTERVAL_MINUTES}"
+        )));
+    }
+    Ok(Some(interval))
+}
+
+/// An automated action executed by a KB Smart Rule on matching records.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum KbSmartRuleAction {
+    /// Apply one or more tags to the matching record.
+    #[serde(rename_all = "camelCase")]
+    AddTags {
+        /// Tag names to add.
+        tags: Vec<String>,
+    },
+    /// Replicate the matching record into an additional Group in the same database.
+    #[serde(rename_all = "camelCase")]
+    ReplicateToGroup {
+        /// Target Group `"Project"."id"`.
+        group_id: String,
+    },
+    /// Move the matching record into a primary Group in the database (`filed`).
+    #[serde(rename_all = "camelCase")]
+    MoveToGroup {
+        /// Target Group `"Project"."id"`.
+        group_id: String,
+    },
+    /// Start a routine once per rule run that matched one or more records. The
+    /// routine runs as the rule's creator, who must own it.
+    #[serde(rename_all = "camelCase")]
+    RunRoutine {
+        /// Routine (scheduled action) ID.
+        routine_id: Uuid,
+    },
+}
+
+/// A persisted Smart Rule automating tagging, replication, and filing inside a KB database.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KbSmartRule {
+    /// `kb_smart_rules.id` (UUIDv7).
+    pub id: Uuid,
+    /// Owning `kb_databases.id`.
+    pub database_id: Uuid,
+    /// Rule display name.
+    pub name: String,
+    /// Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.
+    pub enabled: bool,
+    /// Trigger event.
+    pub trigger_kind: KbSmartRuleTrigger,
+    /// Minutes between runs of a `scheduled` rule; `None` for every other trigger.
+    pub schedule_interval_minutes: Option<i32>,
+    /// When an enabled `scheduled` rule runs next.
+    pub next_run_at: Option<DateTime<Utc>>,
+    /// When a `scheduled` rule last ran.
+    pub last_run_at: Option<DateTime<Utc>>,
+    /// Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).
+    pub filter_query: String,
+    /// Ordered actions executed when a record matches `filter_query`.
+    pub actions: Vec<KbSmartRuleAction>,
+    /// Creator user ID.
+    pub created_by: String,
+    /// Creation timestamp.
+    pub created_at: DateTime<Utc>,
+    /// Last update timestamp.
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Execution summary returned after manually running a KB Smart Rule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KbSmartRuleRunResult {
+    /// Executed Smart Rule definition.
+    pub rule: KbSmartRule,
+    /// Count of accessible records in the database that matched `filter_query`.
+    pub matched_count: i64,
+    /// IDs of records on which rule actions were applied.
+    pub modified_record_ids: Vec<String>,
+    /// Routines this run started through `run_routine` actions.
+    #[serde(default)]
+    pub started_routine_ids: Vec<Uuid>,
+    /// Routines this run could not start; the record actions still applied.
+    #[serde(default)]
+    pub failed_routine_ids: Vec<Uuid>,
+}
+
+/// Rules an `on_import` or `on_tag` trigger evaluated against one record.
+#[derive(Debug, Clone, Default)]
+pub struct KbTriggeredSmartRules {
+    /// Whether any rule action changed the record.
+    pub modified: bool,
+    /// Rules whose filter matched the record, in evaluation order.
+    pub matched_rules: Vec<KbSmartRule>,
+}
+
 /// Condensed KB record row returned in search, Inbox, and Smart Group lists.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -373,14 +570,29 @@ pub struct KbRecordSummary {
     pub uri: String,
     /// Owning KB database ID.
     pub kb_database_id: Uuid,
-    /// Current Group `"Project"."id"` when filed or scoped.
+    /// Current primary Group `"Project"."id"` when filed.
     pub group_id: Option<String>,
-    /// Current Group name.
+    /// Current primary Group name.
     pub group_name: Option<String>,
+    /// Secondary Group `"Project"."id"`s where this record is replicated.
+    #[serde(default)]
+    pub replicant_group_ids: Vec<String>,
+    /// True when this record has one or more Replicant group memberships.
+    #[serde(default)]
+    pub is_replicant: bool,
     /// Record title / filename.
     pub name: String,
     /// Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).
     pub file_type: String,
+    /// Detected or supplied MIME type (`application/pdf`, `image/png`, `text/markdown`, etc.).
+    #[serde(default)]
+    pub mime_type: Option<String>,
+    /// True when the raw file blob is stored in object storage and retrievable via `/blob`.
+    #[serde(default)]
+    pub uploaded: bool,
+    /// Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true.
+    #[serde(default)]
+    pub content_location: Option<String>,
     /// Inbox triage state.
     pub inbox_state: InboxState,
     /// Capture source.
@@ -469,14 +681,29 @@ pub struct KbRecordDetail {
     pub uri: String,
     /// Owning KB database ID.
     pub kb_database_id: Uuid,
-    /// Group `"Project"."id"` if filed.
+    /// Primary Group `"Project"."id"` if filed.
     pub group_id: Option<String>,
-    /// Group name if filed.
+    /// Primary Group name if filed.
     pub group_name: Option<String>,
+    /// Secondary Group `"Project"."id"`s where this record is replicated.
+    #[serde(default)]
+    pub replicant_group_ids: Vec<String>,
+    /// True when this record has one or more Replicant group memberships.
+    #[serde(default)]
+    pub is_replicant: bool,
     /// Title / filename.
     pub name: String,
     /// Normalized file type.
     pub file_type: String,
+    /// Detected or supplied MIME type.
+    #[serde(default)]
+    pub mime_type: Option<String>,
+    /// True when the raw file blob is stored in object storage and retrievable via `/blob`.
+    #[serde(default)]
+    pub uploaded: bool,
+    /// Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true.
+    #[serde(default)]
+    pub content_location: Option<String>,
     /// Inbox triage state.
     pub inbox_state: InboxState,
     /// Capture source.
@@ -505,6 +732,76 @@ pub struct KbRecordDetail {
     pub created_at: DateTime<Utc>,
     /// Last update timestamp.
     pub updated_at: DateTime<Utc>,
+}
+
+/// Metadata stored in Postgres needed to resolve a record's raw blob from [`super::ports::KbBlobStore`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KbRecordBlobMeta {
+    /// Document ID.
+    pub document_id: String,
+    /// Filename / record title.
+    pub file_name: String,
+    /// Normalized file type extension.
+    pub file_type: String,
+    /// MIME type (`application/pdf`, `image/png`, etc.).
+    pub mime_type: String,
+    /// Content-addressed storage key (`kb/blobs/<sha256>`), if uploaded.
+    pub content_location: Option<String>,
+    /// SHA-256 hex digest.
+    pub content_sha256: Option<String>,
+}
+
+/// Raw file blob payload returned by `GET /kb/v1/records/{id}/blob`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KbBlobPayload {
+    /// Raw file bytes.
+    pub bytes: Vec<u8>,
+    /// MIME content type.
+    pub mime_type: String,
+    /// Suggested download filename.
+    pub file_name: String,
+    /// Content-addressed SHA-256 hex digest.
+    pub content_sha256: Option<String>,
+}
+
+/// A candidate destination Group ranked by KB Classify.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KbClassifyGroupSuggestion {
+    /// Candidate Group `"Project"."id"`.
+    pub group_id: String,
+    /// Candidate Group display name.
+    pub group_name: String,
+    /// Similarity / confidence score in `0.0..=1.0`.
+    pub score: f64,
+    /// Signals contributing to this recommendation (`vector_similarity`, `lexical_overlap`, `tag_overlap`, `group_name_match`).
+    pub reasons: Vec<String>,
+}
+
+/// A candidate Tag ranked by KB Classify.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KbClassifyTagSuggestion {
+    /// Existing `property_options.id`, when present in an accessible Tag Set.
+    pub option_id: Option<Uuid>,
+    /// Tag display name.
+    pub name: String,
+    /// Optional hex color.
+    pub color: Option<String>,
+    /// Similarity / confidence score in `0.0..=1.0`.
+    pub score: f64,
+}
+
+/// Ranked auto-filing recommendations returned by `POST /kb/v1/records/{id}/classify`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct KbClassifyResponse {
+    /// Classified record ID.
+    pub record_id: String,
+    /// Top ranked destination Groups in the record's KB database.
+    pub suggested_groups: Vec<KbClassifyGroupSuggestion>,
+    /// Top ranked Tags not yet applied to the record.
+    pub suggested_tags: Vec<KbClassifyTagSuggestion>,
 }
 
 /// Workspace bootstrap payload returning databases, groups, Smart Groups, and Inbox count.
@@ -580,7 +877,7 @@ pub struct CreateKbGroupCommand {
 }
 
 /// Command to capture a new KB record into Inbox or a specific Group.
-#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateKbRecordCommand {
     /// Existing `"Document"."id"` to wrap as a KB record, if already uploaded.
@@ -675,6 +972,14 @@ pub struct UpdateKbRecordTagsCommand {
     pub scope: Option<TagScope>,
 }
 
+/// Command to replicate a KB record into another Group inside the same KB database.
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateKbReplicantCommand {
+    /// Target Group `"Project"."id"` within the record's KB database.
+    pub group_id: String,
+}
+
 /// Query parameters for `POST /kb/v1/search`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -764,6 +1069,57 @@ pub struct UpdateKbSmartGroupCommand {
     pub revision: Option<i64>,
 }
 
+/// Command to create an automated KB Smart Rule inside a KB database.
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateKbSmartRuleCommand {
+    /// Target KB database UUID.
+    pub database_id: Uuid,
+    /// Display name for the Smart Rule.
+    pub name: String,
+    /// Whether the rule is active for automatic triggers (`true` by default).
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
+    /// Lifecycle trigger (`on_import`, `on_tag`, `scheduled`, or `manual`).
+    pub trigger_kind: KbSmartRuleTrigger,
+    /// Minutes between runs; required for `scheduled` and rejected otherwise.
+    #[serde(default)]
+    pub schedule_interval_minutes: Option<i32>,
+    /// Filter query expression matching records in `database_id`.
+    #[serde(default)]
+    pub filter_query: String,
+    /// Actions executed on matching records.
+    pub actions: Vec<KbSmartRuleAction>,
+}
+
+const fn default_enabled() -> bool {
+    true
+}
+
+/// Command to update an existing KB Smart Rule.
+#[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateKbSmartRuleCommand {
+    /// Optional replacement display name.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Optional enabled toggle.
+    #[serde(default)]
+    pub enabled: Option<bool>,
+    /// Optional replacement trigger kind.
+    #[serde(default)]
+    pub trigger_kind: Option<KbSmartRuleTrigger>,
+    /// Optional replacement run interval for a `scheduled` rule.
+    #[serde(default)]
+    pub schedule_interval_minutes: Option<i32>,
+    /// Optional replacement filter query.
+    #[serde(default)]
+    pub filter_query: Option<String>,
+    /// Optional replacement action list.
+    #[serde(default)]
+    pub actions: Option<Vec<KbSmartRuleAction>>,
+}
+
 /// Repository output from synchronous payload extraction before DB persistence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtractedPayload {
@@ -771,6 +1127,14 @@ pub struct ExtractedPayload {
     pub name: String,
     /// Normalized file type extension.
     pub file_type: String,
+    /// Resolved MIME type (`application/pdf`, `image/png`, `text/markdown`, etc.).
+    pub mime_type: String,
+    /// Raw file or text bytes to persist in content-addressed blob storage when non-empty.
+    pub raw_bytes: Vec<u8>,
+    /// Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true.
+    pub content_location: Option<String>,
+    /// True when `raw_bytes` was uploaded to [`super::ports::KbBlobStore`].
+    pub uploaded: bool,
     /// Extracted plain text indexed in `search_tsv`.
     pub extracted_text: String,
     /// Short preview snippet.

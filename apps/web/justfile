@@ -409,10 +409,10 @@ gen-api *SERVICES:
 gen-dcs-types:
     bun scripts/generate-dcs-types.ts
 
-# Manifest types and JSON Schema of packages/extension-sdk, from crates/extensions/extension_manifest.
+# Manifest types, JSON Schema and surface catalog of packages/extension-sdk, from crates/extensions/extension_manifest.
 gen-extension-sdk-types:
     cargo run -p extension_manifest --features cli --bin export_manifest_types
-    bunx biome format --write {{justfile_directory()}}/../../packages/extension-sdk/src/generated/manifest.ts {{justfile_directory()}}/../../packages/extension-sdk/schema/rox-extension.schema.json
+    bunx biome format --write {{justfile_directory()}}/../../packages/extension-sdk/src/generated/manifest.ts {{justfile_directory()}}/../../packages/extension-sdk/schema/rox-extension.schema.json {{justfile_directory()}}/../../packages/extension-sdk/src/generated/surfaces.json
 
 gen-dcs-types-local:
     MODE=local bun scripts/generate-dcs-types.ts

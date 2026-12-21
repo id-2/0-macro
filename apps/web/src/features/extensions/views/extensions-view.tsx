@@ -1,8 +1,11 @@
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
+import { enableExtensionSurfacesV2 } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { lazyNamed } from '@core/util/lazyNamed';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Dropdown, Tabs, TextField } from '@ui';
-import { createEffect, For, Match, Show, Switch } from 'solid-js';
+import { createEffect, For, Match, Show, Suspense, Switch } from 'solid-js';
 import { EditorialCollections } from '../components/editorial-collections';
 import {
   actionLabel,
@@ -22,11 +25,17 @@ import { PackageBanner, PackageSections } from './shared/package-body';
 import { ProfilesList } from './shared/profiles-list';
 import { RevokeConfirm } from './shared/revoke-confirm';
 
+const PluginGuide = lazyNamed(
+  () => import('./shared/plugin-guide'),
+  'PluginGuide'
+);
+
 const TAB_KEYS = {
   browse: 'extensions.tabBrowse',
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
+  guide: 'extensions.tabGuide',
 } as const;
 
 function busyPackage(screen: ExtensionsScreen): string | undefined {
@@ -39,7 +48,15 @@ function busyPackage(screen: ExtensionsScreen): string | undefined {
 /** Desktop: header with tabs, profile and search; results or the open card below. */
 export function ExtensionsView(props: { screen: ExtensionsScreen }) {
   const screen = () => props.screen;
-  const tab = () => screen().location.tab();
+  const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
+  const tab = () => {
+    const raw = screen().location.tab();
+    return raw === 'guide' && !surfacesFlag().enabled ? 'browse' : raw;
+  };
+  const visibleTabs = () =>
+    (Object.keys(TAB_KEYS) as ExtensionsTab[]).filter(
+      (value) => value !== 'guide' || surfacesFlag().enabled
+    );
   let rootRef: HTMLDivElement | undefined;
   let listHeading: HTMLHeadingElement | undefined;
   let heading: HTMLHeadingElement | undefined;
@@ -111,7 +128,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
           aria-label={t('extensions.tabsLabel')}
           size="md"
           wrap
-          options={(Object.keys(TAB_KEYS) as ExtensionsTab[]).map((value) => ({
+          options={visibleTabs().map((value) => ({
             value,
             label: t(TAB_KEYS[value]),
           }))}
@@ -124,7 +141,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
             selectedId={screen().profile.selected()?.id}
             onSelect={(id) => screen().profile.select(id)}
           />
-          <Show when={tab() !== 'profiles'}>
+          <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
             <TextField
               class="w-64 max-w-full"
               value={screen().location.search().q ?? ''}
@@ -305,6 +322,17 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                 screen().setTab('installed');
               }}
             />
+          </Match>
+          <Match when={tab() === 'guide'}>
+            <Suspense
+              fallback={
+                <p role="status" class="text-sm text-ink-muted">
+                  {t('extensions.loading')}
+                </p>
+              }
+            >
+              <PluginGuide />
+            </Suspense>
           </Match>
           <Match when={true}>
             <Show when={tab() === 'browse'}>

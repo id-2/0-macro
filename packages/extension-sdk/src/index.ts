@@ -194,7 +194,8 @@ export interface DocumentSnapshot {
   readonly teamId?: string;
   readonly title: string;
   readonly markdown: string;
-  readonly revision: number;
+  /** The document's version; pass it back as `expectedRevision` to write. */
+  readonly revision: string;
 }
 
 export interface MemoryEntry {
@@ -269,11 +270,8 @@ export interface HostData {
       projectId?: string;
       limit?: number;
     }): Promise<TaskSnapshot[]>;
-    /** `tasks.write`: status and assignee only. */
-    update(
-      taskId: string,
-      change: { status?: string; assigneeId?: string }
-    ): Promise<TaskSnapshot>;
+    /** `tasks.write`: status only (`not started`, `in progress`, `in review`, `completed`, `canceled`). */
+    update(taskId: string, change: { status: string }): Promise<TaskSnapshot>;
   };
   sessions: {
     /** `sessions.read` */
@@ -365,11 +363,11 @@ export interface HostData {
   documents: {
     /** `documents.read` */
     read(documentId: string): Promise<DocumentSnapshot>;
-    /** `documents.write` */
+    /** `documents.write`: only while the document is still at `expectedRevision`. */
     write(request: {
       documentId: string;
       markdown: string;
-      expectedRevision?: number;
+      expectedRevision: string;
     }): Promise<DocumentSnapshot>;
   };
   memory: {

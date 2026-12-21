@@ -133,6 +133,9 @@ members = [
   "crates/ai/sessions/agent_trigger/core",
   "crates/ai/sessions/agent_trigger/outbound",
   "crates/ai/sessions/dynamic_ui",
+  "crates/ai/skills_registry/core",
+  "crates/ai/skills_registry/inbound",
+  "crates/ai/skills_registry/outbound",
   "crates/ai/suggestions/suggestion_generation/core",
   "crates/ai/suggestions/suggestion_generation/inbound",
   "crates/ai/suggestions/suggestion_generation/outbound",
@@ -292,6 +295,7 @@ members = [
   "crates/documents/kb/core",
   "crates/documents/kb/inbound",
   "crates/documents/kb/outbound",
+  "crates/documents/kb_capture",
   "crates/documents/static_file/core",
   "crates/documents/static_file/inbound",
   "crates/documents/static_file/outbound",
@@ -786,6 +790,7 @@ zlib-rs = { version = "0.6.3", default-features = false, features = ["rust-alloc
 mockall = "0.13"
 nutype = { version = "0.8.0", features = ["serde", "derive_unchecked"] }
 nom = "8"
+notify = "8"
 opus-pure = "0.2.1"
 opentelemetry = { version = "0.31.0", default-features = false }
 opentelemetry-appender-tracing = { version = "0.31.1", default-features = false }
@@ -1365,6 +1370,7 @@ item_filters = { path = "crates/search/item_filters", default-features = false }
 jev_classifier_core = { path = "crates/ai/primitives/jev_classifier/core", default-features = false }
 jev_classifier_outbound = { path = "crates/ai/primitives/jev_classifier/outbound", default-features = false }
 kafka_util = { path = "crates/platform/events/kafka_util" }
+kb_capture = { path = "crates/documents/kb_capture", default-features = false }
 kb_core = { path = "crates/documents/kb/core", default-features = false }
 kb_inbound = { path = "crates/documents/kb/inbound", default-features = false }
 kb_outbound = { path = "crates/documents/kb/outbound", default-features = false }
@@ -1514,6 +1520,9 @@ single_flight = { path = "crates/platform/db/single_flight" }
 skills_core = { path = "crates/ai/code_mode/skills/core", default-features = false }
 skills_inbound = { path = "crates/ai/code_mode/skills/inbound", default-features = false }
 skills_outbound = { path = "crates/ai/code_mode/skills/outbound", default-features = false }
+skills_registry_core = { path = "crates/ai/skills_registry/core" }
+skills_registry_inbound = { path = "crates/ai/skills_registry/inbound", default-features = false }
+skills_registry_outbound = { path = "crates/ai/skills_registry/outbound", default-features = false }
 slack_integration_core = { path = "crates/comms/slack_integration/core", default-features = false }
 slack_integration_inbound = { path = "crates/comms/slack_integration/inbound", default-features = false }
 slack_integration_outbound = { path = "crates/comms/slack_integration/outbound", default-features = false }

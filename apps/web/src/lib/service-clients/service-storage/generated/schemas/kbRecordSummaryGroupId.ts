@@ -6,6 +6,6 @@
  */
 
 /**
- * Current Group `"Project"."id"` when filed or scoped.
+ * Current primary Group `"Project"."id"` when filed.
  */
 export type KbRecordSummaryGroupId = string | null;

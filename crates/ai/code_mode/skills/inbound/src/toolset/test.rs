@@ -1,6 +1,6 @@
 use ai_toolset::{RequestContext, ToolSet};
 use skills_core::service::SkillServiceImpl;
-use skills_core::service::test::{FakeLister, FakeReader, FakeSearcher, skill, user};
+use skills_core::service::test::{FakeCatalog, FakeReader, skill, user};
 
 use super::{SkillToolContext, skill_toolset};
 
@@ -8,9 +8,8 @@ use super::{SkillToolContext, skill_toolset};
 async fn discovery_and_reading_work_through_json_tool_dispatch() {
     let id = uuid::Uuid::from_u128(1);
     let service = SkillServiceImpl::new(
-        FakeSearcher::unused(),
-        FakeLister::returning(vec![skill(1, "Review code", Some(100))]),
-        FakeReader::skill(),
+        FakeCatalog::returning(vec![skill(1, "Review code", Some(100))]),
+        FakeReader::unused(),
     );
     let context = SkillToolContext::new(service);
     let tools = skill_toolset();
@@ -37,7 +36,7 @@ async fn discovery_and_reading_work_through_json_tool_dispatch() {
         .unwrap()
         .unwrap();
     assert_eq!(read["name"], "Review code");
-    assert_eq!(read["content"], "# Review\n\nFollow every step.\n");
+    assert_eq!(read["content"], "# Review code\n");
     assert!(
         tools
             .try_tool_call(

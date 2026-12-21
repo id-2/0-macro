@@ -46,7 +46,8 @@ use crate::ask_user::{AskUser, AskUserContext};
 use agent_inmem_core::auto_model::{AutoModelSelector, DefaultAutoModel, JevAutoModel};
 use agent_inmem_core::engine::{AgentIdentity, ReplyDelivery, TurnEngine, TurnRequest};
 use agent_inmem_core::entity_routing::{EntityRoutingPolicy, NoEntityRouting};
-use agent_inmem_core::skill_routing::{NoSkillRouting, SessionSkills, SkillRoutingPolicy};
+use agent_inmem_core::skill_routing::{NoSkillRouting, SkillRoutingPolicy};
+use skills_registry_core::ports::SkillsRegistryService as _;
 use agent_inmem_core::tool_gate::{NativeToolGate, NativeToolVerdict, UngatedNativeTools};
 use agent_inmem_core::turn_docs::SessionDocs;
 
@@ -82,7 +83,6 @@ pub struct RigTurnEngine<Memory> {
     native_tools: Arc<NativeTools>,
     auto_model: Arc<dyn AutoModelSelector>,
     skill_routing: Arc<dyn SkillRoutingPolicy>,
-    session_skills: Arc<SessionSkills>,
     session_docs: Arc<SessionDocs>,
     entity_routing: Arc<dyn EntityRoutingPolicy>,
     tool_context: ToolServiceContext,
@@ -107,7 +107,6 @@ impl<Memory: MemoryService> RigTurnEngine<Memory> {
                 None => Arc::new(DefaultAutoModel),
             },
             skill_routing: Arc::new(NoSkillRouting),
-            session_skills: Arc::new(SessionSkills::default()),
             session_docs: Arc::new(SessionDocs::default()),
             entity_routing: Arc::new(NoEntityRouting),
             tool_context,
@@ -443,7 +442,6 @@ impl<Memory: MemoryService> TurnEngine for RigTurnEngine<Memory> {
         let native_tools = Arc::clone(&self.native_tools);
         let auto_model = Arc::clone(&self.auto_model);
         let skill_routing = Arc::clone(&self.skill_routing);
-        let session_skills = Arc::clone(&self.session_skills);
         let session_docs = Arc::clone(&self.session_docs);
         let entity_routing = Arc::clone(&self.entity_routing);
         let tool_context = self.tool_context.clone();
@@ -492,7 +490,6 @@ impl<Memory: MemoryService> TurnEngine for RigTurnEngine<Memory> {
                 // unoptimized local builds with Tokio's default worker stack.
                 let routing = TurnRouting {
                     routes,
-                    sessions: &session_skills,
                     docs: &session_docs,
                     entities: entities_routed,
                     gemini_4_client: gemini_4_client.as_ref(),
@@ -578,12 +575,12 @@ async fn routes_entities(policy: &dyn EntityRoutingPolicy, request: &TurnRequest
         && policy.routes(owner).await
 }
 
-/// What a turn loads on its own: the user's skills (and what its session has
-/// loaded already), and the SDK areas its request needs.
+/// What a turn loads on its own: the user's skills (what its session has
+/// loaded already lives in the skills registry's journal), and the SDK areas
+/// its request needs.
 struct TurnRouting<'a> {
     gemini_4_client: Option<&'a Gemini4Client>,
     routes: bool,
-    sessions: &'a SessionSkills,
     docs: &'a SessionDocs,
     entities: bool,
 }
@@ -605,6 +602,100 @@ fn select_skills<'a>(
         already_loaded,
         cancel,
     ))
+}
+
+/// The routed skills in effect for a session, each with the request that
+/// loaded it. What the session loaded earlier comes from the skills
+/// registry's durable journal, so it survives restarts and is not routed
+/// again; the skills this request routes to are journaled under its index.
+/// Boxed for the same reason as [`select_skills`].
+fn session_skills<'a>(
+    context: &'a ToolServiceContext,
+    owner: &'a RoxUserIdStr<'static>,
+    session: agent_session_core::model::AgentSessionId,
+    request: cognition_core::RoutingRequest<'a>,
+    request_index: usize,
+    cancel: &'a CancellationToken,
+) -> Pin<Box<dyn Future<Output = Vec<(usize, skills_core::selection::LoadedSkill)>> + Send + 'a>> {
+    use agent_inmem_core::skill_routing::{loaded_ids, routed_skills};
+    Box::pin(async move {
+        let registry = context.skills_registry_tool_context.service.as_ref();
+        let user = owner.to_string();
+        let session = session.as_uuid().to_string();
+        let journaled = registry
+            .get_session_skills(&user, &session)
+            .await
+            .inspect_err(|error| {
+                tracing::warn!(error = %error, "could not read the session's skills; routing afresh");
+            })
+            .ok();
+        let already = journaled.as_ref().map(loaded_ids).unwrap_or_default();
+        let selection = select_skills(context, owner, request, &already, cancel).await;
+        if selection.loaded.is_empty() {
+            return journaled
+                .map(|state| routed_skills(&state, &[]))
+                .unwrap_or_default();
+        }
+        let ids: Vec<uuid::Uuid> = selection.loaded.iter().map(|skill| skill.id).collect();
+        let recorded = match u32::try_from(request_index) {
+            Ok(index) => {
+                registry
+                    .record_routed_session_skills(&user, &session, index, &ids)
+                    .await
+            }
+            Err(_) => Err(skills_registry_core::models::SkillRegistryError::BadRequest(
+                "requestIndex is out of range".to_owned(),
+            )),
+        };
+        match recorded {
+            Ok(state) => routed_skills(&state, &selection.loaded),
+            Err(error) => {
+                // The turn still gets what it routed; only the next turn
+                // routes it again.
+                tracing::warn!(error = %error, "could not journal the session's routed skills");
+                let mut routed = journaled
+                    .map(|state| routed_skills(&state, &[]))
+                    .unwrap_or_default();
+                routed.extend(
+                    selection
+                        .loaded
+                        .into_iter()
+                        .map(|skill| (request_index, skill)),
+                );
+                routed
+            }
+        }
+    })
+}
+
+/// The skills the owner bound to the session's agent, at their pinned and
+/// digest-verified revisions, as one block for its prompt; `None` for Rox's
+/// own agent or an agent with none. Boxed for the same reason as
+/// [`select_skills`].
+fn bound_skills<'a>(
+    context: &'a ToolServiceContext,
+    owner: &'a RoxUserIdStr<'static>,
+    identity: Option<&'a AgentIdentity>,
+) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
+    Box::pin(async move {
+        let identity = identity?;
+        let bound = context
+            .skills_registry_tool_context
+            .service
+            .resolve_bound_skills(
+                &owner.to_string(),
+                skills_registry_core::models::SkillBindingTargetKind::Agent,
+                &identity.bot.as_uuid().to_string(),
+            )
+            .await;
+        match bound {
+            Ok(skills) => skills_registry_core::models::render_bound_skills(&skills),
+            Err(error) => {
+                tracing::warn!(error = %error, "could not resolve the agent's bound skills");
+                None
+            }
+        }
+    })
 }
 
 // A user's conversation turn needs the code-mode tools: every one runs code
@@ -795,22 +886,22 @@ async fn drive_turn(
             if !routing.routes || unseen {
                 return Vec::new();
             }
-            let selection = select_skills(
+            session_skills(
                 &base_context,
                 &owner,
+                session_id,
                 request,
-                &routing.sessions.loaded_ids(session_id),
+                user_messages.len().saturating_sub(1),
                 &cancel,
             )
-            .await;
-            routing.sessions.add(
-                session_id,
-                user_messages.len().saturating_sub(1),
-                selection.loaded,
-            )
+            .await
         };
-        let (user_memory, sdk_docs, loaded_skills) =
-            tokio::join!(fetch_user_memory(memory, &owner), docs, loaded_skills);
+        let (user_memory, sdk_docs, loaded_skills, bound) = tokio::join!(
+            fetch_user_memory(memory, &owner),
+            docs,
+            loaded_skills,
+            bound_skills(&base_context, &owner, identity.as_ref()),
+        );
         let mut prompt = system_prompt(
             if routed {
                 &native_tools.routed_prompt
@@ -823,6 +914,11 @@ async fn drive_turn(
             instructions.as_deref(),
             user_memory.as_deref(),
         );
+        // The agent's bound skills are part of its instructions on every
+        // turn; a binding pins them, so they stay the same until it changes.
+        if let Some(bound) = bound {
+            prompt.push(PromptSection::SessionInstructions, &format!("\n{bound}"));
+        }
         let latest_request = user_messages.len().checked_sub(1);
         let received_docs = routing.docs.add(session_id, &user_messages, sdk_docs);
         // What this request carries: the parts of its selection no earlier

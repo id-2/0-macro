@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO skill_revisions (\n                    id, skill_id, revision_number, content_sha256, markdown_body,\n                    frontmatter_json, created_by, created_at\n                )\n                SELECT $1, $2, COALESCE(MAX(r.revision_number), 0) + 1, $3, $4, $5, 'system', now()\n                FROM skill_revisions r\n                WHERE r.skill_id = $2\n                HAVING NOT EXISTS (\n                    SELECT 1\n                    FROM skills s\n                    JOIN skill_revisions latest ON latest.id = s.latest_revision_id\n                    WHERE s.id = $2 AND latest.content_sha256 = $3\n                )\n                ON CONFLICT (id) DO NOTHING\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5ec2e49234cc64ff64016f9ce126ec64e572d58c5b63a648f7ff43f31080e2fd"
+}

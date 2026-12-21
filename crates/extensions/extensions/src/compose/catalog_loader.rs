@@ -33,6 +33,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::agent_context::AgentContextDecl;
+use super::dispatch::{ToolEntry, tool_entries};
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
 use crate::domain::authority::ids::TeamId;
@@ -363,8 +364,15 @@ fn manifest_slot_claims(manifest: &serde_json::Value) -> Vec<SlotClaim> {
         .unwrap_or_default()
 }
 
+/// Declared `agentTool` entries of a manifest JSON value.
+fn manifest_tool_entries(manifest: &serde_json::Value) -> Vec<ToolEntry> {
+    extension_manifest::decode_manifest(manifest)
+        .map(|decoded| tool_entries(&decoded))
+        .unwrap_or_default()
+}
+
 /// What [`load_manifest_facts`] reads from one manifest.
-type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl);
+type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl, Vec<ToolEntry>);
 
 /// Rail panels, exclusive slot claims and agent context of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
 /// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
@@ -396,6 +404,7 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
                     count_rail_panels(&manifest),
                     manifest_slot_claims(&manifest),
                     AgentContextDecl::of_manifest_value(&manifest),
+                    manifest_tool_entries(&manifest),
                 ),
             );
         }
@@ -524,6 +533,7 @@ fn catalog_from_verified(
         let mut rail_panels = BTreeMap::new();
         let mut slot_claims = BTreeMap::new();
         let mut agent_context = BTreeMap::new();
+        let mut tool_entries_by_version = BTreeMap::new();
 
         for (idx, entry) in package.releases.iter().enumerate() {
             let version = Version::parse(&entry.version)
@@ -555,10 +565,11 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
-            if let Some((count, claims, agent)) = manifest_rail_panels.get(&entry.version) {
+            if let Some((count, claims, agent, tools)) = manifest_rail_panels.get(&entry.version) {
                 rail_panels.insert(version.clone(), *count);
                 slot_claims.insert(version.clone(), claims.clone());
                 agent_context.insert(version.clone(), agent.clone());
+                tool_entries_by_version.insert(version.clone(), tools.clone());
             }
             dependencies.insert(
                 version.clone(),
@@ -599,6 +610,7 @@ fn catalog_from_verified(
                 rail_panels,
                 slot_claims,
                 agent_context,
+                tool_entries: tool_entries_by_version,
             },
         );
     }
@@ -699,10 +711,12 @@ fn load_control_package(
     let mut rail_panels = BTreeMap::new();
     let mut slot_claims = BTreeMap::new();
     let mut agent_context = BTreeMap::new();
+    let mut tool_entries_by_version = BTreeMap::new();
     if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
         rail_panels.insert(version.clone(), count_rail_panels(&value));
         slot_claims.insert(version.clone(), manifest_slot_claims(&value));
         agent_context.insert(version.clone(), AgentContextDecl::of_manifest_value(&value));
+        tool_entries_by_version.insert(version.clone(), manifest_tool_entries(&value));
     }
 
     let release = BundledRelease {
@@ -732,6 +746,7 @@ fn load_control_package(
         rail_panels,
         slot_claims,
         agent_context,
+        tool_entries: tool_entries_by_version,
     };
 
     Ok((release, package_id, meta))

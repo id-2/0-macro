@@ -79,6 +79,7 @@ import settingsLanguage from './ru/settings-language';
 import settingsNativeApp from './ru/settings-native-app';
 import settingsNav from './ru/settings-nav';
 import settingsTasks from './ru/settings-tasks';
+import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
@@ -174,6 +175,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  skills,
   splitMenu,
   subRoutines,
   suggestions,

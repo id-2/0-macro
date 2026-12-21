@@ -818,31 +818,24 @@ pub fn build_crm_transfer_tool_context(
 
 /// Type alias for the skill service implementation used by AI tools.
 pub type ToolSkillService = skills_core::service::SkillServiceImpl<
-    skills_outbound::search_service_searcher::SearchServiceSkillSearcher,
-    skills_outbound::soup_skill_lister::SoupSkillLister<ToolSoupService>,
-    skills_outbound::document_skill_reader::DocumentSkillReader<
-        ToolDocumentService,
-        ToolEntityAccessService,
-    >,
+    skills_outbound::registry_skill_catalog::RegistrySkillCatalog<ToolSkillsRegistryService>,
+    skills_outbound::document_skill_reader::DocumentSkillReader<ToolEntityAccessService>,
 >;
 
 /// Type alias for the skill AI tool context.
 pub type ToolSkillToolContext = SkillToolContext<ToolSkillService>;
 
-/// Build the skill AI tool context from a search service client (skill
-/// search), soup service (listing), and document services (reading).
+/// Build the skill AI tool context over the skills registry, importing Drive
+/// skill documents through the document tools' access and markdown services.
 pub fn build_skill_tool_context(
-    search_service_client: Arc<search_service_client::SearchServiceClient>,
-    soup_service: Arc<ToolSoupService>,
+    skills_registry: &ToolSkillsRegistryToolContext,
     documents: &ToolDocumentToolContext,
 ) -> ToolSkillToolContext {
     SkillToolContext::new(skills_core::service::SkillServiceImpl::new(
-        skills_outbound::search_service_searcher::SearchServiceSkillSearcher::new(
-            search_service_client,
+        skills_outbound::registry_skill_catalog::RegistrySkillCatalog::new(
+            skills_registry.service.clone(),
         ),
-        skills_outbound::soup_skill_lister::SoupSkillLister::new(soup_service),
         skills_outbound::document_skill_reader::DocumentSkillReader::new(
-            documents.service.clone(),
             documents.entity_access_service.clone(),
             documents.lexical_client.clone(),
         ),
@@ -874,12 +867,16 @@ impl skills_core::ports::ExtensionSkillSource for ExtensionPackageSkills {
                 rox_user_id::cowlike::CowLike::into_owned(user_id.clone()),
                 None,
             );
-            let context = self.0.package_agent_context(&caller).await.map_err(|error| {
-                skills_core::model::SkillError::ListFailed(anyhow::anyhow!(
-                    "extension agent context: {}",
-                    error.code.as_str()
-                ))
-            })?;
+            let context = self
+                .0
+                .package_agent_context(&caller)
+                .await
+                .map_err(|error| {
+                    skills_core::model::SkillError::ListFailed(anyhow::anyhow!(
+                        "extension agent context: {}",
+                        error.code.as_str()
+                    ))
+                })?;
             Ok(context
                 .skills
                 .into_iter()
@@ -1821,16 +1818,61 @@ pub type ToolFavoritesToolContext = favorites_inbound::toolset::FavoritesToolCon
 >;
 
 /// Type alias for the Knowledge Base service used by AI tools.
-pub type ToolKbService = kb_core::service::KbServiceImpl<kb_outbound::pg_kb_repo::PgKbRepo>;
+pub type ToolKbService = kb_core::service::KbServiceImpl<
+    kb_outbound::pg_kb_repo::PgKbRepo,
+    kb_outbound::s3_blob_store::S3KbBlobStore,
+    kb_outbound::model_embedder::ModelKbEmbedder<
+        embedding::embedding_provider::openai::TextEmbedding3Small,
+    >,
+    kb_outbound::routine_runner::RoutineServiceKbRunner,
+>;
 
 /// Type alias for the Knowledge Base tool context.
 pub type ToolKbToolContext = kb_inbound::toolset::KbToolContext<ToolKbService>;
 
-/// Build the Knowledge Base tool context.
-pub fn build_kb_tool_context(pool: sqlx::PgPool) -> ToolKbToolContext {
-    kb_inbound::toolset::KbToolContext::new(Arc::new(kb_core::service::KbServiceImpl::new(
-        kb_outbound::pg_kb_repo::PgKbRepo::new(pool),
+/// Build the Knowledge Base tool context: records go to `pool`, raw file
+/// blobs to `document_storage_bucket`, embeddings to OpenAI with
+/// `openai_api_key`, and Smart Rule routines to the scheduler with
+/// `internal_api_key`, the same adapters the `/kb/v1` routes use.
+pub fn build_kb_tool_context(
+    pool: sqlx::PgPool,
+    s3_client: aws_sdk_s3::Client,
+    document_storage_bucket: String,
+    openai_api_key: String,
+    internal_api_key: &str,
+) -> anyhow::Result<ToolKbToolContext> {
+    let routines = routines_outbound::RoutineClient::new(
+        service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
+        internal_api_key,
+    )?;
+    Ok(kb_inbound::toolset::KbToolContext::new(Arc::new(
+        kb_core::service::KbServiceImpl::with_adapters(
+            kb_outbound::pg_kb_repo::PgKbRepo::new(pool),
+            kb_outbound::s3_blob_store::S3KbBlobStore::new(s3_client, document_storage_bucket),
+            kb_outbound::model_embedder::ModelKbEmbedder::new(
+                embedding::embedding_provider::openai::TextEmbedding3Small::new(openai_api_key),
+            ),
+            kb_outbound::routine_runner::RoutineServiceKbRunner::new(routines),
+        ),
     )))
+}
+
+/// Type alias for the standalone Skills registry service used by AI tools.
+pub type ToolSkillsRegistryService = skills_registry_core::service::SkillsRegistryServiceImpl<
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
+>;
+
+/// Type alias for the standalone Skills registry tool context.
+pub type ToolSkillsRegistryToolContext =
+    skills_registry_inbound::toolset::SkillsRegistryToolContext<ToolSkillsRegistryService>;
+
+/// Build the standalone Skills registry tool context.
+pub fn build_skills_registry_tool_context(pool: sqlx::PgPool) -> ToolSkillsRegistryToolContext {
+    skills_registry_inbound::toolset::SkillsRegistryToolContext::new(Arc::new(
+        skills_registry_core::service::SkillsRegistryServiceImpl::new(
+            skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo::new(pool),
+        ),
+    ))
 }
 
 /// Build the favorites service shared by the favorites tools and soup.
@@ -2548,6 +2590,9 @@ pub struct ToolServiceContext {
     pub favorites_tool_context: ToolFavoritesToolContext,
     /// Knowledge Base search, get, capture, tag, and Smart Group execution.
     pub kb_tool_context: ToolKbToolContext,
+    /// Standalone Skills registry (`skills_list`, `skills_read`, `skills_load`, `skills_unload`).
+    #[from_ref(skip)]
+    pub skills_registry_tool_context: ToolSkillsRegistryToolContext,
     /// The Discussion of any item: the same message service the document
     /// tools comment through.
     pub message_tool_context: ToolMessageToolContext,
@@ -2649,6 +2694,15 @@ impl FromRef<ToolServiceContext> for ToolCodingAgentToolContext {
             .coding_agent_tool_context
             .clone()
             .with_acting_session(context.usage_context.agent_session_id)
+    }
+}
+
+impl FromRef<ToolServiceContext> for ToolSkillsRegistryToolContext {
+    fn from_ref(context: &ToolServiceContext) -> Self {
+        context
+            .skills_registry_tool_context
+            .clone()
+            .with_session_id(context.usage_context.agent_session_id)
     }
 }
 

@@ -229,6 +229,7 @@ activity_core = {workspace = true, features = ["consumer", "realtime"], default-
 activity_inbound = {workspace = true, features = ["consumer", "realtime"], default-features = true}
 activity_outbound = {workspace = true, features = ["consumer", "realtime"], default-features = true}
 ai_usage_core = {workspace = true, default-features = false}
+agent_loop = { workspace = true }
 ai_usage_outbound = {workspace = true, default-features = false}
 attention_feed_core = {workspace = true,  default-features = false}
 attention_feed_inbound = {workspace = true,  default-features = false}
@@ -305,7 +306,11 @@ harnesses_inbound = {workspace = true,  default-features = true}
 harnesses_outbound = {workspace = true, features = ["schema"], default-features = true}
 kb_core = { workspace = true }
 kb_inbound = { workspace = true }
-kb_outbound = { workspace = true, features = ["postgres"] }
+kb_outbound = { workspace = true, features = ["postgres", "routines", "s3"] }
+routines_outbound = { workspace = true, default-features = false }
+skills_registry_core = { workspace = true }
+skills_registry_inbound = { workspace = true }
+skills_registry_outbound = { workspace = true, features = ["postgres"] }
 import_outbound = {workspace = true, default-features = false}
 project_core = {workspace = true, features = ["schema"], default-features = false}
 project_inbound = {workspace = true, default-features = false}

@@ -41,9 +41,17 @@ const PasswordsRouteView = lazyNamed(
   () => import('@app/features/passwords/route-views'),
   'PasswordsRouteView'
 );
+const ContactsRouteView = lazyNamed(
+  () => import('@app/features/contacts/route-views'),
+  'ContactsRouteView'
+);
 const KbRouteView = lazyNamed(
   () => import('@app/features/kb/route-views'),
   'KbRouteView'
+);
+const SkillsRouteView = lazyNamed(
+  () => import('@app/features/skills/route-views'),
+  'SkillsRouteView'
 );
 const ExtensionsRouteView = lazyNamed(
   () => import('@app/features/extensions/route-views'),
@@ -336,8 +344,18 @@ registerComponent(
   () => composableLayout()
 );
 registerComponent(
+  'contacts',
+  () => <ContactsRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
   'kb',
   (params) => <KbRouteView {...params} />,
+  () => composableLayout()
+);
+registerComponent(
+  'skills',
+  (params) => <SkillsRouteView {...params} />,
   () => composableLayout()
 );
 registerComponent(
@@ -530,6 +548,14 @@ registerComponent(
 registerComponent(
   'settings',
   () => <SettingsRouteView />,
+  () => composableLayout(true)
+);
+registerComponent(
+  'owner-admin',
+  lazyNamed(
+    () => import('@app/features/owner-admin/OwnerAdmin'),
+    'OwnerAdminRouteView'
+  ),
   () => composableLayout(true)
 );
 registerComponent(

@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT d.id AS \"id!\", d.name AS \"name!\", sd.description AS \"description?\"\n            FROM \"Document\" d\n            JOIN document_sub_type st ON st.document_id = d.id AND st.sub_type = 'skill'\n            LEFT JOIN skill_description sd ON sd.document_id = d.id\n            WHERE d.owner = $1\n              AND d.\"deletedAt\" IS NULL\n              AND d.\"fileType\" = 'md'\n              AND NOT EXISTS (SELECT 1 FROM skills s WHERE s.id::text = d.id)\n            ORDER BY d.\"updatedAt\" DESC\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "description?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "31a84dd50545a55136f31bb602f5f0c121531be7468875a5a8fda89aa35233c7"
+}

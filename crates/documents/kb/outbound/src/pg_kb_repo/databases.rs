@@ -16,7 +16,24 @@ use kb_core::models::{
     KbDatabase, KbError, KbGroup, KbSearchQuery, KbSmartGroup, KbSmartGroupConfig,
 };
 
+#[derive(sqlx::FromRow)]
+struct DbGroupRow {
+    project_id: String,
+    kb_database_id: Uuid,
+    parent_project_id: Option<String>,
+    name: String,
+    is_inbox_group: bool,
+    icon: Option<String>,
+    created_at: chrono::DateTime<Utc>,
+    updated_at: chrono::DateTime<Utc>,
+    record_count: i64,
+}
+
 impl PgKbRepo {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
     pub(super) async fn bootstrap_impl(
         &self,
         user_id: &str,
@@ -82,10 +99,10 @@ impl PgKbRepo {
             .collect();
 
         let db_ids: Vec<Uuid> = databases.iter().map(|d| d.id).collect();
-        let group_rows = if db_ids.is_empty() {
+        let group_rows: Vec<DbGroupRow> = if db_ids.is_empty() {
             Vec::new()
         } else {
-            sqlx::query!(
+            sqlx::query_as::<_, DbGroupRow>(
                 r#"
                 WITH caller_sources AS (
                     SELECT $1::text AS source_id
@@ -105,14 +122,27 @@ impl PgKbRepo {
                     gm.created_at,
                     gm.updated_at,
                     (
-                        SELECT COUNT(*)
+                        SELECT COUNT(DISTINCT d.id)
                         FROM "Document" d
                         JOIN kb_record_meta rm ON rm.document_id = d.id
-                        WHERE d."projectId" = gm.project_id
-                          AND d."deletedAt" IS NULL
+                        WHERE d."deletedAt" IS NULL
                           AND (
-                              (gm.is_inbox_group AND rm.inbox_state = 'inbox')
-                              OR (NOT gm.is_inbox_group AND rm.inbox_state = 'filed')
+                              (
+                                  d."projectId" = gm.project_id
+                                  AND (
+                                      (gm.is_inbox_group AND rm.inbox_state = 'inbox')
+                                      OR (NOT gm.is_inbox_group AND rm.inbox_state = 'filed')
+                                  )
+                              )
+                              OR (
+                                  NOT gm.is_inbox_group
+                                  AND EXISTS (
+                                      SELECT 1
+                                      FROM kb_record_groups rg
+                                      WHERE rg.record_id = d.id
+                                        AND rg.group_id = gm.project_id
+                                  )
+                              )
                           )
                           AND (
                               d.owner = $1
@@ -128,7 +158,7 @@ impl PgKbRepo {
                                   WHERE ea.entity_type = 'project' AND ea.entity_id::text = gm.project_id
                               )
                           )
-                    ) AS "record_count!"
+                    ) AS record_count
                 FROM kb_group_meta gm
                 JOIN "Project" p ON p.id = gm.project_id AND p."deletedAt" IS NULL
                 WHERE gm.kb_database_id = ANY($2)
@@ -142,9 +172,9 @@ impl PgKbRepo {
                   )
                 ORDER BY gm.is_inbox_group DESC, p.name ASC
                 "#,
-                user_id,
-                &db_ids
             )
+            .bind(user_id)
+            .bind(&db_ids)
             .fetch_all(&self.pool)
             .await
             .map_err(anyhow::Error::from)?

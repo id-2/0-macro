@@ -276,7 +276,7 @@ export const internalSystemStatusRoute = defineRoute({
  * renders the closed state on denial.
  */
 export const ownerAdminRoute = defineRoute({
-  id: 'owner-admin',
+  id: 'view-owner-admin',
   path: 'owner/:section?',
   params: z.object({
     section: z.string().optional(),
@@ -678,11 +678,26 @@ export const passwordsRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'passwords' }),
 });
 
+export const contactsRoute = defineRoute({
+  info: OPEN_TO_AGENTS,
+  id: 'view-contacts',
+  path: 'contacts',
+  claim: () => ({ namespace: 'component', id: 'contacts' }),
+});
+
 export const kbRoute = defineRoute({
   id: 'view-kb',
   path: 'kb',
   externalSearch: ['record', 'database', 'group', 'smartGroup'],
   claim: () => ({ namespace: 'component', id: 'kb' }),
+});
+
+export const skillsRoute = defineRoute({
+  info: OPEN_TO_AGENTS,
+  id: 'view-skills',
+  path: 'skills',
+  externalSearch: ['skill', 'tab'],
+  claim: () => ({ namespace: 'component', id: 'skills' }),
 });
 
 // Closed to agents in v0.1 (lead decision 15): no `info: OPEN_TO_AGENTS`, so an

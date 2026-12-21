@@ -24,7 +24,7 @@ use crate::domain::models::ErrorCode;
 use crate::inbound::agent_tools::ports::{
     ApplyRequest, Caller, DeleteDataRequest, ExtensionManagement, HealthQuery, HostToolDecision,
     ListQuery, ManagementError, PackageToolCall, PackageToolFacts, PackageToolRegistration,
-    PlanRequest, ReadQuery, RevokeRequest, SearchQuery, ToolDecision,
+    PlanRequest, ReadQuery, RevokeRequest, SearchQuery, SurfacesQuery, ToolDecision,
 };
 
 /// Where the composing service nests [`agent_link_router`].
@@ -43,6 +43,8 @@ pub mod paths {
     pub const LIST: &str = "/list";
     /// `ExtensionManagement::health`.
     pub const HEALTH: &str = "/health";
+    /// `ExtensionManagement::surfaces`.
+    pub const SURFACES: &str = "/surfaces";
     /// `ExtensionManagement::plan`.
     pub const PLAN: &str = "/plan";
     /// `ExtensionManagement::apply`.
@@ -51,6 +53,8 @@ pub mod paths {
     pub const REVOKE: &str = "/revoke";
     /// `ExtensionManagement::delete_data`.
     pub const DELETE_DATA: &str = "/delete-data";
+    /// `ExtensionManagement::set_safe_mode`.
+    pub const SET_SAFE_MODE: &str = "/set-safe-mode";
     /// `ExtensionManagement::package_tools`.
     pub const PACKAGE_TOOLS: &str = "/package-tools";
     /// `ExtensionManagement::validate_tool_input`.
@@ -202,10 +206,12 @@ management_route!(search, SearchQuery, search);
 management_route!(read, ReadQuery, read);
 management_route!(list, ListQuery, list);
 management_route!(health, HealthQuery, health);
+management_route!(surfaces, SurfacesQuery, surfaces);
 management_route!(plan, PlanRequest, plan);
 management_route!(apply, ApplyRequest, apply);
 management_route!(revoke, RevokeRequest, revoke);
 management_route!(delete_data, DeleteDataRequest, delete_data);
+management_route!(set_safe_mode, bool, set_safe_mode);
 
 async fn package_tools(
     State(state): State<LinkState>,
@@ -315,10 +321,12 @@ pub fn agent_link_router(
         .route(paths::READ, post(read))
         .route(paths::LIST, post(list))
         .route(paths::HEALTH, post(health))
+        .route(paths::SURFACES, post(surfaces))
         .route(paths::PLAN, post(plan))
         .route(paths::APPLY, post(apply))
         .route(paths::REVOKE, post(revoke))
         .route(paths::DELETE_DATA, post(delete_data))
+        .route(paths::SET_SAFE_MODE, post(set_safe_mode))
         .route(paths::PACKAGE_TOOLS, post(package_tools))
         .route(paths::PACKAGE_AGENT_CONTEXT, post(package_agent_context))
         .route(paths::VALIDATE_TOOL_INPUT, post(validate_tool_input))

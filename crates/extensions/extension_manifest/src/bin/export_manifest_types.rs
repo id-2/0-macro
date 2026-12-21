@@ -8,6 +8,7 @@
 
 use extension_manifest::{
     Capability, ContributionKind, ExtensionManifest, Problem, ProblemCode, manifest_schema,
+    surface_catalog,
 };
 use specta::Types;
 use specta_typescript::Typescript;
@@ -28,6 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Vec<_>>()
         .join("\n");
     let schema = serde_json::to_string_pretty(&manifest_schema())?;
+    let surfaces = serde_json::to_string_pretty(&surface_catalog())?;
 
     // The crate lives at `crates/extensions/extension_manifest`; the outputs are relative to the repository root.
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
@@ -39,6 +41,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (
             "packages/extension-sdk/schema/rox-extension.schema.json",
             schema,
+        ),
+        (
+            "packages/extension-sdk/src/generated/surfaces.json",
+            surfaces,
         ),
     ] {
         let output = root.join(output);
