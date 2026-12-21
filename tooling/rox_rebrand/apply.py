@@ -456,7 +456,9 @@ def neutralize_upstream_workflow(text: str, wf_name: str) -> str:
             "    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.release_tag == github.ref_name\n",
         )
     else:
-        events = "  workflow_dispatch: {}\n"
+        # Keep a generated manual entry point with its inputs; jobs read them.
+        dispatch = re.search(r"(?m)^  workflow_dispatch:.*\n(?:(?:    .*|[ \t]*#.*)?\n)*", on[1])
+        events = dispatch[0].rstrip() + "\n" if dispatch else "  workflow_dispatch: {}\n"
     return text[:on.start()] + "on:\n" + events + "\n" + body
 
 

@@ -20,7 +20,9 @@ export function TemporaryBadge(props: {
   const flag = useFeatureFlag(enableExtensionSurfacesV2);
   const query = useExtensionEffectiveSetQuery();
   const temporary = () =>
-    flag() ? temporaryEnablesOf(query.data).get(props.packageId) : undefined;
+    flag().enabled
+      ? temporaryEnablesOf(query.data).get(props.packageId)
+      : undefined;
   return (
     <Show when={temporary()}>
       {(enable) => {

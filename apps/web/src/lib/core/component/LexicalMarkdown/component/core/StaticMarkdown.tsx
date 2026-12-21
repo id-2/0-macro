@@ -7,6 +7,7 @@ import {
   isEntityMessageCard,
   messageCardRoute,
 } from '@app/features/agent-cards/core/message-card-route';
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { displayImageUrl } from '@core/util/imageProxy';
 import CaretRight from '@icon/system/regular/caret-right.svg';
 import type { CodeNode } from '@lexical/code';
@@ -1018,7 +1019,8 @@ function StaticCodeContainer(props: {
     );
   };
 
-  return (
+  const qualifier = () => props.language.trim().toLowerCase() || undefined;
+  const builtin = () => (
     <div
       class={props.theme.static?.['code-container']}
       classList={{
@@ -1045,6 +1047,15 @@ function StaticCodeContainer(props: {
         </pre>
       </Show>
     </div>
+  );
+
+  return (
+    <ExclusiveSlot
+      slot="chat-code-block"
+      qualifier={qualifier()}
+      props={{ language: props.language, code: props.text }}
+      builtin={builtin}
+    />
   );
 }
 

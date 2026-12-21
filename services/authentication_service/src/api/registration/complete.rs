@@ -540,6 +540,10 @@ pub async fn handler(
     }
     cookies.add(clear_registration_session_cookie());
 
+    let user_profile_id = format!("macro|{}", session.email.trim().to_ascii_lowercase());
+    ctx.spawn_provisioning_tick_for_owner(completed.account_id);
+    ctx.spawn_post_activation_human_effects(&user_profile_id, &session.email);
+
     Ok((
         StatusCode::OK,
         Json(CompleteRegistrationResponse {

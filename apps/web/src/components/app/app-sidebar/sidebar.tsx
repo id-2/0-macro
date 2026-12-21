@@ -55,6 +55,7 @@ import PaperPlaneTiltIcon from '@icon/system/regular/paper-plane-tilt.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import ActivityIcon from '@icon/system/regular/pulse.svg';
 import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
+import UsersIcon from '@icon/system/regular/users.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { cn } from '@ui';
 import {
@@ -448,6 +449,18 @@ const SKILLS_LINK: SidebarItem = {
   hotkeyToken: TOKENS.sidebar.goTo.skills,
 };
 
+const CONTACTS_LINK: SidebarItem = {
+  id: 'contacts',
+  get label() {
+    return t('nav.contacts');
+  },
+  href: '/contacts',
+  icon: UsersIcon,
+  // `b` (address book) registers "Go to Contacts" (`g b`) in the palette for solo and team users.
+  hotkey: 'b',
+  hotkeyToken: TOKENS.sidebar.goTo.contacts,
+};
+
 /**
  * Assemble the ordered sidebar link list: the static links and Notifications
  * plus the flag-gated Recent, Activity, Calls, Reviews, and External entries
@@ -501,8 +514,8 @@ export const buildSidebarLinks = (
 
   if (showExternal) links = [...links, EXTERNAL_LINK];
 
-  // Extensions and Skills have no gate: they close the list for everyone.
-  links = [...links, EXTENSIONS_LINK, SKILLS_LINK];
+  // Contacts, Extensions and Skills have no gate: available to solo and team users alike.
+  links = [...links, CONTACTS_LINK, EXTENSIONS_LINK, SKILLS_LINK];
 
   return links;
 };

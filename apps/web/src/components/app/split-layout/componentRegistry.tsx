@@ -41,6 +41,10 @@ const PasswordsRouteView = lazyNamed(
   () => import('@app/features/passwords/route-views'),
   'PasswordsRouteView'
 );
+const ContactsRouteView = lazyNamed(
+  () => import('@app/features/contacts/route-views'),
+  'ContactsRouteView'
+);
 const KbRouteView = lazyNamed(
   () => import('@app/features/kb/route-views'),
   'KbRouteView'
@@ -338,6 +342,11 @@ registerComponent(
   'passwords',
   () => <PasswordsRouteView />,
   () => composableLayout()
+);
+registerComponent(
+  'contacts',
+  () => <ContactsRouteView />,
+  () => composableLayout(true)
 );
 registerComponent(
   'kb',

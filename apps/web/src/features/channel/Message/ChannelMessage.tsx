@@ -91,7 +91,19 @@ function MessageFooter(props: { messageEditor?: MessageEditor }) {
       <Message.Attachments />
       <Message.Reactions />
       <Show when={actions?.extensionPlace}>
-        {(place) => <AdditiveSlot slot="chat-message-meta" props={place()} />}
+        {(place) => (
+          <>
+            <AdditiveSlot
+              slot="chat-message-footer"
+              props={{
+                sessionId: place().conversationId,
+                messageId: place().messageId,
+                role: 'assistant',
+              }}
+            />
+            <AdditiveSlot slot="chat-message-meta" props={place()} />
+          </>
+        )}
       </Show>
     </Show>
   );

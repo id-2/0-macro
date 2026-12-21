@@ -30,6 +30,9 @@ pub async fn run_maintenance_pass(platform: &Platform) {
     if let Err(error) = lifecycle.purge_plans(Utc::now()).await {
         tracing::warn!(?error, "extension plan purge failed");
     }
+    if let Err(error) = platform.leases().sweep().await {
+        tracing::warn!(?error, "extension lease sweep failed");
+    }
 }
 
 /// Run [`run_maintenance_pass`] every [`MAINTENANCE_INTERVAL`] until `shutdown` resolves.

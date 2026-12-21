@@ -1,4 +1,8 @@
 /** Top-aligned agent messages with end-following for overflowing transcripts. */
+import {
+  TransformHiddenNotice,
+  useContentTransform,
+} from '@app/lib/extension-host/views/content-transform';
 import { ScrollToBottomOverlay } from '@channel/Channel/ScrollToBottomOverlay';
 import {
   ThreadList,
@@ -55,11 +59,31 @@ export function Transcript(props: { searchTarget?: AgentMessageTarget }) {
   const [navigation, setNavigation] = createSignal<ThreadListNavigation>();
   const [highlightedId, setHighlightedId] = createSignal<string>();
 
+  const transformedMessages = useContentTransform({
+    target: 'message-list',
+    items: messages,
+    idOf: (message) => `${message.agentSessionId}:${message.key}`,
+    read: (message, field) => {
+      switch (field) {
+        case 'role':
+          return message.author.kind;
+        case 'authorId':
+          return message.author.kind === 'user'
+            ? (message.author.userId ?? undefined)
+            : 'agent';
+        case 'createdAt':
+          return message.postedAt ?? undefined;
+        default:
+          return undefined;
+      }
+    },
+  });
+
   // Object identity and array positions can change as the live fold reconciles.
   const messageById = createMemo(
     () =>
       new Map(
-        messages().map((message) => [
+        transformedMessages().items.map((message) => [
           `${message.agentSessionId}:${message.key}`,
           message,
         ])
@@ -91,19 +115,35 @@ export function Transcript(props: { searchTarget?: AgentMessageTarget }) {
       )
   );
   const keys = createMemo(() => {
+    const msgEntries = [...messageById()];
+    const evEntries = [...eventsById()];
+    if (evEntries.length === 0) {
+      return [
+        ...msgEntries.map(([key]) => key),
+        ...(showsWorking() ? [workingKey()] : []),
+        ...(runtimeRefusal() ? [refusalKey()] : []),
+      ];
+    }
     const rows = [
-      ...[...messageById()].map(([key, message]) => ({
+      ...msgEntries.map(([key, message], index) => ({
         key,
         turn: message.turn,
+        index,
         event: false,
       })),
-      ...[...eventsById()].map(([key, event]) => ({
+      ...evEntries.map(([key, event], index) => ({
         key,
         turn: event.turn,
+        index,
         event: true,
       })),
     ];
-    rows.sort((a, b) => a.turn - b.turn || Number(b.event) - Number(a.event));
+    rows.sort(
+      (a, b) =>
+        a.turn - b.turn ||
+        Number(b.event) - Number(a.event) ||
+        a.index - b.index
+    );
     return [
       ...rows.map((row) => row.key),
       ...(showsWorking() ? [workingKey()] : []),
@@ -152,81 +192,87 @@ export function Transcript(props: { searchTarget?: AgentMessageTarget }) {
       : { start: 16, end: 0 };
 
   return (
-    <div class="relative flex-1 min-h-0" ref={setTranscriptEl}>
-      <ThreadList
-        keys={keys}
-        shortListAlign="start"
-        // A reply streams below the tool rows and thoughts the reader opens.
-        holdOnDisclosure
-        initialPosition={
-          initialTarget && initialSessionId
-            ? {
-                type: 'element',
-                id: `${initialSessionId}:${initialTarget.messageTurn}:${initialTarget.author}`,
-              }
-            : { type: 'latest' }
-        }
-        insets={insets()}
-        targetId={highlightedId()}
-        onUserNavigation={() => setHighlightedId(undefined)}
-        onReady={(handle) => {
-          setNavigation(handle);
-          return () => {
-            setNavigation(undefined);
-          };
-        }}
-        onScroll={(state) => setScrollState(state)}
-      >
-        {({ id }) => (
-          <Show
-            when={id !== workingKey()}
-            fallback={
-              <div class="macro-message-width mx-auto px-4 pb-4 min-w-0">
-                <WorkingLine label={workingLabel()} />
-              </div>
-            }
-          >
-            <Show when={id === refusalKey() && runtimeRefusal()}>
-              {(reason) => (
-                <div class="macro-message-width mx-auto px-4 pb-4 min-w-0">
-                  <RuntimeRefusalRow reason={reason()} />
-                </div>
-              )}
-            </Show>
-            <Show when={eventsById().get(id)}>
-              {(event) => (
-                <div class="macro-message-width mx-auto px-4 pb-2 min-w-0">
-                  <SessionEventRow event={event()} viewerId={userId()} />
-                </div>
-              )}
-            </Show>
-            <Show when={messageById().get(id)}>
-              {(message) => (
-                <div
-                  class="macro-message-width mx-auto px-4 pb-4 min-w-0 rounded-lg"
-                  classList={{ 'bg-accent/10': highlightedId() === id }}
-                  data-search-target={
-                    highlightedId() === id ? 'true' : undefined
-                  }
-                >
-                  <Message
-                    message={message()}
-                    inFlight={isLiveTurn(message(), liveTurn())}
-                  />
-                </div>
-              )}
-            </Show>
-          </Show>
-        )}
-      </ThreadList>
-      <ScrollToBottomOverlay
-        scrollState={scrollState}
-        onScrollToBottom={(behavior) => {
-          setHighlightedId(undefined);
-          navigation()?.scrollToLatest(behavior);
-        }}
+    <div class="flex flex-1 min-h-0 flex-col">
+      <TransformHiddenNotice
+        target="message-list"
+        view={transformedMessages()}
       />
-      <ReplyToSelection container={transcriptEl()} onReply={quoteSelection} />
+      <div class="relative flex-1 min-h-0" ref={setTranscriptEl}>
+        <ThreadList
+          keys={keys}
+          shortListAlign="start"
+          // A reply streams below the tool rows and thoughts the reader opens.
+          holdOnDisclosure
+          initialPosition={
+            initialTarget && initialSessionId
+              ? {
+                  type: 'element',
+                  id: `${initialSessionId}:${initialTarget.messageTurn}:${initialTarget.author}`,
+                }
+              : { type: 'latest' }
+          }
+          insets={insets()}
+          targetId={highlightedId()}
+          onUserNavigation={() => setHighlightedId(undefined)}
+          onReady={(handle) => {
+            setNavigation(handle);
+            return () => {
+              setNavigation(undefined);
+            };
+          }}
+          onScroll={(state) => setScrollState(state)}
+        >
+          {({ id }) => (
+            <Show
+              when={id !== workingKey()}
+              fallback={
+                <div class="macro-message-width mx-auto px-4 pb-4 min-w-0">
+                  <WorkingLine label={workingLabel()} />
+                </div>
+              }
+            >
+              <Show when={id === refusalKey() && runtimeRefusal()}>
+                {(reason) => (
+                  <div class="macro-message-width mx-auto px-4 pb-4 min-w-0">
+                    <RuntimeRefusalRow reason={reason()} />
+                  </div>
+                )}
+              </Show>
+              <Show when={eventsById().get(id)}>
+                {(event) => (
+                  <div class="macro-message-width mx-auto px-4 pb-2 min-w-0">
+                    <SessionEventRow event={event()} viewerId={userId()} />
+                  </div>
+                )}
+              </Show>
+              <Show when={messageById().get(id)}>
+                {(message) => (
+                  <div
+                    class="macro-message-width mx-auto px-4 pb-4 min-w-0 rounded-lg"
+                    classList={{ 'bg-accent/10': highlightedId() === id }}
+                    data-search-target={
+                      highlightedId() === id ? 'true' : undefined
+                    }
+                  >
+                    <Message
+                      message={message()}
+                      inFlight={isLiveTurn(message(), liveTurn())}
+                    />
+                  </div>
+                )}
+              </Show>
+            </Show>
+          )}
+        </ThreadList>
+        <ScrollToBottomOverlay
+          scrollState={scrollState}
+          onScrollToBottom={(behavior) => {
+            setHighlightedId(undefined);
+            navigation()?.scrollToLatest(behavior);
+          }}
+        />
+        <ReplyToSelection container={transcriptEl()} onReply={quoteSelection} />
+      </div>
     </div>
   );
 }

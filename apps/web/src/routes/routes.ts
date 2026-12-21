@@ -678,6 +678,13 @@ export const passwordsRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'passwords' }),
 });
 
+export const contactsRoute = defineRoute({
+  info: OPEN_TO_AGENTS,
+  id: 'view-contacts',
+  path: 'contacts',
+  claim: () => ({ namespace: 'component', id: 'contacts' }),
+});
+
 export const kbRoute = defineRoute({
   id: 'view-kb',
   path: 'kb',

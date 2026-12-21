@@ -8,22 +8,26 @@
 //! inside a single PostgreSQL transaction without waiting on external providers.
 
 use chrono::{DateTime, Utc};
-use rox_db_client::user::handles::{HandleError, claim_handle_for_account_in_tx};
+use rox_db_client::user::{
+    account::{AccountStatus, ensure_account_for_profile_in_tx},
+    handles::{HandleError, claim_handle_for_account_in_tx},
+};
 use rox_user_id::handle::MailboxHandle;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
 use crate::service::account_state::{
-    AccountKind, AccountStateError, TransitionAction, TransitionInput,
-    ensure_contract_in_tx, record_transition_in_tx,
+    AccountKind, AccountStateError, TransitionAction, TransitionInput, ensure_contract_in_tx,
+    record_transition_in_tx,
 };
+use crate::service::owner_directory::accept_invitation;
 use crate::service::provisioning::{
     ACCOUNT_PROVISIONING_SLOTS, OwnerKind, ProvisioningError, ProvisioningOperation,
     TEAM_PROVISIONING_SLOTS, enqueue_operation_in_tx,
 };
 
-/// Personal personal storage quota provisioned on account activation: 1 TB (decimal).
-pub const PERSONAL_QUOTA_BYTES: i64 = 1_000_000_000_000;
+/// Personal storage quota provisioned on account activation: 1 TB (`1_099_511_627_776` bytes).
+pub const PERSONAL_QUOTA_BYTES: i64 = user_quota::DEFAULT_STORAGE_QUOTA_BYTES;
 
 /// Domain outbox event type emitted when a human account activates.
 pub const ACCOUNT_ACTIVATED_EVENT_TYPE: &str = "account.activated";
@@ -409,6 +413,309 @@ pub async fn complete_registration_in_tx(
     })
 }
 
+/// Outcome of converging an authenticated SSO or session-backed user through
+/// the unified account activation and handle-claim gate.
+#[derive(Clone, Debug)]
+pub struct AuthenticatedHandleActivationResult {
+    pub completed: CompletedRegistration,
+    pub email: String,
+    pub user_profile_id: String,
+    pub is_agent: bool,
+    pub newly_activated: bool,
+}
+
+/// Error returned when an authenticated handle claim / activation cannot complete.
+#[derive(Debug, thiserror::Error)]
+pub enum AuthenticatedHandleActivationError {
+    #[error("invalid account identity")]
+    InvalidIdentity,
+    #[error("account already claimed a different mailbox handle")]
+    AlreadyClaimed,
+    #[error("mailbox handle is already taken")]
+    Taken,
+    #[error(transparent)]
+    Activation(#[from] ActivationError),
+}
+
+impl AuthenticatedHandleActivationError {
+    /// Classifies a [`HandleError`] into the authenticated `PUT /user/handle` contract.
+    pub fn from_handle_error(error: HandleError) -> Self {
+        match error {
+            HandleError::AlreadyTaken
+            | HandleError::ReservationExpired
+            | HandleError::InvalidOrReserved
+            | HandleError::RateLimited => Self::Taken,
+            HandleError::AlreadyHasActiveHandle | HandleError::HandleChangeDisabled => {
+                Self::AlreadyClaimed
+            }
+            HandleError::Database(err) => Self::Activation(ActivationError::Database(err)),
+        }
+    }
+}
+
+/// Converges authenticated handle selection (`PUT /user/handle`, used by SSO/OAuth
+/// onboarding as well as post-passkey handle selection) onto the exact same
+/// transactional activation gate (`complete_registration_in_tx`) as passkey
+/// registration completion.
+pub async fn activate_or_claim_handle_for_user(
+    db: &PgPool,
+    fusionauth_user_id: &str,
+    handle: &MailboxHandle,
+    reservation_id: Option<Uuid>,
+) -> Result<AuthenticatedHandleActivationResult, AuthenticatedHandleActivationError> {
+    let fusion_uuid = rox_uuid::string_to_uuid(fusionauth_user_id)
+        .map_err(|_| AuthenticatedHandleActivationError::InvalidIdentity)?;
+
+    let mut tx = db.begin().await.map_err(ActivationError::Database)?;
+
+    let user_row = sqlx::query(
+        r#"
+        SELECT email, username, mailbox_handle_claimed_at
+        FROM rox_user
+        WHERE id = $1
+        FOR UPDATE
+        "#,
+    )
+    .bind(fusion_uuid)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(ActivationError::Database)?;
+
+    let Some(user_row) = user_row else {
+        return Err(AuthenticatedHandleActivationError::InvalidIdentity);
+    };
+
+    let email: String = user_row
+        .try_get("email")
+        .map_err(ActivationError::Database)?;
+    let existing_username: String = user_row
+        .try_get("username")
+        .map_err(ActivationError::Database)?;
+    let claimed_at: Option<DateTime<Utc>> = user_row
+        .try_get("mailbox_handle_claimed_at")
+        .map_err(ActivationError::Database)?;
+
+    if claimed_at.is_some() && !existing_username.eq_ignore_ascii_case(handle.as_str()) {
+        return Err(AuthenticatedHandleActivationError::AlreadyClaimed);
+    }
+
+    let normalized_email = email.trim().to_ascii_lowercase();
+    let user_profile_id = format!("macro|{normalized_email}");
+    let is_agent = sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT COALESCE(
+            (SELECT "isAgent" FROM "User" WHERE lower(id) = lower($1) LIMIT 1),
+            FALSE
+        )
+        "#,
+    )
+    .bind(&user_profile_id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(ActivationError::Database)?;
+
+    let account_id = ensure_account_for_profile_in_tx(
+        &mut tx,
+        fusion_uuid,
+        &user_profile_id,
+        AccountStatus::Pending,
+        true,
+        is_agent,
+    )
+    .await
+    .map_err(|err| {
+        ActivationError::AccountState(AccountStateError::Invalid(format!(
+            "unable to ensure account link: {err}"
+        )))
+    })?;
+
+    let already_emitted_activation = sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM domain_outbox
+            WHERE aggregate_id = $1
+              AND event_type = $2
+              AND event_version = $3
+        )
+        "#,
+    )
+    .bind(account_id)
+    .bind(ACCOUNT_ACTIVATED_EVENT_TYPE)
+    .bind(ACCOUNT_ACTIVATED_EVENT_VERSION)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(ActivationError::Database)?;
+
+    let completed = match complete_registration_in_tx(
+        &mut tx,
+        &CompleteRegistrationInput {
+            account_id,
+            handle: handle.as_str().to_owned(),
+            reservation_id,
+            rox_user_id: Some(fusion_uuid),
+        },
+    )
+    .await
+    {
+        Ok(done) => done,
+        Err(ActivationError::Handle(err)) => {
+            return Err(AuthenticatedHandleActivationError::from_handle_error(err));
+        }
+        Err(other) => return Err(AuthenticatedHandleActivationError::Activation(other)),
+    };
+
+    sqlx::query(
+        "UPDATE rox_user SET signup_confirmed = TRUE WHERE id = $1 AND NOT signup_confirmed",
+    )
+    .bind(fusion_uuid)
+    .execute(&mut *tx)
+    .await
+    .map_err(ActivationError::Database)?;
+
+    accept_invitation(&mut tx, account_id, &normalized_email)
+        .await
+        .map_err(ActivationError::Database)?;
+
+    tx.commit().await.map_err(ActivationError::Database)?;
+
+    Ok(AuthenticatedHandleActivationResult {
+        completed,
+        email: normalized_email,
+        user_profile_id,
+        is_agent,
+        newly_activated: !already_emitted_activation,
+    })
+}
+
+/// Converges a pending SSO/OAuth account during login callback if the account
+/// already owns a valid claimed handle (for example, an account created with a
+/// pre-assigned handle or a retry after partial migration). Accounts that have
+/// not chosen a handle yet remain ready for `PUT /user/handle` during onboarding.
+pub async fn converge_pending_sso_account_if_handle_ready(
+    db: &PgPool,
+    user_profile_id: &str,
+) -> Result<Option<AuthenticatedHandleActivationResult>, ActivationError> {
+    let mut tx = db.begin().await?;
+
+    let candidate = sqlx::query(
+        r#"
+        SELECT
+            a.id AS account_id,
+            a.status AS account_status,
+            r.id AS rox_user_id,
+            r.email AS email,
+            r.username AS username,
+            r.mailbox_handle_claimed_at AS claimed_at,
+            (
+                SELECT h.normalized
+                FROM handles h
+                WHERE h.owner_kind = 'account'
+                  AND h.account_id = a.id
+                  AND h.state = 'active'
+                LIMIT 1
+            ) AS active_handle
+        FROM account_user_links l
+        INNER JOIN accounts a ON a.id = l.account_id
+        INNER JOIN rox_user r ON r.id = l.rox_user_id
+        WHERE lower(l.user_profile_id) = lower($1)
+        ORDER BY l.is_primary DESC, l.created_at ASC
+        LIMIT 1
+        FOR UPDATE OF a, r
+        "#,
+    )
+    .bind(user_profile_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(candidate) = candidate else {
+        return Ok(None);
+    };
+
+    let account_id: Uuid = candidate.try_get("account_id")?;
+    let account_status: String = candidate.try_get("account_status")?;
+    let already_emitted_activation = sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM domain_outbox
+            WHERE aggregate_id = $1
+              AND event_type = $2
+              AND event_version = $3
+        )
+        "#,
+    )
+    .bind(account_id)
+    .bind(ACCOUNT_ACTIVATED_EVENT_TYPE)
+    .bind(ACCOUNT_ACTIVATED_EVENT_VERSION)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    if account_status == "active" && already_emitted_activation {
+        return Ok(None);
+    }
+    if !matches!(account_status.as_str(), "pending" | "active") {
+        return Ok(None);
+    }
+
+    let active_handle: Option<String> = candidate.try_get("active_handle")?;
+    let claimed_at: Option<DateTime<Utc>> = candidate.try_get("claimed_at")?;
+    let username: String = candidate.try_get("username")?;
+    let handle_candidate = active_handle.or_else(|| claimed_at.map(|_| username));
+    let Some(raw_handle) = handle_candidate else {
+        return Ok(None);
+    };
+    let Ok(parsed_handle) = MailboxHandle::parse_normalized(&raw_handle) else {
+        return Ok(None);
+    };
+
+    let rox_user_id: Uuid = candidate.try_get("rox_user_id")?;
+    let email: String = candidate.try_get("email")?;
+    let normalized_email = email.trim().to_ascii_lowercase();
+    let canonical_profile_id = format!("macro|{normalized_email}");
+    let is_agent = sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT COALESCE(
+            (SELECT "isAgent" FROM "User" WHERE lower(id) = lower($1) LIMIT 1),
+            FALSE
+        )
+        "#,
+    )
+    .bind(&canonical_profile_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let completed = complete_registration_in_tx(
+        &mut tx,
+        &CompleteRegistrationInput {
+            account_id,
+            handle: parsed_handle.into_string(),
+            reservation_id: None,
+            rox_user_id: Some(rox_user_id),
+        },
+    )
+    .await?;
+
+    sqlx::query(
+        "UPDATE rox_user SET signup_confirmed = TRUE WHERE id = $1 AND NOT signup_confirmed",
+    )
+    .bind(rox_user_id)
+    .execute(&mut *tx)
+    .await?;
+
+    accept_invitation(&mut tx, account_id, &normalized_email).await?;
+
+    tx.commit().await?;
+
+    Ok(Some(AuthenticatedHandleActivationResult {
+        completed,
+        email: normalized_email,
+        user_profile_id: canonical_profile_id,
+        is_agent,
+        newly_activated: !already_emitted_activation,
+    }))
+}
+
 /// Idempotently records `team.created.v1` in `domain_outbox` and initializes team
 /// `provisioning_operations` (`drive_folder/team_shared`, `starter_channel/default`)
 /// inside the caller's PostgreSQL transaction.
@@ -539,6 +846,22 @@ mod tests {
         .bind(account_id)
         .execute(pool)
         .await;
+        let _ = sqlx::query("DELETE FROM account_resource_receipts WHERE account_id = $1")
+            .bind(account_id)
+            .execute(pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM account_desired_resources WHERE account_id = $1")
+            .bind(account_id)
+            .execute(pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM account_contracts WHERE account_id = $1")
+            .bind(account_id)
+            .execute(pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM account_lifecycle_audit WHERE account_id = $1")
+            .bind(account_id)
+            .execute(pool)
+            .await;
         let _ = sqlx::query("DELETE FROM domain_outbox WHERE aggregate_id = $1")
             .bind(account_id)
             .execute(pool)
@@ -636,7 +959,7 @@ mod tests {
         assert_eq!(first.handle, handle);
         assert_eq!(first.address, format!("{handle}@rox.one"));
         assert_eq!(first.plan_tier, "rox_pilot");
-        assert_eq!(first.operations.len(), 5);
+        assert_eq!(first.operations.len(), 6);
 
         // Verify accounts row activated.
         let account_row = sqlx::query("SELECT status, activated_at FROM accounts WHERE id = $1")
@@ -928,5 +1251,106 @@ mod tests {
             .bind(team_id)
             .execute(&pool)
             .await;
+    }
+
+    #[test]
+    fn sso_handle_activation_uses_1tb_quota_and_maps_handle_conflicts_cleanly() {
+        assert_eq!(PERSONAL_QUOTA_BYTES, 1_099_511_627_776);
+        assert_eq!(ACCOUNT_PROVISIONING_SLOTS.len(), 6);
+        assert!(matches!(
+            AuthenticatedHandleActivationError::from_handle_error(HandleError::AlreadyTaken),
+            AuthenticatedHandleActivationError::Taken
+        ));
+        assert!(matches!(
+            AuthenticatedHandleActivationError::from_handle_error(HandleError::ReservationExpired),
+            AuthenticatedHandleActivationError::Taken
+        ));
+        assert!(matches!(
+            AuthenticatedHandleActivationError::from_handle_error(
+                HandleError::AlreadyHasActiveHandle
+            ),
+            AuthenticatedHandleActivationError::AlreadyClaimed
+        ));
+        assert!(matches!(
+            AuthenticatedHandleActivationError::from_handle_error(
+                HandleError::HandleChangeDisabled
+            ),
+            AuthenticatedHandleActivationError::AlreadyClaimed
+        ));
+    }
+
+    #[tokio::test]
+    async fn sso_pending_account_claiming_handle_converges_to_active_with_quota_outbox_and_slots() {
+        let Some(pool) = connect_test_db().await else {
+            return;
+        };
+
+        let account_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
+        let suffix = &account_id.simple().to_string()[..8];
+        let handle_str = format!("ssoact{suffix}");
+        let email = format!("sso-{suffix}@example.com");
+        let profile_id = format!("macro|{email}");
+        let stripe_id = format!("cus_sso_{suffix}");
+
+        sqlx::query(
+            "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'pending', 'rox_pilot')",
+        )
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO rox_user (id, username, stripe_customer_id, email, has_trialed, signup_confirmed) VALUES ($1, $2, $3, $4, false, false)",
+        )
+        .bind(rox_user_id)
+        .bind(&email)
+        .bind(&stripe_id)
+        .bind(&email)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+        )
+        .bind(account_id)
+        .bind(rox_user_id)
+        .bind(&profile_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let parsed = MailboxHandle::parse_normalized(&handle_str).unwrap();
+        let outcome =
+            activate_or_claim_handle_for_user(&pool, &rox_user_id.to_string(), &parsed, None)
+                .await
+                .expect("SSO handle selection activates pending account");
+        assert!(outcome.newly_activated);
+        assert_eq!(outcome.completed.account_id, account_id);
+        assert_eq!(outcome.completed.operations.len(), 6);
+
+        let status: String = sqlx::query_scalar("SELECT status FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(status, "active");
+
+        let quota_bytes: i64 = sqlx::query_scalar(
+            "SELECT quota_bytes FROM storage_accounts WHERE owner_kind = 'account' AND owner_id = $1",
+        )
+        .bind(account_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(quota_bytes, 1_099_511_627_776);
+
+        let repeat =
+            activate_or_claim_handle_for_user(&pool, &rox_user_id.to_string(), &parsed, None)
+                .await
+                .expect("repeating same handle claim is idempotent");
+        assert!(!repeat.newly_activated);
+
+        cleanup_account_fixture(&pool, account_id, rox_user_id, &handle_str).await;
     }
 }

@@ -118,9 +118,6 @@ export default {
   retryTotp: 'Add verification code',
   codeFailed: 'Could not load the code.',
   addTotp: 'Add verification code',
-  noTeamTitle: 'Passwords is for teams',
-  noTeamBody:
-    'Passwords keeps the logins of a team in one shared vault. To start, create a team or accept an invitation in team settings.',
   openTeamSettings: 'Open team settings',
   noVaultTitle: 'No vault to open',
   noVaultBody:
