@@ -2397,6 +2397,9 @@ dependencies = [
  "skills_core",
  "skills_inbound",
  "skills_outbound",
+ "skills_registry_core",
+ "skills_registry_inbound",
+ "skills_registry_outbound",
  "soup_core",
  "soup_inbound",
  "soup_outbound",
@@ -10173,6 +10176,9 @@ dependencies = [
  "service_urls",
  "sha2 0.10.9",
  "shared_types",
+ "skills_registry_core",
+ "skills_registry_inbound",
+ "skills_registry_outbound",
  "slack_integration_core",
  "slack_integration_inbound",
  "slack_integration_outbound",
@@ -26090,6 +26096,69 @@ dependencies = [
  "soup_core",
  "soup_types",
  "tracing",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "skills_registry_core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "hex",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "system_skills",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "skills_registry_inbound"
+version = "0.1.0"
+dependencies = [
+ "agent_attribution",
+ "ai_toolset",
+ "async-trait",
+ "axum",
+ "chrono",
+ "http-body-util",
+ "model_error_response",
+ "model_user",
+ "rootcause",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "rox_user_id",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
+ "skills_registry_core",
+ "tokio",
+ "tower 0.5.3",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "skills_registry_outbound"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "rox_db_migrator",
+ "serde_json",
+ "skills_registry_core",
+ "sqlx",
+ "tokio",
  "uuid",
  "workspace-hack",
 ]
