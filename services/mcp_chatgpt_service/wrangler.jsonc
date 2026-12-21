@@ -65,7 +65,9 @@
         "RESOURCE_URL": "https://mcp-chatgpt-worker-dev.macroverse.workers.dev/mcp",
         "AUTHORIZATION_SERVER_URL": "https://mcp-server-dev.rox.one",
         "TOOL_GROUPING": "entity",
-        "EFFECT_POLICY_MODE": "off",
+        // Shadow records decisions and never blocks; `bun run shadow-report
+        // dev` measures them. Rollback: "off".
+        "EFFECT_POLICY_MODE": "shadow",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "https://macro-prox-dev.macroverse.workers.dev/i/otlp/v1/traces"
       }
     },
