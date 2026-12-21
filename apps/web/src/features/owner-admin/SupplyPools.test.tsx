@@ -26,6 +26,7 @@ afterEach(() => {
 });
 
 const SUPPLY_FIXTURE: SupplyDashboard = {
+  telemetry_state: 'live',
   free_fallback_pool_id: 'pool_free_models',
   total_fallback_requests_24h: 8,
   pools: [
@@ -33,6 +34,7 @@ const SUPPLY_FIXTURE: SupplyDashboard = {
       pool_id: 'pool_claude_max',
       name: 'Claude Max',
       pool_role: 'primary',
+      telemetry_live: true,
       pool_kind: 'subscription',
       unit: 'ru',
       window_kind: '5h',
@@ -62,6 +64,8 @@ const SUPPLY_FIXTURE: SupplyDashboard = {
           pool_id: 'pool_claude_max',
           provider: 'claude_max',
           source_kind: 'subscription',
+          route_provider: 'claude-managed',
+          telemetry_live: true,
           display_name: 'Claude Max #1',
           secret_hint: 'oauth:main',
           models: ['claude-sonnet-4'],
@@ -136,14 +140,14 @@ const MATRIX_FIXTURE: AllocationsMatrixResponse = {
       capacity: {
         raw_cap: 100,
         effective_cap: 90,
-        used: 30,
-        remaining: 60,
         allocated: 120,
         overcommit_pct: 133,
         overcommit_state: 'pooled_ok',
       },
     },
   ],
+  usage_state: 'unavailable',
+  next_after: null,
   accounts: [
     {
       account_id: '00000000-0000-0000-0000-000000000011',
@@ -154,9 +158,15 @@ const MATRIX_FIXTURE: AllocationsMatrixResponse = {
         {
           pool_id: 'pool_claude_max',
           mode: 'pooled_cap',
+          has_override_row: true,
           limit_amount: 60,
+          effective_mode: 'pooled_cap',
+          effective_source: 'override',
+          effective_limit: 60,
+          allow_free_fallback: true,
           active_boost: 0,
           total_limit: 60,
+          // Amounts a stale server could still send; trusted only when live.
           used_in_window: 60,
           remaining: 0,
           fallback_requests_24h: 4,
@@ -244,7 +254,285 @@ function mockClient(
   };
 }
 
+const USD_POOL: SupplyDashboard['pools'][number] = {
+  pool_id: 'pool_openai_api',
+  name: 'OpenAI API',
+  pool_role: 'primary',
+  telemetry_live: true,
+  pool_kind: 'api_key',
+  unit: 'usd',
+  window_kind: '30d',
+  routing_strategy: 'priority_order',
+  target_overcommit_pct: 100,
+  safe_buffer_pct: 0,
+  fallback_pool_id: null,
+  fallback_on_user_quota: false,
+  fallback_on_pool_exhausted: false,
+  fallback_on_429: false,
+  enabled: true,
+  sources: [
+    {
+      source_id: '00000000-0000-0000-0000-000000000301',
+      pool_id: 'pool_openai_api',
+      provider: 'openai_api',
+      source_kind: 'api_key',
+      route_provider: 'openai-main',
+      telemetry_live: true,
+      max_request_micro_usd: 25_000,
+      daily_cap_usd: 12.5,
+      monthly_cap_usd: null,
+      live_daily_cap_usd: 12.5,
+      live_monthly_cap_usd: null,
+      display_name: 'OpenAI Main',
+      secret_hint: 'sk-…main',
+      models: ['gpt-5'],
+      hard_cap_amount: 50,
+      used_in_window: 4,
+      max_concurrency: 4,
+      priority: 1,
+      status: 'healthy',
+    },
+  ],
+};
+
+async function openUsdSourceEditor() {
+  const previewCommand = vi.fn(mockClient().previewCommand);
+  render(() => (
+    <OwnerAdminProvider
+      client={mockClient({
+        previewCommand,
+        readDomain: async () => ({ ...SUPPLY_FIXTURE, pools: [USD_POOL] }),
+      })}
+      initialSection="supply"
+    >
+      <SupplyPools search="" />
+    </OwnerAdminProvider>
+  ));
+  const edit = await screen.findByRole('button', {
+    name: 'Изменить источник OpenAI Main',
+  });
+  fireEvent.click(edit);
+  const stagedInput = () => {
+    const action = previewCommand.mock.calls[0][2].action;
+    if (action.kind !== 'change') throw new Error('expected a change');
+    return action.input;
+  };
+  return {
+    previewCommand,
+    stagedInput,
+    daily: screen.getByLabelText(
+      'Потолок расхода источника за 24 часа, USD'
+    ) as HTMLInputElement,
+    monthly: screen.getByLabelText(
+      'Потолок расхода источника за 30 дней, USD'
+    ) as HTMLInputElement,
+    save: screen.getByRole('button', {
+      name: 'Сохранить источник «OpenAI Main»',
+    }) as HTMLButtonElement,
+  };
+}
+
 describe('SupplyPools', () => {
+  it('shows stored and enforced USD window ceilings and keeps them on an unrelated edit', async () => {
+    const { previewCommand, stagedInput, daily, monthly, save } =
+      await openUsdSourceEditor();
+    expect(
+      screen.getByText('Потолки: 24 ч — $12.5, 30 дн — не задан')
+    ).toBeTruthy();
+    expect(
+      screen.getByText('В шлюзе: 24 ч — $12.5, 30 дн — не задан')
+    ).toBeTruthy();
+    expect(daily.value).toBe('12.5');
+    expect(monthly.value).toBe('');
+    fireEvent.input(screen.getByLabelText('Приоритет источника'), {
+      target: { value: '2' },
+    });
+    fireEvent.click(save);
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    const input = stagedInput();
+    expect(input).toMatchObject({ action: 'upsert_source', priority: 2 });
+    expect(input).not.toHaveProperty('daily_cap_usd');
+    expect(input).not.toHaveProperty('monthly_cap_usd');
+  });
+
+  it('clears a USD 24h ceiling with null and sets the 30d one separately', async () => {
+    const { previewCommand, stagedInput, daily, monthly, save } =
+      await openUsdSourceEditor();
+    fireEvent.input(monthly, { target: { value: '0.01' } });
+    expect(screen.getByText(/превышает потолок за 30 дн/)).toBeTruthy();
+    expect(save.disabled).toBe(true);
+    fireEvent.input(monthly, { target: { value: '0.0000001' } });
+    expect(
+      screen.getByText(/Потолок за 30 дн — положительная сумма/)
+    ).toBeTruthy();
+    fireEvent.input(monthly, { target: { value: '300' } });
+    fireEvent.input(daily, { target: { value: '' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(stagedInput()).toMatchObject({
+      daily_cap_usd: null,
+      monthly_cap_usd: 300,
+    });
+  });
+
+  it('labels an unmatched route as configuration only even when other pools are live', async () => {
+    const draft = SUPPLY_FIXTURE.pools[0];
+    const client = mockClient({
+      readDomain: async () => ({
+        ...SUPPLY_FIXTURE,
+        pools: [
+          {
+            ...draft,
+            telemetry_live: false,
+            capacity: undefined,
+            healthy_sources: undefined,
+          },
+        ],
+      }),
+    });
+    render(() => (
+      <OwnerAdminProvider client={client} initialSection="supply">
+        <SupplyPools search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() =>
+      expect(screen.getByText('Настроен · состояние неизвестно')).toBeTruthy()
+    );
+    expect(screen.getByText(/Остаток неизвестен/)).toBeTruthy();
+    expect(screen.queryByText(/Овербукинг/)).toBeNull();
+  });
+  it('rejects fractional concurrency and stages a free-source priority without a credential', async () => {
+    const previewCommand = vi.fn(mockClient().previewCommand);
+    render(() => (
+      <OwnerAdminProvider
+        client={mockClient({ previewCommand })}
+        initialSection="supply"
+      >
+        <SupplyPools search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() => screen.getByText('Gemini Flash Free'));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Изменить источник Gemini Flash Free',
+      })
+    );
+    const concurrency = screen.getByLabelText('Макс. параллельность');
+    fireEvent.input(concurrency, { target: { value: '1.5' } });
+    expect(screen.getByText(/целое число от 1 до 200/)).toBeTruthy();
+    expect(previewCommand).not.toHaveBeenCalled();
+    fireEvent.input(concurrency, { target: { value: '10' } });
+    fireEvent.input(screen.getByLabelText('Приоритет источника'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Сохранить источник «Gemini Flash Free»',
+      })
+    );
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand.mock.calls[0][2].action).toMatchObject({
+      kind: 'change',
+      domain: 'supply',
+      input: {
+        action: 'upsert_source',
+        source_id: '00000000-0000-0000-0000-000000000201',
+        priority: 3,
+      },
+    });
+    const action = previewCommand.mock.calls[0][2].action;
+    if (action.kind !== 'change') throw new Error('expected a change');
+    expect(action.input).not.toHaveProperty('secret_input');
+    // Spend windows belong to USD pools only.
+    expect(action.input).not.toHaveProperty('daily_cap_usd');
+    expect(action.input).not.toHaveProperty('monthly_cap_usd');
+  });
+
+  it('requires a zero tariff assertion before binding a free route', async () => {
+    const previewCommand = vi.fn(mockClient().previewCommand);
+    render(() => (
+      <OwnerAdminProvider
+        client={mockClient({ previewCommand })}
+        initialSection="supply"
+      >
+        <SupplyPools search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() =>
+      screen.getByRole('button', {
+        name: 'Изменить источник Gemini Flash Free',
+      })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Изменить источник Gemini Flash Free',
+      })
+    );
+    fireEvent.input(screen.getByLabelText('Имя маршрута в шлюзе'), {
+      target: { value: 'gemini-free-test' },
+    });
+    const save = screen.getByRole('button', {
+      name: 'Сохранить источник «Gemini Flash Free»',
+    }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(previewCommand).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByLabelText('Провайдер тарифицирует запросы по нулевой ставке')
+    );
+    fireEvent.click(save);
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand.mock.calls[0][2].action).toMatchObject({
+      input: { route_provider: 'gemini-free-test', zero_provider_tariff: true },
+    });
+  });
+
+  it('keeps pool rate and fallback trigger settings in the authorized preview', async () => {
+    const previewCommand = vi.fn(mockClient().previewCommand);
+    render(() => (
+      <OwnerAdminProvider
+        client={mockClient({ previewCommand })}
+        initialSection="supply"
+      >
+        <SupplyPools search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() =>
+      screen.getByRole('button', {
+        name: 'Настроить пул Бесплатные модели (Fallback)',
+      })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Настроить пул Бесплатные модели (Fallback)',
+      })
+    );
+    expect(
+      (
+        screen.getByLabelText(
+          'Запросов в минуту на аккаунт'
+        ) as HTMLInputElement
+      ).value
+    ).toBe('12');
+    fireEvent.input(screen.getByLabelText('Запросов в минуту на аккаунт'), {
+      target: { value: '20' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Сохранить пул «Бесплатные модели (Fallback)»',
+      })
+    );
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand.mock.calls[0][2].action).toMatchObject({
+      kind: 'change',
+      domain: 'supply',
+      input: {
+        action: 'upsert_pool',
+        pool_id: 'pool_free_models',
+        soft_rpm_per_user: 20,
+        fallback_on_429: false,
+      },
+    });
+  });
   it('renders dedicated free-model fallback pool, primary overcommit pool, and queues 429 cooldown preview', async () => {
     const previewSpy = vi.fn(mockClient().previewCommand);
     const client = mockClient({ previewCommand: previewSpy });
@@ -279,9 +567,256 @@ describe('SupplyPools', () => {
 });
 
 describe('AllocationsMatrix', () => {
-  it('shows pooled overcommit metrics, Free Pool status on exhausted user, and queues boost preview', async () => {
+  it('loads and edits a tariff preset without using the active routine authorization', async () => {
+    const original = mockClient();
+    const readDomain = vi.fn<OwnerAdminClient['readDomain']>(async (...args) =>
+      args[2] === 'allocations' && args[3].view === 'presets'
+        ? {
+            presets: [
+              {
+                tier: 'pro',
+                pool_id: 'pool_claude_max',
+                limit_amount: 45,
+                allow_free_fallback: true,
+              },
+            ],
+          }
+        : original.readDomain(...args)
+    );
+    const previewCommand = vi.fn<OwnerAdminClient['previewCommand']>(
+      async (...args) => ({
+        ...(await original.previewCommand(...args)),
+        requires_assertion: false,
+      })
+    );
+    const executeCommand = vi.fn<OwnerAdminClient['executeCommand']>(
+      original.executeCommand
+    );
+    const client = mockClient({
+      fetchSession: async () => ({
+        owner_account_id: 'owner-1',
+        csrf_token: 'csrf-1',
+        sudo_expires_at: new Date(Date.now() + 60_000).toISOString(),
+      }),
+      readDomain,
+      previewCommand,
+      executeCommand,
+    });
+    render(() => (
+      <OwnerAdminProvider client={client} initialSection="allocations">
+        <AllocationsMatrix search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() => screen.getByText('@alice'));
+    fireEvent.click(screen.getByRole('button', { name: 'Шаблоны тарифов' }));
+    const edit = await screen.findByRole('button', {
+      name: 'Изменить шаблон pro · Claude Max',
+    });
+    fireEvent.click(edit);
+    const limit = (await screen.findByRole('spinbutton', {
+      name: 'Лимит шаблона',
+    })) as HTMLInputElement;
+    expect(limit.value).toBe('45');
+    fireEvent.input(limit, { target: { value: '' } });
+    const save = screen.getByRole('button', {
+      name: 'Сохранить шаблон тарифа',
+    }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.input(limit, { target: { value: '52.5' } });
+    fireEvent.click(screen.getByLabelText('Разрешить бесплатный резерв'));
+    fireEvent.click(save);
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand.mock.calls[0][2].action).toEqual({
+      kind: 'change',
+      domain: 'allocations',
+      input: {
+        action: 'upsert_preset',
+        tier: 'pro',
+        pool_id: 'pool_claude_max',
+        limit_amount: 52.5,
+        allow_free_fallback: false,
+      },
+    });
+    await waitFor(() => screen.getByText('Предварительный эффект'));
+    expect(
+      screen.queryByRole('button', {
+        name: 'Применить в режиме подтверждённых правок',
+      })
+    ).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Подтверждаю применение/));
+    fireEvent.click(screen.getByRole('button', { name: 'Применить с ключом' }));
+    await waitFor(() => screen.getByText(/Подтверждение ключом недоступно/));
+    expect(executeCommand).not.toHaveBeenCalled();
+    expect(
+      readDomain.mock.calls.filter((call) => call[3].view === 'presets')
+    ).toHaveLength(1);
+  });
+
+  it('shows account details and projects overcommit against the full pool, not the visible accounts', async () => {
+    render(() => (
+      <OwnerAdminProvider client={mockClient()} initialSection="allocations">
+        <AllocationsMatrix search="alice" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() => screen.getByText('@alice'));
+    fireEvent.input(screen.getByLabelText('Лимит alice'), {
+      target: { value: '75' },
+    });
+    expect(screen.getByText(/После правки: 150%/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'По аккаунтам' }));
+    expect(screen.getByRole('heading', { name: '@alice' })).toBeTruthy();
+    expect(screen.getByText('Фиксированный: 60 RU')).toBeTruthy();
+    expect(screen.queryByText('В Free Pool')).toBeNull();
+  });
+
+  it('shows usage as unavailable when the server does not vouch for it', async () => {
+    render(() => (
+      <OwnerAdminProvider client={mockClient()} initialSection="allocations">
+        <AllocationsMatrix search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() => screen.getByText('@alice'));
+    expect(screen.getByText('Использование: недоступно')).toBeTruthy();
+    expect(screen.getByText(/использование пула: недоступно/)).toBeTruthy();
+    expect(screen.queryByText('Лимит исчерпан')).toBeNull();
+    expect(screen.queryByText(/переключения за 24 ч/)).toBeNull();
+    expect(screen.queryByText(/Остаток/)).toBeNull();
+  });
+
+  it('shows inherited and share limits as projected, and keeps boosts off blocked cells', async () => {
+    const cell = MATRIX_FIXTURE.accounts[0].allocations[0];
+    const account = (
+      id: string,
+      handle: string,
+      allocation: Partial<typeof cell>
+    ) => ({
+      account_id: `00000000-0000-0000-0000-0000000000${id}`,
+      status: 'active',
+      handle,
+      plan_tier: 'pro',
+      allocations: [
+        {
+          ...cell,
+          used_in_window: undefined,
+          remaining: undefined,
+          ...allocation,
+        },
+      ],
+    });
+    const client = mockClient({
+      readDomain: async () => ({
+        ...MATRIX_FIXTURE,
+        accounts: [
+          account('21', 'bob', {
+            mode: 'inherit_preset',
+            has_override_row: false,
+            limit_amount: 0,
+            effective_source: 'preset',
+            effective_limit: 45,
+            total_limit: 45,
+          }),
+          account('22', 'carol', {
+            mode: 'percent_of_pool',
+            limit_amount: 0,
+            effective_mode: 'percent_of_pool',
+            share_pct: 25,
+            effective_limit: 22.5,
+            total_limit: 22.5,
+          }),
+          account('23', 'dave', {
+            mode: 'inherit_preset',
+            limit_amount: 0,
+            effective_mode: 'blocked',
+            effective_source: 'none',
+            effective_limit: 0,
+            total_limit: 0,
+            allow_free_fallback: false,
+          }),
+        ],
+      }),
+    });
+    render(() => (
+      <OwnerAdminProvider client={client} initialSection="allocations">
+        <AllocationsMatrix search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() => screen.getByText('@bob'));
+    expect(screen.getByText('По тарифу pro: 45 RU')).toBeTruthy();
+    expect((screen.getByLabelText('Лимит bob') as HTMLInputElement).value).toBe(
+      '45'
+    );
+    expect(
+      screen.getByText('Доля пула 25% ≈ 22.5 RU от настроенной ёмкости')
+    ).toBeTruthy();
+    expect(screen.getByText('Нет квоты: для тарифа нет шаблона')).toBeTruthy();
+    const boosts = screen.getAllByRole('button', {
+      name: '+10 RU буст',
+    }) as HTMLButtonElement[];
+    expect(boosts.map((button) => button.disabled)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('pages accounts by the server cursor and returns to the first page', async () => {
+    const second = {
+      ...MATRIX_FIXTURE.accounts[0],
+      account_id: '00000000-0000-0000-0000-000000000012',
+      handle: 'erin',
+    };
+    const readDomain = vi.fn<OwnerAdminClient['readDomain']>(
+      async (_ctx, _csrf, _domain, query) =>
+        query.after
+          ? { ...MATRIX_FIXTURE, accounts: [second], next_after: null }
+          : {
+              ...MATRIX_FIXTURE,
+              next_after: MATRIX_FIXTURE.accounts[0].account_id,
+            }
+    );
+    render(() => (
+      <OwnerAdminProvider
+        client={mockClient({ readDomain })}
+        initialSection="allocations"
+      >
+        <AllocationsMatrix search="" />
+      </OwnerAdminProvider>
+    ));
+    await waitFor(() => screen.getByText('@alice'));
+    const previous = screen.getByRole('button', {
+      name: 'Предыдущая страница',
+    }) as HTMLButtonElement;
+    expect(previous.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
+    await waitFor(() => screen.getByText('@erin'));
+    expect(screen.queryByText('@alice')).toBeNull();
+    expect(readDomain.mock.calls.at(-1)?.[3]).toEqual({
+      view: 'matrix',
+      after: MATRIX_FIXTURE.accounts[0].account_id,
+      limit: 50,
+    });
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Следующая страница',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Предыдущая страница' })
+    );
+    await waitFor(() => screen.getByText('@alice'));
+    expect(readDomain.mock.calls.at(-1)?.[3]).toEqual({
+      view: 'matrix',
+      limit: 50,
+    });
+  });
+  it('shows the exhausted limit and actual fallback count, and queues boost preview', async () => {
     const previewSpy = vi.fn(mockClient().previewCommand);
-    const client = mockClient({ previewCommand: previewSpy });
+    const client = mockClient({
+      previewCommand: previewSpy,
+      readDomain: async () => ({ ...MATRIX_FIXTURE, usage_state: 'live' }),
+    });
 
     render(() => (
       <OwnerAdminProvider client={client} initialSection="allocations">
@@ -291,7 +826,8 @@ describe('AllocationsMatrix', () => {
 
     await waitFor(() => {
       expect(screen.getByText('@alice')).toBeTruthy();
-      expect(screen.getByText('В Free Pool')).toBeTruthy();
+      expect(screen.getByText('Лимит исчерпан')).toBeTruthy();
+      expect(screen.getByText('4 переключения за 24 ч')).toBeTruthy();
       expect(screen.getByText('↳ Бесплатные модели')).toBeTruthy();
     });
 

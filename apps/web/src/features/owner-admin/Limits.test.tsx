@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Limits } from './Limits';
 import { OwnerAdminProvider } from './OwnerAdmin';
@@ -47,14 +53,29 @@ const POLICY_PAGE = {
   },
   draft: null,
   history: [
-    { version: 3, revision: 7, published_at: '2026-12-14T00:00:00Z', rollback_of: null },
-    { version: 2, revision: 5, published_at: '2026-12-01T00:00:00Z', rollback_of: null },
+    {
+      version: 3,
+      revision: 7,
+      published_at: '2026-12-14T00:00:00Z',
+      rollback_of: null,
+    },
+    {
+      version: 2,
+      revision: 5,
+      published_at: '2026-12-01T00:00:00Z',
+      rollback_of: null,
+    },
   ],
 };
 
-function mockClient(overrides: Partial<OwnerAdminClient> = {}): OwnerAdminClient {
+function mockClient(
+  overrides: Partial<OwnerAdminClient> = {}
+): OwnerAdminClient {
   return {
-    fetchSession: async () => ({ owner_account_id: 'owner-1', csrf_token: 'csrf-1' }),
+    fetchSession: async () => ({
+      owner_account_id: 'owner-1',
+      csrf_token: 'csrf-1',
+    }),
     readDomain: async () => POLICY_PAGE,
     fetchAudit: async () => ({ events: [], next_before: null }),
     previewCommand: async () => {
@@ -77,6 +98,63 @@ function renderLimits(client: OwnerAdminClient) {
 }
 
 describe('policy draft commands', () => {
+  it('preserves advanced document fields when editing a rule visually', async () => {
+    const policy = {
+      time_zone: 'UTC',
+      models: [{ id: 'model-a', family: 'a', routes: [] }],
+      memberships: [],
+      rules: [
+        {
+          id: 'plan-rule',
+          level: 'plan',
+          subject: 'pro',
+          access: 'included',
+          model: 'model-a',
+          limits: [],
+        },
+      ],
+    };
+    const previewCommand = vi.fn(async () => {
+      throw new Error('stop at preview');
+    });
+    renderLimits(
+      mockClient({
+        readDomain: async () => ({ ...POLICY_PAGE, live: policy }),
+        previewCommand,
+      })
+    );
+    await waitFor(() =>
+      screen.getByRole('button', { name: 'Изменить правило plan-rule' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Изменить правило plan-rule' })
+    );
+    fireEvent.change(screen.getByLabelText('Уровень доступа'), {
+      target: { value: 'free' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Внести в черновик' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand).toHaveBeenCalledWith(
+      expect.anything(),
+      'csrf-1',
+      expect.objectContaining({
+        action: {
+          kind: 'change',
+          domain: 'policy',
+          input: {
+            action: 'draft',
+            expected_version: 3,
+            expected_revision: 7,
+            policy: {
+              ...policy,
+              rules: [{ ...policy.rules[0], access: 'free' }],
+            },
+          },
+        },
+      })
+    );
+  });
   it('edits a draft after confirmation under a new command id', async () => {
     const seenCommands: OwnerCommand[] = [];
     const client = mockClient({
@@ -107,9 +185,12 @@ describe('policy draft commands', () => {
     // Wait for loaded data (the live rule id), not a static heading: headings
     // render before admission resolves, the editor query must not race load.
     await waitFor(() => {
-      expect(screen.getByText('daily-cap')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Изменить правило daily-cap' })
+      ).toBeTruthy();
     });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Режим JSON' }));
     const editor = screen.getByLabelText('Черновик политики в JSON');
     fireEvent.input(editor, {
       target: { value: JSON.stringify({ rules: [{ id: 'daily-cap' }] }) },
@@ -136,7 +217,11 @@ describe('policy draft commands', () => {
     // Editing after confirmation starts over with a fresh command id: the
     // confirmed preview is never silently extended.
     fireEvent.input(editor, {
-      target: { value: JSON.stringify({ rules: [{ id: 'daily-cap' }, { id: 'extra' }] }) },
+      target: {
+        value: JSON.stringify({
+          rules: [{ id: 'daily-cap' }, { id: 'extra' }],
+        }),
+      },
     });
     const pending = screen.queryByText(/Применено: команда/);
     expect(pending).toBeNull();
@@ -168,7 +253,9 @@ describe('policy draft commands', () => {
         attempts += 1;
         executed.push(input.command.command_id);
         if (attempts === 1) {
-          const error = new Error('Шлюз недоступен') as Error & { status: number };
+          const error = new Error('Шлюз недоступен') as Error & {
+            status: number;
+          };
           error.status = 0;
           throw error;
         }
@@ -184,9 +271,12 @@ describe('policy draft commands', () => {
     // Wait for loaded data (the live rule id), not a static heading: headings
     // render before admission resolves, the editor query must not race load.
     await waitFor(() => {
-      expect(screen.getByText('daily-cap')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Изменить правило daily-cap' })
+      ).toBeTruthy();
     });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Режим JSON' }));
     fireEvent.input(screen.getByLabelText('Черновик политики в JSON'), {
       target: { value: JSON.stringify({ rules: [] }) },
     });
@@ -242,8 +332,11 @@ describe('policy draft commands', () => {
     // Wait for loaded data (the live rule id), not a static heading: headings
     // render before admission resolves, the editor query must not race load.
     await waitFor(() => {
-      expect(screen.getByText('daily-cap')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Изменить правило daily-cap' })
+      ).toBeTruthy();
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Режим JSON' }));
     fireEvent.input(screen.getByLabelText('Черновик политики в JSON'), {
       target: { value: '{не json' },
     });

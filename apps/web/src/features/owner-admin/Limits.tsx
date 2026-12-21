@@ -1,3 +1,4 @@
+import { Button } from '@ui/components/Button';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import {
   CommandRunner,
@@ -11,21 +12,18 @@ import {
 } from './OwnerAdmin';
 import type { OwnerReason } from './client';
 
-type PolicyRule = {
-  id?: string;
-  level?: string;
-  subject?: string;
-  account_id?: string | null;
-  effect?: string;
-  [key: string]: unknown;
-};
+import {
+  PolicyBuilder,
+  type PolicyDocument,
+  type PolicyRule,
+} from './PolicyBuilder';
 
 type PolicyRead = {
   version?: number;
   current_version?: number;
   revision?: number;
-  live?: { rules?: PolicyRule[]; [key: string]: unknown } | null;
-  draft?: { rules?: PolicyRule[]; [key: string]: unknown } | null;
+  live?: PolicyDocument | null;
+  draft?: PolicyDocument | null;
   history?: Array<{
     version?: number;
     revision?: number;
@@ -43,7 +41,10 @@ type PolicyRead = {
   offset?: number;
 };
 
-function RulesTable(props: { rules: PolicyRule[] | undefined; caption: string }) {
+function RulesTable(props: {
+  rules: PolicyRule[] | undefined;
+  caption: string;
+}) {
   return (
     <Show
       when={(props.rules ?? []).length > 0}
@@ -66,10 +67,18 @@ function RulesTable(props: { rules: PolicyRule[] | undefined; caption: string })
                   <code>{rule.id ?? '—'}</code>
                 </td>
                 <td>{rule.level ?? <OwnerUnknown />}</td>
+                <td>{rule.account_id ?? rule.subject ?? <OwnerUnknown />}</td>
                 <td>
-                  {rule.account_id ?? rule.subject ?? <OwnerUnknown />}
+                  {rule.access ??
+                    (typeof rule.effect === 'string'
+                      ? rule.effect
+                      : undefined) ??
+                    (rule.limits?.length ? (
+                      `Ограничений: ${rule.limits.length}`
+                    ) : (
+                      <OwnerUnknown note="Нет явного эффекта доступа" />
+                    ))}
                 </td>
-                <td>{rule.effect ?? <OwnerUnknown note="Эффект не возвращён источником" />}</td>
               </tr>
             )}
           </For>
@@ -97,27 +106,67 @@ export function Limits() {
   );
   const [reason, setReason] = createSignal<OwnerReason>('policy_change');
   const [draftText, setDraftText] = createSignal('');
-  const [draftTouched, setDraftTouched] = createSignal(false);
+  const [mode, setMode] = createSignal<'visual' | 'json'>('visual');
+  const [base, setBase] = createSignal<{ version: number; revision: number }>();
+  let lastSaved = false;
 
   const head = createMemo(() => result.data());
   const liveRules = createMemo(() => head()?.live?.rules);
   const draftRules = createMemo(() => head()?.draft?.rules);
 
-  const version = createMemo(() => head()?.version ?? head()?.current_version ?? 0);
+  const version = createMemo(
+    () => head()?.version ?? head()?.current_version ?? 0
+  );
   const revision = createMemo(() => head()?.revision ?? 0);
 
-  // Any edit after a preview starts a fresh draft command with a fresh id.
-  const draftCommand = createMemo<CommandDraft | undefined>(() => {
-    if (!draftTouched() || !draftText().trim()) return undefined;
-    let policy: unknown;
+  const originalDocument = createMemo(
+    () => head()?.draft ?? head()?.live ?? { models: [], rules: [] }
+  );
+  const text = createMemo(() =>
+    base() ? draftText() : JSON.stringify(originalDocument(), null, 2)
+  );
+  const parsed = createMemo(() => {
     try {
-      policy = JSON.parse(draftText());
+      const value: unknown = JSON.parse(text());
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        !('rules' in value) ||
+        !Array.isArray(value.rules) ||
+        !value.rules.every(
+          (rule) => rule && typeof rule === 'object' && !Array.isArray(rule)
+        )
+      )
+        return undefined;
+      return value as PolicyDocument;
     } catch {
+      return undefined;
+    }
+  });
+  const editDocument = (value: string) => {
+    if (!base() || lastSaved)
+      setBase({ version: version(), revision: revision() });
+    lastSaved = false;
+    setDraftText(value);
+  };
+
+  // Do not rebase unsaved edits onto another admin's newer draft implicitly.
+  const draftCommand = createMemo<CommandDraft | undefined>(() => {
+    const snapshot = base();
+    if (!snapshot) return undefined;
+    const policy = parsed();
+    if (!policy) {
       return {
         label: 'Сохранить черновик',
         supported: false,
-        unsupportedReason: 'Черновик — не JSON: исправьте текст, ничего не отправлено',
-        command: { command_id: '', reason: reason(), action: { kind: 'issue_audit_export', filter: {} } },
+        unsupportedReason:
+          'Черновик — не JSON-объект с массивом правил: исправьте текст, ничего не отправлено.',
+        command: {
+          command_id: '',
+          reason: reason(),
+          action: { kind: 'issue_audit_export', filter: {} },
+        },
       };
     }
     return {
@@ -131,8 +180,8 @@ export function Limits() {
           domain: 'policy',
           input: {
             action: 'draft',
-            expected_version: version(),
-            expected_revision: revision(),
+            expected_version: snapshot.version,
+            expected_revision: snapshot.revision,
             policy,
           },
         },
@@ -162,10 +211,15 @@ export function Limits() {
   return (
     <section aria-label="Правила" class="owner-section">
       <h2>Правила</h2>
-      <Show when={!result.loading()} fallback={<OwnerLoading label="Загружаю правила…" />}>
+      <Show
+        when={!result.loading()}
+        fallback={<OwnerLoading label="Загружаю правила…" />}
+      >
         <Show
           when={!result.error()}
-          fallback={<OwnerErrorView error={result.error()!} onRetry={result.refetch} />}
+          fallback={
+            <OwnerErrorView error={result.error()!} onRetry={result.refetch} />
+          }
         >
           <dl class="owner-kv">
             <div>
@@ -184,14 +238,19 @@ export function Limits() {
           <h3>Действующие правила</h3>
           <RulesTable rules={liveRules()} caption="действующие правила" />
           <h3>Черновик</h3>
-          <Show when={head()?.draft !== null && head()?.draft !== undefined} fallback={<OwnerEmpty label="Пусто: черновика нет" />}>
+          <Show
+            when={head()?.draft !== null && head()?.draft !== undefined}
+            fallback={<OwnerEmpty label="Пусто: черновика нет" />}
+          >
             <RulesTable rules={draftRules()} caption="черновик" />
             <Show when={head()?.comparison}>
               {(comparison) => (
                 <dl class="owner-kv">
                   <div>
                     <dt>Затронуто учёток</dt>
-                    <dd>{comparison().affected_accounts ?? <OwnerUnknown />}</dd>
+                    <dd>
+                      {comparison().affected_accounts ?? <OwnerUnknown />}
+                    </dd>
                   </div>
                   <div>
                     <dt>Конфликты</dt>
@@ -202,25 +261,69 @@ export function Limits() {
             </Show>
           </Show>
           <h3>Изменить черновик</h3>
+          <div
+            class="owner-row-actions"
+            role="group"
+            aria-label="Способ редактирования правил"
+          >
+            <Button
+              type="button"
+              variant={mode() === 'visual' ? 'primary' : 'secondary'}
+              size="sm"
+              aria-pressed={mode() === 'visual'}
+              onClick={() => setMode('visual')}
+            >
+              Конструктор
+            </Button>
+            <Button
+              type="button"
+              variant={mode() === 'json' ? 'primary' : 'secondary'}
+              size="sm"
+              aria-pressed={mode() === 'json'}
+              onClick={() => setMode('json')}
+            >
+              Режим JSON
+            </Button>
+          </div>
+          <Show
+            when={mode() === 'visual'}
+            fallback={
+              <div class="owner-form">
+                <label>
+                  Политика (JSON)
+                  <textarea
+                    aria-label="Черновик политики в JSON"
+                    rows={10}
+                    value={text()}
+                    onInput={(event) => editDocument(event.currentTarget.value)}
+                  />
+                </label>
+              </div>
+            }
+          >
+            <Show
+              when={parsed()}
+              fallback={
+                <OwnerEmpty label="Конструктор недоступен, пока документ не исправлен в режиме JSON." />
+              }
+            >
+              {(document) => (
+                <PolicyBuilder
+                  document={document()}
+                  onEdit={(next) => editDocument(JSON.stringify(next, null, 2))}
+                />
+              )}
+            </Show>
+          </Show>
           <div class="owner-form">
-            <label>
-              Политика (JSON)
-              <textarea
-                aria-label="Черновик политики в JSON"
-                rows={8}
-                value={draftText()}
-                onInput={(event) => {
-                  setDraftText(event.currentTarget.value);
-                  setDraftTouched(true);
-                }}
-              />
-            </label>
             <label>
               Основание
               <select
                 aria-label="Основание команды"
                 value={reason()}
-                onChange={(event) => setReason(event.currentTarget.value as OwnerReason)}
+                onChange={(event) =>
+                  setReason(event.currentTarget.value as OwnerReason)
+                }
               >
                 <option value="policy_change">policy_change</option>
                 <option value="entitlement_change">entitlement_change</option>
@@ -230,9 +333,21 @@ export function Limits() {
             </label>
           </div>
           <Show when={draftCommand()}>
-            {(draft) => <CommandRunner draft={draft} onApplied={result.refetch} />}
+            {(draft) => (
+              <CommandRunner
+                draft={draft}
+                onApplied={() => {
+                  lastSaved = true;
+                  result.refetch();
+                }}
+              />
+            )}
           </Show>
           <h3>Опубликовать</h3>
+          <p class="owner-note">
+            Публикуется сохранённый на сервере черновик, а не несохранённые
+            изменения в редакторе.
+          </p>
           <CommandRunner draft={publishDraft} onApplied={result.refetch} />
           <h3>История версий</h3>
           <Show
@@ -271,7 +386,13 @@ export function Limits() {
 }
 
 function RollbackRow(props: {
-  entry: { version?: number; revision?: number; published_at?: string; rollback_of?: number | null; command_id?: string };
+  entry: {
+    version?: number;
+    revision?: number;
+    published_at?: string;
+    rollback_of?: number | null;
+    command_id?: string;
+  };
   currentVersion: number;
   revision: number;
   reason: OwnerReason;
@@ -282,7 +403,9 @@ function RollbackRow(props: {
     label: `Откатить к ${target()}`,
     supported: target() > 0 && target() !== props.currentVersion,
     unsupportedReason:
-      target() === props.currentVersion ? 'Это уже текущая версия' : 'Версия неизвестна',
+      target() === props.currentVersion
+        ? 'Это уже текущая версия'
+        : 'Версия неизвестна',
     command: {
       command_id: '',
       reason: props.reason,

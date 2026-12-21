@@ -87,12 +87,22 @@ impl Person {
 }
 
 fn app(db: &PgPool, owner: Option<&str>, pin: Option<&str>) -> Router {
+    app_with_core(db, owner, pin, Err(AccountQuotasReadError::NotConfigured))
+}
+
+fn app_with_core(
+    db: &PgPool,
+    owner: Option<&str>,
+    pin: Option<&str>,
+    core: Result<Arc<OmniRouteCoreClient>, AccountQuotasReadError>,
+) -> Router {
     let jwt = JwtValidationArgs::new_testing();
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(db.clone()),
         jwt.clone(),
     );
-    let state = OwnerState::new(db.clone(), jwt, owner, pin, WebAuthnConfig::new(RP, ORIGIN));
+    let mut state = OwnerState::new(db.clone(), jwt, owner, pin, WebAuthnConfig::new(RP, ORIGIN));
+    state.account_quotas_core = core;
     super::super::mount_at_root_and_prefix(router_with_state(state, correlation))
 }
 
@@ -568,10 +578,17 @@ struct Client {
 
 impl Client {
     async fn new(db: &PgPool) -> Self {
+        Self::with_core(db, Err(AccountQuotasReadError::NotConfigured)).await
+    }
+
+    async fn with_core(
+        db: &PgPool,
+        core: Result<Arc<OmniRouteCoreClient>, AccountQuotasReadError>,
+    ) -> Self {
         let owner = Person::create(db).await;
         let key = SigningKey::from_slice(&[7; 32]).unwrap();
         let pin = enroll(db, owner.account, owner.subject, &key).await;
-        let routes = app(db, Some(&owner.account.to_string()), Some(&pin));
+        let routes = app_with_core(db, Some(&owner.account.to_string()), Some(&pin), core);
         let token = owner.token(json!({}));
         let session = send(&routes, request(SESSION, &token, None), StatusCode::OK).await;
         let csrf = session["csrf_token"].as_str().unwrap().to_owned();
@@ -617,6 +634,479 @@ impl Client {
     }
 }
 
+fn supply_change(input: Value) -> Value {
+    json!({"command_id":Uuid::now_v7(),"reason":"incident_response","action":{
+        "kind":"change","domain":"supply","input":input
+    }})
+}
+
+fn allocation_change(input: Value) -> Value {
+    json!({"command_id":Uuid::now_v7(),"reason":"incident_response","action":{
+        "kind":"change","domain":"allocations","input":input
+    }})
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_pause_keeps_inherited_and_explicit_pool_limits(db: PgPool) {
+    let c = Client::new(&db).await;
+    let inherited = Person::create(&db).await;
+    let explicit = Person::create(&db).await;
+    let pool_id = "pool_claude_max";
+    let tier = "starter";
+
+    sqlx::query(
+        "INSERT INTO owner_pool_allocation_presets(tier,pool_id,limit_amount) VALUES ($1,$2,40)
+         ON CONFLICT (tier,pool_id) DO UPDATE SET limit_amount=EXCLUDED.limit_amount",
+    )
+    .bind(tier)
+    .bind(pool_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO owner_account_pool_allocations(account_id,pool_id,mode,limit_amount)
+         VALUES ($1,$2,'pooled_cap',7)",
+    )
+    .bind(explicit.account)
+    .bind(pool_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    for (account_id, limit) in [(inherited.account, 40), (explicit.account, 7)] {
+        for ai_paused in [true, false] {
+            let command = allocation_change(json!({
+                "action":"set_ai_pause","account_id":account_id,"pool_id":pool_id,"ai_paused":ai_paused
+            }));
+            let signed = c.confirm(&command, true).await;
+            send(&c.routes, c.post(EXECUTE, &signed), StatusCode::OK).await;
+            let snapshot: Value =
+                sqlx::query_scalar("SELECT owner_supply_allocation_payload($1,$2,1,$3)")
+                    .bind(account_id)
+                    .bind(pool_id)
+                    .bind(tier)
+                    .fetch_one(&db)
+                    .await
+                    .unwrap();
+            assert_eq!(snapshot["mode"], "pooled_cap");
+            assert_eq!(snapshot["limitAmount"].as_f64(), Some(f64::from(limit)));
+            assert_eq!(snapshot["aiPaused"], ai_paused);
+        }
+    }
+}
+
+fn without_assertion(command: &Value, preview: &Value) -> Value {
+    json!({"command":command,"version":preview["version"],"preview_id":preview["preview_id"]})
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_supply_preview_redacts_raw_credentials_but_rejects_substitution(db: PgPool) {
+    const SECRET: &str = "oauth:private-canary";
+    let c = Client::new(&db).await;
+    let source_id = Uuid::now_v7();
+    let cmd = supply_change(json!({
+        "action":"upsert_source","source_id":source_id,"pool_id":"pool_paid_api",
+        "provider":"openai_api","source_kind":"api_key","display_name":"Test source",
+        "secret_input":SECRET,"hard_cap_amount":20.0
+    }));
+    let preview = send(&c.routes, c.post(PREVIEW, &cmd), StatusCode::OK).await;
+    assert!(!preview.to_string().contains(SECRET));
+    assert!(
+        preview["command"]["action"]["input"]
+            .get("secret_input")
+            .is_none()
+    );
+    assert_eq!(preview["after"]["source_id"], json!(source_id));
+    let proof = Client::sign(&cmd, &preview, c.owner.subject, &c.key, true);
+    let mut changed = proof.clone();
+    changed["command"]["action"]["input"]["secret_input"] = json!("oauth:wrong-canary");
+    send(&c.routes, c.post(EXECUTE, &changed), StatusCode::CONFLICT).await;
+    let receipt = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK).await;
+    assert!(!receipt.to_string().contains(SECRET));
+    let stored: String = sqlx::query_scalar(
+        "SELECT concat_ws(' ', (SELECT to_jsonb(s)::text FROM owner_upstream_sources s WHERE source_id=$1),
+            (SELECT jsonb_agg(e)::text FROM owner_audit_events e WHERE command_id=$2),
+            (SELECT jsonb_agg(o)::text FROM owner_command_outbox o),
+            (SELECT result::text FROM owner_change_receipts WHERE command_id=$2))",
+    )
+    .bind(source_id)
+    .bind(serde_json::from_value::<Uuid>(cmd["command_id"].clone()).unwrap())
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert!(!stored.contains(SECRET));
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_source_binding_requires_explicit_id_and_survives_metadata_edit(db: PgPool) {
+    let c = Client::new(&db).await;
+    let source_id = Uuid::now_v7();
+    let catalog = json!({
+        "action":"upsert_source","pool_id":"pool_paid_api","provider":"openai_api",
+        "source_kind":"api_key","display_name":"Test source binding","hard_cap_amount":20.0
+    });
+    let draft = c.confirm(&supply_change(catalog.clone()), true).await;
+    let draft_receipt = send(&c.routes, c.post(EXECUTE, &draft), StatusCode::OK).await;
+    assert_eq!(draft_receipt["result"]["route_provider"], Value::Null);
+
+    let mut binding = catalog.clone();
+    binding["route_provider"] = json!("test-paid");
+    binding["max_request_micro_usd"] = json!(2500);
+    let no_id = supply_change(binding.clone());
+    send(&c.routes, c.post(PREVIEW, &no_id), StatusCode::BAD_REQUEST).await;
+    binding["source_id"] = json!(source_id);
+    let mut missing_maximum = binding.clone();
+    missing_maximum
+        .as_object_mut()
+        .unwrap()
+        .remove("max_request_micro_usd");
+    send(
+        &c.routes,
+        c.post(PREVIEW, &supply_change(missing_maximum)),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    let mut invalid_route = binding.clone();
+    invalid_route["route_provider"] = json!("https://example.com");
+    send(
+        &c.routes,
+        c.post(PREVIEW, &supply_change(invalid_route)),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    let mut invalid_maximum = binding.clone();
+    invalid_maximum["max_request_micro_usd"] = json!(9007199254740992_i64);
+    send(
+        &c.routes,
+        c.post(PREVIEW, &supply_change(invalid_maximum)),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    let mut credential_input = binding.clone();
+    credential_input["secret_input"] = json!(CANARY);
+    send(
+        &c.routes,
+        c.post(PREVIEW, &supply_change(credential_input)),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    let signed = c.confirm(&supply_change(binding), true).await;
+    let receipt = send(&c.routes, c.post(EXECUTE, &signed), StatusCode::OK).await;
+    assert_eq!(receipt["result"]["route_provider"], "test-paid");
+    assert_eq!(receipt["result"]["max_request_micro_usd"], 2500);
+
+    let mut metadata = catalog;
+    metadata["source_id"] = json!(source_id);
+    metadata["priority"] = json!(5);
+    let metadata = supply_change(metadata);
+    let preview = send(&c.routes, c.post(PREVIEW, &metadata), StatusCode::OK).await;
+    assert_eq!(preview["before"]["priority"], 100);
+    assert_eq!(preview["after"]["priority"], 5);
+    for side in ["before", "after"] {
+        assert_eq!(preview[side]["route_provider"], "test-paid");
+        assert_eq!(preview[side]["max_request_micro_usd"], 2500);
+    }
+    let proof = Client::sign(&metadata, &preview, c.owner.subject, &c.key, true);
+    send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK).await;
+    let read = json!({"domain":"supply","query":{"view":"sources"}});
+    let inventory = send(&c.routes, c.post("/owner/read", &read), StatusCode::OK).await;
+    let id = json!(source_id);
+    let bound = inventory["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["source_id"] == id)
+        .unwrap();
+    assert_eq!(bound["route_provider"], "test-paid");
+    assert_eq!(bound["max_request_micro_usd"], 2500);
+    assert_eq!(bound["zero_provider_tariff"], false);
+    assert_eq!(bound["priority"], 5);
+
+    let mut free = json!({
+        "action":"upsert_source","source_id":Uuid::now_v7(),"pool_id":"pool_free_models",
+        "provider":"openrouter_free","route_provider":"test-free","source_kind":"free_upstream",
+        "display_name":"Test free source","hard_cap_amount":20.0
+    });
+    send(
+        &c.routes,
+        c.post(PREVIEW, &supply_change(free.clone())),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    free["zero_provider_tariff"] = json!(true);
+    let proof = c.confirm(&supply_change(free), true).await;
+    let receipt = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK).await;
+    assert_eq!(receipt["result"]["zero_provider_tariff"], true);
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_cannot_reinterpret_an_existing_pool_identity(db: PgPool) {
+    let c = Client::new(&db).await;
+    let existing = json!({
+        "action":"upsert_pool","pool_id":"pool_paid_api","name":"Paid API",
+        "pool_role":"primary","pool_kind":"api_key","unit":"usd","window_kind":"30d"
+    });
+    for (field, value) in [
+        ("unit", "ru"),
+        ("window_kind", "24h"),
+        ("pool_kind", "subscription"),
+        ("pool_role", "fallback_free"),
+    ] {
+        let mut changed = existing.clone();
+        changed[field] = json!(value);
+        send(
+            &c.routes,
+            c.post(PREVIEW, &supply_change(changed)),
+            StatusCode::CONFLICT,
+        )
+        .await;
+    }
+    let signed = c.confirm(&supply_change(existing), true).await;
+    send(&c.routes, c.post(EXECUTE, &signed), StatusCode::OK).await;
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_boost_and_cooldown_apply_the_reviewed_duration_once(db: PgPool) {
+    let c = Client::new(&db).await;
+    let source_id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO owner_upstream_sources (source_id,pool_id,provider,source_kind,display_name,secret_hint)
+         VALUES ($1,'pool_paid_api','openai_api','api_key','Test source','unset')",
+    )
+    .bind(source_id)
+    .execute(&db)
+    .await
+    .unwrap();
+    let boost = allocation_change(json!({
+        "action":"grant_boost","account_id":c.owner.account,"pool_id":"pool_paid_api",
+        "ttl_hours":2,"extra_amount":10.0
+    }));
+    let cooldown = supply_change(json!({
+        "action":"set_source_status","source_id":source_id,"status":"cooldown","cooldown_minutes":37
+    }));
+    let boost_preview = send(&c.routes, c.post(PREVIEW, &boost), StatusCode::OK).await;
+    let cooldown_preview = send(&c.routes, c.post(PREVIEW, &cooldown), StatusCode::OK).await;
+    assert_eq!(boost_preview["after"]["ttl_hours"], 2);
+    assert_eq!(cooldown_preview["after"]["cooldown_minutes"], 37);
+    let execute_not_before: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    for (command, preview) in [(&boost, &boost_preview), (&cooldown, &cooldown_preview)] {
+        let proof = Client::sign(command, preview, c.owner.subject, &c.key, true);
+        let applied = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK).await;
+        let replay = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK).await;
+        assert_eq!(replay, applied);
+    }
+    let boost_expiry: DateTime<Utc> =
+        sqlx::query_scalar("SELECT expires_at FROM owner_account_quota_boosts WHERE account_id=$1")
+            .bind(c.owner.account)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    let cooldown_expiry: DateTime<Utc> =
+        sqlx::query_scalar("SELECT cooldown_until FROM owner_upstream_sources WHERE source_id=$1")
+            .bind(source_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    let execute_not_after: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    for (expiry, duration) in [
+        (boost_expiry, chrono::Duration::hours(2)),
+        (cooldown_expiry, chrono::Duration::minutes(37)),
+    ] {
+        assert!((execute_not_before..=execute_not_after).contains(&(expiry - duration)));
+    }
+    assert_eq!(command_count(&db).await, 2);
+
+    let mut next_boost = boost;
+    next_boost["command_id"] = json!(Uuid::now_v7());
+    let active = send(&c.routes, c.post(PREVIEW, &next_boost), StatusCode::OK).await;
+    assert_eq!(active["before"]["active_boost"], 10.0);
+    sqlx::query(
+        "UPDATE owner_account_quota_boosts SET expires_at=clock_timestamp()-interval '1 second'
+         WHERE account_id=$1",
+    )
+    .bind(c.owner.account)
+    .execute(&db)
+    .await
+    .unwrap();
+    let expired = send(&c.routes, c.post(PREVIEW, &next_boost), StatusCode::OK).await;
+    assert_eq!(expired["before"]["active_boost"], 0.0);
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_sudo_is_bound_to_the_session_and_live_pinned_key_and_never_authorizes_critical(
+    db: PgPool,
+) {
+    let c = Client::new(&db).await;
+    let routine = || {
+        allocation_change(json!({
+            "action":"set_allocation","account_id":c.owner.account,
+            "pool_id":"pool_paid_api","limit_amount":20.0
+        }))
+    };
+    let before = routine();
+    let preview = send(&c.routes, c.post(PREVIEW, &before), StatusCode::OK).await;
+    assert_eq!(preview["requires_assertion"], true);
+    send(
+        &c.routes,
+        c.post(EXECUTE, &without_assertion(&before, &preview)),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+
+    let other_token = c.owner.token(json!({}));
+    let other_session = send(
+        &c.routes,
+        request(SESSION, &other_token, None),
+        StatusCode::OK,
+    )
+    .await;
+    let sudo = send(
+        &c.routes,
+        c.post("/auth/owner/sudo/preview", &json!({})),
+        StatusCode::OK,
+    )
+    .await;
+    let signed = Client::sign(&json!(null), &sudo, c.owner.subject, &c.key, true);
+    let activate = json!({"preview_id":sudo["preview_id"],"assertion":signed["assertion"]});
+    send(
+        &c.routes,
+        request(
+            "/auth/owner/sudo/activate",
+            &other_token,
+            Some((
+                &activate,
+                other_session["csrf_token"].as_str().unwrap(),
+                ORIGIN,
+            )),
+        ),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    let granted = send(
+        &c.routes,
+        c.post("/auth/owner/sudo/activate", &activate),
+        StatusCode::OK,
+    )
+    .await;
+    let session = send(&c.routes, request(SESSION, &c.token, None), StatusCode::OK).await;
+    assert_eq!(session["sudo_expires_at"], granted["expires_at"]);
+    send(
+        &c.routes,
+        c.post("/auth/owner/sudo/activate", &activate),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    let critical = supply_change(json!({
+        "action":"upsert_source","pool_id":"pool_paid_api","provider":"openai_api",
+        "source_kind":"api_key","display_name":"Critical source","hard_cap_amount":20.0
+    }));
+    let preview = send(&c.routes, c.post(PREVIEW, &critical), StatusCode::OK).await;
+    assert_eq!(preview["requires_assertion"], true);
+    send(
+        &c.routes,
+        c.post(EXECUTE, &without_assertion(&critical, &preview)),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    let fresh = Client::sign(&critical, &preview, c.owner.subject, &c.key, true);
+    send(&c.routes, c.post(EXECUTE, &fresh), StatusCode::OK).await;
+
+    // A fresh routine preview in another access token cannot spend this sudo.
+    let foreign = routine();
+    let foreign_csrf = other_session["csrf_token"].as_str().unwrap();
+    let foreign_preview = send(
+        &c.routes,
+        request(
+            PREVIEW,
+            &other_token,
+            Some((&foreign, foreign_csrf, ORIGIN)),
+        ),
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(foreign_preview["requires_assertion"], true);
+    send(
+        &c.routes,
+        request(
+            EXECUTE,
+            &other_token,
+            Some((
+                &without_assertion(&foreign, &foreign_preview),
+                foreign_csrf,
+                ORIGIN,
+            )),
+        ),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+
+    let check_routine = async |command: Value| {
+        let preview = send(&c.routes, c.post(PREVIEW, &command), StatusCode::OK).await;
+        assert_eq!(preview["requires_assertion"], false);
+        without_assertion(&command, &preview)
+    };
+    let applied = check_routine(routine()).await;
+    send(&c.routes, c.post(EXECUTE, &applied), StatusCode::OK).await;
+    let revoked = check_routine(routine()).await;
+
+    let validity: (i64, bool) = sqlx::query_as(
+        "SELECT EXTRACT(EPOCH FROM (expires_at-granted_at))::bigint,
+                expires_at <= to_timestamp($2::bigint)
+         FROM owner_sudo_sessions WHERE owner_account_id=$1",
+    )
+    .bind(c.owner.account)
+    .bind(
+        serde_json::from_slice::<Value>(
+            &URL_SAFE_NO_PAD
+                .decode(c.token.split('.').nth(1).unwrap())
+                .unwrap(),
+        )
+        .unwrap()["exp"]
+            .as_i64()
+            .unwrap(),
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert!((1..=900).contains(&validity.0) && validity.1);
+    sqlx::query(
+        "UPDATE owner_sudo_sessions SET granted_at=clock_timestamp()-interval '2 seconds',
+             expires_at=clock_timestamp()-interval '1 second' WHERE owner_account_id=$1",
+    )
+    .bind(c.owner.account)
+    .execute(&db)
+    .await
+    .unwrap();
+    send(&c.routes, c.post(EXECUTE, &revoked), StatusCode::FORBIDDEN).await;
+
+    let sudo = send(
+        &c.routes,
+        c.post("/auth/owner/sudo/preview", &json!({})),
+        StatusCode::OK,
+    )
+    .await;
+    let signed = Client::sign(&json!(null), &sudo, c.owner.subject, &c.key, true);
+    let activate = json!({"preview_id":sudo["preview_id"],"assertion":signed["assertion"]});
+    send(
+        &c.routes,
+        c.post("/auth/owner/sudo/activate", &activate),
+        StatusCode::OK,
+    )
+    .await;
+    sqlx::query("UPDATE webauthn_credentials SET revoked_at=clock_timestamp() WHERE account_id=$1")
+        .bind(c.owner.account)
+        .execute(&db)
+        .await
+        .unwrap();
+    send(&c.routes, c.post(EXECUTE, &revoked), StatusCode::FORBIDDEN).await;
+}
+
 async fn command_count(db: &PgPool) -> i64 {
     sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM owner_commands"#)
         .fetch_one(db)
@@ -629,6 +1119,257 @@ async fn outbox_count(db: &PgPool) -> i64 {
         .fetch_one(db)
         .await
         .unwrap()
+}
+
+const CORE_TOKEN: &str = "owner-quota-core-token";
+
+fn core_at(
+    server: &wiremock::MockServer,
+) -> Result<Arc<OmniRouteCoreClient>, AccountQuotasReadError> {
+    let config = crate::service::inference_keys::OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN);
+    Ok(Arc::new(OmniRouteCoreClient::new(config).unwrap()))
+}
+
+fn account_requests_path(account: Uuid) -> String {
+    format!("/rox/owner/supply/accounts/{account}/requests")
+}
+
+fn account_quotas_read(account_id: &str) -> Value {
+    json!({"domain":"allocations","query":{"view":"account_quotas","account_id":account_id}})
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_reads_live_account_quotas_only_after_an_audited_valid_target(db: PgPool) {
+    use wiremock::matchers::{header, method, path};
+    let path_read = "/owner/read";
+    let target = Person::create(&db).await;
+    let server = wiremock::MockServer::start().await;
+    // Exactly one Core call: denied, malformed and unknown targets never reach Core.
+    wiremock::Mock::given(method("GET"))
+        .and(path(format!("/rox/accounts/{}/quotas", target.account)))
+        .and(header("authorization", format!("Bearer {CORE_TOKEN}")))
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(json!({
+            "aiPaused":false,"freeFallbackEnabled":true,"anyFallbackActive":false,
+            "freeFallbackModels":["internal/model-id"],
+            "pools":[{"familyLabel":"Семейство Claude","unit":"usd","windowKind":"5h",
+                "limitAmount":2500001,"usedAmount":2000000,"remainingAmount":500001,
+                "resetAt":null,"fallbackActive":false,"sourceId":"upstream-only"}]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    // Core may send more rows and more fields than the console is allowed to show.
+    let mut core_requests: Vec<Value> = (0..21)
+        .map(|second| {
+            json!({"at":format!("2026-12-21T10:00:{second:02}Z"),"modelRequested":"claude-large",
+                "modelServed":"claude-large","servedPoolId":"pool-claude","fallbackReason":null,
+                "state":"served"})
+        })
+        .collect();
+    core_requests[0] = json!({"at":"2026-12-21T10:00:00Z","modelRequested":"claude-large",
+        "modelServed":"free-small","servedPoolId":"pool-free",
+        "fallbackReason":"quota_exhausted","state":"fallback",
+        "requestId":"req-upstream-only","apiKeyId":"key-upstream-only",
+        "accountId":target.account,"inputTokens":1234,"outputTokens":99,"prompt":CANARY});
+    wiremock::Mock::given(method("GET"))
+        .and(path(account_requests_path(target.account)))
+        .and(header("authorization", format!("Bearer {CORE_TOKEN}")))
+        .respond_with(
+            wiremock::ResponseTemplate::new(200).set_body_json(json!({"requests":core_requests})),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let c = Client::with_core(&db, core_at(&server)).await;
+    let query = account_quotas_read(&target.account.to_string());
+
+    let stranger = Person::create(&db).await.token(json!({}));
+    send(
+        &c.routes,
+        request(path_read, &stranger, Some((&query, &c.csrf, ORIGIN))),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    send(
+        &c.routes,
+        request(path_read, &c.token, Some((&query, "", ORIGIN))),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    for (bad, status) in [
+        (account_quotas_read("not-a-uuid"), StatusCode::BAD_REQUEST),
+        (
+            account_quotas_read(&Uuid::nil().to_string()),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            json!({"domain":"allocations","query":{"view":"account_quotas"}}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            account_quotas_read(&Uuid::now_v7().to_string()),
+            StatusCode::NOT_FOUND,
+        ),
+    ] {
+        send(&c.routes, c.post(path_read, &bad), status).await;
+    }
+
+    let live = send(&c.routes, c.post(path_read, &query), StatusCode::OK).await;
+    assert_eq!(live["account_id"], json!(target.account));
+    assert_eq!(live["quota_state"], "live");
+    // Same projection and units as the cabinet: microUSD becomes dollars,
+    // upstream-only fields and fallback model ids are dropped.
+    assert_eq!(
+        live["quotas"],
+        json!({
+            "aiPaused":false,"freeFallbackEnabled":true,"freeFallbackModels":[],
+            "anyFallbackActive":false,
+            "pools":[{"familyLabel":"Семейство Claude","unit":"usd","windowKind":"5h",
+                "limitAmount":2.500001,"usedAmount":2.0,"remainingAmount":0.500001,
+                "resetAt":null,"fallbackActive":false}]
+        })
+    );
+
+    assert_eq!(live["request_trace_state"], "live");
+    let traces = live["request_traces"].as_array().unwrap();
+    assert_eq!(traces.len(), 20);
+    // Exactly the six contract fields: no ids, token counts or payload.
+    assert_eq!(
+        traces[0],
+        json!({"at":"2026-12-21T10:00:00Z","modelRequested":"claude-large",
+            "modelServed":"free-small","servedPoolId":"pool-free",
+            "fallbackReason":"quota_exhausted","state":"fallback"})
+    );
+    assert_eq!(traces[19]["at"], "2026-12-21T10:00:19Z");
+    let wire = live.to_string();
+    for leaked in ["upstream-only", "Tokens", "prompt", CANARY, CORE_TOKEN] {
+        assert!(
+            !wire.contains(leaked),
+            "{leaked} leaked into the owner read"
+        );
+    }
+
+    let audit = send(
+        &c.routes,
+        request("/owner/audit?action=allocations", &c.token, None),
+        StatusCode::OK,
+    )
+    .await;
+    assert!(
+        audit["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| { e["outcome"] == "allowed" && e["target_id"] == json!(target.account) })
+    );
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_account_quotas_are_unavailable_not_local_amounts_when_core_fails(db: PgPool) {
+    let target = Person::create(&db).await;
+    sqlx::query(
+        "INSERT INTO owner_account_pool_allocations(account_id,pool_id,mode,limit_amount)
+         SELECT $1, pool_id, 'pooled_cap', 77 FROM owner_capacity_pools LIMIT 1",
+    )
+    .bind(target.account)
+    .execute(&db)
+    .await
+    .unwrap();
+    let query = account_quotas_read(&target.account.to_string());
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::any())
+        .respond_with(wiremock::ResponseTemplate::new(503))
+        .mount(&server)
+        .await;
+    for (core, state) in [
+        (core_at(&server), "unavailable"),
+        (Err(AccountQuotasReadError::Unavailable), "unavailable"),
+        (Err(AccountQuotasReadError::NotConfigured), "not_configured"),
+    ] {
+        let c = Client::with_core(&db, core).await;
+        let read = send(&c.routes, c.post("/owner/read", &query), StatusCode::OK).await;
+        assert_eq!(read["quota_state"], state);
+        assert_eq!(read["quotas"], Value::Null);
+        assert_eq!(read["request_trace_state"], state);
+        assert_eq!(read["request_traces"], Value::Null);
+    }
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_account_quotas_and_request_traces_fail_independently(db: PgPool) {
+    use wiremock::matchers::{method, path};
+    let target = Person::create(&db).await;
+    let query = account_quotas_read(&target.account.to_string());
+    let quotas_path = format!("/rox/accounts/{}/quotas", target.account);
+    let quotas = json!({"aiPaused":false,"freeFallbackEnabled":false,"anyFallbackActive":false,
+        "pools":[]});
+    let trace = |reason: String| {
+        json!({"requests":[{"at":"2026-12-21T10:00:00Z","modelRequested":"claude-large",
+            "modelServed":null,"servedPoolId":null,"fallbackReason":reason,"state":"rejected"}]})
+    };
+    let ok = |body: Value| wiremock::ResponseTemplate::new(200).set_body_json(body);
+    let down = || wiremock::ResponseTemplate::new(503);
+    for (quota_response, trace_response, quota_state, trace_state) in [
+        // The trace endpoint is absent or broken: quotas still arrive.
+        (ok(quotas.clone()), down(), "live", "unavailable"),
+        (
+            ok(quotas.clone()),
+            wiremock::ResponseTemplate::new(404),
+            "live",
+            "unavailable",
+        ),
+        (
+            ok(quotas.clone()),
+            ok(json!({"items":[]})),
+            "live",
+            "unavailable",
+        ),
+        // An oversized or multi-line "reason" could carry a payload: show nothing.
+        (
+            ok(quotas.clone()),
+            ok(trace("x".repeat(257))),
+            "live",
+            "unavailable",
+        ),
+        (
+            ok(quotas.clone()),
+            ok(trace("line\nbreak".to_owned())),
+            "live",
+            "unavailable",
+        ),
+        // Quotas are down: the trace still arrives.
+        (
+            down(),
+            ok(trace("no_capacity".to_owned())),
+            "unavailable",
+            "live",
+        ),
+        // No requests yet is a live, empty trace, not an outage.
+        (
+            ok(quotas.clone()),
+            ok(json!({"requests":[]})),
+            "live",
+            "live",
+        ),
+    ] {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(method("GET"))
+            .and(path(quotas_path.clone()))
+            .respond_with(quota_response)
+            .mount(&server)
+            .await;
+        wiremock::Mock::given(method("GET"))
+            .and(path(account_requests_path(target.account)))
+            .respond_with(trace_response)
+            .mount(&server)
+            .await;
+        let c = Client::with_core(&db, core_at(&server)).await;
+        let read = send(&c.routes, c.post("/owner/read", &query), StatusCode::OK).await;
+        assert_eq!(read["quota_state"], quota_state);
+        assert_eq!(read["quotas"].is_null(), quota_state != "live");
+        assert_eq!(read["request_trace_state"], trace_state);
+        assert_eq!(read["request_traces"].is_array(), trace_state == "live");
+    }
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]

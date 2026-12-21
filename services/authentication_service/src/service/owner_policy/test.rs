@@ -499,6 +499,24 @@ fn entitlement_comparison_changes_published_rights_without_erasing_personal_deni
     let people = [&who];
     let before = projection::rights(&history, &people, now(), Some("rox_pilot"));
     let after = projection::rights(&history, &people, now(), Some("premium"));
+    let api = projection::rights_for_channel(
+        &history,
+        &people,
+        now(),
+        Some("premium"),
+        Some(Channel::External),
+    );
+    assert_eq!(api["access_version"], after["access_version"]);
+    assert_eq!(
+        api["rights"].as_array().unwrap(),
+        &after["rights"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|right| right["channel"] == "external")
+            .cloned()
+            .collect::<Vec<_>>(),
+    );
     let external = |value: &Value, model: &str| {
         value["rights"]
             .as_array()

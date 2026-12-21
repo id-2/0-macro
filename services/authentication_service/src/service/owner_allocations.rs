@@ -5,7 +5,7 @@
 //! remaining amounts, window reset timers, and whether free-model fallback is active.
 //! Upstream subscription names, API key hints, and owner overcommit ratios never leak.
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, Row};
@@ -13,7 +13,9 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use super::owner_change::{Change, ChangeError};
-use super::owner_supply::{FREE_FALLBACK_POOL_ID, compute_pool_capacity, deterministic_target_uuid};
+use super::owner_supply::{
+    FREE_FALLBACK_POOL_ID, compute_pool_capacity, deterministic_target_uuid,
+};
 
 const ALLOWED_MODES: &[&str] = &["inherit_preset", "pooled_cap", "percent_of_pool", "blocked"];
 
@@ -192,16 +194,70 @@ struct AllocationsQuery {
     search: Option<String>,
     #[serde(default)]
     limit: Option<i64>,
+    #[serde(default)]
+    account_id: Option<String>,
+    /// Keyset cursor: the last account id of the previous matrix page.
+    #[serde(default)]
+    after: Option<String>,
 }
+
+/// Owner view of one account's live remaining quotas. This module only validates
+/// the target; the amounts come from Core after the audited read has committed.
+pub(crate) const ACCOUNT_QUOTAS_VIEW: &str = "account_quotas";
 
 pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
     let q = AllocationsQuery::deserialize(query).map_err(|_| ChangeError::Invalid)?;
     let view = q.view.as_deref().unwrap_or("matrix");
+    if view == ACCOUNT_QUOTAS_VIEW {
+        if q.pool_id.is_some() || q.search.is_some() || q.limit.is_some() || q.after.is_some() {
+            return Err(ChangeError::Invalid);
+        }
+        return read_account_quotas_target(conn, q.account_id.as_deref()).await;
+    }
+    if q.account_id.is_some() {
+        return Err(ChangeError::Invalid);
+    }
     match view {
-        "matrix" => read_matrix(conn, q.pool_id.as_deref(), q.search.as_deref(), q.limit).await,
+        "matrix" => {
+            read_matrix(
+                conn,
+                q.pool_id.as_deref(),
+                q.search.as_deref(),
+                q.limit,
+                q.after.as_deref(),
+            )
+            .await
+        }
         "presets" => read_presets(conn).await,
         _ => Err(ChangeError::Invalid),
     }
+}
+
+async fn read_account_quotas_target(
+    conn: &mut PgConnection,
+    account_id: Option<&str>,
+) -> Result<Value, ChangeError> {
+    let account_id = account_id
+        .and_then(|id| Uuid::parse_str(id).ok())
+        .filter(|id| !id.is_nil())
+        .ok_or(ChangeError::Invalid)?;
+    let exists: bool =
+        sqlx::query("SELECT EXISTS(SELECT 1 FROM accounts WHERE id = $1) AS present")
+            .bind(account_id)
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(ChangeError::Database)?
+            .try_get("present")
+            .map_err(ChangeError::Database)?;
+    if !exists {
+        return Err(ChangeError::Missing);
+    }
+    // No local amounts: a stored allocation row is not the account's live remainder.
+    Ok(json!({
+        "account_id": account_id,
+        "quota_state": "unavailable",
+        "quotas": Value::Null,
+    }))
 }
 
 async fn read_presets(conn: &mut PgConnection) -> Result<Value, ChangeError> {
@@ -227,15 +283,108 @@ async fn read_presets(conn: &mut PgConnection) -> Result<Value, ChangeError> {
     Ok(json!({ "presets": items, "generated_at": Utc::now() }))
 }
 
+const USD_MICROS: f64 = 1_000_000.0;
+const DEFAULT_PAGE: i64 = 50;
+const MAX_PAGE: i64 = 200;
+
+/// `owner_supply_allocation_payload` reports dollar pools in Core micro-USD.
+fn display_amount(unit: &str, runtime: f64) -> f64 {
+    if unit == "usd" {
+        runtime / USD_MICROS
+    } else {
+        runtime
+    }
+}
+
+#[derive(Debug, PartialEq)]
+struct EffectiveCell {
+    /// Mode Core receives: `pooled_cap`, `percent_of_pool` or `blocked`.
+    mode: String,
+    /// `override` (own row), `preset` (tier preset) or `none` (nothing grants quota).
+    source: &'static str,
+    /// Effective window limit in owner units. For a share it is the share of the
+    /// configured capacity after the buffer; Core applies the share itself.
+    limit: Option<f64>,
+    share_pct: Option<f64>,
+    boost: f64,
+    allow_free_fallback: bool,
+}
+
+/// Reads the snapshot the sync worker would send, so the matrix cannot drift
+/// from the projection SQL.
+fn effective_cell(
+    unit: &str,
+    effective_cap: f64,
+    stored_mode: Option<&str>,
+    projection: &Value,
+    has_preset: bool,
+) -> EffectiveCell {
+    let mode = projection
+        .get("mode")
+        .and_then(Value::as_str)
+        .unwrap_or("blocked")
+        .to_owned();
+    let share_pct = projection.get("sharePct").and_then(Value::as_f64);
+    let projected = projection
+        .get("limitAmount")
+        .and_then(Value::as_f64)
+        .map(|amount| display_amount(unit, amount));
+    let limit = match (mode.as_str(), share_pct) {
+        ("percent_of_pool", Some(pct)) => Some((effective_cap.max(0.0) * pct).round() / 100.0),
+        ("blocked", _) => Some(0.0),
+        _ => projected,
+    };
+    let boost = projection
+        .get("boosts")
+        .and_then(Value::as_array)
+        .map(|boosts| {
+            boosts
+                .iter()
+                .filter_map(|b| b.get("extraAmount").and_then(Value::as_f64))
+                .map(|amount| display_amount(unit, amount))
+                .sum::<f64>()
+        })
+        .unwrap_or(0.0);
+    let inherits = matches!(stored_mode, None | Some("inherit_preset"));
+    let source = match (inherits, has_preset) {
+        (false, _) => "override",
+        (true, true) => "preset",
+        (true, false) => "none",
+    };
+    EffectiveCell {
+        mode,
+        source,
+        limit,
+        share_pct,
+        boost,
+        allow_free_fallback: projection
+            .get("allowFreeFallback")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    }
+}
+
 async fn read_matrix(
     conn: &mut PgConnection,
     pool_filter: Option<&str>,
     search: Option<&str>,
     limit: Option<i64>,
+    after: Option<&str>,
 ) -> Result<Value, ChangeError> {
-    let lim = limit.unwrap_or(50).clamp(1, 200);
+    let lim = limit.unwrap_or(DEFAULT_PAGE).clamp(1, MAX_PAGE);
     let needle = search.map(str::trim).filter(|s| !s.is_empty());
+    let after = match after {
+        Some(raw) => Some(
+            Uuid::parse_str(raw)
+                .ok()
+                .filter(|id| !id.is_nil())
+                .ok_or(ChangeError::Invalid)?,
+        ),
+        None => None,
+    };
 
+    // Configuration only: stored source usage is not live telemetry, so the
+    // matrix carries no used or remaining amounts.
     let pool_rows = sqlx::query(
         "SELECT p.pool_id, p.name, p.pool_role, p.pool_kind, p.unit, p.window_kind,
                 p.target_overcommit_pct, p.safe_buffer_pct, p.fallback_pool_id, p.enabled,
@@ -244,11 +393,6 @@ async fn read_matrix(
                     FROM owner_upstream_sources s
                     WHERE s.pool_id = p.pool_id AND s.status <> 'paused'
                 ), 0)::double precision AS raw_cap,
-                COALESCE((
-                    SELECT SUM(s.used_in_window)
-                    FROM owner_upstream_sources s
-                    WHERE s.pool_id = p.pool_id
-                ), 0)::double precision AS source_used,
                 COALESCE((
                     SELECT SUM(a.limit_amount)
                     FROM owner_account_pool_allocations a
@@ -265,103 +409,167 @@ async fn read_matrix(
     .map_err(ChangeError::Database)?;
 
     let mut pools = Vec::with_capacity(pool_rows.len());
+    let mut pool_facts = HashMap::<String, (String, f64)>::new();
     for row in pool_rows {
+        let pool_id: String = row.try_get("pool_id").map_err(ChangeError::Database)?;
+        let unit: String = row.try_get("unit").map_err(ChangeError::Database)?;
         let raw_cap: f64 = row.try_get("raw_cap").map_err(ChangeError::Database)?;
         let safe_buffer_pct: i32 = row
             .try_get("safe_buffer_pct")
             .map_err(ChangeError::Database)?;
-        let used: f64 = row.try_get("source_used").map_err(ChangeError::Database)?;
         let allocated: f64 = row
             .try_get("total_allocated")
             .map_err(ChangeError::Database)?;
         let target_oc: i32 = row
             .try_get("target_overcommit_pct")
             .map_err(ChangeError::Database)?;
-        let cap = compute_pool_capacity(raw_cap, safe_buffer_pct, used, allocated, target_oc);
+        let cap = compute_pool_capacity(raw_cap, safe_buffer_pct, 0.0, allocated, target_oc);
+        pool_facts.insert(pool_id.clone(), (unit.clone(), cap.effective_cap));
         pools.push(json!({
-            "pool_id": row.try_get::<String, _>("pool_id").map_err(ChangeError::Database)?,
+            "pool_id": pool_id,
             "name": row.try_get::<String, _>("name").map_err(ChangeError::Database)?,
             "pool_kind": row.try_get::<String, _>("pool_kind").map_err(ChangeError::Database)?,
-            "unit": row.try_get::<String, _>("unit").map_err(ChangeError::Database)?,
+            "unit": unit,
             "window_kind": row.try_get::<String, _>("window_kind").map_err(ChangeError::Database)?,
             "target_overcommit_pct": target_oc,
             "safe_buffer_pct": safe_buffer_pct,
             "fallback_pool_id": row.try_get::<Option<String>, _>("fallback_pool_id").map_err(ChangeError::Database)?,
             "enabled": row.try_get::<bool, _>("enabled").map_err(ChangeError::Database)?,
-            "capacity": cap,
+            "capacity": {
+                "raw_cap": cap.raw_cap,
+                "effective_cap": cap.effective_cap,
+                "allocated": cap.allocated,
+                "overcommit_pct": cap.overcommit_pct,
+                "overcommit_state": cap.overcommit_state,
+            },
         }));
     }
 
-    let account_rows = sqlx::query(
+    if let Some(cursor) = after {
+        let known: bool =
+            sqlx::query("SELECT EXISTS(SELECT 1 FROM accounts WHERE id = $1) AS present")
+                .bind(cursor)
+                .fetch_one(&mut *conn)
+                .await
+                .map_err(ChangeError::Database)?
+                .try_get("present")
+                .map_err(ChangeError::Database)?;
+        if !known {
+            return Err(ChangeError::Invalid);
+        }
+    }
+
+    // Keyset page in a total order; the id breaks creation-time ties. The tier
+    // follows the sync worker: only a single effective entitlement counts.
+    let mut account_rows = sqlx::query(
         "SELECT a.id AS account_id, a.status,
                 h.normalized AS handle,
-                (SELECT e.plan_tier FROM owner_effective_entitlement(a.id, now()) e LIMIT 1) AS plan_tier
+                (SELECT CASE WHEN count(*) = 1 THEN min(e.plan_tier) END
+                 FROM owner_effective_entitlement(a.id, statement_timestamp()) e) AS plan_tier
          FROM accounts a
          LEFT JOIN handles h ON h.account_id = a.id AND h.state = 'active'
          WHERE ($1::text IS NULL
                 OR COALESCE(h.normalized, '') ILIKE '%' || $1 || '%'
                 OR a.id::text ILIKE '%' || $1 || '%')
-         ORDER BY a.created_at DESC
+           AND ($3::uuid IS NULL OR (a.created_at, a.id) < (
+                SELECT c.created_at, c.id FROM accounts c WHERE c.id = $3))
+         ORDER BY a.created_at DESC, a.id DESC
          LIMIT $2",
     )
     .bind(needle)
-    .bind(lim)
+    .bind(lim + 1)
+    .bind(after)
     .fetch_all(&mut *conn)
     .await
     .map_err(ChangeError::Database)?;
+    let has_more = account_rows.len() as i64 > lim;
+    account_rows.truncate(lim as usize);
 
-    let alloc_rows = sqlx::query(
-        "SELECT a.account_id, a.pool_id, a.mode, a.limit_amount, a.share_pct,
-                a.used_in_window, a.fallback_requests_24h, a.ai_paused, a.window_reset_at,
-                COALESCE((
-                    SELECT SUM(b.extra_amount)
-                    FROM owner_account_quota_boosts b
-                    WHERE b.account_id = a.account_id
-                      AND b.pool_id = a.pool_id
-                      AND b.expires_at > now()
-                ), 0)::double precision AS active_boost
-         FROM owner_account_pool_allocations a
-         WHERE ($1::text IS NULL OR a.pool_id = $1)",
+    let mut page_ids = Vec::with_capacity(account_rows.len());
+    let mut page_tiers = Vec::with_capacity(account_rows.len());
+    for row in &account_rows {
+        page_ids.push(
+            row.try_get::<Uuid, _>("account_id")
+                .map_err(ChangeError::Database)?,
+        );
+        page_tiers.push(
+            row.try_get::<Option<String>, _>("plan_tier")
+                .map_err(ChangeError::Database)?,
+        );
+    }
+
+    // One cell per page account and primary pool, including accounts with no
+    // row of their own: a tier preset still grants them quota.
+    let cell_rows = sqlx::query(
+        "SELECT k.account_id, p.pool_id, a.mode AS stored_mode,
+                a.limit_amount AS stored_limit,
+                COALESCE(a.ai_paused, false) AS ai_paused,
+                (pr.tier IS NOT NULL) AS has_preset,
+                owner_supply_allocation_payload(k.account_id, p.pool_id, 1, k.tier) AS projection
+         FROM unnest($1::uuid[], $2::text[]) AS k(account_id, tier)
+         CROSS JOIN owner_capacity_pools p
+         LEFT JOIN owner_account_pool_allocations a
+                ON a.account_id = k.account_id AND a.pool_id = p.pool_id
+         LEFT JOIN owner_pool_allocation_presets pr
+                ON pr.pool_id = p.pool_id AND pr.tier = k.tier
+         WHERE p.pool_role = 'primary'
+           AND ($3::text IS NULL OR p.pool_id = $3)
+         ORDER BY k.account_id, p.pool_id",
     )
+    .bind(&page_ids)
+    .bind(&page_tiers)
     .bind(pool_filter)
     .fetch_all(&mut *conn)
     .await
     .map_err(ChangeError::Database)?;
 
     let mut by_account = HashMap::<Uuid, Vec<Value>>::new();
-    for row in alloc_rows {
+    for row in cell_rows {
         let acc_id: Uuid = row.try_get("account_id").map_err(ChangeError::Database)?;
-        let limit_amount: f64 = row.try_get("limit_amount").map_err(ChangeError::Database)?;
-        let boost: f64 = row.try_get("active_boost").map_err(ChangeError::Database)?;
-        let used: f64 = row
-            .try_get("used_in_window")
-            .map_err(ChangeError::Database)?;
-        let total_limit = ((limit_amount + boost) * 100.0).round() / 100.0;
-        let remaining = ((total_limit - used).max(0.0) * 100.0).round() / 100.0;
+        let pool_id: String = row.try_get("pool_id").map_err(ChangeError::Database)?;
+        let stored_mode: Option<String> =
+            row.try_get("stored_mode").map_err(ChangeError::Database)?;
+        let stored_limit: Option<f64> =
+            row.try_get("stored_limit").map_err(ChangeError::Database)?;
+        let projection: Value = row.try_get("projection").map_err(ChangeError::Database)?;
+        let has_preset: bool = row.try_get("has_preset").map_err(ChangeError::Database)?;
+        let Some((unit, effective_cap)) = pool_facts.get(&pool_id) else {
+            continue;
+        };
+        let cell = effective_cell(
+            unit,
+            *effective_cap,
+            stored_mode.as_deref(),
+            &projection,
+            has_preset,
+        );
         by_account.entry(acc_id).or_default().push(json!({
-            "pool_id": row.try_get::<String, _>("pool_id").map_err(ChangeError::Database)?,
-            "mode": row.try_get::<String, _>("mode").map_err(ChangeError::Database)?,
-            "limit_amount": limit_amount,
-            "active_boost": boost,
-            "total_limit": total_limit,
-            "share_pct": row.try_get::<Option<f64>, _>("share_pct").map_err(ChangeError::Database)?,
-            "used_in_window": used,
-            "remaining": remaining,
-            "fallback_requests_24h": row.try_get::<i32, _>("fallback_requests_24h").map_err(ChangeError::Database)?,
+            "pool_id": pool_id,
+            "mode": stored_mode.as_deref().unwrap_or("inherit_preset"),
+            "has_override_row": stored_mode.is_some(),
+            "limit_amount": stored_limit.unwrap_or(0.0),
+            "effective_mode": cell.mode,
+            "effective_source": cell.source,
+            "effective_limit": cell.limit,
+            "share_pct": cell.share_pct,
+            "active_boost": cell.boost,
+            "total_limit": cell.limit.map(|limit| limit + cell.boost),
+            "allow_free_fallback": cell.allow_free_fallback,
             "ai_paused": row.try_get::<bool, _>("ai_paused").map_err(ChangeError::Database)?,
-            "window_reset_at": row.try_get::<Option<DateTime<Utc>>, _>("window_reset_at").map_err(ChangeError::Database)?,
         }));
     }
 
     let mut accounts = Vec::with_capacity(account_rows.len());
-    for row in account_rows {
-        let acc_id: Uuid = row.try_get("account_id").map_err(ChangeError::Database)?;
+    for (row, (acc_id, plan_tier)) in account_rows
+        .iter()
+        .zip(page_ids.iter().zip(page_tiers.iter()))
+    {
         accounts.push(json!({
             "account_id": acc_id,
             "status": row.try_get::<String, _>("status").map_err(ChangeError::Database)?,
             "handle": row.try_get::<Option<String>, _>("handle").map_err(ChangeError::Database)?,
-            "plan_tier": row.try_get::<Option<String>, _>("plan_tier").map_err(ChangeError::Database)?,
-            "allocations": by_account.remove(&acc_id).unwrap_or_default(),
+            "plan_tier": plan_tier,
+            "allocations": by_account.remove(acc_id).unwrap_or_default(),
         }));
     }
 
@@ -371,6 +579,10 @@ async fn read_matrix(
         "pools": pools,
         "accounts": accounts,
         "presets": presets.get("presets").cloned().unwrap_or_else(|| json!([])),
+        // Usage and remaining quota live in Core; this read has none to trust.
+        "usage_state": "unavailable",
+        "page_limit": lim,
+        "next_after": if has_more { page_ids.last().copied() } else { None },
         "generated_at": Utc::now(),
     }))
 }
@@ -433,11 +645,10 @@ pub(crate) enum Prepared {
         share_pct: Option<f64>,
     },
     GrantBoost {
-        boost_id: Uuid,
         account_id: Uuid,
         pool_id: String,
         extra_amount: f64,
-        expires_at: DateTime<Utc>,
+        ttl_hours: i64,
         note: String,
     },
     SetAiPause {
@@ -553,10 +764,7 @@ pub(crate) async fn prepare(
             note,
         } => {
             let pool_id = pool_id.trim().to_owned();
-            if !extra_amount.is_finite()
-                || extra_amount <= 0.0
-                || !(1..=720).contains(&ttl_hours)
-            {
+            if !extra_amount.is_finite() || extra_amount <= 0.0 || !(1..=720).contains(&ttl_hours) {
                 return Err(ChangeError::Invalid);
             }
             ensure_account_and_pool(conn, account_id, &pool_id).await?;
@@ -564,7 +772,7 @@ pub(crate) async fn prepare(
             let current_boost: f64 = sqlx::query(
                 "SELECT COALESCE(SUM(extra_amount), 0)::double precision AS total
                  FROM owner_account_quota_boosts
-                 WHERE account_id = $1 AND pool_id = $2 AND expires_at > now()",
+                 WHERE account_id = $1 AND pool_id = $2 AND expires_at > statement_timestamp()",
             )
             .bind(account_id)
             .bind(&pool_id)
@@ -574,8 +782,6 @@ pub(crate) async fn prepare(
             .try_get("total")
             .map_err(ChangeError::Database)?;
 
-            let expires_at = Utc::now() + Duration::hours(ttl_hours);
-            let boost_id = Uuid::new_v4();
             Ok((
                 Change {
                     target: account_id,
@@ -585,15 +791,14 @@ pub(crate) async fn prepare(
                         "pool_id": pool_id,
                         "active_boost": current_boost + extra_amount,
                         "extra_amount": extra_amount,
-                        "expires_at": expires_at,
+                        "ttl_hours": ttl_hours,
                     }),
                 },
                 Prepared::GrantBoost {
-                    boost_id,
                     account_id,
                     pool_id,
                     extra_amount,
-                    expires_at,
+                    ttl_hours,
                     note: note.trim().chars().take(200).collect(),
                 },
             ))
@@ -615,7 +820,9 @@ pub(crate) async fn prepare(
             .await
             .map_err(ChangeError::Database)?;
             let prev = match existing {
-                Some(row) => row.try_get::<bool, _>("ai_paused").map_err(ChangeError::Database)?,
+                Some(row) => row
+                    .try_get::<bool, _>("ai_paused")
+                    .map_err(ChangeError::Database)?,
                 None => false,
             };
             Ok((
@@ -748,26 +955,26 @@ impl Prepared {
                 }))
             }
             Prepared::GrantBoost {
-                boost_id,
                 account_id,
                 pool_id,
                 extra_amount,
-                expires_at,
+                ttl_hours,
                 note,
             } => {
-                sqlx::query(
+                // The preview binds the duration; the clock starts only when applied.
+                let (boost_id, expires_at): (Uuid, DateTime<Utc>) = sqlx::query_as(
                     "INSERT INTO owner_account_quota_boosts (
-                        boost_id, account_id, pool_id, extra_amount, expires_at, reason, command_id
-                    ) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+                        account_id, pool_id, extra_amount, expires_at, reason, command_id
+                    ) VALUES ($1,$2,$3,statement_timestamp()+$4::bigint*interval '1 hour',$5,$6)
+                    RETURNING boost_id,expires_at",
                 )
-                .bind(boost_id)
                 .bind(account_id)
                 .bind(&pool_id)
                 .bind(extra_amount)
-                .bind(expires_at)
+                .bind(ttl_hours)
                 .bind(&note)
                 .bind(command_id)
-                .execute(&mut *conn)
+                .fetch_one(&mut *conn)
                 .await
                 .map_err(ChangeError::Database)?;
 
@@ -788,8 +995,8 @@ impl Prepared {
             } => {
                 sqlx::query(
                     "INSERT INTO owner_account_pool_allocations (
-                        account_id, pool_id, ai_paused, updated_by_command_id, updated_at
-                    ) VALUES ($1,$2,$3,$4,now())
+                        account_id, pool_id, mode, ai_paused, updated_by_command_id, updated_at
+                    ) VALUES ($1,$2,'inherit_preset',$3,$4,now())
                     ON CONFLICT (account_id, pool_id) DO UPDATE SET
                         ai_paused = EXCLUDED.ai_paused,
                         updated_by_command_id = EXCLUDED.updated_by_command_id,
@@ -869,5 +1076,50 @@ mod tests {
             assert!(!label.to_lowercase().contains("200"));
             assert!(!label.to_lowercase().contains("opencode"));
         }
+    }
+
+    #[test]
+    fn projected_amounts_return_to_owner_units() {
+        assert_eq!(display_amount("usd", 1_250_000.0), 1.25);
+        assert_eq!(display_amount("usd", 5_000.0), 0.005);
+        assert_eq!(display_amount("ru", 40.0), 40.0);
+    }
+
+    #[test]
+    fn effective_cell_follows_the_projected_snapshot() {
+        let inherited = effective_cell(
+            "ru",
+            90.0,
+            None,
+            &json!({"mode":"pooled_cap","limitAmount":40,"allowFreeFallback":true,
+                    "boosts":[{"extraAmount":5},{"extraAmount":2.5}]}),
+            true,
+        );
+        assert_eq!(inherited.source, "preset");
+        assert_eq!(inherited.limit, Some(40.0));
+        assert_eq!(inherited.boost, 7.5);
+        assert!(inherited.allow_free_fallback);
+
+        let share = effective_cell(
+            "usd",
+            200.0,
+            Some("percent_of_pool"),
+            &json!({"mode":"percent_of_pool","limitAmount":1_250_000,"sharePct":25.0}),
+            false,
+        );
+        assert_eq!(share.source, "override");
+        assert_eq!(share.limit, Some(50.0));
+        assert_eq!(share.share_pct, Some(25.0));
+
+        let unset = effective_cell(
+            "ru",
+            90.0,
+            Some("inherit_preset"),
+            &json!({"mode":"blocked","limitAmount":0}),
+            false,
+        );
+        assert_eq!(unset.source, "none");
+        assert_eq!(unset.mode, "blocked");
+        assert_eq!(unset.limit, Some(0.0));
     }
 }
