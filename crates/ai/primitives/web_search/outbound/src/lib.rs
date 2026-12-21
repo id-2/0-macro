@@ -3,4 +3,5 @@
 //!
 //! Vendor adapters.
 
+pub mod exa;
 pub mod tavily;
