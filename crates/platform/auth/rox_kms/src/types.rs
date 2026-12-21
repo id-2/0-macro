@@ -46,8 +46,9 @@ impl std::fmt::Display for KmsKeyId {
 
 /// The key that produced a ciphertext, as recorded in its row's `kms_key_id`.
 ///
-/// KMS answers with the full ARN even when asked by alias; a direct-KMS row
-/// records the configured id when the answer named none.
+/// AWS KMS answers with the full ARN even when asked by alias; a direct-KMS row
+/// records the configured id when the answer named none. The Scaleway adapter
+/// records `scw:<region>:<key uuid>`.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct KmsKeyArn(String);
