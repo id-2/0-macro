@@ -243,6 +243,13 @@ impl KbRepository for PgKbRepo {
         self.run_smart_rule_impl(user_id, rule_id).await
     }
 
+    async fn claim_due_scheduled_smart_rules(
+        &self,
+        limit: i64,
+    ) -> Result<Vec<(Uuid, String)>, KbError> {
+        self.claim_due_scheduled_smart_rules_impl(limit).await
+    }
+
     async fn evaluate_triggered_smart_rules(
         &self,
         user_id: &str,

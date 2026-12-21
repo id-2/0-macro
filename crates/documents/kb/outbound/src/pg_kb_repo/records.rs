@@ -269,8 +269,7 @@ impl PgKbRepo {
             } else {
                 "pending"
             };
-            let doc_content_location: Option<&str> =
-                extracted.uploaded.then_some("object_storage");
+            let doc_content_location: Option<&str> = extracted.uploaded.then_some("object_storage");
 
             sqlx::query(
                 r#"

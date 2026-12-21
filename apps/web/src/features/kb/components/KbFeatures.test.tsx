@@ -445,4 +445,45 @@ describe('KbSmartRulesManager', () => {
     await user.click(screen.getByTestId('kb-delete-smart-rule-rule-1'));
     expect(rules()).toHaveLength(0);
   });
+
+  it('sends the chosen interval only for scheduled rules', async () => {
+    const user = userEvent.setup();
+    const drafts: Parameters<
+      Parameters<typeof KbSmartRulesManager>[0]['onCreateRule']
+    >[0][] = [];
+
+    render(() => (
+      <KbSmartRulesManager
+        databaseId="db-1"
+        groups={SAMPLE_GROUPS}
+        rules={[]}
+        onCreateRule={(draft) => {
+          drafts.push(draft);
+        }}
+        onToggleRule={() => {}}
+        onRunRule={() => {}}
+        onDeleteRule={() => {}}
+      />
+    ));
+
+    expect(screen.queryByTestId('kb-smart-rule-interval-10080')).toBeNull();
+    await user.type(
+      screen.getByTestId('kb-smart-rule-name-input'),
+      'Weekly sweep'
+    );
+    await user.click(screen.getByTestId('kb-smart-rule-trigger-scheduled'));
+    await user.click(screen.getByTestId('kb-smart-rule-interval-10080'));
+    await user.type(screen.getByTestId('kb-smart-rule-tags-input'), 'swept');
+    await user.click(screen.getByTestId('kb-smart-rule-create-submit'));
+
+    await user.type(screen.getByTestId('kb-smart-rule-name-input'), 'Manual');
+    await user.click(screen.getByTestId('kb-smart-rule-trigger-manual'));
+    await user.type(screen.getByTestId('kb-smart-rule-tags-input'), 'manual');
+    await user.click(screen.getByTestId('kb-smart-rule-create-submit'));
+
+    expect(drafts.map((d) => [d.triggerKind, d.scheduleIntervalMinutes])).toEqual([
+      ['scheduled', 10080],
+      ['manual', undefined],
+    ]);
+  });
 });

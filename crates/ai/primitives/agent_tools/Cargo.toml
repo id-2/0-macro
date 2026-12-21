@@ -33,6 +33,7 @@ chrono.workspace = true
 dateparser.workspace = true
 connection_gateway_client = { workspace = true }
 email_service_client = { workspace = true }
+embedding = { workspace = true }
 entity_access_outbound = { workspace = true, default-features = true }
 entity_registry_db_utils = { workspace = true }
 item_filters = { workspace = true, default-features = true }
@@ -204,7 +205,7 @@ documents_inbound = {workspace = true, features = ["ai_tools", "attachment", "sc
 documents_outbound = {workspace = true, features = ["ai_tools", "attachment", "schema", "document_create", "document_create_adapters", "markdown_init", "purge", "service"], default-features = true}
 kb_core = {workspace = true}
 kb_inbound = {workspace = true, features = ["ai_tools"]}
-kb_outbound = {workspace = true, features = ["postgres"]}
+kb_outbound = {workspace = true, features = ["postgres", "s3"]}
 
 [dev-dependencies]
 connectors_outbound = { workspace = true, features = ["test-fakes"] }

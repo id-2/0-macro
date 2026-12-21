@@ -77,6 +77,7 @@ env_var! {
         DocumentPermissionJwt,
         InternalApiKey,
         KafkaBrokers,
+        OpenaiApiKey,
     }
 }
 
@@ -163,7 +164,8 @@ pub fn build_cognition_tool_context() -> anyhow::Result<crate::ToolCognitionTool
 /// `DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PUBLIC_KEY_ID`,
 /// `DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PRIVATE_KEY_SECRET_NAME`,
 /// `INTERNAL_API_KEY` (presented to the lexical service and to the
-/// connection gateway for realtime channel side effects), `KAFKA_BROKERS`.
+/// connection gateway for realtime channel side effects), `KAFKA_BROKERS`,
+/// `OPENAI_API_KEY` (Knowledge Base embeddings).
 ///
 /// Import and connector tools run on `connectors`; a host without them
 /// leaves those tools unwired.
@@ -396,6 +398,12 @@ pub async fn build_tool_service_context_from_env(
         service_urls::ConvertServiceUrl::new()?.to_string(),
         env.internal_api_key.to_string(),
     )?;
+    let kb_tool_context = crate::tool_context::build_kb_tool_context(
+        pool.clone(),
+        s3_client.clone(),
+        env.document_storage_bucket.to_string(),
+        env.openai_api_key.to_string(),
+    );
     let s3_upload_adapter = S3UploadUrlAdapter::new(
         s3_client,
         env.document_storage_bucket.to_string(),
@@ -905,7 +913,7 @@ pub async fn build_tool_service_context_from_env(
             favorites_service,
             entity_access_service.clone(),
         ),
-        kb_tool_context: crate::tool_context::build_kb_tool_context(pool.clone()),
+        kb_tool_context,
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: crate::tool_context::build_team_tool_context(pool.clone()),

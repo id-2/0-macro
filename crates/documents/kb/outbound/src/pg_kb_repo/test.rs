@@ -17,11 +17,12 @@ use super::{PgKbRepo, explain_search_query};
 use kb_core::{
     models::{
         CaptureSource, CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
-        CreateKbSmartGroupCommand, InboxState, KbError, KbSearchQuery, KbSmartGroupPredicate,
-        KbSortDirection, KbSortField, TagScope, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
-        UpdateKbSmartGroupCommand,
+        CreateKbSmartGroupCommand, CreateKbSmartRuleCommand, InboxState, KbError, KbSearchQuery,
+        KbSmartGroupPredicate, KbSmartRuleAction, KbSmartRuleTrigger, KbSortDirection, KbSortField,
+        TagScope, UpdateKbRecordCommand, UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand,
+        UpdateKbSmartRuleCommand,
     },
-    ports::KbService,
+    ports::{KbRepository as _, KbService},
     service::KbServiceImpl,
 };
 
@@ -102,7 +103,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
     insert_user(&pool, BOB).await;
     insert_user(&pool, CAROL).await;
 
-    let svc = KbServiceImpl::new(PgKbRepo::new(pool.clone()));
+    let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
 
     // 1. Bootstrap Alice's Inbox idempotently.
     let boot1 = svc.bootstrap(ALICE).await.expect("bootstrap 1");
@@ -515,7 +516,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
 async fn benchmark_10k_records_single_sql_query_and_sub_400ms_p95(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     let repo = PgKbRepo::new(pool.clone());
-    let svc = KbServiceImpl::new(repo.clone());
+    let svc = KbServiceImpl::in_memory(repo.clone());
 
     let boot = svc.bootstrap(ALICE).await.expect("bootstrap");
     let db_row: String =
@@ -614,6 +615,9 @@ async fn benchmark_10k_records_single_sql_query_and_sub_400ms_p95(pool: PgPool) 
     };
     let dispatch = tracing::Dispatch::new(subscriber);
     let _guard = tracing::dispatcher::set_default(&dispatch);
+    // Tests on other threads register callsites while no subscriber is set there,
+    // which can cache `sqlx::query` as never-enabled; recompute it for this one.
+    tracing::callsite::rebuild_interest_cache();
 
     let first_res = svc
         .search(
@@ -691,7 +695,7 @@ async fn benchmark_10k_records_single_sql_query_and_sub_400ms_p95(pool: PgPool) 
 async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     insert_user(&pool, BOB).await;
-    let svc = KbServiceImpl::new(PgKbRepo::new(pool.clone()));
+    let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
 
     let boot = svc.bootstrap(ALICE).await.expect("bootstrap alice");
     svc.bootstrap(BOB).await.expect("bootstrap bob");
@@ -1016,4 +1020,79 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
         .expect("owner deletes smart group");
     let deleted_again = svc.delete_smart_group(ALICE, sg.id).await;
     assert!(matches!(deleted_again, Err(KbError::NotFound)));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn scheduled_smart_rules_are_claimed_once_per_interval(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    let repo = PgKbRepo::new(pool.clone());
+    let svc = KbServiceImpl::in_memory(repo.clone());
+    let boot = svc.bootstrap(ALICE).await.expect("bootstrap");
+
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id: boot.default_database_id,
+                name: "Hourly tagging".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Scheduled,
+                schedule_interval_minutes: Some(60),
+                filter_query: String::new(),
+                actions: vec![KbSmartRuleAction::AddTags {
+                    tags: vec!["swept".into()],
+                }],
+            },
+        )
+        .await
+        .expect("create scheduled rule");
+    assert!(rule.next_run_at.is_some());
+    assert!(
+        repo.claim_due_scheduled_smart_rules(10)
+            .await
+            .unwrap()
+            .is_empty(),
+        "a rule is not due before its first interval passes"
+    );
+
+    sqlx::query(
+        "UPDATE kb_smart_rules SET next_run_at = NOW() - INTERVAL '1 minute' WHERE id = $1",
+    )
+    .bind(rule.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let claimed = repo.claim_due_scheduled_smart_rules(10).await.unwrap();
+    assert_eq!(claimed, vec![(rule.id, ALICE.to_string())]);
+    assert!(
+        repo.claim_due_scheduled_smart_rules(10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let (next_run_at, last_run_at): (
+        chrono::DateTime<chrono::Utc>,
+        Option<chrono::DateTime<chrono::Utc>>,
+    ) = sqlx::query_as("SELECT next_run_at, last_run_at FROM kb_smart_rules WHERE id = $1")
+        .bind(rule.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(last_run_at.is_some());
+    assert!(next_run_at > chrono::Utc::now() + chrono::Duration::minutes(59));
+
+    let manual = svc
+        .update_smart_rule(
+            ALICE,
+            rule.id,
+            UpdateKbSmartRuleCommand {
+                trigger_kind: Some(KbSmartRuleTrigger::Manual),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("switch to manual");
+    assert_eq!(manual.schedule_interval_minutes, None);
+    assert_eq!(manual.next_run_at, None);
 }

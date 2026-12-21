@@ -36,10 +36,12 @@ export type KbSmartRuleActionSpec =
 export interface CreateKbSmartRuleOptions {
   /** Rule display name. */
   name: string;
-  /** Whether automatic triggers (`on_import`, `on_tag`) evaluate this rule (`true` default). */
+  /** Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule (`true` default). */
   enabled?: boolean;
-  /** Trigger lifecycle event (`'on_import'`, `'on_tag'`, or `'manual'`). */
+  /** Trigger (`'on_import'`, `'on_tag'`, `'scheduled'`, or `'manual'`). */
   triggerKind: KbSmartRuleTrigger;
+  /** Minutes between runs (15 to 43200); required for `'scheduled'`, rejected otherwise. */
+  scheduleIntervalMinutes?: number;
   /** Filter query expression (`tag:...`, `type:...`, `state:...`, and keyword terms). */
   filterQuery?: string;
   /** Ordered actions executed when a record matches `filterQuery`. */
@@ -52,8 +54,10 @@ export interface UpdateKbSmartRuleOptions {
   name?: string;
   /** Updated enabled state. */
   enabled?: boolean;
-  /** Replacement trigger lifecycle event. */
+  /** Replacement trigger. */
   triggerKind?: KbSmartRuleTrigger;
+  /** Replacement run interval in minutes for a `'scheduled'` rule. */
+  scheduleIntervalMinutes?: number;
   /** Replacement filter query expression. */
   filterQuery?: string;
   /** Replacement ordered action list. */
@@ -77,6 +81,7 @@ export const CREATE_SMART_RULE_KEYS: Record<
   name: true,
   enabled: true,
   triggerKind: true,
+  scheduleIntervalMinutes: true,
   filterQuery: true,
   actions: true,
 };
@@ -85,6 +90,7 @@ const UPDATE_SMART_RULE_KEYS: Record<keyof UpdateKbSmartRuleOptions, true> = {
   name: true,
   enabled: true,
   triggerKind: true,
+  scheduleIntervalMinutes: true,
   filterQuery: true,
   actions: true,
 };
@@ -149,8 +155,17 @@ export class KbSmartRule extends RoxEntity<KbSmartRuleDto> {
   /** Whether automatic triggers evaluate this rule. */
   readonly enabled = this.field('enabled');
 
-  /** Lifecycle trigger event (`on_import`, `on_tag`, or `manual`). */
+  /** Trigger (`on_import`, `on_tag`, `scheduled`, or `manual`). */
   readonly triggerKind = this.field('triggerKind');
+
+  /** Minutes between runs of a `scheduled` rule; `null` for every other trigger. */
+  readonly scheduleIntervalMinutes = this.field('scheduleIntervalMinutes');
+
+  /** When an enabled `scheduled` rule runs next (RFC 3339), or `null`. */
+  readonly nextRunAt = this.field('nextRunAt');
+
+  /** When a `scheduled` rule last ran (RFC 3339), or `null`. */
+  readonly lastRunAt = this.field('lastRunAt');
 
   /** Filter query expression. */
   readonly filterQuery = this.field('filterQuery');
@@ -183,6 +198,7 @@ export class KbSmartRule extends RoxEntity<KbSmartRuleDto> {
           name: opts.name ?? null,
           enabled: opts.enabled ?? null,
           triggerKind: opts.triggerKind ?? null,
+          scheduleIntervalMinutes: opts.scheduleIntervalMinutes ?? null,
           filterQuery: opts.filterQuery ?? null,
           actions: opts.actions ? serializeSmartRuleActions(opts.actions) : null,
         },

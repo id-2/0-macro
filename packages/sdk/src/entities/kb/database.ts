@@ -176,6 +176,7 @@ export class KbDatabase extends RoxEntity<KbDatabaseDto> {
           name: opts.name,
           enabled: opts.enabled ?? true,
           triggerKind: opts.triggerKind,
+          scheduleIntervalMinutes: opts.scheduleIntervalMinutes ?? null,
           filterQuery: opts.filterQuery ?? '',
           actions: serializeSmartRuleActions(opts.actions),
         },

@@ -33,13 +33,22 @@ CREATE TABLE public.kb_smart_rules (
     name TEXT NOT NULL,
     enabled BOOLEAN NOT NULL DEFAULT TRUE,
     trigger_kind TEXT NOT NULL
-        CHECK (trigger_kind IN ('on_import', 'on_tag', 'manual')),
+        CHECK (trigger_kind IN ('on_import', 'on_tag', 'scheduled', 'manual')),
     filter_query TEXT NOT NULL DEFAULT '',
     actions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    schedule_interval_minutes INTEGER NULL
+        CHECK (schedule_interval_minutes BETWEEN 15 AND 43200),
+    next_run_at TIMESTAMPTZ NULL,
+    last_run_at TIMESTAMPTZ NULL,
     created_by TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK ((trigger_kind = 'scheduled') = (schedule_interval_minutes IS NOT NULL))
 );
+
+CREATE INDEX idx_kb_smart_rules_due
+    ON public.kb_smart_rules (next_run_at)
+    WHERE enabled = TRUE AND trigger_kind = 'scheduled';
 
 CREATE INDEX idx_kb_smart_rules_database_trigger
     ON public.kb_smart_rules (database_id, trigger_kind)

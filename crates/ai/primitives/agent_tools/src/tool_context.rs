@@ -874,12 +874,16 @@ impl skills_core::ports::ExtensionSkillSource for ExtensionPackageSkills {
                 rox_user_id::cowlike::CowLike::into_owned(user_id.clone()),
                 None,
             );
-            let context = self.0.package_agent_context(&caller).await.map_err(|error| {
-                skills_core::model::SkillError::ListFailed(anyhow::anyhow!(
-                    "extension agent context: {}",
-                    error.code.as_str()
-                ))
-            })?;
+            let context = self
+                .0
+                .package_agent_context(&caller)
+                .await
+                .map_err(|error| {
+                    skills_core::model::SkillError::ListFailed(anyhow::anyhow!(
+                        "extension agent context: {}",
+                        error.code.as_str()
+                    ))
+                })?;
             Ok(context
                 .skills
                 .into_iter()
@@ -1823,18 +1827,32 @@ pub type ToolFavoritesToolContext = favorites_inbound::toolset::FavoritesToolCon
 /// Type alias for the Knowledge Base service used by AI tools.
 pub type ToolKbService = kb_core::service::KbServiceImpl<
     kb_outbound::pg_kb_repo::PgKbRepo,
-    kb_core::ports::InMemoryKbBlobStore,
-    kb_outbound::http_embedder::HttpKbEmbedder,
+    kb_outbound::s3_blob_store::S3KbBlobStore,
+    kb_outbound::model_embedder::ModelKbEmbedder<
+        embedding::embedding_provider::openai::TextEmbedding3Small,
+    >,
 >;
 
 /// Type alias for the Knowledge Base tool context.
 pub type ToolKbToolContext = kb_inbound::toolset::KbToolContext<ToolKbService>;
 
-/// Build the Knowledge Base tool context.
-pub fn build_kb_tool_context(pool: sqlx::PgPool) -> ToolKbToolContext {
+/// Build the Knowledge Base tool context: records go to `pool`, raw file
+/// blobs to `document_storage_bucket`, and embeddings to OpenAI with
+/// `openai_api_key`, the same store and model the `/kb/v1` routes use.
+pub fn build_kb_tool_context(
+    pool: sqlx::PgPool,
+    s3_client: aws_sdk_s3::Client,
+    document_storage_bucket: String,
+    openai_api_key: String,
+) -> ToolKbToolContext {
     kb_inbound::toolset::KbToolContext::new(Arc::new(
-        kb_core::service::KbServiceImpl::new(kb_outbound::pg_kb_repo::PgKbRepo::new(pool))
-            .with_embedder(kb_outbound::http_embedder::HttpKbEmbedder::from_env()),
+        kb_core::service::KbServiceImpl::with_adapters(
+            kb_outbound::pg_kb_repo::PgKbRepo::new(pool),
+            kb_outbound::s3_blob_store::S3KbBlobStore::new(s3_client, document_storage_bucket),
+            kb_outbound::model_embedder::ModelKbEmbedder::new(
+                embedding::embedding_provider::openai::TextEmbedding3Small::new(openai_api_key),
+            ),
+        ),
     ))
 }
 

@@ -218,7 +218,8 @@ pub fn rank_classify_candidates(input: &ClassifyInput) -> KbClassifyResponse {
         let group_name_terms = tokenize_lexical_terms(&group.group_name);
         let name_title_hit = containment_overlap(&group_name_terms, &target_title_terms);
         let name_body_hit = containment_overlap(&group_name_terms, &target_all_terms);
-        let name_affinity = (0.70 * name_title_hit + 0.30 * name_body_hit).max(0.80 * name_body_hit);
+        let name_affinity =
+            (0.70 * name_title_hit + 0.30 * name_body_hit).max(0.80 * name_body_hit);
 
         let mut peer_scores: Vec<f64> = Vec::new();
         let mut max_vec = 0.0_f64;

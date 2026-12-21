@@ -580,6 +580,8 @@ export function KbDialogs() {
                             name: draft.name,
                             enabled: draft.enabled,
                             triggerKind: draft.triggerKind,
+                            scheduleIntervalMinutes:
+                              draft.scheduleIntervalMinutes,
                             filterQuery: draft.filterQuery,
                             actions: draft.actions,
                           });

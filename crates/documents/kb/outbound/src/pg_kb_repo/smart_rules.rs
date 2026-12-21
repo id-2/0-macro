@@ -20,7 +20,7 @@ use kb_core::{
     models::{
         CreateKbSmartRuleCommand, InboxState, KbError, KbSmartRule, KbSmartRuleAction,
         KbSmartRuleRunResult, KbSmartRuleTrigger, TagScope, UpdateKbRecordTagsCommand,
-        UpdateKbSmartRuleCommand,
+        UpdateKbSmartRuleCommand, resolve_smart_rule_interval,
     },
 };
 
@@ -31,6 +31,9 @@ struct SmartRuleRow {
     name: String,
     enabled: bool,
     trigger_kind: String,
+    schedule_interval_minutes: Option<i32>,
+    next_run_at: Option<DateTime<Utc>>,
+    last_run_at: Option<DateTime<Utc>>,
     filter_query: String,
     actions_json: serde_json::Value,
     created_by: String,
@@ -48,12 +51,26 @@ fn map_rule_row(row: SmartRuleRow) -> Result<KbSmartRule, KbError> {
         name: row.name,
         enabled: row.enabled,
         trigger_kind,
+        schedule_interval_minutes: row.schedule_interval_minutes,
+        next_run_at: row.next_run_at,
+        last_run_at: row.last_run_at,
         filter_query: row.filter_query,
         actions,
         created_by: row.created_by,
         created_at: row.created_at,
         updated_at: row.updated_at,
     })
+}
+
+/// When an `enabled` rule with `interval` runs next, counted from `now`.
+fn next_scheduled_run(
+    enabled: bool,
+    interval: Option<i32>,
+    now: DateTime<Utc>,
+) -> Option<DateTime<Utc>> {
+    interval
+        .filter(|_| enabled)
+        .map(|minutes| now + chrono::Duration::minutes(i64::from(minutes)))
 }
 
 #[derive(sqlx::FromRow)]
@@ -326,7 +343,7 @@ impl PgKbRepo {
 
         let rows = sqlx::query_as::<_, SmartRuleRow>(
             r#"
-            SELECT id, database_id, name, enabled, trigger_kind, filter_query, actions_json, created_by, created_at, updated_at
+            SELECT id, database_id, name, enabled, trigger_kind, schedule_interval_minutes, next_run_at, last_run_at, filter_query, actions_json, created_by, created_at, updated_at
             FROM kb_smart_rules
             WHERE database_id = $1
             ORDER BY created_at ASC, id ASC
@@ -368,15 +385,17 @@ impl PgKbRepo {
 
         let rule_id = Uuid::now_v7();
         let now = Utc::now();
+        let next_run_at = next_scheduled_run(cmd.enabled, cmd.schedule_interval_minutes, now);
         let actions_json = serde_json::to_value(&cmd.actions)
             .map_err(|e| KbError::Internal(anyhow::anyhow!(e)))?;
 
         sqlx::query(
             r#"
             INSERT INTO kb_smart_rules (
-                id, database_id, name, enabled, trigger_kind, filter_query, actions_json, created_by, created_at, updated_at
+                id, database_id, name, enabled, trigger_kind, schedule_interval_minutes, next_run_at,
+                filter_query, actions_json, created_by, created_at, updated_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
             "#,
         )
         .bind(rule_id)
@@ -384,6 +403,8 @@ impl PgKbRepo {
         .bind(&cmd.name)
         .bind(cmd.enabled)
         .bind(cmd.trigger_kind.as_str())
+        .bind(cmd.schedule_interval_minutes)
+        .bind(next_run_at)
         .bind(&cmd.filter_query)
         .bind(&actions_json)
         .bind(user_id)
@@ -400,6 +421,9 @@ impl PgKbRepo {
             name: cmd.name.clone(),
             enabled: cmd.enabled,
             trigger_kind: cmd.trigger_kind,
+            schedule_interval_minutes: cmd.schedule_interval_minutes,
+            next_run_at,
+            last_run_at: None,
             filter_query: cmd.filter_query.clone(),
             actions: cmd.actions.clone(),
             created_by: user_id.to_string(),
@@ -422,7 +446,7 @@ impl PgKbRepo {
 
         let existing = sqlx::query_as::<_, SmartRuleRow>(
             r#"
-            SELECT r.id, r.database_id, r.name, r.enabled, r.trigger_kind, r.filter_query, r.actions_json, r.created_by, r.created_at, r.updated_at
+            SELECT r.id, r.database_id, r.name, r.enabled, r.trigger_kind, r.schedule_interval_minutes, r.next_run_at, r.last_run_at, r.filter_query, r.actions_json, r.created_by, r.created_at, r.updated_at
             FROM kb_smart_rules r
             JOIN kb_databases kb ON kb.id = r.database_id AND kb.deleted_at IS NULL
             WHERE r.id = $1
@@ -446,6 +470,7 @@ impl PgKbRepo {
             return Err(KbError::NotFound);
         }
 
+        let existing_enabled = existing.enabled;
         let mut rule = map_rule_row(existing)?;
         if let Some(name) = &cmd.name {
             rule.name = name.clone();
@@ -456,6 +481,16 @@ impl PgKbRepo {
         if let Some(trigger_kind) = cmd.trigger_kind {
             rule.trigger_kind = trigger_kind;
         }
+        let interval = resolve_smart_rule_interval(
+            rule.trigger_kind,
+            cmd.schedule_interval_minutes,
+            rule.schedule_interval_minutes,
+        )?;
+        let schedule_changed = interval != rule.schedule_interval_minutes
+            || cmd
+                .enabled
+                .is_some_and(|enabled| enabled != existing_enabled);
+        rule.schedule_interval_minutes = interval;
         if let Some(filter_query) = &cmd.filter_query {
             rule.filter_query = filter_query.clone();
         }
@@ -465,6 +500,14 @@ impl PgKbRepo {
         }
 
         let now = Utc::now();
+        // A changed interval or a re-enabled rule counts a full interval from now;
+        // otherwise the rule keeps the run it already has due.
+        if schedule_changed || rule.next_run_at.is_none() {
+            rule.next_run_at = next_scheduled_run(rule.enabled, interval, now);
+        }
+        if interval.is_none() || !rule.enabled {
+            rule.next_run_at = None;
+        }
         let actions_json = serde_json::to_value(&rule.actions)
             .map_err(|e| KbError::Internal(anyhow::anyhow!(e)))?;
 
@@ -474,9 +517,11 @@ impl PgKbRepo {
             SET name = $2,
                 enabled = $3,
                 trigger_kind = $4,
-                filter_query = $5,
-                actions_json = $6,
-                updated_at = $7
+                schedule_interval_minutes = $5,
+                next_run_at = $6,
+                filter_query = $7,
+                actions_json = $8,
+                updated_at = $9
             WHERE id = $1
             "#,
         )
@@ -484,6 +529,8 @@ impl PgKbRepo {
         .bind(&rule.name)
         .bind(rule.enabled)
         .bind(rule.trigger_kind.as_str())
+        .bind(rule.schedule_interval_minutes)
+        .bind(rule.next_run_at)
         .bind(&rule.filter_query)
         .bind(&actions_json)
         .bind(now)
@@ -544,6 +591,43 @@ impl PgKbRepo {
         clippy::disallowed_methods,
         reason = "runtime query for offline SQLx compatibility"
     )]
+    pub(super) async fn claim_due_scheduled_smart_rules_impl(
+        &self,
+        limit: i64,
+    ) -> Result<Vec<(Uuid, String)>, KbError> {
+        // `SKIP LOCKED` plus moving `next_run_at` a full interval ahead in the same
+        // statement lets every replica poll without two of them running one rule.
+        let claimed: Vec<(Uuid, String)> = sqlx::query_as(
+            r#"
+            UPDATE kb_smart_rules r
+            SET next_run_at = NOW() + make_interval(mins => r.schedule_interval_minutes),
+                last_run_at = NOW()
+            FROM (
+                SELECT due.id
+                FROM kb_smart_rules due
+                JOIN kb_databases kb ON kb.id = due.database_id AND kb.deleted_at IS NULL
+                WHERE due.enabled = TRUE
+                  AND due.trigger_kind = 'scheduled'
+                  AND due.next_run_at <= NOW()
+                ORDER BY due.next_run_at ASC
+                LIMIT $1
+                FOR UPDATE OF due SKIP LOCKED
+            ) picked
+            WHERE r.id = picked.id
+            RETURNING r.id, r.created_by
+            "#,
+        )
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(anyhow::Error::from)?;
+        Ok(claimed)
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
     pub(super) async fn evaluate_triggered_smart_rules_impl(
         &self,
         user_id: &str,
@@ -552,7 +636,7 @@ impl PgKbRepo {
     ) -> Result<bool, KbError> {
         let rule_rows = sqlx::query_as::<_, SmartRuleRow>(
             r#"
-            SELECT r.id, r.database_id, r.name, r.enabled, r.trigger_kind, r.filter_query, r.actions_json, r.created_by, r.created_at, r.updated_at
+            SELECT r.id, r.database_id, r.name, r.enabled, r.trigger_kind, r.schedule_interval_minutes, r.next_run_at, r.last_run_at, r.filter_query, r.actions_json, r.created_by, r.created_at, r.updated_at
             FROM kb_smart_rules r
             JOIN kb_record_meta rm ON rm.kb_database_id = r.database_id
             WHERE rm.document_id = $1
@@ -665,7 +749,7 @@ impl PgKbRepo {
 
         let rule_row = sqlx::query_as::<_, SmartRuleRow>(
             r#"
-            SELECT r.id, r.database_id, r.name, r.enabled, r.trigger_kind, r.filter_query, r.actions_json, r.created_by, r.created_at, r.updated_at
+            SELECT r.id, r.database_id, r.name, r.enabled, r.trigger_kind, r.schedule_interval_minutes, r.next_run_at, r.last_run_at, r.filter_query, r.actions_json, r.created_by, r.created_at, r.updated_at
             FROM kb_smart_rules r
             JOIN kb_databases kb ON kb.id = r.database_id AND kb.deleted_at IS NULL
             WHERE r.id = $1

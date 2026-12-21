@@ -7,8 +7,8 @@ use uuid::Uuid;
 use super::*;
 use crate::{
     classify::{
-        ClassifyCandidateGroup, ClassifyInput, ClassifyPeerRecord, record_matches_smart_rule_filter,
-        SmartRuleEvalCandidate,
+        ClassifyCandidateGroup, ClassifyInput, ClassifyPeerRecord, SmartRuleEvalCandidate,
+        record_matches_smart_rule_filter,
     },
     models::{
         CaptureSource, CreateKbReplicantCommand, CreateKbSmartRuleCommand, ExtractedPayload,
@@ -17,7 +17,7 @@ use crate::{
         KbSmartRuleRunResult, KbSmartRuleTrigger, KbTagCount, UpdateKbSmartRuleCommand,
         kb_record_uri,
     },
-    ports::{InMemoryKbBlobStore, KbEmbedder},
+    ports::{InMemoryKbBlobStore, KbEmbedder, NoopKbEmbedder},
 };
 
 #[derive(Clone)]
@@ -82,9 +82,7 @@ impl FakeRepo {
                     if rec.detail.group_id.as_deref() != Some(group_id.as_str()) {
                         rec.detail.group_id = Some(group_id.clone());
                         rec.detail.inbox_state = InboxState::Filed;
-                        rec.detail
-                            .replicant_group_ids
-                            .retain(|gid| gid != group_id);
+                        rec.detail.replicant_group_ids.retain(|gid| gid != group_id);
                         rec.detail.is_replicant = !rec.detail.replicant_group_ids.is_empty();
                         modified = true;
                     }
@@ -614,6 +612,11 @@ impl KbRepository for FakeRepo {
             name: cmd.name.clone(),
             enabled: cmd.enabled,
             trigger_kind: cmd.trigger_kind,
+            schedule_interval_minutes: cmd.schedule_interval_minutes,
+            next_run_at: cmd
+                .schedule_interval_minutes
+                .map(|minutes| now + chrono::Duration::minutes(i64::from(minutes))),
+            last_run_at: None,
             filter_query: cmd.filter_query.clone(),
             actions: cmd.actions.clone(),
             created_by: user_id.to_string(),
@@ -707,6 +710,29 @@ impl KbRepository for FakeRepo {
         })
     }
 
+    async fn claim_due_scheduled_smart_rules(
+        &self,
+        limit: i64,
+    ) -> Result<Vec<(Uuid, String)>, KbError> {
+        let now = Utc::now();
+        let mut rules = self.rules.lock().unwrap();
+        let mut claimed = Vec::new();
+        for rule in rules.iter_mut().filter(|r| {
+            r.enabled
+                && r.trigger_kind == KbSmartRuleTrigger::Scheduled
+                && r.next_run_at.is_some_and(|at| at <= now)
+        }) {
+            if claimed.len() as i64 == limit {
+                break;
+            }
+            let minutes = rule.schedule_interval_minutes.unwrap_or_default();
+            rule.last_run_at = Some(now);
+            rule.next_run_at = Some(now + chrono::Duration::minutes(i64::from(minutes)));
+            claimed.push((rule.id, rule.created_by.clone()));
+        }
+        Ok(claimed)
+    }
+
     async fn evaluate_triggered_smart_rules(
         &self,
         user_id: &str,
@@ -762,7 +788,7 @@ impl KbEmbedder for DeterministicEmbedder {
 
 #[tokio::test]
 async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
-    let svc = KbServiceImpl::new(FakeRepo::default());
+    let svc = KbServiceImpl::in_memory(FakeRepo::default());
     let created = svc
         .create_record(
             "macro|alice@rox.one",
@@ -891,7 +917,7 @@ async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
 
 #[tokio::test]
 async fn smart_group_and_search_predicates_normalize_tokens_and_enforce_tag_batch_caps() {
-    let svc = KbServiceImpl::new(FakeRepo::default());
+    let svc = KbServiceImpl::in_memory(FakeRepo::default());
 
     let sg = svc
         .create_smart_group(
@@ -1319,6 +1345,7 @@ async fn replicants_classify_and_smart_rules_on_import_on_tag_and_manual_work_en
                 database_id: db.id,
                 name: "Auto-file PDF Invoices".into(),
                 enabled: true,
+                schedule_interval_minutes: None,
                 trigger_kind: KbSmartRuleTrigger::OnImport,
                 filter_query: "type:pdf invoice".into(),
                 actions: vec![
@@ -1342,6 +1369,7 @@ async fn replicants_classify_and_smart_rules_on_import_on_tag_and_manual_work_en
                 database_id: db.id,
                 name: "Replicate Urgent Records".into(),
                 enabled: true,
+                schedule_interval_minutes: None,
                 trigger_kind: KbSmartRuleTrigger::OnTag,
                 filter_query: "tag:urgent".into(),
                 actions: vec![
@@ -1407,6 +1435,7 @@ async fn replicants_classify_and_smart_rules_on_import_on_tag_and_manual_work_en
                 database_id: db.id,
                 name: "Tag All Vector Notes".into(),
                 enabled: true,
+                schedule_interval_minutes: None,
                 trigger_kind: KbSmartRuleTrigger::Manual,
                 filter_query: "type:md vector".into(),
                 actions: vec![KbSmartRuleAction::AddTags {
@@ -1447,4 +1476,106 @@ async fn replicants_classify_and_smart_rules_on_import_on_tag_and_manual_work_en
     assert!(!toggled.enabled);
     svc.delete_smart_rule(user, manual_rule.id).await.unwrap();
     assert_eq!(svc.list_smart_rules(user, db.id).await.unwrap().len(), 2);
+}
+
+fn tag_rule(
+    database_id: Uuid,
+    trigger: KbSmartRuleTrigger,
+    interval: Option<i32>,
+) -> CreateKbSmartRuleCommand {
+    CreateKbSmartRuleCommand {
+        database_id,
+        name: "Tag vector notes".into(),
+        enabled: true,
+        trigger_kind: trigger,
+        schedule_interval_minutes: interval,
+        filter_query: "vector".into(),
+        actions: vec![KbSmartRuleAction::AddTags {
+            tags: vec!["vector-db".into()],
+        }],
+    }
+}
+
+#[tokio::test]
+async fn smart_rule_schedules_need_an_interval_only_on_scheduled_rules() {
+    let svc = KbServiceImpl::in_memory(FakeRepo::default());
+    let user = "macro|alice@rox.one";
+    let db = Uuid::now_v7();
+
+    for (trigger, interval) in [
+        (KbSmartRuleTrigger::Scheduled, None),
+        (KbSmartRuleTrigger::Scheduled, Some(5)),
+        (KbSmartRuleTrigger::Scheduled, Some(43_201)),
+        (KbSmartRuleTrigger::Manual, Some(60)),
+    ] {
+        let err = svc
+            .create_smart_rule(user, tag_rule(db, trigger, interval))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, KbError::BadRequest(_)),
+            "{trigger:?} {interval:?}"
+        );
+    }
+
+    let rule = svc
+        .create_smart_rule(user, tag_rule(db, KbSmartRuleTrigger::Scheduled, Some(60)))
+        .await
+        .unwrap();
+    assert_eq!(rule.schedule_interval_minutes, Some(60));
+    assert!(rule.next_run_at.is_some_and(|at| at > Utc::now()));
+}
+
+#[tokio::test]
+async fn due_scheduled_smart_rules_run_once_per_interval_as_their_creator() {
+    let repo = FakeRepo::default();
+    let svc = KbServiceImpl::in_memory(repo.clone());
+    let user = "macro|alice@rox.one";
+    let db = svc
+        .create_database(
+            user,
+            CreateKbDatabaseCommand {
+                name: "Notes".into(),
+                description: String::new(),
+                team_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    let note = svc
+        .create_record(
+            user,
+            CreateKbRecordCommand {
+                database_id: Some(db.id),
+                title: Some("Vector index.md".into()),
+                content: Some("vector recall notes".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let rule = svc
+        .create_smart_rule(
+            user,
+            tag_rule(db.id, KbSmartRuleTrigger::Scheduled, Some(15)),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(svc.run_due_scheduled_smart_rules().await.unwrap(), 0);
+    let before = svc.get_record(user, &note.id).await.unwrap();
+    assert!(before.tags.iter().all(|t| t.name != "vector-db"));
+
+    repo.rules
+        .lock()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r.id == rule.id)
+        .unwrap()
+        .next_run_at = Some(Utc::now() - chrono::Duration::minutes(1));
+
+    assert_eq!(svc.run_due_scheduled_smart_rules().await.unwrap(), 1);
+    let after = svc.get_record(user, &note.id).await.unwrap();
+    assert!(after.tags.iter().any(|t| t.name == "vector-db"));
+    assert_eq!(svc.run_due_scheduled_smart_rules().await.unwrap(), 0);
 }

@@ -10,7 +10,27 @@ import {
   type KbSmartRuleActionPayload,
 } from '../core/kb-organization';
 
-export type KbSmartRuleTriggerValue = 'on_import' | 'on_tag' | 'manual';
+export type KbSmartRuleTriggerValue =
+  | 'on_import'
+  | 'on_tag'
+  | 'scheduled'
+  | 'manual';
+
+/** Run intervals offered for scheduled rules, in minutes. */
+export const KB_SMART_RULE_INTERVALS = [60, 1440, 10080] as const;
+
+function intervalLabel(minutes: number): string {
+  switch (minutes) {
+    case 60:
+      return t('kb.dialogSmartRuleIntervalHourly');
+    case 1440:
+      return t('kb.dialogSmartRuleIntervalDaily');
+    case 10080:
+      return t('kb.dialogSmartRuleIntervalWeekly');
+    default:
+      return t('kb.dialogSmartRuleIntervalMinutes', { minutes });
+  }
+}
 
 export interface KbSmartRuleViewItem {
   id: string;
@@ -18,6 +38,7 @@ export interface KbSmartRuleViewItem {
   name: string;
   enabled: boolean;
   triggerKind: KbSmartRuleTriggerValue;
+  scheduleIntervalMinutes?: number | null;
   filterQuery: string;
   actions: readonly KbSmartRuleActionPayload[];
 }
@@ -34,6 +55,7 @@ export interface KbSmartRulesManagerProps {
     name: string;
     enabled: boolean;
     triggerKind: KbSmartRuleTriggerValue;
+    scheduleIntervalMinutes?: number;
     filterQuery: string;
     actions: KbSmartRuleActionPayload[];
   }) => Promise<void> | void;
@@ -49,6 +71,8 @@ function triggerLabel(trigger: KbSmartRuleTriggerValue): string {
       return t('kb.dialogSmartRuleTriggerOnImport');
     case 'on_tag':
       return t('kb.dialogSmartRuleTriggerOnTag');
+    case 'scheduled':
+      return t('kb.dialogSmartRuleTriggerScheduled');
     case 'manual':
       return t('kb.dialogSmartRuleTriggerManual');
   }
@@ -58,6 +82,9 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
   const [name, setName] = createSignal('');
   const [triggerKind, setTriggerKind] =
     createSignal<KbSmartRuleTriggerValue>('on_import');
+  const [intervalMinutes, setIntervalMinutes] = createSignal<number>(
+    KB_SMART_RULE_INTERVALS[1]
+  );
   const [filterQuery, setFilterQuery] = createSignal('');
   const [addTagsRaw, setAddTagsRaw] = createSignal('');
   const [groupActionKind, setGroupActionKind] = createSignal<
@@ -115,6 +142,8 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
       name: trimmedName,
       enabled: true,
       triggerKind: triggerKind(),
+      scheduleIntervalMinutes:
+        triggerKind() === 'scheduled' ? intervalMinutes() : undefined,
       filterQuery: filterQuery().trim(),
       actions,
     });
@@ -172,6 +201,13 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
                   <Badge size="sm" variant="secondary">
                     {triggerLabel(rule.triggerKind)}
                   </Badge>
+                  <Show when={rule.scheduleIntervalMinutes}>
+                    {(minutes) => (
+                      <Badge size="sm" variant="secondary">
+                        {intervalLabel(minutes())}
+                      </Badge>
+                    )}
+                  </Show>
                   <Badge
                     size="sm"
                     variant={rule.enabled ? 'accent' : 'secondary'}
@@ -277,6 +313,7 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
                 [
                   ['on_import', t('kb.dialogSmartRuleTriggerOnImport')],
                   ['on_tag', t('kb.dialogSmartRuleTriggerOnTag')],
+                  ['scheduled', t('kb.dialogSmartRuleTriggerScheduled')],
                   ['manual', t('kb.dialogSmartRuleTriggerManual')],
                 ] as const
               }
@@ -295,6 +332,31 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
             </For>
           </div>
         </div>
+
+        <Show when={triggerKind() === 'scheduled'}>
+          <div class="flex flex-col gap-1">
+            <span class="text-xs text-ink-muted">
+              {t('kb.dialogSmartRuleIntervalLabel')}
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+              <For each={KB_SMART_RULE_INTERVALS}>
+                {(minutes) => (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={
+                      intervalMinutes() === minutes ? 'primary' : 'secondary'
+                    }
+                    data-testid={`kb-smart-rule-interval-${minutes}`}
+                    onClick={() => setIntervalMinutes(minutes)}
+                  >
+                    {intervalLabel(minutes)}
+                  </Button>
+                )}
+              </For>
+            </div>
+          </div>
+        </Show>
 
         <label class="text-xs text-ink-muted">
           {t('kb.dialogSmartRuleFilterLabel')}

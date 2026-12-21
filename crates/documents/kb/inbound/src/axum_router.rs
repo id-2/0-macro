@@ -542,7 +542,10 @@ where
         .status(StatusCode::OK)
         .header(CONTENT_TYPE, content_type)
         .header(CONTENT_DISPOSITION, disposition_header)
-        .header("x-content-type-options", HeaderValue::from_static("nosniff"))
+        .header(
+            "x-content-type-options",
+            HeaderValue::from_static("nosniff"),
+        )
         .header(
             CACHE_CONTROL,
             HeaderValue::from_static("private, max-age=3600"),

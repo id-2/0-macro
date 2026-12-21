@@ -1,9 +1,10 @@
 //! Domain ports defining repository, content-addressed blob storage, embedding,
 //! and application service boundaries.
 
+use std::future::Future;
+#[cfg(any(test, feature = "testing"))]
 use std::{
     collections::HashMap,
-    future::Future,
     sync::{
         Arc, RwLock,
         atomic::{AtomicUsize, Ordering},
@@ -41,12 +42,14 @@ pub trait KbBlobStore: Send + Sync + 'static {
     fn get_blob(&self, key: &str) -> impl Future<Output = Result<Option<Vec<u8>>, KbError>> + Send;
 }
 
+#[cfg(any(test, feature = "testing"))]
 #[derive(Debug, Clone)]
 struct StoredInMemoryBlob {
     _content_type: String,
     bytes: Vec<u8>,
 }
 
+#[cfg(any(test, feature = "testing"))]
 /// Content-addressed in-memory [`KbBlobStore`] adapter for tests and local/offline execution.
 #[derive(Debug, Clone, Default)]
 pub struct InMemoryKbBlobStore {
@@ -55,6 +58,7 @@ pub struct InMemoryKbBlobStore {
     unique_writes: Arc<AtomicUsize>,
 }
 
+#[cfg(any(test, feature = "testing"))]
 impl InMemoryKbBlobStore {
     /// Construct an empty in-memory blob store.
     pub fn new() -> Self {
@@ -77,13 +81,9 @@ impl InMemoryKbBlobStore {
     }
 }
 
+#[cfg(any(test, feature = "testing"))]
 impl KbBlobStore for InMemoryKbBlobStore {
-    async fn put_blob(
-        &self,
-        key: &str,
-        content_type: &str,
-        bytes: Vec<u8>,
-    ) -> Result<(), KbError> {
+    async fn put_blob(&self, key: &str, content_type: &str, bytes: Vec<u8>) -> Result<(), KbError> {
         self.put_calls.fetch_add(1, Ordering::SeqCst);
         let mut guard = self
             .blobs
@@ -115,16 +115,15 @@ impl KbBlobStore for InMemoryKbBlobStore {
 pub trait KbEmbedder: Send + Sync + 'static {
     /// Compute a 1536-dim embedding vector for `input`, returning `Ok(None)` when
     /// unconfigured or offline so local execution degrades cleanly to lexical search.
-    fn embed(
-        &self,
-        input: &str,
-    ) -> impl Future<Output = Result<Option<Vec<f32>>, KbError>> + Send;
+    fn embed(&self, input: &str) -> impl Future<Output = Result<Option<Vec<f32>>, KbError>> + Send;
 }
 
-/// Default no-op [`KbEmbedder`] returning `Ok(None)`.
+#[cfg(any(test, feature = "testing"))]
+/// No-op [`KbEmbedder`] returning `Ok(None)`, for tests without an embedding provider.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoopKbEmbedder;
 
+#[cfg(any(test, feature = "testing"))]
 impl KbEmbedder for NoopKbEmbedder {
     async fn embed(&self, _input: &str) -> Result<Option<Vec<f32>>, KbError> {
         Ok(None)
@@ -300,6 +299,14 @@ pub trait KbRepository: Send + Sync + 'static {
         rule_id: Uuid,
     ) -> impl Future<Output = Result<KbSmartRuleRunResult, KbError>> + Send;
 
+    /// Claim up to `limit` enabled `scheduled` Smart Rules that are due, moving each
+    /// one's next run a full interval ahead so no other replica claims it, and return
+    /// `(rule id, creator user id)` pairs to run.
+    fn claim_due_scheduled_smart_rules(
+        &self,
+        limit: i64,
+    ) -> impl Future<Output = Result<Vec<(Uuid, String)>, KbError>> + Send;
+
     /// Evaluate enabled Smart Rules matching `trigger` against a single target record.
     fn evaluate_triggered_smart_rules(
         &self,
@@ -471,4 +478,9 @@ pub trait KbService: Send + Sync + 'static {
         user_id: &str,
         rule_id: Uuid,
     ) -> impl Future<Output = Result<KbSmartRuleRunResult, KbError>> + Send;
+
+    /// Run every due `scheduled` Smart Rule as its creator, returning how many ran.
+    ///
+    /// A rule that fails is logged and skipped; it runs again at its next interval.
+    fn run_due_scheduled_smart_rules(&self) -> impl Future<Output = Result<usize, KbError>> + Send;
 }

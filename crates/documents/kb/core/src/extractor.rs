@@ -37,7 +37,12 @@ pub fn infer_mime_type(file_type: &str, bytes: &[u8]) -> String {
         return "image/webp".to_string();
     }
 
-    match file_type.trim().trim_start_matches('.').to_ascii_lowercase().as_str() {
+    match file_type
+        .trim()
+        .trim_start_matches('.')
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "pdf" => "application/pdf".to_string(),
         "png" => "image/png".to_string(),
         "jpg" | "jpeg" => "image/jpeg".to_string(),

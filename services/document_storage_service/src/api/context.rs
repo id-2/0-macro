@@ -789,8 +789,10 @@ pub(crate) type DssFavoritesState =
 /// Type alias for the Knowledge Base service.
 pub(crate) type DssKbService = KbServiceImpl<
     PgKbRepo,
-    crate::outbound::kb_blob_store::S3KbBlobStore,
-    kb_outbound::http_embedder::HttpKbEmbedder,
+    kb_outbound::s3_blob_store::S3KbBlobStore,
+    kb_outbound::model_embedder::ModelKbEmbedder<
+        embedding::embedding_provider::openai::TextEmbedding3Small,
+    >,
 >;
 
 /// Type alias for the Knowledge Base router state.

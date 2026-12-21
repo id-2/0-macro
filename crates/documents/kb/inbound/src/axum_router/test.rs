@@ -408,6 +408,9 @@ impl KbService for StubKbService {
             name: "Auto Tag PDFs".to_string(),
             enabled: true,
             trigger_kind: KbSmartRuleTrigger::OnImport,
+            schedule_interval_minutes: None,
+            next_run_at: None,
+            last_run_at: None,
             filter_query: "type:pdf".to_string(),
             actions: vec![KbSmartRuleAction::AddTags {
                 tags: vec!["pdf".to_string()],
@@ -430,6 +433,9 @@ impl KbService for StubKbService {
             name: cmd.name,
             enabled: cmd.enabled,
             trigger_kind: cmd.trigger_kind,
+            schedule_interval_minutes: None,
+            next_run_at: None,
+            last_run_at: None,
             filter_query: cmd.filter_query,
             actions: cmd.actions,
             created_by: user_id.to_string(),
@@ -451,6 +457,9 @@ impl KbService for StubKbService {
             name: cmd.name.unwrap_or_else(|| "Updated Rule".to_string()),
             enabled: cmd.enabled.unwrap_or(true),
             trigger_kind: cmd.trigger_kind.unwrap_or(KbSmartRuleTrigger::Manual),
+            schedule_interval_minutes: None,
+            next_run_at: None,
+            last_run_at: None,
             filter_query: cmd.filter_query.unwrap_or_default(),
             actions: cmd.actions.unwrap_or_else(|| {
                 vec![KbSmartRuleAction::AddTags {
@@ -480,6 +489,9 @@ impl KbService for StubKbService {
                 name: "Auto Tag PDFs".to_string(),
                 enabled: true,
                 trigger_kind: KbSmartRuleTrigger::Manual,
+                schedule_interval_minutes: None,
+                next_run_at: None,
+                last_run_at: None,
                 filter_query: "type:pdf".to_string(),
                 actions: vec![KbSmartRuleAction::AddTags {
                     tags: vec!["pdf".to_string()],
@@ -491,6 +503,10 @@ impl KbService for StubKbService {
             matched_count: 2,
             modified_record_ids: vec!["rec-1".to_string(), "rec-2".to_string()],
         })
+    }
+
+    async fn run_due_scheduled_smart_rules(&self) -> Result<usize, KbError> {
+        Ok(0)
     }
 }
 
@@ -700,16 +716,10 @@ async fn router_serves_blobs_replicants_classify_tags_and_smart_rules() {
         "inline; filename=\"paper.pdf\""
     );
     assert_eq!(
-        blob_inline
-            .headers()
-            .get("x-content-type-options")
-            .unwrap(),
+        blob_inline.headers().get("x-content-type-options").unwrap(),
         "nosniff"
     );
-    assert_eq!(
-        blob_inline.headers().get(ETAG).unwrap(),
-        "\"sha-pdf-123\""
-    );
+    assert_eq!(blob_inline.headers().get(ETAG).unwrap(), "\"sha-pdf-123\"");
     let pdf_bytes = blob_inline.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(&pdf_bytes[..], b"%PDF-1.4\n%%EOF");
 
@@ -774,11 +784,7 @@ async fn router_serves_blobs_replicants_classify_tags_and_smart_rules() {
 
     // 6. Classify route
     let classify_resp = app(svc.clone())
-        .oneshot(req_with_user(
-            Method::POST,
-            "/records/doc-1/classify",
-            None,
-        ))
+        .oneshot(req_with_user(Method::POST, "/records/doc-1/classify", None))
         .await
         .unwrap();
     assert_eq!(classify_resp.status(), StatusCode::OK);
@@ -838,10 +844,9 @@ async fn router_serves_blobs_replicants_classify_tags_and_smart_rules() {
         .await
         .unwrap();
     assert_eq!(create_rule.status(), StatusCode::OK);
-    let created_rule_json: Value = serde_json::from_slice(
-        &create_rule.into_body().collect().await.unwrap().to_bytes(),
-    )
-    .unwrap();
+    let created_rule_json: Value =
+        serde_json::from_slice(&create_rule.into_body().collect().await.unwrap().to_bytes())
+            .unwrap();
     let rule_id = created_rule_json["id"].as_str().unwrap();
 
     let patch_rule = app(svc.clone())
@@ -904,7 +909,10 @@ fn kb_openapi_registers_all_routes_and_schemas() {
         "/kb/v1/smart-rules/{id}",
         "/kb/v1/smart-rules/{id}/run",
     ] {
-        assert!(paths.contains_key(expected_path), "missing path {expected_path}");
+        assert!(
+            paths.contains_key(expected_path),
+            "missing path {expected_path}"
+        );
     }
 
     let schemas = spec["components"]["schemas"].as_object().unwrap();

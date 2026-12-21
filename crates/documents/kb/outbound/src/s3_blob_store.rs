@@ -6,25 +6,21 @@ use kb_core::{models::KbError, ports::KbBlobStore};
 
 /// Content-addressed S3 / object-storage implementation of [`KbBlobStore`].
 #[derive(Clone, Debug)]
-pub(crate) struct S3KbBlobStore {
+pub struct S3KbBlobStore {
     client: s3::Client,
     bucket: String,
 }
 
 impl S3KbBlobStore {
     /// Construct a new content-addressed S3 blob store writing into `bucket`.
-    pub(crate) fn new(client: s3::Client, bucket: String) -> Self {
+    pub fn new(client: s3::Client, bucket: String) -> Self {
         Self { client, bucket }
     }
 }
 
 impl KbBlobStore for S3KbBlobStore {
-    async fn put_blob(
-        &self,
-        key: &str,
-        content_type: &str,
-        bytes: Vec<u8>,
-    ) -> Result<(), KbError> {
+    #[tracing::instrument(name = "kb.blob.put", skip_all, fields(key = %key, bytes = bytes.len()), err)]
+    async fn put_blob(&self, key: &str, content_type: &str, bytes: Vec<u8>) -> Result<(), KbError> {
         // Content-addressed deduplication (`kb/blobs/<sha256>`): skip re-upload if object exists.
         match self
             .client
@@ -63,6 +59,7 @@ impl KbBlobStore for S3KbBlobStore {
         Ok(())
     }
 
+    #[tracing::instrument(name = "kb.blob.get", skip_all, fields(key = %key), err)]
     async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, KbError> {
         let resp = match self
             .client
@@ -74,9 +71,7 @@ impl KbBlobStore for S3KbBlobStore {
         {
             Ok(resp) => resp,
             Err(err) => {
-                let not_found = err
-                    .as_service_error()
-                    .is_some_and(|se| se.is_no_such_key())
+                let not_found = err.as_service_error().is_some_and(|se| se.is_no_such_key())
                     || err
                         .raw_response()
                         .is_some_and(|resp| resp.status().as_u16() == 404);

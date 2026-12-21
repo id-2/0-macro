@@ -29,6 +29,12 @@ pub const MAX_KB_TAG_BATCH: usize = 64;
 /// Maximum number of actions allowed on a single KB Smart Rule.
 pub const MAX_KB_SMART_RULE_ACTIONS: usize = 16;
 
+/// Shortest interval between runs of a `scheduled` Smart Rule, in minutes.
+pub const MIN_KB_SMART_RULE_INTERVAL_MINUTES: i32 = 15;
+
+/// Longest interval between runs of a `scheduled` Smart Rule (30 days), in minutes.
+pub const MAX_KB_SMART_RULE_INTERVAL_MINUTES: i32 = 43_200;
+
 /// Expected vector dimensionality for KB embeddings.
 pub const KB_EMBEDDING_DIMS: usize = 1536;
 
@@ -401,6 +407,8 @@ pub enum KbSmartRuleTrigger {
     OnImport,
     /// Evaluated automatically when tags are modified on a record in the database.
     OnTag,
+    /// Run across the database every `scheduleIntervalMinutes` as the rule's creator.
+    Scheduled,
     /// Evaluated only when explicitly executed via Run Rule.
     Manual,
 }
@@ -411,6 +419,7 @@ impl KbSmartRuleTrigger {
         match self {
             Self::OnImport => "on_import",
             Self::OnTag => "on_tag",
+            Self::Scheduled => "scheduled",
             Self::Manual => "manual",
         }
     }
@@ -420,12 +429,45 @@ impl KbSmartRuleTrigger {
         match value {
             "on_import" => Ok(Self::OnImport),
             "on_tag" => Ok(Self::OnTag),
+            "scheduled" => Ok(Self::Scheduled),
             "manual" => Ok(Self::Manual),
             other => Err(KbError::BadRequest(format!(
                 "invalid smart rule triggerKind: {other}"
             ))),
         }
     }
+}
+
+/// Resolve the run interval a Smart Rule stores for `trigger`.
+///
+/// `requested` is the interval the caller sent; `stored` is the rule's current
+/// interval on update. A `scheduled` rule needs an interval in
+/// `MIN_KB_SMART_RULE_INTERVAL_MINUTES..=MAX_KB_SMART_RULE_INTERVAL_MINUTES`;
+/// any other trigger keeps none, and sending one with it is rejected.
+pub fn resolve_smart_rule_interval(
+    trigger: KbSmartRuleTrigger,
+    requested: Option<i32>,
+    stored: Option<i32>,
+) -> Result<Option<i32>, KbError> {
+    if trigger != KbSmartRuleTrigger::Scheduled {
+        return match requested {
+            Some(_) => Err(KbError::BadRequest(
+                "scheduleIntervalMinutes is only allowed on scheduled smart rules".into(),
+            )),
+            None => Ok(None),
+        };
+    }
+    let interval = requested.or(stored).ok_or_else(|| {
+        KbError::BadRequest("scheduled smart rules require scheduleIntervalMinutes".into())
+    })?;
+    if !(MIN_KB_SMART_RULE_INTERVAL_MINUTES..=MAX_KB_SMART_RULE_INTERVAL_MINUTES)
+        .contains(&interval)
+    {
+        return Err(KbError::BadRequest(format!(
+            "scheduleIntervalMinutes must be between {MIN_KB_SMART_RULE_INTERVAL_MINUTES} and {MAX_KB_SMART_RULE_INTERVAL_MINUTES}"
+        )));
+    }
+    Ok(Some(interval))
 }
 
 /// An automated action executed by a KB Smart Rule on matching records.
@@ -462,10 +504,16 @@ pub struct KbSmartRule {
     pub database_id: Uuid,
     /// Rule display name.
     pub name: String,
-    /// Whether automatic triggers (`on_import`, `on_tag`) evaluate this rule.
+    /// Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.
     pub enabled: bool,
     /// Trigger event.
     pub trigger_kind: KbSmartRuleTrigger,
+    /// Minutes between runs of a `scheduled` rule; `None` for every other trigger.
+    pub schedule_interval_minutes: Option<i32>,
+    /// When an enabled `scheduled` rule runs next.
+    pub next_run_at: Option<DateTime<Utc>>,
+    /// When a `scheduled` rule last ran.
+    pub last_run_at: Option<DateTime<Utc>>,
     /// Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).
     pub filter_query: String,
     /// Ordered actions executed when a record matches `filter_query`.
@@ -1010,8 +1058,11 @@ pub struct CreateKbSmartRuleCommand {
     /// Whether the rule is active for automatic triggers (`true` by default).
     #[serde(default = "default_enabled")]
     pub enabled: bool,
-    /// Lifecycle trigger (`on_import`, `on_tag`, or `manual`).
+    /// Lifecycle trigger (`on_import`, `on_tag`, `scheduled`, or `manual`).
     pub trigger_kind: KbSmartRuleTrigger,
+    /// Minutes between runs; required for `scheduled` and rejected otherwise.
+    #[serde(default)]
+    pub schedule_interval_minutes: Option<i32>,
     /// Filter query expression matching records in `database_id`.
     #[serde(default)]
     pub filter_query: String,
@@ -1036,6 +1087,9 @@ pub struct UpdateKbSmartRuleCommand {
     /// Optional replacement trigger kind.
     #[serde(default)]
     pub trigger_kind: Option<KbSmartRuleTrigger>,
+    /// Optional replacement run interval for a `scheduled` rule.
+    #[serde(default)]
+    pub schedule_interval_minutes: Option<i32>,
     /// Optional replacement filter query.
     #[serde(default)]
     pub filter_query: Option<String>,

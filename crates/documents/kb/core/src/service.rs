@@ -18,27 +18,28 @@ use super::{
         KbTagCount, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_SMART_RULE_ACTIONS,
         MAX_KB_TAG_BATCH, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
         UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand, kb_blob_key, parse_kb_record_id,
+        resolve_smart_rule_interval,
     },
-    ports::{InMemoryKbBlobStore, KbBlobStore, KbEmbedder, KbRepository, KbService, NoopKbEmbedder},
+    ports::{KbBlobStore, KbEmbedder, KbRepository, KbService},
 };
 
 /// Domain service orchestrating Knowledge Base validation, extraction, blob deduplication,
 /// embeddings, Replicants, Classify, Smart Rules, and repository calls.
 #[derive(Clone)]
-pub struct KbServiceImpl<R, B = InMemoryKbBlobStore, E = NoopKbEmbedder> {
+pub struct KbServiceImpl<R, B, E> {
     repo: R,
     blob_store: B,
     embedder: E,
 }
 
-impl<R> KbServiceImpl<R, InMemoryKbBlobStore, NoopKbEmbedder> {
-    /// Construct a new domain service backed by `repo`, an in-memory blob store,
-    /// and a no-op embedder.
-    pub fn new(repo: R) -> Self {
+#[cfg(any(test, feature = "testing"))]
+impl<R> KbServiceImpl<R, crate::ports::InMemoryKbBlobStore, crate::ports::NoopKbEmbedder> {
+    /// Test service backed by `repo`, an in-memory blob store, and no embeddings.
+    pub fn in_memory(repo: R) -> Self {
         Self {
             repo,
-            blob_store: InMemoryKbBlobStore::new(),
-            embedder: NoopKbEmbedder,
+            blob_store: crate::ports::InMemoryKbBlobStore::new(),
+            embedder: crate::ports::NoopKbEmbedder,
         }
     }
 }
@@ -52,25 +53,10 @@ impl<R, B, E> KbServiceImpl<R, B, E> {
             embedder,
         }
     }
-
-    /// Replace the blob storage adapter.
-    pub fn with_blob_store<NB>(self, blob_store: NB) -> KbServiceImpl<R, NB, E> {
-        KbServiceImpl {
-            repo: self.repo,
-            blob_store,
-            embedder: self.embedder,
-        }
-    }
-
-    /// Replace the embedding adapter.
-    pub fn with_embedder<NE>(self, embedder: NE) -> KbServiceImpl<R, B, NE> {
-        KbServiceImpl {
-            repo: self.repo,
-            blob_store: self.blob_store,
-            embedder,
-        }
-    }
 }
+
+/// Most scheduled Smart Rules one pass claims; the rest wait for the next pass.
+const SCHEDULED_SMART_RULE_BATCH: i64 = 20;
 
 fn clamp_limit(limit: Option<i64>) -> i64 {
     limit.unwrap_or(DEFAULT_KB_LIMIT).clamp(1, MAX_KB_LIMIT)
@@ -143,9 +129,7 @@ async fn try_embed<E: KbEmbedder>(embedder: &E, text: &str) -> Option<Vec<f32>> 
         return None;
     }
     match embedder.embed(trimmed).await {
-        Ok(Some(vec))
-            if vec.len() == KB_EMBEDDING_DIMS && vec.iter().all(|v| v.is_finite()) =>
-        {
+        Ok(Some(vec)) if vec.len() == KB_EMBEDDING_DIMS && vec.iter().all(|v| v.is_finite()) => {
             Some(vec)
         }
         Ok(Some(vec)) => {
@@ -409,7 +393,10 @@ where
         id_or_uri: &str,
     ) -> Result<KbBlobPayload, KbError> {
         let document_id = parse_kb_record_id(id_or_uri)?;
-        let meta = self.repo.get_record_blob_meta(user_id, &document_id).await?;
+        let meta = self
+            .repo
+            .get_record_blob_meta(user_id, &document_id)
+            .await?;
         let Some(key) = meta.content_location.as_deref() else {
             return Err(KbError::NotFound);
         };
@@ -684,6 +671,8 @@ where
     ) -> Result<KbSmartRule, KbError> {
         cmd.name = normalize_non_empty(&cmd.name, "smart rule name")?;
         cmd.filter_query = cmd.filter_query.trim().to_string();
+        cmd.schedule_interval_minutes =
+            resolve_smart_rule_interval(cmd.trigger_kind, cmd.schedule_interval_minutes, None)?;
         sanitize_smart_rule_actions(&mut cmd.actions)?;
         let rule = self.repo.create_smart_rule(user_id, &cmd).await?;
         tracing::info!(
@@ -732,5 +721,35 @@ where
             "executed kb smart rule"
         );
         Ok(res)
+    }
+
+    #[tracing::instrument(name = "kb.smart_rule.run_due", skip_all, err, fields(claimed = tracing::field::Empty, ran = tracing::field::Empty))]
+    async fn run_due_scheduled_smart_rules(&self) -> Result<usize, KbError> {
+        let due = self
+            .repo
+            .claim_due_scheduled_smart_rules(SCHEDULED_SMART_RULE_BATCH)
+            .await?;
+        let span = tracing::Span::current();
+        span.record("claimed", due.len());
+        let mut ran = 0;
+        for (rule_id, creator) in due {
+            match self.repo.run_smart_rule(&creator, rule_id).await {
+                Ok(res) => {
+                    ran += 1;
+                    tracing::info!(
+                        action = "kb.smart_rule.scheduled_run",
+                        rule_id = %rule_id,
+                        matched = res.matched_count,
+                        modified = res.modified_record_ids.len(),
+                        "ran scheduled kb smart rule"
+                    );
+                }
+                Err(error) => {
+                    tracing::warn!(rule_id = %rule_id, error = %error, "scheduled kb smart rule failed");
+                }
+            }
+        }
+        span.record("ran", ran);
+        Ok(ran)
     }
 }
