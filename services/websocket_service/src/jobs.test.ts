@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { createJobs } from './jobs';
 
 function client() {
@@ -6,14 +6,23 @@ function client() {
   return { sent, send: (message: string) => sent.push(JSON.parse(message)) };
 }
 
+function setup() {
+  const saved: string[][] = [];
+  const jobs = createJobs({
+    newId: () => 'job-1',
+    save: async (...job) => saved.push(job),
+  });
+  return { jobs, saved, browser: client() };
+}
+
 const request = JSON.stringify({ requestId: 'r1', action: 'docx_upload' });
 
 describe('word upload jobs', () => {
-  test('a request gets a job id at once and its result later', () => {
-    const jobs = createJobs(() => 'job-1');
-    const browser = client();
+  test('a request is recorded, gets a job id, and its result later', async () => {
+    const { jobs, saved, browser } = setup();
 
-    expect(jobs.submit(browser, request)).toBe(true);
+    expect(await jobs.submit(browser, request)).toBe(true);
+    expect(saved).toEqual([['job-1', 'docx_upload']]);
     expect(browser.sent[0]).toEqual({
       jobId: 'job-1',
       macroRequestId: 'r1',
@@ -29,19 +38,33 @@ describe('word upload jobs', () => {
     expect(jobs.finish(result)).toBe(false);
   });
 
-  test('other messages start nothing', () => {
-    const jobs = createJobs();
+  test('a job that could not be recorded is refused', async () => {
+    const log = spyOn(console, 'error').mockImplementation(() => {});
+    const jobs = createJobs({ save: () => Promise.reject(new Error('down')) });
     const browser = client();
-    for (const message of ['{"action":"wsping"}', 'ping', 'null', '{}']) {
-      expect(jobs.submit(browser, message)).toBe(false);
-    }
-    expect(browser.sent).toEqual([]);
+    expect(await jobs.submit(browser, request)).toBe(true);
+    expect(browser.sent).toEqual([
+      {
+        macroRequestId: 'r1',
+        status: 'Error',
+        error: 'Could not start the upload',
+      },
+    ]);
+    log.mockRestore();
   });
 
-  test('a browser that left hears nothing', () => {
-    const jobs = createJobs(() => 'job-1');
-    const browser = client();
-    jobs.submit(browser, request);
+  test('other messages start nothing', async () => {
+    const { jobs, saved, browser } = setup();
+    for (const message of ['{"action":"wsping"}', 'ping', 'null', '{}']) {
+      expect(await jobs.submit(browser, message)).toBe(false);
+    }
+    expect(browser.sent).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
+  test('a browser that left hears nothing', async () => {
+    const { jobs, browser } = setup();
+    await jobs.submit(browser, request);
     jobs.drop(browser);
     expect(jobs.finish('{"jobId":"job-1"}')).toBe(false);
     expect(browser.sent).toHaveLength(1);

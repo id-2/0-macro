@@ -194,8 +194,22 @@ defaults:
   the document and static file buckets. Without them an upload is stored but
   stays in "processing". The storage gives up on an event after 10 attempts;
   copy the object over itself to report it again.
-- Word uploads go to `docx-upload` and wait for a converter this stack does not
-  run, so they still stay in "processing".
+- Word and legacy Office files (`.docx`, `.doc`, `.xls`, `.ppt`) need two more
+  services with the same environment as the other workers:
+  - `docx_unzip_local_worker` with `DOCX_UPLOAD_QUEUE_URL`, a queue that
+    `BUCKET_QUEUES` fills from the `docx-upload` bucket;
+  - `convert_service`, in an image built from the `base` stage of
+    `docker/Dockerfile.convert_service.prebuilt`, with
+    `LOK_PATH=/app/lok/instdir/program`. Limit its memory and keep
+    `QUEUE_MAX_MESSAGES` low: each conversion is a LibreOffice process.
+- Both send a finished Word upload to the browser through `websocket_service`:
+  set `LOCAL_LAMBDA_URL=http://websocket-service:6970` and any
+  `WEB_SOCKET_RESPONSE_LAMBDA` name. `websocket_service` needs `DATABASE_URL`,
+  because document storage looks the upload job up in the database.
+- Give `convert-service-queue` a visibility timeout above the longest conversion
+  and a short retention, so a file that can't be converted is given up.
+- `document_upload_finalizer` needs `OVERRIDE_SYNC_SERVICE_URL`, or Markdown
+  uploads stay in "processing".
 - After a change, upload and open a file in Drive, then record a call with two
   participants and play it back. A call where nobody publishes sound or picture
   leaves no recording.

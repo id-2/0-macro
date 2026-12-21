@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 use docx_unzip_handler::{context::Context, handler::handler};
 use lambda_runtime::{
     Error, LambdaEvent, run, service_fn,

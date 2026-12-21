@@ -489,15 +489,18 @@ services:
 
   # ============================================================================
   # websocket_service (Port 6969)
-  # Answers pings and tells an uploading browser when its Word document is done
+  # Answers keep-alives and tells an uploading browser when its Word document is done
   # ============================================================================
   websocket_service:
     build:
       context: .
       dockerfile: docker/websocket-service.Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
     ports:
       - "6969:6969"
     networks:
+      databases:
       services:
         aliases:
           - websocket-service

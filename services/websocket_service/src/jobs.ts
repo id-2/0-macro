@@ -23,7 +23,12 @@ function parse(text: string): Record<string, unknown> | undefined {
   }
 }
 
-export function createJobs(newId: () => string = () => crypto.randomUUID()) {
+export function createJobs(options: {
+  /** Records the job, so document storage can attach the document to it. */
+  save: (jobId: string, jobType: string) => Promise<unknown>;
+  newId?: () => string;
+}) {
+  const newId = options.newId ?? (() => crypto.randomUUID());
   const jobs = new Map<string, Job>();
 
   const answer = (jobId: string, job: Job, data: unknown) =>
@@ -38,8 +43,8 @@ export function createJobs(newId: () => string = () => crypto.randomUUID()) {
     );
 
   return {
-    /** Starts the job a message asks for. Returns whether it asked for one. */
-    submit(client: Client, message: string): boolean {
+    /** Starts the job a message asks for. Resolves to whether it asked for one. */
+    async submit(client: Client, message: string): Promise<boolean> {
       const request = parse(message);
       if (
         request?.action !== JOB_TYPE ||
@@ -49,6 +54,19 @@ export function createJobs(newId: () => string = () => crypto.randomUUID()) {
       }
       const jobId = newId();
       const job = { client, requestId: request.requestId };
+      try {
+        await options.save(jobId, JOB_TYPE);
+      } catch (error) {
+        console.error('Could not record an upload job', error);
+        client.send(
+          JSON.stringify({
+            macroRequestId: job.requestId,
+            status: 'Error',
+            error: 'Could not start the upload',
+          })
+        );
+        return true;
+      }
       jobs.set(jobId, job);
       answer(jobId, job, { error: false, data: { success: true } });
       return true;

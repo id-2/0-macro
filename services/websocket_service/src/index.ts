@@ -1,6 +1,11 @@
+import { sql } from 'bun';
 import { createJobs } from './jobs';
 
-const jobs = createJobs();
+// The connection comes from DATABASE_URL.
+const jobs = createJobs({
+  save: (jobId, jobType) =>
+    sql`INSERT INTO "UploadJob" ("jobId", "jobType") VALUES (${jobId}, ${jobType})`,
+});
 
 const server = Bun.serve({
   port: 6969,
@@ -14,8 +19,11 @@ const server = Bun.serve({
     open() {
       console.log("Client connected");
     },
-    message(ws, message) {
-      if (!jobs.submit(ws, message.toString())) ws.send("ping");
+    async message(ws, message) {
+      if (!(await jobs.submit(ws, message.toString()))) {
+        // The app reads this answer as a live connection.
+        ws.send("pong");
+      }
     },
     close(ws) {
       jobs.drop(ws);
