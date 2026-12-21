@@ -450,6 +450,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "storage.validateDocumentPermissionsToken",
         // Taking an extension's permission back reaches nobody.
         "storage.extensionsRevoke",
+        // Old conversations of the person's own, which nothing runs.
+        "agent-harness.importAgentSessions",
     ];
     let looks_like_a_send = |key: &str, path: &str| {
         let text = format!("{key} {path}").to_lowercase();
@@ -531,6 +533,7 @@ fn a_run_that_sends_nothing_starts_no_work_with_the_persons_access() {
     let operations = code_execution_core::operations();
     for key in [
         "agent-harness.createAgentSession",
+        "agent-harness.continueAgentArchive",
         "agent-harness.controlAgentSession",
         "agent-harness.editQueuedAction",
         "agent-harness.steerQueuedAction",

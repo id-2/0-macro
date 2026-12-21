@@ -983,6 +983,7 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/session"),
     ("POST", "/system-status"),
     ("POST", "/team"),
+    ("PUT", "/team/bot-limits"),
     (
         "POST",
         "/teammates/{account}/connectors/{kind}/{id}/complete",

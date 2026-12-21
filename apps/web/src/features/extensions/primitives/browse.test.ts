@@ -2,6 +2,7 @@ import { createEffect, createRoot, createSignal } from 'solid-js';
 import { expect, it, vi } from 'vitest';
 import type { CatalogInput } from '../context/extensions-context';
 import type { ExtensionsTab } from '../core/route';
+import { createFakeBots } from '../tests/fake-bots';
 import { createFakeExtensionsService } from '../tests/fake-source';
 import { AGENT_GRAPH_ID } from '../tests/fixtures';
 import { createBrowse } from './browse';
@@ -21,6 +22,7 @@ it('holds back the catalog search on a direct guide visit and runs it on Browse'
           return {
             data: () => undefined,
             failure: () => undefined,
+            loading: () => false,
             retry() {},
           };
         },
@@ -58,6 +60,7 @@ it.each([false, true])(
       screen: createExtensionsScreen(
         {
           source: service.source,
+          bots: createFakeBots().bots,
           language: () => 'ru',
           device: 'web',
           newOperationId: () => 'unused',
@@ -72,6 +75,8 @@ it.each([false, true])(
           setSearch() {},
           openFirstRun() {},
           openConnections() {},
+          announceBot() {},
+          openBot() {},
           restart() {},
         },
         guideEnabled

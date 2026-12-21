@@ -54,6 +54,7 @@ impl EntryCaller {
     }
 
     /// The agent an edit is limited to, or `None` for the owner's own edits.
+    #[allow(clippy::result_large_err)]
     fn edit_scope(self) -> Result<Option<BotId>, Response> {
         match self {
             Self::Owner => Ok(None),

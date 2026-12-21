@@ -128,6 +128,7 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/external-chats/{id}/messages/attachments"),
     ("POST", "/user_notifications/send"),
     ("POST", "/agent-sessions"),
+    ("POST", "/agent-sessions/archives/{id}/continue"),
     ("POST", "/agent-sessions/warm"),
     ("POST", "/agent-sessions/{id}/app-connections"),
     ("POST", "/agent-sessions/{id}/control"),
