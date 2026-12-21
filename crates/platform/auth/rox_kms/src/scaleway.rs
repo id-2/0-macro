@@ -284,10 +284,13 @@ impl ScalewayKms {
         operation: Operation,
         request: &Request,
     ) -> Result<Response, KmsError> {
-        let body = serde_json::to_vec(request).map_err(|_| KmsError::refused())?;
-        let response = self
-            .call(Method::POST, key, operation, Some(Zeroizing::new(body)))
-            .await?;
+        // Measured first: a buffer that grows frees its old copies of a data
+        // key without wiping them.
+        let mut length = ByteCount(0);
+        serde_json::to_writer(&mut length, request).map_err(|_| KmsError::refused())?;
+        let mut body = Zeroizing::new(Vec::with_capacity(length.0));
+        serde_json::to_writer(&mut *body, request).map_err(|_| KmsError::refused())?;
+        let response = self.call(Method::POST, key, operation, Some(body)).await?;
         serde_json::from_slice(&response).map_err(|_| KmsError::refused())
     }
 
@@ -321,6 +324,20 @@ impl ScalewayKms {
         );
         let recorded = KmsKeyArn::new(recorded).map_err(|_| KmsError::refused())?;
         Ok((KmsCiphertext::new(ciphertext), recorded))
+    }
+}
+
+/// Counts what a writer would receive.
+struct ByteCount(usize);
+
+impl std::io::Write for ByteCount {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        self.0 += buffer.len();
+        Ok(buffer.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
     }
 }
 
