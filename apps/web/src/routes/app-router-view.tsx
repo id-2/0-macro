@@ -84,6 +84,7 @@ import {
   ExtensionsRouteView,
   ExternalChatRouteView,
   ExternalRouteView,
+  FeedRouteView,
   FoldersRouteView,
   FormRespondRoutePage,
   ForYouRouteView,
@@ -187,6 +188,7 @@ import {
   extensionViewRoute,
   externalChatRoute,
   externalRoute,
+  feedRoute,
   foldersRoute,
   formRespondRoute,
   forYouRoute,
@@ -506,6 +508,7 @@ export function appRouteElements(): JSX.Element {
           component={PasswordsRouteView}
           loading={PasswordsViewSkeleton}
         />
+        <Route definition={feedRoute} component={FeedRouteView} />
         <Route
           definition={contactsRoute}
           component={ContactsRouteView}

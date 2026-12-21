@@ -167,6 +167,10 @@ export const PasswordsRouteView = lazyNamed(
   () => import('@app/features/passwords/route-views'),
   'PasswordsRouteView'
 );
+export const FeedRouteView = lazyNamed(
+  () => import('@app/features/feed/FeedView'),
+  'FeedView'
+);
 export const ContactsRouteView = lazyNamed(
   () => import('@app/features/contacts/route-views'),
   'ContactsRouteView'

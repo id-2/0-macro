@@ -65,3 +65,58 @@ export function useSetNotificationTypeEnabledMutation() {
     },
   }));
 }
+
+const PRESET_BATCH_CHUNK_SIZE = 4;
+
+/** Applies a batch of notification type changes with bounded concurrency and a single cache refresh. */
+export function useBatchSetNotificationTypesMutation() {
+  return useMutation(() => ({
+    mutationFn: async (changes: { type: string; enabled: boolean }[]) => {
+      for (let i = 0; i < changes.length; i += PRESET_BATCH_CHUNK_SIZE) {
+        const chunk = changes.slice(i, i + PRESET_BATCH_CHUNK_SIZE);
+        await Promise.all(
+          chunk.map((change) =>
+            change.enabled
+              ? throwOnErr(() =>
+                  notificationServiceClient.enableNotificationType(change.type)
+                )
+              : throwOnErr(() =>
+                  notificationServiceClient.disableNotificationType(change.type)
+                )
+          )
+        );
+      }
+    },
+    onMutate: async (changes) => {
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.preferences.queryKey,
+      });
+      const previous =
+        queryClient.getQueryData<GetNotificationTypePreferencesResponse>(
+          notificationKeys.preferences.queryKey
+        );
+      queryClient.setQueryData<GetNotificationTypePreferencesResponse>(
+        notificationKeys.preferences.queryKey,
+        (current) =>
+          changes.reduce(
+            (acc, change) =>
+              applyPreferenceToggle(acc, change.type, change.enabled),
+            current
+          )
+      );
+      return { previous };
+    },
+    onError: (_error, _changes, context) => {
+      if (context?.previous === undefined) return;
+      queryClient.setQueryData(
+        notificationKeys.preferences.queryKey,
+        context.previous
+      );
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.preferences.queryKey,
+      });
+    },
+  }));
+}

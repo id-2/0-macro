@@ -41,7 +41,15 @@ import {
   SettingsSection,
 } from './primitives';
 
-export function Notifications() {
+export function Notifications(
+  props: { section?: 'all' | 'delivery' | 'matrix' | 'muted' } = {}
+) {
+  const showDelivery = () =>
+    !props.section || props.section === 'all' || props.section === 'delivery';
+  const showMatrix = () =>
+    !props.section || props.section === 'all' || props.section === 'matrix';
+  const showMuted = () =>
+    !props.section || props.section === 'all' || props.section === 'muted';
   const dialogOwner = getOwner();
   const analytics = useAnalytics();
   const macroComputers = useRoxComputersRollout();
@@ -122,144 +130,226 @@ export function Notifications() {
       title="Notifications"
       description="Choose when you'll be notified. Inbox items always arrive unless you mute a type or an item."
     >
-      <SettingsSection title="Delivery">
-        <SettingsCard>
-          <SettingsRow
-            label="Inbox"
-            description="Always on for types you have not muted"
-          >
-            <span class="text-sm text-ink-muted">Always on</span>
-          </SettingsRow>
-          <Show
-            when={platformSettings.isSupported && platformSettings}
-            fallback={
-              <SettingsRow label={pushLabel} description={pushDescription}>
-                <span class="text-sm text-ink-muted">
-                  Not supported on this device
-                </span>
-              </SettingsRow>
-            }
-          >
-            {(settings) => (
-              <SettingsRow label={pushLabel} description={pushDescription}>
+      <Show when={showDelivery()}>
+        <SettingsSection title="Delivery">
+          <SettingsCard>
+            <SettingsRow
+              label="Inbox"
+              description="Always on for types you have not muted"
+            >
+              <span class="text-sm text-ink-muted">Always on</span>
+            </SettingsRow>
+            <Show
+              when={platformSettings.isSupported && platformSettings}
+              fallback={
+                <SettingsRow label={pushLabel} description={pushDescription}>
+                  <span class="text-sm text-ink-muted">
+                    Not supported on this device
+                  </span>
+                </SettingsRow>
+              }
+            >
+              {(settings) => (
+                <SettingsRow label={pushLabel} description={pushDescription}>
+                  <ToggleSwitch
+                    size="md"
+                    label={pushLabel}
+                    labelClass="sr-only"
+                    checked={settings().isEnabled()}
+                    disabled={pushPending()}
+                    onChange={(enabled) =>
+                      fireAndForget(
+                        togglePush(enabled),
+                        'notification-settings'
+                      )
+                    }
+                  />
+                </SettingsRow>
+              )}
+            </Show>
+            <SettingsRow
+              label="Email digest"
+              description="A periodic email of unread notifications. Inbox items are unchanged."
+            >
+              <Show when={prefsReady()} fallback={<ToggleSkeleton />}>
                 <ToggleSwitch
                   size="md"
-                  label={pushLabel}
-                  labelClass="sr-only"
-                  checked={settings().isEnabled()}
-                  disabled={pushPending()}
+                  checked={isTypeEnabled(EMAIL_DIGEST_NOTIFICATION_TYPE)}
                   onChange={(enabled) =>
-                    fireAndForget(togglePush(enabled), 'notification-settings')
+                    toggleType(EMAIL_DIGEST_NOTIFICATION_TYPE, enabled)
                   }
                 />
+              </Show>
+            </SettingsRow>
+          </SettingsCard>
+        </SettingsSection>
+
+        <NotificationSoundSettingsView />
+      </Show>
+
+      <Show when={showMatrix()}>
+        <For each={NOTIFICATION_EVENT_GROUPS}>
+          {(group) => (
+            <SettingsSection title={group.label}>
+              <SettingsCard>
+                <For
+                  each={listedNotificationEvents(group, {
+                    agentNotifications: agentNotifications().enabled,
+                    macroComputers: macroComputers().enabled,
+                  })}
+                >
+                  {(event) => (
+                    <SettingsRow
+                      label={event.label}
+                      description={event.description}
+                    >
+                      <Show when={prefsReady()} fallback={<ToggleSkeleton />}>
+                        <ToggleSwitch
+                          size="md"
+                          label={event.label}
+                          labelClass="sr-only"
+                          checked={isTypeEnabled(event.type)}
+                          onChange={(enabled) =>
+                            toggleType(event.type, enabled)
+                          }
+                        />
+                      </Show>
+                    </SettingsRow>
+                  )}
+                </For>
+              </SettingsCard>
+            </SettingsSection>
+          )}
+        </For>
+
+        <Show when={whatsappLinked().enabled}>
+          <ExternalNotificationSettings
+            whatsappOnMobile={isTypeEnabled(WHATSAPP_MOBILE_NOTIFICATION_TYPE)}
+            disabled={!prefsReady()}
+            onWhatsappOnMobileChange={(enabled) =>
+              toggleType(WHATSAPP_MOBILE_NOTIFICATION_TYPE, enabled)
+            }
+          />
+        </Show>
+      </Show>
+
+      <Show when={showMuted()}>
+        <SettingsSection
+          title="Snoozed items"
+          description="Notifications pause until the time you choose. Items stay visible in your inbox."
+        >
+          <SettingsCard>
+            <Show when={mutedEntitiesQuery.isError}>
+              <SettingsRow label="Could not load snoozed items">
+                <button
+                  type="button"
+                  onClick={() =>
+                    fireAndForget(
+                      mutedEntitiesQuery.refetch(),
+                      'notification-settings'
+                    )
+                  }
+                >
+                  Retry
+                </button>
               </SettingsRow>
-            )}
-          </Show>
-          <SettingsRow
-            label="Email digest"
-            description="A periodic email of unread notifications. Inbox items are unchanged."
-          >
-            <Show when={prefsReady()} fallback={<ToggleSkeleton />}>
-              <ToggleSwitch
-                size="md"
-                checked={isTypeEnabled(EMAIL_DIGEST_NOTIFICATION_TYPE)}
-                onChange={(enabled) =>
-                  toggleType(EMAIL_DIGEST_NOTIFICATION_TYPE, enabled)
-                }
-              />
             </Show>
-          </SettingsRow>
-        </SettingsCard>
-      </SettingsSection>
-
-      <NotificationSoundSettingsView />
-
-      <For each={NOTIFICATION_EVENT_GROUPS}>
-        {(group) => (
-          <SettingsSection title={group.label}>
-            <SettingsCard>
-              <For
-                each={listedNotificationEvents(group, {
-                  agentNotifications: agentNotifications().enabled,
-                  macroComputers: macroComputers().enabled,
-                })}
-              >
-                {(event) => (
+            <Show
+              when={
+                !mutedEntitiesQuery.isError &&
+                queryReadyGate(mutedEntitiesQuery)
+              }
+              fallback={
+                !mutedEntitiesQuery.isError && (
+                  <SettingsRowsSkeleton
+                    label="Loading snoozed items"
+                    count={2}
+                    leading="icon"
+                  />
+                )
+              }
+            >
+              <Show
+                when={snoozedEntities().length > 0}
+                fallback={
                   <SettingsRow
-                    label={event.label}
-                    description={event.description}
-                  >
-                    <Show when={prefsReady()} fallback={<ToggleSkeleton />}>
-                      <ToggleSwitch
-                        size="md"
-                        label={event.label}
-                        labelClass="sr-only"
-                        checked={isTypeEnabled(event.type)}
-                        onChange={(enabled) => toggleType(event.type, enabled)}
-                      />
-                    </Show>
-                  </SettingsRow>
+                    label="Nothing snoozed"
+                    description="Right-click an item or use the command menu and choose Snooze notifications."
+                  />
+                }
+              >
+                <For each={snoozedEntities()}>
+                  {(item) => (
+                    <MutedItemRow
+                      item={item}
+                      onUnmute={() =>
+                        fireAndForget(
+                          unmuteEntity(item),
+                          'notification-settings'
+                        )
+                      }
+                      onSnooze={() =>
+                        openSnoozeNotifications([item], { owner: dialogOwner })
+                      }
+                      pending={unmuteItem.isPending}
+                    />
+                  )}
+                </For>
+              </Show>
+            </Show>
+          </SettingsCard>
+        </SettingsSection>
+
+        <Show when={mentionsOnlyEntities().length > 0}>
+          <SettingsSection
+            title="Mentions only"
+            description="These channels notify you only when someone @mentions you."
+          >
+            <SettingsCard>
+              <For each={mentionsOnlyEntities()}>
+                {(item) => (
+                  <MutedItemRow
+                    item={item}
+                    onUnmute={() =>
+                      fireAndForget(unmuteEntity(item), 'notification-settings')
+                    }
+                    pending={unmuteItem.isPending}
+                  />
                 )}
               </For>
             </SettingsCard>
           </SettingsSection>
-        )}
-      </For>
+        </Show>
 
-      <Show when={whatsappLinked().enabled}>
-        <ExternalNotificationSettings
-          whatsappOnMobile={isTypeEnabled(WHATSAPP_MOBILE_NOTIFICATION_TYPE)}
-          disabled={!prefsReady()}
-          onWhatsappOnMobileChange={(enabled) =>
-            toggleType(WHATSAPP_MOBILE_NOTIFICATION_TYPE, enabled)
-          }
-        />
-      </Show>
-
-      <SettingsSection
-        title="Snoozed items"
-        description="Notifications pause until the time you choose. Items stay visible in your inbox."
-      >
-        <SettingsCard>
-          <Show when={mutedEntitiesQuery.isError}>
-            <SettingsRow label="Could not load snoozed items">
-              <button
-                type="button"
-                onClick={() =>
-                  fireAndForget(
-                    mutedEntitiesQuery.refetch(),
-                    'notification-settings'
-                  )
-                }
-              >
-                Retry
-              </button>
-            </SettingsRow>
-          </Show>
-          <Show
-            when={
-              !mutedEntitiesQuery.isError && queryReadyGate(mutedEntitiesQuery)
-            }
-            fallback={
-              !mutedEntitiesQuery.isError && (
-                <SettingsRowsSkeleton
-                  label="Loading snoozed items"
-                  count={2}
-                  leading="icon"
-                />
-              )
-            }
-          >
+        <SettingsSection
+          title="Muted items"
+          description="These items will not send you notifications."
+        >
+          <SettingsCard>
             <Show
-              when={snoozedEntities().length > 0}
+              when={permanentlyMutedEntities().length > 0}
               fallback={
-                <SettingsRow
-                  label="Nothing snoozed"
-                  description="Right-click an item or use the command menu and choose Snooze notifications."
-                />
+                <Show
+                  when={
+                    mutedEntitiesQuery.isError ||
+                    queryReadyGate(mutedEntitiesQuery)
+                  }
+                  fallback={
+                    <SettingsRowsSkeleton
+                      label="Loading muted items"
+                      count={2}
+                      leading="icon"
+                    />
+                  }
+                >
+                  <SettingsRow
+                    label="Nothing muted"
+                    description="Items you mute stop sending notifications."
+                  />
+                </Show>
               }
             >
-              <For each={snoozedEntities()}>
+              <For each={permanentlyMutedEntities()}>
                 {(item) => (
                   <MutedItemRow
                     item={item}
@@ -274,76 +364,9 @@ export function Notifications() {
                 )}
               </For>
             </Show>
-          </Show>
-        </SettingsCard>
-      </SettingsSection>
-
-      <Show when={mentionsOnlyEntities().length > 0}>
-        <SettingsSection
-          title="Mentions only"
-          description="These channels notify you only when someone @mentions you."
-        >
-          <SettingsCard>
-            <For each={mentionsOnlyEntities()}>
-              {(item) => (
-                <MutedItemRow
-                  item={item}
-                  onUnmute={() =>
-                    fireAndForget(unmuteEntity(item), 'notification-settings')
-                  }
-                  pending={unmuteItem.isPending}
-                />
-              )}
-            </For>
           </SettingsCard>
         </SettingsSection>
       </Show>
-
-      <SettingsSection
-        title="Muted items"
-        description="These items will not send you notifications."
-      >
-        <SettingsCard>
-          <Show
-            when={permanentlyMutedEntities().length > 0}
-            fallback={
-              <Show
-                when={
-                  mutedEntitiesQuery.isError ||
-                  queryReadyGate(mutedEntitiesQuery)
-                }
-                fallback={
-                  <SettingsRowsSkeleton
-                    label="Loading muted items"
-                    count={2}
-                    leading="icon"
-                  />
-                }
-              >
-                <SettingsRow
-                  label="Nothing muted"
-                  description="Items you mute stop sending notifications."
-                />
-              </Show>
-            }
-          >
-            <For each={permanentlyMutedEntities()}>
-              {(item) => (
-                <MutedItemRow
-                  item={item}
-                  onUnmute={() =>
-                    fireAndForget(unmuteEntity(item), 'notification-settings')
-                  }
-                  onSnooze={() =>
-                    openSnoozeNotifications([item], { owner: dialogOwner })
-                  }
-                  pending={unmuteItem.isPending}
-                />
-              )}
-            </For>
-          </Show>
-        </SettingsCard>
-      </SettingsSection>
     </SettingsPage>
   );
 }

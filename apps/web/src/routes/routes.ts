@@ -503,7 +503,7 @@ export const settingsRoute = defineRoute({
     })
     .refine(({ tab, teamId }) => !teamId || tab === 'team-members'),
   claim: () => ({ namespace: 'component', id: 'settings' }),
-  externalSearch: ['pair', 'createAgent'],
+  externalSearch: ['pair', 'createAgent', 'tab'],
 });
 
 export { importedArchiveRoute } from '@app/features/agents-view/archive-navigation';
@@ -680,6 +680,12 @@ export const passwordsRoute = defineRoute({
   id: 'view-passwords',
   path: 'passwords',
   claim: () => ({ namespace: 'component', id: 'passwords' }),
+});
+
+export const feedRoute = defineRoute({
+  id: 'view-feed',
+  path: 'feed',
+  claim: () => ({ namespace: 'component', id: 'feed' }),
 });
 
 export const contactsRoute = defineRoute({

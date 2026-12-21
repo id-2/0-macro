@@ -243,6 +243,12 @@ fn insert_graphql_context_data(
     data.insert(state.clone());
     let saved_views: std::sync::Arc<dyn saved_views_core::SavedViewApi> = state.saved_views.clone();
     data.insert(saved_views);
+    let channel_tabs: std::sync::Arc<dyn complete_graph::ChannelTabsApi> =
+        std::sync::Arc::new(complete_graph::PgChannelTabsService::new(state.db.clone()));
+    data.insert(channel_tabs);
+    let rox_feed: std::sync::Arc<dyn complete_graph::RoxFeedApi> =
+        std::sync::Arc::new(complete_graph::PgRoxFeedService::new(state.db.clone()));
+    data.insert(rox_feed);
 
     let Some(rox_user_id) = rox_user_id else {
         return;
