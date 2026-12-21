@@ -68,7 +68,9 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   `ai_toolset::action_policy`; a new tool or SDK write needs an entry there
   (`agent_harness_service`'s `action_modes` tests fail without one) or it is
   asked about every time. Tools ask in `agent_inmem`'s `OwnerApprovalGate`, code
-  in `agent_correlation_inbound::propagate`, before the handler.
+  in `agent_correlation_inbound::propagate`, before the handler. A write whose
+  handler refuses a bot's credential, such as bringing work in from another AI,
+  is left to the owner (`OWNER_ONLY`): an approval would do nothing.
 - Whatever starts or steers another agent, session or chat is
   `ActionClass::Asked`: no mode and no grant lets it through, because that agent
   has the owner's access and none of the modes. So is creating a skill. A new

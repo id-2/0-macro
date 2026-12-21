@@ -768,17 +768,9 @@ const CHANGE_SETTINGS: Operations = &[
 
 /// Writes no mode and no grant lets through without a question.
 const ALWAYS_ASK: Operations = &[
-    // What a person brings into Rox from another AI: many items at once, which
-    // every agent of theirs then reads.
-    ("POST", "/agent-sessions/import"),
     ("POST", "/crm/merges"),
     // Fetches whatever address it is given and keeps the result.
     ("POST", "/kb/v1/capture"),
-    ("POST", "/memory/import"),
-    ("POST", "/onboarding/agent/advance"),
-    ("POST", "/onboarding/agent/connections"),
-    ("POST", "/onboarding/agent/start"),
-    ("POST", "/onboarding/agent/workspace"),
     ("POST", "/properties/tags/merge"),
     // What other agents, routines and sessions follow, or a team's skill.
     ("POST", "/skills/v1/bindings"),
@@ -912,7 +904,8 @@ const IRREVERSIBLE_DELETION: Operations = &[
     ("DELETE", "/user/me"),
 ];
 
-/// Sign-ins, credentials, and answers only the owner may give.
+/// Sign-ins, credentials, answers only the owner may give, and bringing work in
+/// from another AI: its routes refuse a bot, so an approval would do nothing.
 const OWNER_ONLY: Operations = &[
     ("POST", "/account-managers"),
     ("DELETE", "/account-managers/{id}"),
@@ -921,6 +914,7 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/agent-requests/approvals/{request}/approve"),
     ("POST", "/agent-requests/approvals/{request}/decline"),
     ("POST", "/agent-sessions/archives/{archive_id}/continue"),
+    ("POST", "/agent-sessions/import"),
     ("POST", "/agent-sessions/{session_id}/reviews/{review_id}"),
     (
         "POST",
@@ -972,9 +966,14 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/login/passwordless/passkey/challenge"),
     ("POST", "/login/passwordless/passkey/lookup"),
     ("POST", "/logout"),
+    ("POST", "/memory/import"),
     ("POST", "/merge"),
+    ("POST", "/onboarding/agent/advance"),
     ("POST", "/onboarding/agent/chat-export"),
+    ("POST", "/onboarding/agent/connections"),
     ("POST", "/onboarding/agent/rollback"),
+    ("POST", "/onboarding/agent/start"),
+    ("POST", "/onboarding/agent/workspace"),
     ("POST", "/registration/complete"),
     ("POST", "/registration/handles"),
     ("PUT", "/scheduled-actions/bot-limit/bots/{bot_id}"),

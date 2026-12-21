@@ -77,10 +77,10 @@ fn anything_without_an_entry_is_asked_about() {
     }
 }
 
-/// What a person brings in from another AI is asked about in every mode, its
-/// progress is read freely, and what only a person's session may do is theirs.
+/// Bringing work in from another AI is left to the owner in every mode, since
+/// its routes refuse a bot; how far it got is read freely.
 #[test]
-fn bringing_in_work_from_another_ai_is_never_done_unasked() {
+fn bringing_in_work_from_another_ai_is_left_to_the_owner() {
     let decided = |method, path| {
         let action = Action::request(method, path, None, &Value::Null);
         let now = Circumstances {
@@ -98,17 +98,6 @@ fn bringing_in_work_from_another_ai_is_never_done_unasked() {
         "/cognition/onboarding/agent/advance",
         "/cognition/onboarding/agent/connections",
         "/cognition/onboarding/agent/workspace",
-    ] {
-        assert_eq!(decided("POST", path), Decision::Ask, "{path}");
-    }
-    for path in [
-        "/cognition/onboarding/agent",
-        "/cognition/onboarding/agent/connections",
-        "/agent-harness/agent-sessions/archives",
-    ] {
-        assert_eq!(decided("GET", path), RUN, "{path}");
-    }
-    for path in [
         "/cognition/onboarding/agent/rollback",
         "/cognition/onboarding/agent/chat-export",
         "/agent-harness/agent-sessions/archives/1/continue",
@@ -118,6 +107,13 @@ fn bringing_in_work_from_another_ai_is_never_done_unasked() {
             Decision::HandOver(HandOver::Hard(HardAction::OwnerDecision)),
             "{path}"
         );
+    }
+    for path in [
+        "/cognition/onboarding/agent",
+        "/cognition/onboarding/agent/connections",
+        "/agent-harness/agent-sessions/archives",
+    ] {
+        assert_eq!(decided("GET", path), RUN, "{path}");
     }
 }
 
