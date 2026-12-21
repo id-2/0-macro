@@ -1147,7 +1147,10 @@ async fn link_forwards_surfaces_and_safe_mode_end_to_end() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(surfaces["catalog"]["sdkVersion"], "0.2.0");
+    assert_eq!(
+        surfaces["catalog"]["sdkVersion"],
+        extension_manifest::SDK_VERSION
+    );
     assert_eq!(surfaces["catalog"]["slots"].as_array().unwrap().len(), 19);
     assert_eq!(
         surfaces["catalog"]["contributionKinds"]

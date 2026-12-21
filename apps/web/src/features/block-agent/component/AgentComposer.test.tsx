@@ -1,9 +1,11 @@
 import { Language, setInterfaceLanguage } from '@app/lib/i18n';
+import type { InputAttachmentData } from '@channel/Input/types';
 import { Model } from '@core/component/AI/constant/model';
 import {
   preferredSpeed,
   setPreferredSpeed,
 } from '@core/component/AI/signal/speed';
+import { toast } from '@core/component/Toast/Toast';
 import type { TurnState } from '@service-agent-fold/generated/types';
 import type { DiscoverAgentCapabilitiesRequest } from '@service-agent-harness/generated/schemas';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
@@ -257,7 +259,7 @@ describe('view-only session controls', () => {
     expect(mocks.model?.disabled).toBe(true);
     expect(mocks.queued?.disabled).toBe(true);
 
-    mocks.input?.onSend('A new prompt', []);
+    await mocks.input?.onSend('A new prompt', []);
     mocks.input?.onStop?.();
     mocks.input?.onAttachFiles?.([new File(['text'], 'note.txt')]);
     await mocks.model?.onModel('new-model');
@@ -286,7 +288,7 @@ describe('view-only session controls', () => {
     expect(mocks.steer).toHaveBeenCalledWith('queued-1');
   });
 
-  it('reacts to a permission downgrade without remounting', () => {
+  it('reacts to a permission downgrade without remounting', async () => {
     const [canEdit, setCanEdit] = createSignal(true);
     mocks.session = () => ({ canEdit: canEdit() });
     render(() => <AgentComposer />);
@@ -298,21 +300,21 @@ describe('view-only session controls', () => {
     expect(mocks.input?.readOnly).toBe(true);
     expect(mocks.model?.disabled).toBe(true);
     expect(mocks.queued?.disabled).toBe(true);
-    mocks.input?.onSend('Cannot send now', []);
+    await mocks.input?.onSend('Cannot send now', []);
     expect(mocks.issue).not.toHaveBeenCalled();
     expect(mocks.selectModel).not.toHaveBeenCalled();
   });
 
   it.each([true, undefined])(
     'preserves editable drafts before a read-only result (%s)',
-    (canEdit) => {
+    async (canEdit) => {
       mocks.session = () => ({ canEdit });
       render(() => <AgentComposer />);
 
       expect(mocks.input?.disabled).toBe(false);
       expect(mocks.input?.readOnly).toBe(false);
       expect(mocks.queued?.disabled).toBe(false);
-      mocks.input?.onSend('A permitted prompt', []);
+      await mocks.input?.onSend('A permitted prompt', []);
       expect(mocks.issue).toHaveBeenCalledWith({
         type: 'prompt',
         prompt: 'A permitted prompt',
@@ -463,13 +465,13 @@ it('retains an unsent draft when speed configuration is rejected', async () => {
   render(() => <AgentComposer />);
   mocks.input?.onDraftChange?.('Keep this draft');
   mocks.input?.onDraftChange?.('');
-  mocks.input?.onSend('Keep this draft', []);
+  await mocks.input?.onSend('Keep this draft', []);
   await vi.waitFor(() => expect(mocks.input?.draft).toBe('Keep this draft'));
   expect(mocks.issue).not.toHaveBeenCalled();
   expect(mocks.consumeNotes).not.toHaveBeenCalled();
 });
 
-it('skips the tier round trip when the session already runs the preferred tier', () => {
+it('skips the tier round trip when the session already runs the preferred tier', async () => {
   mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
   setPreferredSpeed('standard');
   mocks.metadata = () => ({
@@ -477,11 +479,11 @@ it('skips the tier round trip when the session already runs the preferred tier',
     configOptions: [speedOption(['standard', 'priority'])],
   });
   render(() => <AgentComposer />);
-  mocks.input?.onSend('Standard is current', []);
+  await mocks.input?.onSend('Standard is current', []);
   expect(mocks.selectModel).not.toHaveBeenCalled();
 });
 
-it('has no model control for a personal bot and sends without one', () => {
+it('has no model control for a personal bot and sends without one', async () => {
   mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
   mocks.metadata = () => ({
     model: 'openai/gpt-6-astra',
@@ -489,7 +491,7 @@ it('has no model control for a personal bot and sends without one', () => {
   });
   mocks.personalBot = true;
   render(() => <AgentComposer />);
-  mocks.input?.onSend('Hello', []);
+  await mocks.input?.onSend('Hello', []);
 
   expect(mocks.model).toBeUndefined();
   expect(mocks.input?.modelName).toBeUndefined();
@@ -501,14 +503,14 @@ it('has no model control for a personal bot and sends without one', () => {
 it.each([
   ['macrod', ['standard', 'priority', 'fast']],
   ['in-memory', ['default', 'turbo']],
-])('leaves %s speed values %j alone', (harness, values) => {
+])('leaves %s speed values %j alone', async (harness, values) => {
   mocks.session = () => ({ canEdit: true, harness });
   mocks.metadata = () => ({
     model: 'external/model',
     configOptions: [speedOption(values)],
   });
   render(() => <AgentComposer />);
-  mocks.input?.onSend('Use external settings', []);
+  await mocks.input?.onSend('Use external settings', []);
   expect(mocks.selectModel).not.toHaveBeenCalled();
   expect(mocks.issue).toHaveBeenCalledWith({
     type: 'prompt',
@@ -531,13 +533,14 @@ it('retains the draft if editing access is revoked while applying speed', async 
       })
   );
   render(() => <AgentComposer />);
-  mocks.input?.onSend('Keep after permission change', []);
+  const sent = mocks.input?.onSend('Keep after permission change', []);
   expect(mocks.selectModel).toHaveBeenCalledWith('openai/gpt-6-astra', {
     configId: 'speed',
     value: 'priority',
   });
   setCanEdit(false);
   finish();
+  await sent;
   await vi.waitFor(() =>
     expect(mocks.input?.draft).toBe('Keep after permission change')
   );
@@ -545,13 +548,87 @@ it('retains the draft if editing access is revoked while applying speed', async 
   expect(mocks.consumeNotes).not.toHaveBeenCalled();
 });
 
-it('allows another prompt after a failed turn', () => {
+describe('a message that fails to send', () => {
+  const file: InputAttachmentData = {
+    id: 'file-1',
+    name: 'notes.txt',
+    kind: 'document',
+  };
+
+  it.each([
+    [
+      'refused',
+      () => mocks.issue.mockResolvedValue({ isErr: () => true, error: [] }),
+    ],
+    ['thrown', () => mocks.issue.mockRejectedValue(new Error('offline'))],
+  ])('comes back with its file when %s', async (_, fail) => {
+    mocks.session = () => ({ canEdit: true });
+    fail();
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await expect(mocks.input?.onSend('Lost?', [file])).resolves.toBe(false);
+    expect(mocks.input?.draft).toBe('Lost?');
+    expect(mocks.input?.attachments?.map((a) => a.id)).toEqual(['file-1']);
+  });
+
+  it('keeps text typed after sending', async () => {
+    mocks.session = () => ({ canEdit: true });
+    let refuse!: () => void;
+    mocks.issue.mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () => resolve({ isErr: () => true, error: [] });
+      })
+    );
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    const sent = mocks.input?.onSend('First', []);
+    mocks.input?.onDraftChange?.('Typed meanwhile');
+    refuse();
+    await sent;
+    expect(mocks.input?.draft).toBe('Typed meanwhile\n\nFirst');
+  });
+
+  it('comes back with the review notes it carried', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.consumeNotes.mockReturnValue('Review notes');
+    mocks.issue.mockResolvedValue({ isErr: () => true, error: [] });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await mocks.input?.onSend('Lost?', []);
+    expect(mocks.input?.draft).toBe('Lost?\n\nReview notes');
+  });
+
+  it('is left to the transcript when the agent may not run', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.issue.mockResolvedValue({
+      isErr: () => true,
+      error: [{ code: 'NO_RUNTIME_ACCESS', message: 'stopped' }],
+    });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await mocks.input?.onSend('Stopped', [file]);
+    expect(mocks.input?.draft).toBe('');
+    expect(mocks.input?.attachments).toEqual([]);
+    expect(toast.failure).not.toHaveBeenCalled();
+  });
+
+  it('restores nothing when the send succeeds', async () => {
+    mocks.session = () => ({ canEdit: true });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await expect(mocks.input?.onSend('Sent', [file])).resolves.toBe(true);
+    expect(mocks.input?.draft).toBe('');
+    expect(mocks.input?.attachments).toEqual([]);
+  });
+});
+
+it('allows another prompt after a failed turn', async () => {
   mocks.session = () => ({ canEdit: true });
   mocks.turn = () => 'failed';
   render(() => <AgentComposer />);
 
   expect(mocks.input?.busy).toBe(false);
-  mocks.input?.onSend('Try again', []);
+  await mocks.input?.onSend('Try again', []);
   expect(mocks.issue).toHaveBeenCalledWith({
     type: 'prompt',
     prompt: 'Try again',

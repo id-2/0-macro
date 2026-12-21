@@ -12,7 +12,9 @@
 //!   `rox.control-package` without leaking it into the default catalog. An expired
 //!   [`TrustDomain::Test`] document still loads, with a warning.
 //! - Every release, from the index or the local control package, is `Incompatible` with
-//!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK.
+//!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK,
+//!   `capability_unavailable` when `compatibility.requires` names a host feature this build lacks,
+//!   and `schema_invalid` when `compatibility.manifestFormat` is newer than this build reads.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -29,7 +31,7 @@ use extension_catalog::model::{
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
 use extension_manifest::{
-    BotTemplate, Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit,
+    BotTemplate, Compatibility, HostApi, ProblemCode, SemVer, SemVerRange, check_api_fit,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -189,18 +191,40 @@ fn revocation_reason_str(reason: RevocationReason) -> &'static str {
     }
 }
 
-/// `Allowed`, or `Incompatible` with `sdk_too_old` or `sdk_too_new` when `range` leaves out the
-/// SDK of this build. Every source (the signed index and the local control package) goes
-/// through here, so no client loads a release built for another SDK.
-fn sdk_admission(range: &SemVerRange) -> Admission {
-    match check_sdk_fit(range, &SemVer::sdk()) {
+/// `Allowed`, or `Incompatible` with the first code [`check_api_fit`] reports against `host`:
+/// `schema_invalid` for a manifest format it does not read, `capability_unavailable` for a
+/// required feature it lacks, `sdk_too_old` or `sdk_too_new`. Every source (the signed index and
+/// the local control package) goes through here, so no client loads a release built for another
+/// extension API.
+fn api_admission<S: AsRef<str>>(
+    sdk: &SemVerRange,
+    manifest_format: Option<u32>,
+    requires: impl IntoIterator<Item = S>,
+    host: &HostApi,
+) -> Admission {
+    match check_api_fit(sdk, manifest_format, requires, host).first() {
         None => Admission::Allowed,
         Some(problem) => Admission::Incompatible(match problem.code {
             ProblemCode::SdkTooOld => ErrorCode::SdkTooOld,
-            // `check_sdk_fit` reports only the two SDK codes.
-            _ => ErrorCode::SdkTooNew,
+            ProblemCode::SdkTooNew => ErrorCode::SdkTooNew,
+            ProblemCode::CapabilityUnavailable => ErrorCode::CapabilityUnavailable,
+            // `check_api_fit` reports `schema_invalid` only for the manifest format.
+            _ => ErrorCode::SchemaInvalid,
         }),
     }
+}
+
+/// [`api_admission`] of one signed index release.
+fn index_admission(
+    compatibility: &extension_catalog::model::Compatibility,
+    host: &HostApi,
+) -> Result<Admission, CatalogLoadError> {
+    Ok(api_admission(
+        &sdk_range(&compatibility.sdk)?,
+        compatibility.manifest_format,
+        &compatibility.requires,
+        host,
+    ))
 }
 
 fn sdk_range(
@@ -579,7 +603,7 @@ fn catalog_from_verified(
             } else if entry.content_hash.is_placeholder() {
                 Admission::NotBundled
             } else {
-                sdk_admission(&sdk_range(&entry.compatibility.sdk)?)
+                index_admission(&entry.compatibility, &HostApi::current())?
             };
 
             let release_permissions = if entry.permissions.is_empty() {
@@ -755,7 +779,16 @@ fn load_control_package(
         facts: ReleaseFacts {
             package_id: package_id.clone(),
             version,
-            admission: sdk_admission(&manifest.compatibility.sdk),
+            admission: api_admission(
+                &manifest.compatibility.sdk,
+                manifest.compatibility.manifest_format,
+                manifest
+                    .compatibility
+                    .requires
+                    .iter()
+                    .map(|feature| feature.as_str()),
+                &HostApi::current(),
+            ),
             data_version: 1,
             settings_schema_version: 1,
             default_settings: serde_json::Value::Object(default_settings),
@@ -996,13 +1029,17 @@ mod test {
         .unwrap()
     }
 
-    fn set_sdk(index: &mut Index, package: &str, version: &str, min: &str, below: &str) {
-        let release = index
+    fn release_mut<'a>(index: &'a mut Index, package: &str, version: &str) -> &'a mut ReleaseEntry {
+        index
             .packages
             .iter_mut()
             .find(|entry| entry.id == package)
             .and_then(|entry| entry.releases.iter_mut().find(|rel| rel.version == version))
-            .unwrap_or_else(|| panic!("{package}@{version} is in the index"));
+            .unwrap_or_else(|| panic!("{package}@{version} is in the index"))
+    }
+
+    fn set_sdk(index: &mut Index, package: &str, version: &str, min: &str, below: &str) {
+        let release = release_mut(index, package, version);
         release.compatibility.sdk.min = min.to_owned();
         release.compatibility.sdk.below = below.to_owned();
     }
@@ -1022,7 +1059,7 @@ mod test {
         control["compatibility"]["sdk"] = serde_json::json!({ "min": "0.3.0", "below": "0.4.0" });
         let dir = resigned_catalog(
             |index| {
-                set_sdk(index, "rox.team-tasks", "0.1.3", "0.2.1", "0.3.0");
+                set_sdk(index, "rox.team-tasks", "0.1.3", "0.2.2", "0.3.0");
                 set_sdk(index, "rox.side-chat", "0.1.3", "0.1.0", "0.2.0");
             },
             &control,
@@ -1048,6 +1085,102 @@ mod test {
             admission_of(&catalog, "rox.team-tasks", "0.1.2"),
             Admission::Allowed
         );
+    }
+
+    #[test]
+    fn a_release_needing_a_missing_feature_or_a_newer_format_is_incompatible_from_every_source() {
+        let mut control = control_manifest();
+        control["compatibility"]["requires"] = serde_json::json!(["documentProvider"]);
+        let dir = resigned_catalog(
+            |index| {
+                release_mut(index, "rox.team-tasks", "0.1.3")
+                    .compatibility
+                    .requires = vec!["documentProvider".to_owned()];
+                release_mut(index, "rox.side-chat", "0.1.3")
+                    .compatibility
+                    .manifest_format = Some(2);
+                release_mut(index, "rox.side-chat", "0.1.2")
+                    .compatibility
+                    .manifest_format = Some(1);
+            },
+            &control,
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(true), valid_now());
+        let _ = std::fs::remove_dir_all(&dir);
+        let catalog = catalog.expect("re-signed catalog verifies");
+
+        assert_eq!(
+            admission_of(&catalog, "rox.team-tasks", "0.1.3"),
+            Admission::Incompatible(ErrorCode::CapabilityUnavailable)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.control-package", "0.1.0"),
+            Admission::Incompatible(ErrorCode::CapabilityUnavailable)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.side-chat", "0.1.3"),
+            Admission::Incompatible(ErrorCode::SchemaInvalid)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.side-chat", "0.1.2"),
+            Admission::Allowed
+        );
+    }
+
+    #[test]
+    fn the_unchanged_signed_index_stays_compatible_on_a_host_with_document_providers() {
+        let dir = repo_extensions_dir();
+        let bytes = std::fs::read(dir.join("index/index.json")).unwrap();
+        let index: Index = from_json(&bytes, "index").unwrap();
+        // The new optional fields leave every signed byte where it was.
+        assert_eq!(
+            extension_catalog::canonical::to_canonical_json(&index).unwrap(),
+            bytes
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(false), valid_now())
+                .expect("signed catalog verifies");
+
+        let mut documents_host = HostApi::current();
+        documents_host
+            .features
+            .insert("documentProvider".to_owned());
+        let mut extensions = 0;
+        for release in catalog.releases().iter().filter(|release| release.current) {
+            let facts = &release.facts;
+            let entry = index
+                .packages
+                .iter()
+                .find(|package| package.id == facts.package_id.as_str())
+                .and_then(|package| {
+                    package
+                        .releases
+                        .iter()
+                        .find(|entry| entry.version == facts.version.as_str())
+                })
+                .unwrap();
+            assert_eq!(
+                facts.admission,
+                Admission::Allowed,
+                "{}@{}",
+                facts.package_id,
+                facts.version
+            );
+            for host in [HostApi::current(), documents_host.clone()] {
+                assert_eq!(
+                    index_admission(&entry.compatibility, &host).unwrap(),
+                    Admission::Allowed,
+                    "{}@{}",
+                    facts.package_id,
+                    facts.version
+                );
+            }
+            if !facts.package_id.as_str().starts_with("rox.bots.") {
+                extensions += 1;
+            }
+        }
+        assert_eq!(extensions, 50);
     }
 
     #[test]

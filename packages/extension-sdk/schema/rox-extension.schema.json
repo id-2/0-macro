@@ -435,8 +435,24 @@
     },
     "Compatibility": {
       "additionalProperties": false,
-      "description": "The Rox and SDK versions the release runs on. Both bounds are mandatory.",
+      "description": "The Rox and SDK versions the release runs on. Both bounds are mandatory.\nThe manifest format and the host features are checked apart from `sdk`,\nso a new host feature does not move the SDK out of existing ranges.",
       "properties": {
+        "manifestFormat": {
+          "description": "The manifest format, at least 1. Absent means 1. A host refuses a\nformat newer than the one it reads with `schema_invalid`.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "requires": {
+          "description": "Host features the release needs, such as `documentProvider`. A host\nthat lacks one refuses the release with `capability_unavailable`.",
+          "items": {
+            "$ref": "#/$defs/HostFeature"
+          },
+          "type": "array"
+        },
         "rox": {
           "$ref": "#/$defs/RoxRange"
         },
@@ -2691,6 +2707,11 @@
         "web",
         "server"
       ],
+      "type": "string"
+    },
+    "HostFeature": {
+      "description": "a host feature name in lowerCamelCase, such as documentProvider",
+      "pattern": "^[a-z][A-Za-z0-9]{0,63}$",
       "type": "string"
     },
     "HostPattern": {

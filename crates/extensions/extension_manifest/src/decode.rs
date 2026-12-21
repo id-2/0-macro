@@ -13,6 +13,7 @@ use crate::contribution::{
 use crate::manifest::{Execution, ExtensionManifest, Limits, Setting, SourceKind, host_limits};
 use crate::problem::{Problem, ProblemCode};
 use crate::surface::MAX_TRANSFORM_OPS;
+use crate::validate::check_manifest_format;
 use lazy_regex::regex_captures;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -43,6 +44,16 @@ pub fn decode_manifest_bytes(bytes: &[u8]) -> Result<ExtensionManifest, Vec<Prob
 /// `schema_invalid`, `id_namespace_mismatch`, `compat_range_empty`, and
 /// `capability_unknown` for a capability name outside the vocabulary.
 pub fn decode_manifest(value: &Value) -> Result<ExtensionManifest, Vec<Problem>> {
+    // A newer format may hold members this build does not know, so its number
+    // is read first: the author learns the format is the problem.
+    if let Some(format) = value
+        .pointer("/compatibility/manifestFormat")
+        .and_then(Value::as_u64)
+        && let Some(problem) =
+            check_manifest_format(Some(u32::try_from(format).unwrap_or(u32::MAX)))
+    {
+        return Err(vec![problem]);
+    }
     let manifest: ExtensionManifest = serde_path_to_error::deserialize(value).map_err(|error| {
         let path = error.path().to_string();
         let message = error.into_inner().to_string();

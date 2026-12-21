@@ -47,4 +47,4 @@ Use `bun run integrations` to join local OpenAPI adapter plans to SDK evidence.
 Run `bun run effects` for the [effect registry](../../docs/architecture/mcp-surfaces.md#effect-registry).
 Run `bun run proposals` for review candidates. Never authorize from proposals.
 Recheck helpers and handlers before adding or updating a fingerprint.
-Use `bun run policy` for [shadow decisions](../../docs/architecture/mcp-surfaces.md#shadow-policy).
+Use `bun run policy [--summary]` for [shadow decisions](../../docs/architecture/mcp-surfaces.md#shadow-policy) or their counts.

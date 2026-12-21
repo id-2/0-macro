@@ -10,6 +10,7 @@ import {
   agentSessionDraftKey,
   createSessionAttachmentTracker,
   createSessionComposerDraft,
+  draftAfterFailedSend,
 } from './session-composer-draft';
 
 const note: InputAttachmentData = {
@@ -189,6 +190,44 @@ describe('session composer drafts', () => {
           .attachments()
           .map((file) => file.id)
       ).toEqual(['file-1']);
+    });
+  });
+
+  it('puts a failed prompt after text typed since it was sent', () => {
+    expect(draftAfterFailedSend('  ', 'Failed prompt')).toBe('Failed prompt');
+    expect(draftAfterFailedSend('Newer text', 'Failed prompt')).toBe(
+      'Newer text\n\nFailed prompt'
+    );
+  });
+
+  it('restores a refused prompt into the store once its composer is gone', () => {
+    let draft: ReturnType<typeof createSessionComposerDraft> | undefined;
+    let tracker: ReturnType<typeof createSessionAttachmentTracker> | undefined;
+    withRoot(() => {
+      draft = createSessionComposerDraft(() => 'session-a');
+      tracker = createSessionAttachmentTracker(() => 'session-a');
+    });
+    // A newer composer for the session keeps what was typed and attached.
+    withRoot(() => {
+      createSessionComposerDraft(() => 'session-a').setDraft('Typed later');
+      createSessionAttachmentTracker(() => 'session-a').addAttachment({
+        ...note,
+        id: 'file-2',
+      });
+    });
+
+    draft?.restoreFailed('Refused prompt');
+    tracker?.restoreFailed([note, { ...note, id: 'file-2' }]);
+
+    withRoot(() => {
+      expect(createSessionComposerDraft(() => 'session-a').draft()).toBe(
+        'Typed later\n\nRefused prompt'
+      );
+      expect(
+        createSessionAttachmentTracker(() => 'session-a')
+          .attachments()
+          .map((file) => file.id)
+      ).toEqual(['file-2', 'file-1']);
     });
   });
 });

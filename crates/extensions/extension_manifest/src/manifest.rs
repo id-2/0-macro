@@ -6,8 +6,8 @@ use crate::bot_template::BotTemplate;
 use crate::capability::{Capability, PermissionRequest};
 use crate::contribution::{Contribution, JsonObject};
 use crate::ids::{
-    CategoryId, CommitId, HandlerName, IconName, LocalId, LocaleTag, McpToolName, MessageKey,
-    Namespace, PackageId, PublisherId, RelativePath, RepositoryUrl, SpdxExpression,
+    CategoryId, CommitId, HandlerName, HostFeature, IconName, LocalId, LocaleTag, McpToolName,
+    MessageKey, Namespace, PackageId, PublisherId, RelativePath, RepositoryUrl, SpdxExpression,
 };
 use crate::version::{RoxRange, SemVer, SemVerRange};
 use schemars::JsonSchema;
@@ -160,11 +160,24 @@ pub struct FirstRun {
 }
 
 /// The Rox and SDK versions the release runs on. Both bounds are mandatory.
+/// The manifest format and the host features are checked apart from `sdk`,
+/// so a new host feature does not move the SDK out of existing ranges.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Compatibility {
     pub rox: RoxRange,
     pub sdk: SemVerRange,
+    /// The manifest format, at least 1. Absent means 1. A host refuses a
+    /// format newer than the one it reads with `schema_invalid`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = u32)]
+    #[schemars(range(min = 1))]
+    pub manifest_format: Option<u32>,
+    /// Host features the release needs, such as `documentProvider`. A host
+    /// that lacks one refuses the release with `capability_unavailable`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub requires: Vec<HostFeature>,
 }
 
 /// A platform the release supports.
