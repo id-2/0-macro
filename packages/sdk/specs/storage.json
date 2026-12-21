@@ -19551,6 +19551,115 @@
         }
       }
     },
+    "/documents/{document_id}/file": {
+      "put": {
+        "tags": ["document"],
+        "summary": "Store a whole file (the request body) as the document's newest version if\n`expectedVersion` is still the latest version. Otherwise nothing is stored\nand `409` names the latest version.",
+        "operationId": "save_document_file",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "description": "Document ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "description": "The document version the saved file was based on: the one the editor\nread, or its last save.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The whole file, at most 100 MiB.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A file type saved another way, or an empty body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Saved after the expected version; nothing was stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileSaveConflict"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Larger than 100 MiB"
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/documents/{document_id}/github_prs": {
       "get": {
         "tags": ["document"],
@@ -64710,6 +64819,30 @@
         "type": "string",
         "description": "What happened to a file, on the wire.",
         "enum": ["added", "modified", "deleted", "renamed"]
+      },
+      "FileSaveConflict": {
+        "type": "object",
+        "description": "A save refused because the document was saved after the expected version;\nread the latest version, bring its changes in and save again.",
+        "required": ["latestVersion"],
+        "properties": {
+          "latestVersion": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The latest version's id."
+          }
+        }
+      },
+      "FileSaved": {
+        "type": "object",
+        "description": "The version a save was stored as.",
+        "required": ["version"],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The new version's id."
+          }
+        }
       },
       "FileSystemNodeWithIds": {
         "oneOf": [

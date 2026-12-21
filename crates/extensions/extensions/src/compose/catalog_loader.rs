@@ -1090,12 +1090,12 @@ mod test {
     #[test]
     fn a_release_needing_a_missing_feature_or_a_newer_format_is_incompatible_from_every_source() {
         let mut control = control_manifest();
-        control["compatibility"]["requires"] = serde_json::json!(["documentProvider"]);
+        control["compatibility"]["requires"] = serde_json::json!(["aFutureFeature"]);
         let dir = resigned_catalog(
             |index| {
                 release_mut(index, "rox.team-tasks", "0.1.3")
                     .compatibility
-                    .requires = vec!["documentProvider".to_owned()];
+                    .requires = vec!["aFutureFeature".to_owned()];
                 release_mut(index, "rox.side-chat", "0.1.3")
                     .compatibility
                     .manifest_format = Some(2);

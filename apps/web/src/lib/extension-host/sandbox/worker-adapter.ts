@@ -1193,6 +1193,15 @@ export function createWorkerExtensionEntry(
               ),
           })) as ExtensionModule['handlers'][string];
 
+      case 'documentProvider':
+        // A provider renders and writes the file in the tab; the sandbox has
+        // no file handle. The boundary shows the built-in view instead.
+        return (() => {
+          throw new Error(
+            'documentProvider is not supported in the Worker sandbox'
+          );
+        }) as ExtensionModule['handlers'][string];
+
       default:
         return (async () => {}) as ExtensionModule['handlers'][string];
     }

@@ -11,6 +11,7 @@ import type {
   ComposerRole,
   ComposerSourceRequest,
   ComposerSourceRow,
+  DocumentFormat,
   ObjectRef,
   SidebarGroupProjection,
   SidebarTarget,
@@ -99,6 +100,14 @@ export type SidebarGroupResult = {
 
 const EMPTY_PROJECTION: SidebarGroupProjection = { groups: [] };
 
+/** The `documentProvider` that opens one file type. */
+export type DocumentProviderMatch = {
+  row: RegistryRow<'documentProvider'>;
+  format: DocumentFormat;
+  /** The package holds `documents.write`. */
+  canWrite: boolean;
+};
+
 export type ExtensionHost = {
   health(id: PackageId): ExtensionHealth | undefined;
   allHealth(): readonly ExtensionHealth[];
@@ -144,6 +153,12 @@ export type ExtensionHost = {
   ): Promise<SidebarGroupResult>;
   /** `slot` places and `contentTransform` lists; empty while the surfaces flag is off. */
   slots: SlotRuntime;
+  /**
+   * The live `documentProvider` declaring `fileType`, the format it matched
+   * and whether its package holds `documents.write`. Undefined while the
+   * surfaces flag is off: the built-in view shows.
+   */
+  documentProviderFor(fileType: string): DocumentProviderMatch | undefined;
   /** Live `composerSource` rows of one menu, in key order; empty while the surfaces flag is off. */
   composerSourcesFor(
     role: ComposerRole
@@ -885,6 +900,27 @@ export function createExtensionHost(
         (row) =>
           agentToolName(row.packageId, row.contribution.tool) === toolName
       ),
+    documentProviderFor: (fileType) => {
+      if (!surfacesEnabled()) return undefined;
+      // The manifest check keeps one provider per file type in a profile.
+      for (const row of sortedRows('documentProvider')) {
+        const format = row.contribution.formats.find(
+          (f) => f.fileType === fileType
+        );
+        if (
+          !format ||
+          !['enabled', 'loading', 'active'].includes(
+            healthState[row.packageId]?.state ?? ''
+          ) ||
+          slotRuntime.isOff(row.key)
+        )
+          continue;
+        const granted =
+          records.get(row.packageId)?.enabled.grantedCapabilities ?? [];
+        return { row, format, canWrite: granted.includes('documents.write') };
+      }
+      return undefined;
+    },
     composerSourcesFor: (role) => {
       if (!surfacesEnabled()) return [];
       return sortedRows('composerSource')

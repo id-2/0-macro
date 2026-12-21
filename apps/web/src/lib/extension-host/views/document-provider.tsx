@@ -1,0 +1,121 @@
+import { t } from '@app/lib/i18n';
+import type {
+  DocumentProviderProps,
+  Host,
+  WritableDocumentFile,
+} from '@rox-one/extension-sdk';
+import {
+  type Component,
+  createMemo,
+  createResource,
+  type JSX,
+  Show,
+} from 'solid-js';
+import { Dynamic } from 'solid-js/web';
+import { ExtensionBoundary } from '../components/extension-boundary';
+import { useOptionalExtensionHost } from '../context/extension-host-context';
+import type { DocumentProviderMatch, ExtensionHost } from '../primitives/host';
+
+type DocumentHostProps = {
+  documentId: string;
+  name: string;
+  fileType: string | undefined;
+  /** The person may edit the document. */
+  canEdit: boolean;
+  file: WritableDocumentFile;
+  /** The built-in view: no provider, pending enablement, or a throw. */
+  builtin: () => JSX.Element;
+};
+
+/**
+ * The document host: the `documentProvider` declaring the document's file
+ * type shows it, in `edit` mode only when the person may edit it, the package
+ * holds `documents.write` and the provider declares `edit`. Otherwise the
+ * built-in view shows.
+ */
+export function DocumentProviderHost(props: DocumentHostProps) {
+  const host = useOptionalExtensionHost();
+  const match = createMemo(() => {
+    if (!host || host.enablementPending?.() || !props.fileType) return;
+    const found = host.documentProviderFor(props.fileType);
+    if (!found) return;
+    const capabilities = found.row.contribution.capabilities;
+    const mode: DocumentProviderProps['mode'] =
+      props.canEdit && found.canWrite && capabilities.includes('edit')
+        ? 'edit'
+        : 'preview';
+    if (mode === 'preview' && !capabilities.includes('preview')) return;
+    return { ...found, mode };
+  });
+  return (
+    <Show when={host && match()} keyed fallback={props.builtin()}>
+      {(found) => (
+        <ProviderContribution
+          host={host as ExtensionHost}
+          found={found}
+          {...props}
+        />
+      )}
+    </Show>
+  );
+}
+
+function ProviderContribution(
+  props: DocumentHostProps & {
+    host: ExtensionHost;
+    found: DocumentProviderMatch & { mode: DocumentProviderProps['mode'] };
+  }
+) {
+  const key = () => props.found.row.key;
+  const [component] = createResource(key, (k) =>
+    props.host.loadComponent<Record<string, unknown>>(k)
+  );
+  // The package host exists once the package is active.
+  const ready = () => {
+    const loaded = component();
+    const host = props.host.packageHost(props.found.row.packageId);
+    return loaded && host
+      ? {
+          component: loaded as unknown as Component<DocumentProviderProps>,
+          host,
+        }
+      : undefined;
+  };
+  const providerProps = (host: Host): DocumentProviderProps => {
+    const base = {
+      host,
+      target: { type: 'document', id: props.documentId, title: props.name },
+      name: props.name,
+      format: props.found.format,
+      capabilities: props.found.row.contribution.capabilities,
+    } as const;
+    // A preview handle has no `write`, so a provider cannot save by accident.
+    return props.found.mode === 'edit'
+      ? { ...base, mode: 'edit', file: props.file }
+      : { ...base, mode: 'preview', file: { read: () => props.file.read() } };
+  };
+  return (
+    <div
+      class="size-full"
+      data-document-provider={props.found.row.packageId}
+      style={{ display: 'contents' }}
+    >
+      <ExtensionBoundary
+        name={props.found.row.packageId}
+        failedLabel={t('extensionHost.failed')}
+        onError={(error) => props.host.slots.reportSlotError(key(), error)}
+        fallback={props.builtin()}
+        builtin={props.builtin}
+      >
+        <Show when={ready()} fallback={props.builtin()}>
+          {(loaded) => (
+            <Dynamic
+              component={loaded().component}
+              {...providerProps(loaded().host)}
+            />
+          )}
+        </Show>
+      </ExtensionBoundary>
+    </div>
+  );
+}
