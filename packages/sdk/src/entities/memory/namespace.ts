@@ -23,6 +23,22 @@ export class MemoryNamespace {
   constructor(private readonly client: RoxClient) {}
 
   /**
+   * Add lines the user chose to bring into their explicit memory for this run.
+   * The result distinguishes added, duplicate and rejected lines by index,
+   * without echoing any rejected input. Never send credentials or secrets.
+   *
+   * @write
+   * @idempotent
+   */
+  async import(runId: string, lines: string[]) {
+    return unwrap(
+      await this.client.cognition.importExplicitMemory({
+        body: { runId, lines },
+      }),
+    );
+  }
+
+  /**
    * Read the acting user's explicit memory and its revision; `content` is
    * newline-separated, and edits address its one-based lines.
    *

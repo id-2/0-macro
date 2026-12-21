@@ -9,6 +9,10 @@ use tower_http::limit::RequestBodyLimitLayer;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
+pub(super) mod agent_onboarding;
+mod connections;
+pub(super) mod workspace;
+
 // Utilities
 mod citations;
 mod confirmed_actions;
@@ -120,6 +124,23 @@ fn api_router(api_context: ApiContext) -> Router {
         authorization_state.clone(),
     );
 
+    // Legacy MCP clients received unscoped upstream tokens. Those grants
+    // must be retired before we expose new owner-only actions.
+    let agent_setup = if api_context.config.enable_agent_onboarding {
+        agent_onboarding::router(std::sync::Arc::new(
+            super::service::agent_onboarding_rollback::Rollback::new(api_context.clone()),
+        ))
+        .merge(connections::router())
+        .merge(workspace::router())
+        .merge(onboarding_inbound::chat_export::chat_export_router(
+            onboarding_outbound::chat_export::PgChatExportRepo::new(api_context.db.clone()),
+            api_context.web_rate_limiter.clone(),
+            authorization_state.clone(),
+        ))
+    } else {
+        Router::new()
+    };
+
     let internal_router = Router::new()
         .nest("/chats", chats::router(api_context.clone()))
         .nest("/stream", stream::router())
@@ -149,8 +170,10 @@ fn api_router(api_context: ApiContext) -> Router {
             memory_inbound::axum_router::MemoryRouterState {
                 service: memory_service,
                 authorization_state: authorization_state.clone(),
+                import_rate_limiter: api_context.web_rate_limiter.repo.clone(),
             },
         ))
+        .merge(agent_setup)
         .merge(import_inbound::axum_router::import_router(
             import_inbound::axum_router::ImportRouterState {
                 service: import_service,

@@ -2789,6 +2789,105 @@
         }
       }
     },
+    "/memory/import": {
+      "post": {
+        "tags": ["memory"],
+        "summary": "Review and import a batch of statements into the caller's private explicit memory.",
+        "operationId": "import_explicit_memory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportExplicitMemoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Result for each input line",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportExplicitMemoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or batch size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller or onboarding run is not eligible for memory import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Concurrent memory edits prevented import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 128 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Per-user import rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Privacy review or rate limiter unavailable; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/onboarding": {
       "get": {
         "tags": ["onboarding"],
@@ -2807,6 +2906,685 @@
           },
           "500": {
             "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/onboarding/agent": {
+      "get": {
+        "tags": ["agent-onboarding"],
+        "operationId": "get_agent_onboarding",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/onboarding/agent/advance": {
+      "post": {
+        "tags": ["agent-onboarding"],
+        "operationId": "advance_agent_onboarding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceAgentOnboarding"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/onboarding/agent/chat-export": {
+      "get": {
+        "tags": ["onboarding"],
+        "summary": "Read the most recently accepted job for an owned onboarding run.",
+        "operationId": "get_latest_chat_export",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "query",
+            "description": "Active onboarding run for this upload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest progress, if any",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestChatExport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run not found for this owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request rate exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["onboarding"],
+        "summary": "Admit a raw JSON or ZIP export for background processing.",
+        "operationId": "upload_chat_export",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "query",
+            "description": "Active onboarding run for this upload.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Raw standard ChatGPT or Claude JSON or ZIP export, up to 32 MiB",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Export queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A human Rox session is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run not found for this owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Run inactive or already importing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Upload exceeds bounds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request rate or queue capacity exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Upload service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/onboarding/agent/chat-export/{job_id}": {
+      "get": {
+        "tags": ["onboarding"],
+        "summary": "Read an export's progress, scoped to the authenticated owner.",
+        "operationId": "get_chat_export",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "Queued export UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportProgress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Export not found for this owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request rate exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExportErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/onboarding/agent/connections": {
+      "get": {
+        "tags": ["agent-onboarding"],
+        "operationId": "get_agent_onboarding_connections",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingConnectionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "tags": ["agent-onboarding"],
+        "operationId": "request_agent_onboarding_connections",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAgentOnboardingConnections"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingConnectionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          },
+          "413": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/onboarding/agent/rollback": {
+      "post": {
+        "tags": ["agent-onboarding"],
+        "operationId": "rollback_agent_onboarding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackAgentOnboarding"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/onboarding/agent/start": {
+      "post": {
+        "tags": ["agent-onboarding"],
+        "operationId": "start_agent_onboarding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartAgentOnboarding"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOnboardingError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/onboarding/agent/workspace": {
+      "post": {
+        "tags": ["agent-onboarding"],
+        "operationId": "apply_agent_onboarding_workspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyAgentOnboardingWorkspaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyAgentOnboardingWorkspaceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          },
+          "413": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
           }
         }
       }
@@ -4084,6 +4862,197 @@
           }
         }
       },
+      "AdvanceAgentOnboarding": {
+        "type": "object",
+        "required": ["runId", "step"],
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "step": {
+            "$ref": "#/components/schemas/AgentOnboardingAdvanceStep"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentOnboardingAdvanceStep": {
+        "type": "string",
+        "description": "Ordered import milestones, each explicitly completed or skipped.",
+        "enum": ["memory", "history", "connections", "workspace", "complete"]
+      },
+      "AgentOnboardingCapability": {
+        "type": "string",
+        "description": "Whether the client can read approved files on the user's machine.",
+        "enum": ["local", "cloud"]
+      },
+      "AgentOnboardingClient": {
+        "type": "string",
+        "description": "How the user selected or connected their AI client.",
+        "enum": ["claude", "chatgpt", "cursor", "cli", "other"]
+      },
+      "AgentOnboardingConnection": {
+        "type": "object",
+        "required": ["clientName", "connectedAt"],
+        "properties": {
+          "clientName": {
+            "type": "string"
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AgentOnboardingConnectionsResponse": {
+        "type": "object",
+        "required": ["providers", "setupUrl"],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentOnboardingProvider"
+            }
+          },
+          "setupUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentOnboardingError": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentOnboardingProvider": {
+        "type": "object",
+        "required": ["id", "label", "connected", "requested"],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "requested": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentOnboardingRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "client",
+          "capability",
+          "state",
+          "completedSteps",
+          "itemCounts",
+          "preservedCount"
+        ],
+        "properties": {
+          "capability": {
+            "$ref": "#/components/schemas/AgentOnboardingCapability"
+          },
+          "client": {
+            "$ref": "#/components/schemas/AgentOnboardingClient"
+          },
+          "completedSteps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentOnboardingStep"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCounts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "nextStep": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentOnboardingStep"
+              }
+            ]
+          },
+          "preservedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AgentOnboardingRunState"
+          }
+        }
+      },
+      "AgentOnboardingRunState": {
+        "type": "string",
+        "description": "State of the user's current enrollment.",
+        "enum": ["waiting", "active", "complete", "rolled_back"]
+      },
+      "AgentOnboardingStatus": {
+        "type": "object",
+        "description": "JSON shape polled by the Rox window and read by the external agent.",
+        "properties": {
+          "connection": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentOnboardingConnection"
+              }
+            ]
+          },
+          "mcpUrl": {
+            "type": ["string", "null"]
+          },
+          "run": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentOnboardingRun"
+              }
+            ]
+          }
+        }
+      },
+      "AgentOnboardingStep": {
+        "type": "string",
+        "description": "A setup milestone presented in the window or to the agent.",
+        "enum": [
+          "connect",
+          "prompt",
+          "memory",
+          "history",
+          "connections",
+          "workspace",
+          "complete"
+        ]
+      },
       "AiFeature": {
         "type": "string",
         "description": "Everything we use AI for. The wire / DB form of each variant is its\n`snake_case` name.",
@@ -4112,6 +5081,57 @@
           "email_draft_reply",
           "email_draft_reply_free"
         ]
+      },
+      "ApplyAgentOnboardingWorkspaceRequest": {
+        "type": "object",
+        "required": ["runId"],
+        "properties": {
+          "overview": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StarterOverview"
+              }
+            ]
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterTable"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterTask"
+            }
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarterView"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApplyAgentOnboardingWorkspaceResponse": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceItemResult"
+            }
+          }
+        }
       },
       "AssistantMessagePart": {
         "oneOf": [
@@ -4551,6 +5571,73 @@
           }
         }
       },
+      "ChatExportErrorBody": {
+        "type": "object",
+        "description": "A typed error without filenames, chat text, provider data, or server internals.",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable failure code."
+          },
+          "message": {
+            "type": "string",
+            "description": "Content-free user-facing description."
+          }
+        }
+      },
+      "ChatExportProgress": {
+        "type": "object",
+        "description": "Public progress for an export upload.",
+        "required": ["jobId", "status", "processed", "imported", "duplicates"],
+        "properties": {
+          "duplicates": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of already-imported conversations skipped."
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChatExportErrorBody",
+                "description": "Terminal failure when processing did not complete."
+              }
+            ]
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of conversations newly imported through this run."
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Opaque job identifier."
+          },
+          "processed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of conversations imported or matched as duplicates."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChatExportStatus",
+            "description": "Latest observed processing phase."
+          },
+          "total": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Number of conversations found in the export, once validation finishes."
+          }
+        }
+      },
+      "ChatExportStatus": {
+        "type": "string",
+        "description": "Public processing phase of a chat-export job.",
+        "enum": ["queued", "processing", "complete", "failed"]
+      },
       "ChatHistory": {
         "type": "object",
         "required": ["conversation"],
@@ -4797,7 +5884,14 @@
           {
             "type": "object",
             "description": "The user message that initiated this stream, sent as the first item\nso other clients can add it to their local chat state.",
-            "required": ["stream_id", "chat_id", "message_id", "content", "attachments", "type"],
+            "required": [
+              "stream_id",
+              "chat_id",
+              "message_id",
+              "content",
+              "attachments",
+              "type"
+            ],
             "properties": {
               "attachments": {
                 "type": "array",
@@ -4826,7 +5920,13 @@
           {
             "type": "object",
             "description": "Indicates a response from the chat completion API for a given message",
-            "required": ["stream_id", "message_id", "chat_id", "content", "type"],
+            "required": [
+              "stream_id",
+              "message_id",
+              "chat_id",
+              "content",
+              "type"
+            ],
             "properties": {
               "chat_id": {
                 "type": "string"
@@ -4903,7 +6003,13 @@
       "ConfirmedNotionWrites": {
         "type": "object",
         "description": "Objects confirmed in the current Notion write's ledger.",
-        "required": ["documents", "databases", "databaseRows", "taskLists", "tasks"],
+        "required": [
+          "documents",
+          "databases",
+          "databaseRows",
+          "taskLists",
+          "tasks"
+        ],
         "properties": {
           "databaseRows": {
             "type": "integer",
@@ -5305,7 +6411,13 @@
       "DatabaseQueryAnswer": {
         "type": "object",
         "description": "A proposal, never stored results or permission to read the named database.",
-        "required": ["answerable", "sql", "explanation", "title", "displayMode"],
+        "required": [
+          "answerable",
+          "sql",
+          "explanation",
+          "title",
+          "displayMode"
+        ],
         "properties": {
           "answerable": {
             "type": "boolean"
@@ -6272,7 +7384,14 @@
       "GenerateImageResponse": {
         "type": "object",
         "description": "The stored generated image.",
-        "required": ["staticFileId", "url", "mimeType", "sizeBytes", "width", "height"],
+        "required": [
+          "staticFileId",
+          "url",
+          "mimeType",
+          "sizeBytes",
+          "width",
+          "height"
+        ],
         "properties": {
           "height": {
             "type": "integer",
@@ -6546,6 +7665,39 @@
           }
         }
       },
+      "ImportExplicitMemoryRequest": {
+        "type": "object",
+        "description": "A batch of private memory statements for an active agent onboarding run.",
+        "required": ["runId", "lines"],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Between 1 and 32 one-line statements. Invalid entries are reported by index.",
+            "maxItems": 32,
+            "minItems": 1
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportExplicitMemoryResponse": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemoryImportItem"
+            },
+            "description": "Results in the same order as the input, without echoing its contents."
+          }
+        }
+      },
       "ImportKind": {
         "type": "string",
         "description": "What an imported item is in its source system. Each source has its own\nkinds; a Notion database and a Notion page, or a Linear project and a\nLinear issue, are tracked and deduplicated separately.",
@@ -6729,6 +7881,23 @@
           }
         }
       },
+      "LatestChatExport": {
+        "type": "object",
+        "description": "Result of looking up the latest upload in an owned run.",
+        "properties": {
+          "job": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChatExportProgress",
+                "description": "The latest job, or null when this run has not accepted any upload."
+              }
+            ]
+          }
+        }
+      },
       "LinearIssueMeta": {
         "type": "object",
         "description": "Metadata for one staged Linear issue.",
@@ -6776,9 +7945,6 @@
         "type": "string",
         "description": "Defines who can access an item through its share link.",
         "enum": ["PUBLIC", "TEAM"]
-      },
-      "RoxUserIdStr": {
-        "type": "string"
       },
       "MemoryEdit": {
         "oneOf": [
@@ -6842,6 +8008,38 @@
             "description": "Error description."
           }
         }
+      },
+      "MemoryImportItem": {
+        "type": "object",
+        "required": ["index", "status"],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "description": "Zero-based input position.",
+            "minimum": 0
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemoryImportReason"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MemoryImportStatus"
+          }
+        }
+      },
+      "MemoryImportReason": {
+        "type": "string",
+        "enum": ["invalidLine", "privacy", "capacity"]
+      },
+      "MemoryImportStatus": {
+        "type": "string",
+        "enum": ["added", "duplicate", "rejected"]
       },
       "MemoryResponse": {
         "type": "object",
@@ -7849,10 +9047,41 @@
           }
         }
       },
+      "RequestAgentOnboardingConnections": {
+        "type": "object",
+        "required": ["runId", "providers"],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "Role": {
         "type": "string",
         "description": "The role of a message participant.",
         "enum": ["user", "assistant", "system"]
+      },
+      "RollbackAgentOnboarding": {
+        "type": "object",
+        "required": ["runId"],
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoxUserIdStr": {
+        "type": "string"
       },
       "RunErrorKind": {
         "type": "string",
@@ -7915,7 +9144,14 @@
       "RunStatus": {
         "type": "string",
         "description": "Lifecycle of a discovery run (one per user × source).",
-        "enum": ["running", "ready", "importing", "completed", "failed", "dismissed"]
+        "enum": [
+          "running",
+          "ready",
+          "importing",
+          "completed",
+          "failed",
+          "dismissed"
+        ]
       },
       "ScanCounts": {
         "type": "object",
@@ -8235,6 +9471,93 @@
             "description": "Display name or Slack handle."
           }
         }
+      },
+      "StartAgentOnboarding": {
+        "type": "object",
+        "properties": {
+          "capability": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentOnboardingCapability"
+              }
+            ]
+          },
+          "client": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentOnboardingClient"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "StarterOverview": {
+        "type": "object",
+        "required": ["title", "markdown"],
+        "properties": {
+          "markdown": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StarterTable": {
+        "type": "object",
+        "required": ["key", "name"],
+        "properties": {
+          "firstTable": {
+            "type": ["string", "null"]
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StarterTask": {
+        "type": "object",
+        "required": ["key", "title"],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "markdown": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StarterView": {
+        "type": "object",
+        "required": ["key", "name", "config"],
+        "properties": {
+          "config": {
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "StopChatStreamError": {
         "type": "object",
@@ -8638,7 +9961,13 @@
       "ToolActivityEvent": {
         "type": "object",
         "description": "One activity event returned by [`ReadActivity`].",
-        "required": ["actorId", "entityType", "entityId", "action", "occurredAt"],
+        "required": [
+          "actorId",
+          "entityType",
+          "entityId",
+          "action",
+          "occurredAt"
+        ],
         "properties": {
           "action": {
             "$ref": "#/components/schemas/ToolActivityAction",
@@ -9295,6 +10624,29 @@
             "type": "string"
           }
         }
+      },
+      "WorkspaceItemResult": {
+        "type": "object",
+        "required": ["kind", "key", "id", "status"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkspaceStatus"
+          }
+        }
+      },
+      "WorkspaceStatus": {
+        "type": "string",
+        "enum": ["created", "unchanged", "updated", "preserved"]
       }
     }
   },

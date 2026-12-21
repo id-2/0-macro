@@ -8,12 +8,20 @@ import type {
   ActivityErrorBody,
   ActivityReports,
   AddServerRequest,
+  AdvanceAgentOnboarding,
+  AgentOnboardingConnectionsResponse,
+  AgentOnboardingError,
+  AgentOnboardingStatus,
+  ApplyAgentOnboardingWorkspaceRequest,
+  ApplyAgentOnboardingWorkspaceResponse,
   BatchDecisionRequest,
   BatchDecisionResponse,
   BrowseConnectorCatalogParams,
   CallToolRequest,
   CallToolResponse,
   CatalogPage,
+  ChatExportErrorBody,
+  ChatExportProgress,
   ChatHistory,
   ChatHistoryBatchMessagesRequest,
   ChatMessageError,
@@ -45,12 +53,16 @@ import type {
   GetChatPermissionsResponse,
   GetChatResponse,
   GetChatsForAttachmentResponse,
+  GetLatestChatExportParams,
   GetUserActivityParams,
   HttpSendChatMessageRequest,
   ImportEntitiesResponse,
+  ImportExplicitMemoryRequest,
+  ImportExplicitMemoryResponse,
   ImportNotionPageRequest,
   ImportNotionPageResponse,
   ImportSource,
+  LatestChatExport,
   ListImportEntitiesParams,
   ListSkillsParams,
   MemoryErrorBody,
@@ -63,6 +75,8 @@ import type {
   ReadMyActivityParams,
   RejectToolCallRequest,
   RemovedConnector,
+  RequestAgentOnboardingConnections,
+  RollbackAgentOnboarding,
   RunImportOutcome,
   RunImportRequest,
   SendChatMessageResponse,
@@ -72,6 +86,7 @@ import type {
   SkillContentResponse,
   SkillErrorBody,
   SkillsResponse,
+  StartAgentOnboarding,
   StopChatStreamError,
   StopChatStreamRequest,
   StopChatStreamResponse,
@@ -85,6 +100,7 @@ import type {
   UpdateExplicitMemoryRequest,
   UpdateToolCallRequest,
   UpdateToolResponseRequest,
+  UploadChatExportParams,
   UsageRequest,
   UsageSummary,
   WebErrorBody,
@@ -3293,6 +3309,897 @@ export const editExplicitMemory = async (
     status: res.status,
     headers: res.headers,
   } as editExplicitMemoryResponse;
+};
+
+/**
+ * @summary Review and import a batch of statements into the caller's private explicit memory.
+ */
+export type importExplicitMemoryResponse200 = {
+  data: ImportExplicitMemoryResponse;
+  status: 200;
+};
+
+export type importExplicitMemoryResponse400 = {
+  data: MemoryErrorBody;
+  status: 400;
+};
+
+export type importExplicitMemoryResponse403 = {
+  data: MemoryErrorBody;
+  status: 403;
+};
+
+export type importExplicitMemoryResponse409 = {
+  data: MemoryErrorBody;
+  status: 409;
+};
+
+export type importExplicitMemoryResponse413 = {
+  data: MemoryErrorBody;
+  status: 413;
+};
+
+export type importExplicitMemoryResponse429 = {
+  data: MemoryErrorBody;
+  status: 429;
+};
+
+export type importExplicitMemoryResponse500 = {
+  data: MemoryErrorBody;
+  status: 500;
+};
+
+export type importExplicitMemoryResponse503 = {
+  data: MemoryErrorBody;
+  status: 503;
+};
+
+export type importExplicitMemoryResponseSuccess =
+  importExplicitMemoryResponse200 & {
+    headers: Headers;
+  };
+export type importExplicitMemoryResponseError = (
+  | importExplicitMemoryResponse400
+  | importExplicitMemoryResponse403
+  | importExplicitMemoryResponse409
+  | importExplicitMemoryResponse413
+  | importExplicitMemoryResponse429
+  | importExplicitMemoryResponse500
+  | importExplicitMemoryResponse503
+) & {
+  headers: Headers;
+};
+
+export type importExplicitMemoryResponse =
+  | importExplicitMemoryResponseSuccess
+  | importExplicitMemoryResponseError;
+
+export const getImportExplicitMemoryUrl = () => {
+  return `/memory/import`;
+};
+
+export const importExplicitMemory = async (
+  importExplicitMemoryRequest: ImportExplicitMemoryRequest,
+  options?: RequestInit
+): Promise<importExplicitMemoryResponse> => {
+  const res = await fetch(getImportExplicitMemoryUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(importExplicitMemoryRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: importExplicitMemoryResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as importExplicitMemoryResponse;
+};
+
+export type getAgentOnboardingResponse200 = {
+  data: AgentOnboardingStatus;
+  status: 200;
+};
+
+export type getAgentOnboardingResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getAgentOnboardingResponse403 = {
+  data: AgentOnboardingError;
+  status: 403;
+};
+
+export type getAgentOnboardingResponse429 = {
+  data: AgentOnboardingError;
+  status: 429;
+};
+
+export type getAgentOnboardingResponse503 = {
+  data: AgentOnboardingError;
+  status: 503;
+};
+
+export type getAgentOnboardingResponseSuccess =
+  getAgentOnboardingResponse200 & {
+    headers: Headers;
+  };
+export type getAgentOnboardingResponseError = (
+  | getAgentOnboardingResponse401
+  | getAgentOnboardingResponse403
+  | getAgentOnboardingResponse429
+  | getAgentOnboardingResponse503
+) & {
+  headers: Headers;
+};
+
+export type getAgentOnboardingResponse =
+  | getAgentOnboardingResponseSuccess
+  | getAgentOnboardingResponseError;
+
+export const getGetAgentOnboardingUrl = () => {
+  return `/onboarding/agent`;
+};
+
+export const getAgentOnboarding = async (
+  options?: RequestInit
+): Promise<getAgentOnboardingResponse> => {
+  const res = await fetch(getGetAgentOnboardingUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAgentOnboardingResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getAgentOnboardingResponse;
+};
+
+export type advanceAgentOnboardingResponse200 = {
+  data: AgentOnboardingStatus;
+  status: 200;
+};
+
+export type advanceAgentOnboardingResponse400 = {
+  data: AgentOnboardingError;
+  status: 400;
+};
+
+export type advanceAgentOnboardingResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type advanceAgentOnboardingResponse403 = {
+  data: AgentOnboardingError;
+  status: 403;
+};
+
+export type advanceAgentOnboardingResponse404 = {
+  data: AgentOnboardingError;
+  status: 404;
+};
+
+export type advanceAgentOnboardingResponse409 = {
+  data: AgentOnboardingError;
+  status: 409;
+};
+
+export type advanceAgentOnboardingResponse413 = {
+  data: AgentOnboardingError;
+  status: 413;
+};
+
+export type advanceAgentOnboardingResponse429 = {
+  data: AgentOnboardingError;
+  status: 429;
+};
+
+export type advanceAgentOnboardingResponse503 = {
+  data: AgentOnboardingError;
+  status: 503;
+};
+
+export type advanceAgentOnboardingResponseSuccess =
+  advanceAgentOnboardingResponse200 & {
+    headers: Headers;
+  };
+export type advanceAgentOnboardingResponseError = (
+  | advanceAgentOnboardingResponse400
+  | advanceAgentOnboardingResponse401
+  | advanceAgentOnboardingResponse403
+  | advanceAgentOnboardingResponse404
+  | advanceAgentOnboardingResponse409
+  | advanceAgentOnboardingResponse413
+  | advanceAgentOnboardingResponse429
+  | advanceAgentOnboardingResponse503
+) & {
+  headers: Headers;
+};
+
+export type advanceAgentOnboardingResponse =
+  | advanceAgentOnboardingResponseSuccess
+  | advanceAgentOnboardingResponseError;
+
+export const getAdvanceAgentOnboardingUrl = () => {
+  return `/onboarding/agent/advance`;
+};
+
+export const advanceAgentOnboarding = async (
+  advanceAgentOnboarding: AdvanceAgentOnboarding,
+  options?: RequestInit
+): Promise<advanceAgentOnboardingResponse> => {
+  const res = await fetch(getAdvanceAgentOnboardingUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(advanceAgentOnboarding),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: advanceAgentOnboardingResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as advanceAgentOnboardingResponse;
+};
+
+/**
+ * @summary Read the most recently accepted job for an owned onboarding run.
+ */
+export type getLatestChatExportResponse200 = {
+  data: LatestChatExport;
+  status: 200;
+};
+
+export type getLatestChatExportResponse404 = {
+  data: ChatExportErrorBody;
+  status: 404;
+};
+
+export type getLatestChatExportResponse429 = {
+  data: ChatExportErrorBody;
+  status: 429;
+};
+
+export type getLatestChatExportResponseSuccess =
+  getLatestChatExportResponse200 & {
+    headers: Headers;
+  };
+export type getLatestChatExportResponseError = (
+  | getLatestChatExportResponse404
+  | getLatestChatExportResponse429
+) & {
+  headers: Headers;
+};
+
+export type getLatestChatExportResponse =
+  | getLatestChatExportResponseSuccess
+  | getLatestChatExportResponseError;
+
+export const getGetLatestChatExportUrl = (
+  params: GetLatestChatExportParams
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/onboarding/agent/chat-export?${stringifiedParams}`
+    : `/onboarding/agent/chat-export`;
+};
+
+export const getLatestChatExport = async (
+  params: GetLatestChatExportParams,
+  options?: RequestInit
+): Promise<getLatestChatExportResponse> => {
+  const res = await fetch(getGetLatestChatExportUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getLatestChatExportResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getLatestChatExportResponse;
+};
+
+/**
+ * @summary Admit a raw JSON or ZIP export for background processing.
+ */
+export type uploadChatExportResponse202 = {
+  data: ChatExportProgress;
+  status: 202;
+};
+
+export type uploadChatExportResponse400 = {
+  data: ChatExportErrorBody;
+  status: 400;
+};
+
+export type uploadChatExportResponse403 = {
+  data: ChatExportErrorBody;
+  status: 403;
+};
+
+export type uploadChatExportResponse404 = {
+  data: ChatExportErrorBody;
+  status: 404;
+};
+
+export type uploadChatExportResponse409 = {
+  data: ChatExportErrorBody;
+  status: 409;
+};
+
+export type uploadChatExportResponse413 = {
+  data: ChatExportErrorBody;
+  status: 413;
+};
+
+export type uploadChatExportResponse429 = {
+  data: ChatExportErrorBody;
+  status: 429;
+};
+
+export type uploadChatExportResponse503 = {
+  data: ChatExportErrorBody;
+  status: 503;
+};
+
+export type uploadChatExportResponseSuccess = uploadChatExportResponse202 & {
+  headers: Headers;
+};
+export type uploadChatExportResponseError = (
+  | uploadChatExportResponse400
+  | uploadChatExportResponse403
+  | uploadChatExportResponse404
+  | uploadChatExportResponse409
+  | uploadChatExportResponse413
+  | uploadChatExportResponse429
+  | uploadChatExportResponse503
+) & {
+  headers: Headers;
+};
+
+export type uploadChatExportResponse =
+  | uploadChatExportResponseSuccess
+  | uploadChatExportResponseError;
+
+export const getUploadChatExportUrl = (params: UploadChatExportParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/onboarding/agent/chat-export?${stringifiedParams}`
+    : `/onboarding/agent/chat-export`;
+};
+
+export const uploadChatExport = async (
+  uploadChatExportBody: string,
+  params: UploadChatExportParams,
+  options?: RequestInit
+): Promise<uploadChatExportResponse> => {
+  const res = await fetch(getUploadChatExportUrl(params), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options?.headers,
+    },
+    body: JSON.stringify(uploadChatExportBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: uploadChatExportResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as uploadChatExportResponse;
+};
+
+/**
+ * @summary Read an export's progress, scoped to the authenticated owner.
+ */
+export type getChatExportResponse200 = {
+  data: ChatExportProgress;
+  status: 200;
+};
+
+export type getChatExportResponse404 = {
+  data: ChatExportErrorBody;
+  status: 404;
+};
+
+export type getChatExportResponse429 = {
+  data: ChatExportErrorBody;
+  status: 429;
+};
+
+export type getChatExportResponseSuccess = getChatExportResponse200 & {
+  headers: Headers;
+};
+export type getChatExportResponseError = (
+  | getChatExportResponse404
+  | getChatExportResponse429
+) & {
+  headers: Headers;
+};
+
+export type getChatExportResponse =
+  | getChatExportResponseSuccess
+  | getChatExportResponseError;
+
+export const getGetChatExportUrl = (jobId: string) => {
+  return `/onboarding/agent/chat-export/${jobId}`;
+};
+
+export const getChatExport = async (
+  jobId: string,
+  options?: RequestInit
+): Promise<getChatExportResponse> => {
+  const res = await fetch(getGetChatExportUrl(jobId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getChatExportResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getChatExportResponse;
+};
+
+export type getAgentOnboardingConnectionsResponse200 = {
+  data: AgentOnboardingConnectionsResponse;
+  status: 200;
+};
+
+export type getAgentOnboardingConnectionsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getAgentOnboardingConnectionsResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type getAgentOnboardingConnectionsResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type getAgentOnboardingConnectionsResponseSuccess =
+  getAgentOnboardingConnectionsResponse200 & {
+    headers: Headers;
+  };
+export type getAgentOnboardingConnectionsResponseError = (
+  | getAgentOnboardingConnectionsResponse401
+  | getAgentOnboardingConnectionsResponse429
+  | getAgentOnboardingConnectionsResponse503
+) & {
+  headers: Headers;
+};
+
+export type getAgentOnboardingConnectionsResponse =
+  | getAgentOnboardingConnectionsResponseSuccess
+  | getAgentOnboardingConnectionsResponseError;
+
+export const getGetAgentOnboardingConnectionsUrl = () => {
+  return `/onboarding/agent/connections`;
+};
+
+export const getAgentOnboardingConnections = async (
+  options?: RequestInit
+): Promise<getAgentOnboardingConnectionsResponse> => {
+  const res = await fetch(getGetAgentOnboardingConnectionsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAgentOnboardingConnectionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getAgentOnboardingConnectionsResponse;
+};
+
+export type requestAgentOnboardingConnectionsResponse200 = {
+  data: AgentOnboardingConnectionsResponse;
+  status: 200;
+};
+
+export type requestAgentOnboardingConnectionsResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type requestAgentOnboardingConnectionsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type requestAgentOnboardingConnectionsResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type requestAgentOnboardingConnectionsResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type requestAgentOnboardingConnectionsResponse413 = {
+  data: void;
+  status: 413;
+};
+
+export type requestAgentOnboardingConnectionsResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type requestAgentOnboardingConnectionsResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type requestAgentOnboardingConnectionsResponseSuccess =
+  requestAgentOnboardingConnectionsResponse200 & {
+    headers: Headers;
+  };
+export type requestAgentOnboardingConnectionsResponseError = (
+  | requestAgentOnboardingConnectionsResponse400
+  | requestAgentOnboardingConnectionsResponse401
+  | requestAgentOnboardingConnectionsResponse404
+  | requestAgentOnboardingConnectionsResponse409
+  | requestAgentOnboardingConnectionsResponse413
+  | requestAgentOnboardingConnectionsResponse429
+  | requestAgentOnboardingConnectionsResponse503
+) & {
+  headers: Headers;
+};
+
+export type requestAgentOnboardingConnectionsResponse =
+  | requestAgentOnboardingConnectionsResponseSuccess
+  | requestAgentOnboardingConnectionsResponseError;
+
+export const getRequestAgentOnboardingConnectionsUrl = () => {
+  return `/onboarding/agent/connections`;
+};
+
+export const requestAgentOnboardingConnections = async (
+  requestAgentOnboardingConnections: RequestAgentOnboardingConnections,
+  options?: RequestInit
+): Promise<requestAgentOnboardingConnectionsResponse> => {
+  const res = await fetch(getRequestAgentOnboardingConnectionsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(requestAgentOnboardingConnections),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: requestAgentOnboardingConnectionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as requestAgentOnboardingConnectionsResponse;
+};
+
+export type rollbackAgentOnboardingResponse200 = {
+  data: AgentOnboardingStatus;
+  status: 200;
+};
+
+export type rollbackAgentOnboardingResponse400 = {
+  data: AgentOnboardingError;
+  status: 400;
+};
+
+export type rollbackAgentOnboardingResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type rollbackAgentOnboardingResponse403 = {
+  data: AgentOnboardingError;
+  status: 403;
+};
+
+export type rollbackAgentOnboardingResponse404 = {
+  data: AgentOnboardingError;
+  status: 404;
+};
+
+export type rollbackAgentOnboardingResponse409 = {
+  data: AgentOnboardingError;
+  status: 409;
+};
+
+export type rollbackAgentOnboardingResponse413 = {
+  data: AgentOnboardingError;
+  status: 413;
+};
+
+export type rollbackAgentOnboardingResponse429 = {
+  data: AgentOnboardingError;
+  status: 429;
+};
+
+export type rollbackAgentOnboardingResponse503 = {
+  data: AgentOnboardingError;
+  status: 503;
+};
+
+export type rollbackAgentOnboardingResponseSuccess =
+  rollbackAgentOnboardingResponse200 & {
+    headers: Headers;
+  };
+export type rollbackAgentOnboardingResponseError = (
+  | rollbackAgentOnboardingResponse400
+  | rollbackAgentOnboardingResponse401
+  | rollbackAgentOnboardingResponse403
+  | rollbackAgentOnboardingResponse404
+  | rollbackAgentOnboardingResponse409
+  | rollbackAgentOnboardingResponse413
+  | rollbackAgentOnboardingResponse429
+  | rollbackAgentOnboardingResponse503
+) & {
+  headers: Headers;
+};
+
+export type rollbackAgentOnboardingResponse =
+  | rollbackAgentOnboardingResponseSuccess
+  | rollbackAgentOnboardingResponseError;
+
+export const getRollbackAgentOnboardingUrl = () => {
+  return `/onboarding/agent/rollback`;
+};
+
+export const rollbackAgentOnboarding = async (
+  rollbackAgentOnboarding: RollbackAgentOnboarding,
+  options?: RequestInit
+): Promise<rollbackAgentOnboardingResponse> => {
+  const res = await fetch(getRollbackAgentOnboardingUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(rollbackAgentOnboarding),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: rollbackAgentOnboardingResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as rollbackAgentOnboardingResponse;
+};
+
+export type startAgentOnboardingResponse200 = {
+  data: AgentOnboardingStatus;
+  status: 200;
+};
+
+export type startAgentOnboardingResponse400 = {
+  data: AgentOnboardingError;
+  status: 400;
+};
+
+export type startAgentOnboardingResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type startAgentOnboardingResponse403 = {
+  data: AgentOnboardingError;
+  status: 403;
+};
+
+export type startAgentOnboardingResponse409 = {
+  data: AgentOnboardingError;
+  status: 409;
+};
+
+export type startAgentOnboardingResponse413 = {
+  data: AgentOnboardingError;
+  status: 413;
+};
+
+export type startAgentOnboardingResponse429 = {
+  data: AgentOnboardingError;
+  status: 429;
+};
+
+export type startAgentOnboardingResponse503 = {
+  data: AgentOnboardingError;
+  status: 503;
+};
+
+export type startAgentOnboardingResponseSuccess =
+  startAgentOnboardingResponse200 & {
+    headers: Headers;
+  };
+export type startAgentOnboardingResponseError = (
+  | startAgentOnboardingResponse400
+  | startAgentOnboardingResponse401
+  | startAgentOnboardingResponse403
+  | startAgentOnboardingResponse409
+  | startAgentOnboardingResponse413
+  | startAgentOnboardingResponse429
+  | startAgentOnboardingResponse503
+) & {
+  headers: Headers;
+};
+
+export type startAgentOnboardingResponse =
+  | startAgentOnboardingResponseSuccess
+  | startAgentOnboardingResponseError;
+
+export const getStartAgentOnboardingUrl = () => {
+  return `/onboarding/agent/start`;
+};
+
+export const startAgentOnboarding = async (
+  startAgentOnboarding: StartAgentOnboarding,
+  options?: RequestInit
+): Promise<startAgentOnboardingResponse> => {
+  const res = await fetch(getStartAgentOnboardingUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(startAgentOnboarding),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: startAgentOnboardingResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as startAgentOnboardingResponse;
+};
+
+export type applyAgentOnboardingWorkspaceResponse200 = {
+  data: ApplyAgentOnboardingWorkspaceResponse;
+  status: 200;
+};
+
+export type applyAgentOnboardingWorkspaceResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type applyAgentOnboardingWorkspaceResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type applyAgentOnboardingWorkspaceResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type applyAgentOnboardingWorkspaceResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type applyAgentOnboardingWorkspaceResponse413 = {
+  data: void;
+  status: 413;
+};
+
+export type applyAgentOnboardingWorkspaceResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type applyAgentOnboardingWorkspaceResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type applyAgentOnboardingWorkspaceResponseSuccess =
+  applyAgentOnboardingWorkspaceResponse200 & {
+    headers: Headers;
+  };
+export type applyAgentOnboardingWorkspaceResponseError = (
+  | applyAgentOnboardingWorkspaceResponse400
+  | applyAgentOnboardingWorkspaceResponse401
+  | applyAgentOnboardingWorkspaceResponse404
+  | applyAgentOnboardingWorkspaceResponse409
+  | applyAgentOnboardingWorkspaceResponse413
+  | applyAgentOnboardingWorkspaceResponse429
+  | applyAgentOnboardingWorkspaceResponse503
+) & {
+  headers: Headers;
+};
+
+export type applyAgentOnboardingWorkspaceResponse =
+  | applyAgentOnboardingWorkspaceResponseSuccess
+  | applyAgentOnboardingWorkspaceResponseError;
+
+export const getApplyAgentOnboardingWorkspaceUrl = () => {
+  return `/onboarding/agent/workspace`;
+};
+
+export const applyAgentOnboardingWorkspace = async (
+  applyAgentOnboardingWorkspaceRequest: ApplyAgentOnboardingWorkspaceRequest,
+  options?: RequestInit
+): Promise<applyAgentOnboardingWorkspaceResponse> => {
+  const res = await fetch(getApplyAgentOnboardingWorkspaceUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(applyAgentOnboardingWorkspaceRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: applyAgentOnboardingWorkspaceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as applyAgentOnboardingWorkspaceResponse;
 };
 
 /**

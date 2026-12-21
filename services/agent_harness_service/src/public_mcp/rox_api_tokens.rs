@@ -49,12 +49,11 @@ impl RoxApiTokenMinter for SignedMacroApiTokens {
 
             let token = self
                 .signer
-                .mint_for_agent(
+                .mint_for_mcp(
                     &user,
                     usize::try_from(seconds)?,
-                    Some(bot_id::ROX_AI_BOT_ID.as_uuid()),
+                    bot_id::ROX_AI_BOT_ID.as_uuid(),
                     caller.via().map(str::to_owned),
-                    None,
                     None,
                 )
                 .await?;

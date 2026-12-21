@@ -102,6 +102,50 @@ function text(snapshot: number[]): string {
 	return value;
 }
 
+test("onboarding undo cannot freeze a document at the revision before an acknowledged edit", async () => {
+	const id = crypto.randomUUID();
+	await seed(id);
+	const auth = { Authorization: `Bearer ${getTokenForDocument(id, "writer", "edit")}` };
+	const metadata = () => mf.dispatchFetch(`http://localhost/document/${id}/metadata`, { headers: auth });
+	const initial = await (await metadata()).json<{ version_id: string }>();
+	const connected = await connect("document", id);
+	const ws = connected.webSocket!;
+	const socket = createTestWebSocket(ws);
+	ws.accept();
+	const first = FromRemote.decode(new Uint8Array((await socket.waitForNextMessage()) as ArrayBuffer));
+	if (!first.isRemoteInitialSync()) throw new Error("missing initial sync");
+	const doc = new LoroDoc();
+	doc.import(first.value.snapshot);
+	doc.getText("content").push(" human edit");
+	socket.send(FromPeer.fromPeerUpdate({
+		id: crypto.randomUUID(), updates: [doc.export({ mode: "update" })],
+	}).encode());
+	const ack = FromRemote.decode(new Uint8Array((await socket.waitForNextMessage()) as ArrayBuffer));
+	expect(ack.isRemoteUpdateAck()).toBe(true);
+	doc.free();
+
+	const request = { operation_id: crypto.randomUUID(), expected_version: initial.version_id };
+	expect((await post("document", id, "migration/rollback-fence", request)).status).toBe(409);
+	const current = await metadata();
+	expect(current.status).toBe(200);
+	const edited = await current.json<{ version_id: string }>();
+	expect(edited.version_id).not.toBe(initial.version_id);
+	expect((await post("document", id, "migration/rollback-fence", request)).status).toBe(409);
+
+	const { promise: closed, resolve: resolveClosed } = Promise.withResolvers<number>();
+	ws.addEventListener("close", (event) => resolveClosed(event.code), { once: true });
+	expect((await post("document", id, "migration/rollback-fence", {
+		...request, expected_version: edited.version_id,
+	})).status).toBe(204);
+	expect(await closed).toBe(1008);
+	expect((await metadata()).status).toBe(403);
+	const successor = crypto.randomUUID();
+	await seed(successor);
+	const successorSocket = (await connect("document", successor)).webSocket!;
+	successorSocket.accept();
+	successorSocket.close();
+});
+
 test("freeze drains acknowledged and racing edits, closes writers, and replays pending logs after restart", async () => {
 	const id = crypto.randomUUID();
 	await seed(id);

@@ -21,14 +21,16 @@ async fn explicit_edits_compare_revisions_and_cascade(pool: PgPool) {
     let repo = PgMemoryRepo::new(pool.clone());
     let user = RoxUserIdStr::parse_from_str("macro|memory@example.com").unwrap();
     assert_eq!(repo.explicit(&user).await.unwrap().revision, 0);
-    let first = repo.save_explicit(&user, 0, "Be concise").await.unwrap();
+    let first_edit = MemoryEdit::Insert { line: 1, content: "Be concise".into() };
+    let first = repo.save_explicit(&user, 0, "Be concise", &first_edit).await.unwrap();
     assert_eq!(first.revision, 1);
     assert!(matches!(
-        repo.save_explicit(&user, 0, "Duplicate").await,
+        repo.save_explicit(&user, 0, "Be concise", &first_edit).await,
         Err(MemoryError::Conflict)
     ));
+    let second_edit = MemoryEdit::Insert { line: 2, content: "Use Rust".into() };
     let second = repo
-        .save_explicit(&user, first.revision, "Be concise\nUse Rust")
+        .save_explicit(&user, first.revision, "Be concise\nUse Rust", &second_edit)
         .await
         .unwrap();
     assert_eq!(second.revision, 2);
@@ -41,6 +43,67 @@ async fn explicit_edits_compare_revisions_and_cascade(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(repo.explicit(&user).await.unwrap().revision, 0);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn onboarding_import_rollback_only_removes_still_owned_line_instances(pool: PgPool) {
+    let user = RoxUserIdStr::parse_from_str("macro|memory@example.com").unwrap();
+    sqlx::query(
+        r#"WITH created AS (
+            INSERT INTO rox_user (id, username, email, stripe_customer_id)
+            VALUES ($1, 'memory@example.com', 'memory@example.com', 'stripe_memory') RETURNING id
+        ) INSERT INTO "User" (id, email, rox_user_id)
+        SELECT $2, 'memory@example.com', id FROM created"#,
+    )
+    .bind(rox_uuid::generate_uuid_v7())
+    .bind(user.as_ref())
+    .execute(&pool)
+    .await
+    .unwrap();
+    let run_id = rox_uuid::generate_uuid_v7();
+    sqlx::query(
+        "INSERT INTO byo_onboarding_run (id, user_id, client, capability, state) \
+         VALUES ($1, $2, 'claude', 'local', 'active')",
+    )
+    .bind(run_id)
+    .bind(user.as_ref())
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let repo = PgMemoryRepo::new(pool.clone());
+    repo.save_import(&user, run_id, 0, "Edited\nRecreated\nOwned", 3)
+        .await.unwrap();
+    for edit in [
+        MemoryEdit::Insert { line: 1, content: "Manual note".into() },
+        MemoryEdit::Replace { line: 2, content: "Human edit".into() },
+        MemoryEdit::Delete { line: 3 },
+        MemoryEdit::Insert { line: 4, content: "Recreated".into() },
+    ] {
+        let current = repo.explicit(&user).await.unwrap();
+        let content = edit.apply(&current.content).unwrap();
+        repo.save_explicit(&user, current.revision, &content, &edit).await.unwrap();
+    }
+
+    sqlx::query("UPDATE byo_onboarding_run SET rollback_started_at = clock_timestamp() WHERE id = $1")
+        .bind(run_id).execute(&pool).await.unwrap();
+    assert!(matches!(
+        repo.save_import(&user, run_id, 5, "Not eligible", 1).await,
+        Err(MemoryError::ImportRunUnavailable)
+    ));
+
+    for _ in 0..2 {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SELECT id FROM byo_onboarding_run WHERE id = $1 FOR UPDATE")
+            .bind(run_id).fetch_one(&mut *tx).await.unwrap();
+        let counts = crate::pg_composed_memory::rollback_onboarding_memory(&mut tx, &user, run_id)
+            .await.unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!((counts.removed, counts.preserved), (1, 1));
+    }
+    let current = repo.explicit(&user).await.unwrap();
+    assert_eq!(current.content, "Manual note\nHuman edit\nRecreated");
+    assert_eq!(current.revision, 6);
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

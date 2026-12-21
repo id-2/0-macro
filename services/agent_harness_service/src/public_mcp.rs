@@ -2,6 +2,7 @@
 mod agent_keys;
 mod analytics;
 mod markdown_images;
+mod onboarding;
 mod rox_api_tokens;
 #[cfg(test)]
 mod test;
@@ -84,6 +85,13 @@ pub async fn router(
         ),
         rollout,
     ));
+    let onboarding = Arc::new(onboarding::OnboardingBridge::new(
+        agent_egress_outbound::rox_mcp::RoxApiTokenSigner::new(
+            db.clone(),
+            config.rox_api_token_issuer.as_ref(),
+            config.rox_api_token_private_secret_key.as_ref(),
+        ),
+    )?);
     let analytics = build_analytics(config, db);
     let item_base_url = service_urls::AppServiceUrl::new()?.to_string();
     let static_file_base_url =
@@ -116,7 +124,7 @@ pub async fn router(
                 item_base_url.clone(),
                 static_file_base_url.clone(),
                 analytics.clone(),
-            );
+            ).with_onboarding(onboarding.clone());
             Ok(match &code_mode {
                 Some(code_mode) => service.with_code_mode(code_mode.clone()),
                 None => service,
@@ -232,8 +240,12 @@ async fn build_auth_proxy(
             config.rox_api_token_issuer.as_ref(),
             config.rox_api_token_private_secret_key.as_ref(),
         ),
-        jwt_args,
+        jwt_args: jwt_args.clone(),
     };
+    let connection_evidence = Arc::new(onboarding::PgConnectionEvidence {
+        db: db.clone(),
+        jwt: jwt_args,
+    });
     let postgres = PostgresAuthStore::new(db, kms, config.mcp_oauth_kms_key_id.as_ref().parse()?);
     let store = Arc::new(RedisCutoverAuthStore::new(
         postgres.clone(),
@@ -269,7 +281,7 @@ async fn build_auth_proxy(
         email_codes: Arc::new(email_codes),
         resources,
         rox_api_tokens: Arc::new(rox_api_tokens),
-    });
+    }).with_connection_evidence(connection_evidence);
     Ok((auth_proxy, backfill))
 }
 

@@ -97,7 +97,11 @@ import {
   selectRecentAgentConversations,
 } from '../core/recent-conversations';
 import { kindForBot } from '../core/roster';
-import { type AgentsRoute, agentsRouteId } from '../core/route';
+import {
+  type AgentsRoute,
+  agentsRouteId,
+  importedArchiveRouteId,
+} from '../core/route';
 import { PhoneAgentsList } from '../phone-list';
 import { PhoneAgentsSidebar } from '../phone-sidebar';
 import { createPersistedComposerDraft } from '../primitives/composer-draft';
@@ -118,6 +122,10 @@ import {
   useInvitesTeammates,
 } from './agents-sidebar/teammate-agents-section';
 import { ArchivedConversations } from './archived-conversations/archived-conversations';
+import {
+  ImportedArchiveDetail,
+  ImportedArchives,
+} from './archived-conversations/imported-archives';
 import {
   type AgentRequest,
   NewChatPage,
@@ -145,6 +153,7 @@ function AgentsMobileList(props: { children: JSX.Element }) {
 
 type AgentsViewProps = {
   route?: AgentsRoute;
+  archiveId?: string;
   /** An agent teammate's DM shown in the main pane instead. */
   dmChannelId?: string;
 };
@@ -514,6 +523,21 @@ function AgentsWorkspace(props: AgentsViewProps) {
     return undefined;
   };
 
+  const openImportedArchive = (id: string) =>
+    panel.handle.replace({
+      next: { type: 'component', id: importedArchiveRouteId(id) },
+      referredFrom: 'agents',
+    });
+  const importedArchiveSearch = () => (
+    <Show when={search().trim()}>
+      <ImportedArchives
+        view="live"
+        search={search()}
+        onOpen={openImportedArchive}
+      />
+    </Show>
+  );
+
   const openListedConversation = (
     conversation: AgentConversationEntity,
     event?: MouseEvent
@@ -598,7 +622,14 @@ function AgentsWorkspace(props: AgentsViewProps) {
       filters={listView.filters()}
       onFilterChange={listView.setSelected}
       onClearFilters={listView.clear}
-      activePage={selected() || props.dmChannelId ? undefined : page()}
+      activePage={
+        props.archiveId
+          ? 'archived'
+          : selected() || props.dmChannelId
+            ? undefined
+            : page()
+      }
+      importedArchives={importedArchiveSearch()}
       onOpenPage={openSidebarPage}
       onCreateAgent={(kind) => openPage('agents', kind)}
       teammates={
@@ -646,7 +677,8 @@ function AgentsWorkspace(props: AgentsViewProps) {
       onFilterChange={listView.setSelected}
       onClearFilters={listView.clear}
       onGroupingChange={listView.setGrouping}
-      activePage={selected() ? undefined : page()}
+      activePage={props.archiveId ? 'archived' : selected() ? undefined : page()}
+      importedArchives={importedArchiveSearch()}
       onCreateRoutine={() =>
         layout.popoverSplit({ type: 'component', id: 'routine-compose' })
       }
@@ -703,13 +735,8 @@ function AgentsWorkspace(props: AgentsViewProps) {
             <Switch>
               <Match when={isTouchDevice() && mobileLayout()}>
                 <PhoneAgentsSidebar
-                  activePage={page()}
+                  activePage={props.archiveId ? 'archived' : page()}
                   activeRoutineId={routineIdFromContent(panel.handle.content())}
-                  archivedCount={
-                    !query.hasNextPage && !query.isPending && !query.error
-                      ? allArchived().length
-                      : undefined
-                  }
                   onOpenPage={(next) => {
                     const interaction = beginInteraction('agents.page.open');
                     try {
@@ -741,9 +768,11 @@ function AgentsWorkspace(props: AgentsViewProps) {
             </Switch>
           </ViewShell.Aside>
 
-          <ViewShell.Main class="overflow-hidden">
+        <ViewShell.Main class="overflow-hidden">
             <Show
-              when={page() === 'archived' && !props.dmChannelId}
+              when={
+                (props.archiveId || page() === 'archived') && !props.dmChannelId
+              }
               fallback={
                 <>
                   <ViewTour tour={agentsTour} />
@@ -939,9 +968,29 @@ function AgentsWorkspace(props: AgentsViewProps) {
                 </>
               }
             >
-              <Show when={!mobileLayout()}>
+              <Show when={props.archiveId} keyed>
+                {(id) => (
+                  <ImportedArchiveDetail
+                    id={id}
+                    onBack={() => openPage('archived')}
+                    onContinue={(sessionId) =>
+                      openConversation({ id: sessionId, type: 'agent_session' })
+                    }
+                  />
+                )}
+              </Show>
+              <Show when={!props.archiveId && !mobileLayout()}>
                 <TraceFlow name="agents.archived">
                   <ArchivedConversations
+                    search={archivedSearch()}
+                    onSearchChange={setArchivedSearch}
+                    importedArchives={
+                      <ImportedArchives
+                        view="archived"
+                        search={archivedSearch()}
+                        onOpen={openImportedArchive}
+                      />
+                    }
                     conversations={allArchived()}
                     ownerId={userId()}
                     sort={conversationSort()}
@@ -968,11 +1017,27 @@ function AgentsWorkspace(props: AgentsViewProps) {
               </Show>
             </Show>
             <Show
-              when={mobileLayout() && (mobileList() || page() === 'archived')}
+              when={
+                !props.archiveId &&
+                mobileLayout() &&
+                (mobileList() || page() === 'archived')
+              }
             >
               <AgentsMobileList>
                 <PhoneAgentsList
                   archived={page() === 'archived'}
+                  importedArchives={
+                    <Show
+                      when={page() === 'archived'}
+                      fallback={importedArchiveSearch()}
+                    >
+                      <ImportedArchives
+                        view="archived"
+                        search={archivedSearch()}
+                        onOpen={openImportedArchive}
+                      />
+                    </Show>
+                  }
                   conversations={
                     search() ? conversations() : partitioned().conversations
                   }
@@ -1081,6 +1146,7 @@ export function AgentsView(props: AgentsViewProps) {
             <SplitPanel.Body>
               <AgentsWorkspace
                 route={props.route}
+                archiveId={props.archiveId}
                 dmChannelId={knownDm(props.dmChannelId)}
               />
             </SplitPanel.Body>

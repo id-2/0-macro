@@ -60,7 +60,7 @@ fn agent_token(scope: Option<&str>, artifact_id: Option<uuid::Uuid>) -> String {
             expiry_seconds: 60,
             agent_id: Some(uuid::Uuid::from_u128(3)),
             agent_via: None,
-            agent_correlation_id: Some(uuid::Uuid::from_u128(1)),
+            agent_correlation_id: (scope != Some("mcp")).then_some(uuid::Uuid::from_u128(1)),
             agent_session_id: None,
             routine_id: None,
             routine_run: None,
@@ -97,6 +97,8 @@ async fn a_scoped_code_mode_credential_is_refused() {
             registry as Arc<dyn ClientRegistrationStore>,
         ),
         user_api_keys: None,
+        connection_evidence: None,
+        require_mcp_scope: false,
     };
     let app = axum::Router::new()
         .route("/mcp", axum::routing::post(|| async { StatusCode::OK }))
@@ -132,6 +134,50 @@ async fn a_scoped_code_mode_credential_is_refused() {
     }
 }
 
+#[tokio::test]
+async fn worker_only_accepts_a_signed_mcp_access_token_bound_to_a_live_grant() {
+    use crate::{
+        domain::{access_token_clients::AccessTokenClients, models::RefreshTokenBinding},
+        test_support::FakeClientRegistry,
+    };
+    use axum::http::StatusCode;
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    let registry = Arc::new(FakeClientRegistry::default());
+    let clients = AccessTokenClients::new(registry.clone(), registry);
+    let auth = super::BearerAuth {
+        jwt_args: rox_auth::middleware::decode_jwt::JwtValidationArgs::testing_macro_token(
+            "fixture", PUBLIC,
+        ),
+        clients: clients.clone(),
+        user_api_keys: None,
+        connection_evidence: None,
+        require_mcp_scope: true,
+    };
+    let app = axum::Router::new()
+        .route("/chatgpt-mcp", axum::routing::post(|| async { StatusCode::OK }))
+        .layer(axum::middleware::from_fn_with_state(auth, super::validate_bearer));
+
+    let bearer_request = |token: &str| {
+        Request::post("/chatgpt-mcp")
+            .header(axum::http::header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(Body::empty()).unwrap()
+    };
+    let scoped = agent_token(Some("mcp"), None);
+    assert_ne!(scoped, agent_token(Some("mcp"), None));
+    let legacy = agent_token(None, None);
+    assert_eq!(app.clone().oneshot(bearer_request(&scoped)).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+    let binding = RefreshTokenBinding {
+        client_id: "client-id".into(),
+        grant_id: "grant-id".into(),
+    };
+    clients.bind(&scoped, &binding).await.unwrap();
+    clients.bind(&legacy, &binding).await.unwrap();
+    assert_eq!(app.clone().oneshot(bearer_request(&scoped)).await.unwrap().status(), StatusCode::OK);
+    assert_eq!(app.oneshot(bearer_request(&legacy)).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+}
+
 /// A Macro API token leaves the caller's opaque ids for the MCP route's
 /// spans: the root FusionAuth id it was signed for, and no OAuth client.
 #[tokio::test]
@@ -156,6 +202,8 @@ async fn an_api_token_carries_the_callers_opaque_ids() {
             registry as Arc<dyn ClientRegistrationStore>,
         ),
         user_api_keys: None,
+        connection_evidence: None,
+        require_mcp_scope: false,
     };
     let seen = Arc::new(Mutex::new(None));
     let recorded = Arc::clone(&seen);

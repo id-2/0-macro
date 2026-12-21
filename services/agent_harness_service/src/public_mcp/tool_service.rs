@@ -2,17 +2,19 @@ use crate::public_mcp::analytics::{
     McpAnalytics, McpAnalyticsEvent, McpClientSignals, SERVER_NAME, ToolCallOutcome,
 };
 use crate::public_mcp::markdown_images::MarkdownImageResolver;
+use crate::public_mcp::onboarding::{self, OnboardingBridge};
 use crate::public_mcp::tool_response::tool_result_with_media;
 use agent_inmem_core::tool_mode::ToolMode;
 use ai_toolset::ToolCaller;
 use ai_toolset::{AsyncToolCollection, RequestContext, ToolSet};
 use cognition_core::Cognition;
-use mcp_auth_proxy::inbound::middleware::McpCallerIds;
+use mcp_auth_proxy::inbound::middleware::{ChatGptWorker, McpCallerIds};
 use rmcp::{
     handler::server::ServerHandler,
     model::{
-        CacheScope, CallToolResult, ContentBlock, DiscoverResult, Icon, InitializeRequestParams,
-        InitializeResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion,
+        CacheScope, CallToolResult, ContentBlock, DiscoverResult, GetPromptRequestParams,
+        GetPromptResponse, GetPromptResult, Icon, InitializeRequestParams, InitializeResult, ListPromptsResult,
+        ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage, ProtocolVersion, Role,
         ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
     },
 };
@@ -98,6 +100,7 @@ pub struct AuthenticatedToolService<Context> {
     code_mode: Option<Arc<CodeModeSurface>>,
     /// Records sessions and tool calls to product analytics.
     analytics: McpAnalytics,
+    onboarding: Option<Arc<OnboardingBridge>>,
 }
 
 impl<Context> AuthenticatedToolService<Context> {
@@ -116,6 +119,7 @@ impl<Context> AuthenticatedToolService<Context> {
             static_file_base_url,
             code_mode: None,
             analytics,
+            onboarding: None,
         }
     }
 
@@ -123,6 +127,27 @@ impl<Context> AuthenticatedToolService<Context> {
     pub fn with_code_mode(mut self, code_mode: Arc<CodeModeSurface>) -> Self {
         self.code_mode = Some(code_mode);
         self
+    }
+
+    pub(super) fn with_onboarding(mut self, onboarding: Arc<OnboardingBridge>) -> Self {
+        self.onboarding = Some(onboarding);
+        self
+    }
+
+    async fn onboarding_guidance(&self, extensions: &rmcp::model::Extensions) -> Option<String> {
+        let onboarding = self.onboarding.as_ref()?;
+        let user = Self::authenticated_user_id(extensions).ok()?;
+        let caller = caller(extensions).ok()?;
+        onboarding.guidance(&user, &caller).await
+    }
+
+    async fn negotiated_instructions(&self, extensions: &rmcp::model::Extensions) -> String {
+        let mut instructions = self.instructions(self.tool_mode(extensions));
+        if let Some(guidance) = self.onboarding_guidance(extensions).await {
+            instructions.push_str("\n\n");
+            instructions.push_str(&guidance);
+        }
+        instructions
     }
 
     fn tool_definitions(&self) -> Vec<Tool> {
@@ -161,7 +186,12 @@ impl<Context> AuthenticatedToolService<Context> {
             (ToolMode::Code, Some(_)) => include_str!("code_mode_instructions.md"),
             _ => include_str!("direct_tools_instructions.md"),
         };
-        format!("{}\n\n{}", surface.trim(), mcp_instructions(base_url))
+        let mut instructions = format!("{}\n\n{}", surface.trim(), mcp_instructions(base_url));
+        if self.onboarding.is_some() {
+            instructions.push_str("\n\n");
+            instructions.push_str(onboarding::DISCOVERY);
+        }
+        instructions
     }
 
     fn authenticated_user_id(
@@ -173,6 +203,11 @@ impl<Context> AuthenticatedToolService<Context> {
             .ok_or_else(|| {
                 rmcp::ErrorData::internal_error("missing user identity — is auth configured?", None)
             })
+    }
+
+    fn worker_bridge(extensions: &rmcp::model::Extensions) -> bool {
+        extensions.get::<http::request::Parts>()
+            .is_some_and(|parts| parts.extensions.get::<ChatGptWorker>().is_some())
     }
 
     fn client_signals(extensions: &rmcp::model::Extensions) -> McpClientSignals {
@@ -269,7 +304,7 @@ where
     Context: Clone + Send + Sync + MarkdownImageResolver + CalledBy + 'static,
 {
     fn get_info(&self) -> ServerConfig {
-        let mut info = ServerConfig::new(ServerCapabilities::builder().enable_tools().build());
+        let mut info = ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_prompts().build());
         let base_url = self.item_base_url.trim_end_matches('/');
         info.server_info = rmcp::model::Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"))
             .with_title("Macro")
@@ -310,7 +345,7 @@ where
             context.peer.set_peer_info(request);
         }
         let mut info = self.get_info();
-        info.instructions = Some(self.instructions(self.tool_mode(&context.extensions)));
+        info.instructions = Some(self.negotiated_instructions(&context.extensions).await);
         Ok(info)
     }
 
@@ -347,13 +382,44 @@ where
             );
         }
         let mut info = self.get_info();
-        info.instructions = Some(self.instructions(self.tool_mode(&context.extensions)));
+        info.instructions = Some(self.negotiated_instructions(&context.extensions).await);
         let mut result =
             DiscoverResult::from_server_info(self.supported_protocol_versions().into_owned(), info);
         // The instructions depend on who is asking (rmcp's default too; kept
         // explicit so it can't change under us).
         result.cache_scope = CacheScope::Private;
         Ok(result)
+    }
+
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<ListPromptsResult, rmcp::ErrorData> {
+        Self::authenticated_user_id(&context.extensions)?;
+        let mut result = ListPromptsResult::default();
+        result.prompts.push(
+            Prompt::new(onboarding::PROMPT_NAME, Some(onboarding::PROMPT_DESCRIPTION), None)
+                .with_title("Set up Rox"),
+        );
+        Ok(result)
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<GetPromptResponse, rmcp::ErrorData> {
+        Self::authenticated_user_id(&context.extensions)?;
+        if request.name != onboarding::PROMPT_NAME {
+            return Err(rmcp::ErrorData::invalid_params("Unknown prompt", None));
+        }
+        let mut text = format!("{}\n\nCall rox_onboarding_start and follow its next step.", onboarding_core::agent::ONBOARDING_PROMPT);
+        if let Some(guidance) = self.onboarding_guidance(&context.extensions).await {
+            text.push_str("\n\n");
+            text.push_str(&guidance);
+        }
+        Ok(GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).into())
     }
 
     async fn list_tools(
@@ -363,7 +429,15 @@ where
     ) -> Result<ListToolsResult, rmcp::ErrorData> {
         Self::authenticated_user_id(&context.extensions)?;
         let mode = self.tool_mode(&context.extensions);
-        let mut tools = self.tool_definitions_for(mode);
+        let mut tools = if Self::worker_bridge(&context.extensions) {
+            Vec::new()
+        } else {
+            self.tool_definitions_for(mode)
+        };
+        if self.onboarding.is_some() && !matches!(caller(&context.extensions), Ok(ToolCaller::Agent(_))) {
+            let active = self.onboarding_guidance(&context.extensions).await;
+            tools.extend(onboarding::tools(active.as_deref()));
+        }
         if caller(&context.extensions).is_ok_and(|caller| may_be_chatgpt(&caller)) {
             tools.retain(|tool| !HIDDEN_FROM_CHATGPT.contains(&tool.name.as_ref()));
         }
@@ -428,7 +502,17 @@ where
             Err(error) => return (ToolCallOutcome::InvalidRequest, Err(error)),
         };
 
-        if may_be_chatgpt(&caller) && HIDDEN_FROM_CHATGPT.contains(&request.name.as_ref()) {
+        if let Some(bridge) = &self.onboarding
+            && let Some(operation) = onboarding::operation(&request.name)
+        {
+            let result = bridge.call(operation, &user_id, &caller, request.arguments).await;
+            let outcome = if result.is_error == Some(true) { ToolCallOutcome::ToolError } else { ToolCallOutcome::Success };
+            return (outcome, Ok(result));
+        }
+
+        if Self::worker_bridge(&context.extensions)
+            || may_be_chatgpt(&caller) && HIDDEN_FROM_CHATGPT.contains(&request.name.as_ref())
+        {
             return (
                 ToolCallOutcome::InvalidRequest,
                 Err(rmcp::ErrorData::resource_not_found(
@@ -504,10 +588,15 @@ where
                 }
             };
             return match result {
-                Ok(value) => (
-                    ToolCallOutcome::Success,
-                    Ok(CallToolResult::structured(value)),
-                ),
+                Ok(mut value) => {
+                    if request.name == "ReadCodeDocs"
+                        && let Some(data) = value.as_object_mut()
+                        && let Some(guidance) = self.onboarding_guidance(&context.extensions).await
+                    {
+                        data.insert("roxOnboarding".into(), serde_json::Value::String(guidance));
+                    }
+                    (ToolCallOutcome::Success, Ok(CallToolResult::structured(value)))
+                }
                 // A failed program is a completed execution with a receipt.
                 Err(error) => (
                     ToolCallOutcome::ToolError,

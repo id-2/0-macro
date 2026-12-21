@@ -89,6 +89,7 @@ pub mod pull_requests;
 /// The agent and model the caller's new conversations start on.
 pub mod agent_defaults;
 
+pub mod archive;
 /// Auto-archive defaults and per-session choices.
 pub mod auto_archive;
 

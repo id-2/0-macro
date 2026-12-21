@@ -4,6 +4,31 @@ use super::SyncServiceClient;
 use anyhow::Result;
 
 impl SyncServiceClient {
+    /// Temporarily block all sync mutations if this document still has the
+    /// initial revision recorded by onboarding. An older backend cannot fence.
+    pub async fn fence_onboarding_rollback(
+        &self,
+        document_id: uuid::Uuid,
+        run_id: uuid::Uuid,
+        expected_version: &str,
+    ) -> Result<bool> {
+        let url = format!(
+            "{}/document/{document_id}/migration/rollback-fence", self.url
+        );
+        let status = self.client.post(url)
+            .json(&serde_json::json!({
+                "operation_id": run_id,
+                "expected_version": expected_version,
+            }))
+            .timeout(std::time::Duration::from_secs(5))
+            .send().await?.status();
+        match status {
+            reqwest::StatusCode::NO_CONTENT => Ok(true),
+            reqwest::StatusCode::CONFLICT => Ok(false),
+            _ => anyhow::bail!("sync rollback fence returned {status}"),
+        }
+    }
+
     #[tracing::instrument(skip(self), err)]
     pub async fn get_metadata(&self, document_id: &str) -> Result<DocumentMetadata> {
         let full_url = format!("{}/document/{}/metadata", self.url, document_id);

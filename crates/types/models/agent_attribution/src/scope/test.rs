@@ -1,5 +1,25 @@
 use super::*;
 
+#[test]
+fn mcp_scope_blocks_account_and_secret_operations_but_allows_onboarding() {
+    let scope = SignedScope::from_claim(Some("mcp"));
+    for (method, path) in [
+        ("GET", "/auth/ai-billing/summary"),
+        ("POST", "/auth/user/stripe/checkoutv2"),
+        ("POST", "/dss/v1/databases/db-123/webhooks"),
+        ("DELETE", "/auth/user/me"),
+        ("PUT", "/auth/cursor-api-key"),
+        ("DELETE", "/auth/cursor-api-key"),
+        ("PUT", "/auth/agents/agent-123/api-key"),
+        ("DELETE", "/auth/agents/agent-123/api-key"),
+        ("POST", "/cognition/onboarding/agent/rollback"),
+    ] {
+        assert!(!scope.allows(method, path), "{method} {path}");
+    }
+    assert!(scope.allows("POST", "/cognition/onboarding/agent/start"));
+    assert!(scope.allows("POST", "/agent-harness/agent-sessions/import"));
+}
+
 /// A generation session reads anything, writes only through its own tools
 /// and drafts, and nothing else, whatever prefix the service serves under.
 #[test]

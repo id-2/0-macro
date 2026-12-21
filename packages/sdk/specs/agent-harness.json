@@ -880,6 +880,193 @@
         }
       }
     },
+    "/agent-sessions/archives": {
+      "get": {
+        "tags": ["agent-sessions"],
+        "summary": "List or search the caller's archives without loading any message bodies.",
+        "operationId": "list_agent_archives",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-sessions/archives/{archive_id}": {
+      "get": {
+        "tags": ["agent-sessions"],
+        "summary": "Read a transcript as plain text for its owner.",
+        "operationId": "get_agent_archive",
+        "parameters": [
+          {
+            "name": "archive_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-sessions/archives/{archive_id}/continue": {
+      "post": {
+        "tags": ["agent-sessions"],
+        "summary": "Start a separate live session. The only imported context is an owner-only\nbacklink; transcript text is never used as a prompt or runtime instructions.",
+        "operationId": "continue_agent_archive",
+        "parameters": [
+          {
+            "name": "archive_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinueArchiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinueArchiveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agent-sessions/by-pull-request": {
       "post": {
         "tags": ["agent-sessions"],
@@ -991,6 +1178,95 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-sessions/import": {
+      "post": {
+        "tags": ["agent-sessions"],
+        "summary": "Import read-only transcripts for the verified caller's onboarding run.",
+        "operationId": "import_agent_sessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveImportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
                 }
               }
             }
@@ -1409,6 +1685,46 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-sessions/{session_id}/archive-context": {
+      "get": {
+        "tags": ["agent-sessions"],
+        "summary": "Read an archive reference only while both records belong to the caller.",
+        "operationId": "get_agent_session_archive_context",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveContext"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveErrorBody"
                 }
               }
             }
@@ -6251,6 +6567,242 @@
         "description": "Who or what archived a session.",
         "enum": ["user", "pull_request_merged", "runtime_closed"]
       },
+      "ArchiveContext": {
+        "type": "object",
+        "description": "The owner-visible backlink from a live session to its archive.",
+        "required": ["archiveId"],
+        "properties": {
+          "archiveId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ArchiveDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ArchiveSummary",
+            "description": "List fields, flattened to the same JSON shape as archive summaries."
+          },
+          {
+            "type": "object",
+            "required": ["messages"],
+            "properties": {
+              "messages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ArchiveMessageInput"
+                },
+                "description": "Original plain-text messages."
+              }
+            }
+          }
+        ],
+        "description": "Owner-only archive transcript."
+      },
+      "ArchiveErrorBody": {
+        "type": "object",
+        "description": "A stable archive API error, with no archive text or internal diagnostics.",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ArchiveImportItem": {
+        "type": "object",
+        "description": "Result for a particular input position.",
+        "required": ["index", "status", "sessionId"],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "description": "Zero-based index of the input.",
+            "minimum": 0
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The newly created or pre-existing archive UUID."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ArchiveImportStatus",
+            "description": "Whether a new archive was created."
+          }
+        }
+      },
+      "ArchiveImportRequest": {
+        "type": "object",
+        "description": "Session import request admitted against an owned, active onboarding run.",
+        "required": ["runId", "sessions"],
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active onboarding run."
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveSessionInput"
+            },
+            "description": "Bounded batch of concluded transcripts."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ArchiveImportResponse": {
+        "type": "object",
+        "description": "Import outcomes in input order.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveImportItem"
+            },
+            "description": "One result per submitted archive."
+          }
+        }
+      },
+      "ArchiveImportStatus": {
+        "type": "string",
+        "description": "Outcome of one entry in a successful archive import batch.",
+        "enum": ["added", "duplicate"]
+      },
+      "ArchiveMessageInput": {
+        "type": "object",
+        "description": "A plain-text message in source ordering.",
+        "required": ["role", "content"],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Plain text; never interpreted as ACP, credentials, or tool arguments."
+          },
+          "createdAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Original message timestamp, when provided."
+          },
+          "role": {
+            "$ref": "#/components/schemas/ArchiveRole",
+            "description": "Display role."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ArchivePage": {
+        "type": "object",
+        "description": "One owner-filtered page of archive entries.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveSummary"
+            },
+            "description": "Latest matching archived sessions first."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Pass back unchanged to obtain older entries."
+          }
+        }
+      },
+      "ArchiveRole": {
+        "type": "string",
+        "description": "Attribution for display only. No role can supply runtime instructions.",
+        "enum": ["user", "assistant", "system", "tool"]
+      },
+      "ArchiveSessionInput": {
+        "type": "object",
+        "description": "A concluded transcript identified by the source's stable session ID.",
+        "required": [
+          "source",
+          "externalId",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "messages"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Original creation timestamp."
+          },
+          "externalId": {
+            "type": "string",
+            "description": "Stable identifier within that source."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchiveMessageInput"
+            },
+            "description": "Plain messages in original order."
+          },
+          "source": {
+            "type": "string",
+            "description": "Originating AI tool."
+          },
+          "title": {
+            "type": "string",
+            "description": "Original title."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Original last-modified timestamp."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ArchiveSummary": {
+        "type": "object",
+        "description": "Owner-only history and search summary without message data.",
+        "required": [
+          "id",
+          "source",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ],
+        "properties": {
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time imported into Rox."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Original creation timestamp."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Archive UUID, never a live session UUID."
+          },
+          "source": {
+            "type": "string",
+            "description": "Originating AI tool."
+          },
+          "title": {
+            "type": "string",
+            "description": "Original title."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Original last-modified timestamp."
+          }
+        }
+      },
       "AutoArchiveOverridesBody": {
         "type": "object",
         "description": "One session's choices over its owner's defaults. `null` follows the owner.",
@@ -7113,6 +7665,33 @@
           "name": {
             "type": "string",
             "description": "Upstream tool name."
+          }
+        }
+      },
+      "ContinueArchiveRequest": {
+        "type": "object",
+        "description": "Client-generated live identity, reused for a retry of the same action.",
+        "required": ["sessionId"],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ContinueArchiveResponse": {
+        "type": "object",
+        "description": "The new live session is distinct from the immutable archive.",
+        "required": ["archiveId", "sessionId"],
+        "properties": {
+          "archiveId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -8436,9 +9015,6 @@
         ],
         "description": "One event as the agent's computer reads it."
       },
-      "RoxUserIdStr": {
-        "type": "string"
-      },
       "MailReceived": {
         "type": "object",
         "description": "`mail.received`.",
@@ -9657,6 +10233,9 @@
           }
         ],
         "description": "What made a routine fire."
+      },
+      "RoxUserIdStr": {
+        "type": "string"
       },
       "SandboxSize": {
         "type": "string",

@@ -908,6 +908,175 @@ export type AppConnectedRequest = {
 export type ArchiveCause = 'user' | 'pull_request_merged' | 'runtime_closed';
 
 /**
+ * The owner-visible backlink from a live session to its archive.
+ */
+export type ArchiveContext = {
+    archiveId: string;
+};
+
+/**
+ * Owner-only archive transcript.
+ */
+export type ArchiveDetail = ArchiveSummary & {
+    /**
+     * Original plain-text messages.
+     */
+    messages: Array<ArchiveMessageInput>;
+};
+
+/**
+ * A stable archive API error, with no archive text or internal diagnostics.
+ */
+export type ArchiveErrorBody = {
+    code: string;
+    message: string;
+};
+
+/**
+ * Result for a particular input position.
+ */
+export type ArchiveImportItem = {
+    /**
+     * Zero-based index of the input.
+     */
+    index: number;
+    /**
+     * The newly created or pre-existing archive UUID.
+     */
+    sessionId: string;
+    /**
+     * Whether a new archive was created.
+     */
+    status: ArchiveImportStatus;
+};
+
+/**
+ * Session import request admitted against an owned, active onboarding run.
+ */
+export type ArchiveImportRequest = {
+    /**
+     * Active onboarding run.
+     */
+    runId: string;
+    /**
+     * Bounded batch of concluded transcripts.
+     */
+    sessions: Array<ArchiveSessionInput>;
+};
+
+/**
+ * Import outcomes in input order.
+ */
+export type ArchiveImportResponse = {
+    /**
+     * One result per submitted archive.
+     */
+    items: Array<ArchiveImportItem>;
+};
+
+/**
+ * Outcome of one entry in a successful archive import batch.
+ */
+export type ArchiveImportStatus = 'added' | 'duplicate';
+
+/**
+ * A plain-text message in source ordering.
+ */
+export type ArchiveMessageInput = {
+    /**
+     * Plain text; never interpreted as ACP, credentials, or tool arguments.
+     */
+    content: string;
+    /**
+     * Original message timestamp, when provided.
+     */
+    createdAt?: string | null;
+    /**
+     * Display role.
+     */
+    role: ArchiveRole;
+};
+
+/**
+ * One owner-filtered page of archive entries.
+ */
+export type ArchivePage = {
+    /**
+     * Latest matching archived sessions first.
+     */
+    items: Array<ArchiveSummary>;
+    /**
+     * Pass back unchanged to obtain older entries.
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * Attribution for display only. No role can supply runtime instructions.
+ */
+export type ArchiveRole = 'user' | 'assistant' | 'system' | 'tool';
+
+/**
+ * A concluded transcript identified by the source's stable session ID.
+ */
+export type ArchiveSessionInput = {
+    /**
+     * Original creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Stable identifier within that source.
+     */
+    externalId: string;
+    /**
+     * Plain messages in original order.
+     */
+    messages: Array<ArchiveMessageInput>;
+    /**
+     * Originating AI tool.
+     */
+    source: string;
+    /**
+     * Original title.
+     */
+    title: string;
+    /**
+     * Original last-modified timestamp.
+     */
+    updatedAt: string;
+};
+
+/**
+ * Owner-only history and search summary without message data.
+ */
+export type ArchiveSummary = {
+    /**
+     * Time imported into Rox.
+     */
+    archivedAt: string;
+    /**
+     * Original creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Archive UUID, never a live session UUID.
+     */
+    id: string;
+    /**
+     * Originating AI tool.
+     */
+    source: string;
+    /**
+     * Original title.
+     */
+    title: string;
+    /**
+     * Original last-modified timestamp.
+     */
+    updatedAt: string;
+};
+
+/**
  * One session's choices over its owner's defaults. `null` follows the owner.
  */
 export type AutoArchiveOverridesBody = {
@@ -1086,7 +1255,7 @@ export type Caller = {
 /**
  * Harness names accepted by the capability-discovery endpoint.
  */
-export type CapabilityHarnessDto = 'in-memory' | 'cursor' | 'macrod';
+export type CapabilityHarnessDto = 'in-memory' | 'cursor' | 'roxd';
 
 /**
  * The latest capture attempt.
@@ -1567,6 +1736,21 @@ export type ConnectorTool = {
      * Upstream tool name.
      */
     name: string;
+};
+
+/**
+ * Client-generated live identity, reused for a retry of the same action.
+ */
+export type ContinueArchiveRequest = {
+    sessionId: string;
+};
+
+/**
+ * The new live session is distinct from the immutable archive.
+ */
+export type ContinueArchiveResponse = {
+    archiveId: string;
+    sessionId: string;
 };
 
 /**
@@ -2539,8 +2723,6 @@ export type LoggedEvent = TeammateEvent & {
     traceparent?: string | null;
 };
 
-export type RoxUserIdStr = string;
-
 /**
  * `mail.received`.
  */
@@ -2627,7 +2809,7 @@ export type MessageSuggestions = {
 /**
  * Harness names accepted by the model discovery endpoint.
  */
-export type ModelHarnessDto = 'in-memory' | 'cursor' | 'macrod';
+export type ModelHarnessDto = 'in-memory' | 'cursor' | 'roxd';
 
 /**
  * Monthly ordinal weekday, such as the first Friday.
@@ -3303,6 +3485,8 @@ export type RoutineCause = {
     event_id: string;
     type: 'event';
 };
+
+export type RoxUserIdStr = string;
 
 /**
  * Named compute tier for a managed sandbox.
@@ -4349,6 +4533,75 @@ export type CreateAgentSessionResponses = {
 
 export type CreateAgentSessionResponse2 = CreateAgentSessionResponses[keyof CreateAgentSessionResponses];
 
+export type ListAgentArchivesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        q?: string;
+        before?: string;
+        limit?: number;
+    };
+    url: '/agent-sessions/archives';
+};
+
+export type ListAgentArchivesErrors = {
+    400: ArchiveErrorBody;
+};
+
+export type ListAgentArchivesError = ListAgentArchivesErrors[keyof ListAgentArchivesErrors];
+
+export type ListAgentArchivesResponses = {
+    200: ArchivePage;
+};
+
+export type ListAgentArchivesResponse = ListAgentArchivesResponses[keyof ListAgentArchivesResponses];
+
+export type GetAgentArchiveData = {
+    body?: never;
+    path: {
+        archive_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/archives/{archive_id}';
+};
+
+export type GetAgentArchiveErrors = {
+    404: ArchiveErrorBody;
+};
+
+export type GetAgentArchiveError = GetAgentArchiveErrors[keyof GetAgentArchiveErrors];
+
+export type GetAgentArchiveResponses = {
+    200: ArchiveDetail;
+};
+
+export type GetAgentArchiveResponse = GetAgentArchiveResponses[keyof GetAgentArchiveResponses];
+
+export type ContinueAgentArchiveData = {
+    body: ContinueArchiveRequest;
+    path: {
+        archive_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/archives/{archive_id}/continue';
+};
+
+export type ContinueAgentArchiveErrors = {
+    400: ArchiveErrorBody;
+    403: ArchiveErrorBody;
+    404: ArchiveErrorBody;
+    409: ArchiveErrorBody;
+    429: ArchiveErrorBody;
+};
+
+export type ContinueAgentArchiveError = ContinueAgentArchiveErrors[keyof ContinueAgentArchiveErrors];
+
+export type ContinueAgentArchiveResponses = {
+    200: ContinueArchiveResponse;
+};
+
+export type ContinueAgentArchiveResponse = ContinueAgentArchiveResponses[keyof ContinueAgentArchiveResponses];
+
 export type AgentSessionsForPullRequestData = {
     body: PullRequestUrl;
     path?: never;
@@ -4390,6 +4643,30 @@ export type AgentSessionsForPullRequestsResponses = {
 };
 
 export type AgentSessionsForPullRequestsResponse = AgentSessionsForPullRequestsResponses[keyof AgentSessionsForPullRequestsResponses];
+
+export type ImportAgentSessionsData = {
+    body: ArchiveImportRequest;
+    path?: never;
+    query?: never;
+    url: '/agent-sessions/import';
+};
+
+export type ImportAgentSessionsErrors = {
+    400: ArchiveErrorBody;
+    403: ArchiveErrorBody;
+    409: ArchiveErrorBody;
+    413: ArchiveErrorBody;
+    429: ArchiveErrorBody;
+    503: ArchiveErrorBody;
+};
+
+export type ImportAgentSessionsError = ImportAgentSessionsErrors[keyof ImportAgentSessionsErrors];
+
+export type ImportAgentSessionsResponses = {
+    200: ArchiveImportResponse;
+};
+
+export type ImportAgentSessionsResponse = ImportAgentSessionsResponses[keyof ImportAgentSessionsResponses];
 
 export type PreviewAgentSessionsData = {
     body: PreviewAgentSessionsRequest;
@@ -4580,6 +4857,27 @@ export type ReportAgentSessionAppConnectedResponses = {
      */
     202: unknown;
 };
+
+export type GetAgentSessionArchiveContextData = {
+    body?: never;
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/{session_id}/archive-context';
+};
+
+export type GetAgentSessionArchiveContextErrors = {
+    404: ArchiveErrorBody;
+};
+
+export type GetAgentSessionArchiveContextError = GetAgentSessionArchiveContextErrors[keyof GetAgentSessionArchiveContextErrors];
+
+export type GetAgentSessionArchiveContextResponses = {
+    200: ArchiveContext;
+};
+
+export type GetAgentSessionArchiveContextResponse = GetAgentSessionArchiveContextResponses[keyof GetAgentSessionArchiveContextResponses];
 
 export type SetAgentSessionArchivedData = {
     body: SetAgentSessionArchivedRequest;

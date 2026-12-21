@@ -2,7 +2,7 @@
 use super::{models::*, ports::*};
 use chrono::{Duration, NaiveDate, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 use tracing::Instrument;
 
 pub struct MemoryServiceImpl<R> {
@@ -68,7 +68,7 @@ impl<R: ComposedMemoryRepo> MemoryService for MemoryServiceImpl<R> {
         self.repo.explicit(user).await
     }
 
-    /// Only this user-invoked operation writes explicit memory. Generation never does.
+    /// Apply one manual line edit. Generation never writes explicit memory.
     #[tracing::instrument(skip_all, err)]
     async fn update_memory(
         &self,
@@ -87,7 +87,61 @@ impl<R: ComposedMemoryRepo> MemoryService for MemoryServiceImpl<R> {
                 .review(user.clone(), MemoryKind::Explicit, &content)
                 .await?;
         }
-        self.repo.save_explicit(&user, revision, &content).await
+        self.repo.save_explicit(&user, revision, &content, edit).await
+    }
+
+    #[tracing::instrument(skip_all)]
+    async fn import_explicit_memory(
+        &self,
+        user: RoxUserIdStr<'static>,
+        request: &ImportExplicitMemoryRequest,
+    ) -> Result<ImportExplicitMemoryResponse> {
+        if request.lines.is_empty()
+            || request.lines.len() > MAX_IMPORT_MEMORY_LINES
+            || request.lines.iter().map(String::len).sum::<usize>() > MAX_IMPORT_MEMORY_BODY_BYTES
+        {
+            return Err(MemoryError::InvalidImportBatch);
+        }
+        self.repo.check_import_run(&user, request.run_id).await?;
+
+        let mut candidates = Vec::with_capacity(request.lines.len());
+        for line in &request.lines {
+            let candidate = if !valid_explicit_line(line) {
+                Err(MemoryImportReason::InvalidLine)
+            } else {
+                let line = line.trim();
+                match self.judge.review(user.clone(), MemoryKind::Explicit, line).await {
+                    Ok(()) => Ok(line),
+                    Err(MemoryError::Rejected(_)) => Err(MemoryImportReason::Privacy),
+                    // Never expose a provider's response, and never save unchecked content.
+                    Err(_) => return Err(MemoryError::ReviewUnavailable),
+                }
+            };
+            candidates.push(candidate);
+        }
+
+        // A concurrent edit can change duplicates or free capacity. Recompute against
+        // the new revision without paying for (or changing) the privacy decisions.
+        for attempt in 0..4 {
+            let current = self.repo.explicit(&user).await?;
+            let (items, content, appended) = merge_import(&current.content, &candidates);
+            match self
+                .repo
+                .save_import(
+                    &user,
+                    request.run_id,
+                    current.revision,
+                    content.as_deref().unwrap_or(&current.content),
+                    appended,
+                )
+                .await
+            {
+                Ok(()) => return Ok(ImportExplicitMemoryResponse { items }),
+                Err(MemoryError::Conflict) if attempt < 3 => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Err(MemoryError::Conflict)
     }
 
     /// Professional activity is visible only to its owner and current teammates.
@@ -114,6 +168,64 @@ impl<R: ComposedMemoryRepo> MemoryService for MemoryServiceImpl<R> {
         }
         self.repo.activity(&user, start, end).await
     }
+}
+
+fn normalize_memory_line(line: &str) -> String {
+    let mut key = String::with_capacity(line.len());
+    for word in line.split_whitespace() {
+        if !key.is_empty() {
+            key.push(' ');
+        }
+        key.extend(word.chars().flat_map(char::to_lowercase));
+    }
+    key
+}
+
+fn merge_import(
+    current: &str,
+    candidates: &[std::result::Result<&str, MemoryImportReason>],
+) -> (Vec<MemoryImportItem>, Option<String>, usize) {
+    use MemoryImportStatus::*;
+
+    let mut seen: HashSet<_> = current.lines().map(normalize_memory_line).collect();
+    let mut accepted = Vec::new();
+    let mut size = current.len();
+    let items = candidates
+        .iter()
+        .enumerate()
+        .map(|(index, candidate)| {
+            let (status, reason) = match *candidate {
+                Err(reason) => (Rejected, Some(reason)),
+                Ok(line) => {
+                    let key = normalize_memory_line(line);
+                    let next_size = size + usize::from(size != 0) + line.len();
+                    if seen.contains(&key) {
+                        (Duplicate, None)
+                    } else if next_size > MAX_EXPLICIT_MEMORY_BYTES {
+                        (Rejected, Some(MemoryImportReason::Capacity))
+                    } else {
+                        seen.insert(key);
+                        size = next_size;
+                        accepted.push(line);
+                        (Added, None)
+                    }
+                }
+            };
+            MemoryImportItem { index, status, reason }
+        })
+        .collect();
+    let content = (!accepted.is_empty()).then(|| {
+        let mut content = String::with_capacity(size);
+        content.push_str(current);
+        for line in &accepted {
+            if !content.is_empty() {
+                content.push('\n');
+            }
+            content.push_str(line);
+        }
+        content
+    });
+    (items, content, accepted.len())
 }
 
 /// Claims of one day before it is given up: what passed review is committed and

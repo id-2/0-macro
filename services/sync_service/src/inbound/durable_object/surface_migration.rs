@@ -26,6 +26,13 @@ use crate::{
 
 const SOURCE_KEY: &str = "SURFACE_MIGRATION_SOURCE";
 const TARGET_KEY: &str = "SURFACE_MIGRATION_TARGET";
+const ROLLBACK_LEASE_MS: u64 = 60_000;
+
+#[derive(Deserialize)]
+struct RollbackFenceRequest {
+    operation_id: Uuid,
+    expected_version: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct SnapshotProof {
@@ -64,6 +71,52 @@ pub(super) enum SourceState {
     Sealed(SnapshotProof),
     Retired(SnapshotProof),
     Thawed(SnapshotProof),
+    RollbackFence { operation_id: Uuid, expires_at_ms: u64 },
+}
+
+impl SourceState {
+    fn writable_at(&self, now_ms: u64) -> bool {
+        match self {
+            Self::Live | Self::Thawed(_) => true,
+            Self::RollbackFence { expires_at_ms, .. } => now_ms >= *expires_at_ms,
+            _ => false,
+        }
+    }
+}
+
+fn same_frontiers(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    let mut left: Vec<_> = a.split('|').collect();
+    let mut right: Vec<_> = b.split('|').collect();
+    left.sort_unstable();
+    right.sort_unstable();
+    left == right
+}
+
+#[cfg(test)]
+mod rollback_fence_tests {
+    use super::*;
+
+    #[test]
+    fn lease_expires_without_a_release_and_does_not_thaw_retired_sessions() {
+        let lease = SourceState::RollbackFence {
+            operation_id: Uuid::nil(),
+            expires_at_ms: 100,
+        };
+        assert!(!lease.writable_at(99));
+        assert!(lease.writable_at(100));
+        assert!(lease.writable_at(101));
+        assert!(!SourceState::Freezing(Uuid::nil()).writable_at(101));
+    }
+
+    #[test]
+    fn rejects_new_or_missing_frontiers_but_accepts_same_revision_in_different_order() {
+        assert!(same_frontiers("3@1|2@2", "2@2|3@1"));
+        assert!(!same_frontiers("3@1|2@2", "2@2|4@1"));
+        assert!(!same_frontiers("3@1|2@2", "2@2"));
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,10 +195,7 @@ impl SyncSession {
     }
 
     pub(super) async fn source_blocked(&self) -> Result<bool> {
-        Ok(!matches!(
-            self.source_state().await?,
-            SourceState::Live | SourceState::Thawed(_)
-        ))
+        Ok(!self.source_state().await?.writable_at(worker::Date::now().as_millis()))
     }
 
     async fn store_source(&self, value: SourceState) -> Result<()> {
@@ -219,6 +269,12 @@ impl SyncSession {
         let Ok(source_id) = Uuid::parse_str(id) else {
             return Ok(response(400));
         };
+        if operation == "rollback-fence" {
+            let Ok(body) = req.json::<RollbackFenceRequest>().await else {
+                return Ok(response(400));
+            };
+            return self.acquire_rollback_fence(id, body).await;
+        }
         if operation == "freeze" {
             let Ok(body) = req.json::<FreezeRequest>().await else {
                 return Ok(response(400));
@@ -288,6 +344,40 @@ impl SyncSession {
         Response::from_json(&proof)
     }
 
+    // The callback barrier serializes this comparison and lease write with every
+    // local HTTP and socket mutation. It never erases or rewrites content.
+    async fn acquire_rollback_fence(
+        &self,
+        document_id: &str,
+        request: RollbackFenceRequest,
+    ) -> Result<Response> {
+        if request.expected_version.len() > 32_768 {
+            return Ok(response(400));
+        }
+        let now = worker::Date::now().as_millis();
+        let current = self.source_state().await?;
+        if !current.writable_at(now)
+            && !matches!(current, SourceState::RollbackFence { operation_id, .. } if operation_id == request.operation_id)
+        {
+            return Ok(response(423));
+        }
+        let storage = get_snapshot_storage(&self.env, &self.state, document_id.to_owned())?;
+        if !storage.has_snapshot().await? {
+            return Ok(response(404));
+        }
+        self.maybe_set_document_id(document_id).await?;
+        let state = DocumentState::try_from_snapshot(&self.authoritative_snapshot().await?)?;
+        if !same_frontiers(&state.version_id(), &request.expected_version) {
+            return Ok(response(409));
+        }
+        self.store_source(SourceState::RollbackFence {
+            operation_id: request.operation_id,
+            expires_at_ms: worker::Date::now().as_millis() + ROLLBACK_LEASE_MS,
+        }).await?;
+        self.close_migration_writers()?;
+        Ok(response(204))
+    }
+
     async fn freeze_source(
         &self,
         req: &Request,
@@ -311,6 +401,8 @@ impl SyncSession {
             SourceState::Freezing(expected) if expected == operation_id => {}
             SourceState::Live => {}
             SourceState::Thawed(proof) if proof.operation_id != operation_id => {}
+            state @ SourceState::RollbackFence { .. }
+                if state.writable_at(worker::Date::now().as_millis()) => {}
             _ => return Ok(response(409)),
         }
         let storage = get_snapshot_storage(&self.env, &self.state, id.to_owned())?;

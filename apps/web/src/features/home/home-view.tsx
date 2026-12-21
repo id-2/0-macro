@@ -27,6 +27,7 @@ import { HomeReturnBreadcrumb } from './components/HomeReturnBreadcrumb';
 import { HomeSetupPromotion } from './components/HomeSetupPromotion';
 import { HomeTabs } from './components/HomeTabs';
 import { HomeViewLayout } from './components/HomeViewLayout';
+import { type AgentSetup, createAgentSetup } from './create-agent-setup';
 import {
   type HomePreviewOptions,
   HomeViewProvider,
@@ -34,6 +35,11 @@ import {
 } from './home-view-context';
 import { homeTour } from './tour';
 import type { HomeViewStateOptions } from './types';
+
+const AgentSetupDialog = lazyNamed(
+  () => import('./components/AgentSetupDialog'),
+  'AgentSetupDialog'
+);
 
 const HomeProjectPreview = lazyNamed(
   () => import('./components/HomeProjectPreview'),
@@ -63,6 +69,7 @@ function HomeFallback() {
 }
 
 function HomeListPane(props: {
+  setup: AgentSetup;
   hasPreview: boolean;
   onPreviewEntityChange: (
     entity: PreviewSelection | undefined,
@@ -89,7 +96,11 @@ function HomeListPane(props: {
       footer={
         <>
           <AdditiveSlot slot="home-section" props={{}} />
-          <HomeSetupPromotion class="px-(--sidebar-gutter) py-2" />
+          <HomeSetupPromotion
+            class="px-(--sidebar-gutter) py-2"
+            status={props.setup.status()}
+            onOpen={() => props.setup.show(true)}
+          />
         </>
       }
     >
@@ -108,6 +119,7 @@ function HomeListPane(props: {
 }
 
 function HomeViewRoot() {
+  const setup = createAgentSetup();
   const inlinePreviewLayout = useInlinePreviewLayout();
   const panel = useSplitPanelOrThrow();
   const { previewTarget, calendarOpen, openPreview, closePreview } =
@@ -145,6 +157,7 @@ function HomeViewRoot() {
               list={
                 <Suspense fallback={<HomeListPaneSkeleton />}>
                   <HomeListPane
+                    setup={setup}
                     hasPreview={previewTarget() !== undefined || calendarOpen()}
                     onPreviewEntityChange={onPreviewEntityChange}
                     onNewChat={newChat}
@@ -168,6 +181,11 @@ function HomeViewRoot() {
             </HomeViewLayout>
           </SplitPanel.Body>
         </SplitPanel.Root>
+        <Show when={setup.open()}>
+          <Suspense>
+            <AgentSetupDialog setup={setup} />
+          </Suspense>
+        </Show>
       </StaticMarkdownContext>
     </ListEntityMetadataQueryProvider>
   );

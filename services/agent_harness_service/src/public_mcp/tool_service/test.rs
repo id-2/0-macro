@@ -719,6 +719,33 @@ mod code_mode {
             .collect()
     }
 
+    #[tokio::test]
+    async fn setup_prompt_is_discoverable_and_delivers_the_consent_instructions() {
+        let app = app(Arc::new(Runs::default()));
+        let listed = rpc(app.clone(), "owner@example.com", "prompts/list", serde_json::json!({})).await;
+        assert_eq!(listed["result"]["prompts"][0]["name"], "rox-setup");
+
+        let prompt = rpc(
+            app.clone(),
+            "owner@example.com",
+            "prompts/get",
+            serde_json::json!({"name": "rox-setup"}),
+        ).await;
+        assert_eq!(prompt["result"]["messages"][0]["role"], "user");
+        let content = prompt["result"]["messages"][0]["content"]["text"]
+            .as_str().expect("setup prompt text");
+        assert!(content.contains("rox_onboarding_start"));
+        assert!(content.contains("never copy passwords"));
+
+        let unknown = rpc(
+            app,
+            "owner@example.com",
+            "prompts/get",
+            serde_json::json!({"name": "not-rox-setup"}),
+        ).await;
+        assert_eq!(unknown["error"]["code"], -32602);
+    }
+
     /// Every handshake at every protocol version the server supports, for
     /// every kind of caller, describes the tools that caller is listed, and
     /// no others. A handshake that falls back to rmcp's default (`get_info`)

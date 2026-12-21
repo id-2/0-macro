@@ -6,6 +6,8 @@
 //!
 //! Domain layer: models, ports, and the onboarding service.
 
+pub mod agent;
+pub mod chat_export;
 pub mod models;
 pub mod ports;
 pub mod service;

@@ -3,7 +3,12 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import {
   CallToolRequestSchema,
   ErrorCode,
+  GetPromptRequestSchema,
+  type GetPromptResult,
+  GetPromptResultSchema,
+  ListPromptsRequestSchema,
   ListToolsRequestSchema,
+  ListToolsResultSchema,
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import { type Span, Telemetry } from '@rox-one/observability';
@@ -46,6 +51,19 @@ export const PROTECTED_RESOURCE_PATH = '/.well-known/oauth-protected-resource';
 export const OPENAI_APPS_CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 
 const SERVER_INFO = { name: 'macro', title: 'Macro', version: '1.0.0' };
+const SETUP_PROMPT = 'rox-setup';
+const START_INSTRUCTIONS =
+  'When the user asks to set up Rox, call rox_onboarding_status and rox_onboarding_start (or use /rox-setup). Ask before importing and do not copy secrets.';
+const SETUP_TOOLS = {
+  rox_onboarding_status: true,
+  rox_onboarding_start: true,
+  rox_onboarding_advance: true,
+  rox_onboarding_import_memory: true,
+  rox_onboarding_import_sessions: true,
+  rox_onboarding_connections: true,
+  rox_onboarding_request_connections: true,
+  rox_onboarding_workspace: true,
+};
 
 /** The tool that turns person tokens back into names and emails. */
 export const PEOPLE_TOOL = 'people_read';
@@ -216,6 +234,31 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
   const mode = config.EFFECT_POLICY_MODE;
   const profiles = mode === 'off' ? undefined : config.EFFECT_POLICY_PROFILES;
   const viewers = new Map<string, Promise<string>>();
+  const bridgeUrl = `${config.AUTHORIZATION_SERVER_URL.replace(/\/+$/, '')}/chatgpt-mcp`;
+
+  async function bridge(
+    token: string,
+    method: string,
+    params: Record<string, unknown>
+  ) {
+    const response = await fetch(bridgeUrl, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+        'mcp-protocol-version': '2025-11-25',
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (response.status === 401 || response.status === 403) return undefined;
+    if (!response.ok) throw new Error('Rox MCP bridge unavailable');
+    const message = (await response.json()) as { result?: unknown };
+    if (message.result === undefined) throw new Error('Rox MCP bridge failed');
+    return message.result;
+  }
 
   function record(
     span: Pick<Span, 'setAttr'>,
@@ -415,12 +458,47 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
     });
   }
 
-  function mcpServer(token: string) {
-    const server = new Server(SERVER_INFO, { capabilities: { tools: {} } });
-    server.setRequestHandler(ListToolsRequestSchema, () => ({
-      tools: [...listed, PEOPLE_LISTED],
+  function mcpServer(token: string, prompt: GetPromptResult) {
+    const active = prompt.messages.find((message) => message.content.type === 'text');
+    const text = active?.content.type === 'text' ? active.content.text : '';
+    const guidance = text.split('\n\n').find((section) => section.startsWith('Rox setup is in progress.'));
+    const server = new Server(SERVER_INFO, {
+      capabilities: { tools: {}, prompts: {} },
+      instructions: guidance ? `${START_INSTRUCTIONS}\n\n${guidance}` : START_INSTRUCTIONS,
+    });
+    server.setRequestHandler(ListPromptsRequestSchema, () => ({
+      prompts: [{
+        name: SETUP_PROMPT,
+        title: 'Set up Rox',
+        description: 'Start or resume setting up your Rox workspace with your AI.',
+      }],
     }));
+    server.setRequestHandler(GetPromptRequestSchema, (request) => {
+      if (request.params.name !== SETUP_PROMPT)
+        throw new McpError(ErrorCode.InvalidParams, 'Unknown prompt');
+      return prompt;
+    });
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      const bridged = ListToolsResultSchema.parse(await bridge(token, 'tools/list', {}));
+      return { tools: [
+        ...listed,
+        PEOPLE_LISTED,
+        ...bridged.tools.filter((tool) => Object.hasOwn(SETUP_TOOLS, tool.name)),
+      ] };
+    });
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      if (Object.hasOwn(SETUP_TOOLS, request.params.name))
+        return withToolSpan(async (span) => {
+          span.setAttr('mcp.tool', request.params.name);
+          if (mode === 'enforce' && !profiles?.get(await bearerKey(token))?.operations.includes(request.params.name))
+            return refuse(span, 'profile');
+          if (mode === 'shadow')
+            record(span, { decision: 'deny', reason: 'unmapped', effects: [] });
+          const result = await bridge(token, 'tools/call', request.params);
+          if (!result || typeof result !== 'object')
+            return errorResult(new OperationError('forbidden', 'Sign in to Rox again.'));
+          return (await personTokens(token).conceal(result)) as OperationResult;
+        });
       if (request.params.name === PEOPLE_TOOL)
         return withToolSpan(async (span) => {
           span.setAttr('mcp.tool', PEOPLE_TOOL);
@@ -465,7 +543,18 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
     const token = bearerToken(request);
     if (!token) return unauthorized(config);
 
-    const server = mcpServer(token);
+    let prompt: GetPromptResult;
+    try {
+      // A Bearer-looking header is not authentication. The same broker that
+      // issued the credential verifies its signature, grant, and MCP scope
+      // before the Worker forwards it, including discovery calls.
+      const result = await bridge(token, 'prompts/get', { name: SETUP_PROMPT });
+      if (!result) return unauthorized(config);
+      prompt = GetPromptResultSchema.parse(result);
+    } catch {
+      return Response.json({ error: 'temporarily_unavailable' }, { status: 503 });
+    }
+    const server = mcpServer(token, prompt);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

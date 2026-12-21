@@ -102,6 +102,7 @@ pub fn code_challenge_for(verifier: &str) -> String {
 pub struct FakeInflightAuth {
     pending: Mutex<HashMap<String, PendingAuthorization>>,
     issued: Mutex<HashMap<String, IssuedAuthorizationCode>>,
+    refresh: Mutex<HashMap<String, (RefreshTokenBinding, RefreshToken, bool)>>,
 }
 
 impl FakeInflightAuth {
@@ -185,6 +186,38 @@ impl InflightAuthStore for FakeInflightAuth {
 
     async fn take_issued(&self, code: &str) -> anyhow::Result<Option<IssuedAuthorizationCode>> {
         Ok(self.issued.lock().expect("issued lock").remove(code))
+    }
+
+    async fn store_refresh_secret(
+        &self, digest: &str, binding: &RefreshTokenBinding, upstream: &RefreshToken,
+    ) -> anyhow::Result<()> {
+        self.refresh.lock().expect("refresh lock").insert(
+            digest.to_owned(), (binding.clone(), upstream.clone(), false),
+        );
+        Ok(())
+    }
+
+    async fn read_refresh_secret(
+        &self, digest: &str, binding: &RefreshTokenBinding, claim: bool,
+    ) -> anyhow::Result<Option<RefreshToken>> {
+        let mut refresh = self.refresh.lock().expect("refresh lock");
+        let Some((stored, upstream, claimed)) = refresh.get_mut(digest) else {
+            return Ok(None);
+        };
+        if stored != binding || (claim && *claimed) {
+            return Ok(None);
+        }
+        *claimed |= claim;
+        Ok(Some(upstream.clone()))
+    }
+
+    async fn release_refresh_claim(&self, digest: &str, binding: &RefreshTokenBinding) -> anyhow::Result<()> {
+        if let Some((stored, _, claimed)) = self.refresh.lock().expect("refresh lock").get_mut(digest)
+            && stored == binding
+        {
+            *claimed = false;
+        }
+        Ok(())
     }
 
     async fn cleanup_expired(&self) -> anyhow::Result<()> {
