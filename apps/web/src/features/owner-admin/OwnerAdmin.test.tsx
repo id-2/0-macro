@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Directory } from './Directory';
 import { OwnerAdminProvider, OwnerAdminRoot, useOwnerAdmin } from './OwnerAdmin';
 import { Services } from './Services';
+import { Usage } from './Usage';
 import type { OwnerAdminClient } from './client';
 
 afterEach(() => {
@@ -239,6 +240,41 @@ describe('source gaps', () => {
     // Unknown markers are present; a bare zero must not stand in for them.
     const unknowns = document.querySelectorAll('.owner-unknown');
     expect(unknowns.length).toBeGreaterThan(0);
+  });
+});
+
+describe('bots’ spend', () => {
+  it('stands apart from the ledger’s total and says what has no price', async () => {
+    const client = mockClient({
+      readDomain: async () => ({
+        items: [{ usage_id: 1, model: 'chat-model', cost_usd: 2 }],
+        next_offset: null,
+      }),
+    });
+    const asked: { from: string; until: string }[] = [];
+    render(() => (
+      <OwnerAdminProvider client={client} initialSection="spend">
+        <Usage
+          search=""
+          loadBots={async (_ctx, window) => {
+            asked.push(window);
+            return { usd: 7.25, calls: 40, unpriced: 3 };
+          }}
+        />
+      </OwnerAdminProvider>
+    ));
+
+    const bots = (await screen.findByText('7.2500')).closest('dd');
+    expect(bots?.textContent).toContain('без цены: 3');
+    const total = await screen.findByText('Стоимость, USD');
+    expect(total.nextElementSibling?.textContent).toBe('2.0000');
+
+    // The console opens on seven days.
+    const [window] = asked;
+    if (!window) throw new Error('The bots’ spend was not read');
+    expect(Date.parse(window.until) - Date.parse(window.from)).toBe(
+      7 * 24 * 3_600_000
+    );
   });
 });
 

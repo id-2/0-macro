@@ -1,3 +1,4 @@
+import { useDefaultTimeZone } from '@app/features/calendar-time-zone/calendar-time-zone';
 import { useSchedulesQuery } from '@app/features/routines/queries/schedules';
 import { useConnectors } from '@queries/connectors';
 import type { Accessor } from 'solid-js';
@@ -7,11 +8,14 @@ import type {
   Read,
 } from '../context/bot-profile-context';
 import { useActivitySource, useWorkSteps } from './activity';
+import { useAutomationsSource, useRunsSource } from './automations';
 import { useBotSource } from './bot';
 import { bothReads, readOf } from './http';
+import { useProfileLinks } from './links';
 import { useMemoryRead, useMemorySource } from './memory';
 import { usePermissionsSource } from './permissions';
 import { useSkillsSource } from './skills';
+import { useSpendSource } from './spend';
 
 function useConnectedApps(): Read<string[]> {
   const connectors = useConnectors();
@@ -59,4 +63,9 @@ export const botProfileCapabilities: BotProfileCapabilities = {
   permissions: usePermissionsSource,
   belongings: useBelongings,
   connectedApps: useConnectedApps,
+  timeZone: useDefaultTimeZone,
+  automations: useAutomationsSource,
+  runs: useRunsSource,
+  spend: useSpendSource,
+  links: useProfileLinks,
 };

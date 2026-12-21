@@ -23,7 +23,15 @@ import type {
   BotReach,
   ProfileBot,
 } from '../core/profile-bot';
+import type { BotProfileTab } from '../core/route';
 import type { BotSkill } from '../core/skills';
+import type {
+  Automation,
+  AutomationPriority,
+  AutomationRuns,
+  BotAutomations,
+} from '../schedule/automations';
+import type { BotCaps, SpendLimit, SpendReport } from '../spend/spend';
 
 /** Something loaded. Once it is ready, a failed refresh keeps the last data. */
 export type Read<T> = {
@@ -88,6 +96,32 @@ export type PermissionsSource = {
   revoke(grantId: string): Promise<Outcome>;
 };
 
+export type AutomationsSource = {
+  automations: Read<BotAutomations>;
+  /** Which automations stop first as the daily limit runs out. */
+  setPriority(
+    automationId: string,
+    priority: AutomationPriority
+  ): Promise<Outcome>;
+};
+
+/** What the automations' runs cost, and which events set them off. */
+export type RunsSource = Read<AutomationRuns>;
+
+export type SpendSource = {
+  limit: Read<SpendLimit>;
+  report: Read<SpendReport>;
+  /** Saves both caps; one left out is taken away. */
+  saveCaps(caps: BotCaps): Promise<Outcome>;
+};
+
+/** Where the schedule's and the spend's links lead. */
+export type ProfileLinks = {
+  openAutomation(automationId: string): void;
+  openTab(tab: BotProfileTab): void;
+  openPlans(): void;
+};
+
 /** What deleting the bot takes with it. */
 export type Belongings = {
   automations: number;
@@ -109,6 +143,13 @@ export type BotProfileCapabilities = {
   belongings(botId: Accessor<string>): Read<Belongings>;
   /** The names of the apps the viewer connected. */
   connectedApps(): Read<string[]>;
+  /** The time zone the owner keeps time in. */
+  timeZone(): Accessor<string>;
+  automations(botId: Accessor<string>): AutomationsSource;
+  runs(automations: Accessor<readonly Automation[]>): RunsSource;
+  /** What the bot spent over the last `days`, today included. */
+  spend(botId: Accessor<string>, days: Accessor<number>): SpendSource;
+  links(botId: Accessor<string>): ProfileLinks;
 };
 
 /** Where the profile's links lead. */

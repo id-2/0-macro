@@ -4,8 +4,10 @@
  */
 export const BOT_PROFILE_TABS = [
   'activity',
+  'schedule',
   'memory',
   'connections',
+  'spend',
   'settings',
 ] as const;
 export type BotProfileTab = (typeof BOT_PROFILE_TABS)[number];

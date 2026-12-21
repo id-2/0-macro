@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
+import { BotDailyLimitForm, BotDailyLimits } from './BotDailyLimits';
 import type { OwnerReason, TeamLimitRow, TeamLimitsResponse } from './client';
 import {
   type CommandDraft,
@@ -188,6 +189,15 @@ export function TeamLimits(props: { search: string }) {
             <OwnerErrorView error={result.error()!} onRetry={result.refetch} />
           }
         >
+          <Show when={result.data()?.bot_daily_limit}>
+            {(limit) => (
+              <BotDailyLimits
+                limit={limit()}
+                reason={reason()}
+                onApplied={result.refetch}
+              />
+            )}
+          </Show>
           <Show
             when={teams().length > 0}
             fallback={
@@ -394,6 +404,28 @@ export function TeamLimits(props: { search: string }) {
                           draft={draft}
                           onApplied={result.refetch}
                         />
+                      )}
+                    </Show>
+
+                    {/* A command of its own: saving the limits above leaves
+                        the bots' limit alone. Keyed, so what was typed for
+                        one team never lands on another. */}
+                    <Show
+                      keyed
+                      when={result.data()?.bot_daily_limit && team().team_id}
+                    >
+                      {(teamId) => (
+                        <div style={{ 'margin-top': '16px' }}>
+                          <strong>Лимит «Боты» в день</strong>
+                          <BotDailyLimitForm
+                            whom={`для команды «${team().name}»`}
+                            target={{ scope: 'team', team_id: teamId }}
+                            micros={team().bot_daily_limit_micros ?? null}
+                            inherited="общий лимит"
+                            reason={reason()}
+                            onApplied={result.refetch}
+                          />
+                        </div>
                       )}
                     </Show>
                   </div>

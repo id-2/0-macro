@@ -12,6 +12,7 @@ import { AllocationsMatrix } from './AllocationsMatrix';
 import type {
   AllocationsMatrixResponse,
   OwnerAdminClient,
+  OwnerCommand,
   PlatformAdminsResponse,
   SupplyDashboard,
   TeamLimitsResponse,
@@ -333,6 +334,73 @@ describe('TeamLimits', () => {
     await waitFor(() => {
       expect(previewSpy).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('sets the bots’ daily limit for everyone, a team and one person', async () => {
+    const [team] = TEAM_LIMITS_FIXTURE.teams;
+    if (!team) throw new Error('The fixture has no team');
+    const sent: OwnerCommand['action'][] = [];
+    const client = mockClient({
+      readDomain: async (_ctx, _csrf, _domain, query) => ({
+        ...TEAM_LIMITS_FIXTURE,
+        teams: [{ ...team, bot_daily_limit_micros: 80_000_000 }],
+        bot_daily_limit: {
+          default_micros: 50_000_000,
+          platform_micros: null,
+          user: query.bot_limit_user_id
+            ? { user_id: query.bot_limit_user_id, limit_micros: null }
+            : null,
+        },
+      }),
+      previewCommand: async (ctx, csrf, command) => {
+        sent.push(command.action);
+        return mockClient().previewCommand(ctx, csrf, command);
+      },
+    });
+    render(() => (
+      <OwnerAdminProvider client={client} initialSection="team_limits">
+        <TeamLimits search="" />
+      </OwnerAdminProvider>
+    ));
+
+    const set = async (whom: string, amount: string, button: string) => {
+      const input = await screen.findByLabelText<HTMLInputElement>(
+        `Лимит ботов ${whom}, $ в день`
+      );
+      const before = input.value;
+      fireEvent.input(input, { target: { value: amount } });
+      fireEvent.click(await screen.findByRole('button', { name: button }));
+      return before;
+    };
+    expect(await set('для всех', '60', 'Задать лимит ботов для всех')).toBe('');
+    expect(
+      await set(
+        'для команды «Core Engineering»',
+        '',
+        'Убрать лимит ботов для команды «Core Engineering»'
+      )
+    ).toBe('80');
+    fireEvent.input(screen.getByLabelText('Почта или ID человека'), {
+      target: { value: 'Ann@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Показать лимит' }));
+    await set(
+      'для macro|ann@example.com',
+      '0',
+      'Задать лимит ботов для macro|ann@example.com'
+    );
+
+    const change = (target: object, limit_micros: number | null) => ({
+      kind: 'change',
+      domain: 'team_limits',
+      input: { action: 'set_bot_daily_limit', target, limit_micros },
+    });
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent).toEqual([
+      change({ scope: 'platform' }, 60_000_000),
+      change({ scope: 'team', team_id: team.team_id }, null),
+      change({ scope: 'user', user_id: 'macro|ann@example.com' }, 0),
+    ]);
   });
 });
 

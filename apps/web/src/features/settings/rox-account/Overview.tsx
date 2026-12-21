@@ -2,6 +2,9 @@ import { formatLocale, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button, Dialog, Panel } from '@ui';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { BotsRow } from '../../usage/components/bots-row';
+import type { BotsToday } from '../../usage/core/bot-limit';
+import { fetchBotsToday } from '../../usage/queries/bot-limit';
 import {
   SettingsCard,
   SettingsPage,
@@ -33,6 +36,26 @@ function mailStatusText(status: MailProvisionStatus): string {
   }
 }
 
+type LoadBots = (signal: AbortSignal) => Promise<BotsToday>;
+
+function BotsLimit(props: { load: LoadBots }) {
+  // Spend moves all day, so each opening reads it again rather than what the
+  // scope kept from the last one.
+  const openedAt = Date.now();
+  const query = useScopedQuery<BotsToday>(
+    () => `bots-today:${openedAt}`,
+    (ctx) => props.load(ctx.signal)
+  );
+
+  return (
+    <BotsRow
+      today={query.data()}
+      failed={query.error() !== undefined}
+      onRetry={query.refetch}
+    />
+  );
+}
+
 export type OverviewProps = {
   onNavigateTab?: (
     tab:
@@ -42,6 +65,8 @@ export type OverviewProps = {
       | 'Inference Keys'
       | 'Email'
   ) => void;
+  /** Reads what the account's bots spent; the app's own services by default. */
+  loadBots?: LoadBots;
 };
 
 export function Overview(props: OverviewProps) {
@@ -317,6 +342,7 @@ export function Overview(props: OverviewProps) {
                     {data().nextResetAt ?? t('roxAccount.noDataDash')}
                   </span>
                 </SettingsRow>
+                <BotsLimit load={props.loadBots ?? fetchBotsToday} />
                 <Show when={quotasQuery.data()?.anyFallbackActive}>
                   <SettingsRow
                     label="Режим бесплатных моделей"

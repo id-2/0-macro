@@ -18,6 +18,8 @@ import type { Grant, ModeSetting } from '../core/permissions';
 import type { ProfileBot } from '../core/profile-bot';
 import type { BotProfileTab } from '../core/route';
 import type { BotSkill } from '../core/skills';
+import type { AutomationRuns, BotAutomations } from '../schedule/automations';
+import type { SpendLimit, SpendReport } from '../spend/spend';
 
 export const BOT: ProfileBot = {
   id: 'bot-1',
@@ -41,6 +43,25 @@ type Stored = {
   modes: ModeSetting[];
   grants: Grant[];
   automations: number;
+  timeZone: string;
+  schedule: BotAutomations;
+  runs: AutomationRuns;
+  limit: SpendLimit;
+  /** By how many days they cover. */
+  reports: Record<number, SpendReport>;
+};
+
+const NO_SPEND: SpendReport = { days: [], automations: [] };
+
+/** A limit of 50 dollars with nothing spent of it. */
+export const LIMIT: SpendLimit = {
+  limitMicros: 50_000_000,
+  spentMicros: 0,
+  remainingMicros: 50_000_000,
+  level: 'open',
+  resetsAt: '2026-12-22T00:00:00Z',
+  defaultRunCapMicros: 5_000_000,
+  bot: { spentMicros: 0, caps: {} },
 };
 
 const EMPTY: Stored = {
@@ -54,6 +75,11 @@ const EMPTY: Stored = {
   modes: [],
   grants: [],
   automations: 0,
+  timeZone: 'UTC',
+  schedule: { own: [], others: [] },
+  runs: { costs: {}, firings: {} },
+  limit: LIMIT,
+  reports: {},
 };
 
 /** The profile's services in memory: what one mount saves the next one reads. */
@@ -199,6 +225,33 @@ export function createFakeService(initial: Partial<Stored> = {}) {
         memories: memory.own.length,
       })),
     connectedApps: () => read(() => []),
+    timeZone: () => () => stored().timeZone,
+    automations: () => ({
+      automations: read(({ schedule }) => schedule),
+      setPriority: (automationId, priority) =>
+        change(({ schedule }) => ({
+          schedule: {
+            ...schedule,
+            own: schedule.own.map((one) =>
+              one.id === automationId ? { ...one, priority } : one
+            ),
+          },
+        })),
+    }),
+    runs: () => read(({ runs }) => runs),
+    spend: (_, days) => ({
+      limit: read(({ limit }) => limit),
+      report: read(({ reports }) => reports[days()] ?? NO_SPEND),
+      saveCaps: (caps) =>
+        change(({ limit }) => ({
+          limit: { ...limit, bot: { ...limit.bot, caps } },
+        })),
+    }),
+    links: () => ({
+      openAutomation: () => undefined,
+      openTab: () => undefined,
+      openPlans: () => undefined,
+    }),
   };
 
   const answers: [requestId: string, answer: string][] = [];
@@ -229,11 +282,19 @@ export function renderProfile(
   const [tab, setTab] = createSignal(initialTab);
   const deleted: string[] = [];
   const openedSessions: string[] = [];
+  const openedAutomations: string[] = [];
 
   const result = render(() => (
     <BotProfileProvider
       value={{
-        capabilities: service.capabilities,
+        capabilities: {
+          ...service.capabilities,
+          links: () => ({
+            openAutomation: (id) => openedAutomations.push(id),
+            openTab: setTab,
+            openPlans: () => undefined,
+          }),
+        },
         host: {
           openSession: (id) => openedSessions.push(id),
           openChat: () => undefined,
@@ -267,5 +328,5 @@ export function renderProfile(
       <BotProfileRoot location={{ botId: () => BOT.id, tab, setTab }} />
     </BotProfileProvider>
   ));
-  return { ...result, tab, deleted, openedSessions };
+  return { ...result, tab, deleted, openedSessions, openedAutomations };
 }

@@ -143,6 +143,7 @@ use utoipa::OpenApi;
             onboarding_api::dismiss_prompt_handler,
             ai_usage_api::get_usage_handler,
             ai_usage_api::set_pricing_handler,
+            ai_usage_inbound::bot_spend_router::bot_spend,
             connectors_api::list_connectors,
             connectors_api::add_server,
             connectors_api::browse_catalog,
@@ -322,6 +323,10 @@ use utoipa::OpenApi;
                 ai_usage_inbound::models::CompletionUsage,
                 ai_usage_inbound::models::Usage,
                 ai_usage_inbound::models::Price,
+                ai_usage_inbound::bot_spend_router::BotSpendReport,
+                ai_usage_inbound::bot_spend_router::BotSpendDay,
+                ai_usage_inbound::bot_spend_router::BotAutomationSpend,
+                ai_usage_inbound::bot_spend_router::SpendTotals,
                 ai_usage_core::AiFeature,
 
                 // Connectors

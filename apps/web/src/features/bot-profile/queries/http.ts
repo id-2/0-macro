@@ -7,7 +7,11 @@ import { queryReadyGate } from '@queries/gate';
 import type { UseQueryResult } from '@tanstack/solid-query';
 import type { Outcome, Read } from '../context/bot-profile-context';
 
-type Host = 'document-storage-service' | 'cognition-service' | 'agent-harness';
+type Host =
+  | 'document-storage-service'
+  | 'cognition-service'
+  | 'agent-harness'
+  | 'scheduled-action';
 
 type Refusal = Extract<Outcome, { ok: false }>;
 
@@ -20,6 +24,20 @@ export function read<T extends ObjectLike>(
 ): Promise<T> {
   return throwOnErr(() =>
     fetchWithToken<T>(`${SERVER_HOSTS[host]}${path}`, {
+      method: 'GET',
+      signal,
+    })
+  );
+}
+
+/** Reads what may not be there: the service answers `null` for nothing. */
+export function readNullable<T extends ObjectLike>(
+  host: Host,
+  path: string,
+  signal: AbortSignal
+): Promise<T | null> {
+  return throwOnErr(() =>
+    fetchWithToken<T | null>(`${SERVER_HOSTS[host]}${path}`, {
       method: 'GET',
       signal,
     })

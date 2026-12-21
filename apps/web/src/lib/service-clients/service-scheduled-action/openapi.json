@@ -229,6 +229,134 @@
         }
       }
     },
+    "/scheduled-actions/bot-limit": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "operationId": "get_bot_limit",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotLimit"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The limit can't be read now",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/bot-limit/bots/{bot_id}": {
+      "put": {
+        "tags": ["scheduled actions"],
+        "summary": "Change what one of the user's bots may spend in a day and in a run. Its\nautomations stop or resume to match at once.",
+        "operationId": "set_bot_caps",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "ID of one of the user's personal bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCapsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotLimit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program asked; only the owner may",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bot",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The limit can't be read now",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/catalog": {
       "get": {
         "tags": ["scheduled actions"],
@@ -1536,6 +1664,180 @@
         }
       }
     },
+    "/scheduled-actions/{id}/dry-run": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "operationId": "get_scheduled_action_dry_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The routine's latest trial, in progress or over, with what it drafted; null when it has none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DryRunView"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["scheduled actions"],
+        "summary": "Try a personal bot's routine out now: it does its work, and whatever it\nwould send or change outside is only drafted. One its owner starts lets\nthem switch the routine on; one a program starts doesn't.",
+        "operationId": "start_scheduled_action_dry_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of a personal bot's routine",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InProgressExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a personal bot's routine",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The daily limit for the owner's bots is used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is already running, or something other than not being tried out stops it",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The routine's apps aren't all connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineAppsErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The daily limit can't be read; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/{id}/enabled": {
       "put": {
         "tags": ["scheduled actions"],
@@ -1682,7 +1984,7 @@
             }
           },
           "402": {
-            "description": "AI allowance exhausted",
+            "description": "AI allowance exhausted, or the daily limit for the owner's bots",
             "content": {
               "application/json": {
                 "schema": {
@@ -1885,6 +2187,63 @@
           },
           "500": {
             "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/run-costs": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "summary": "What an automation's runs cost, for telling what the next may cost.",
+        "operationId": "get_scheduled_action_run_costs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of an automation of one of the user's bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What its latest completed runs cost; null without any, or when it isn't an automation of the user's bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RunCosts"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Spend can't be read now",
             "content": {
               "text/plain": {
                 "schema": {
@@ -4360,6 +4719,106 @@
           "awaiting_dry_run"
         ]
       },
+      "BotCapsChange": {
+        "type": "object",
+        "description": "A change of a bot's caps: absent leaves a cap as it is, `null` removes it.",
+        "properties": {
+          "dailyCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "The daily cap, in micro-dollars."
+          },
+          "runCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "The cap of one run, in micro-dollars."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotLimit": {
+        "type": "object",
+        "description": "A user's daily limit for their bots, and what is spent of it. Amounts are\nmicro-dollars.",
+        "required": [
+          "limitMicros",
+          "source",
+          "spentMicros",
+          "remainingMicros",
+          "level",
+          "resetsAt",
+          "defaultRunCapMicros",
+          "bots"
+        ],
+        "properties": {
+          "bots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotLimitBot"
+            },
+            "description": "Each of the user's bots."
+          },
+          "defaultRunCapMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What one run may spend when its bot has no cap for a run."
+          },
+          "level": {
+            "$ref": "#/components/schemas/LimitLevel",
+            "description": "What is stopped now."
+          },
+          "limitMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The day's limit."
+          },
+          "remainingMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What is left today."
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the limit starts again: midnight UTC."
+          },
+          "source": {
+            "$ref": "#/components/schemas/LimitSource",
+            "description": "Who set it."
+          },
+          "spentMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What the bots' background work spent today. Conversations don't count."
+          }
+        }
+      },
+      "BotLimitBot": {
+        "type": "object",
+        "description": "One bot's part in its owner's limit.",
+        "required": ["botId", "spentMicros"],
+        "properties": {
+          "botId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bot."
+          },
+          "dailyCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Its own daily cap, when its owner set one."
+          },
+          "runCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "What one of its runs may spend, when its owner set that."
+          },
+          "spentMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What its background work spent today."
+          }
+        }
+      },
       "BotRoutine": {
         "type": "object",
         "description": "How a routine belongs to its owner's personal bot.",
@@ -5203,6 +5662,32 @@
         "description": "Where a background draft is now; `removed` once cancelled or discarded.",
         "enum": ["drafting", "ready", "failed", "removed"]
       },
+      "DraftedAction": {
+        "type": "object",
+        "description": "Something a trial would have done outside Rox.",
+        "required": ["summary", "recipients"],
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "description": "The type of action, e.g. `send_email`; absent for one no type names,\nwhich the routine will ask about each time."
+          },
+          "content": {
+            "type": "object",
+            "description": "Exactly what it would have sent; absent when that is too large to keep."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Whom it would reach."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What it would do, in one line."
+          }
+        }
+      },
       "DraftedRoutine": {
         "type": "object",
         "description": "A drafted routine.",
@@ -5296,6 +5781,52 @@
           "step": {
             "$ref": "#/components/schemas/RoutineStep",
             "description": "The step, in the shape a routine's task holds it."
+          }
+        }
+      },
+      "DryRunView": {
+        "type": "object",
+        "description": "A routine's latest trial, for its owner.",
+        "required": [
+          "run_id",
+          "status",
+          "by_person",
+          "current",
+          "started_at",
+          "drafts"
+        ],
+        "properties": {
+          "by_person": {
+            "type": "boolean",
+            "description": "Whether the owner started it themselves."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Whether it tried out what the routine does now. An older one doesn't\nlet it be switched on."
+          },
+          "drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftedAction"
+            },
+            "description": "What it would have done outside Rox, in order."
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The run, which is also its agent session's id."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus",
+            "description": "Where it is, or how it ended."
           }
         }
       },
@@ -5817,6 +6348,16 @@
             "description": "The name as the words use it."
           }
         }
+      },
+      "LimitLevel": {
+        "type": "string",
+        "description": "How far a user's limit is spent.",
+        "enum": ["open", "warned", "spent"]
+      },
+      "LimitSource": {
+        "type": "string",
+        "description": "Who set the limit that holds for a user.",
+        "enum": ["user", "team", "platform", "default"]
       },
       "ListedRoutineUsage": {
         "allOf": [
@@ -7195,6 +7736,39 @@
         },
         "additionalProperties": false
       },
+      "RunCosts": {
+        "type": "object",
+        "description": "What an automation's runs cost, for telling what the next may cost.",
+        "required": [
+          "samples",
+          "medianMicros",
+          "lowestMicros",
+          "highestMicros"
+        ],
+        "properties": {
+          "highestMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The dearest run's cost, in micro-dollars."
+          },
+          "lowestMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The cheapest run's cost, in micro-dollars."
+          },
+          "medianMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The middle run's cost, in micro-dollars."
+          },
+          "samples": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The runs these are from.",
+            "minimum": 0
+          }
+        }
+      },
       "RunInfo": {
         "type": "object",
         "description": "What the run page says about a run: what started it, when it counts as\nhappening, and since when.",
@@ -7216,10 +7790,18 @@
               }
             ]
           },
+          "dry_run": {
+            "type": "boolean",
+            "description": "It was a trial: what it would have sent was only drafted."
+          },
           "previous_at": {
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the routine's previous finished run started."
+          },
+          "sample_event": {
+            "type": "boolean",
+            "description": "It was a trial of a routine that waits for an event, and none had\nhappened: its agent worked on a made-up one."
           },
           "started_by": {
             "$ref": "#/components/schemas/RunStart",
@@ -7317,6 +7899,20 @@
           "cancelling",
           "finished",
           "failed",
+          "cancelled"
+        ]
+      },
+      "RunStatus": {
+        "type": "string",
+        "description": "Where a run is, or how it ended.",
+        "enum": [
+          "running",
+          "waiting_for_owner",
+          "completed",
+          "failed",
+          "skipped",
+          "expired",
+          "limit_reached",
           "cancelled"
         ]
       },

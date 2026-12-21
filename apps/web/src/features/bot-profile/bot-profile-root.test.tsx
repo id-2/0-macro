@@ -22,13 +22,20 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
   vi,
 } from 'vitest';
 import type { ActionRequest } from './core/activity';
-import { BOT, createFakeService, renderProfile } from './tests/render-profile';
+import type { Automation, AutomationTrigger } from './schedule/automations';
+import {
+  BOT,
+  createFakeService,
+  LIMIT,
+  renderProfile,
+} from './tests/render-profile';
 
 beforeAll(() => {
   setInterfaceLanguage('en');
@@ -497,6 +504,302 @@ describe('connections', () => {
         scope: 'selected',
         servers: [{ app_slug: 'linear', server_name: 'Linear' }],
       })
+    );
+  });
+});
+
+function automation(
+  id: string,
+  trigger: AutomationTrigger,
+  rest: Partial<Automation> = {}
+): Automation {
+  return {
+    id,
+    name: id,
+    createdAt: '2026-12-01T00:00:00Z',
+    enabled: true,
+    finished: false,
+    priority: 'normal',
+    blockReasons: [],
+    triggers: [trigger],
+    ...rest,
+  };
+}
+
+const daily = (hour: number): AutomationTrigger => ({
+  kind: 'schedule',
+  cron: `0 0 ${hour} * * *`,
+  timeZone: 'UTC',
+});
+const onMail: AutomationTrigger = {
+  kind: 'event',
+  events: ['email.message_received'],
+};
+
+describe('schedule', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-21T12:00:00Z'),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const lane = (name: string) => within(screen.getByRole('region', { name }));
+  const names = (name: string) =>
+    ['Digest', 'Report', 'Invoices'].filter((one) =>
+      lane(name).queryByText(one)
+    );
+  const schedule = {
+    own: [
+      automation('Digest', daily(9)),
+      automation('Report', { kind: 'once', at: '2026-12-21T15:00:00Z' }),
+      automation('Invoices', onMail),
+    ],
+    others: [],
+  };
+
+  it('puts each kind of automation into its lane, by day and by week', () => {
+    renderProfile(createFakeService({ schedule }), 'schedule');
+    const check = () => {
+      expect(names('On schedule')).toEqual(['Digest']);
+      expect(names('One-off')).toEqual(['Report']);
+      expect(names('On event')).toEqual(['Invoices']);
+    };
+    check();
+    fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
+    check();
+  });
+
+  it('shows every reason that holds an automation and resumes the bot', async () => {
+    const service = createFakeService({
+      bot: { ...BOT, pausedAt: '2026-12-21T10:00:00Z' },
+      schedule: {
+        own: [
+          automation('Digest', daily(9), {
+            blockReasons: ['bot_paused', 'daily_limit'],
+          }),
+        ],
+        others: [],
+      },
+    });
+    const { tab } = renderProfile(service, 'schedule');
+    const held = screen.getByRole('region', { name: 'On hold: Digest' });
+    expect(within(held).getAllByRole('listitem')).toHaveLength(2);
+
+    fireEvent.click(
+      within(held).getByRole('button', { name: 'Resume the bot' })
+    );
+    await waitFor(() => expect(service.stored().bot?.pausedAt).toBeUndefined());
+    fireEvent.click(
+      within(held).getByRole('button', { name: 'See the limit' })
+    );
+    expect(tab()).toBe('spend');
+  });
+
+  it('keeps a finished one-off on its day, outside the active ones', () => {
+    const service = createFakeService({
+      schedule: {
+        own: [
+          automation('Digest', daily(9)),
+          automation(
+            'Report',
+            { kind: 'once', at: '2026-12-20T15:00:00Z' },
+            { finished: true }
+          ),
+        ],
+        others: [],
+      },
+    });
+    renderProfile(service, 'schedule');
+    expect(names('One-off')).toEqual([]);
+    expect(screen.getByText('1 active automation')).toBeTruthy();
+
+    fireEvent.click(button('Previous day'));
+    expect(names('One-off')).toEqual(['Report']);
+    expect(screen.getByText('1 active automation')).toBeTruthy();
+  });
+
+  it('counts what events did in the last 24 hours, with the dropped ones', () => {
+    const ago = (hours: number) => Date.now() - hours * HOUR_MS;
+    renderProfile(
+      createFakeService({
+        schedule,
+        runs: {
+          costs: {},
+          firings: {
+            Invoices: [
+              { at: ago(1), skipped: false },
+              { at: ago(20), skipped: false },
+              { at: ago(2), skipped: true },
+              { at: ago(30), skipped: false },
+            ],
+          },
+        },
+      }),
+      'schedule'
+    );
+    const events = lane('On event');
+    expect(events.getByText(/2 runs/).textContent).toContain('1 event dropped');
+  });
+
+  it('adds up what the automations that are on will likely cost', () => {
+    const cost = (dollars: number) => ({
+      samples: 5,
+      medianMicros: dollars * 1_000_000,
+      lowestMicros: 0,
+      highestMicros: dollars * 1_000_000,
+    });
+    renderProfile(
+      createFakeService({
+        schedule: {
+          own: [
+            automation('Digest', daily(9)),
+            automation('Report', daily(10)),
+            automation('Invoices', daily(11), { enabled: false }),
+          ],
+          others: [],
+        },
+        runs: {
+          costs: { Digest: cost(1), Report: cost(2), Invoices: cost(4) },
+          firings: {},
+        },
+      }),
+      'schedule'
+    );
+    const total = screen.getByRole('region', { name: 'Likely spend' });
+    const amounts = within(total)
+      .getAllByRole('definition')
+      .map((amount) => amount.textContent);
+    expect(amounts).toEqual(['≈ $3.00', '≈ $90.00']);
+    expect(within(total).queryByText('Estimate')).toBeNull();
+  });
+
+  it('warns when another bot waits for the same event', () => {
+    const others = [
+      {
+        name: 'Leads',
+        botName: 'Sales helper',
+        enabled: true,
+        triggers: [onMail],
+      },
+    ];
+    renderProfile(
+      createFakeService({ schedule: { ...schedule, others } }),
+      'schedule'
+    );
+    expect(screen.getByRole('note').textContent).toContain('Sales helper');
+  });
+});
+
+describe('spend', () => {
+  const DOLLAR = 1_000_000;
+  const totals = (dollars: number) => ({
+    calls: 12,
+    costMicros: dollars * DOLLAR,
+    inputTokens: 34_000,
+    outputTokens: 560,
+    cacheReadTokens: 78,
+    cacheWriteTokens: 90,
+  });
+  const reports = {
+    1: {
+      days: [
+        { day: '2026-12-21', background: totals(3), conversation: totals(0) },
+      ],
+      automations: [{ automationId: 'Digest', runs: 2, spend: totals(3) }],
+    },
+  };
+  const schedule = { own: [automation('Digest', daily(9))], others: [] };
+
+  it('opens what an automation spent to its calls and tokens', () => {
+    renderProfile(createFakeService({ schedule, reports }), 'spend');
+    const row = button(/Digest/);
+    expect(row.textContent).toContain('$3.00');
+    expect(row.textContent).toContain('2 runs');
+    expect(screen.queryByText('34,000')).toBeNull();
+
+    fireEvent.click(row);
+    expect(screen.getByText('34,000')).toBeTruthy();
+    expect(screen.getByText('AI calls').nextElementSibling?.textContent).toBe(
+      '12'
+    );
+  });
+
+  it('keeps the caps after a reload, and takes one away again', async () => {
+    const service = createFakeService();
+    const first = renderProfile(service, 'spend');
+    const cap = () => screen.getByLabelText<HTMLInputElement>('A day, $');
+    const save = () =>
+      within(screen.getByRole('form', { name: 'Caps' })).getByRole('button', {
+        name: 'Save',
+      });
+    fireEvent.input(cap(), { target: { value: '7,5' } });
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(service.stored().limit.bot.caps.dailyMicros).toBe(7.5 * DOLLAR)
+    );
+
+    first.unmount();
+    renderProfile(service, 'spend');
+    expect(cap().value).toBe('7.5');
+    fireEvent.input(cap(), { target: { value: '' } });
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(service.stored().limit.bot.caps.dailyMicros).toBeUndefined()
+    );
+  });
+
+  it('does not save a cap that is no amount', () => {
+    renderProfile(createFakeService(), 'spend');
+    const form = within(screen.getByRole('form', { name: 'Caps' }));
+    fireEvent.input(form.getByLabelText('One run, $'), {
+      target: { value: 'lots' },
+    });
+    expect(form.getByRole('alert')).toBeTruthy();
+    expect(
+      form.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled
+    ).toBe(true);
+  });
+
+  it('names what stopped once the limit is used up', () => {
+    const service = createFakeService({
+      limit: {
+        ...LIMIT,
+        spentMicros: LIMIT.limitMicros,
+        remainingMicros: 0,
+        level: 'spent',
+      },
+      schedule: {
+        own: [
+          automation('Digest', daily(9), { blockReasons: ['daily_limit'] }),
+          automation('Report', daily(9), { blockReasons: ['failures'] }),
+          automation('Invoices', daily(9), {
+            enabled: false,
+            blockReasons: ['daily_limit'],
+          }),
+        ],
+        others: [],
+      },
+    });
+    renderProfile(service, 'spend');
+    const notice = screen
+      .getByText('The daily limit is used up')
+      .closest<HTMLElement>('[role="status"]');
+    if (!notice) throw new Error('No notice around the title');
+    const stopped = within(notice).getAllByRole('listitem');
+    expect(stopped.map((item) => item.textContent)).toEqual(['Digest']);
+  });
+
+  it('changes which automation stops first', async () => {
+    const service = createFakeService({ schedule, reports });
+    renderProfile(service, 'spend');
+    fireEvent.click(button(/Digest/));
+    chooseSelectOption(button(/^Priority: Digest/), 'Important');
+    await waitFor(() =>
+      expect(service.stored().schedule.own[0]?.priority).toBe('important')
     );
   });
 });

@@ -120,6 +120,21 @@ fn api_router(api_context: ApiContext) -> Router {
         authorization_state.clone(),
     );
 
+    // The rates the bots' daily limit is held against, so both read the same.
+    let prices = ai_billing_core::FALLBACK_TOKEN_PRICES;
+    let bot_spend_state = ai_usage_inbound::BotSpendRouterState {
+        spend: std::sync::Arc::new(ai_usage_outbound::PgBotSpend::new(
+            api_context.db.clone(),
+            ai_usage_core::FallbackTokenRates {
+                input: prices.input,
+                output: prices.output,
+                cache_read: prices.cache_read,
+                cache_write: prices.cache_write,
+            },
+        )),
+        authorization_state: authorization_state.clone(),
+    };
+
     let internal_router = Router::new()
         .nest("/chats", chats::router(api_context.clone()))
         .nest("/stream", stream::router())
@@ -169,6 +184,7 @@ fn api_router(api_context: ApiContext) -> Router {
                 authorization_state: authorization_state.clone(),
             },
         ))
+        .merge(ai_usage_inbound::bot_spend_router(bot_spend_state))
         .merge(
             image_generation_inbound::axum_router::image_generation_router(image_generation_state),
         )
