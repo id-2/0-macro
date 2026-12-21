@@ -6,6 +6,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./testing": "./src/testing.ts",
-		"./schema.json": "./schema/rox-extension.schema.json"
+		"./schema.json": "./schema/rox-extension.schema.json",
+		"./surfaces.json": "./surfaces.json"
 	}
 }

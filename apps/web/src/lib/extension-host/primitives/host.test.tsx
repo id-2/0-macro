@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 
+import { activeListenerCount } from '@app/extensions/rox.chat-styling';
+import chatStylingManifest from '@app/extensions/rox.chat-styling/rox-extension.json';
 import { useChoiceAnswer } from '@app/features/dynamic-ui/choice-answer';
 import { getActiveCommandsFromScope } from '@core/hotkey/getCommands';
 import { setActiveScope } from '@core/hotkey/state';
@@ -11,6 +13,8 @@ import {
   type ServerHandlersOf,
   type WebHandlersOf,
 } from '@rox-one/extension-sdk';
+import extensionSchema from '@rox-one/extension-sdk/schema.json';
+import guide from '@rox-one/extension-sdk/surfaces.json';
 import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot, createSignal, type JSX } from 'solid-js';
@@ -266,6 +270,68 @@ describe('test.control registers in every contribution kind', () => {
     ));
     expect(await screen.findByTestId('control-panel')).toBeTruthy();
   });
+});
+
+it('covers every SDK slot, including slots with no application mount', () => {
+  const sdkSlots = extensionSchema.$defs.SlotId.oneOf.map(
+    (slot) => `slot:${slot.const}`
+  );
+  const guideSlots = Object.keys(guide.surfaces).filter((key) =>
+    key.startsWith('slot:')
+  );
+  expect(guideSlots.sort()).toEqual(sdkSlots.sort());
+  expect(guide.surfaces['slot:object-header-badge']).toBe('unsupported');
+  expect(guide.surfaces['slot:app-overlay']).toBe('implemented');
+});
+
+it('opens and removes the Guide’s native style preview ten times without leftover registrations', async () => {
+  const { packageId, version, contributionId, kind, handler } = guide.scenario;
+  expect(chatStylingManifest.id).toBe(packageId);
+  expect(chatStylingManifest.version).toBe(version);
+  expect(chatStylingManifest.contributions).toContainEqual(
+    expect.objectContaining({ id: contributionId, kind, handler })
+  );
+  expect(chatStylingManifest.listing.firstRun.panel).toBe(contributionId);
+  const { host, enablement } = createHarness(profileSet('profile-a', []), {
+    manifests: [chatStylingManifest as unknown as HostManifest],
+    entries: [
+      {
+        id: chatStylingManifest.id,
+        version,
+        load: () => import('@app/extensions/rox.chat-styling'),
+      },
+    ],
+  });
+  const key = `${packageId}/${contributionId}`;
+  const enabled = {
+    id: packageId,
+    version,
+    installId: 'styling-install',
+    grantedCapabilities: [],
+  };
+  for (let cycle = 0; cycle < 10; cycle++) {
+    enablement.setEffectiveSet(profileSet('profile-a', [enabled]));
+    await settled(host, packageId, 'enabled');
+    const view = render(() => (
+      <RenderedContribution host={host} contributionKey={key} props={{}} />
+    ));
+    expect(
+      await screen.findByRole('heading', {
+        name: 'extChatStyling.panel_style_preview',
+      })
+    ).toBeTruthy();
+    expect(activeListenerCount()).toBe(1);
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, packageId, 'disabled');
+    expect(
+      screen.queryByRole('heading', {
+        name: 'extChatStyling.panel_style_preview',
+      })
+    ).toBeNull();
+    expect(host.stats().liveRegistrations).toBe(0);
+    expect(activeListenerCount()).toBe(0);
+    view.unmount();
+  }
 });
 
 describe('disable removes every contribution and listener', () => {

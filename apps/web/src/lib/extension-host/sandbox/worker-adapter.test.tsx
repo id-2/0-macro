@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 
+import themeCheckManifest from '@app/extensions/rox.theme-check/rox-extension.json';
+import { themeCheckWorker } from '@app/extensions/rox.theme-check/worker-definition';
 import {
   type Capability,
   exposeWorkerExtension,
@@ -18,6 +20,7 @@ import { HOST_TIME_CAP_MS } from '../core/rules';
 import {
   CONTRIBUTION_KINDS,
   type EnabledPackage,
+  type ExtensionEntry,
   type HostManifest,
 } from '../core/types';
 import type {
@@ -30,9 +33,11 @@ import {
   createFakeCommands,
   createFakeEnablement,
   createFakeNotifications,
+  profileSet,
 } from '../tests/control-package';
 import { AdditiveSlot, ExclusiveSlot } from '../views/extension-slot';
 import { RenderedContribution } from '../views/rendered-contribution';
+import { bindBuiltInWorkerEntry } from './built-in-worker';
 import {
   createMessagePortConnection,
   createWorkerExtensionEntry,
@@ -187,7 +192,12 @@ const activeGuests: WorkerGuestHandle[] = [];
 
 function createSandboxHarness(
   initialPackages: readonly EnabledPackage[] = [],
-  slotHolders?: Readonly<Record<string, string>>
+  slotHolders?: Readonly<Record<string, string>>,
+  builtIn?: {
+    entry: ExtensionEntry;
+    manifest: HostManifest;
+    openPanel: (id: string, panel: string) => void;
+  }
 ): TestHarness {
   const enablement = createFakeEnablement({
     status: 'ready',
@@ -226,8 +236,9 @@ function createSandboxHarness(
     disposeRoot = dispose;
     return createExtensionHost({
       enablement: enablement.source,
-      entries: [],
-      manifests: [],
+      entries: builtIn ? [builtIn.entry] : [],
+      manifests: builtIn ? [builtIn.manifest] : [],
+      openPanel: builtIn?.openPanel,
       platform: 'web',
       commands: commands.sink,
       translate: (ns, key) => `${ns}.${key}`,
@@ -320,6 +331,7 @@ function createRuntimeEntry(
 
 afterEach(async () => {
   cleanup();
+  vi.unstubAllGlobals();
   while (activeHarnesses.length > 0) {
     const harness = activeHarnesses.pop();
     if (harness) await harness.dispose();
@@ -328,6 +340,163 @@ afterEach(async () => {
     const guest = activeGuests.pop();
     guest?.dispose();
   }
+});
+
+function stubDedicatedWorker(definition = themeCheckWorker) {
+  const spawned = vi.fn();
+  const terminated = vi.fn();
+  vi.stubGlobal(
+    'Worker',
+    class extends EventTarget {
+      readonly channel = new MessageChannel();
+      readonly guest = exposeWorkerExtension(definition, {
+        endpoint: this.channel.port2,
+      });
+      constructor(url: string, options: WorkerOptions) {
+        super();
+        spawned(url, options);
+        this.channel.port1.onmessage = (event) =>
+          this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+      }
+      postMessage(data: unknown) {
+        this.channel.port1.postMessage(data);
+      }
+      terminate() {
+        this.guest.dispose();
+        this.channel.port1.close();
+        this.channel.port2.close();
+        terminated();
+      }
+    }
+  );
+  return { spawned, terminated };
+}
+
+describe('built-in Worker selection', () => {
+  it('runs only the bundled command from the enabled profile and stops its Worker when deselected', async () => {
+    const openPanel = vi.fn();
+    const { spawned, terminated } = stubDedicatedWorker();
+    const { id, version } = themeCheckManifest;
+    const entry = bindBuiltInWorkerEntry({
+      id,
+      version,
+      load: () => import('@app/extensions/rox.theme-check'),
+    });
+    const { host, enablement, brokerRequests } = createSandboxHarness(
+      [],
+      undefined,
+      {
+        entry,
+        manifest: themeCheckManifest as unknown as HostManifest,
+        openPanel,
+      }
+    );
+    const command = `${id}/open-theme-check`;
+
+    // An unapproved plan never appears in the effective set.
+    await host.runCommand(command);
+    expect(spawned).not.toHaveBeenCalled();
+    enablement.setEffectiveSet(
+      profileSet('profile-1', [
+        { id, version, installId: 'theme-check-install', grantedCapabilities: [] },
+      ])
+    );
+    await vi.waitFor(() => expect(host.health(id)?.state).toBe('enabled'));
+    await host.runCommand(command);
+    expect(openPanel).toHaveBeenCalledExactlyOnceWith(id, 'theme-check');
+    expect(spawned).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('worker'),
+      { type: 'module', name: `rox-ext:${id}@${version}` }
+    );
+
+    // A disable or release revocation removes the release from the effective set.
+    enablement.setEffectiveSet(profileSet('profile-1', []));
+    await vi.waitFor(() => expect(host.health(id)?.state).toBe('disabled'));
+    expect(terminated).toHaveBeenCalledOnce();
+    expect(host.stats().liveRegistrations).toBe(0);
+    expect(host.busListeners()).toBe(0);
+    await host.runCommand(command);
+    expect(openPanel).toHaveBeenCalledOnce();
+    expect(brokerRequests).toEqual([]);
+  });
+  it.each(['missing command', 'worker activation', 'native activation'] as const)(
+    'terminates a spawned Worker after failure during %s',
+    async (failure) => {
+      const fail = () => {
+        throw new Error('activation rejected');
+      };
+      const definition =
+        failure === 'missing command'
+          ? {}
+          : {
+              ...themeCheckWorker,
+              ...(failure === 'worker activation' ? { activate: fail } : {}),
+            };
+      const { spawned, terminated } = stubDedicatedWorker(definition);
+      const { id, version } = themeCheckManifest;
+      const entry = bindBuiltInWorkerEntry({
+        id,
+        version,
+        async load() {
+          const { default: native } = await import(
+            '@app/extensions/rox.theme-check'
+          );
+          return {
+            default:
+              failure === 'native activation'
+                ? { ...native, activate: fail }
+                : native,
+          };
+        },
+      });
+      const openPanel = vi.fn();
+      const { host } = createSandboxHarness(
+        [
+          {
+            id,
+            version,
+            installId: 'theme-check-install',
+            grantedCapabilities: [],
+          },
+        ],
+        undefined,
+        {
+          entry,
+          manifest: themeCheckManifest as unknown as HostManifest,
+          openPanel,
+        }
+      );
+
+      await vi.waitFor(() => expect(host.health(id)?.state).toBe('enabled'));
+      await host.runCommand(`${id}/open-theme-check`);
+      expect(host.health(id)?.state).toBe('failed');
+      expect(spawned).toHaveBeenCalledOnce();
+      expect(terminated).toHaveBeenCalledOnce();
+      expect(openPanel).not.toHaveBeenCalled();
+    }
+  );
+
+  it('only changes the fixed bundled release, never the URL or identity supplied by a catalog entry', async () => {
+    const load = vi.fn(async () => ({ default: { handlers: {} } }));
+    const loadBound = vi.fn(load);
+    const release = {
+      id: 'rox.theme-check',
+      version: '0.1.3',
+      load,
+      bundleUrl: 'https://example.invalid/not-a-bundled-script.js',
+    };
+    const bound = bindBuiltInWorkerEntry(release, loadBound);
+    expect(bound).not.toHaveProperty('bundleUrl');
+    await bound.load();
+    expect(loadBound).toHaveBeenCalledOnce();
+
+    for (const entry of [
+      { ...release, version: '0.1.2' },
+      { ...release, id: 'other.theme-check' },
+    ]) {
+      expect(bindBuiltInWorkerEntry(entry, loadBound)).toBe(entry);
+    }
+  });
 });
 
 describe('sandbox URL policy and SHA-256 bundle integrity', () => {

@@ -15,7 +15,11 @@ import { renderSurface } from '../tests/render-surface';
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
 // No Posthog provider in tests: flagged surfaces stay off.
 vi.mock('@app/lib/analytics/posthog', () => ({
-  useFeatureFlag: () => () => false,
+  useFeatureFlag: () => () => ({
+    enabled: false,
+    loading: false,
+    payload: undefined,
+  }),
 }));
 vi.mock('@queries/extensions/effective-set', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -40,6 +44,19 @@ afterEach(() => {
 });
 
 const NAME = 'Граф агентов';
+
+it('opens the Guide with a native scenario and honest gaps in the matrix', async () => {
+  await interfaceLanguageReady();
+  const service = createFakeExtensionsService();
+  const { packageId } = renderSurface(service, { tab: 'guide' });
+  expect(screen.getByRole('heading', { name: 'Plugin Guide' })).toBeTruthy();
+  expect(screen.getByText('rox.chat-styling / style-preview')).toBeTruthy();
+  const matrix = screen.getByRole('table', { name: 'Extension surfaces' });
+  expect(within(matrix).getByText('handler_missing')).toBeTruthy();
+  expect(within(matrix).getAllByText('unsupported').length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Open package card' }));
+  expect(packageId()).toBe('rox.chat-styling');
+});
 
 function tiles() {
   return screen.queryAllByTestId('extension-tile');

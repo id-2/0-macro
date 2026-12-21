@@ -78,11 +78,12 @@ export function createBrowse(
 
   const catalog = source.catalog(() => {
     const profileId = input.profileId();
-    if (!profileId) return undefined;
+    const tab = input.tab();
+    if (!profileId || tab === 'guide') return undefined;
     return {
       profileId,
       query: settledQuery(),
-      scope: scopeOf(input.tab()),
+      scope: scopeOf(tab),
       ...input.filters(),
     };
   });

@@ -1,0 +1,36 @@
+{
+  "manifestVersion": "0.2",
+  "scenario": {
+    "packageId": "rox.chat-styling",
+    "version": "0.1.3",
+    "contributionId": "style-preview",
+    "kind": "panel",
+    "handler": "stylePreviewPanel"
+  },
+  "surfaces": {
+    "panel": "implemented",
+    "chatCard:view": "implemented",
+    "agentTool:present": "handler_missing",
+    "contentTransform": "unsupported",
+    "sidebarGroup": "unsupported",
+    "slot:object-header-badge": "unsupported",
+    "slot:entity-row-badge": "implemented",
+    "slot:pane-header-action": "implemented",
+    "slot:pane-inspector-section": "implemented",
+    "slot:chat-message-footer": "unsupported",
+    "slot:composer-accessory": "unsupported",
+    "slot:status-bar-item": "unsupported",
+    "slot:app-overlay": "implemented",
+    "slot:chat-code-block": "unsupported",
+    "slot:document-preview": "unsupported",
+    "slot:task-card": "implemented",
+    "slot:chat-message-action": "implemented",
+    "slot:chat-message-meta": "implemented",
+    "slot:tool-result-view": "implemented",
+    "slot:approval-detail": "implemented",
+    "slot:home-section": "implemented",
+    "slot:settings-section": "implemented",
+    "slot:session-row-status": "implemented",
+    "slot:session-row-action": "implemented"
+  }
+}

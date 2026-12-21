@@ -22,6 +22,7 @@ import { CatalogResults } from '../shared/catalog-results';
 import { ChangeDialog } from '../shared/change-dialog';
 import { EnabledSwitch } from '../shared/enabled-switch';
 import { PackageBanner, PackageSections } from '../shared/package-body';
+import { PluginGuide } from '../shared/plugin-guide';
 import { ProfilesList } from '../shared/profiles-list';
 import { RevokeConfirm } from '../shared/revoke-confirm';
 
@@ -30,6 +31,7 @@ const TAB_KEYS = {
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
+  guide: 'extensions.tabGuide',
 } as const;
 
 /**
@@ -278,7 +280,7 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
               selectedId={screen().profile.selected()?.id}
               onSelect={(id) => screen().profile.select(id)}
             />
-            <Show when={tab() !== 'profiles'}>
+            <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
               <TextField
                 value={screen().location.search().q ?? ''}
                 onChange={(value: string) => screen().setQuery(value)}
@@ -303,9 +305,11 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
             </Show>
           </div>
           <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
-            <Show
-              when={tab() !== 'profiles'}
-              fallback={
+            <Switch>
+              <Match when={tab() === 'guide'}>
+                <PluginGuide onOpenPackage={screen().openPackage} />
+              </Match>
+              <Match when={tab() === 'profiles'}>
                 <ProfilesList
                   profiles={screen().profile.profiles()}
                   selectedId={screen().profile.selected()?.id}
@@ -315,24 +319,25 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                     screen().setTab('installed');
                   }}
                 />
-              }
-            >
-              <Show when={tab() === 'browse'}>
-                <EditorialCollections
-                  selected={screen().collection()}
-                  onSelect={(id) => screen().setCollection(id)}
+              </Match>
+              <Match when={true}>
+                <Show when={tab() === 'browse'}>
+                  <EditorialCollections
+                    selected={screen().collection()}
+                    onSelect={(id) => screen().setCollection(id)}
+                  />
+                </Show>
+                <CatalogResults
+                  view={screen().browse.view()}
+                  tab={tab()}
+                  busyPackageId={busy()}
+                  onOpen={(id) => screen().openPackage(id)}
+                  onAction={(card) => screen().runPrimary(card)}
+                  onRetry={() => screen().browse.retry()}
+                  columns="list"
                 />
-              </Show>
-              <CatalogResults
-                view={screen().browse.view()}
-                tab={tab()}
-                busyPackageId={busy()}
-                onOpen={(id) => screen().openPackage(id)}
-                onAction={(card) => screen().runPrimary(card)}
-                onRetry={() => screen().browse.retry()}
-                columns="list"
-              />
-            </Show>
+              </Match>
+            </Switch>
           </main>
         </Match>
       </Switch>

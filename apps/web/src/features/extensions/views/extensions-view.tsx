@@ -19,6 +19,7 @@ import { CatalogResults } from './shared/catalog-results';
 import { ChangeDialog } from './shared/change-dialog';
 import { EnabledSwitch } from './shared/enabled-switch';
 import { PackageBanner, PackageSections } from './shared/package-body';
+import { PluginGuide } from './shared/plugin-guide';
 import { ProfilesList } from './shared/profiles-list';
 import { RevokeConfirm } from './shared/revoke-confirm';
 
@@ -27,6 +28,7 @@ const TAB_KEYS = {
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
+  guide: 'extensions.tabGuide',
 } as const;
 
 function busyPackage(screen: ExtensionsScreen): string | undefined {
@@ -124,7 +126,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
             selectedId={screen().profile.selected()?.id}
             onSelect={(id) => screen().profile.select(id)}
           />
-          <Show when={tab() !== 'profiles'}>
+          <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
             <TextField
               class="w-64 max-w-full"
               value={screen().location.search().q ?? ''}
@@ -294,6 +296,9 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                 )}
               </Match>
             </Switch>
+          </Match>
+          <Match when={tab() === 'guide'}>
+            <PluginGuide onOpenPackage={screen().openPackage} />
           </Match>
           <Match when={tab() === 'profiles'}>
             <ProfilesList
