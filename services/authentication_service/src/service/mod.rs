@@ -6,6 +6,7 @@ pub mod inference_keys;
 pub mod inference_usage;
 pub(crate) mod owner_admins;
 pub(crate) mod owner_allocations;
+pub(crate) mod owner_bot_limit;
 pub(crate) mod owner_capacity;
 pub(crate) mod owner_change;
 pub(crate) mod owner_directory;

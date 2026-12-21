@@ -40,6 +40,7 @@ tracing = { workspace = true }
 trigger_context = { workspace = true }
 activity_core = {workspace = true,  default-features = false}
 activity_outbound = {workspace = true,  default-features = false}
+ai_admission = {workspace = true, features = ["postgres"], default-features = false}
 ai_billing_core = {workspace = true, default-features = false}
 ai_usage_core = { workspace = true }
 call_core = {workspace = true,  default-features = false}
@@ -56,6 +57,7 @@ system_properties_core = {workspace = true, default-features = false}
 documents_core = {workspace = true,  default-features = false}
 
 [dev-dependencies]
+ai_usage_outbound = { workspace = true }
 agent_session_core = { workspace = true, default-features = false }
 scheduled_action_core = { workspace = true, default-features = false, features = ["test-utils"] }
 bot_id = { workspace = true, features = ["test-utils"] }

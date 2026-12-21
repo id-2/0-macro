@@ -9,6 +9,7 @@ use std::{future::Future, pin::Pin, sync::Arc};
 #[cfg(test)]
 mod test;
 
+pub use ai_admission::bot_runs::in_session;
 pub use ai_admission::{
     AdmissionFuture, AiAdmissionError, AiAdmissionService, DisabledAiAdmissionService,
 };

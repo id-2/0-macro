@@ -1872,3 +1872,65 @@ impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
         .unwrap();
     }
 }
+
+#[tokio::test]
+async fn a_bots_run_starts_only_with_its_share_of_the_daily_limit() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::BotLimitGate;
+    use crate::bot_limits::fakes::{DOLLAR, World, action_of};
+
+    let world = Arc::new(World::default());
+    world.sizes.lock().unwrap().user = Some(5 * DOLLAR);
+    let bot = world.bot();
+    let first = world.routine("Digest", bot, RoutinePriority::Important);
+    let second = world.routine("Standup", bot, RoutinePriority::Important);
+    let gate = Arc::new(BotLimitGate::new(
+        Arc::new(DisabledSponsorshipGate),
+        world.keeper(),
+    ));
+    let bots_executor = || {
+        executor(Repo::default(), Runner::default())
+            .with_run_log(world.clone())
+            .with_sponsorship(gate.clone())
+    };
+
+    let running = bots_executor();
+    running
+        .execute_action(action_of(&world, first))
+        .await
+        .unwrap();
+
+    // The run in progress may still spend all of it.
+    let refusing = bots_executor();
+    let refused = refusing.execute_action(action_of(&world, second)).await;
+    assert!(refused.unwrap_err().is::<BotLimitReached>());
+    drain(&refusing).await;
+    assert_eq!(*world.ended.lock().unwrap(), [RunStatus::LimitReached]);
+    assert_eq!(refusing.runner.preparations.load(Ordering::SeqCst), 0);
+    assert_eq!(refusing.repo.releases.load(Ordering::SeqCst), 1);
+
+    // Spent for good: the firing isn't even claimed.
+    world.spend(bot, 5 * DOLLAR);
+    let stopped = bots_executor();
+    let refused = stopped.execute_action(action_of(&world, second)).await;
+    assert!(refused.unwrap_err().is::<BotLimitReached>());
+    assert_eq!(stopped.repo.claims.load(Ordering::SeqCst), 0);
+
+    running.cancellation.cancel();
+    drain(&running).await;
+}
+
+#[test]
+fn a_run_stopped_at_its_cap_ends_as_a_limit_not_a_failure() {
+    let action = action();
+    for error in [
+        anyhow::Error::from(RunHalted::SpendCapReached),
+        BotLimitReached::DailyLimit.into(),
+    ] {
+        let result = Err(error);
+        let finished =
+            finished_run(&action, None, RunTrigger::Scheduled, Utc::now(), &result).unwrap();
+        assert_eq!(finished.end, RunEnd::AiLimitReached);
+        assert_eq!(RunStatus::of(&result), RunStatus::LimitReached);
+    }
+}

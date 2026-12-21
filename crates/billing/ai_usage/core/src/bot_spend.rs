@@ -63,6 +63,24 @@ pub struct AutomationSpend {
     pub spend: BotSpend,
 }
 
+/// What one bot spent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BotCost {
+    /// The bot. `None` for work recorded without one.
+    pub bot_id: Option<Uuid>,
+    /// Provider cost, in micro-dollars.
+    pub cost_micros: i64,
+}
+
+/// What one routine run spent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunCost {
+    /// The run.
+    pub run_id: Uuid,
+    /// Provider cost, in micro-dollars.
+    pub cost_micros: i64,
+}
+
 /// The time a read covers: `[from, until)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpendWindow {
@@ -82,6 +100,18 @@ pub trait BotSpendReader: Send + Sync + 'static {
         owner: &RoxUserIdStr<'_>,
         since: DateTime<Utc>,
     ) -> impl Future<Output = Result<BotSpend>> + Send;
+
+    /// What each of `owner`'s bots spent on background work since `since`, in
+    /// micro-dollars. Together what [`Self::background_spend`] reads.
+    fn background_by_bot(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        since: DateTime<Utc>,
+    ) -> impl Future<Output = Result<Vec<BotCost>>> + Send;
+
+    /// What each of routine runs `runs` spent on background work so far. A run
+    /// that spent nothing is left out.
+    fn run_costs(&self, runs: &[Uuid]) -> impl Future<Output = Result<Vec<RunCost>>> + Send;
 
     /// What `owner`'s `bot_id` spent on each day of `window`, oldest first.
     /// Days without spend are left out.

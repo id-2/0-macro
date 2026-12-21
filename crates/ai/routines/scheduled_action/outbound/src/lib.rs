@@ -7,6 +7,7 @@ pub mod event_content;
 pub mod inprocess_executor;
 pub mod knob_entities;
 pub mod pg_bot_routines;
+pub mod pg_bot_run_ledger;
 pub mod pg_bot_sessions;
 pub mod pg_code_upgrades;
 pub mod pg_draft_hand_backs;

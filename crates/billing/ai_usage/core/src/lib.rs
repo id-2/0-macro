@@ -25,7 +25,8 @@ pub use usage_change::UsageChange;
 
 pub use bot_sessions::{BotSession, BotSessions, for_bot_sessions};
 pub use bot_spend::{
-    AutomationSpend, BotDaySpend, BotSpend, BotSpendReader, FallbackTokenRates, SpendWindow,
+    AutomationSpend, BotCost, BotDaySpend, BotSpend, BotSpendReader, FallbackTokenRates, RunCost,
+    SpendWindow,
 };
 pub use call_diagnostics::{
     CallDiagnostics, DerivedCacheMiss, PromptCacheDiagnosis, PromptCacheOutcome, ProviderCacheMiss,

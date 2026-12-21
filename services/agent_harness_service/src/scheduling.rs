@@ -27,6 +27,7 @@ use {
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
     rox_authorization_outbound::RoxAuthJwtValidator,
 };
+mod bot_limit_notices;
 pub mod config;
 mod routine_analytics;
 mod routine_drafting;
@@ -34,6 +35,7 @@ mod routine_run_notifications;
 pub mod routine_suggestions;
 mod task_dates;
 use config::Config;
+use scheduled_action_core::bot_limits::{BotLimitGate, BotLimitKeeper};
 use scheduled_action_core::code_upgrade;
 use scheduled_action_core::drafts::finding::DraftFinding;
 use scheduled_action_core::drafts::jobs::DraftJobs;
@@ -47,6 +49,7 @@ use scheduled_action_core::target_runner::TargetRunner;
 use scheduled_action_core::target_validation::TargetValidation;
 use scheduled_action_core::templates::RoutineTemplateServiceImpl;
 use scheduled_action_core::usage::RoutineUsageServiceImpl;
+use scheduled_action_inbound::bot_limit_router::{BotLimitRouterState, bot_limit_router};
 use scheduled_action_inbound::event_run_worker::run_event_worker;
 use scheduled_action_inbound::kafka_consumer::run_scheduled_action_event_consumer;
 use scheduled_action_inbound::swagger::ApiDoc;
@@ -59,6 +62,7 @@ use scheduled_action_outbound::event_content::EventContentAdapter;
 use scheduled_action_outbound::inprocess_executor::InProcessExecutor;
 use scheduled_action_outbound::knob_entities::KnobEntityAccess;
 use scheduled_action_outbound::pg_bot_routines::PgBotRoutines;
+use scheduled_action_outbound::pg_bot_run_ledger::{PgBotRunLedger, listen_for_limit_changes};
 use scheduled_action_outbound::pg_code_upgrades::PgCodeUpgrades;
 use scheduled_action_outbound::pg_draft_hand_backs::PgDraftHandBacks;
 use scheduled_action_outbound::pg_event_run_repo::PgEventRunRepo;
@@ -171,6 +175,9 @@ const DRAFT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 const HOLD_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 /// Holds forfeited per sweep, so one worker's pass stays bounded.
 const HOLD_SWEEP_LIMIT: i64 = 100;
+/// How often owners whose bots' automations a limit stopped are checked, so
+/// they resume within a minute of midnight UTC.
+const BOT_LIMIT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 /// How often the generation sweep marks generations whose process died
 /// interrupted and deletes the sessions left behind.
 const GENERATION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
@@ -938,10 +945,41 @@ where
     // sponsorship bound to immutable terms plus the active membership
     // generation, re-checked before queue start and before each paid send.
     let sponsorship_repo = Arc::new(PgSponsorshipRepo::new(db.clone(), Arc::clone(&repo)));
+    let sponsorship =
+        scheduled_action_core::sponsorship::RepositorySponsorshipGate::new(sponsorship_repo);
+    // A personal bot's runs need no sponsorship: the same gate holds them to
+    // their owner's daily limit instead, whatever the AI usage switches say.
+    let bot_routines = PgBotRoutines::new(db.clone());
+    let bot_limits = Arc::new(BotLimitKeeper::new(
+        bot_limits(&db),
+        Arc::new(PgBotRunLedger::new(db.clone())),
+        Arc::new(bot_routines.clone()),
+        Arc::new(bot_limit_notices::IngressBotLimitNotices(Arc::clone(
+            &notifications,
+        ))),
+    ));
     let sponsorship: Arc<dyn scheduled_action_core::sponsorship::ScheduledSponsorshipGate> =
-        Arc::new(
-            scheduled_action_core::sponsorship::RepositorySponsorshipGate::new(sponsorship_repo),
-        );
+        Arc::new(BotLimitGate::new(
+            Arc::new(sponsorship),
+            Arc::clone(&bot_limits),
+        ));
+    // A new day lifts what the last one's limit stopped, and an owner admin's
+    // change of a limit applies at once.
+    {
+        let bot_limits = Arc::clone(&bot_limits);
+        spawn_sweep(&lifecycle, BOT_LIMIT_SWEEP_INTERVAL, move || {
+            let bot_limits = Arc::clone(&bot_limits);
+            async move {
+                let _ = bot_limits.review_owners(true).await;
+            }
+        });
+    }
+    listen_for_limit_changes(
+        db.clone(),
+        Arc::clone(&bot_limits),
+        &lifecycle.workers,
+        lifecycle.stop_workers.clone(),
+    );
     // Expired holds stop counting toward the payer's ceiling even when the
     // provider send that reserved them never settled or released.
     {
@@ -976,7 +1014,8 @@ where
             Arc::new(
                 TargetRunner::new(Arc::clone(&sessions))
                     .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone())
-                    .with_run_log(Arc::clone(&run_log)),
+                    .with_run_log(Arc::clone(&run_log))
+                    .with_bot_limits(Arc::clone(&bot_limits)),
             ),
             Arc::clone(&event_content),
         )
@@ -1006,13 +1045,19 @@ where
     .with_admission(Arc::clone(&ai_admission))
     .with_sponsorship(Arc::clone(&sponsorship))
     .with_observer(Arc::new((
-        routine_analytics::RoutineAnalytics(
-            agent_harness_service::product_analytics::ProductAnalytics::new(
-                config.posthog_api_key.value(),
-                config.posthog_host.value(),
-                environment,
-                &db,
+        (
+            routine_analytics::RoutineAnalytics(
+                agent_harness_service::product_analytics::ProductAnalytics::new(
+                    config.posthog_api_key.value(),
+                    config.posthog_host.value(),
+                    environment,
+                    &db,
+                ),
             ),
+            bot_limit_notices::ReviewLimitAfterRuns {
+                limits: Arc::clone(&bot_limits),
+                tracker: lifecycle.executions.clone(),
+            },
         ),
         QuietSuccesses(routine_run_notifications::RoutineRunNotifications::new(
             notifications,
@@ -1173,7 +1218,6 @@ where
     ));
     let request_sessions: Arc<dyn RequestSessions> = correlation_sessions.clone();
     let suggestion_repo = Arc::new(PgRoutineSuggestionRepo::new(db.clone()));
-    let bot_routines = PgBotRoutines::new(db.clone());
     let service = Arc::new(
         ScheduledActionServiceImpl::new(
             Arc::clone(&repo),
@@ -1553,6 +1597,10 @@ where
         service: draft_jobs,
         authorization_state: authorization_state.clone(),
     };
+    let bot_limit_state = BotLimitRouterState {
+        limits: bot_limits,
+        authorization_state: authorization_state.clone(),
+    };
     let state = ScheduledActionRouterState {
         service,
         access_service: access,
@@ -1561,6 +1609,7 @@ where
     let authed_routes = scheduled_action_router::<_, _, _, ()>(state)
         .merge(routine_template_router::<_, _, _, ()>(template_state))
         .merge(routine_usage_router::<_, _, _, ()>(usage_state))
+        .merge(bot_limit_router::<_, ()>(bot_limit_state))
         .merge(routine_draft_router::<_, _, ()>(draft_state))
         .merge(routine_draft_job_router::<_, _, ()>(draft_job_state))
         .merge(routine_suggestion_router::<_, _, ()>(suggestion_state))
@@ -1580,6 +1629,23 @@ where
         binding_signer,
         sponsored_runs,
     })
+}
+
+/// Users' daily limits for their bots, read against recorded usage at the
+/// prices billing uses.
+fn bot_limits(db: &sqlx::PgPool) -> ai_admission::bot_limit::BotLimits {
+    let prices = ai_billing_core::FALLBACK_TOKEN_PRICES;
+    let spend = ai_usage_outbound::PgBotSpend::new(
+        db.clone(),
+        ai_usage_core::FallbackTokenRates {
+            input: prices.input,
+            output: prices.output,
+            cache_read: prices.cache_read,
+            cache_write: prices.cache_write,
+        },
+    );
+    let store = ai_admission::pg_bot_limits::PgBotLimits::new(db.clone(), spend);
+    ai_admission::bot_limit::BotLimits::new(Arc::new(store))
 }
 
 fn mount_router(routes: Router) -> Router {

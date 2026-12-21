@@ -56,7 +56,8 @@ impl RunLog for PgRunLog {
             INSERT INTO scheduled_action_run (run_id, action_id, run_key, status, started_at)
             VALUES ($1, $2, $3, 'running', $4)
             ON CONFLICT ON CONSTRAINT scheduled_action_run_key_unique DO UPDATE
-            SET run_id = EXCLUDED.run_id, status = 'running', started_at = EXCLUDED.started_at
+            SET run_id = EXCLUDED.run_id, status = 'running', started_at = EXCLUDED.started_at,
+                reserved_micros = NULL
             WHERE scheduled_action_run.finished_at IS NULL
             RETURNING run_id
             "#,

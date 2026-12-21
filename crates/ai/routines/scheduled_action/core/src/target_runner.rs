@@ -10,22 +10,25 @@ use agent_session_core::{
         RoutineSessionAction, RoutineSessionError, RoutineSessions, ValidateRoutineSession,
     },
 };
+use ai_admission::bot_runs::in_session;
 use anyhow::{Context, Result};
 use bot_id::BotId;
 use bots_core::models::AgentMcpServer;
 use chrono::Utc;
 use routine_program::AgentStep;
 use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use trigger_context::{TriggerContext, TriggerOrigin};
 
 use super::{
+    bot_limits::BotLimitKeeper,
     execution::ExecutionHandle,
     models::{
         ExecutionResource, ExecutionResourceType, MAX_ACTION_TIME, ResolvedTaskTarget,
         RoutineAppsError, ScheduledAction,
     },
     ports::RoutineAgents,
-    run_lifecycle::{NoRunLog, RunLog},
+    run_lifecycle::{NoRunLog, RunHalted, RunLog},
     sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
 };
 
@@ -41,6 +44,7 @@ pub struct TargetRunner<Sessions> {
     sessions: Arc<Sessions>,
     sponsored: Option<SponsoredRunBinder>,
     runs: Arc<dyn RunLog>,
+    limits: Option<Arc<BotLimitKeeper>>,
 }
 
 /// Where a sponsored step's run is recorded as open, and what signs the
@@ -58,6 +62,7 @@ impl<Sessions> TargetRunner<Sessions> {
             sessions,
             sponsored: None,
             runs: Arc::new(NoRunLog),
+            limits: None,
         }
     }
 
@@ -65,6 +70,14 @@ impl<Sessions> TargetRunner<Sessions> {
     #[must_use]
     pub fn with_run_log(mut self, runs: Arc<dyn RunLog>) -> Self {
         self.runs = runs;
+        self
+    }
+
+    /// Stop a run that `limits` admitted once it spent what was set aside for
+    /// it.
+    #[must_use]
+    pub fn with_bot_limits(mut self, limits: Arc<BotLimitKeeper>) -> Self {
+        self.limits = Some(limits);
         self
     }
 
@@ -96,26 +109,24 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         // Recorded before any await, so cleanup reaches a partially prepared session.
         handle.agent = Some(bot_id);
         let identity = session_action(owner, handle, bot_id);
-        let prepared = self
-            .sessions
-            .prepare(PrepareRoutineSession {
-                billing: Default::default(),
-                instructions: None,
-                selection: ValidateRoutineSession {
-                    owner: identity.owner.clone(),
-                    bot_id,
-                    model: model.map(str::to_owned),
-                    mcp_servers: apps.to_vec(),
-                },
-                session_id: identity.session_id,
-                source: SessionSource::Routine,
-                visibility: action.run_visibility.into(),
-                origin: match (action.id, handle.firing) {
-                    (Some(routine), Some(firing)) => TriggerOrigin::Routine { routine, firing },
-                    _ => TriggerOrigin::Unknown,
-                },
-            })
-            .await;
+        let session = PrepareRoutineSession {
+            billing: Default::default(),
+            instructions: None,
+            selection: ValidateRoutineSession {
+                owner: identity.owner.clone(),
+                bot_id,
+                model: model.map(str::to_owned),
+                mcp_servers: apps.to_vec(),
+            },
+            session_id: identity.session_id,
+            source: SessionSource::Routine,
+            visibility: action.run_visibility.into(),
+            origin: match (action.id, handle.firing) {
+                (Some(routine), Some(firing)) => TriggerOrigin::Routine { routine, firing },
+                _ => TriggerOrigin::Unknown,
+            },
+        };
+        let prepared = in_session(handle.session_id, self.sessions.prepare(session)).await;
         match prepared {
             Ok(prepared) if prepared.session_id == identity.session_id => {
                 retain_resource(handle);
@@ -212,20 +223,24 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
         context: Option<TriggerContext>,
         sponsorship_binding: Option<SponsorshipBindingToken>,
     ) -> Result<()> {
-        let accepted = self
-            .sessions
-            .prompt(PromptRoutineSession {
-                action: identity.clone(),
-                prompt,
-                context,
-                withhold_content: false,
-                sponsorship_binding,
-            })
-            .await?;
+        // Read before the agent starts: a run whose cap is unknown never does.
+        let run_id = identity.session_id.as_uuid();
+        let cap = match &self.limits {
+            Some(limits) => limits.run_cap(run_id).await?,
+            None => None,
+        };
+        let prompt = PromptRoutineSession {
+            action: identity.clone(),
+            prompt,
+            context,
+            withhold_content: false,
+            sponsorship_binding,
+        };
+        let accepted = in_session(run_id, self.sessions.prompt(prompt)).await?;
         if accepted.action_id != identity.action_id {
             return Err(RoutineSessionError::PromptDeliveryUnknown.into());
         }
-        self.await_completion(identity).await
+        self.await_completion(identity, cap).await
     }
 
     /// Record a sponsored step's run as open until its deadline and mint its
@@ -287,9 +302,25 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
         }
     }
 
-    async fn await_completion(&self, identity: RoutineSessionAction) -> Result<()> {
+    /// Whether run `run_id` spent its `cap`. Usage is recorded as each of the
+    /// agent's steps ends, so this turns true between steps.
+    async fn cap_reached(&self, run_id: Uuid, cap: i64) -> Result<bool> {
+        let limits = self.limits.as_ref().context("a capped run has a limit")?;
+        let spent = tokio::time::timeout(STATUS_TIMEOUT, limits.spent(run_id))
+            .await
+            .context("reading what a run spent timed out")??;
+        Ok(spent >= cap)
+    }
+
+    /// Wait for the action to end, stopping at `cap` when the run has one.
+    async fn await_completion(
+        &self,
+        identity: RoutineSessionAction,
+        cap: Option<i64>,
+    ) -> Result<()> {
         let mut delay = INITIAL_POLL_DELAY;
         let mut failures = 0;
+        let mut unread_spend = 0;
         let mut waiting = false;
         loop {
             // Snapshot immediately: a fast runtime may finish before prompt returns.
@@ -312,6 +343,19 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
                     );
                     if waits != waiting && self.say_waiting(&identity, waits).await {
                         waiting = waits;
+                    }
+                    if let Some(cap) = cap {
+                        match self.cap_reached(identity.session_id.as_uuid(), cap).await {
+                            Ok(true) => return Err(RunHalted::SpendCapReached.into()),
+                            Ok(false) => unread_spend = 0,
+                            // A run nobody can hold to its cap doesn't go on.
+                            Err(error) => {
+                                unread_spend += 1;
+                                if unread_spend >= MAX_STATUS_FAILURES {
+                                    return Err(error);
+                                }
+                            }
+                        }
                     }
                 }
                 Err(error) => {

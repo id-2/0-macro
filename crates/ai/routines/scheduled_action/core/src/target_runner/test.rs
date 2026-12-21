@@ -1288,3 +1288,69 @@ async fn a_sponsored_step_is_refused_where_it_cannot_be_bound() {
     );
     assert!(runner.sessions.prompts.lock().unwrap().is_empty());
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_bots_run_stops_once_it_spent_what_was_set_aside_for_it() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::fakes::{DOLLAR, World};
+
+    let world = Arc::new(World::default());
+    let bot = world.bot();
+    let routine = world.routine("Digest", bot, RoutinePriority::Normal);
+    let limits = world.keeper();
+    let runner = runner(Sessions::default()).with_bot_limits(limits.clone());
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    world.start_as(routine, handle.session_id);
+    limits.admit(routine).await.unwrap();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+
+    world.spend_in_run(bot, handle.session_id, 5 * DOLLAR - 1);
+    let owner = owner();
+    let mut run = Box::pin(runner.run(&owner, &handle, PROMPT.into(), None));
+    let still_running = tokio::time::timeout(Duration::from_secs(60), &mut run).await;
+    assert!(still_running.is_err(), "it is below its cap");
+
+    world.spend_in_run(bot, handle.session_id, 1);
+    let halted = run.await.unwrap_err();
+    assert!(matches!(
+        halted.downcast_ref(),
+        Some(RunHalted::SpendCapReached)
+    ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bots_run_whose_spend_cannot_be_read_does_not_go_on() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::fakes::World;
+    use std::sync::atomic::Ordering;
+
+    let world = Arc::new(World::default());
+    let bot = world.bot();
+    let routine = world.routine("Digest", bot, RoutinePriority::Normal);
+    let limits = world.keeper();
+    let runner = runner(Sessions::default()).with_bot_limits(limits.clone());
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    world.start_as(routine, handle.session_id);
+    limits.admit(routine).await.unwrap();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+
+    let owner = owner();
+    let mut run = Box::pin(runner.run(&owner, &handle, PROMPT.into(), None));
+    let still_running = tokio::time::timeout(Duration::from_secs(60), &mut run).await;
+    assert!(still_running.is_err());
+    world.unreadable.store(true, Ordering::SeqCst);
+    assert!(run.await.is_err());
+
+    // Before the agent starts, one failed read is enough.
+    let refused = runner.run(&owner, &handle, PROMPT.into(), None).await;
+    assert!(refused.is_err());
+    assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
+}

@@ -12,6 +12,12 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 - Owns: the port, `DisabledAiAdmissionService`, the error codes and messages,
   and, with the default-on `http` feature, `IntoResponse` for
   `AiAdmissionError` (402 for denials, 503 when billing can't validate).
+- Owns the daily limit on what a user's personal bots spend on background
+  work: `bot_limit` (sizes, caps, arithmetic, the `BotLimitStore` port),
+  `bot_runs` (admission of an agent session's work by its run) and, with the
+  `postgres` feature, `pg_bot_limits`.
+- Not here: admitting a run under the limit and stopping automations →
+  `scheduled_action_core::bot_limits`.
 - Not here: the billing-backed implementation, `BillingAdmissionService` →
   `crates/billing/ai_billing`.
 
@@ -26,12 +32,17 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 
 ## Gotchas
 
+- The daily limit for bots holds whatever `ENABLE_AI_USAGE_ENFORCEMENT` and
+  `ENABLE_AI_USAGE_BILLING` say, and refuses when it can't be read.
+- `bot_runs::in_session` marks work with a task local, which a spawned task
+  doesn't inherit: enter it again there.
 - Error codes and messages are a public API contract; the tests in
   `src/http/test.rs` pin them.
 
 ## Checks
 
 - `cargo test -p ai_admission --no-default-features`: pure error and port contracts.
+- `cargo test -p ai_admission --features postgres`: the stored limits too.
 - `cargo test -p ai_admission`: legacy default HTTP status, body and trait contract.
 - Check the package independently under both feature selections; workspace
   feature unification does not prove that HTTP is optional.

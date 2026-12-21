@@ -2,6 +2,7 @@
 
 pub mod appearance;
 pub mod block_reasons;
+pub mod bot_limits;
 pub mod catalog;
 pub mod code_check;
 pub mod code_upgrade;

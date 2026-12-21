@@ -3,6 +3,7 @@ mod test;
 
 use std::{sync::Arc, time::Duration};
 
+use ai_admission::bot_limit::BotLimitReached;
 use ai_billing_core::{AiAdmissionError, AiAdmissionService, DisabledAiAdmissionService};
 use ai_usage_core::AiFeature;
 use anyhow::{Context, Result};
@@ -27,7 +28,7 @@ use crate::ports::{
     ScheduledActionExecutor, ScheduledActionLiveUpdate, ScheduledActionRepo, ScheduledAgentRunner,
 };
 use crate::run_lifecycle::{
-    AlreadyActed, BeginRun, ExternalAction, NewRun, NoRunLog, RunKey, RunLog, RunStatus,
+    AlreadyActed, BeginRun, ExternalAction, NewRun, NoRunLog, RunHalted, RunKey, RunLog, RunStatus,
 };
 use crate::run_stops::{RunStops, StopWatch};
 use crate::sponsorship::{
@@ -462,6 +463,10 @@ fn finished_run(
             // Sponsorship denial pauses the paid schedule at the gate and
             // ends this run as an AI limit outcome.
             _ if error.is::<SponsorshipDenied>() => RunEnd::AiLimitReached,
+            _ if error.is::<BotLimitReached>() => RunEnd::AiLimitReached,
+            _ if matches!(error.downcast_ref(), Some(RunHalted::SpendCapReached)) => {
+                RunEnd::AiLimitReached
+            }
             _ => RunEnd::Failed,
         },
     };

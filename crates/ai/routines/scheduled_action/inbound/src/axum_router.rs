@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use agent_session_core::routines::RoutineSessionError;
+use ai_admission::bot_limit::{BotLimitError, BotLimitReached};
 use axum::extract::{FromRef, Path, Query, State, rejection::JsonRejection};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
@@ -899,7 +900,7 @@ where
         (status = 401, body = String),
         (status = 404, body = String),
         (status = 409, body = String, description = "Action is already running, or something blocks it"),
-        (status = 402, body = AiAdmissionErrorBody, description = "AI allowance exhausted"),
+        (status = 402, body = AiAdmissionErrorBody, description = "AI allowance exhausted, or the daily limit for the owner's bots"),
         (status = 422, body = RoutineAppsErrorBody, description = "The routine's apps aren't all connected, or its agent can't use apps"),
         (status = 503, body = AiAdmissionErrorBody, description = "AI usage validation unavailable; retry later"),
         (status = 500, body = String),
@@ -1232,6 +1233,8 @@ where
 pub enum ScheduledActionApiError {
     InvalidRequest(JsonRejection),
     InvalidBody(String),
+    /// A program asked for what only a person may do.
+    OnlyOwner(&'static str),
     Service(anyhow::Error),
 }
 
@@ -1285,10 +1288,35 @@ impl IntoResponse for ScheduledActionApiError {
             Self::InvalidBody(message) => {
                 return (StatusCode::BAD_REQUEST, message).into_response();
             }
+            Self::OnlyOwner(message) => {
+                return (StatusCode::FORBIDDEN, message).into_response();
+            }
             Self::Service(error) => error,
         };
         if let Some(admission) = error.downcast_ref::<AiAdmissionError>() {
             return (*admission).into_response();
+        }
+        if let Some(reached) = error.downcast_ref::<BotLimitReached>() {
+            return (
+                StatusCode::PAYMENT_REQUIRED,
+                Json(AiAdmissionErrorBody {
+                    error: reached.to_string(),
+                    code: reached.code().to_owned(),
+                }),
+            )
+                .into_response();
+        }
+        if let Some(limit) = error.downcast_ref::<BotLimitError>() {
+            let status = match limit {
+                BotLimitError::UnknownBot => StatusCode::NOT_FOUND,
+                BotLimitError::InvalidAmount => StatusCode::BAD_REQUEST,
+                BotLimitError::Internal(_) => {
+                    tracing::error!(error = ?limit, "bot limit unavailable");
+                    let message = "The daily limit for your bots can't be read right now.";
+                    return (StatusCode::SERVICE_UNAVAILABLE, message).into_response();
+                }
+            };
+            return (status, limit.to_string()).into_response();
         }
         if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
             return (

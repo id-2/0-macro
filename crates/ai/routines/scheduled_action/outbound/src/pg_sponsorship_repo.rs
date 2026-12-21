@@ -23,6 +23,11 @@ use scheduled_action_core::sponsorship::{
 use crate::pg_payer_resolver::PgPayerResolver;
 use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
 
+/// Switches a schedule off, unless a personal bot runs it: whether that one is
+/// on is only its owner's to say, and no sponsorship pays for it.
+const DISABLE_SCHEDULE: &str =
+    "UPDATE scheduled_action SET enabled = false WHERE id = $1 AND bot_id IS NULL";
+
 /// Confirmed sponsorship plus the active membership generation, enforced
 /// before queue start and before each paid model/agent call.
 ///
@@ -296,7 +301,7 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
             .execute(&mut *tx)
             .await
             .context("could not pause paid runs")?;
-            sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+            sqlx::query(DISABLE_SCHEDULE)
                 .bind(action_id)
                 .execute(&mut *tx)
                 .await
@@ -326,7 +331,7 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
             .fetch_optional(&mut *tx)
             .await
             .context("could not revoke consent")?;
-            sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+            sqlx::query(DISABLE_SCHEDULE)
                 .bind(action_id)
                 .execute(&mut *tx)
                 .await

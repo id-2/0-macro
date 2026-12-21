@@ -8,6 +8,7 @@
 //! in another order and could act twice.
 
 use agent_session_core::routines::RoutineSessionError;
+use ai_admission::bot_limit::BotLimitReached;
 use ai_billing_core::AiAdmissionError;
 use anyhow::Result;
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -111,6 +112,9 @@ impl RunStatus {
                 RunHalted::ApprovalExpired => Self::Expired,
                 RunHalted::SpendCapReached => Self::LimitReached,
             };
+        }
+        if error.is::<BotLimitReached>() {
+            return Self::LimitReached;
         }
         // A refusal of the agent's prompt keeps the session's own error type.
         let refusal = match error.downcast_ref::<RoutineSessionError>() {

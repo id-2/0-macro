@@ -13,10 +13,6 @@ use crate::block_reasons::{
 };
 use bot_id::BotId;
 
-/// What a run of a personal bot's routine may spend, which switching the
-/// routine on agrees to pay.
-pub const DEFAULT_RUN_CAP_MICRO_USD: i64 = 5_000_000;
-
 /// Finds personal bots and keeps their routines' bot side.
 #[derive(Clone)]
 pub(super) struct BotStores {
@@ -249,31 +245,6 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Ok(None);
         }
         Err(ActionPolicyError::BotRoutineOnlyAsksBot.into())
-    }
-
-    /// Record that the owner, switching `action` on, agrees to pay for its
-    /// runs. When that can't be recorded it is switched off again and the
-    /// error says why.
-    pub(super) async fn consent_to_runs(&self, action: &ScheduledAction) -> Result<()> {
-        let request = ConfirmSponsorshipRequest {
-            ceiling_micro_usd: DEFAULT_RUN_CAP_MICRO_USD,
-            ends_at: None,
-        };
-        let confirmed = self
-            .sponsorship
-            .confirm_sponsorship(action, action.owner_user()?, request)
-            .await;
-
-        if let Err(error) = confirmed {
-            // The gate pauses a routine it finds no consent for.
-            if let Err(paused) = self.sponsorship.authorize_queue_start(action).await
-                && !paused.is::<SponsorshipDenied>()
-            {
-                tracing::warn!(error = ?paused, "could not pause a routine nobody agreed to pay for");
-            }
-            return Err(error);
-        }
-        Ok(())
     }
 
     /// Lift the stop repeated failures put on `action`, if it has a bot, and

@@ -6,6 +6,7 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 
 - `appearance`: A routine appearance write and its history policy.
 - `block_reasons`: What keeps a personal bot's routine from running while its owner has it on, and adding or clearing it for a routine, a bot or an owner.
+- `bot_limits`: Holds personal bots' runs to their owner's daily limit, and stops and resumes their routines as it runs out and starts again.
 - `catalog`: The routine catalog as clients offer it: each of Macro's routines with its trigger in the owner's time zone, a…
 - `code_check`: Code steps are type-checked against the SDK and the step contract before a routine is saved, and the saved tas…
 - `code_upgrade`: Bring a routine's code to the SDK the executor has now, before a run uses it.

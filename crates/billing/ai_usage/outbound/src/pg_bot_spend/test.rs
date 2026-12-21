@@ -123,6 +123,29 @@ async fn bot_spend_sums_by_owner_day_and_automation(pool: PgPool) {
     assert_eq!(limit.calls, 5);
     assert_eq!(limit.input_tokens, 5_000_000);
 
+    // The same work by bot and by run, at the same prices.
+    let mut by_bot: Vec<_> = reader
+        .background_by_bot(&owner(), at(21, 0))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|bot| (bot.bot_id, bot.cost_micros))
+        .collect();
+    by_bot.sort_unstable();
+    assert_eq!(
+        by_bot,
+        [(Some(BOT), 6_750_000), (Some(OTHER_BOT), 2_000_000)]
+    );
+    let mut by_run: Vec<_> = reader
+        .run_costs(&[101, 103, 999].map(Uuid::from_u128))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|run| (run.run_id.as_u128(), run.cost_micros))
+        .collect();
+    by_run.sort_unstable();
+    assert_eq!(by_run, [(101, 1_500_000), (103, 5_000_000)]);
+
     let window = SpendWindow {
         from: at(20, 0),
         until: at(22, 0),

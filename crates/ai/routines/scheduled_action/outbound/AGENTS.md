@@ -11,6 +11,7 @@ The outbound adapters behind the core's ports: storage, queues and external clie
 - `inprocess_executor`
 - `knob_entities`: The items entity knobs name, looked up as the routine's owner through the owning entity-access service, people…
 - `pg_bot_routines`: What blocks bots' routines, and which bots are personal, read from `bots`.
+- `pg_bot_run_ledger`: Bots' runs as their owner's daily limit admits them, and the notice that a limit changed.
 - `pg_run_log`: Runs under their run key, in `scheduled_action_run`, and what they did outside Macro.
 - `pg_bot_sessions`: The user-owned bot an agent session runs, and the routine run it is carrying out, for attribu…
 - `pg_code_upgrades`: How routines' code was brought to new SDKs, in `scheduled_action_code_upgrade`.

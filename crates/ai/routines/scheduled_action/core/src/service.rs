@@ -620,19 +620,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         };
         let activation = self.activation_limit(false, &action).await?;
         let mut created = self.repo.create_action(action, activation).await?;
-        if self.sponsorship.is_enforced() && created.enabled && created.bot.is_some() {
-            // Only a person creates a bot's routine switched on. One that
-            // can't be paid for now is saved off, as any paid routine is.
-            if let Err(error) = self.consent_to_runs(&created).await {
-                match error.downcast_ref::<ActionPolicyError>() {
-                    Some(ActionPolicyError::SponsorshipPaused(_)) => created.enabled = false,
-                    _ => return Err(error),
-                }
-            }
-        } else if self.sponsorship.is_enforced()
-            && requires_paid_sponsorship(&created)
-            && created.enabled
-        {
+        if self.sponsorship.is_enforced() && needs_sponsorship(&created) && created.enabled {
             self.sponsorship.handle_scope_change(&created).await?;
             created.enabled = false;
         }
@@ -853,8 +841,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         }
         let was_enabled = action.enabled;
         // Switching a paid schedule on without a grant must fail loudly, not
-        // silently park it disabled: the owner has to confirm sponsorship. For
-        // a bot's routine, switching it on is that confirmation.
+        // silently park it disabled: the owner has to confirm sponsorship. A
+        // bot's routine needs none.
         if self.sponsorship.is_enforced()
             && !was_enabled
             && input.enabled
@@ -1102,14 +1090,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
                 .retain(|reason| *reason != BlockReason::Failures);
             self.forgive_failures(&updated).await?;
         }
-        if self.sponsorship.is_enforced()
-            && actor.is_person()
-            && change.enables
-            && updated.bot.is_some()
-        {
-            self.consent_to_runs(&updated).await?;
-        }
-        if self.sponsorship.is_enforced() {
+        if self.sponsorship.is_enforced() && updated.bot.is_none() {
             self.sponsorship.handle_scope_change(&updated).await?;
             if requires_paid_sponsorship(&updated)
                 && (compute_scope_digest(&updated) != old_scope_digest || updated.enabled)
@@ -1125,6 +1106,13 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             .map_err(|e| anyhow::anyhow!("failed to dispatch update event: {e}"))?;
         Ok(updated)
     }
+}
+
+/// Whether `action` runs only while its owner agreed to pay for it. A personal
+/// bot's routine is held to its owner's daily limit instead, by the gate its
+/// runs pass ([`crate::bot_limits::BotLimitGate`]).
+fn needs_sponsorship(action: &ScheduledAction) -> bool {
+    action.bot.is_none() && requires_paid_sponsorship(action)
 }
 
 /// The routine a receipt names, when the receipt's user owns it.

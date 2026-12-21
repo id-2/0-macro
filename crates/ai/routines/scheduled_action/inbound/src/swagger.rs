@@ -17,6 +17,11 @@ use crate::axum_router::{
     unused_imports,
     reason = "utoipa path macros require these generated symbols in scope"
 )]
+use crate::bot_limit_router::{__path_bot_limit, __path_run_costs, __path_set_bot_caps};
+#[expect(
+    unused_imports,
+    reason = "utoipa path macros require these generated symbols in scope"
+)]
 use crate::draft_job_router::{
     __path_discard_draft_job, __path_get_draft_job, __path_list_draft_jobs, __path_start_draft_job,
 };
@@ -80,6 +85,9 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
         crate::axum_router::confirm_sponsorship,
         crate::axum_router::revoke_sponsorship,
         crate::axum_router::catalog,
+        crate::bot_limit_router::bot_limit,
+        crate::bot_limit_router::set_bot_caps,
+        crate::bot_limit_router::run_costs,
         crate::draft_router::draft_routine,
         crate::draft_job_router::start_draft_job,
         crate::draft_job_router::list_draft_jobs,
@@ -113,6 +121,12 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
             scheduled_action_core::sponsorship::SponsorshipTerm,
             scheduled_action_core::sponsorship::ConfirmSponsorshipRequest,
             scheduled_action_core::sponsorship::RevokeSponsorshipRequest,
+            crate::bot_limit_router::BotLimit,
+            crate::bot_limit_router::BotLimitBot,
+            ai_admission::bot_limit::BotCapsChange,
+            ai_admission::bot_limit::LimitLevel,
+            ai_admission::bot_limit::LimitSource,
+            ai_admission::bot_limit::RunCosts,
             RoutineAppsCode,
             RoutineAppsErrorBody,
             crate::axum_router::ExecutionRecordResponse,

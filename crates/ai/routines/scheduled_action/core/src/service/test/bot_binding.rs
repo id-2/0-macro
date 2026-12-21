@@ -4,7 +4,7 @@ use crate::block_reasons::{
     RoutinePriority,
 };
 use crate::ports::RequestSessions;
-use crate::sponsorship::{RepositorySponsorshipGate, SponsorshipStatus};
+use crate::sponsorship::RepositorySponsorshipGate;
 use bot_id::BotId;
 
 const CORRELATION: Uuid = Uuid::from_u128(31);
@@ -91,6 +91,10 @@ impl RequestSessions for OneSession {
 
 /// A scheduler that enforces payment consent, as the deployed one does.
 fn setup() -> Service {
+    setup_with_sponsorship().0
+}
+
+fn setup_with_sponsorship() -> (Service, Arc<TestSponsorshipRepo>) {
     let repo = Arc::new(FakeRepo::default());
     let sponsorship = Arc::new(TestSponsorshipRepo {
         repo: Arc::clone(&repo),
@@ -102,7 +106,7 @@ fn setup() -> Service {
     });
     let (tx, mut rx) = tokio::sync::mpsc::channel(32);
     tokio::spawn(async move { while rx.recv().await.is_some() {} });
-    ScheduledActionServiceImpl::new(
+    let service = ScheduledActionServiceImpl::new(
         Arc::clone(&repo),
         Arc::new(FakeExecutor::default()),
         tx,
@@ -114,12 +118,15 @@ fn setup() -> Service {
         Arc::new(crate::code_check::test::Checker::default()),
         Arc::new(NoCodeUpgrades),
     )
-    .with_sponsorship(Arc::new(RepositorySponsorshipGate::new(sponsorship)))
+    .with_sponsorship(Arc::new(RepositorySponsorshipGate::new(Arc::clone(
+        &sponsorship,
+    ))))
     .with_run_sessions(Arc::new(OneSession))
     .with_personal_bots(
         Arc::new(Bots(Arc::clone(&repo))),
         Arc::new(Bots(Arc::clone(&repo))),
-    )
+    );
+    (service, sponsorship)
 }
 
 /// The bot's own program, through the SDK: its credential names its session.
@@ -289,8 +296,8 @@ async fn a_program_that_changes_what_a_bots_routine_does_sends_it_back_to_its_ow
 }
 
 #[tokio::test]
-async fn switching_a_bots_routine_on_agrees_to_pay_for_its_runs() {
-    let service = setup();
+async fn a_bots_routine_is_switched_on_without_agreeing_to_pay() {
+    let (service, sponsorship) = setup_with_sponsorship();
     let created = create(&service, bots_routine(), Requester::Person)
         .await
         .unwrap();
@@ -298,7 +305,6 @@ async fn switching_a_bots_routine_on_agrees_to_pay_for_its_runs() {
     assert!(created.enabled, "a person creates it switched on");
     assert_eq!(created.bot.unwrap().block_reasons, []);
 
-    // Another kind of edit in the same save is covered by the same consent.
     service
         .set_enabled(edit_receipt(id), false, Requester::Person)
         .await
@@ -310,22 +316,15 @@ async fn switching_a_bots_routine_on_agrees_to_pay_for_its_runs() {
         .await
         .unwrap();
     assert!(on.enabled);
-
-    let consent = service
-        .view_sponsorship(owner_receipt(id), Requester::Person)
-        .await
-        .unwrap();
-    assert_eq!(consent.status, SponsorshipStatus::Confirmed);
-    assert_eq!(consent.ceiling_micro_usd, 5_000_000);
     let stored = service.repo.get_action(&id).await.unwrap().unwrap();
-    assert!(
-        service
-            .sponsorship
-            .authorize_queue_start(&stored)
-            .await
-            .unwrap()
-            .is_some()
-    );
+    assert!(stored.enabled);
+    assert!(sponsorship.state.lock().unwrap().records.is_empty());
+
+    // Any other paid routine still waits for its owner's consent.
+    let mut unbound = bots_routine();
+    unbound.task["agent"]["bot_id"] = json!(bot_id::ROX_NEW_BOT_ID);
+    let created = create(&service, unbound, Requester::Person).await.unwrap();
+    assert!(created.bot.is_none() && !created.enabled);
 }
 
 #[tokio::test]

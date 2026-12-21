@@ -1,6 +1,7 @@
 //! Part of `scheduled_action`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core.
 
 pub mod axum_router;
+pub mod bot_limit_router;
 pub mod draft_job_router;
 pub mod draft_router;
 pub mod event_run_worker;

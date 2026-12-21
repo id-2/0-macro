@@ -29,6 +29,11 @@ before treating a gap as unintentional. Layers: [`core`](core/AGENTS.md), [`inbo
 - `enabled` is only what the owner wants. A personal bot's routine runs when it
   is on and `block_reasons` is empty: change those through `BotRoutines`, never
   by switching the routine off. Every poll, claim and event query checks both.
+- Every paid run passes one gate, `BotLimitGate`: a personal bot's routine is
+  held to its owner's daily limit (no consent, `enabled` never touched), any
+  other to its sponsorship. Never call the sponsorship gate around it. What a
+  bot's run may spend is `scheduled_action_run.reserved_micros`, set under a
+  lock on the owner; add a way to start a bot's run only through the gate.
 - A program may create a personal bot's routine (off, awaiting a dry run) and
   switch it off. All it leaves to the owner goes through `needs_owner` in
   `core/src/service/bot_binding.rs`.

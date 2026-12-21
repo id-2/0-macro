@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use ai_usage_core::{
-    AutomationSpend, BotDaySpend, BotSpend, BotSpendReader, FallbackTokenRates, Result,
-    SpendWindow, UsageError,
+    AutomationSpend, BotCost, BotDaySpend, BotSpend, BotSpendReader, FallbackTokenRates, Result,
+    RunCost, SpendWindow, UsageError,
 };
 use chrono::{DateTime, NaiveDate, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -95,6 +95,77 @@ impl BotSpendReader for PgBotSpend {
         tx.commit().await.map_err(db_error)?;
 
         Ok(spend!(row))
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn background_by_bot(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        since: DateTime<Utc>,
+    ) -> Result<Vec<BotCost>> {
+        let mut tx = self.begin().await?;
+        // The feature is written out so the partial index on it serves this.
+        let rows = sqlx::query_as!(
+            BotCost,
+            r#"
+            SELECT bot_id,
+                   ROUND(COALESCE(SUM(COALESCE(total::float8,
+                       input_tokens::float8 / 1000000.0 * $3::float8
+                       + output_tokens::float8 / 1000000.0 * $4::float8
+                       + cache_read_input_tokens::float8 / 1000000.0 * $5::float8
+                       + cache_write_input_tokens::float8 / 1000000.0 * $6::float8
+                   )), 0) * 1000000)::bigint AS "cost_micros!"
+            FROM ai_usage
+            WHERE user_id = $1 AND created_at >= $2
+              AND feature = 'bot_background' AND agent_api_key_id IS NULL
+            GROUP BY bot_id
+            "#,
+            owner.as_ref(),
+            since,
+            self.fallback.input,
+            self.fallback.output,
+            self.fallback.cache_read,
+            self.fallback.cache_write,
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        tx.commit().await.map_err(db_error)?;
+        Ok(rows)
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn run_costs(&self, runs: &[Uuid]) -> Result<Vec<RunCost>> {
+        if runs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut tx = self.begin().await?;
+        let rows = sqlx::query_as!(
+            RunCost,
+            r#"
+            SELECT routine_run_id AS "run_id!",
+                   ROUND(COALESCE(SUM(COALESCE(total::float8,
+                       input_tokens::float8 / 1000000.0 * $2::float8
+                       + output_tokens::float8 / 1000000.0 * $3::float8
+                       + cache_read_input_tokens::float8 / 1000000.0 * $4::float8
+                       + cache_write_input_tokens::float8 / 1000000.0 * $5::float8
+                   )), 0) * 1000000)::bigint AS "cost_micros!"
+            FROM ai_usage
+            WHERE routine_run_id = ANY($1)
+              AND feature = 'bot_background' AND agent_api_key_id IS NULL
+            GROUP BY routine_run_id
+            "#,
+            runs,
+            self.fallback.input,
+            self.fallback.output,
+            self.fallback.cache_read,
+            self.fallback.cache_write,
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        tx.commit().await.map_err(db_error)?;
+        Ok(rows)
     }
 
     #[tracing::instrument(skip_all, err)]
