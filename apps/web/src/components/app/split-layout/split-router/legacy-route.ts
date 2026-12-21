@@ -8,6 +8,7 @@ import {
 import {
   agentsRouteFromSegments,
   agentsRouteSegments,
+  IMPORTED_ARCHIVE_SECTION,
 } from '@app/features/agents-view/core/route';
 import {
   BOT_PROFILE_ROUTE_ID,
@@ -579,7 +580,8 @@ export function splitContentFromLocation(
     root.id === 'agents' ||
     root.id === 'coders' ||
     root.id === 'agent-chats' ||
-    root.id === 'agent-dms'
+    root.id === 'agent-dms' ||
+    root.id === IMPORTED_ARCHIVE_SECTION
   ) {
     const id = typeof params.id === 'string' ? params.id : undefined;
     const componentId = id ? agentsRouteFromSegments(root.id, id) : undefined;

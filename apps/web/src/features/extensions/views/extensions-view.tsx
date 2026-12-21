@@ -1,6 +1,4 @@
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
-import { enableExtensionSurfacesV2 } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
@@ -52,14 +50,10 @@ function busyPackage(screen: ExtensionsScreen): string | undefined {
 /** Desktop: header with tabs, profile and search; results or the open card below. */
 export function ExtensionsView(props: { screen: ExtensionsScreen }) {
   const screen = () => props.screen;
-  const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
-  const tab = () => {
-    const raw = screen().location.tab();
-    return raw === 'guide' && !surfacesFlag().enabled ? 'browse' : raw;
-  };
+  const tab = () => screen().location.tab();
   const visibleTabs = () =>
     (Object.keys(TAB_KEYS) as ExtensionsTab[]).filter(
-      (value) => value !== 'guide' || surfacesFlag().enabled
+      (value) => value !== 'guide' || screen().guideEnabled()
     );
   let rootRef: HTMLDivElement | undefined;
   let listHeading: HTMLHeadingElement | undefined;

@@ -23,7 +23,8 @@ CreateRoutine, the drafter and Compose Routines read. Runs happen in
   deprecated fields such as `thread_id` stay. Changing what `main` receives
   bumps `code_version`, so saved code is re-checked before its next run.
 - There are no branches; code decides inside itself (`macro.ai.decide`).
-- The scheduler writes `sdk` after type-checking; never trust a client's value.
+- The scheduler writes `sdk` and `paid_code` after type-checking; never trust a
+  client's values.
 - Code steps are checked together: a later step imports earlier steps' return
   types, so changing one step's return can fail a later one.
 - A program with `mcp_servers` needs an agent step.

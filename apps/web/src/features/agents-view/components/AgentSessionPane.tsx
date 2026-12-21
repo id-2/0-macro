@@ -1,5 +1,6 @@
 import { DEFAULT_VIEW_SHELL_BREAKPOINT_THRESHOLDS } from '@app/components/view-shell/view-shell-layout';
 import { AgentSessionProvider } from '@app/features/block-agent/agent-session-provider';
+import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
 import { AgentComposer } from '@app/features/block-agent/component/AgentComposer';
 import { AgentComposerRegion } from '@app/features/block-agent/component/AgentComposerRegion';
 import { AgentConnections } from '@app/features/block-agent/component/AgentConnections';
@@ -425,6 +426,10 @@ function SessionContent(props: {
                   }
                 >
                   <AgentPreviewBanner />
+                  <LiveArchiveContext
+                    sessionId={sessionId()}
+                    ownerId={session()?.ownerId}
+                  />
                   <ConnectorsOutageBanner
                     dismissible
                     class="mx-4 mt-3 shrink-0"

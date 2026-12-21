@@ -9,6 +9,7 @@ struct Repo(Arc<Mutex<Data>>);
 #[derive(Default)]
 struct Data {
     explicit: ExplicitMemory,
+    concurrent_edit: Option<String>,
     snapshot: MemorySnapshot,
     profiles: Vec<(String, String)>,
     writes: usize,
@@ -72,6 +73,7 @@ impl ComposedMemoryRepo for Repo {
         _: &RoxUserIdStr<'_>,
         expected: i64,
         content: &str,
+        _: &MemoryEdit,
     ) -> Result<ExplicitMemory> {
         let mut data = self.0.lock().unwrap();
         if data.explicit.revision != expected {
@@ -83,6 +85,31 @@ impl ComposedMemoryRepo for Repo {
         };
         data.writes += 1;
         Ok(data.explicit.clone())
+    }
+    async fn check_import_run(&self, _: &RoxUserIdStr<'_>, _: Uuid) -> Result<()> {
+        Ok(())
+    }
+    async fn save_import(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: Uuid,
+        expected: i64,
+        content: &str,
+        appended: usize,
+    ) -> Result<()> {
+        let mut data = self.0.lock().unwrap();
+        if let Some(concurrent) = data.concurrent_edit.take() {
+            data.explicit.content = concurrent;
+            data.explicit.revision += 1;
+        }
+        if data.explicit.revision != expected {
+            return Err(MemoryError::Conflict);
+        }
+        if appended != 0 {
+            data.explicit.content = content.to_owned();
+            data.explicit.revision += 1;
+        }
+        Ok(())
     }
     async fn snapshot(&self, _: &RoxUserIdStr<'_>, _: NaiveDate) -> Result<MemorySnapshot> {
         Ok(self.0.lock().unwrap().snapshot.clone())
@@ -171,6 +198,7 @@ struct Judge {
     reject: bool,
     /// Reject only this content.
     reject_content: Option<&'static str>,
+    unavailable_content: Option<&'static str>,
     kinds: Mutex<Vec<MemoryKind>>,
 }
 #[async_trait::async_trait]
@@ -182,7 +210,9 @@ impl MemoryJudge for Judge {
         content: &str,
     ) -> Result<()> {
         self.kinds.lock().unwrap().push(kind);
-        if self.reject || self.reject_content == Some(content) {
+        if self.unavailable_content == Some(content) {
+            Err(MemoryError::ReviewUnavailable)
+        } else if self.reject || self.reject_content == Some(content) {
             Err(MemoryError::Rejected("private".into()))
         } else {
             Ok(())
@@ -302,6 +332,164 @@ async fn rejected_preferences_never_write_but_forgetting_is_allowed() {
         Err(MemoryError::Conflict)
     ));
     assert_eq!(repo.0.lock().unwrap().writes, 1);
+}
+
+fn onboarding_service(repo: Repo, judge: Arc<Judge>) -> MemoryServiceImpl<Repo> {
+    MemoryServiceImpl::new(
+        repo,
+        Arc::new(Generator::default()),
+        judge,
+        no_teams(),
+        active(),
+    )
+}
+
+fn import_user() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::parse_from_str("macro|owner@example.com").unwrap()
+}
+
+#[tokio::test]
+async fn import_saves_valid_lines_and_never_returns_rejected_input() {
+    use MemoryImportReason::*;
+    use MemoryImportStatus::*;
+
+    let repo = Repo::default();
+    repo.0.lock().unwrap().explicit.content = "Works in Europe/Moscow".into();
+    let service = onboarding_service(
+        repo.clone(),
+        Arc::new(Judge {
+            reject_content: Some("synthetic confidential value"),
+            ..Default::default()
+        }),
+    );
+    let request = ImportExplicitMemoryRequest {
+        run_id: Uuid::now_v7(),
+        lines: [
+            "works  IN\tEurope/Moscow",
+            "  Prefers metric units  ",
+            "synthetic confidential value",
+            "multi\nline",
+            "PREFERS metric units",
+        ]
+        .map(String::from)
+        .into(),
+    };
+
+    let result = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
+    let actual: Vec<_> = result
+        .items
+        .iter()
+        .map(|it| (it.index, it.status, it.reason))
+        .collect();
+    assert_eq!(
+        actual,
+        [
+            (0, Duplicate, None),
+            (1, Added, None),
+            (2, Rejected, Some(Privacy)),
+            (3, Rejected, Some(InvalidLine)),
+            (4, Duplicate, None),
+        ]
+    );
+    let repeated = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
+    assert_eq!(repeated.items[1].status, Duplicate);
+    let saved = &repo.0.lock().unwrap().explicit;
+    assert_eq!(
+        saved.content,
+        "Works in Europe/Moscow\nPrefers metric units"
+    );
+    assert_eq!(saved.revision, 1);
+}
+
+#[tokio::test]
+async fn import_unavailable_privacy_judge_cannot_commit_an_earlier_line() {
+    let repo = Repo::default();
+    let service = onboarding_service(
+        repo.clone(),
+        Arc::new(Judge {
+            unavailable_content: Some("provider failure"),
+            ..Default::default()
+        }),
+    );
+    let request = ImportExplicitMemoryRequest {
+        run_id: Uuid::now_v7(),
+        lines: ["Can be approved".into(), "provider failure".into()].into(),
+    };
+    assert!(matches!(
+        service
+            .import_explicit_memory(import_user(), &request)
+            .await,
+        Err(MemoryError::ReviewUnavailable)
+    ));
+    let saved = &repo.0.lock().unwrap().explicit;
+    assert!(saved.content.is_empty());
+    assert_eq!(saved.revision, 0);
+}
+
+#[tokio::test]
+async fn import_respects_the_document_byte_cap_without_discarding_a_smaller_following_line() {
+    let repo = Repo::default();
+    repo.0.lock().unwrap().explicit.content = "é".repeat(15_998);
+    let service = onboarding_service(repo.clone(), Arc::new(Judge::default()));
+    let request = ImportExplicitMemoryRequest {
+        run_id: Uuid::now_v7(),
+        lines: ["four".into(), "yes".into(), "x".into()].into(),
+    };
+    let result = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
+    assert_eq!(
+        result
+            .items
+            .iter()
+            .map(|it| (it.status, it.reason))
+            .collect::<Vec<_>>(),
+        [
+            (
+                MemoryImportStatus::Rejected,
+                Some(MemoryImportReason::Capacity)
+            ),
+            (MemoryImportStatus::Added, None),
+            (
+                MemoryImportStatus::Rejected,
+                Some(MemoryImportReason::Capacity)
+            ),
+        ]
+    );
+    let saved = &repo.0.lock().unwrap().explicit;
+    assert_eq!(saved.content.len(), 32_000);
+    assert!(saved.content.ends_with("\nyes"));
+}
+
+#[tokio::test]
+async fn import_retries_stale_revision_against_concurrent_memory_without_reviewing_again() {
+    let repo = Repo::default();
+    repo.0.lock().unwrap().concurrent_edit = Some("Manual note\nprefers rust".into());
+    let judge = Arc::new(Judge::default());
+    let service = onboarding_service(repo.clone(), judge.clone());
+    let request = ImportExplicitMemoryRequest {
+        run_id: Uuid::now_v7(),
+        lines: ["Prefers Rust".into(), "Uses UTC".into()].into(),
+    };
+    let result = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
+    assert_eq!(
+        result.items.iter().map(|it| it.status).collect::<Vec<_>>(),
+        [MemoryImportStatus::Duplicate, MemoryImportStatus::Added]
+    );
+    let saved = &repo.0.lock().unwrap().explicit;
+    assert_eq!(saved.content, "Manual note\nprefers rust\nUses UTC");
+    assert_eq!(saved.revision, 2);
+    assert_eq!(judge.reviews(), 2);
 }
 
 #[tokio::test]

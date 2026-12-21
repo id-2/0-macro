@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { renderSdkDocs } from '@rox-one/sdk-docs/render';
 import ts from 'typescript6';
 import { entityDirectories } from './catalog';
+import { paidMembers, withoutPaid } from './paid';
 import { packageEntityDocs, readMarkdownPages } from './typedoc';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -199,18 +200,21 @@ const config = ts.getParsedCommandLineOfConfigFile(
 );
 if (!config) throw new Error('SDK tsconfig.build.json is unreadable');
 const declarations: Record<string, string> = {};
-const emitted = ts
-  .createProgram(config.fileNames, config.options)
-  .emit(undefined, (file, text) => {
-    declarations[relative(config.options.outDir ?? '', file)] = text;
-  });
+const program = ts.createProgram(config.fileNames, config.options);
+const emitted = program.emit(undefined, (file, text) => {
+  declarations[relative(config.options.outDir ?? '', file)] = text;
+});
 if (emitted.emitSkipped) throw new Error('SDK declarations failed to emit');
 const files = Object.fromEntries(
   Object.entries(declarations).sort(([a], [b]) => a.localeCompare(b))
 );
+// The same files with every method that spends AI allowance left out: a step
+// that fails to check against them is a paid one. Part of the fingerprint, so
+// a method that starts to cost something has stored code checked again.
+const free = withoutPaid(files, paidMembers(program, sdkRoot));
 const { version } = await Bun.file(join(sdkRoot, 'package.json')).json();
 const hash = new Bun.CryptoHasher('sha256')
-  .update(JSON.stringify(files))
+  .update(JSON.stringify([files, free]))
   .digest('hex')
   .slice(0, 12);
 // Handlebars' declarations stay out of the fingerprint: only attended
@@ -220,5 +224,5 @@ const handlebars = await Bun.file(
 ).text();
 await artifact(
   'sdk-types.json',
-  `${JSON.stringify({ fingerprint: `${version}+${hash}`, files, handlebars })}\n`
+  `${JSON.stringify({ fingerprint: `${version}+${hash}`, files, free, handlebars })}\n`
 );

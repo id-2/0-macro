@@ -1,4 +1,5 @@
 import { fireAndForget } from '@core/util/fireAndForget';
+import { t } from '@app/lib/i18n';
 import { type Accessor, createMemo, createSignal, onCleanup } from 'solid-js';
 import type {
   ArchiveSource,
@@ -207,7 +208,7 @@ export function createImportController(
       await cleanup;
     } catch {
       if (!disposed)
-        setWarning('Temporary archive storage could not be removed.');
+        setWarning(t('connectorImport.temporaryArchiveCleanupFailed'));
     }
   }
 
@@ -228,7 +229,7 @@ export function createImportController(
       await options.onJobCreated?.(durableJob!);
     } catch {
       if (!disposed)
-        setWarning('Import created; progress tracking could not be started.');
+        setWarning(t('connectorImport.importCreatedTrackingFailed'));
     }
   }
 
@@ -518,7 +519,7 @@ export function createImportController(
           setStage('selecting');
         } catch {
           if (!disposed && stage() !== 'cancelling') {
-            setError('The archive could not be read. Choose a new file.');
+            setError(t('connectorImport.archiveUnreadableChooseNewFile'));
             setStage('interrupted');
           }
           await releaseLocal();
@@ -534,13 +535,13 @@ export function createImportController(
       const found = discovery()!;
       const binding = options.sourceBinding();
       if (!selection.sourceConfirmed)
-        throw new Error('Confirm the Slack source binding before importing.');
+        throw new Error(t('connectorImport.confirmSlackSourceBinding'));
       if (
         found.source.kind === 'known' &&
         binding.kind === 'known' &&
         found.source.sourceId !== binding.sourceId
       )
-        throw new Error('The archive belongs to a different Slack workspace.');
+        throw new Error(t('connectorImport.archiveOtherSlackWorkspace'));
       const ids = new Set(selection.selectedIds);
       const unsupported = unsupportedDirectMessages(found);
       if (
@@ -555,7 +556,7 @@ export function createImportController(
         )
       )
         throw new Error(
-          'Select supported conversations within the import limit.'
+          t('connectorImport.selectSupportedConversationsWithinLimit')
         );
       request = {
         idempotencyToken: options.newToken(),
@@ -575,7 +576,7 @@ export function createImportController(
         releaseFile = options.protectFile();
       } catch {
         setStage('interrupted');
-        setError('The local file could not be protected.');
+        setError(t('connectorImport.localFileProtectionFailed'));
         await releaseLocal();
         return;
       }
@@ -597,7 +598,7 @@ export function createImportController(
       } catch {
         if (!disposed)
           setError(
-            'The job receipt could not be recovered. Retry with the same import.'
+            t('connectorImport.importReceiptRecoveryFailed')
           );
       } finally {
         commandBusy = false;
@@ -613,7 +614,7 @@ export function createImportController(
       } catch {
         if (!disposed) {
           setStage('interrupted');
-          setError('Finalization was not confirmed. Retry or cancel.');
+          setError(t('connectorImport.finalizationNotConfirmed'))
         }
       } finally {
         commandBusy = false;
@@ -639,7 +640,7 @@ export function createImportController(
       } catch {
         if (!disposed) {
           setStage('interrupted');
-          setError('Cancellation was not confirmed. Retry cancel.');
+          setError(t('connectorImport.cancellationNotConfirmed'))
         }
       } finally {
         commandBusy = false;
@@ -652,7 +653,7 @@ export function createImportController(
       } catch {
         if (!disposed)
           setWarning(
-            'Progress could not be refreshed. The server import may still be running.'
+            t('connectorImport.progressRefreshFailed')
           );
       }
     },

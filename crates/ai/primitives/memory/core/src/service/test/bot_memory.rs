@@ -51,8 +51,26 @@ impl ComposedMemoryRepo for BotRepo {
         user: &RoxUserIdStr<'_>,
         expected: i64,
         content: &str,
+        edit: &MemoryEdit,
     ) -> Result<ExplicitMemory> {
-        self.general.save_explicit(user, expected, content).await
+        self.general
+            .save_explicit(user, expected, content, edit)
+            .await
+    }
+    async fn check_import_run(&self, user: &RoxUserIdStr<'_>, run_id: Uuid) -> Result<()> {
+        self.general.check_import_run(user, run_id).await
+    }
+    async fn save_import(
+        &self,
+        user: &RoxUserIdStr<'_>,
+        run_id: Uuid,
+        expected: i64,
+        content: &str,
+        appended: usize,
+    ) -> Result<()> {
+        self.general
+            .save_import(user, run_id, expected, content, appended)
+            .await
     }
     async fn snapshot(&self, user: &RoxUserIdStr<'_>, since: NaiveDate) -> Result<MemorySnapshot> {
         self.general.snapshot(user, since).await

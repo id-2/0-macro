@@ -55,24 +55,7 @@ pub trait BotBudgets: Send + Sync + 'static {
     ) -> Result<Option<BotBudget>, Report>;
 }
 
-/// Owners' daily limits for their bots, read against recorded usage at the
-/// prices billing uses.
-pub fn bot_limits(pool: &PgPool) -> BotLimits {
-    let prices = ai_billing_core::FALLBACK_TOKEN_PRICES;
-    let spend = ai_usage_outbound::PgBotSpend::new(
-        pool.clone(),
-        ai_usage_core::FallbackTokenRates {
-            input: prices.input,
-            output: prices.output,
-            cache_read: prices.cache_read,
-            cache_write: prices.cache_write,
-        },
-    );
-    BotLimits::new(Arc::new(ai_admission::pg_bot_limits::PgBotLimits::new(
-        pool.clone(),
-        spend,
-    )))
-}
+pub use scheduled_action_outbound::pg_bot_run_ledger::bot_limits;
 
 #[async_trait]
 impl BotBudgets for BotLimits {

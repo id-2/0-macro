@@ -5,6 +5,9 @@ use memory_core::{models::*, ports::*};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 
+mod onboarding;
+pub use onboarding::rollback_onboarding_memory;
+
 /// The `memory_refresh_piece.piece` of a staged profile; activity pieces use their granularity.
 const PROFILE_PIECE: &str = "profile";
 
@@ -156,31 +159,24 @@ impl ComposedMemoryRepo for PgMemoryRepo {
         user: &RoxUserIdStr<'_>,
         expected: i64,
         content: &str,
+        edit: &MemoryEdit,
     ) -> Result<ExplicitMemory> {
-        let mut tx = self.inner.begin().await.db()?;
-        sqlx::query!(
-            "INSERT INTO memory_explicit (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
-            user.as_ref()
-        )
-        .execute(&mut *tx)
-        .await
-        .db()?;
-        let saved = sqlx::query_as!(
-            ExplicitMemory,
-            r#"
-            UPDATE memory_explicit SET content = $2, revision = revision + 1, updated_at = NOW()
-            WHERE user_id = $1 AND revision = $3 RETURNING content, revision
-        "#,
-            user.as_ref(),
-            content,
-            expected
-        )
-        .fetch_optional(&mut *tx)
-        .await
-        .db()?
-        .ok_or(MemoryError::Conflict)?;
-        tx.commit().await.db()?;
-        Ok(saved)
+        onboarding::save_manual_edit(&self.inner, user, expected, content, edit).await
+    }
+
+    async fn check_import_run(&self, user: &RoxUserIdStr<'_>, run_id: Uuid) -> Result<()> {
+        onboarding::require_active_run(&self.inner, user, run_id).await
+    }
+
+    async fn save_import(
+        &self,
+        user: &RoxUserIdStr<'_>,
+        run_id: Uuid,
+        expected: i64,
+        content: &str,
+        appended: usize,
+    ) -> Result<()> {
+        onboarding::save_import(&self.inner, user, run_id, expected, content, appended).await
     }
 
     #[tracing::instrument(skip_all, err)]

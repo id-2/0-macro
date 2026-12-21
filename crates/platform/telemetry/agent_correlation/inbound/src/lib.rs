@@ -148,7 +148,8 @@ fn verified_api_tokens(
 
 /// The narrower of two scopes: the reads-only ones (a routine dry run's, a
 /// page's at "Can view") are narrowest, then a personal bot's, a generation
-/// session's, a page's at "Can use", and a run's that sends nothing.
+/// session's, a page's at "Can use", a run's that sends nothing, and a
+/// connected MCP client's.
 fn narrowest(first: Option<SessionScope>, second: Option<SessionScope>) -> Option<SessionScope> {
     let rank = |scope: SessionScope| match scope {
         SessionScope::DryRun => 0,
@@ -157,6 +158,7 @@ fn narrowest(first: Option<SessionScope>, second: Option<SessionScope>) -> Optio
         SessionScope::Generation => 3,
         SessionScope::ArtifactUse => 4,
         SessionScope::NoSend => 5,
+        SessionScope::Mcp => 6,
     };
     match (first, second) {
         (Some(first), Some(second)) => Some(if rank(second) < rank(first) {

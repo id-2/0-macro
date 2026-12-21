@@ -2,11 +2,11 @@ import { createListController } from '@app/components/list';
 import { SearchBar } from '@app/components/view-shell';
 import { toEntityActionListState } from '@app/features/next-soup/actions';
 import { MaybeSoupEntityActionDrawerManager } from '@app/features/soup';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { Key } from '@solid-primitives/keyed';
 import { Button } from '@ui';
-import { createMemo, createSignal, Show } from 'solid-js';
+import { createMemo, type JSX, Show } from 'solid-js';
 import { ConversationSkeleton } from '../../components/conversation-skeleton/conversation-skeleton';
 import type { ConversationActions } from '../../context/conversation-actions';
 import {
@@ -24,6 +24,9 @@ import { focusConversationRow } from '../shared/conversation-row/focus-conversat
 import { ArchivedConversationRow } from './archived-conversation-row';
 
 export function ArchivedConversations(props: {
+  search: string;
+  onSearchChange: (value: string) => void;
+  importedArchives?: JSX.Element;
   conversations: AgentConversationEntity[];
   ownerId?: string;
   sort: ConversationSort;
@@ -40,12 +43,11 @@ export function ArchivedConversations(props: {
   ) => void;
   actions: ConversationActions;
 }) {
-  const [search, setSearch] = createSignal('');
   const rows = createMemo(() =>
     selectRecentAgentConversations(
       props.conversations,
       props.ownerId,
-      search(),
+      props.search,
       props.sort
     )
   );
@@ -97,19 +99,21 @@ export function ArchivedConversations(props: {
             <h1 class="text-sm font-semibold text-ink">
               {t('viewMenus.archived')}
             </h1>
-            <span class="text-xs text-ink-extra-muted/70 tabular-nums">
-              {rows().length}
-            </span>
           </div>
           <SearchBar
             class="w-[200px]"
             label={t('agentWork.searchArchived')}
             placeholder={t('agentWork.searchArchived')}
-            value={search()}
-            onValueChange={setSearch}
+            value={props.search}
+            onValueChange={props.onSearchChange}
           />
         </header>
+        {props.importedArchives}
         <div class="flex flex-col gap-1">
+          <h2 class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-ink-muted">
+            {interfaceLanguage() === 'en' ? 'Archived in Rox' : 'Архив Rox'}
+            <span class="text-ink-extra-muted tabular-nums">{rows().length}</span>
+          </h2>
           <div
             class="flex shrink-0 items-center gap-4 px-3 text-xs font-medium text-ink-extra-muted"
             aria-hidden="true"
@@ -134,9 +138,9 @@ export function ArchivedConversations(props: {
             </Key>
             <Show when={!pending() && !props.error && rows().length === 0}>
               <p class="py-8 text-center text-sm text-ink-muted">
-                {search().trim()
-                  ? t('agentWork.noSearchMatches', { query: search().trim() })
-                  : t('agentWork.noArchivedConversations')}
+                {interfaceLanguage() === 'en'
+                  ? 'No archived Rox conversations match.'
+                  : 'В архиве Rox нет подходящих диалогов.'}
               </p>
             </Show>
             <Show when={pending()}>

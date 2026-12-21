@@ -288,3 +288,33 @@ async fn the_sdk_declarations_type_check() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[tokio::test]
+#[ignore = "requires pinned Deno runtime"]
+async fn a_program_that_spends_ai_allowance_fails_only_without_the_paid_methods() {
+    let (_root, checker) = checker().await;
+    let paid = [
+        "macro.ai.decide({ input: 'x', questions: { a: 'b' } })",
+        "macro.web.search('news')",
+        "macro.images.generate({ prompt: 'a cat' })",
+        "macro.agentSessions.createManaged()",
+    ];
+    let free = [
+        "macro.me.profilePicture()",
+        "macro.tasks.search('invoice').next()",
+    ];
+    for (call, is_paid) in paid
+        .iter()
+        .map(|call| (call, true))
+        .chain(free.iter().map(|call| (call, false)))
+    {
+        let source =
+            format!("export async function main({{ macro }}: StepContext) {{ await {call}; }}\n");
+        let checked = async |imports| {
+            let found = checker.check(&source, CONTEXT, imports).await.unwrap();
+            found.is_empty()
+        };
+        assert!(checked(ProgramImports::Sdk).await, "{call}");
+        assert_eq!(checked(ProgramImports::FreeSdk).await, !is_paid, "{call}");
+    }
+}

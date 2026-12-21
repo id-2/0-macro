@@ -20,115 +20,6 @@ export type AckTeammateEventsRequest = {
 };
 
 /**
- * The owner's standing permission, as they see it.
- */
-export type ActionGrant = {
-    /**
-     * The type of action it covers.
-     */
-    actionType: ActionType;
-    /**
-     * The one automation it is for; absent when it is the bot's own.
-     */
-    automationId?: string | null;
-    /**
-     * When the owner gave it.
-     */
-    grantedAt: string;
-    /**
-     * Its id.
-     */
-    id: string;
-    /**
-     * Who may be reached besides the owner's own addresses.
-     */
-    recipients: Array<string>;
-};
-
-/**
- * How far a bot goes on its own, from most to least.
- */
-export type ActionMode = 'do_it' | 'do_if_asked' | 'ask_first' | 'hand_over';
-
-/**
- * The mode of one type of action.
- */
-export type ActionModeSetting = {
-    /**
-     * The type of action.
-     */
-    actionType: ActionType;
-    /**
-     * What the bot does about it.
-     */
-    mode: ActionMode;
-};
-
-/**
- * Whether an external action happened.
- */
-export type ActionOutcome = 'executed' | 'draft';
-
-/**
- * Something a bot asked its owner to approve.
- */
-export type ActionRequest = {
-    actionType?: null | ActionType;
-    /**
-     * The bot.
-     */
-    botId: string;
-    /**
-     * Exactly what would be done.
-     */
-    content: {
-        [key: string]: unknown;
-    };
-    /**
-     * When it was asked.
-     */
-    createdAt: string;
-    /**
-     * When it stops being answerable.
-     */
-    expiresAt: string;
-    /**
-     * Its id.
-     */
-    id: string;
-    /**
-     * The tool, or the method and path of the request.
-     */
-    operation: string;
-    /**
-     * Whom it reaches, where the call says so.
-     */
-    recipients: Array<string>;
-    /**
-     * The session it asked in.
-     */
-    sessionId: string;
-    /**
-     * Where it stands.
-     */
-    status: RequestStatus;
-    /**
-     * One line saying what it does.
-     */
-    summary: string;
-};
-
-/**
- * The owner's answer to a request.
- */
-export type ActionRequestAnswer = 'approve' | 'deny';
-
-/**
- * A type of action whose mode the owner chooses.
- */
-export type ActionType = 'read' | 'edit_workspace' | 'send_email' | 'send_message' | 'change_calendar' | 'share_access' | 'manage_people' | 'start_work' | 'use_connected_app' | 'act_on_website' | 'change_settings';
-
-/**
  * One activity row on the wire — the realtime projection of an inserted
  * `activity_events` row.
  */
@@ -982,16 +873,6 @@ export type AiSuggestions = {
 };
 
 /**
- * Body answering a request.
- */
-export type AnswerActionRequest = {
-    /**
-     * The answer.
-     */
-    answer: ActionRequestAnswer;
-};
-
-/**
  * Request body for answering a held tool call.
  */
 export type AnswerToolApprovalRequest = {
@@ -1026,6 +907,175 @@ export type AppConnectedRequest = {
  * Who or what archived a session.
  */
 export type ArchiveCause = 'user' | 'pull_request_merged' | 'runtime_closed';
+
+/**
+ * The owner-visible backlink from a live session to its archive.
+ */
+export type ArchiveContext = {
+    archiveId: string;
+};
+
+/**
+ * Owner-only archive transcript.
+ */
+export type ArchiveDetail = ArchiveSummary & {
+    /**
+     * Original plain-text messages.
+     */
+    messages: Array<ArchiveMessageInput>;
+};
+
+/**
+ * A stable archive API error, with no archive text or internal diagnostics.
+ */
+export type ArchiveErrorBody = {
+    code: string;
+    message: string;
+};
+
+/**
+ * Result for a particular input position.
+ */
+export type ArchiveImportItem = {
+    /**
+     * Zero-based index of the input.
+     */
+    index: number;
+    /**
+     * The newly created or pre-existing archive UUID.
+     */
+    sessionId: string;
+    /**
+     * Whether a new archive was created.
+     */
+    status: ArchiveImportStatus;
+};
+
+/**
+ * Session import request admitted against an owned, active onboarding run.
+ */
+export type ArchiveImportRequest = {
+    /**
+     * Active onboarding run.
+     */
+    runId: string;
+    /**
+     * Bounded batch of concluded transcripts.
+     */
+    sessions: Array<ArchiveSessionInput>;
+};
+
+/**
+ * Import outcomes in input order.
+ */
+export type ArchiveImportResponse = {
+    /**
+     * One result per submitted archive.
+     */
+    items: Array<ArchiveImportItem>;
+};
+
+/**
+ * Outcome of one entry in a successful archive import batch.
+ */
+export type ArchiveImportStatus = 'added' | 'duplicate';
+
+/**
+ * A plain-text message in source ordering.
+ */
+export type ArchiveMessageInput = {
+    /**
+     * Plain text; never interpreted as ACP, credentials, or tool arguments.
+     */
+    content: string;
+    /**
+     * Original message timestamp, when provided.
+     */
+    createdAt?: string | null;
+    /**
+     * Display role.
+     */
+    role: ArchiveRole;
+};
+
+/**
+ * One owner-filtered page of archive entries.
+ */
+export type ArchivePage = {
+    /**
+     * Latest matching archived sessions first.
+     */
+    items: Array<ArchiveSummary>;
+    /**
+     * Pass back unchanged to obtain older entries.
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * Attribution for display only. No role can supply runtime instructions.
+ */
+export type ArchiveRole = 'user' | 'assistant' | 'system' | 'tool';
+
+/**
+ * A concluded transcript identified by the source's stable session ID.
+ */
+export type ArchiveSessionInput = {
+    /**
+     * Original creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Stable identifier within that source.
+     */
+    externalId: string;
+    /**
+     * Plain messages in original order.
+     */
+    messages: Array<ArchiveMessageInput>;
+    /**
+     * Originating AI tool.
+     */
+    source: string;
+    /**
+     * Original title.
+     */
+    title: string;
+    /**
+     * Original last-modified timestamp.
+     */
+    updatedAt: string;
+};
+
+/**
+ * Owner-only history and search summary without message data.
+ */
+export type ArchiveSummary = {
+    /**
+     * Time imported into Rox.
+     */
+    archivedAt: string;
+    /**
+     * Original creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Archive UUID, never a live session UUID.
+     */
+    id: string;
+    /**
+     * Originating AI tool.
+     */
+    source: string;
+    /**
+     * Original title.
+     */
+    title: string;
+    /**
+     * Original last-modified timestamp.
+     */
+    updatedAt: string;
+};
 
 /**
  * One session's choices over its owner's defaults. `null` follows the owner.
@@ -1690,6 +1740,21 @@ export type ConnectorTool = {
 };
 
 /**
+ * Client-generated live identity, reused for a retry of the same action.
+ */
+export type ContinueArchiveRequest = {
+    sessionId: string;
+};
+
+/**
+ * The new live session is distinct from the immutable archive.
+ */
+export type ContinueArchiveResponse = {
+    archiveId: string;
+    sessionId: string;
+};
+
+/**
  * Request body for a control operation on a live session.
  *
  * A wrapper around the operation rather than the bare enum so that fields
@@ -2267,57 +2332,6 @@ export type ExecutionRecord = {
  * The recorded outcome of a program.
  */
 export type ExecutionStatus = 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out';
-
-/**
- * One external action, for the owner's record of what the bot did. It is
- * written before the action, so it may name one that then failed.
- */
-export type ExternalAction = {
-    actionType?: null | ActionType;
-    /**
-     * The bot.
-     */
-    botId: string;
-    /**
-     * Exactly what a draft would have done; absent for an action that
-     * happened, and for a draft too large to keep.
-     */
-    content?: {
-        [key: string]: unknown;
-    };
-    /**
-     * When.
-     */
-    createdAt: string;
-    /**
-     * The grant that allowed it.
-     */
-    grantId?: string | null;
-    /**
-     * Its id.
-     */
-    id: string;
-    /**
-     * Whether it happened.
-     */
-    outcome: ActionOutcome;
-    /**
-     * Whom it reaches, where the call says so.
-     */
-    recipients: Array<string>;
-    /**
-     * The owner's approval that allowed it.
-     */
-    requestId?: string | null;
-    /**
-     * The session it acted in; a routine run's id is its session's.
-     */
-    sessionId: string;
-    /**
-     * One line saying what it does.
-     */
-    summary: string;
-};
 
 /**
  * The provider-side identity of an externally-served session.
@@ -3081,21 +3095,6 @@ export type PromptAttachment = {
 };
 
 /**
- * Supported one-turn reasoning override, independent of session configuration.
- */
-export type PromptReasoningEffort = 'high';
-
-/**
- * The allowlist of caller-controlled options for one prompt.
- */
-export type PromptTurnOptions = {
-    /**
-     * Reasoning effort for this prompt only.
-     */
-    reasoningEffort: PromptReasoningEffort;
-};
-
-/**
  * A country a residential exit can be in: one of the ISO 3166-1 countries
  * Macro buys exits in, as its alpha-2 code.
  */
@@ -3338,11 +3337,6 @@ export type RenameAgentSessionRequest = {
      */
     name: string;
 };
-
-/**
- * Where something a bot asked stands.
- */
-export type RequestStatus = 'pending' | 'approved' | 'denied' | 'expired' | 'cancelled' | 'executed';
 
 /**
  * The attempt the user saw and chose to retry; prevents double-click reruns.
@@ -3671,16 +3665,6 @@ export type SessionStatusDto = {
 };
 
 /**
- * The mode to use from now on.
- */
-export type SetActionModeRequest = {
-    /**
-     * The mode.
-     */
-    mode: ActionMode;
-};
-
-/**
  * Request body for archiving or unarchiving an agent session.
  */
 export type SetAgentSessionArchivedRequest = {
@@ -3713,25 +3697,6 @@ export type SharePermissionV2 = {
  * chooses its way out from this, never from the message.
  */
 export type SignInRecoveryCode = 'invalid_code' | 'malformed_code' | 'sign_in_expired' | 'computer_unreachable' | 'computer_busy' | 'rollout_disabled';
-
-/**
- * The session that spawned another, with the agent it ran as. The host
- * fills it from the running session; no tool argument names it.
- */
-export type SpawningSession = {
-    /**
-     * The agent of the spawning session.
-     */
-    bot: BotId;
-    /**
-     * The first non-agent cause of its work.
-     */
-    root: Root;
-    /**
-     * The spawning session.
-     */
-    session: string;
-};
 
 /**
  * The agent's stance toward someone, from its feeling.
@@ -4077,6 +4042,225 @@ export type WithAgentSessionId = {
      * The session id.
      */
     id: string;
+};
+
+/**
+ * The owner's standing permission, as they see it.
+ */
+export type ActionGrant = {
+    /**
+     * The type of action it covers.
+     */
+    actionType: ActionType;
+    /**
+     * The one automation it is for; absent when it is the bot's own.
+     */
+    automationId?: string | null;
+    /**
+     * When the owner gave it.
+     */
+    grantedAt: string;
+    /**
+     * Its id.
+     */
+    id: string;
+    /**
+     * Who may be reached besides the owner's own addresses.
+     */
+    recipients: Array<string>;
+};
+
+/**
+ * How far a bot goes on its own, from most to least.
+ */
+export type ActionMode = 'do_it' | 'do_if_asked' | 'ask_first' | 'hand_over';
+
+/**
+ * The mode of one type of action.
+ */
+export type ActionModeSetting = {
+    /**
+     * The type of action.
+     */
+    actionType: ActionType;
+    /**
+     * What the bot does about it.
+     */
+    mode: ActionMode;
+};
+
+/**
+ * Whether an external action happened.
+ */
+export type ActionOutcome = 'executed' | 'draft';
+
+/**
+ * Something a bot asked its owner to approve.
+ */
+export type ActionRequest = {
+    actionType?: null | ActionType;
+    /**
+     * The bot.
+     */
+    botId: string;
+    /**
+     * Exactly what would be done.
+     */
+    content: {
+        [key: string]: unknown;
+    };
+    /**
+     * When it was asked.
+     */
+    createdAt: string;
+    /**
+     * When it stops being answerable.
+     */
+    expiresAt: string;
+    /**
+     * Its id.
+     */
+    id: string;
+    /**
+     * The tool, or the method and path of the request.
+     */
+    operation: string;
+    /**
+     * Whom it reaches, where the call says so.
+     */
+    recipients: Array<string>;
+    /**
+     * The session it asked in.
+     */
+    sessionId: string;
+    /**
+     * Where it stands.
+     */
+    status: RequestStatus;
+    /**
+     * One line saying what it does.
+     */
+    summary: string;
+};
+
+/**
+ * The owner's answer to a request.
+ */
+export type ActionRequestAnswer = 'approve' | 'deny';
+
+/**
+ * A type of action whose mode the owner chooses.
+ */
+export type ActionType = 'read' | 'edit_workspace' | 'send_email' | 'send_message' | 'change_calendar' | 'share_access' | 'manage_people' | 'start_work' | 'use_connected_app' | 'act_on_website' | 'change_settings';
+
+/**
+ * Body answering a request.
+ */
+export type AnswerActionRequest = {
+    /**
+     * The answer.
+     */
+    answer: ActionRequestAnswer;
+};
+
+/**
+ * One external action, for the owner's record of what the bot did. It is
+ * written before the action, so it may name one that then failed.
+ */
+export type ExternalAction = {
+    actionType?: null | ActionType;
+    /**
+     * The bot.
+     */
+    botId: string;
+    /**
+     * Exactly what a draft would have done; absent for an action that
+     * happened, and for a draft too large to keep.
+     */
+    content?: {
+        [key: string]: unknown;
+    };
+    /**
+     * When.
+     */
+    createdAt: string;
+    /**
+     * The grant that allowed it.
+     */
+    grantId?: string | null;
+    /**
+     * Its id.
+     */
+    id: string;
+    /**
+     * Whether it happened.
+     */
+    outcome: ActionOutcome;
+    /**
+     * Whom it reaches, where the call says so.
+     */
+    recipients: Array<string>;
+    /**
+     * The owner's approval that allowed it.
+     */
+    requestId?: string | null;
+    /**
+     * The session it acted in; a routine run's id is its session's.
+     */
+    sessionId: string;
+    /**
+     * One line saying what it does.
+     */
+    summary: string;
+};
+
+/**
+ * Supported one-turn reasoning override, independent of session configuration.
+ */
+export type PromptReasoningEffort = 'high';
+
+/**
+ * The allowlist of caller-controlled options for one prompt.
+ */
+export type PromptTurnOptions = {
+    /**
+     * Reasoning effort for this prompt only.
+     */
+    reasoningEffort: PromptReasoningEffort;
+};
+
+/**
+ * Where something a bot asked stands.
+ */
+export type RequestStatus = 'pending' | 'approved' | 'denied' | 'expired' | 'cancelled' | 'executed';
+
+/**
+ * The mode to use from now on.
+ */
+export type SetActionModeRequest = {
+    /**
+     * The mode.
+     */
+    mode: ActionMode;
+};
+
+/**
+ * The session that spawned another, with the agent it ran as. The host
+ * fills it from the running session; no tool argument names it.
+ */
+export type SpawningSession = {
+    /**
+     * The agent of the spawning session.
+     */
+    bot: BotId;
+    /**
+     * The first non-agent cause of its work.
+     */
+    root: Root;
+    /**
+     * The spawning session.
+     */
+    session: string;
 };
 
 export type GetAgentAutoArchivePreferencesData = {
@@ -4570,6 +4754,75 @@ export type CreateAgentSessionResponses = {
 
 export type CreateAgentSessionResponse2 = CreateAgentSessionResponses[keyof CreateAgentSessionResponses];
 
+export type ListAgentArchivesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        q?: string;
+        before?: string;
+        limit?: number;
+    };
+    url: '/agent-sessions/archives';
+};
+
+export type ListAgentArchivesErrors = {
+    400: ArchiveErrorBody;
+};
+
+export type ListAgentArchivesError = ListAgentArchivesErrors[keyof ListAgentArchivesErrors];
+
+export type ListAgentArchivesResponses = {
+    200: ArchivePage;
+};
+
+export type ListAgentArchivesResponse = ListAgentArchivesResponses[keyof ListAgentArchivesResponses];
+
+export type GetAgentArchiveData = {
+    body?: never;
+    path: {
+        archive_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/archives/{archive_id}';
+};
+
+export type GetAgentArchiveErrors = {
+    404: ArchiveErrorBody;
+};
+
+export type GetAgentArchiveError = GetAgentArchiveErrors[keyof GetAgentArchiveErrors];
+
+export type GetAgentArchiveResponses = {
+    200: ArchiveDetail;
+};
+
+export type GetAgentArchiveResponse = GetAgentArchiveResponses[keyof GetAgentArchiveResponses];
+
+export type ContinueAgentArchiveData = {
+    body: ContinueArchiveRequest;
+    path: {
+        archive_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/archives/{archive_id}/continue';
+};
+
+export type ContinueAgentArchiveErrors = {
+    400: ArchiveErrorBody;
+    403: ArchiveErrorBody;
+    404: ArchiveErrorBody;
+    409: ArchiveErrorBody;
+    429: ArchiveErrorBody;
+};
+
+export type ContinueAgentArchiveError = ContinueAgentArchiveErrors[keyof ContinueAgentArchiveErrors];
+
+export type ContinueAgentArchiveResponses = {
+    200: ContinueArchiveResponse;
+};
+
+export type ContinueAgentArchiveResponse = ContinueAgentArchiveResponses[keyof ContinueAgentArchiveResponses];
+
 export type AgentSessionsForPullRequestData = {
     body: PullRequestUrl;
     path?: never;
@@ -4611,6 +4864,30 @@ export type AgentSessionsForPullRequestsResponses = {
 };
 
 export type AgentSessionsForPullRequestsResponse = AgentSessionsForPullRequestsResponses[keyof AgentSessionsForPullRequestsResponses];
+
+export type ImportAgentSessionsData = {
+    body: ArchiveImportRequest;
+    path?: never;
+    query?: never;
+    url: '/agent-sessions/import';
+};
+
+export type ImportAgentSessionsErrors = {
+    400: ArchiveErrorBody;
+    403: ArchiveErrorBody;
+    409: ArchiveErrorBody;
+    413: ArchiveErrorBody;
+    429: ArchiveErrorBody;
+    503: ArchiveErrorBody;
+};
+
+export type ImportAgentSessionsError = ImportAgentSessionsErrors[keyof ImportAgentSessionsErrors];
+
+export type ImportAgentSessionsResponses = {
+    200: ArchiveImportResponse;
+};
+
+export type ImportAgentSessionsResponse = ImportAgentSessionsResponses[keyof ImportAgentSessionsResponses];
 
 export type PreviewAgentSessionsData = {
     body: PreviewAgentSessionsRequest;
@@ -4801,6 +5078,27 @@ export type ReportAgentSessionAppConnectedResponses = {
      */
     202: unknown;
 };
+
+export type GetAgentSessionArchiveContextData = {
+    body?: never;
+    path: {
+        session_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/{session_id}/archive-context';
+};
+
+export type GetAgentSessionArchiveContextErrors = {
+    404: ArchiveErrorBody;
+};
+
+export type GetAgentSessionArchiveContextError = GetAgentSessionArchiveContextErrors[keyof GetAgentSessionArchiveContextErrors];
+
+export type GetAgentSessionArchiveContextResponses = {
+    200: ArchiveContext;
+};
+
+export type GetAgentSessionArchiveContextResponse = GetAgentSessionArchiveContextResponses[keyof GetAgentSessionArchiveContextResponses];
 
 export type SetAgentSessionArchivedData = {
     body: SetAgentSessionArchivedRequest;
@@ -5747,206 +6045,6 @@ export type PresentSessionViewResponses = {
 
 export type PresentSessionViewResponse = PresentSessionViewResponses[keyof PresentSessionViewResponses];
 
-export type ListBotActionGrantsData = {
-    body?: never;
-    path: {
-        /**
-         * The personal bot
-         */
-        bot_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/action-grants';
-};
-
-export type ListBotActionGrantsErrors = {
-    404: ErrorResponse;
-};
-
-export type ListBotActionGrantsError = ListBotActionGrantsErrors[keyof ListBotActionGrantsErrors];
-
-export type ListBotActionGrantsResponses = {
-    200: Array<ActionGrant>;
-};
-
-export type ListBotActionGrantsResponse = ListBotActionGrantsResponses[keyof ListBotActionGrantsResponses];
-
-export type RevokeBotActionGrantData = {
-    body?: never;
-    path: {
-        /**
-         * The personal bot
-         */
-        bot_id: string;
-        /**
-         * The permission
-         */
-        grant_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/action-grants/{grant_id}';
-};
-
-export type RevokeBotActionGrantErrors = {
-    /**
-     * Not the person in their own session
-     */
-    403: ErrorResponse;
-    404: ErrorResponse;
-};
-
-export type RevokeBotActionGrantError = RevokeBotActionGrantErrors[keyof RevokeBotActionGrantErrors];
-
-export type RevokeBotActionGrantResponses = {
-    204: void;
-};
-
-export type RevokeBotActionGrantResponse = RevokeBotActionGrantResponses[keyof RevokeBotActionGrantResponses];
-
-export type ListBotActionModesData = {
-    body?: never;
-    path: {
-        /**
-         * The personal bot
-         */
-        bot_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/action-modes';
-};
-
-export type ListBotActionModesErrors = {
-    404: ErrorResponse;
-};
-
-export type ListBotActionModesError = ListBotActionModesErrors[keyof ListBotActionModesErrors];
-
-export type ListBotActionModesResponses = {
-    200: Array<ActionModeSetting>;
-};
-
-export type ListBotActionModesResponse = ListBotActionModesResponses[keyof ListBotActionModesResponses];
-
-export type SetBotActionModeData = {
-    body: SetActionModeRequest;
-    path: {
-        /**
-         * The personal bot
-         */
-        bot_id: string;
-        /**
-         * The type of action
-         */
-        action_type: ActionType;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/action-modes/{action_type}';
-};
-
-export type SetBotActionModeErrors = {
-    /**
-     * A program asked for a looser mode
-     */
-    403: ErrorResponse;
-    404: ErrorResponse;
-};
-
-export type SetBotActionModeError = SetBotActionModeErrors[keyof SetBotActionModeErrors];
-
-export type SetBotActionModeResponses = {
-    204: void;
-};
-
-export type SetBotActionModeResponse = SetBotActionModeResponses[keyof SetBotActionModeResponses];
-
-export type ListBotActionRequestsData = {
-    body?: never;
-    path: {
-        /**
-         * The personal bot
-         */
-        bot_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/action-requests';
-};
-
-export type ListBotActionRequestsErrors = {
-    404: ErrorResponse;
-};
-
-export type ListBotActionRequestsError = ListBotActionRequestsErrors[keyof ListBotActionRequestsErrors];
-
-export type ListBotActionRequestsResponses = {
-    200: Array<ActionRequest>;
-};
-
-export type ListBotActionRequestsResponse = ListBotActionRequestsResponses[keyof ListBotActionRequestsResponses];
-
-export type AnswerBotActionRequestData = {
-    body: AnswerActionRequest;
-    path: {
-        /**
-         * The personal bot
-         */
-        bot_id: string;
-        /**
-         * The request
-         */
-        request_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/action-requests/{request_id}';
-};
-
-export type AnswerBotActionRequestErrors = {
-    /**
-     * A program tried to approve
-     */
-    403: ErrorResponse;
-    404: ErrorResponse;
-    /**
-     * Already answered
-     */
-    409: ErrorResponse;
-    /**
-     * Expired; nothing was done
-     */
-    410: ErrorResponse;
-};
-
-export type AnswerBotActionRequestError = AnswerBotActionRequestErrors[keyof AnswerBotActionRequestErrors];
-
-export type AnswerBotActionRequestResponses = {
-    204: void;
-};
-
-export type AnswerBotActionRequestResponse = AnswerBotActionRequestResponses[keyof AnswerBotActionRequestResponses];
-
-export type ListBotExternalActionsData = {
-    body?: never;
-    path: {
-        /**
-         * The personal bot
-         */
-        bot_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/external-actions';
-};
-
-export type ListBotExternalActionsErrors = {
-    404: ErrorResponse;
-};
-
-export type ListBotExternalActionsError = ListBotExternalActionsErrors[keyof ListBotExternalActionsErrors];
-
-export type ListBotExternalActionsResponses = {
-    200: Array<ExternalAction>;
-};
-
-export type ListBotExternalActionsResponse = ListBotExternalActionsResponses[keyof ListBotExternalActionsResponses];
-
 export type ListCodingAgentsData = {
     body?: never;
     path?: never;
@@ -6516,3 +6614,203 @@ export type GetAgentVoiceSampleResponses = {
 };
 
 export type GetAgentVoiceSampleResponse = GetAgentVoiceSampleResponses[keyof GetAgentVoiceSampleResponses];
+
+export type ListBotActionGrantsData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/action-grants';
+};
+
+export type ListBotActionGrantsErrors = {
+    404: ErrorResponse;
+};
+
+export type ListBotActionGrantsError = ListBotActionGrantsErrors[keyof ListBotActionGrantsErrors];
+
+export type ListBotActionGrantsResponses = {
+    200: Array<ActionGrant>;
+};
+
+export type ListBotActionGrantsResponse = ListBotActionGrantsResponses[keyof ListBotActionGrantsResponses];
+
+export type RevokeBotActionGrantData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The permission
+         */
+        grant_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/action-grants/{grant_id}';
+};
+
+export type RevokeBotActionGrantErrors = {
+    /**
+     * Not the person in their own session
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type RevokeBotActionGrantError = RevokeBotActionGrantErrors[keyof RevokeBotActionGrantErrors];
+
+export type RevokeBotActionGrantResponses = {
+    204: void;
+};
+
+export type RevokeBotActionGrantResponse = RevokeBotActionGrantResponses[keyof RevokeBotActionGrantResponses];
+
+export type ListBotActionModesData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/action-modes';
+};
+
+export type ListBotActionModesErrors = {
+    404: ErrorResponse;
+};
+
+export type ListBotActionModesError = ListBotActionModesErrors[keyof ListBotActionModesErrors];
+
+export type ListBotActionModesResponses = {
+    200: Array<ActionModeSetting>;
+};
+
+export type ListBotActionModesResponse = ListBotActionModesResponses[keyof ListBotActionModesResponses];
+
+export type SetBotActionModeData = {
+    body: SetActionModeRequest;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The type of action
+         */
+        action_type: ActionType;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/action-modes/{action_type}';
+};
+
+export type SetBotActionModeErrors = {
+    /**
+     * A program asked for a looser mode
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type SetBotActionModeError = SetBotActionModeErrors[keyof SetBotActionModeErrors];
+
+export type SetBotActionModeResponses = {
+    204: void;
+};
+
+export type SetBotActionModeResponse = SetBotActionModeResponses[keyof SetBotActionModeResponses];
+
+export type ListBotActionRequestsData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/action-requests';
+};
+
+export type ListBotActionRequestsErrors = {
+    404: ErrorResponse;
+};
+
+export type ListBotActionRequestsError = ListBotActionRequestsErrors[keyof ListBotActionRequestsErrors];
+
+export type ListBotActionRequestsResponses = {
+    200: Array<ActionRequest>;
+};
+
+export type ListBotActionRequestsResponse = ListBotActionRequestsResponses[keyof ListBotActionRequestsResponses];
+
+export type AnswerBotActionRequestData = {
+    body: AnswerActionRequest;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The request
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/action-requests/{request_id}';
+};
+
+export type AnswerBotActionRequestErrors = {
+    /**
+     * A program tried to approve
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * Already answered
+     */
+    409: ErrorResponse;
+    /**
+     * Expired; nothing was done
+     */
+    410: ErrorResponse;
+};
+
+export type AnswerBotActionRequestError = AnswerBotActionRequestErrors[keyof AnswerBotActionRequestErrors];
+
+export type AnswerBotActionRequestResponses = {
+    204: void;
+};
+
+export type AnswerBotActionRequestResponse = AnswerBotActionRequestResponses[keyof AnswerBotActionRequestResponses];
+
+export type ListBotExternalActionsData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/external-actions';
+};
+
+export type ListBotExternalActionsErrors = {
+    404: ErrorResponse;
+};
+
+export type ListBotExternalActionsError = ListBotExternalActionsErrors[keyof ListBotExternalActionsErrors];
+
+export type ListBotExternalActionsResponses = {
+    200: Array<ExternalAction>;
+};
+
+export type ListBotExternalActionsResponse = ListBotExternalActionsResponses[keyof ListBotExternalActionsResponses];

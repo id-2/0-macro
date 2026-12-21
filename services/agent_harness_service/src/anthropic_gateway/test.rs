@@ -1559,6 +1559,14 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             })
         }
 
+        fn authorize_spending(
+            &self,
+            _: uuid::Uuid,
+            _: Option<u16>,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsorshipGrant>>> {
+            Box::pin(async { anyhow::bail!("the gateway asks for a queued action's grant") })
+        }
+
         fn authorize_paid_send<'a>(
             &'a self,
             _action: &'a ScheduledAction,

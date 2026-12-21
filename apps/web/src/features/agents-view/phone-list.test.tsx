@@ -373,24 +373,20 @@ describe('phone Agents list', () => {
     fireEvent.input(search, { target: { value: 'missing' } });
     setRows([]);
     expect(screen.getByRole('searchbox')).toBe(search);
-    expect(screen.queryByText('No archived conversations')).toBeNull();
     fireEvent.keyDown(search, { key: 'Escape' });
-    expect(screen.getByText('No archived conversations')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Search conversations' })).toBeTruthy();
   });
 
-  it('shows the archive empty state despite retained filters and hides the search and filter controls', () => {
+  it('keeps archive search available without local archived rows', () => {
     render(() => (
       <Harness
         archived
         filters={{ ...EMPTY_CONVERSATION_FILTERS, status: ['unread'] }}
       />
     ));
-    expect(screen.getByRole('status').textContent).toContain(
-      'No archived conversations'
-    );
     expect(
-      screen.queryByRole('button', { name: 'Search conversations' })
-    ).toBeNull();
+      screen.getByRole('button', { name: 'Search conversations' })
+    ).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Filter conversations' })
     ).toBeNull();
@@ -398,14 +394,9 @@ describe('phone Agents list', () => {
       screen.getByRole('heading', { name: 'В архиве' }).parentElement
         ?.textContent
     ).toBe('В архиве');
-    const graphic = screen
-      .getByRole('status')
-      .querySelector('.empty-state-graphic');
-    expect(graphic?.className).toContain('opacity-70');
-    expect(screen.getByRole('status').querySelector('button')).toBeNull();
   });
 
-  it('shows the archived empty panel without bubbles, an action, or Back', () => {
+  it('shows the archived history without composer or Back actions', () => {
     render(() => <Harness archived />);
     expect(screen.getByRole('heading', { name: 'В архиве' })).toBeTruthy();
     const heading = screen.getByRole('heading', { name: 'В архиве' });
@@ -416,12 +407,6 @@ describe('phone Agents list', () => {
     expect(header?.closest('[data-agents-list-scroll]')?.className).toContain(
       'pt-(--mobile-content-inset-top)'
     );
-    expect(
-      screen.getByRole('status').classList.contains('overflow-y-auto')
-    ).toBe(false);
-    expect(
-      screen.getByRole('status').classList.contains('overflow-visible')
-    ).toBe(true);
     expect(header?.closest('[data-mobile-list-header]')).toBeNull();
     expect(screen.getAllByRole('heading', { name: 'В архиве' })).toHaveLength(
       1
@@ -437,7 +422,9 @@ describe('phone Agents list', () => {
 
   it('does not claim empty history or a total before pagination finishes', () => {
     render(() => <Harness archived hasNextPage />);
-    expect(screen.queryByText('No archived conversations')).toBeNull();
+    expect(
+      screen.queryByText(/No Rox conversations match|Среди диалогов Rox совпадений нет/)
+    ).toBeNull();
     expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Search conversations' })

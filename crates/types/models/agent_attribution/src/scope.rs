@@ -33,6 +33,8 @@ pub enum SessionScope {
     /// nobody and deletes nothing for good. A name of its own, so a later
     /// change for artifacts leaves background runs alone.
     ArtifactUse,
+    /// External MCP access: workspace operations, not account administration.
+    Mcp,
 }
 
 /// The scope an artifact's credential signs, from the viewer's level on the
@@ -424,6 +426,33 @@ pub const POST_READS: &[(&str, &str)] = &[
 /// Storing a file: it stays with its uploader until something else shares it.
 const FILE_UPLOADS: &[(&str, &str)] = &[("PUT", "/api/file"), ("POST", "/api/file")];
 
+/// These endpoints either reveal administrative data or create authority the
+/// MCP credential must not delegate. AccountHolderOrInternal independently
+/// guards the endpoints that issue account credentials.
+const MCP_PRIVILEGED: &[(&str, &str)] = &[
+    ("GET", "/ai-billing/summary"),
+    ("GET", "/ai-billing/plans"),
+    ("PATCH", "/ai-billing/overage"),
+    ("PATCH", "/ai-billing/auto-reload"),
+    ("POST", "/ai-billing/credits/purchase"),
+    ("POST", "/ai-billing/credits/checkout"),
+    ("POST", "/user/stripe/checkoutv2"),
+    ("POST", "/user/stripe/portal"),
+    ("GET", "/user/stripe/plan"),
+    ("POST", "/user/stripe/plan"),
+    ("PATCH", "/user/stripe/plan"),
+    ("GET", "/user/stripe/trial_eligibility"),
+    ("GET", "/databases/{id}/webhooks"),
+    ("POST", "/databases/{id}/webhooks"),
+    ("DELETE", "/databases/{id}/webhooks/{id}"),
+    ("DELETE", "/user/me"),
+    ("PUT", "/cursor-api-key"),
+    ("DELETE", "/cursor-api-key"),
+    ("PUT", "/agents/{id}/api-key"),
+    ("DELETE", "/agents/{id}/api-key"),
+    ("POST", "/onboarding/agent/rollback"),
+];
+
 impl SessionScope {
     /// Its stored name.
     pub fn as_str(self) -> &'static str {
@@ -434,6 +463,7 @@ impl SessionScope {
             Self::ArtifactView => "artifact_view",
             Self::ArtifactUse => "artifact_use",
             Self::PersonalBot => "personal_bot",
+            Self::Mcp => "mcp",
         }
     }
 
@@ -446,6 +476,7 @@ impl SessionScope {
             "artifact_view" => Some(Self::ArtifactView),
             "artifact_use" => Some(Self::ArtifactUse),
             "personal_bot" => Some(Self::PersonalBot),
+            "mcp" => Some(Self::Mcp),
             _ => None,
         }
     }
@@ -483,6 +514,14 @@ impl SessionScope {
         if listed(ANY_WRITE, method, path) {
             return false;
         }
+        if listed(
+            MCP_PRIVILEGED,
+            if method == "HEAD" { "GET" } else { method },
+            path,
+        ) && self == Self::Mcp
+        {
+            return false;
+        }
         if reads_by_method(method) {
             return true;
         }
@@ -500,6 +539,7 @@ impl SessionScope {
             Self::PersonalBot => {
                 listed(POST_READS, method, path) || listed(FILE_UPLOADS, method, path)
             }
+            Self::Mcp => true,
         }
     }
 
@@ -515,6 +555,7 @@ impl SessionScope {
             | Self::ArtifactView
             | Self::ArtifactUse
             | Self::PersonalBot => false,
+            Self::Mcp => true,
         }
     }
 }

@@ -39,6 +39,8 @@ class LinearIssue:
     label_names: tuple[str, ...]
     project_id: Optional[str]
     team_id: Optional[str]
+    archived_at: Optional[str] = None
+    updated_at: Optional[str] = None
 
 
 TransportFn = Callable[[str, dict[str, Any]], dict[str, Any]]
@@ -253,6 +255,8 @@ class LinearClient:
             label_names=tuple(l["name"] for l in lbls),
             project_id=(n.get("project") or {}).get("id"),
             team_id=(n.get("team") or {}).get("id"),
+            archived_at=n.get("archivedAt"),
+            updated_at=n.get("updatedAt"),
         )
 
     def get_issue(self, issue_id_or_identifier: str) -> Optional[LinearIssue]:
@@ -260,7 +264,7 @@ class LinearClient:
             """
             query($id: String!) {
               issue(id: $id) {
-                id identifier title description url branchName
+                id identifier title description url branchName archivedAt updatedAt
                 state { id name type }
                 labels { nodes { id name } }
                 project { id }
@@ -303,7 +307,7 @@ class LinearClient:
               issueCreate(input: $input) {
                 success
                 issue {
-                  id identifier title description url branchName
+                  id identifier title description url branchName archivedAt updatedAt
                   state { id name type }
                   labels { nodes { id name } }
                   project { id }
@@ -354,7 +358,7 @@ class LinearClient:
               issueUpdate(id: $id, input: $input) {
                 success
                 issue {
-                  id identifier title description url branchName
+                  id identifier title description url branchName archivedAt updatedAt
                   state { id name type }
                   labels { nodes { id name } }
                   project { id }
@@ -402,11 +406,11 @@ class LinearClient:
         return res["attachment"]["id"]
 
     def list_ready_issues(self, *, team_uuid: str, label_name: str, project_id: str | None = None) -> list[LinearIssue]:
-        """Poller reconciliation query (linear-triage fallback): find unstarted/backlog/triage issues with opt-in label."""
+        """Find unstarted issues with the opt-in label for reconciliation."""
         flt: dict[str, Any] = {
             "team": {"id": {"eq": team_uuid}},
             "labels": {"name": {"eqIgnoreCase": label_name}},
-            "state": {"type": {"in": ["triage", "backlog", "unstarted"]}},
+            "state": {"type": {"eq": "unstarted"}},
         }
         if project_id:
             flt["project"] = {"id": {"eq": project_id}}
@@ -415,7 +419,7 @@ class LinearClient:
             query($filter: IssueFilter) {
               issues(filter: $filter, first: 50) {
                 nodes {
-                  id identifier title description url branchName
+                  id identifier title description url branchName archivedAt updatedAt
                   state { id name type }
                   labels { nodes { id name } }
                   project { id }

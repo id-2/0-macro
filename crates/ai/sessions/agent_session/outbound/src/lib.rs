@@ -3,6 +3,7 @@
 //!
 //! Adapters implementing the domain ports for external systems.
 
+pub mod archive;
 pub mod postgres;
 
 /// Internal transport for coding agent discovery and dispatch.

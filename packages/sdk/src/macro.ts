@@ -33,6 +33,7 @@ import { MeNamespace } from './entities/me/namespace';
 import { MeetingNamespace } from './entities/meetings/namespace';
 import { MemoryNamespace } from './entities/memory/namespace';
 import { NotificationNamespace } from './entities/notifications/namespace';
+import { OnboardingNamespace } from './entities/onboarding/namespace';
 import { PasswordNamespace } from './entities/passwords/namespace';
 import { PinsNamespace } from './entities/pins/namespace';
 import { ProjectTemplateNamespace } from './entities/project-templates/namespace';
@@ -374,6 +375,9 @@ export class Macro<T extends RoxOpts = RoxOpts> {
   /** The acting user's private explicit memory. */
   readonly memory: MemoryNamespace;
 
+  /** Set up the acting user's workspace with their external AI. */
+  readonly onboarding: OnboardingNamespace;
+
   /** The acting user's own action history. */
   readonly activity: ActivityNamespace;
   /** Your own profile: set your name and profile picture. */
@@ -472,6 +476,7 @@ export class Macro<T extends RoxOpts = RoxOpts> {
     this.skills = new SkillsNamespace(client);
     this.web = new WebNamespace(client);
     this.memory = new MemoryNamespace(client);
+    this.onboarding = new OnboardingNamespace(client);
     this.activity = new ActivityNamespace(client);
     this.notifications = new NotificationNamespace(client);
     this.pins = new PinsNamespace(client);

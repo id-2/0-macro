@@ -963,6 +963,10 @@ where
         teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
+        scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
+            db.clone(),
+            registrar.clone(),
+        ),
     );
     let sessions = Arc::new(crate::routine_sessions::BoundedRoutineSessions::new(
         sessions,

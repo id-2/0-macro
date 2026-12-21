@@ -3,7 +3,7 @@ import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { toEntityActionListState } from '@app/features/next-soup/actions';
 import { MaybeSoupEntityActionDrawerManager } from '@app/features/soup';
 import EmptyStateAi from '@app/lib/design/empty-state-ai.svg';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { unreadFilterFn } from '@entity/utils/filter';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import StarIcon from '@icon/system/regular/star.svg';
@@ -43,6 +43,7 @@ import { PhoneConversationRow } from './views/shared/phone-conversation-row/phon
 
 export function PhoneAgentsList(props: {
   archived: boolean;
+  importedArchives?: JSX.Element;
   conversations: AgentConversationEntity[];
   archivedRows: AgentConversationEntity[];
   archivedTotalCount: number;
@@ -278,6 +279,7 @@ export function PhoneAgentsList(props: {
                     </PhoneListSection.Body>
                   </PhoneListSection.Root>
                 </Show>
+                {props.importedArchives}
                 <PhoneListSection.Root title={collectionTitle()}>
                   <PhoneListSection.Heading
                     title={collectionTitle()}
@@ -285,16 +287,16 @@ export function PhoneAgentsList(props: {
                   />
                   <PhoneListSection.Body>
                     <Show
-                      when={empty()}
+                      when={!props.archived && empty()}
                       fallback={
                         <>
                           {renderRows(collectionRows())}
                           <Show when={exhausted() && visible().length === 0}>
                             <p class="py-8 text-center text-sm text-ink-muted">
-                              {props.search
-                                ? t('agentWork.noSearchMatches', {
-                                    query: props.search,
-                                  })
+                              {props.search || props.archived
+                                ? interfaceLanguage() === 'en'
+                                  ? 'No Rox conversations match.'
+                                  : 'Среди диалогов Rox совпадений нет.'
                                 : t('agentWork.noFilterMatches')}
                             </p>
                           </Show>
@@ -323,20 +325,12 @@ export function PhoneAgentsList(props: {
                       <EmptyStatePanel
                         centered
                         graphic={EmptyStateAi}
-                        title={
-                          props.archived
-                            ? t('agentWork.noArchivedConversationsTitle')
-                            : t('agentWork.noConversationsYet')
-                        }
-                        primaryAction={
-                          props.archived
-                            ? undefined
-                            : {
-                                label: t('agentWork.startConversation'),
-                                icon: PlusIcon,
-                                onClick: props.onFocusComposer,
-                              }
-                        }
+                        title={t('agentWork.noConversationsYet')}
+                        primaryAction={{
+                          label: t('agentWork.startConversation'),
+                          icon: PlusIcon,
+                          onClick: props.onFocusComposer,
+                        }}
                         class="h-auto min-h-80 flex-1 overflow-visible [--mobile-content-inset-top:0px]"
                       />
                     </Show>

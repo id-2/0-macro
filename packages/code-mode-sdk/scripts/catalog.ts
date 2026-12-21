@@ -19,6 +19,7 @@ export const entityDirectories: readonly string[] = [
   'unfurls',
   'web',
   'memory',
+  'onboarding',
   'activity',
   'ai',
   'images',

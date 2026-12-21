@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
-use super::code_check::without_sdk;
+use super::code_check::without_check;
 use super::event_runs::{
     AuthorizedEventRun, CurrentOwnerAccess, EventActionConfiguration, PendingEventRun,
 };
@@ -39,7 +39,7 @@ impl DefinitionDigest {
     /// The digest of a routine with this task and trigger.
     pub fn of(task: &Value, trigger: &ActionTrigger) -> Result<Self> {
         let definition = json!({
-            "task": canonicalize_json(&without_sdk(task)),
+            "task": canonicalize_json(&without_check(task)),
             "trigger": canonicalize_json(&serde_json::to_value(trigger)?),
         });
         Ok(Self(

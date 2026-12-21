@@ -49,6 +49,14 @@ impl ScheduledSponsorshipGate for NoConsent {
         Box::pin(async { self.refuse("queued") })
     }
 
+    fn authorize_spending(
+        &self,
+        _: Uuid,
+        _: Option<u16>,
+    ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>> {
+        Box::pin(async { self.refuse("spending") })
+    }
+
     fn authorize_paid_send<'a>(
         &'a self,
         _: &'a ScheduledAction,
@@ -106,6 +114,17 @@ async fn a_bots_run_needs_no_consent_and_every_other_paid_run_does() {
     );
     assert_eq!(world.reserved_for(run), None, "asking sets nothing aside");
     assert!(
+        gate.authorize_spending(routine, Some(0))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        world.reserved_for(run),
+        Some(5 * DOLLAR),
+        "code that turns out to spend is held to the limit"
+    );
+    assert!(
         gate.authorize_paid_send(&action, None)
             .await
             .unwrap()
@@ -129,13 +148,14 @@ async fn a_bots_run_needs_no_consent_and_every_other_paid_run_does() {
     for refused in [
         gate.authorize_queue_start(&other).await,
         gate.authorize_queued_action_id(Uuid::from_u128(9)).await,
+        gate.authorize_spending(Uuid::from_u128(9), Some(0)).await,
         gate.authorize_paid_send(&other, None).await,
     ] {
         assert!(refused.unwrap_err().is::<SponsorshipDenied>());
     }
     assert_eq!(
         *consent.asked.lock().unwrap(),
-        ["queue_start", "queued", "paid_send"]
+        ["queue_start", "queued", "spending", "paid_send"]
     );
 }
 
@@ -153,6 +173,7 @@ async fn a_bots_run_is_refused_while_its_limit_cannot_be_read() {
     for refused in [
         gate.authorize_queue_start(&action).await,
         gate.authorize_queued_action_id(routine).await,
+        gate.authorize_spending(routine, Some(0)).await,
         gate.authorize_paid_send(&action, None).await,
     ] {
         assert!(is_unavailable(&refused.unwrap_err()));

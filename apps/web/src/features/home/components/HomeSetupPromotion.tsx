@@ -1,39 +1,21 @@
 import { HOME_SETUP_PROMOTION as COPY } from '@app/features/sidebar-promotion/core/promotions';
-import { createLastKnown } from '@app/features/sidebar-promotion/primitives/last-known';
-import {
-  allOf,
-  SidebarPromotion,
-} from '@app/features/sidebar-promotion/sidebar-promotion';
+import { SidebarPromotion } from '@app/features/sidebar-promotion/sidebar-promotion';
 import { interfaceLanguage } from '@app/lib/i18n';
-import { useSettingsState } from '@core/constant/SettingsState';
-import { useUserId } from '@core/context/user';
-import { useCurrentTeamQuery, useIsTeamAdmin } from '@queries/team/teams';
-import { untrack } from 'solid-js';
-import { z } from 'zod';
+import type { SetupStatus } from '../agent-setup';
 
-/** Home's prompt to connect tools (Settings → Integrations) and invite teammates (Settings → Team). */
-export function HomeSetupPromotion(props: { class?: string }) {
-  const { openSettings } = useSettingsState();
-  const team = useCurrentTeamQuery();
-  const isAdmin = useIsTeamAdmin();
-  const userId = useUserId();
-  // Settings → Team can invite (or create a team with invites) unless the
-  // user is a member of a team that limits invites to admins. Until the team
-  // loads, the card keeps the answer this browser last saw.
-  const canInvite = createLastKnown(
-    'home-setup:can-invite',
-    untrack(userId),
-    () => {
-      if (team.isPending) return undefined;
-      const current = team.data?.team;
-      return !current || isAdmin() || current.allow_non_admin_invites !== false;
-    },
-    z.boolean()
-  );
+export function HomeSetupPromotion(props: {
+  class?: string;
+  status: SetupStatus | undefined;
+  onOpen: () => void;
+}) {
   return (
     <SidebarPromotion
       id={COPY.id}
-      applies={allOf(canInvite() === undefined ? undefined : true)}
+      applies={
+        props.status !== undefined &&
+        props.status.run?.state !== 'complete' &&
+        props.status.run?.state !== 'rolled_back'
+      }
       logos={COPY.logos}
       headline={COPY.headline}
       pitch={COPY.pitch}
@@ -43,18 +25,7 @@ export function HomeSetupPromotion(props: { class?: string }) {
           ? 'Dismiss workspace setup'
           : 'Скрыть настройку рабочего пространства'
       }
-      action={{
-        label: COPY.action,
-        onClick: () => openSettings('Connected'),
-      }}
-      secondaryAction={
-        canInvite()
-          ? {
-              label: COPY.secondaryAction,
-              onClick: () => openSettings('Team'),
-            }
-          : undefined
-      }
+      action={{ label: COPY.action, onClick: props.onOpen }}
     />
   );
 }

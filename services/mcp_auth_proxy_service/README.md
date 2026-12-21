@@ -198,28 +198,28 @@ create.
 The broker signs clients in for two MCP servers, which a client names with the
 RFC 8707 `resource` parameter (`domain/resource.rs`):
 
-- **The harness's public MCP** (`McpPublicUrl` + `/mcp`). It gets the
-  FusionAuth access token, and labels what the client writes from that token's
-  recorded client (previous section). Any `resource` other than the ChatGPT
-  server's, or none, is for this server: deployed clients send whatever
-  resource they derive from the URL their user configured (the gateway URL, a
-  bare origin), so the broker does not refuse one it does not recognize.
+- **The harness's public MCP** (`McpPublicUrl` + `/mcp`). The broker accepts
+  missing and unfamiliar `resource` values for clients using gateway or
+  legacy spellings of the URL.
 - **The ChatGPT MCP server** (`McpChatgptServiceUrl` + `/mcp`, a Cloudflare
-  Worker). It passes its bearer unchanged to Macro's APIs, which accept a
-  FusionAuth token but cannot look up its client, so writes would show as the
-  user's own. This resource gets a Macro API token instead, minted at `/token`
-  for the same user through the `RoxApiTokenMinter` port: the Macro bot via
-  the client's registered name, the attribution public MCP's `ExecuteCode`
-  signs. It expires with the FusionAuth token it was minted from, and the
-  refresh token stays FusionAuth's, so a refresh naming this resource mints a
-  fresh one.
+  Worker). It verifies the broker's credential and its live grant through
+  `/chatgpt-mcp` before forwarding it to Macro's APIs. The exact ChatGPT
+  resource URL supplies the ChatGPT display label, not extra permissions.
 
-Only the ChatGPT server's exact URL (a trailing slash aside) selects it; a
-lookalike such as its bare origin or an `http` URL gets the harness's token.
-The resource is not stored with the code: it changes only which credential for
-the same user and client is returned, so `/token` decides from its own
-`resource`, which MCP clients send on both grants. A ChatGPT refresh that omits
-it gets a FusionAuth token, which Macro's APIs accept without the client label.
+Both resources get a short-lived Macro API access token signed with MCP scope,
+never the upstream access token. The refresh token stays with the upstream
+provider; both grant types mint the same restricted credential, even when
+`resource` is omitted. Clients with old grants can refresh to obtain it; if
+the client does not refresh after a `401` from the ChatGPT server, reconnect the
+Rox app. The standard server still recognizes an authenticated legacy request,
+but only forwards short-lived scoped credentials to onboarding API writes.
+
+After a successful token exchange, Rox records the verified user, client label,
+and connection time. The first authenticated request can supply the evidence
+for a previous grant. Recording it does not start a setup run or keep a run
+alive. Both MCP servers expose `/rox-setup` as a native prompt and show session
+guidance only while the setup is current. Onboarding tools never return OAuth
+tokens or provider consent URLs: the user links their accounts inside Rox.
 
 ## Token endpoint errors
 

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { For } from 'solid-js';
 import { DiffCounts } from './DiffCounts';
 
@@ -14,7 +15,10 @@ export function DiffStats(props: { additions: number; deletions: number }) {
   return (
     <span
       role="img"
-      aria-label={`${props.additions} ${props.additions === 1 ? 'addition' : 'additions'}, ${props.deletions} ${props.deletions === 1 ? 'deletion' : 'deletions'}`}
+      aria-label={t('prPage.diffStatsLabel', {
+        additions: t('prPage.additionLineCount', { count: props.additions }),
+        deletions: t('prPage.deletionLineCount', { count: props.deletions }),
+      })}
       class="inline-flex items-center gap-2"
     >
       <span aria-hidden="true">

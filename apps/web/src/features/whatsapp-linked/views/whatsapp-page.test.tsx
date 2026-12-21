@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -26,6 +27,7 @@ function setTabVisibility(state: DocumentVisibilityState) {
 }
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.stubGlobal('scrollTo', vi.fn());
   vi.stubGlobal(
     'ResizeObserver',
@@ -39,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
   setTabVisibility('visible');
   vi.clearAllMocks();
   vi.useRealTimers();

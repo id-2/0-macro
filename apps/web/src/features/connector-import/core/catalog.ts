@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { displayName } from '@core/constant/brand';
 import {
   enableAsanaImport,
@@ -199,19 +200,31 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   },
   channels: {
     category: 'channels',
-    headline: 'Create or import channels',
-    pitch:
-      'Import Slack channels and members, with or without message history.',
-    action: 'Import from Slack',
-    dialogDescription:
-      'Connect Slack to pick channels with the agent, or upload an export to bring history.',
-    items: 'channels',
-    destination: `${displayName} channels`,
+    get headline() {
+      return t('connectorImport.createOrImportChannels');
+    },
+    get pitch() {
+      return t('connectorImport.importSlackChannelsPitch');
+    },
+    get action() {
+      return t('connectorImport.importFromSlack');
+    },
+    get dialogDescription() {
+      return t('connectorImport.connectSlackDescription');
+    },
+    get items() {
+      return t('connectorImport.channels');
+    },
+    get destination() {
+      return `${displayName} ${t('connectorImport.channels')}`;
+    },
     providers: [
       {
         appSlug: 'slack',
         name: 'Slack',
-        detail: 'Channels',
+        get detail() {
+          return t('connectorImport.channels');
+        },
         icon: IconSlack as ImportIcon,
         ledger: 'slack',
       },

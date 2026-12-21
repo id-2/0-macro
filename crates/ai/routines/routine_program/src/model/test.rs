@@ -142,3 +142,31 @@ fn code_steps_act_as_the_agent_unless_the_task_says_to_operate_as_the_owner() {
     assert_eq!(program.code_identity(), CodeIdentity::Owner);
     assert_eq!(serde_json::to_value(&program).unwrap(), task);
 }
+
+#[test]
+fn recorded_paid_steps_round_trip_and_are_written_only_when_there_are_some() {
+    let task = json!({
+        "steps": [],
+        "paid_code": [{ "index": 1 }, { "sub_routine": "follow_up", "index": 0 }],
+    });
+    let program = RoutineProgram::from_task(&task).unwrap();
+    assert_eq!(program.paid_code.len(), 2);
+    assert_eq!(
+        serde_json::to_value(&program).unwrap()["paid_code"],
+        task["paid_code"]
+    );
+
+    let free = RoutineProgram::from_task(&json!({ "steps": [] })).unwrap();
+    assert_eq!(serde_json::to_value(&free).unwrap().get("paid_code"), None);
+}
+
+#[test]
+fn a_code_step_is_counted_among_the_code_steps() {
+    let code = json!({ "type": "code", "title": "Read", "source": "export {}" });
+    let agent = json!({ "type": "agent", "instructions": "Summarise it" });
+    let program = RoutineProgram::from_task(&json!({ "steps": [code, code, agent] })).unwrap();
+    assert_eq!(
+        [0, 1, 2, 3].map(|position| program.code_index(position)),
+        [Some(0), Some(1), None, None]
+    );
+}

@@ -158,7 +158,13 @@ async fn an_agents_memory_has_a_size_limit(pool: PgPool) {
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn deleting_an_agent_ends_its_memory_and_keeps_the_general_one(pool: PgPool) {
     let (repo, owner, stranger) = seed(&pool).await;
-    repo.save_explicit(&owner, 0, "Be concise").await.unwrap();
+    let edit = memory_core::models::MemoryEdit::Insert {
+        line: 1,
+        content: "Be concise".into(),
+    };
+    repo.save_explicit(&owner, 0, "Be concise", &edit)
+        .await
+        .unwrap();
     let entry = repo
         .add_bot_entry(&owner, BotId::TEST_A, "Reports on Fridays", None)
         .await

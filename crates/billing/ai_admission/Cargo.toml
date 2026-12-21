@@ -10,6 +10,7 @@ http = ["dep:axum"]
 postgres = ["dep:sqlx"]
 
 [dependencies]
+agent_attribution = { workspace = true }
 ai_usage_core = { workspace = true, default-features = false }
 async-trait = { workspace = true }
 axum = { workspace = true, optional = true }

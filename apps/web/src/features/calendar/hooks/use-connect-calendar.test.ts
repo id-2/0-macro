@@ -1,9 +1,14 @@
 import type { Link } from '@service-email/generated/schemas';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   connectCalendar,
   connectCalendarOptions,
 } from './use-connect-calendar';
+
+// The option and delegation tests use no mounted auth or query providers.
+vi.mock('@core/context/user', () => ({ useUserId: () => () => undefined }));
+vi.mock('@core/email-link', () => ({ useAddInboxFlow: () => vi.fn() }));
+vi.mock('@queries/email/link', () => ({ useEmailLinksQuery: () => undefined }));
 
 const VIEWER = 'macro|viewer@example.com';
 
@@ -53,6 +58,27 @@ it('reconnects an inbox whose calendar stopped syncing, as Reconnect does', () =
     provider: 'GMAIL',
     reconnectLinkId: 'link-1',
     emailAddress: 'viewer@example.com',
+  });
+});
+
+it('reuses only the requested provider when granting calendar consent', () => {
+  const gmail = link({ needs_calendar_permission: true });
+  const outlook = link({
+    id: 'outlook-1',
+    provider: 'OUTLOOK',
+    needs_calendar_permission: true,
+  });
+
+  expect(
+    connectCalendarOptions([gmail, outlook], VIEWER, 'OUTLOOK')
+  ).toMatchObject({
+    provider: 'OUTLOOK',
+    reconnectLinkId: 'outlook-1',
+    scopes: 'calendar',
+  });
+  expect(connectCalendarOptions([gmail], VIEWER, 'OUTLOOK')).toEqual({
+    provider: 'OUTLOOK',
+    scopes: 'gmail_and_calendar',
   });
 });
 

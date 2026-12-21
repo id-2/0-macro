@@ -10,7 +10,7 @@ use crate::scope::SessionScope;
 
 /// The routine run work acts for: the run of `routine_id`, the top-level
 /// routine its spend rolls up to, and the program step it is part of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RoutineRun {
     /// The routine.
     pub routine_id: Uuid,

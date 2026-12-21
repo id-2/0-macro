@@ -33,7 +33,7 @@ use super::{
         CodeOutcome, CodeRun, CodeUpgrades, KnobEntities, NoKnobEntities, NoRoutineCode,
         RoutineAgents, RoutineCode, RoutineEventReader, RoutineRun, ScheduledAgentRunner,
     },
-    sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate, code_uses_ai},
+    sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate},
 };
 
 #[cfg(test)]
@@ -171,6 +171,7 @@ where
         tracing::Span::current().record("steps", program.steps.len());
         let mut outputs = json!({});
         let mut known_items = HashMap::new();
+        let mut code_index = 0;
         for (index, step) in program.steps.iter().enumerate() {
             let path = StepPath::root(index);
             match step {
@@ -187,7 +188,9 @@ where
                             ..usage
                         }),
                     };
-                    if code_uses_ai(&step.source) || handle.sponsorship.is_some() {
+                    let paid = program.code_is_paid(None, code_index);
+                    code_index += 1;
+                    if paid || handle.sponsorship.is_some() {
                         // Eligibility re-check only: consent, scope, and
                         // membership. The gateway reserves the hold for each
                         // provider send made by this step.

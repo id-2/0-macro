@@ -15,8 +15,8 @@ use crate::domain::ports::UpstreamGrantError;
 use crate::test_support::{
     ATTACKER_CODE_VERIFIER, ATTACKER_REDIRECT_URI, CHATGPT_RESOURCE, EMAIL_ADDRESS, EMAIL_CODE,
     FakeOAuthProvider, GATEWAY_REDIRECT_URI, Harness, LOOPBACK_REDIRECT_URI, SSO_EMAIL_ADDRESS,
-    TRUSTED_REDIRECT_URI, UPSTREAM_ACCESS_TOKEN, UPSTREAM_REFRESH_TOKEN, VICTIM_CODE_VERIFIER,
-    code_challenge_for, query_param,
+    TRUSTED_REDIRECT_URI, UPSTREAM_REFRESH_TOKEN, VICTIM_CODE_VERIFIER, code_challenge_for,
+    query_param,
 };
 use axum::{Router, routing::get};
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
@@ -754,8 +754,15 @@ async fn email_sign_in_delivers_a_code_the_client_can_redeem() {
     )
     .await;
     assert_eq!(token.status, StatusCode::OK, "{}", token.body);
-    assert_eq!(token.json()["access_token"], UPSTREAM_ACCESS_TOKEN);
-    assert_eq!(token.json()["refresh_token"], UPSTREAM_REFRESH_TOKEN);
+    assert_eq!(
+        token.json()["access_token"],
+        "macro-api-token for upstream-access-token via test-client for 900s"
+    );
+    assert!(
+        token.json()["refresh_token"]
+            .as_str()
+            .is_some_and(|handle| !handle.is_empty() && handle != UPSTREAM_REFRESH_TOKEN)
+    );
 }
 
 /// An address on a single sign-on domain goes to its provider, on the same
@@ -1072,8 +1079,8 @@ async fn registered_client_completes_the_whole_flow() {
     let tokens = exchange.json();
     assert_eq!(
         tokens["access_token"].as_str(),
-        Some(UPSTREAM_ACCESS_TOKEN),
-        "the legitimate client should receive the upstream access token"
+        Some("macro-api-token for upstream-access-token via test-client for 900s"),
+        "the legitimate client should receive a narrowed access token"
     );
     assert_eq!(tokens["token_type"].as_str(), Some("Bearer"));
 }
@@ -1154,18 +1161,18 @@ async fn client_disconnects_by_revoking_its_refresh_token() {
         "expires_in must always be present"
     );
 
-    let anonymous = send(
-        &harness,
-        revoke_request(&format!("token={UPSTREAM_REFRESH_TOKEN}")),
-    )
-    .await;
+    let handle = exchange.json()["refresh_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let anonymous = send(&harness, revoke_request(&format!("token={handle}"))).await;
     assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
     assert_eq!(anonymous.json()["error"], "invalid_client");
 
     let other_client = send(
         &harness,
         revoke_request(&format!(
-            "token={UPSTREAM_REFRESH_TOKEN}&token_type_hint=refresh_token&client_id=some-other-client"
+            "token={handle}&token_type_hint=refresh_token&client_id=some-other-client"
         )),
     )
     .await;
@@ -1176,7 +1183,7 @@ async fn client_disconnects_by_revoking_its_refresh_token() {
         let revoked = send(
             &harness,
             revoke_request(&format!(
-                "token={UPSTREAM_REFRESH_TOKEN}&token_type_hint=refresh_token&client_id={client_id}"
+                "token={handle}&token_type_hint=refresh_token&client_id={client_id}"
             )),
         )
         .await;
@@ -1187,7 +1194,7 @@ async fn client_disconnects_by_revoking_its_refresh_token() {
     let refresh = send(
         &harness,
         token_request(&format!(
-            "grant_type=refresh_token&refresh_token={UPSTREAM_REFRESH_TOKEN}&client_id={client_id}"
+            "grant_type=refresh_token&refresh_token={handle}&client_id={client_id}"
         )),
     )
     .await;
@@ -1217,10 +1224,14 @@ async fn refresh_over_http(harness: &Harness) -> Response {
     .await;
     assert_eq!(exchange.status, StatusCode::OK);
 
+    let handle = exchange.json()["refresh_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     send(
         harness,
         token_request(&format!(
-            "grant_type=refresh_token&refresh_token={UPSTREAM_REFRESH_TOKEN}&client_id={client_id}"
+            "grant_type=refresh_token&refresh_token={handle}&client_id={client_id}"
         )),
     )
     .await
@@ -1361,15 +1372,16 @@ async fn a_chatgpt_resource_flow_receives_a_macro_api_token() {
     assert_eq!(
         tokens["access_token"].as_str(),
         Some(
-            format!("macro-api-token for upstream-access-token via test-client for {expires_in}s")
+            format!("macro-api-token for upstream-access-token via ChatGPT for {expires_in}s")
                 .as_str()
         )
     );
 }
 
-/// An unrecognized resource is today's harness flow: the FusionAuth token.
+/// Existing clients can send a different resource spelling; it must not
+/// cause the broker to release the upstream credential.
 #[tokio::test]
-async fn an_unrecognized_resource_receives_the_upstream_access_token() {
+async fn an_unrecognized_resource_still_receives_a_scoped_access_token() {
     let harness = Harness::new();
     let client_id = register_client(&harness, TRUSTED_REDIRECT_URI).await;
     let resource = urlencoding::encode("https://mcp-server.rox.one").into_owned();
@@ -1415,7 +1427,7 @@ async fn an_unrecognized_resource_receives_the_upstream_access_token() {
     assert_eq!(exchange.status, StatusCode::OK);
     assert_eq!(
         exchange.json()["access_token"].as_str(),
-        Some(UPSTREAM_ACCESS_TOKEN)
+        Some("macro-api-token for upstream-access-token via test-client for 900s")
     );
 }
 

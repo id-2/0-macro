@@ -12,6 +12,7 @@ vi.mock('@core/media/read-background-image', () => ({
   readBackgroundImage: vi.fn(),
 }));
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -20,7 +21,7 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CallMediaControls,
   type CallMediaControlsState,
@@ -31,7 +32,12 @@ vi.mock('@ui', async (importOriginal) => ({
   confirmDialog: vi.fn(async () => false),
 }));
 
-afterEach(cleanup);
+beforeEach(() => setInterfaceLanguage('en'));
+
+afterEach(() => {
+  cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const device = (deviceId: string, label: string) =>
   ({ deviceId, label }) as MediaDeviceInfo;

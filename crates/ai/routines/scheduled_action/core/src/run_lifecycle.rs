@@ -137,7 +137,10 @@ impl RunStatus {
         };
         match refusal {
             Some(AiAdmissionError::Denied(_)) => return Self::LimitReached,
-            Some(AiAdmissionError::Unavailable) => return Self::Cancelled,
+            // Its owner is asked for the consent, as for one denied below.
+            Some(AiAdmissionError::RoutineConsent | AiAdmissionError::Unavailable) => {
+                return Self::Cancelled;
+            }
             None => {}
         }
         if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {

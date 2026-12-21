@@ -40,6 +40,7 @@ fn request(model: Option<&str>) -> WriteReplyRequest {
         trigger: ReplyTrigger::Click,
         instruction: None,
         current_draft: None,
+        routine_run: None,
     }
 }
 
@@ -118,11 +119,14 @@ impl PaidPlans for FakePlans {
 struct FakeAdmission {
     deny: Option<AiAdmissionError>,
     asked: Mutex<Vec<AiFeature>>,
+    runs: Mutex<Vec<Option<RoutineRun>>>,
 }
 
 impl AiAdmissionService for FakeAdmission {
     fn admit<'a>(&'a self, _user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         self.asked.lock().unwrap().push(feature);
+        let run = agent_attribution::context::current_routine_run();
+        self.runs.lock().unwrap().push(run);
         let result = self.deny.map_or(Ok(()), Err);
         Box::pin(async move { result })
     }
@@ -136,6 +140,7 @@ fn service(
     let admission = Arc::new(FakeAdmission {
         deny,
         asked: Mutex::new(Vec::new()),
+        runs: Mutex::new(Vec::new()),
     });
     let service = ReplyWriterService::new(
         Arc::clone(model),
@@ -359,6 +364,7 @@ async fn the_deadline_counts_the_plan_check_too() {
         Arc::new(FakeAdmission {
             deny: None,
             asked: Mutex::new(Vec::new()),
+            runs: Mutex::new(Vec::new()),
         }),
     );
 
@@ -392,4 +398,23 @@ fn a_long_rewrite_is_preserved_or_refused_but_never_cut() {
         Some(written.as_str())
     );
     assert!(clean_reply(&"x".repeat(MAX_REWRITE_CHARS + 1), true).is_none());
+}
+
+#[tokio::test]
+async fn a_routine_runs_reply_is_admitted_as_the_runs() {
+    let model = Arc::new(FakeModel::replying("Sounds good."));
+    let (service, admission) = service(&model, Ok(true), None);
+    let run = RoutineRun {
+        routine_id: Uuid::from_u128(1),
+        run_id: Uuid::from_u128(2),
+        root_id: Uuid::from_u128(1),
+        step: Some(0),
+    };
+    let mut asked = request(Some(PAID));
+    asked.routine_run = Some(run);
+
+    service.write(owner(), asked).await.unwrap();
+    service.write(owner(), request(Some(PAID))).await.unwrap();
+
+    assert_eq!(*admission.runs.lock().unwrap(), [Some(run), None]);
 }

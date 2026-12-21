@@ -1,14 +1,15 @@
+import { t } from '@app/lib/i18n';
 import { URL_PARAMS as CHANNEL_URL_PARAMS } from '@block-channel/constants';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
 import { CrmRecordIcon } from '@core/component/CrmRecordIcon';
 import { PopupPreview } from '@core/component/DocumentPreview';
 import { HoverCard } from '@core/component/HoverCard';
+import { RoxMark } from '@core/component/RoxMark';
 import { useChannelName } from '@core/context/channels';
 import {
   rowPillClasses,
   rowPillTriggerClasses,
 } from '@entity/components/row-pill';
-import { RoxMark } from '@core/component/RoxMark';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import HashIcon from '@icon/system/regular/hash.svg';
 import ListChecksIcon from '@icon/system/regular/list-checks.svg';
@@ -34,7 +35,6 @@ import {
 } from '../data/pr-links';
 import {
   PR_ORIGIN_LABELS,
-  PR_ORIGIN_SIGNAL_LABELS,
   type PrOrigin,
   type PrOriginTool,
 } from '../data/pr-origin';
@@ -169,7 +169,16 @@ function LinkPill(props: {
               <button
                 type="button"
                 class={rowPillTriggerClasses(cn('max-w-40', props.class))}
-                aria-label={`Open linked ${props.kind.toLowerCase()}`}
+                aria-label={t('prPage.openLinkedItem', {
+                  kind:
+                    props.kind === 'agent'
+                      ? t('prPage.agentSession')
+                      : props.kind === 'ticket'
+                        ? t('prPage.ticket')
+                        : props.kind === 'customer'
+                          ? t('prPage.customer')
+                          : t('prPage.channel'),
+                })}
                 {...isolate}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -258,11 +267,12 @@ function ChannelOriginPill(props: {
   onOpen: OpenPrLink;
 }) {
   const name = useChannelName(props.origin.channelId, 'Channel');
+  const channelName = () => name() ?? t('prPage.channel');
   const pill = () => (
     <button
       type="button"
       class={rowPillTriggerClasses('max-w-40')}
-      aria-label={`Open the message in #${name()} that started the agent`}
+      aria-label={t('prPage.openStartedMessage', { name: channelName() })}
       {...isolate}
       onClick={(event) => {
         event.stopPropagation();
@@ -278,7 +288,7 @@ function ChannelOriginPill(props: {
             'hidden group-hover/channels:inline group-focus-within/channels:inline'
         )}
       >
-        {name()}
+        {channelName()}
       </span>
     </button>
   );
@@ -286,7 +296,10 @@ function ChannelOriginPill(props: {
     <Show
       when={props.origin.messageId}
       fallback={
-        <Tooltip as="span" label={`Started from #${name()}`}>
+        <Tooltip
+          as="span"
+          label={t('prPage.startedFromChannel', { name: channelName() })}
+        >
           {pill()}
         </Tooltip>
       }
@@ -433,11 +446,22 @@ export function PrOriginIcon(props: { tool: PrOriginTool; class?: string }) {
 /** "Claude, from its branch name"; Rox sessions say which tool they ran. */
 export function prOriginDescription(origin: PrOrigin) {
   const tool = PR_ORIGIN_LABELS[origin.tool];
-  if (origin.signal === 'agent-session')
+  if (origin.signal === 'agent-session') {
     return origin.tool === 'macro'
-      ? 'Started from a Rox agent session'
-      : `Started from ${tool} in a Rox agent session`;
-  return `Started from ${tool}, ${PR_ORIGIN_SIGNAL_LABELS[origin.signal]}`;
+      ? t('prPage.originAgentSession')
+      : t('prPage.originExternalAgentSession', { tool });
+  }
+  const signal =
+    origin.signal === 'session-link'
+      ? t('prPage.originSignalLinkedDescription')
+      : origin.signal === 'description'
+        ? t('prPage.originSignalDescription')
+        : origin.signal === 'author'
+          ? t('prPage.originSignalAuthor')
+          : origin.signal === 'branch'
+            ? t('prPage.originSignalBranch')
+            : t('prPage.originSignalAgentSession');
+  return t('prPage.originStartedFrom', { tool, signal });
 }
 
 /**
@@ -470,7 +494,7 @@ export function PrOriginBadge(props: { origin: PrOrigin; onOpen: OpenPrLink }) {
         <button
           type="button"
           class={rowPillTriggerClasses('max-w-32')}
-          aria-label={`${prOriginDescription(props.origin)}. Open the session`}
+          aria-label={`${prOriginDescription(props.origin)}. ${t('prPage.openOriginSession')}`}
           {...isolate}
           onClick={(event) => {
             event.stopPropagation();
@@ -491,7 +515,7 @@ export function PrOriginBadge(props: { origin: PrOrigin; onOpen: OpenPrLink }) {
 /** Space-holding placeholder while a row's links load, so pills don't shift. */
 export function PrLinksPending() {
   return (
-    <Skeleton.Root label="Loading links" class="shrink-0">
+    <Skeleton.Root label={t('prPage.loadingLinks')} class="shrink-0">
       <Skeleton.Box radius="full" class="h-6 w-12" />
     </Skeleton.Root>
   );

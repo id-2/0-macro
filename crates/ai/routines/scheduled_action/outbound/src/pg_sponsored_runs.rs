@@ -142,8 +142,8 @@ mod test {
             payer: USER_A.to_owned(),
             terms_version: 3,
             membership_generation: 7,
-            // As precise as PostgreSQL stores it.
-            expires_at: (Utc::now() + Duration::minutes(5)).trunc_subsecs(6),
+            // Postgres keeps microseconds.
+            expires_at: Utc::now().trunc_subsecs(6) + Duration::minutes(5),
         };
         runs.open(&run).await.expect("open run");
 
@@ -155,7 +155,7 @@ mod test {
         assert_eq!(runs.get(run.run_id).await.unwrap(), None);
 
         run.run_id = Uuid::now_v7();
-        run.expires_at = (Utc::now() - Duration::seconds(1)).trunc_subsecs(6);
+        run.expires_at = Utc::now().trunc_subsecs(6) - Duration::seconds(1);
         runs.open(&run).await.expect("open expired run");
         assert_eq!(runs.open_for_bot(bot).await.unwrap(), None);
         assert_eq!(runs.get(run.run_id).await.unwrap(), Some(run));

@@ -6,6 +6,7 @@ version = "0.1.0"
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+agent_session_core = { workspace = true, default-features = false }
 anyhow = { workspace = true }
 chrono = { workspace = true }
 connectors_core = { workspace = true, default-features = false }
@@ -17,3 +18,4 @@ strum = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 utoipa = { workspace = true }
+uuid = { workspace = true }

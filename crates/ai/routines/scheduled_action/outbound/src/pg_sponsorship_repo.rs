@@ -12,14 +12,17 @@ use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use sqlx::PgPool;
 
+use scheduled_action_core::bot_limits::BotLimitGate;
 use scheduled_action_core::models::ScheduledAction;
 use scheduled_action_core::ports::ScheduledActionRepo;
 use scheduled_action_core::sponsorship::{
-    NewSponsorshipConsent, PayerContext, SponsorshipHold, SponsorshipHoldRequest,
-    SponsorshipHoldState, SponsorshipPauseReason, SponsorshipRecord, SponsorshipRepository,
-    SponsorshipReserveOutcome, SponsorshipStatus, SponsorshipTerm,
+    NewSponsorshipConsent, PayerContext, RepositorySponsorshipGate, SponsoredRoutines,
+    SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState, SponsorshipPauseReason,
+    SponsorshipRecord, SponsorshipRepository, SponsorshipReserveOutcome, SponsorshipStatus,
+    SponsorshipTerm,
 };
 
+use crate::pg_bot_run_ledger::run_admission;
 use crate::pg_payer_resolver::PgPayerResolver;
 use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
 
@@ -27,6 +30,20 @@ use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
 /// on is only its owner's to say, and no sponsorship pays for it.
 const DISABLE_SCHEDULE: &str =
     "UPDATE scheduled_action SET enabled = false WHERE id = $1 AND bot_id IS NULL";
+
+/// Answers AI admission for routine code, for every host that serves requests
+/// its code can make: a personal bot's from its owner's daily limit, any other
+/// from the sponsorships in `db`.
+pub fn pg_routine_consents<B: entity_registry_core::BotFacts + 'static>(
+    db: PgPool,
+    registrar: entity_registry_db_utils::OwnedEntityRegistrar<B>,
+) -> Arc<dyn ai_billing_core::admission::RoutineConsents> {
+    let actions = Arc::new(PgScheduledActionRepo::new(db.clone(), registrar));
+    let sponsorship =
+        RepositorySponsorshipGate::new(Arc::new(PgSponsorshipRepo::new(db.clone(), actions)));
+    let gate = BotLimitGate::new(Arc::new(sponsorship), run_admission(db));
+    Arc::new(SponsoredRoutines::new(Arc::new(gate)))
+}
 
 /// Confirmed sponsorship plus the active membership generation, enforced
 /// before queue start and before each paid model/agent call.
@@ -281,6 +298,17 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
                 confirmed_at,
                 None,
             )
+        })
+    }
+
+    fn record_task<'a>(
+        &'a self,
+        action: &'a ScheduledAction,
+        task: &'a serde_json::Value,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
+            let mut connection = self.db.acquire().await.context("could not record a task")?;
+            crate::pg_code_upgrades::record_task(&mut connection, action, task).await
         })
     }
 

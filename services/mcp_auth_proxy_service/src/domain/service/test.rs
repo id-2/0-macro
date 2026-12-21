@@ -479,7 +479,7 @@ fn upstream_callback(session_id: &str) -> CallbackRequest {
 // --- Token exchange ----------------------------------------------------
 
 #[tokio::test]
-async fn authorization_code_grant_returns_upstream_tokens() {
+async fn authorization_code_grant_returns_scoped_access_and_upstream_refresh() {
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
     let code = harness
@@ -500,8 +500,11 @@ async fn authorization_code_grant_returns_upstream_tokens() {
         .await
         .expect("the legitimate client should get its tokens");
 
-    assert_eq!(response.access_token.as_str(), UPSTREAM_ACCESS_TOKEN);
-    assert_eq!(response.refresh_token.as_str(), UPSTREAM_REFRESH_TOKEN);
+    assert_eq!(
+        response.access_token.as_str(),
+        "macro-api-token for upstream-access-token via test-client for 900s"
+    );
+    assert_ne!(response.refresh_token.as_str(), UPSTREAM_REFRESH_TOKEN);
 }
 
 #[tokio::test]
@@ -601,7 +604,10 @@ async fn refresh_grant_succeeds_for_the_client_the_token_was_issued_to() {
         .await
         .expect("the bound client should be able to refresh");
 
-    assert_eq!(refreshed.access_token.as_str(), REFRESHED_ACCESS_TOKEN);
+    assert_eq!(
+        refreshed.access_token.as_str(),
+        "macro-api-token for refreshed-access-token via test-client for 900s"
+    );
 }
 
 #[tokio::test]
@@ -723,7 +729,8 @@ async fn rotated_refresh_token_is_rebound_and_the_old_one_is_refused() {
         })
         .await
         .expect("the bound client should be able to refresh");
-    assert_eq!(refreshed.refresh_token.as_str(), "rotated-refresh-token");
+    assert_ne!(refreshed.refresh_token.as_str(), "rotated-refresh-token");
+    assert_ne!(refreshed.refresh_token, original_refresh_token);
 
     let replay = harness
         .service
@@ -1039,14 +1046,11 @@ async fn revocation_refuses_every_token_in_the_family() {
         .await
         .expect("lookup should succeed")
         .expect("the issued token should be bound");
-    harness
-        .registry
-        .bind(
-            &refresh_token_digest(&RefreshToken::from("rotated-refresh-token")),
-            &binding,
-        )
+    let rotated = harness
+        .service
+        .issue_refresh_handle(&RefreshToken::from("rotated-refresh-token"), &binding)
         .await
-        .expect("seeding the rotated binding should succeed");
+        .expect("another token in the grant family");
 
     harness
         .service
@@ -1059,10 +1063,7 @@ async fn revocation_refuses_every_token_in_the_family() {
 
     let error = harness
         .service
-        .exchange_token(refresh_request(
-            RefreshToken::from("rotated-refresh-token"),
-            &client_id,
-        ))
+        .exchange_token(refresh_request(rotated, &client_id))
         .await
         .expect_err("a token from the revoked family must not mint an access token");
     assert!(matches!(error, TokenExchangeError::RevokedGrant));
@@ -1162,9 +1163,8 @@ fn authorization_code_request(code: &str, client_id: &str) -> TokenRequest {
 }
 
 #[tokio::test]
-async fn authorization_code_exchange_returns_remaining_lifetime() {
-    // Issued five minutes ago, so the client should be told what is left rather
-    // than the full upstream lifetime.
+async fn authorization_code_exchange_caps_the_remaining_lifetime() {
+    // The upstream token still has more lifetime than the public MCP credential.
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
     let expires_at = SystemTime::now() + Duration::from_secs(UPSTREAM_EXPIRES_IN - 300);
@@ -1178,9 +1178,8 @@ async fn authorization_code_exchange_returns_remaining_lifetime() {
 
     let expires_in = response.expires_in;
     assert!(
-        (UPSTREAM_EXPIRES_IN - 302..=UPSTREAM_EXPIRES_IN - 300).contains(&expires_in),
-        "expected roughly {} seconds remaining, got {expires_in}",
-        UPSTREAM_EXPIRES_IN - 300
+        expires_in == MINTED_LIFETIME_CAP_SECONDS,
+        "expected capped lifetime, got {expires_in}"
     );
 }
 
@@ -1232,7 +1231,7 @@ async fn expired_access_token_reports_zero_rather_than_underflowing() {
 }
 
 #[tokio::test]
-async fn refresh_grant_returns_upstream_lifetime() {
+async fn refresh_grant_returns_capped_access_lifetime() {
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
     let code = harness
@@ -1259,8 +1258,11 @@ async fn refresh_grant_returns_upstream_lifetime() {
         .await
         .expect("refresh exchange should succeed");
 
-    assert_eq!(refreshed.expires_in, UPSTREAM_EXPIRES_IN);
-    assert_eq!(refreshed.access_token.as_str(), REFRESHED_ACCESS_TOKEN);
+    assert_eq!(refreshed.expires_in, MINTED_LIFETIME_CAP_SECONDS);
+    assert_eq!(
+        refreshed.access_token.as_str(),
+        "macro-api-token for refreshed-access-token via test-client for 900s"
+    );
 }
 
 #[tokio::test]
@@ -1327,15 +1329,25 @@ fn protected_resource_metadata_includes_required_resource_url() {
 async fn both_token_exchanges_record_the_client_behind_the_access_token() {
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
-    let refresh_token = obtain_refresh_token(&harness, &client_id).await;
-    harness
+    let code = harness
+        .complete_flow_to_code(&client_id, TRUSTED_REDIRECT_URI, VICTIM_CODE_VERIFIER)
+        .await;
+    let issued = harness
         .service
-        .exchange_token(refresh_request(refresh_token, &client_id))
+        .exchange_token(authorization_code_request(&code, &client_id))
+        .await
+        .expect("issued");
+    let refreshed = harness
+        .service
+        .exchange_token(refresh_request(issued.refresh_token, &client_id))
         .await
         .expect("refreshed");
 
     let clients = harness.service.access_token_clients();
-    for access_token in [UPSTREAM_ACCESS_TOKEN, REFRESHED_ACCESS_TOKEN] {
+    for access_token in [
+        issued.access_token.as_str(),
+        refreshed.access_token.as_str(),
+    ] {
         assert_eq!(
             clients
                 .issued_client(access_token)
@@ -1355,12 +1367,19 @@ async fn both_token_exchanges_record_the_client_behind_the_access_token() {
 async fn an_access_token_cannot_be_presented_as_a_refresh_token() {
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
-    obtain_refresh_token(&harness, &client_id).await;
+    let code = harness
+        .complete_flow_to_code(&client_id, TRUSTED_REDIRECT_URI, VICTIM_CODE_VERIFIER)
+        .await;
+    let issued = harness
+        .service
+        .exchange_token(authorization_code_request(&code, &client_id))
+        .await
+        .expect("issued");
 
     let error = harness
         .service
         .exchange_token(refresh_request(
-            RefreshToken::from(UPSTREAM_ACCESS_TOKEN),
+            RefreshToken::from(issued.access_token.as_str()),
             &client_id,
         ))
         .await
@@ -1399,7 +1418,7 @@ async fn authorize_accepts_any_resource() {
 }
 
 #[tokio::test]
-async fn the_harness_resource_gets_the_upstream_access_token() {
+async fn the_harness_resource_gets_a_signed_access_token() {
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
     let code = harness
@@ -1414,7 +1433,10 @@ async fn the_harness_resource_gets_the_upstream_access_token() {
         .await
         .expect("code exchange should succeed");
 
-    assert_eq!(response.access_token.as_str(), UPSTREAM_ACCESS_TOKEN);
+    assert_eq!(
+        response.access_token.as_str(),
+        "macro-api-token for upstream-access-token via test-client for 900s"
+    );
 }
 
 /// The ChatGPT server hands its token straight to Macro's APIs, so the token
@@ -1440,10 +1462,10 @@ async fn the_chatgpt_resource_gets_a_macro_api_token_naming_the_client() {
     // expires_in reports the minted lifetime so the client refreshes in time.
     assert_eq!(
         response.access_token.as_str(),
-        "macro-api-token for upstream-access-token via test-client for 900s"
+        "macro-api-token for upstream-access-token via ChatGPT for 900s"
     );
     assert_eq!(response.expires_in, MINTED_LIFETIME_CAP_SECONDS);
-    assert_eq!(response.refresh_token.as_str(), UPSTREAM_REFRESH_TOKEN);
+    assert_ne!(response.refresh_token.as_str(), UPSTREAM_REFRESH_TOKEN);
 }
 
 #[tokio::test]
@@ -1462,16 +1484,14 @@ async fn a_chatgpt_refresh_mints_from_the_refreshed_upstream_token() {
 
     assert_eq!(
         response.access_token.as_str(),
-        "macro-api-token for refreshed-access-token via test-client for 900s"
+        "macro-api-token for refreshed-access-token via ChatGPT for 900s"
     );
     assert_eq!(response.expires_in, MINTED_LIFETIME_CAP_SECONDS);
 }
 
-/// Deployed clients send whatever resource they derive from their configured
-/// URL; anything but the ChatGPT server's keeps the FusionAuth token they have
-/// always received.
+/// Deployed clients may send an unfamiliar resource, which must still be narrowed.
 #[tokio::test]
-async fn an_unrecognized_resource_gets_the_upstream_access_token() {
+async fn an_unrecognized_resource_still_gets_a_scoped_access_token() {
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
     let code = harness
@@ -1486,11 +1506,14 @@ async fn an_unrecognized_resource_gets_the_upstream_access_token() {
         .await
         .expect("code exchange should succeed");
 
-    assert_eq!(response.access_token.as_str(), UPSTREAM_ACCESS_TOKEN);
+    assert_eq!(
+        response.access_token.as_str(),
+        "macro-api-token for upstream-access-token via test-client for 900s"
+    );
 }
 
 #[tokio::test]
-async fn a_refresh_with_an_unrecognized_resource_gets_the_upstream_access_token() {
+async fn a_refresh_with_an_unrecognized_resource_still_gets_a_scoped_access_token() {
     let harness = Harness::new();
     let client_id = harness.register(&[TRUSTED_REDIRECT_URI]).await;
     let refresh_token = obtain_refresh_token(&harness, &client_id).await;
@@ -1503,5 +1526,8 @@ async fn a_refresh_with_an_unrecognized_resource_gets_the_upstream_access_token(
         .await
         .expect("refresh should succeed");
 
-    assert_eq!(response.access_token.as_str(), REFRESHED_ACCESS_TOKEN);
+    assert_eq!(
+        response.access_token.as_str(),
+        "macro-api-token for refreshed-access-token via test-client for 900s"
+    );
 }

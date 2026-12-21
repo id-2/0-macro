@@ -30,6 +30,11 @@ From this directory, after `bun install --frozen-lockfile` at the root and in
 - Every entity needs exactly one `@routing` sentence ("Use when …; not …"), and
   every tag must sit inside an entity, or generation fails. `@agent` blocks form
   its guide (`packages/sdk-docs/src/render.ts`).
+- `scripts/paid.ts` finds the SDK methods that reach a paid operation and leaves
+  them out of `sdk-types.json`'s `free` declarations, which decide whether a
+  routine step needs its owner's spending consent. An operation that answers 402
+  goes on one of its two lists (a test fails otherwise); a paid one that doesn't
+  declare 402 goes on `PAID_OPERATIONS` too. `free` is part of the fingerprint.
 - `sdk-types.json` is what programs type-check against; Handlebars stays out of
   the routine fingerprint. Whole-program `@agent` examples are fenced
   `typescript`, typed with `CodeContext`, and checked by `crates/ai/code_mode/agent_code_mode`.

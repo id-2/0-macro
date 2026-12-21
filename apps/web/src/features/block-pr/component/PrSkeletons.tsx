@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For } from 'solid-js';
 
@@ -47,10 +48,10 @@ export function PrDescriptionSkeleton() {
 /** The Discussion divider and three comment placeholders; joins an open Root. */
 export function PrTimelineSkeleton() {
   return (
-    <Skeleton.Root label="Loading discussion" class="mt-8">
+    <Skeleton.Root label={t('prPage.loadingDiscussion')} class="mt-8">
       <span class="flex items-center gap-2 pt-2">
         <span class="w-6 border-t border-edge-muted" />
-        <span class="px-2 text-xs">Discussion</span>
+        <span class="px-2 text-xs">{t('prPage.discussion')}</span>
         <span class="flex-1 border-t border-edge-muted" />
       </span>
       <span class="block py-2">
@@ -63,7 +64,7 @@ export function PrTimelineSkeleton() {
 /** The pull request body before it loads: title, pills, description, discussion. */
 export function PrDetailSkeleton() {
   return (
-    <Skeleton.Root label="Loading pull request">
+    <Skeleton.Root label={t('prPage.loadingPullRequest')}>
       <PrTitleSkeleton />
       <span class="spacer block h-3" />
       <PrMetadataSkeleton />

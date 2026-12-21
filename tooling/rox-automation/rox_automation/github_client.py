@@ -19,6 +19,7 @@ class GitHubIssue:
     labels: tuple[str, ...]
     author_login: str
     author_association: str
+    is_pull_request: bool = False
 
 
 @dataclass(frozen=True)
@@ -72,10 +73,11 @@ class GitHubClient:
             title=raw.get("title") or "",
             body=raw.get("body") or "",
             html_url=raw.get("html_url") or "",
-            state=raw.get("state") or "open",
+            state=raw.get("state") or "",
             labels=tuple(l["name"] for l in (raw.get("labels") or []) if isinstance(l, dict) and l.get("name")),
             author_login=(raw.get("user") or {}).get("login") or "",
             author_association=raw.get("author_association") or "NONE",
+            is_pull_request="pull_request" in raw,
         )
 
     def create_issue(self, *, title: str, body: str, labels: list[str] | None = None) -> GitHubIssue:
@@ -115,8 +117,8 @@ class GitHubClient:
             number=int(res["number"]),
             node_id=res.get("node_id") or "",
             html_url=res.get("html_url") or "",
-            draft=bool(res.get("draft", draft)),
-            state=res.get("state") or "open",
+            draft=res.get("draft") is True,
+            state=res.get("state") or "",
         )
 
     def update_pull_request(self, pr_number: int, *, title: str | None = None, body: str | None = None) -> GitHubPR:
@@ -144,5 +146,6 @@ class GitHubClient:
         }
         """
         res = self._request("POST", "/graphql", {"query": query, "variables": {"id": pr_node_id}})
-        if res.get("errors"):
-            raise RuntimeError(f"GitHub GraphQL markPullRequestReadyForReview failed: {res['errors']}")
+        ready = (((res.get("data") or {}).get("markPullRequestReadyForReview") or {}).get("pullRequest") or {})
+        if res.get("errors") or ready.get("id") != pr_node_id or ready.get("isDraft") is not False:
+            raise RuntimeError("GitHub did not confirm the pull request is ready")

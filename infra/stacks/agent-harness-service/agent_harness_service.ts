@@ -27,7 +27,10 @@ const gatewayLoadBalancer = getGatewayAlb();
 
 const BASE_NAME = pulumi.getProject();
 /** Must match `ENCRYPTION_PURPOSE` in `mcp_auth_proxy::outbound::postgres`. */
-const MCP_OAUTH_KMS_PURPOSE = 'mcp-oauth-authorization-code';
+const MCP_OAUTH_KMS_PURPOSES = [
+  'mcp-oauth-authorization-code',
+  'mcp-oauth-refresh',
+];
 const MCP_OAUTH_KMS_ACTIONS = ['kms:Encrypt', 'kms:Decrypt'];
 const REPO_ROOT = '../../..';
 
@@ -755,7 +758,7 @@ export class AgentHarnessService extends pulumi.ComponentResource {
                 {
                   test: 'StringEquals',
                   variable: 'kms:EncryptionContext:macro:purpose',
-                  values: [MCP_OAUTH_KMS_PURPOSE],
+                  values: MCP_OAUTH_KMS_PURPOSES,
                 },
               ],
             },
@@ -783,7 +786,7 @@ export class AgentHarnessService extends pulumi.ComponentResource {
               Effect: 'Allow',
               Condition: {
                 StringEquals: {
-                  'kms:EncryptionContext:macro:purpose': MCP_OAUTH_KMS_PURPOSE,
+                  'kms:EncryptionContext:macro:purpose': MCP_OAUTH_KMS_PURPOSES,
                 },
               },
             },

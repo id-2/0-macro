@@ -35,6 +35,24 @@ function rpc(method: string, params: object, token?: string) {
   });
 }
 
+function stubRoxFetch(
+  appFetch: (input: Request | string, init?: RequestInit) => Response | Promise<Response> = () => new Response(null, { status: 404 })
+) {
+  vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.hostname !== 'auth.test' || url.pathname !== '/chatgpt-mcp')
+      return appFetch(input, init);
+    const request = new Request(input, init);
+    const { method } = await request.json() as { method: string };
+    const result = method === 'tools/list'
+      ? { tools: [] }
+      : { messages: [{ role: 'user', content: { type: 'text', text: 'Call rox_onboarding_start and follow its next step.' } }] };
+    return Response.json({ jsonrpc: '2.0', id: 1, result });
+  });
+}
+
+beforeEach(() => stubRoxFetch());
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -89,6 +107,34 @@ describe('createHandler', () => {
     expect(response.headers.get('www-authenticate')).toBe(
       'Bearer resource_metadata="https://mcp-chatgpt.test/.well-known/oauth-protected-resource/mcp"'
     );
+  });
+
+  test('publishes the native setup prompt and accepts it with a verified grant', async () => {
+    const handle = createHandler(parseConfig(BINDINGS));
+    const listing = await handle(rpc('prompts/list', {}, 'user-token'));
+    expect((await listing.json()).result.prompts).toEqual([
+      expect.objectContaining({ name: 'rox-setup' }),
+    ]);
+
+    const prompt = await handle(rpc('prompts/get', { name: 'rox-setup' }, 'user-token'));
+    expect((await prompt.json()).result.messages).toEqual([
+      expect.objectContaining({
+        role: 'user',
+        content: expect.objectContaining({
+          type: 'text',
+          text: expect.stringContaining('rox_onboarding_start'),
+        }),
+      }),
+    ]);
+  });
+
+  test('refuses an unverified grant before exposing the setup prompt', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }));
+    const handle = createHandler(parseConfig(BINDINGS));
+    const response = await handle(
+      rpc('prompts/get', { name: 'rox-setup' }, 'not-an-access-token')
+    );
+    expect(response.status).toBe(401);
   });
 
   test('tools/list lists the entity tools with every hint set', async () => {
@@ -147,8 +193,7 @@ describe('createHandler', () => {
       url: string;
       authorization: string | null;
     }[] = [];
-    vi.stubGlobal(
-      'fetch',
+    stubRoxFetch(
       async (input: Request | string, init?: RequestInit) => {
         const request = new Request(input, init);
         requests.push({
@@ -207,8 +252,7 @@ describe('createHandler', () => {
 
     test('a reviewed entity call still runs once and returns the same result', async () => {
       const requests: string[] = [];
-      vi.stubGlobal(
-        'fetch',
+      stubRoxFetch(
         async (input: Request | string, init?: RequestInit) => {
           requests.push(new Request(input, init).url);
           return Response.json({ permission: 'view' });
@@ -249,8 +293,7 @@ describe('createHandler', () => {
 
     test('a method call records only policy labels and preserves the server refusal', async () => {
       const requests: string[] = [];
-      vi.stubGlobal(
-        'fetch',
+      stubRoxFetch(
         async (input: Request | string, init?: RequestInit) => {
           const request = new Request(input, init);
           requests.push(request.method + ' ' + new URL(request.url).pathname);
@@ -307,7 +350,7 @@ describe('createHandler', () => {
   });
 
   test('an entity tool with one operation still takes it as op', async () => {
-    vi.stubGlobal('fetch', async () => Response.json([]));
+    stubRoxFetch(async () => Response.json([]));
     const handle = createHandler(parseConfig(BINDINGS));
 
     const response = await handle(
@@ -344,8 +387,7 @@ describe('createHandler', () => {
     /** A Macro that answers as `viewer` and records each request. */
     function stubMacro(viewer: string, respond: (url: string) => unknown) {
       const seen: Seen[] = [];
-      vi.stubGlobal(
-        'fetch',
+      stubRoxFetch(
         async (input: Request | string, init?: RequestInit) => {
           const request = new Request(input, init);
           const text = await request.text();
@@ -579,7 +621,7 @@ describe('operation profiles', () => {
 
   test('a new binding set cannot reuse a previous policy in the same isolate', async () => {
     const fetch = vi.fn(async () => Response.json({ permission: 'view' }));
-    vi.stubGlobal('fetch', fetch);
+    stubRoxFetch(fetch);
     const enabled = {
       ...BINDINGS,
       EFFECT_POLICY_MODE: 'enforce',
@@ -624,7 +666,7 @@ describe('operation profiles', () => {
 
   test('enforces exact names, rejects spoofed identity and never grants from proposals', async () => {
     const fetch = vi.fn(async () => Response.json({ permission: 'view' }));
-    vi.stubGlobal('fetch', fetch);
+    stubRoxFetch(fetch);
     const { call, fields } = setup([profile]);
     expect(
       await call({ ...read, _meta: { bearerHash: hash(bearer) } }, other)
@@ -665,7 +707,7 @@ describe('operation profiles', () => {
 
   test('shadow predicts a missing grant without blocking or asking for approval', async () => {
     const fetch = vi.fn(async () => Response.json({}));
-    vi.stubGlobal('fetch', fetch);
+    stubRoxFetch(fetch);
     const { call, fields } = setup([profile], 'method', 'shadow');
     expect((await call(purge, other)).isError).toBeUndefined();
     expect(fields['mcp.policy.reason']).toBe('profile');
@@ -676,7 +718,7 @@ describe('operation profiles', () => {
 
   test('restricts individual branches and refuses unconfigured confirmations', async () => {
     const fetch = vi.fn(async () => Response.json({}));
-    vi.stubGlobal('fetch', fetch);
+    stubRoxFetch(fetch);
     const restricted = setup(
       [{ ...profile, effects: ['document.trash'] }],
       'method'
@@ -714,8 +756,7 @@ describe('operation profiles', () => {
     };
     let approved = false;
     let used = false;
-    vi.stubGlobal(
-      'fetch',
+    stubRoxFetch(
       async (input: Request | string, init?: RequestInit) => {
         const request = new Request(input, init);
         const path = new URL(request.url).pathname;

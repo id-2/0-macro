@@ -1,7 +1,9 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
 import { ChannelCallAutoJoin } from '../ChannelCallAutoJoin';
 import { ChannelCallTab } from '../ChannelCallTab';
 import type { CallJoinIntent } from '../call-lifecycle';
@@ -54,9 +56,12 @@ vi.mock('../views/ActiveCallHeader', () => ({ ActiveCallHeader: () => null }));
 
 afterEach(() => {
   cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
   call.connectedCallId = () => null;
   call.joinError = () => null;
 });
+
+beforeEach(() => setInterfaceLanguage('en'));
 
 it('retains a newer navigation target while an earlier join fails', async () => {
   const first: CallJoinIntent = { kind: 'join', callId: 'first-call' };

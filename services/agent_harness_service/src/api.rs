@@ -59,6 +59,34 @@ use {
 
 pub mod swagger;
 
+/// Redis-backed, per-owner archive HTTP write budget shared between replicas.
+pub(crate) struct ArchiveHttpBudget<Limiter>(pub Limiter);
+
+impl<Limiter: rate_limit_core::RateLimitService>
+    agent_session_inbound::axum_router::archive::ArchiveWriteBudget for ArchiveHttpBudget<Limiter>
+{
+    async fn spend(
+        &self,
+        owner: &str,
+    ) -> Result<(), agent_session_inbound::axum_router::archive::ArchiveBudgetError> {
+        use agent_session_inbound::axum_router::archive::ArchiveBudgetError;
+        use rate_limit_core::{RateLimitConfig, RateLimitKey};
+
+        let key = RateLimitKey::builder(&"byo-agent-archive-write")
+            .append(&owner)
+            .finish();
+        let config = RateLimitConfig::new(20, std::time::Duration::from_secs(60));
+        match self.0.check_rate_limit(key, config).await {
+            Ok(Ok(_)) => Ok(()),
+            Ok(Err(_)) => Err(ArchiveBudgetError::Exceeded),
+            Err(error) => {
+                tracing::warn!(error = %error, "archive write budget unavailable");
+                Err(ArchiveBudgetError::Unavailable)
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod test;
 
@@ -100,6 +128,7 @@ pub struct ApiStates<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes
     preview: Router,
     agent_git: Router,
     sharing: Router,
+    archive_sessions: Router,
     coding_agents: Router,
     claude_access: Router,
     capabilities: Router,
@@ -167,6 +196,7 @@ impl<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes>
             preview: Router::new(),
             agent_git: Router::new(),
             sharing: Router::new(),
+            archive_sessions: Router::new(),
             coding_agents: Router::new(),
             claude_access: Router::new(),
             capabilities: Router::new(),
@@ -311,6 +341,12 @@ impl<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes>
     /// Attach Macro computer Claude sign-in routes.
     pub fn with_claude_access(mut self, router: Router) -> Self {
         self.claude_access = router;
+        self
+    }
+
+    /// Attach owner-only external transcript routes.
+    pub fn with_archive_sessions(mut self, router: Router) -> Self {
+        self.archive_sessions = router;
         self
     }
 
@@ -497,6 +533,7 @@ where
     let agent_sessions = agent_session_read_router(states.read.clone())
         .merge(agent_session_control_router(states.control))
         .merge(agent_session_create_router(states.create))
+        .merge(states.archive_sessions)
         .merge(states.sharing)
         .merge(states.pull_requests)
         .merge(states.session_tasks)

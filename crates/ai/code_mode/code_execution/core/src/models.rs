@@ -340,6 +340,10 @@ pub enum ProgramImports {
     Sdk,
     /// `@rox-one/sdk` and `handlebars`, as an attended program runs with.
     SdkAndHandlebars,
+    /// `@rox-one/sdk` without the methods that spend its caller's AI
+    /// allowance. A program that checks with [`Self::Sdk`] and not with this
+    /// uses one.
+    FreeSdk,
 }
 
 /// The checker couldn't decide whether a program checks.

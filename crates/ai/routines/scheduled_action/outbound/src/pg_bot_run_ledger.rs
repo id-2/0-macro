@@ -5,9 +5,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ai_admission::bot_limit::BotLimitError;
+use ai_admission::bot_limit::{BotLimitError, BotLimits, LimitDay, LimitNotice};
 use ai_admission::bot_runs::{AdmittedRuns, BotRunAdmission};
-use ai_admission::pg_bot_limits::LIMIT_CHANGED_CHANNEL;
+use ai_admission::pg_bot_limits::{LIMIT_CHANGED_CHANNEL, PgBotLimits};
 use ai_billing_core::AiAdmissionService;
 use anyhow::{Context, Result};
 use bot_id::BotId;
@@ -19,10 +19,12 @@ use sqlx::{PgPool, Postgres, Transaction};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
+use crate::pg_bot_routines::PgBotRoutines;
 use crate::pg_scheduled_action_repo::stored_bot;
 use scheduled_action_core::block_reasons::{BlockReason, BotRoutine, RoutinePriority};
 use scheduled_action_core::bot_limits::{
-    AdmittedRun, AskingRun, BotLimitKeeper, BotRunLedger, LimitedRoutine, LockedRun,
+    AdmittedRun, AskingRun, BotLimitKeeper, BotLimitNotices, BotRunLedger, LimitedRoutine,
+    LockedRun,
 };
 use scheduled_action_core::models::MAX_ACTION_TIME;
 
@@ -294,6 +296,48 @@ pub fn admission_with_bot_runs(
 ) -> Arc<dyn AiAdmissionService> {
     let ledger = Arc::new(PgBotRunLedger::new(pool));
     Arc::new(BotRunAdmission::new(allowance, ledger))
+}
+
+/// Owners' daily limits for their bots, read against recorded usage at the
+/// prices billing uses.
+pub fn bot_limits(pool: &PgPool) -> BotLimits {
+    let prices = ai_billing_core::FALLBACK_TOKEN_PRICES;
+    let spend = ai_usage_outbound::PgBotSpend::new(
+        pool.clone(),
+        ai_usage_core::FallbackTokenRates {
+            input: prices.input,
+            output: prices.output,
+            cache_read: prices.cache_read,
+            cache_write: prices.cache_write,
+        },
+    );
+    BotLimits::new(Arc::new(PgBotLimits::new(pool.clone(), spend)))
+}
+
+/// For a host that only admits runs: admitting one tells its owner nothing.
+struct NoNotices;
+
+#[async_trait::async_trait]
+impl BotLimitNotices for NoNotices {
+    async fn send(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: LimitNotice,
+        _: &LimitDay,
+        _: &[LimitedRoutine],
+    ) -> Result<()> {
+        anyhow::bail!("only the service that runs routines tells owners about their limits")
+    }
+}
+
+/// Admits the paid calls of bots' runs in a host that doesn't run them.
+pub(crate) fn run_admission(pool: PgPool) -> Arc<BotLimitKeeper> {
+    Arc::new(BotLimitKeeper::new(
+        bot_limits(&pool),
+        Arc::new(PgBotRunLedger::new(pool.clone())),
+        Arc::new(PgBotRoutines::new(pool)),
+        Arc::new(NoNotices),
+    ))
 }
 
 /// Review every owner's limit each time an owner admin changes one, on a task

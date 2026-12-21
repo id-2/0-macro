@@ -37,13 +37,16 @@ async fn stored(pool: &PgPool, action: &ScheduledAction) -> ScheduledAction {
 async fn checked_code_records_its_new_sdk_without_a_new_revision(pool: PgPool) {
     let upgrades = PgCodeUpgrades::new(pool.clone());
     let action = routine(&pool).await;
+    let mut checked = action.task.clone();
+    checked["sdk"] = json!("0.3.0+new");
+    checked["paid_code"] = json!([{ "index": 0 }]);
     upgrades
-        .record_checked(&action, &sdk("0.3.0+new"))
+        .record_checked(&action, &sdk("0.3.0+new"), &checked)
         .await
         .unwrap();
     let saved = stored(&pool, &action).await;
     assert_eq!(saved.task["sdk"], "0.3.0+new");
-    assert_eq!(saved.task["steps"], action.task["steps"]);
+    assert_eq!(saved.task, checked);
     assert_eq!(saved.configuration_revision, action.configuration_revision);
     let history = upgrades.list_upgrades(action.id.unwrap()).await.unwrap();
     assert_eq!(history.len(), 1);
@@ -169,6 +172,14 @@ struct Checks;
 impl scheduled_action_core::ports::RoutineCode for Checks {
     fn sdk(&self) -> Option<SdkFingerprint> {
         Some(sdk("0.3.0+new"))
+    }
+
+    async fn paid_steps(
+        &self,
+        _: &routine_program::RoutineProgram,
+    ) -> Result<Vec<routine_program::CodeStepRef>, scheduled_action_core::ports::CodeUnavailable>
+    {
+        Ok(Vec::new())
     }
 
     async fn check_program(

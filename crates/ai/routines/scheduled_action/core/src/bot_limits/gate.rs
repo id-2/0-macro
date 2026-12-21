@@ -77,6 +77,21 @@ impl ScheduledSponsorshipGate for BotLimitGate {
         })
     }
 
+    fn authorize_spending(
+        &self,
+        action_id: Uuid,
+        step: Option<u16>,
+    ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>> {
+        Box::pin(async move {
+            if self.limits.bot_routine(action_id).await?.is_none() {
+                return self.sponsorship.authorize_spending(action_id, step).await;
+            }
+            // Admits a run whose check found nothing paid, too.
+            self.limits.admit(action_id).await?;
+            Ok(None)
+        })
+    }
+
     fn authorize_paid_send<'a>(
         &'a self,
         action: &'a ScheduledAction,

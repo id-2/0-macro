@@ -1,4 +1,5 @@
 import { formatDate } from '@core/util/date';
+import { t } from '@app/lib/i18n';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import { For, Index, type JSX, Show } from 'solid-js';
 import type {
@@ -59,7 +60,9 @@ function ConversationProgress(
             {conversation().name || conversation().slackChannelId}
           </h4>
           <Show when={conversation().archived}>
-            <span class="shrink-0 text-xs text-ink-extra-muted">Archived</span>
+            <span class="shrink-0 text-xs text-ink-extra-muted">
+              {t('connectorImport.archived')}
+            </span>
           </Show>
         </div>
         <div class="flex shrink-0 items-center gap-2">
@@ -69,7 +72,7 @@ function ConversationProgress(
                 href={href()}
                 class="inline-flex items-center gap-1 text-xs font-medium text-link outline-none hover:text-link-hover hover:underline focus-visible:underline"
               >
-                Open channel
+                {t('connectorImport.openChannel')}
                 <ArrowUpRightIcon aria-hidden="true" class="size-3" />
               </a>
             )}
@@ -155,16 +158,21 @@ export function ImportProgress(props: Props): JSX.Element {
   const source = () =>
     props.job?.source.kind === 'known'
       ? props.job.source.sourceId
-      : 'Confirmed unknown workspace';
+      : t('connectorImport.confirmedUnknownWorkspace');
   const cancelled = () => status() === 'cancelling' || status() === 'cancelled';
   const active = () => {
     const current = status();
     return current !== undefined && !TERMINAL_JOB.has(current);
   };
   return (
-    <section class="flex flex-col gap-3" aria-label="Import progress">
+    <section
+      class="flex flex-col gap-3"
+      aria-label={t('connectorImport.importProgress')}
+    >
       <div class="flex items-center justify-between gap-3">
-        <DialogSectionTitle>Progress</DialogSectionTitle>
+        <DialogSectionTitle>
+          {t('connectorImport.progress')}
+        </DialogSectionTitle>
         <StatusBadge role="status" tone={badge().tone} label={badge().label} />
       </div>
       <Show when={props.upload}>

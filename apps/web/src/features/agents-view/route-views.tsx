@@ -17,6 +17,7 @@ import {
   agentDmRouteId,
   parseAgentDmRoute,
   parseAgentsRoute,
+  parseImportedArchiveRoute,
 } from './core/route';
 import { AgentsView } from './views/AgentsView';
 
@@ -59,7 +60,13 @@ export const AgentsRouteView = withAuth(() => {
   );
   return (
     <Switch
-      fallback={<AgentsView route={route()} dmChannelId={dm()?.channelId} />}
+      fallback={
+        <AgentsView
+          route={route()}
+          dmChannelId={dm()?.channelId}
+          archiveId={parseImportedArchiveRoute(requested() ?? '')}
+        />
+      }
     >
       {/* A DM beside the Agents sidebar needs room for both; anywhere else
           its link opens the channel itself. */}

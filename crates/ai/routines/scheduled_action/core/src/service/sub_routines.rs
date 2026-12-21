@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use chrono::SubsecRound;
 use chrono_tz::Tz;
-use routine_program::{SubRoutineDefinition, SubRoutineTrigger};
+use routine_program::{CodeStepRef, SubRoutineDefinition, SubRoutineTrigger};
 use serde_json::Value;
 use tracing::Instrument;
 
@@ -146,6 +146,15 @@ where
         // recorded check stands for them, and checked_task trusts it only
         // when it is the current version's.
         spawned.sdk = program.sdk.clone();
+        spawned.paid_code = program
+            .paid_code
+            .iter()
+            .filter(|step| step.sub_routine.as_ref() == Some(&definition.id))
+            .map(|step| CodeStepRef {
+                sub_routine: None,
+                index: step.index,
+            })
+            .collect();
         let task = serde_json::to_value(&spawned)?;
         let checked = spawned.sdk.is_some().then(|| task.clone());
         let input = ActionConfiguration {

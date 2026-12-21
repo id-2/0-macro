@@ -7,6 +7,7 @@ import { toCalendarAccounts } from './use-calendar-accounts';
 
 type StartAddInbox = ReturnType<typeof useAddInboxFlow>;
 type ConnectCalendarOptions = NonNullable<Parameters<StartAddInbox>[0]>;
+type CalendarProvider = 'GMAIL' | 'OUTLOOK';
 
 /** The viewer's inbox list as Connect calendar reads it. */
 type EmailLinksSource = {
@@ -26,16 +27,22 @@ type EmailLinksSource = {
  */
 export function connectCalendarOptions(
   links: readonly EmailLink[],
-  userId: string | undefined
+  userId: string | undefined,
+  provider?: CalendarProvider
 ): ConnectCalendarOptions {
   const needing = toCalendarAccounts(links, userId).filter(
-    (account) => account.action !== 'turnOff'
+    (account) =>
+      account.action !== 'turnOff' &&
+      (!provider || account.provider === provider)
   );
   const turnedOff = (linkId: string) =>
     links.some((link) => link.id === linkId && link.calendar_disabled);
   const account =
     needing.find((candidate) => !turnedOff(candidate.linkId)) ?? needing[0];
-  if (!account) return { scopes: 'gmail_and_calendar' };
+  if (!account)
+    return provider
+      ? { scopes: 'gmail_and_calendar', provider }
+      : { scopes: 'gmail_and_calendar' };
   return {
     scopes: account.consentScopes,
     provider: account.provider,
@@ -48,7 +55,8 @@ export function connectCalendarOptions(
 export async function connectCalendar(
   linksQuery: EmailLinksSource,
   userId: () => string | undefined,
-  startAddInbox: StartAddInbox
+  startAddInbox: StartAddInbox,
+  provider?: CalendarProvider
 ) {
   // Without the current list, an inbox without calendar access would read
   // as none; a list that still can't be read connects another account.
@@ -58,7 +66,7 @@ export async function connectCalendar(
   // Read after the wait: a viewer who changed meanwhile owns none of the
   // previous viewer's inboxes, so nothing of theirs is reconnected.
   return startAddInbox({
-    ...connectCalendarOptions(links ?? [], userId()),
+    ...connectCalendarOptions(links ?? [], userId(), provider),
     purpose: 'calendar',
   });
 }
@@ -68,5 +76,6 @@ export function useConnectCalendar() {
   const linksQuery = useEmailLinksQuery();
   const userId = useUserId();
   const startAddInbox = useAddInboxFlow();
-  return () => connectCalendar(linksQuery, userId, startAddInbox);
+  return (provider?: CalendarProvider) =>
+    connectCalendar(linksQuery, userId, startAddInbox, provider);
 }

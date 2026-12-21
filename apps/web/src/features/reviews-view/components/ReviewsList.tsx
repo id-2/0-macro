@@ -5,6 +5,7 @@ import {
 } from '@app/features/next-soup/actions';
 import { DateGroupHeading } from '@app/features/next-soup/soup-view/date-group-heading';
 import { TutorialRow } from '@app/features/video-tutorials';
+import { t } from '@app/lib/i18n';
 import { useInfiniteScrollSentinel } from '@app/lib/primitives/infinite-scroll-sentinel';
 import {
   type OpenPrLink,
@@ -78,7 +79,7 @@ export type ReviewsListProps = {
 };
 
 function ReviewListElement(props: JSX.HTMLAttributes<HTMLUListElement>) {
-  return <ul {...props} aria-label="Pull requests" />;
+  return <ul {...props} aria-label={t('reviewsView.pullRequests')} />;
 }
 
 function ReviewRow(props: {
@@ -304,7 +305,10 @@ export function ReviewsList(props: ReviewsListProps) {
   });
 
   return (
-    <section aria-label="Reviews" class="flex size-full min-h-0 flex-col">
+    <section
+      aria-label={t('reviewsView.reviews')}
+      class="flex size-full min-h-0 flex-col"
+    >
       <Suspense fallback={<ReviewRowsSkeleton />}>
         <Switch>
           <Match
@@ -320,13 +324,13 @@ export function ReviewsList(props: ReviewsListProps) {
               role="alert"
               class="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-muted"
             >
-              <span>Reviews couldn’t be loaded.</span>
+              <span>{t('reviewsView.reviewsLoadError')}</span>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => fireAndForget(source.retry(), 'reviews-view')}
               >
-                Try again
+                {t('reviewsView.tryAgain')}
               </Button>
             </div>
           </Match>
@@ -334,7 +338,7 @@ export function ReviewsList(props: ReviewsListProps) {
             <div
               ref={setListElement}
               role="group"
-              aria-label="Pull requests"
+              aria-label={t('reviewsView.pullRequests')}
               tabIndex={0}
               class="min-h-0 flex-1 overflow-auto"
             >
@@ -366,12 +370,14 @@ export function ReviewsList(props: ReviewsListProps) {
                           role="alert"
                           class="grid min-h-32 place-items-center text-sm text-ink-muted"
                         >
-                          More pull requests couldn’t be loaded. Retry below.
+                          {t('reviewsView.morePullRequestsLoadError')}
                         </div>
                       </Show>
                     }
                   >
-                    <ReviewRowsSkeleton label="Searching more pull requests" />
+                    <ReviewRowsSkeleton
+                      label={t('reviewsView.searchingMorePullRequests')}
+                    />
                   </Show>
                 }
               >
@@ -523,7 +529,7 @@ export function ReviewsList(props: ReviewsListProps) {
 function ReviewRowsSkeleton(props: { label?: string }) {
   return (
     <Skeleton.Root
-      label={props.label ?? 'Loading reviews'}
+      label={props.label ?? t('reviewsView.loadingReviews')}
       class="min-h-0 flex-1 overflow-hidden px-2"
     >
       <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>

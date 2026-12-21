@@ -92,6 +92,7 @@ class UpstashStatus:
                 "expired_leases": max(0, stats.get("status_running", 0) - stats["active_workers"]),
                 "needs_human": stats.get("status_needs_human", 0),
                 "in_review": stats.get("status_in_review", 0),
+                "linear_sync_required": stats.get("status_linear_sync_required", 0),
             }
             payload = json.dumps(snapshot)
             write_attempted = True

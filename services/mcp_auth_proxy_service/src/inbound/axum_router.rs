@@ -954,12 +954,15 @@ where
 {
     {
         let clients = auth_proxy.access_token_clients();
+        let connection_evidence = auth_proxy.connection_evidence();
         mcp_router_with_oauth(
             oauth_router(auth_proxy),
             super::middleware::BearerAuth {
                 jwt_args,
                 clients,
                 user_api_keys: None,
+                connection_evidence,
+                require_mcp_scope: false,
             },
             mcp_service,
         )
@@ -985,12 +988,15 @@ where
 {
     {
         let clients = auth_proxy.access_token_clients();
+        let connection_evidence = auth_proxy.connection_evidence();
         mcp_router_with_oauth(
             oauth_routes(auth_proxy),
             super::middleware::BearerAuth {
                 jwt_args,
                 clients,
                 user_api_keys,
+                connection_evidence,
+                require_mcp_scope: false,
             },
             mcp_service,
         )
@@ -1011,6 +1017,16 @@ where
     S::Response: axum::response::IntoResponse,
     S::Future: Send + 'static,
 {
+    let worker_auth = super::middleware::BearerAuth {
+        require_mcp_scope: true,
+        ..auth.clone()
+    };
+    let worker_bridge = Router::new()
+        .nest_service("/chatgpt-mcp", mcp_service.clone())
+        .layer(axum_mw::from_fn_with_state(
+            worker_auth,
+            super::middleware::validate_bearer,
+        ));
     let mcp_route =
         Router::new()
             .nest_service("/mcp", mcp_service)
@@ -1019,7 +1035,7 @@ where
                 super::middleware::validate_bearer,
             ));
 
-    mount_at_root_and_prefix(oauth.merge(mcp_route)).layer(mcp_cors_layer())
+    mount_at_root_and_prefix(oauth.merge(mcp_route).merge(worker_bridge)).layer(mcp_cors_layer())
 }
 
 fn mount_at_root_and_prefix(inner: Router) -> Router {

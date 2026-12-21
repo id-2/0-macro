@@ -50,65 +50,97 @@ export type AddServerRequest = {
     url: string;
 };
 
-/**
- * Whether an agent is available everywhere or only in selected channels.
- */
-export type AgentChannelScope = 'all' | 'selected';
-
-/**
- * Where an agent can be mentioned: everywhere its owner can use it, or
- * exactly the listed channels.
- */
-export type AgentChannelSelection = {
-    /**
-     * Selected channels. Must be non-empty only for `selected` scope.
-     */
-    channel_ids?: Array<string>;
-    /**
-     * Whether the agent is global or channel-specific.
-     */
-    channel_scope: AgentChannelScope;
+export type AdvanceAgentOnboarding = {
+    runId: string;
+    step: AgentOnboardingAdvanceStep;
 };
 
 /**
- * One Pipedream app an agent lists under [`AgentMcpServers::Selected`].
- *
- * Only the catalog identity is stored. Whether a given person has connected
- * the app is theirs, resolved at call time by the egress proxy, never here.
+ * Ordered import milestones, each explicitly completed or skipped.
  */
-export type AgentMcpServer = {
-    /**
-     * Pipedream app slug, e.g. `linear`.
-     */
-    app_slug: string;
-    /**
-     * Display name, e.g. `Linear`.
-     */
-    server_name: string;
+export type AgentOnboardingAdvanceStep = 'memory' | 'history' | 'connections' | 'workspace' | 'complete';
+
+/**
+ * Whether the client can read approved files on the user's machine.
+ */
+export type AgentOnboardingCapability = 'local' | 'cloud';
+
+/**
+ * How the user selected or connected their AI client.
+ */
+export type AgentOnboardingClient = 'claude' | 'chatgpt' | 'cursor' | 'cli' | 'other';
+
+export type AgentOnboardingConnection = {
+    clientName: string;
+    connectedAt: string;
+};
+
+export type AgentOnboardingConnectionsResponse = {
+    providers: Array<AgentOnboardingProvider>;
+    setupUrl: string;
+};
+
+export type AgentOnboardingError = {
+    code: string;
+    message: string;
+};
+
+export type AgentOnboardingProvider = {
+    connected: boolean;
+    id: string;
+    label: string;
+    requested: boolean;
+};
+
+export type AgentOnboardingRun = {
+    capability: AgentOnboardingCapability;
+    client: AgentOnboardingClient;
+    completedSteps: Array<AgentOnboardingStep>;
+    id: string;
+    itemCounts: {
+        [key: string]: number;
+    };
+    nextStep?: null | AgentOnboardingStep;
+    preservedCount: number;
+    state: AgentOnboardingRunState;
 };
 
 /**
- * Which Pipedream MCP servers an agent's sessions are handed.
- *
- * One value for the whole choice, so a selection can never travel without
- * its scope or a scope without its selection. Serialized with a `scope` tag,
- * which the generated TypeScript sees as a discriminated union.
+ * State of the user's current enrollment.
  */
-export type AgentMcpServers = {
-    scope: 'owner_connections';
-} | {
-    scope: 'selected';
-    /**
-     * The apps, in the order the agent's author picked them.
-     */
-    servers: Array<AgentMcpServer>;
+export type AgentOnboardingRunState = 'waiting' | 'active' | 'complete' | 'rolled_back';
+
+/**
+ * JSON shape polled by the Rox window and read by the external agent.
+ */
+export type AgentOnboardingStatus = {
+    connection?: null | AgentOnboardingConnection;
+    mcpUrl?: string | null;
+    run?: null | AgentOnboardingRun;
 };
+
+/**
+ * A setup milestone presented in the window or to the agent.
+ */
+export type AgentOnboardingStep = 'connect' | 'prompt' | 'memory' | 'history' | 'connections' | 'workspace' | 'complete';
 
 /**
  * Everything we use AI for. The wire / DB form of each variant is its
  * `snake_case` name.
  */
 export type AiFeature = 'chat' | 'memory' | 'automation' | 'dynamic_completions_api' | 'chat_rename' | 'call_summary' | 'channel_bot' | 'ai_projection' | 'ai_editing' | 'import' | 'agent_session' | 'agent_repository_choice' | 'agent_mode_choice' | 'agent_activity_summary' | 'dictation' | 'image_generation' | 'email_focus' | 'web_search' | 'non_billable_agent_session' | 'routine_condition' | 'routine_code_upgrade' | 'email_draft_reply' | 'email_draft_reply_free' | 'bot_background';
+
+export type ApplyAgentOnboardingWorkspaceRequest = {
+    overview?: null | StarterOverview;
+    runId: string;
+    tables?: Array<StarterTable>;
+    tasks?: Array<StarterTask>;
+    views?: Array<StarterView>;
+};
+
+export type ApplyAgentOnboardingWorkspaceResponse = {
+    items: Array<WorkspaceItemResult>;
+};
 
 /**
  * A structured part within an assistant message.
@@ -266,210 +298,6 @@ export type BatchDecisionResponse = {
 };
 
 /**
- * What one automation's runs spent, its sub-routines' included.
- */
-export type BotAutomationSpend = {
-    /**
-     * The automation. It may be deleted by now.
-     */
-    automationId: string;
-    /**
-     * Runs that spent anything.
-     */
-    runs: number;
-    /**
-     * Their spend.
-     */
-    spend: SpendTotals;
-};
-
-/**
- * How a route answers a program that asked for a change only the bot's owner
- * can make. Nothing changed; the change waits as a proposal.
- */
-export type BotChangeProposed = {
-    /**
-     * What happened and what to do next.
-     */
-    message: string;
-    /**
-     * The proposal the owner can apply or reject.
-     */
-    proposal: BotProposal;
-};
-
-/**
- * The parts of a personal bot a proposal changes; an absent one stays as it
- * is. Its model and runtime are not among them: Rox chooses those.
- */
-export type BotEdit = {
-    /**
-     * Whether its sessions approve permission requests without asking.
-     */
-    auto_accept_permissions?: boolean | null;
-    /**
-     * Avatar URL. Empty for none.
-     */
-    avatar_url?: string | null;
-    channels?: null | AgentChannelSelection;
-    /**
-     * Description. Empty for none.
-     */
-    description?: string | null;
-    /**
-     * Mention handle.
-     */
-    handle?: string | null;
-    /**
-     * Instructions, whole.
-     */
-    instructions?: string | null;
-    /**
-     * Whether it works in a repository.
-     */
-    is_coding?: boolean | null;
-    mcp?: null | AgentMcpServers;
-    /**
-     * Display name.
-     */
-    name?: string | null;
-};
-
-export type BotId = string;
-
-/**
- * One thing an agent remembers.
- */
-export type BotMemoryEntry = {
-    /**
-     * One line of text.
-     */
-    content: string;
-    /**
-     * When the agent first saved the entry.
-     */
-    createdAt: string;
-    /**
-     * The entry's id.
-     */
-    id: string;
-    /**
-     * The agent session whose turn wrote the content, when known.
-     */
-    sourceSessionId?: string | null;
-    /**
-     * When the agent or its owner last changed it.
-     */
-    updatedAt: string;
-};
-
-/**
- * A change waiting for, or answered by, the owner of the bot.
- */
-export type BotProposal = {
-    bot_id?: null | BotId;
-    /**
-     * The change.
-     */
-    change: ProposedChange;
-    /**
-     * When it was proposed.
-     */
-    created_at: string;
-    /**
-     * When it can no longer be applied.
-     */
-    expires_at: string;
-    /**
-     * Proposal id.
-     */
-    id: string;
-    previous?: null | BotEdit;
-    proposed_by?: null | BotId;
-    /**
-     * What became of it.
-     */
-    status: ProposalStatus;
-    /**
-     * The name of the skill, routine or channel the change is about.
-     */
-    subject?: string | null;
-};
-
-/**
- * Which of a bot's routines stop first as its owner's daily limit runs out.
- */
-export type BotRoutinePriority = 'normal' | 'important';
-
-/**
- * One skill turned on or off for a bot.
- */
-export type BotSkillEntry = {
-    /**
-     * Whether the bot may use the skill.
-     */
-    enabled: boolean;
-    /**
-     * The skill's id, as `GET /skills` returns it.
-     */
-    skillId: string;
-    /**
-     * When this last changed.
-     */
-    updatedAt: string;
-};
-
-/**
- * A bot's skill set.
- */
-export type BotSkillsResponse = {
-    /**
-     * Skills turned on or off for the bot. A skill that is not here is on.
-     */
-    skills: Array<BotSkillEntry>;
-};
-
-/**
- * What the bot spent on one UTC day.
- */
-export type BotSpendDay = {
-    /**
-     * Its automations' runs, which count toward the daily limit for bots.
-     */
-    background: SpendTotals;
-    /**
-     * Conversations with it, which don't.
-     */
-    conversation: SpendTotals;
-    /**
-     * The day.
-     */
-    day: string;
-};
-
-/**
- * What one bot spent over the days asked for.
- */
-export type BotSpendReport = {
-    /**
-     * Automations that spent anything over all those days, dearest first.
-     */
-    automations: Array<BotAutomationSpend>;
-    /**
-     * Days with spend, oldest first.
-     */
-    days: Array<BotSpendDay>;
-    /**
-     * Start of the first day: midnight UTC.
-     */
-    from: string;
-    /**
-     * When it was read, the end of what is counted.
-     */
-    until: string;
-};
-
-/**
  * Request body for executing a pending tool call.
  */
 export type CallToolRequest = {
@@ -617,6 +445,56 @@ export type ChatAttachment = {
      */
     message_id?: string | null;
 };
+
+/**
+ * A typed error without filenames, chat text, provider data, or server internals.
+ */
+export type ChatExportErrorBody = {
+    /**
+     * Stable machine-readable failure code.
+     */
+    code: string;
+    /**
+     * Content-free user-facing description.
+     */
+    message: string;
+};
+
+/**
+ * Public progress for an export upload.
+ */
+export type ChatExportProgress = {
+    /**
+     * Number of already-imported conversations skipped.
+     */
+    duplicates: number;
+    error?: null | ChatExportErrorBody;
+    /**
+     * Number of conversations newly imported through this run.
+     */
+    imported: number;
+    /**
+     * Opaque job identifier.
+     */
+    jobId: string;
+    /**
+     * Number of conversations imported or matched as duplicates.
+     */
+    processed: number;
+    /**
+     * Latest observed processing phase.
+     */
+    status: ChatExportStatus;
+    /**
+     * Number of conversations found in the export, once validation finishes.
+     */
+    total?: number | null;
+};
+
+/**
+ * Public processing phase of a chat-export job.
+ */
+export type ChatExportStatus = 'queued' | 'processing' | 'complete' | 'failed';
 
 export type ChatHistory = {
     conversation: Array<ConversationRecord>;
@@ -1355,34 +1233,6 @@ export type FinishConnectRequest = {
 export type FreeTierModel = 'rox/rox-r1-max';
 
 /**
- * The user's general memory as entries, all at one revision.
- */
-export type GeneralMemoryEntries = {
-    /**
-     * The nonempty lines in order.
-     */
-    entries: Array<GeneralMemoryEntry>;
-    /**
-     * The revision an edit of any of these lines must carry.
-     */
-    revision: number;
-};
-
-/**
- * One nonempty line of the user's general memory.
- */
-export type GeneralMemoryEntry = {
-    /**
-     * The line's text.
-     */
-    content: string;
-    /**
-     * Its one-based line, which edits address.
-     */
-    line: number;
-};
-
-/**
  * Shape of the generated image.
  */
 export type GenerateImageAspectRatio = 'square' | 'landscape' | 'portrait' | 'widescreen' | 'tall';
@@ -1648,6 +1498,24 @@ export type ImportEntity = {
 };
 
 /**
+ * A batch of private memory statements for an active agent onboarding run.
+ */
+export type ImportExplicitMemoryRequest = {
+    /**
+     * Between 1 and 32 one-line statements. Invalid entries are reported by index.
+     */
+    lines: Array<string>;
+    runId: string;
+};
+
+export type ImportExplicitMemoryResponse = {
+    /**
+     * Results in the same order as the input, without echoing its contents.
+     */
+    items: Array<MemoryImportItem>;
+};
+
+/**
  * What an imported item is in its source system. Each source has its own
  * kinds; a Notion database and a Notion page, or a Linear project and a
  * Linear issue, are tracked and deduplicated separately.
@@ -1752,6 +1620,13 @@ export type JwtPayload = {
 };
 
 /**
+ * Result of looking up the latest upload in an owned run.
+ */
+export type LatestChatExport = {
+    job?: null | ChatExportProgress;
+};
+
+/**
  * Metadata for one staged Linear issue.
  */
 export type LinearIssueMeta = {
@@ -1815,38 +1690,25 @@ export type MemoryEdit = {
     line: number;
 };
 
-/**
- * Both memories an agent works with, entry by entry.
- */
-export type MemoryEntriesResponse = {
-    /**
-     * The agent's own entries, oldest first; null when no agent was named or
-     * the calling agent has no memory of its own.
-     */
-    bot?: Array<BotMemoryEntry> | null;
-    /**
-     * The user's general memory, which every agent of theirs reads. Edit a
-     * line through `PATCH /memory/explicit` with this revision.
-     */
-    general: GeneralMemoryEntries;
-};
-
-/**
- * The content of a memory entry.
- */
-export type MemoryEntryRequest = {
-    /**
-     * One nonempty line.
-     */
-    content: string;
-};
-
 export type MemoryErrorBody = {
     /**
      * Error description.
      */
     error: string;
 };
+
+export type MemoryImportItem = {
+    /**
+     * Zero-based input position.
+     */
+    index: number;
+    reason?: null | MemoryImportReason;
+    status: MemoryImportStatus;
+};
+
+export type MemoryImportReason = 'invalidLine' | 'privacy' | 'capacity';
+
+export type MemoryImportStatus = 'added' | 'duplicate' | 'rejected';
 
 /**
  * The user's latest memory.
@@ -1903,48 +1765,6 @@ export type NewMessageAttachment = {
     attachmentId: string;
     attachmentType: AttachmentType;
     messageId: string;
-};
-
-/**
- * A personal bot to create.
- */
-export type NewPersonalBot = {
-    /**
-     * Whether its sessions approve permission requests without asking.
-     */
-    auto_accept_permissions?: boolean | null;
-    /**
-     * Avatar URL.
-     */
-    avatar_url?: string | null;
-    /**
-     * Where the bot can be mentioned.
-     */
-    channels: AgentChannelSelection;
-    /**
-     * Description.
-     */
-    description?: string | null;
-    /**
-     * Mention handle.
-     */
-    handle: string;
-    /**
-     * Instructions.
-     */
-    instructions: string;
-    /**
-     * Whether it works in a repository.
-     */
-    is_coding: boolean;
-    /**
-     * Which connected apps its sessions get.
-     */
-    mcp: AgentMcpServers;
-    /**
-     * Display name.
-     */
-    name: string;
 };
 
 /**
@@ -2535,48 +2355,6 @@ export type Price = {
 };
 
 /**
- * What became of a proposal.
- */
-export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'stale' | 'expired';
-
-/**
- * A change to a personal bot waiting for its owner.
- */
-export type ProposedChange = (BotEdit & {
-    kind: 'edit_bot';
-}) | (NewPersonalBot & {
-    kind: 'create_bot';
-}) | {
-    /**
-     * The channel.
-     */
-    channel_id: string;
-    kind: 'join_channel';
-} | {
-    kind: 'enable_skill';
-    /**
-     * The skill.
-     */
-    skill_id: string;
-} | {
-    kind: 'enable_routine';
-    /**
-     * The routine.
-     */
-    routine_id: string;
-} | {
-    kind: 'set_routine_priority';
-    /**
-     * Its new priority.
-     */
-    priority: BotRoutinePriority;
-    /**
-     * The routine.
-     */
-    routine_id: string;
-};
-
-/**
  * Response from [`ReadActivity`].
  */
 export type ReadActivityResponse = {
@@ -2611,10 +2389,19 @@ export type RemovedConnector = {
     vendorRevoke?: null | VendorRevoke;
 };
 
+export type RequestAgentOnboardingConnections = {
+    providers: Array<string>;
+    runId: string;
+};
+
 /**
  * The role of a message participant.
  */
 export type Role = 'user' | 'assistant' | 'system';
+
+export type RollbackAgentOnboarding = {
+    runId: string;
+};
 
 export type RoxUserIdStr = string;
 
@@ -2719,16 +2506,6 @@ export type SendChatMessageResponse = {
      * The stream ID that will receive the response chunks (same as message_id)
      */
     stream_id: string;
-};
-
-/**
- * Whether the bot may use the skill.
- */
-export type SetBotSkillRequest = {
-    /**
-     * `true` turns the skill on, which only the owner in person may do.
-     */
-    enabled: boolean;
 };
 
 /**
@@ -2911,34 +2688,34 @@ export type SlackParticipant = {
     name: string;
 };
 
-/**
- * Spend and tokens summed over some AI calls.
- */
-export type SpendTotals = {
-    /**
-     * Input tokens read from a prompt cache.
-     */
-    cacheReadTokens: number;
-    /**
-     * Input tokens written to a prompt cache.
-     */
-    cacheWriteTokens: number;
-    /**
-     * Recorded AI calls: model calls, searches and other metered requests.
-     */
-    calls: number;
-    /**
-     * Provider cost, in micro-dollars.
-     */
-    costMicros: number;
-    /**
-     * Input tokens neither read from nor written to a prompt cache.
-     */
-    inputTokens: number;
-    /**
-     * Output tokens.
-     */
-    outputTokens: number;
+export type StartAgentOnboarding = {
+    capability?: null | AgentOnboardingCapability;
+    client?: null | AgentOnboardingClient;
+};
+
+export type StarterOverview = {
+    markdown: string;
+    title: string;
+};
+
+export type StarterTable = {
+    firstTable?: string | null;
+    key: string;
+    name: string;
+};
+
+export type StarterTask = {
+    key: string;
+    markdown?: string;
+    title: string;
+};
+
+export type StarterView = {
+    config: {
+        [key: string]: unknown;
+    };
+    key: string;
+    name: string;
 };
 
 /**
@@ -3563,6 +3340,451 @@ export type WithChatId = {
     chat_id: string;
 };
 
+export type WorkspaceItemResult = {
+    id: string;
+    key: string;
+    kind: string;
+    status: WorkspaceStatus;
+};
+
+export type WorkspaceStatus = 'created' | 'unchanged' | 'updated' | 'preserved';
+
+/**
+ * Whether an agent is available everywhere or only in selected channels.
+ */
+export type AgentChannelScope = 'all' | 'selected';
+
+/**
+ * Where an agent can be mentioned: everywhere its owner can use it, or
+ * exactly the listed channels.
+ */
+export type AgentChannelSelection = {
+    /**
+     * Selected channels. Must be non-empty only for `selected` scope.
+     */
+    channel_ids?: Array<string>;
+    /**
+     * Whether the agent is global or channel-specific.
+     */
+    channel_scope: AgentChannelScope;
+};
+
+/**
+ * One Pipedream app an agent lists under [`AgentMcpServers::Selected`].
+ *
+ * Only the catalog identity is stored. Whether a given person has connected
+ * the app is theirs, resolved at call time by the egress proxy, never here.
+ */
+export type AgentMcpServer = {
+    /**
+     * Pipedream app slug, e.g. `linear`.
+     */
+    app_slug: string;
+    /**
+     * Display name, e.g. `Linear`.
+     */
+    server_name: string;
+};
+
+/**
+ * Which Pipedream MCP servers an agent's sessions are handed.
+ *
+ * One value for the whole choice, so a selection can never travel without
+ * its scope or a scope without its selection. Serialized with a `scope` tag,
+ * which the generated TypeScript sees as a discriminated union.
+ */
+export type AgentMcpServers = {
+    scope: 'owner_connections';
+} | {
+    scope: 'selected';
+    /**
+     * The apps, in the order the agent's author picked them.
+     */
+    servers: Array<AgentMcpServer>;
+};
+
+/**
+ * What one automation's runs spent, its sub-routines' included.
+ */
+export type BotAutomationSpend = {
+    /**
+     * The automation. It may be deleted by now.
+     */
+    automationId: string;
+    /**
+     * Runs that spent anything.
+     */
+    runs: number;
+    /**
+     * Their spend.
+     */
+    spend: SpendTotals;
+};
+
+/**
+ * How a route answers a program that asked for a change only the bot's owner
+ * can make. Nothing changed; the change waits as a proposal.
+ */
+export type BotChangeProposed = {
+    /**
+     * What happened and what to do next.
+     */
+    message: string;
+    /**
+     * The proposal the owner can apply or reject.
+     */
+    proposal: BotProposal;
+};
+
+/**
+ * The parts of a personal bot a proposal changes; an absent one stays as it
+ * is. Its model and runtime are not among them: Rox chooses those.
+ */
+export type BotEdit = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL. Empty for none.
+     */
+    avatar_url?: string | null;
+    channels?: null | AgentChannelSelection;
+    /**
+     * Description. Empty for none.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle?: string | null;
+    /**
+     * Instructions, whole.
+     */
+    instructions?: string | null;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding?: boolean | null;
+    mcp?: null | AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name?: string | null;
+};
+
+export type BotId = string;
+
+/**
+ * One thing an agent remembers.
+ */
+export type BotMemoryEntry = {
+    /**
+     * One line of text.
+     */
+    content: string;
+    /**
+     * When the agent first saved the entry.
+     */
+    createdAt: string;
+    /**
+     * The entry's id.
+     */
+    id: string;
+    /**
+     * The agent session whose turn wrote the content, when known.
+     */
+    sourceSessionId?: string | null;
+    /**
+     * When the agent or its owner last changed it.
+     */
+    updatedAt: string;
+};
+
+/**
+ * A change waiting for, or answered by, the owner of the bot.
+ */
+export type BotProposal = {
+    bot_id?: null | BotId;
+    /**
+     * The change.
+     */
+    change: ProposedChange;
+    /**
+     * When it was proposed.
+     */
+    created_at: string;
+    /**
+     * When it can no longer be applied.
+     */
+    expires_at: string;
+    /**
+     * Proposal id.
+     */
+    id: string;
+    previous?: null | BotEdit;
+    proposed_by?: null | BotId;
+    /**
+     * What became of it.
+     */
+    status: ProposalStatus;
+    /**
+     * The name of the skill, routine or channel the change is about.
+     */
+    subject?: string | null;
+};
+
+/**
+ * Which of a bot's routines stop first as its owner's daily limit runs out.
+ */
+export type BotRoutinePriority = 'normal' | 'important';
+
+/**
+ * One skill turned on or off for a bot.
+ */
+export type BotSkillEntry = {
+    /**
+     * Whether the bot may use the skill.
+     */
+    enabled: boolean;
+    /**
+     * The skill's id, as `GET /skills` returns it.
+     */
+    skillId: string;
+    /**
+     * When this last changed.
+     */
+    updatedAt: string;
+};
+
+/**
+ * A bot's skill set.
+ */
+export type BotSkillsResponse = {
+    /**
+     * Skills turned on or off for the bot. A skill that is not here is on.
+     */
+    skills: Array<BotSkillEntry>;
+};
+
+/**
+ * What the bot spent on one UTC day.
+ */
+export type BotSpendDay = {
+    /**
+     * Its automations' runs, which count toward the daily limit for bots.
+     */
+    background: SpendTotals;
+    /**
+     * Conversations with it, which don't.
+     */
+    conversation: SpendTotals;
+    /**
+     * The day.
+     */
+    day: string;
+};
+
+/**
+ * What one bot spent over the days asked for.
+ */
+export type BotSpendReport = {
+    /**
+     * Automations that spent anything over all those days, dearest first.
+     */
+    automations: Array<BotAutomationSpend>;
+    /**
+     * Days with spend, oldest first.
+     */
+    days: Array<BotSpendDay>;
+    /**
+     * Start of the first day: midnight UTC.
+     */
+    from: string;
+    /**
+     * When it was read, the end of what is counted.
+     */
+    until: string;
+};
+
+/**
+ * The user's general memory as entries, all at one revision.
+ */
+export type GeneralMemoryEntries = {
+    /**
+     * The nonempty lines in order.
+     */
+    entries: Array<GeneralMemoryEntry>;
+    /**
+     * The revision an edit of any of these lines must carry.
+     */
+    revision: number;
+};
+
+/**
+ * One nonempty line of the user's general memory.
+ */
+export type GeneralMemoryEntry = {
+    /**
+     * The line's text.
+     */
+    content: string;
+    /**
+     * Its one-based line, which edits address.
+     */
+    line: number;
+};
+
+/**
+ * Both memories an agent works with, entry by entry.
+ */
+export type MemoryEntriesResponse = {
+    /**
+     * The agent's own entries, oldest first; null when no agent was named or
+     * the calling agent has no memory of its own.
+     */
+    bot?: Array<BotMemoryEntry> | null;
+    /**
+     * The user's general memory, which every agent of theirs reads. Edit a
+     * line through `PATCH /memory/explicit` with this revision.
+     */
+    general: GeneralMemoryEntries;
+};
+
+/**
+ * The content of a memory entry.
+ */
+export type MemoryEntryRequest = {
+    /**
+     * One nonempty line.
+     */
+    content: string;
+};
+
+/**
+ * A personal bot to create.
+ */
+export type NewPersonalBot = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL.
+     */
+    avatar_url?: string | null;
+    /**
+     * Where the bot can be mentioned.
+     */
+    channels: AgentChannelSelection;
+    /**
+     * Description.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle: string;
+    /**
+     * Instructions.
+     */
+    instructions: string;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding: boolean;
+    /**
+     * Which connected apps its sessions get.
+     */
+    mcp: AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name: string;
+};
+
+/**
+ * What became of a proposal.
+ */
+export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'stale' | 'expired';
+
+/**
+ * A change to a personal bot waiting for its owner.
+ */
+export type ProposedChange = (BotEdit & {
+    kind: 'edit_bot';
+}) | (NewPersonalBot & {
+    kind: 'create_bot';
+}) | {
+    /**
+     * The channel.
+     */
+    channel_id: string;
+    kind: 'join_channel';
+} | {
+    kind: 'enable_skill';
+    /**
+     * The skill.
+     */
+    skill_id: string;
+} | {
+    kind: 'enable_routine';
+    /**
+     * The routine.
+     */
+    routine_id: string;
+} | {
+    kind: 'set_routine_priority';
+    /**
+     * Its new priority.
+     */
+    priority: BotRoutinePriority;
+    /**
+     * The routine.
+     */
+    routine_id: string;
+};
+
+/**
+ * Whether the bot may use the skill.
+ */
+export type SetBotSkillRequest = {
+    /**
+     * `true` turns the skill on, which only the owner in person may do.
+     */
+    enabled: boolean;
+};
+
+/**
+ * Spend and tokens summed over some AI calls.
+ */
+export type SpendTotals = {
+    /**
+     * Input tokens read from a prompt cache.
+     */
+    cacheReadTokens: number;
+    /**
+     * Input tokens written to a prompt cache.
+     */
+    cacheWriteTokens: number;
+    /**
+     * Recorded AI calls: model calls, searches and other metered requests.
+     */
+    calls: number;
+    /**
+     * Provider cost, in micro-dollars.
+     */
+    costMicros: number;
+    /**
+     * Input tokens neither read from nor written to a prompt cache.
+     */
+    inputTokens: number;
+    /**
+     * Output tokens.
+     */
+    outputTokens: number;
+};
+
 export type ReadMyActivityData = {
     body?: never;
     path?: never;
@@ -3690,137 +3912,6 @@ export type GetChatsForAttachmentHandlerResponses = {
 };
 
 export type GetChatsForAttachmentHandlerResponse = GetChatsForAttachmentHandlerResponses[keyof GetChatsForAttachmentHandlerResponses];
-
-export type GetBotSpendData = {
-    body?: never;
-    path: {
-        /**
-         * ID of one of the caller's bots
-         */
-        bot_id: string;
-    };
-    query?: {
-        /**
-         * How many UTC days, today included; 1 to 31, only today when absent.
-         */
-        days?: number;
-    };
-    url: '/bot-spend/{bot_id}';
-};
-
-export type GetBotSpendErrors = {
-    /**
-     * Too many days, or none
-     */
-    400: ErrorBody;
-    /**
-     * Not signed in
-     */
-    401: unknown;
-    /**
-     * Internal server error
-     */
-    500: ErrorBody;
-};
-
-export type GetBotSpendError = GetBotSpendErrors[keyof GetBotSpendErrors];
-
-export type GetBotSpendResponses = {
-    /**
-     * Empty for a bot that spent nothing, or isn't the caller's
-     */
-    200: BotSpendReport;
-};
-
-export type GetBotSpendResponse = GetBotSpendResponses[keyof GetBotSpendResponses];
-
-export type ListBotSkillsData = {
-    body?: never;
-    path: {
-        /**
-         * The bot's id
-         */
-        bot_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/skills';
-};
-
-export type ListBotSkillsErrors = {
-    /**
-     * Unauthorized
-     */
-    401: unknown;
-    /**
-     * The caller owns no such bot
-     */
-    404: SkillErrorBody;
-    /**
-     * Reading failed
-     */
-    500: SkillErrorBody;
-};
-
-export type ListBotSkillsError = ListBotSkillsErrors[keyof ListBotSkillsErrors];
-
-export type ListBotSkillsResponses = {
-    /**
-     * The bot's skill set; a skill not listed is on
-     */
-    200: BotSkillsResponse;
-};
-
-export type ListBotSkillsResponse = ListBotSkillsResponses[keyof ListBotSkillsResponses];
-
-export type SetBotSkillData = {
-    body: SetBotSkillRequest;
-    path: {
-        /**
-         * The bot's id
-         */
-        bot_id: string;
-        /**
-         * The skill's id
-         */
-        skill_id: string;
-    };
-    query?: never;
-    url: '/bots/{bot_id}/skills/{skill_id}';
-};
-
-export type SetBotSkillErrors = {
-    /**
-     * Unauthorized
-     */
-    401: unknown;
-    /**
-     * A program asked to turn a skill on: nothing changed, and the change waits for the bot's owner
-     */
-    403: BotChangeProposed;
-    /**
-     * The caller owns no such bot or can view no such skill
-     */
-    404: SkillErrorBody;
-    /**
-     * Saving failed
-     */
-    500: SkillErrorBody;
-    /**
-     * Access check unavailable
-     */
-    503: SkillErrorBody;
-};
-
-export type SetBotSkillError = SetBotSkillErrors[keyof SetBotSkillErrors];
-
-export type SetBotSkillResponses = {
-    /**
-     * The skill is now on or off for the bot
-     */
-    200: BotSkillEntry;
-};
-
-export type SetBotSkillResponse = SetBotSkillResponses[keyof SetBotSkillResponses];
 
 export type CreateConfirmedCalendarEventData = {
     /**
@@ -5157,174 +5248,6 @@ export type GetUserActivityResponses = {
 
 export type GetUserActivityResponse = GetUserActivityResponses[keyof GetUserActivityResponses];
 
-export type ListMemoryEntriesData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * One of the caller's agents. Ignored when an agent calls, which always
-         * lists its own memory.
-         */
-        botId?: string;
-    };
-    url: '/memory/entries';
-};
-
-export type ListMemoryEntriesErrors = {
-    /**
-     * The named agent is not the caller's own
-     */
-    404: MemoryErrorBody;
-    /**
-     * Internal server error
-     */
-    500: MemoryErrorBody;
-};
-
-export type ListMemoryEntriesError = ListMemoryEntriesErrors[keyof ListMemoryEntriesErrors];
-
-export type ListMemoryEntriesResponses = {
-    /**
-     * Both memories as entries
-     */
-    200: MemoryEntriesResponse;
-};
-
-export type ListMemoryEntriesResponse = ListMemoryEntriesResponses[keyof ListMemoryEntriesResponses];
-
-export type CreateMemoryEntryData = {
-    body: MemoryEntryRequest;
-    path?: never;
-    query?: never;
-    url: '/memory/entries';
-};
-
-export type CreateMemoryEntryErrors = {
-    /**
-     * Invalid content, or the memory is full
-     */
-    400: MemoryErrorBody;
-    /**
-     * The caller is not an agent
-     */
-    403: MemoryErrorBody;
-    /**
-     * The agent has no memory of its own
-     */
-    404: MemoryErrorBody;
-    /**
-     * Rejected by privacy review
-     */
-    422: MemoryErrorBody;
-    /**
-     * Internal server error
-     */
-    500: MemoryErrorBody;
-    /**
-     * Privacy review is unavailable; nothing was saved
-     */
-    503: MemoryErrorBody;
-};
-
-export type CreateMemoryEntryError = CreateMemoryEntryErrors[keyof CreateMemoryEntryErrors];
-
-export type CreateMemoryEntryResponses = {
-    /**
-     * The saved entry
-     */
-    200: BotMemoryEntry;
-};
-
-export type CreateMemoryEntryResponse = CreateMemoryEntryResponses[keyof CreateMemoryEntryResponses];
-
-export type DeleteMemoryEntryData = {
-    body?: never;
-    path: {
-        /**
-         * The entry's id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/memory/entries/{id}';
-};
-
-export type DeleteMemoryEntryErrors = {
-    /**
-     * The credential can't change an agent's memory
-     */
-    403: MemoryErrorBody;
-    /**
-     * The entry does not exist for this caller
-     */
-    404: MemoryErrorBody;
-    /**
-     * Internal server error
-     */
-    500: MemoryErrorBody;
-};
-
-export type DeleteMemoryEntryError = DeleteMemoryEntryErrors[keyof DeleteMemoryEntryErrors];
-
-export type DeleteMemoryEntryResponses = {
-    /**
-     * The entry is deleted
-     */
-    204: void;
-};
-
-export type DeleteMemoryEntryResponse = DeleteMemoryEntryResponses[keyof DeleteMemoryEntryResponses];
-
-export type UpdateMemoryEntryData = {
-    body: MemoryEntryRequest;
-    path: {
-        /**
-         * The entry's id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/memory/entries/{id}';
-};
-
-export type UpdateMemoryEntryErrors = {
-    /**
-     * Invalid content, or the memory is full
-     */
-    400: MemoryErrorBody;
-    /**
-     * The credential can't change an agent's memory
-     */
-    403: MemoryErrorBody;
-    /**
-     * The entry does not exist for this caller
-     */
-    404: MemoryErrorBody;
-    /**
-     * Rejected by privacy review
-     */
-    422: MemoryErrorBody;
-    /**
-     * Internal server error
-     */
-    500: MemoryErrorBody;
-    /**
-     * Privacy review is unavailable; nothing was saved
-     */
-    503: MemoryErrorBody;
-};
-
-export type UpdateMemoryEntryError = UpdateMemoryEntryErrors[keyof UpdateMemoryEntryErrors];
-
-export type UpdateMemoryEntryResponses = {
-    /**
-     * The edited entry
-     */
-    200: BotMemoryEntry;
-};
-
-export type UpdateMemoryEntryResponse = UpdateMemoryEntryResponses[keyof UpdateMemoryEntryResponses];
-
 export type ReadExplicitMemoryData = {
     body?: never;
     path?: never;
@@ -5391,6 +5314,55 @@ export type EditExplicitMemoryResponses = {
 
 export type EditExplicitMemoryResponse = EditExplicitMemoryResponses[keyof EditExplicitMemoryResponses];
 
+export type ImportExplicitMemoryData = {
+    body: ImportExplicitMemoryRequest;
+    path?: never;
+    query?: never;
+    url: '/memory/import';
+};
+
+export type ImportExplicitMemoryErrors = {
+    /**
+     * Invalid JSON or batch size
+     */
+    400: MemoryErrorBody;
+    /**
+     * Caller or onboarding run is not eligible for memory import
+     */
+    403: MemoryErrorBody;
+    /**
+     * Concurrent memory edits prevented import
+     */
+    409: MemoryErrorBody;
+    /**
+     * Request body exceeds 128 KiB
+     */
+    413: MemoryErrorBody;
+    /**
+     * Per-user import rate limit exceeded
+     */
+    429: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+    /**
+     * Privacy review or rate limiter unavailable; nothing was saved
+     */
+    503: MemoryErrorBody;
+};
+
+export type ImportExplicitMemoryError = ImportExplicitMemoryErrors[keyof ImportExplicitMemoryErrors];
+
+export type ImportExplicitMemoryResponses = {
+    /**
+     * Result for each input line
+     */
+    200: ImportExplicitMemoryResponse;
+};
+
+export type ImportExplicitMemoryResponse2 = ImportExplicitMemoryResponses[keyof ImportExplicitMemoryResponses];
+
 export type GetStateHandler2Data = {
     body?: never;
     path?: never;
@@ -5413,6 +5385,295 @@ export type GetStateHandler2Responses = {
 };
 
 export type GetStateHandler2Response = GetStateHandler2Responses[keyof GetStateHandler2Responses];
+
+export type GetAgentOnboardingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent';
+};
+
+export type GetAgentOnboardingErrors = {
+    401: unknown;
+    403: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type GetAgentOnboardingError = GetAgentOnboardingErrors[keyof GetAgentOnboardingErrors];
+
+export type GetAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type GetAgentOnboardingResponse = GetAgentOnboardingResponses[keyof GetAgentOnboardingResponses];
+
+export type AdvanceAgentOnboardingData = {
+    body: AdvanceAgentOnboarding;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/advance';
+};
+
+export type AdvanceAgentOnboardingErrors = {
+    400: AgentOnboardingError;
+    401: unknown;
+    403: AgentOnboardingError;
+    404: AgentOnboardingError;
+    409: AgentOnboardingError;
+    413: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type AdvanceAgentOnboardingError = AdvanceAgentOnboardingErrors[keyof AdvanceAgentOnboardingErrors];
+
+export type AdvanceAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type AdvanceAgentOnboardingResponse = AdvanceAgentOnboardingResponses[keyof AdvanceAgentOnboardingResponses];
+
+export type GetLatestChatExportData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Active onboarding run for this upload.
+         */
+        runId: string;
+    };
+    url: '/onboarding/agent/chat-export';
+};
+
+export type GetLatestChatExportErrors = {
+    /**
+     * Run not found for this owner
+     */
+    404: ChatExportErrorBody;
+    /**
+     * Request rate exceeded
+     */
+    429: ChatExportErrorBody;
+};
+
+export type GetLatestChatExportError = GetLatestChatExportErrors[keyof GetLatestChatExportErrors];
+
+export type GetLatestChatExportResponses = {
+    /**
+     * Latest progress, if any
+     */
+    200: LatestChatExport;
+};
+
+export type GetLatestChatExportResponse = GetLatestChatExportResponses[keyof GetLatestChatExportResponses];
+
+export type UploadChatExportData = {
+    /**
+     * Raw standard ChatGPT or Claude JSON or ZIP export, up to 32 MiB
+     */
+    body: string;
+    path?: never;
+    query: {
+        /**
+         * Active onboarding run for this upload.
+         */
+        runId: string;
+    };
+    url: '/onboarding/agent/chat-export';
+};
+
+export type UploadChatExportErrors = {
+    /**
+     * Invalid request or format
+     */
+    400: ChatExportErrorBody;
+    /**
+     * A human Rox session is required
+     */
+    403: ChatExportErrorBody;
+    /**
+     * Run not found for this owner
+     */
+    404: ChatExportErrorBody;
+    /**
+     * Run inactive or already importing
+     */
+    409: ChatExportErrorBody;
+    /**
+     * Upload exceeds bounds
+     */
+    413: ChatExportErrorBody;
+    /**
+     * Request rate or queue capacity exceeded
+     */
+    429: ChatExportErrorBody;
+    /**
+     * Upload service unavailable
+     */
+    503: ChatExportErrorBody;
+};
+
+export type UploadChatExportError = UploadChatExportErrors[keyof UploadChatExportErrors];
+
+export type UploadChatExportResponses = {
+    /**
+     * Export queued
+     */
+    202: ChatExportProgress;
+};
+
+export type UploadChatExportResponse = UploadChatExportResponses[keyof UploadChatExportResponses];
+
+export type GetChatExportData = {
+    body?: never;
+    path: {
+        /**
+         * Queued export UUID
+         */
+        job_id: string;
+    };
+    query?: never;
+    url: '/onboarding/agent/chat-export/{job_id}';
+};
+
+export type GetChatExportErrors = {
+    /**
+     * Export not found for this owner
+     */
+    404: ChatExportErrorBody;
+    /**
+     * Request rate exceeded
+     */
+    429: ChatExportErrorBody;
+};
+
+export type GetChatExportError = GetChatExportErrors[keyof GetChatExportErrors];
+
+export type GetChatExportResponses = {
+    /**
+     * Current progress
+     */
+    200: ChatExportProgress;
+};
+
+export type GetChatExportResponse = GetChatExportResponses[keyof GetChatExportResponses];
+
+export type GetAgentOnboardingConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/connections';
+};
+
+export type GetAgentOnboardingConnectionsErrors = {
+    401: unknown;
+    429: unknown;
+    503: unknown;
+};
+
+export type GetAgentOnboardingConnectionsResponses = {
+    200: AgentOnboardingConnectionsResponse;
+};
+
+export type GetAgentOnboardingConnectionsResponse = GetAgentOnboardingConnectionsResponses[keyof GetAgentOnboardingConnectionsResponses];
+
+export type RequestAgentOnboardingConnectionsData = {
+    body: RequestAgentOnboardingConnections;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/connections';
+};
+
+export type RequestAgentOnboardingConnectionsErrors = {
+    400: unknown;
+    401: unknown;
+    404: unknown;
+    409: unknown;
+    413: unknown;
+    429: unknown;
+    503: unknown;
+};
+
+export type RequestAgentOnboardingConnectionsResponses = {
+    200: AgentOnboardingConnectionsResponse;
+};
+
+export type RequestAgentOnboardingConnectionsResponse = RequestAgentOnboardingConnectionsResponses[keyof RequestAgentOnboardingConnectionsResponses];
+
+export type RollbackAgentOnboardingData = {
+    body: RollbackAgentOnboarding;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/rollback';
+};
+
+export type RollbackAgentOnboardingErrors = {
+    400: AgentOnboardingError;
+    401: unknown;
+    403: AgentOnboardingError;
+    404: AgentOnboardingError;
+    409: AgentOnboardingError;
+    413: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type RollbackAgentOnboardingError = RollbackAgentOnboardingErrors[keyof RollbackAgentOnboardingErrors];
+
+export type RollbackAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type RollbackAgentOnboardingResponse = RollbackAgentOnboardingResponses[keyof RollbackAgentOnboardingResponses];
+
+export type StartAgentOnboardingData = {
+    body: StartAgentOnboarding;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/start';
+};
+
+export type StartAgentOnboardingErrors = {
+    400: AgentOnboardingError;
+    401: unknown;
+    403: AgentOnboardingError;
+    409: AgentOnboardingError;
+    413: AgentOnboardingError;
+    429: AgentOnboardingError;
+    503: AgentOnboardingError;
+};
+
+export type StartAgentOnboardingError = StartAgentOnboardingErrors[keyof StartAgentOnboardingErrors];
+
+export type StartAgentOnboardingResponses = {
+    200: AgentOnboardingStatus;
+};
+
+export type StartAgentOnboardingResponse = StartAgentOnboardingResponses[keyof StartAgentOnboardingResponses];
+
+export type ApplyAgentOnboardingWorkspaceData = {
+    body: ApplyAgentOnboardingWorkspaceRequest;
+    path?: never;
+    query?: never;
+    url: '/onboarding/agent/workspace';
+};
+
+export type ApplyAgentOnboardingWorkspaceErrors = {
+    400: unknown;
+    401: unknown;
+    404: unknown;
+    409: unknown;
+    413: unknown;
+    429: unknown;
+    503: unknown;
+};
+
+export type ApplyAgentOnboardingWorkspaceResponses = {
+    200: ApplyAgentOnboardingWorkspaceResponse;
+};
+
+export type ApplyAgentOnboardingWorkspaceResponse2 = ApplyAgentOnboardingWorkspaceResponses[keyof ApplyAgentOnboardingWorkspaceResponses];
 
 export type CompleteHandlerData = {
     body: CompleteOnboardingRequest;
@@ -6041,3 +6302,302 @@ export type SearchWebResponses = {
 };
 
 export type SearchWebResponse = SearchWebResponses[keyof SearchWebResponses];
+
+export type GetBotSpendData = {
+    body?: never;
+    path: {
+        /**
+         * ID of one of the caller's bots
+         */
+        bot_id: string;
+    };
+    query?: {
+        /**
+         * How many UTC days, today included; 1 to 31, only today when absent.
+         */
+        days?: number;
+    };
+    url: '/bot-spend/{bot_id}';
+};
+
+export type GetBotSpendErrors = {
+    /**
+     * Too many days, or none
+     */
+    400: ErrorBody;
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    /**
+     * Internal server error
+     */
+    500: ErrorBody;
+};
+
+export type GetBotSpendError = GetBotSpendErrors[keyof GetBotSpendErrors];
+
+export type GetBotSpendResponses = {
+    /**
+     * Empty for a bot that spent nothing, or isn't the caller's
+     */
+    200: BotSpendReport;
+};
+
+export type GetBotSpendResponse = GetBotSpendResponses[keyof GetBotSpendResponses];
+
+export type ListBotSkillsData = {
+    body?: never;
+    path: {
+        /**
+         * The bot's id
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/skills';
+};
+
+export type ListBotSkillsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * The caller owns no such bot
+     */
+    404: SkillErrorBody;
+    /**
+     * Reading failed
+     */
+    500: SkillErrorBody;
+};
+
+export type ListBotSkillsError = ListBotSkillsErrors[keyof ListBotSkillsErrors];
+
+export type ListBotSkillsResponses = {
+    /**
+     * The bot's skill set; a skill not listed is on
+     */
+    200: BotSkillsResponse;
+};
+
+export type ListBotSkillsResponse = ListBotSkillsResponses[keyof ListBotSkillsResponses];
+
+export type SetBotSkillData = {
+    body: SetBotSkillRequest;
+    path: {
+        /**
+         * The bot's id
+         */
+        bot_id: string;
+        /**
+         * The skill's id
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/skills/{skill_id}';
+};
+
+export type SetBotSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * A program asked to turn a skill on: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
+    /**
+     * The caller owns no such bot or can view no such skill
+     */
+    404: SkillErrorBody;
+    /**
+     * Saving failed
+     */
+    500: SkillErrorBody;
+    /**
+     * Access check unavailable
+     */
+    503: SkillErrorBody;
+};
+
+export type SetBotSkillError = SetBotSkillErrors[keyof SetBotSkillErrors];
+
+export type SetBotSkillResponses = {
+    /**
+     * The skill is now on or off for the bot
+     */
+    200: BotSkillEntry;
+};
+
+export type SetBotSkillResponse = SetBotSkillResponses[keyof SetBotSkillResponses];
+
+export type ListMemoryEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One of the caller's agents. Ignored when an agent calls, which always
+         * lists its own memory.
+         */
+        botId?: string;
+    };
+    url: '/memory/entries';
+};
+
+export type ListMemoryEntriesErrors = {
+    /**
+     * The named agent is not the caller's own
+     */
+    404: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+};
+
+export type ListMemoryEntriesError = ListMemoryEntriesErrors[keyof ListMemoryEntriesErrors];
+
+export type ListMemoryEntriesResponses = {
+    /**
+     * Both memories as entries
+     */
+    200: MemoryEntriesResponse;
+};
+
+export type ListMemoryEntriesResponse = ListMemoryEntriesResponses[keyof ListMemoryEntriesResponses];
+
+export type CreateMemoryEntryData = {
+    body: MemoryEntryRequest;
+    path?: never;
+    query?: never;
+    url: '/memory/entries';
+};
+
+export type CreateMemoryEntryErrors = {
+    /**
+     * Invalid content, or the memory is full
+     */
+    400: MemoryErrorBody;
+    /**
+     * The caller is not an agent
+     */
+    403: MemoryErrorBody;
+    /**
+     * The agent has no memory of its own
+     */
+    404: MemoryErrorBody;
+    /**
+     * Rejected by privacy review
+     */
+    422: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+    /**
+     * Privacy review is unavailable; nothing was saved
+     */
+    503: MemoryErrorBody;
+};
+
+export type CreateMemoryEntryError = CreateMemoryEntryErrors[keyof CreateMemoryEntryErrors];
+
+export type CreateMemoryEntryResponses = {
+    /**
+     * The saved entry
+     */
+    200: BotMemoryEntry;
+};
+
+export type CreateMemoryEntryResponse = CreateMemoryEntryResponses[keyof CreateMemoryEntryResponses];
+
+export type DeleteMemoryEntryData = {
+    body?: never;
+    path: {
+        /**
+         * The entry's id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/memory/entries/{id}';
+};
+
+export type DeleteMemoryEntryErrors = {
+    /**
+     * The credential can't change an agent's memory
+     */
+    403: MemoryErrorBody;
+    /**
+     * The entry does not exist for this caller
+     */
+    404: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+};
+
+export type DeleteMemoryEntryError = DeleteMemoryEntryErrors[keyof DeleteMemoryEntryErrors];
+
+export type DeleteMemoryEntryResponses = {
+    /**
+     * The entry is deleted
+     */
+    204: void;
+};
+
+export type DeleteMemoryEntryResponse = DeleteMemoryEntryResponses[keyof DeleteMemoryEntryResponses];
+
+export type UpdateMemoryEntryData = {
+    body: MemoryEntryRequest;
+    path: {
+        /**
+         * The entry's id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/memory/entries/{id}';
+};
+
+export type UpdateMemoryEntryErrors = {
+    /**
+     * Invalid content, or the memory is full
+     */
+    400: MemoryErrorBody;
+    /**
+     * The credential can't change an agent's memory
+     */
+    403: MemoryErrorBody;
+    /**
+     * The entry does not exist for this caller
+     */
+    404: MemoryErrorBody;
+    /**
+     * Rejected by privacy review
+     */
+    422: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+    /**
+     * Privacy review is unavailable; nothing was saved
+     */
+    503: MemoryErrorBody;
+};
+
+export type UpdateMemoryEntryError = UpdateMemoryEntryErrors[keyof UpdateMemoryEntryErrors];
+
+export type UpdateMemoryEntryResponses = {
+    /**
+     * The edited entry
+     */
+    200: BotMemoryEntry;
+};
+
+export type UpdateMemoryEntryResponse = UpdateMemoryEntryResponses[keyof UpdateMemoryEntryResponses];

@@ -1,9 +1,27 @@
+import { z } from 'zod';
 import type { AgentsMode } from './mode';
 import type { AgentConversationTarget } from './recent-conversations';
 
 const PREFIX = 'agents-session~';
 /** The section of an agent's direct message shown beside the Agents sidebar. */
 const DM_SECTION = 'agent-dms';
+
+// The Agents list and its detail routes share one workspace mount.
+export const AGENTS_WORKSPACE_MOUNT = 'agents-workspace';
+export const AGENTS_ARCHIVE_PATH = 'agents/archive';
+export const IMPORTED_ARCHIVE_SECTION = 'agent-archive';
+export const importedArchiveIdSchema = z.string().uuid();
+
+export function importedArchiveRouteId(archiveId: string): string {
+  return `${PREFIX}${IMPORTED_ARCHIVE_SECTION}~${archiveId}`;
+}
+
+export function parseImportedArchiveRoute(componentId: string) {
+  const prefix = `${PREFIX}${IMPORTED_ARCHIVE_SECTION}~`;
+  if (!componentId.startsWith(prefix)) return;
+  const id = importedArchiveIdSchema.safeParse(componentId.slice(prefix.length));
+  return id.success ? id.data : undefined;
+}
 
 export type AgentsRoute = {
   mode: AgentsMode;
@@ -53,7 +71,9 @@ export function parseAgentDmRoute(
 /** Whether the id is the Agents workspace with a conversation or a DM open. */
 export function isAgentsWorkspaceRoute(id: string): boolean {
   return (
-    parseAgentsRoute(id) !== undefined || parseAgentDmRoute(id) !== undefined
+    parseAgentsRoute(id) !== undefined ||
+    parseAgentDmRoute(id) !== undefined ||
+    parseImportedArchiveRoute(id) !== undefined
   );
 }
 

@@ -76,6 +76,50 @@ fn anything_without_an_entry_is_asked_about() {
     }
 }
 
+/// What a person brings in from another AI is asked about in every mode, its
+/// progress is read freely, and what only a person's session may do is theirs.
+#[test]
+fn bringing_in_work_from_another_ai_is_never_done_unasked() {
+    let decided = |method, path| {
+        let action = Action::request(method, path, None, &Value::Null);
+        let now = Circumstances {
+            mode: ActionMode::DoIt,
+            asked_by_owner: true,
+            grants: vec![grant(1, None, &[])],
+            ..moment(&action)
+        };
+        decide(&action, &now)
+    };
+    for path in [
+        "/agent-harness/agent-sessions/import",
+        "/cognition/memory/import",
+        "/cognition/onboarding/agent/start",
+        "/cognition/onboarding/agent/advance",
+        "/cognition/onboarding/agent/connections",
+        "/cognition/onboarding/agent/workspace",
+    ] {
+        assert_eq!(decided("POST", path), Decision::Ask, "{path}");
+    }
+    for path in [
+        "/cognition/onboarding/agent",
+        "/cognition/onboarding/agent/connections",
+        "/agent-harness/agent-sessions/archives",
+    ] {
+        assert_eq!(decided("GET", path), RUN, "{path}");
+    }
+    for path in [
+        "/cognition/onboarding/agent/rollback",
+        "/cognition/onboarding/agent/chat-export",
+        "/agent-harness/agent-sessions/archives/1/continue",
+    ] {
+        assert_eq!(
+            decided("POST", path),
+            Decision::HandOver(HandOver::Hard(HardAction::OwnerDecision)),
+            "{path}"
+        );
+    }
+}
+
 /// Paying, passwords, deleting for good and the owner's own decisions stay
 /// with the owner in every mode, with any grant, even in their own turn.
 #[test]

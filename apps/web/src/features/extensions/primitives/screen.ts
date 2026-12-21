@@ -72,6 +72,7 @@ export type DetailView =
 
 export type ExtensionsScreen = {
   location: ExtensionsLocation;
+  guideEnabled: Accessor<boolean>;
   language: Accessor<string>;
   profile: ProfileSelection;
   bots: BotStore;
@@ -106,9 +107,17 @@ export type ExtensionsScreen = {
  */
 export function createExtensionsScreen(
   capabilities: ExtensionsCapabilities,
-  location: ExtensionsLocation,
-  host: ExtensionsHost
+  requestedLocation: ExtensionsLocation,
+  host: ExtensionsHost,
+  guideEnabled: Accessor<boolean>
 ): ExtensionsScreen {
+  const location = {
+    ...requestedLocation,
+    tab: createMemo(() => {
+      const tab = requestedLocation.tab();
+      return tab === 'guide' && !guideEnabled() ? 'browse' : tab;
+    }),
+  };
   const { source, language, device } = capabilities;
   const profile = createProfileSelection(
     source.profiles(),
@@ -226,6 +235,7 @@ export function createExtensionsScreen(
 
   return {
     location,
+    guideEnabled,
     language,
     profile,
     bots,

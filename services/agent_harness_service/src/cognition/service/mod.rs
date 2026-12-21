@@ -1,3 +1,4 @@
+pub(super) mod agent_onboarding_rollback;
 pub mod ai_stream_registry;
 pub mod chat_renamer;
 pub mod database_query;

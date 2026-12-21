@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AckTeammateEventsData, AckTeammateEventsErrors, AckTeammateEventsResponses, AddConnectedMcpServerData, AddConnectedMcpServerErrors, AddConnectedMcpServerResponses, AgentSessionsForPullRequestData, AgentSessionsForPullRequestErrors, AgentSessionsForPullRequestResponses, AgentSessionsForPullRequestsData, AgentSessionsForPullRequestsErrors, AgentSessionsForPullRequestsResponses, AnswerAgentSessionToolApprovalData, AnswerAgentSessionToolApprovalErrors, AnswerAgentSessionToolApprovalResponses, AnswerBotActionRequestData, AnswerBotActionRequestErrors, AnswerBotActionRequestResponses, CallConnectedAppToolData, CallConnectedAppToolErrors, CallConnectedAppToolResponses, CallOwnConnectedAppToolData, CallOwnConnectedAppToolErrors, CallOwnConnectedAppToolResponses, ChooseAgentModeData, ChooseAgentModeErrors, ChooseAgentModeResponses, ClassifyData, ClassifyErrors, ClassifyResponses, ClaudeSignOutData, ClaudeSignOutErrors, ClaudeSignOutResponses, CompleteClaudeSignInData, CompleteClaudeSignInErrors, CompleteClaudeSignInResponses, ControlAgentSessionData, ControlAgentSessionErrors, ControlAgentSessionResponses, CreateAgentSessionData, CreateAgentSessionErrors, CreateAgentSessionResponses, CreateComputerScreenTicketData, CreateComputerScreenTicketErrors, CreateComputerScreenTicketResponses, CreateSessionReviewData, CreateSessionReviewErrors, CreateSessionReviewResponses, DecideSessionReviewData, DecideSessionReviewErrors, DecideSessionReviewResponses, DeleteAgentSessionData, DeleteAgentSessionErrors, DeleteAgentSessionResponses, DiscoverAgentCapabilitiesHandlerData, DiscoverAgentCapabilitiesHandlerErrors, DiscoverAgentCapabilitiesHandlerResponses, DiscoverConnectedAppsData, DiscoverConnectedAppsErrors, DiscoverConnectedAppsResponses, EditQueuedActionData, EditQueuedActionErrors, EditQueuedActionResponses, ExtractData, ExtractErrors, ExtractResponses, GetAgentAutoArchivePreferencesData, GetAgentAutoArchivePreferencesErrors, GetAgentAutoArchivePreferencesResponses, GetAgentCodingPreferencesData, GetAgentCodingPreferencesErrors, GetAgentCodingPreferencesResponses, GetAgentDefaultsData, GetAgentDefaultsErrors, GetAgentDefaultsResponses, GetAgentSandboxSizeData, GetAgentSandboxSizeErrors, GetAgentSandboxSizeResponses, GetAgentSessionActivityData, GetAgentSessionActivityErrors, GetAgentSessionActivityResponses, GetAgentSessionAutoArchiveData, GetAgentSessionAutoArchiveErrors, GetAgentSessionAutoArchiveResponses, GetAgentSessionChangesData, GetAgentSessionChangesErrors, GetAgentSessionChangesPatchData, GetAgentSessionChangesPatchErrors, GetAgentSessionChangesPatchResponses, GetAgentSessionChangesResponses, GetAgentSessionData, GetAgentSessionErrors, GetAgentSessionFoldedLogData, GetAgentSessionFoldedLogErrors, GetAgentSessionFoldedLogResponses, GetAgentSessionLogData, GetAgentSessionLogErrors, GetAgentSessionLogResponses, GetAgentSessionPermissionsData, GetAgentSessionPermissionsErrors, GetAgentSessionPermissionsResponses, GetAgentSessionQueueData, GetAgentSessionQueueErrors, GetAgentSessionQueueResponses, GetAgentSessionResponses, GetAgentVoiceSampleData, GetAgentVoiceSampleErrors, GetAgentVoiceSampleResponses, GetAgentVoicesData, GetAgentVoicesErrors, GetAgentVoicesResponses, GetClaudeModeData, GetClaudeModeErrors, GetClaudeModeResponses, GetCodeExecutionData, GetCodeExecutionErrors, GetCodeExecutionResponses, GetSessionReviewData, GetSessionReviewErrors, GetSessionReviewResponses, GetTeammatePersonData, GetTeammatePersonErrors, GetTeammatePersonResponses, LinkAgentSessionPullRequestData, LinkAgentSessionPullRequestErrors, LinkAgentSessionPullRequestResponses, LinkAgentSessionTaskData, LinkAgentSessionTaskErrors, LinkAgentSessionTaskResponses, ListAgentConversationsData, ListAgentConversationsErrors, ListAgentConversationsResponses, ListAgentRepositoriesData, ListAgentRepositoriesErrors, ListAgentRepositoriesResponses, ListAgentRepositoryBranchesData, ListAgentRepositoryBranchesErrors, ListAgentRepositoryBranchesResponses, ListAgentSessionPullRequestsData, ListAgentSessionPullRequestsErrors, ListAgentSessionPullRequestsResponses, ListAgentSessionUpdatesData, ListAgentSessionUpdatesErrors, ListAgentSessionUpdatesResponses, ListBotActionGrantsData, ListBotActionGrantsErrors, ListBotActionGrantsResponses, ListBotActionModesData, ListBotActionModesErrors, ListBotActionModesResponses, ListBotActionRequestsData, ListBotActionRequestsErrors, ListBotActionRequestsResponses, ListBotExternalActionsData, ListBotExternalActionsErrors, ListBotExternalActionsResponses, ListCodingAgentsData, ListCodingAgentsErrors, ListCodingAgentsResponses, ListConnectedAppToolsData, ListConnectedAppToolsErrors, ListConnectedAppToolsResponses, ListExecutionConnectedAppsData, ListExecutionConnectedAppsErrors, ListExecutionConnectedAppsResponses, ListExecutionReviewsData, ListExecutionReviewsErrors, ListExecutionReviewsResponses, ListOwnConnectedAppsData, ListOwnConnectedAppsErrors, ListOwnConnectedAppsResponses, ListOwnConnectedAppToolsData, ListOwnConnectedAppToolsErrors, ListOwnConnectedAppToolsResponses, ListTeamAgentBrowserNetworkEventsData, ListTeamAgentBrowserNetworkEventsErrors, ListTeamAgentBrowserNetworkEventsResponses, ListTeammateEventsData, ListTeammateEventsErrors, ListTeammateEventsResponses, ListTeammatePeopleData, ListTeammatePeopleErrors, ListTeammatePeopleResponses, LoadAgentModelsHandlerData, LoadAgentModelsHandlerErrors, LoadAgentModelsHandlerResponses, OpenInAppData, OpenInAppErrors, OpenInAppResponses, PresentSessionViewData, PresentSessionViewErrors, PresentSessionViewResponses, PreviewAgentSessionsData, PreviewAgentSessionsErrors, PreviewAgentSessionsResponses, PutAgentAutoArchivePreferencesData, PutAgentAutoArchivePreferencesErrors, PutAgentAutoArchivePreferencesResponses, PutAgentCodingPreferencesData, PutAgentCodingPreferencesErrors, PutAgentCodingPreferencesResponses, PutAgentDefaultsData, PutAgentDefaultsErrors, PutAgentDefaultsResponses, PutAgentSandboxSizeData, PutAgentSandboxSizeErrors, PutAgentSandboxSizeResponses, PutAgentSessionAutoArchiveData, PutAgentSessionAutoArchiveErrors, PutAgentSessionAutoArchiveResponses, PutAgentSessionSandboxSizeData, PutAgentSessionSandboxSizeErrors, PutAgentSessionSandboxSizeResponses, RefreshAgentSessionChangesData, RefreshAgentSessionChangesErrors, RefreshAgentSessionChangesResponses, RemoveQueuedActionData, RemoveQueuedActionErrors, RemoveQueuedActionResponses, RenameAgentSessionData, RenameAgentSessionErrors, RenameAgentSessionResponses, ReportAgentSessionAppConnectedData, ReportAgentSessionAppConnectedErrors, ReportAgentSessionAppConnectedResponses, RetryAgentConversationTurnData, RetryAgentConversationTurnErrors, RetryAgentConversationTurnResponses, RevokeBotActionGrantData, RevokeBotActionGrantErrors, RevokeBotActionGrantResponses, SearchConnectedAppToolsData, SearchConnectedAppToolsErrors, SearchConnectedAppToolsResponses, SearchOwnConnectedAppToolsData, SearchOwnConnectedAppToolsErrors, SearchOwnConnectedAppToolsResponses, SetAgentNextWakeData, SetAgentNextWakeErrors, SetAgentNextWakeResponses, SetAgentSessionArchivedData, SetAgentSessionArchivedErrors, SetAgentSessionArchivedResponses, SetBotActionModeData, SetBotActionModeErrors, SetBotActionModeResponses, StartClaudeSignInData, StartClaudeSignInErrors, StartClaudeSignInResponses, StartFreshAgentConversationData, StartFreshAgentConversationErrors, StartFreshAgentConversationResponses, SteerQueuedActionData, SteerQueuedActionErrors, SteerQueuedActionResponses, UnlinkAgentSessionPullRequestData, UnlinkAgentSessionPullRequestErrors, UnlinkAgentSessionPullRequestResponses, UpdateAgentSessionPermissionsData, UpdateAgentSessionPermissionsErrors, UpdateAgentSessionPermissionsResponses, WarmAgentSessionHandlerData, WarmAgentSessionHandlerResponses } from './types.gen.js';
+import type { AckTeammateEventsData, AckTeammateEventsErrors, AckTeammateEventsResponses, AddConnectedMcpServerData, AddConnectedMcpServerErrors, AddConnectedMcpServerResponses, AgentSessionsForPullRequestData, AgentSessionsForPullRequestErrors, AgentSessionsForPullRequestResponses, AgentSessionsForPullRequestsData, AgentSessionsForPullRequestsErrors, AgentSessionsForPullRequestsResponses, AnswerAgentSessionToolApprovalData, AnswerAgentSessionToolApprovalErrors, AnswerAgentSessionToolApprovalResponses, AnswerBotActionRequestData, AnswerBotActionRequestErrors, AnswerBotActionRequestResponses, CallConnectedAppToolData, CallConnectedAppToolErrors, CallConnectedAppToolResponses, CallOwnConnectedAppToolData, CallOwnConnectedAppToolErrors, CallOwnConnectedAppToolResponses, ChooseAgentModeData, ChooseAgentModeErrors, ChooseAgentModeResponses, ClassifyData, ClassifyErrors, ClassifyResponses, ClaudeSignOutData, ClaudeSignOutErrors, ClaudeSignOutResponses, CompleteClaudeSignInData, CompleteClaudeSignInErrors, CompleteClaudeSignInResponses, ContinueAgentArchiveData, ContinueAgentArchiveErrors, ContinueAgentArchiveResponses, ControlAgentSessionData, ControlAgentSessionErrors, ControlAgentSessionResponses, CreateAgentSessionData, CreateAgentSessionErrors, CreateAgentSessionResponses, CreateComputerScreenTicketData, CreateComputerScreenTicketErrors, CreateComputerScreenTicketResponses, CreateSessionReviewData, CreateSessionReviewErrors, CreateSessionReviewResponses, DecideSessionReviewData, DecideSessionReviewErrors, DecideSessionReviewResponses, DeleteAgentSessionData, DeleteAgentSessionErrors, DeleteAgentSessionResponses, DiscoverAgentCapabilitiesHandlerData, DiscoverAgentCapabilitiesHandlerErrors, DiscoverAgentCapabilitiesHandlerResponses, DiscoverConnectedAppsData, DiscoverConnectedAppsErrors, DiscoverConnectedAppsResponses, EditQueuedActionData, EditQueuedActionErrors, EditQueuedActionResponses, ExtractData, ExtractErrors, ExtractResponses, GetAgentArchiveData, GetAgentArchiveErrors, GetAgentArchiveResponses, GetAgentAutoArchivePreferencesData, GetAgentAutoArchivePreferencesErrors, GetAgentAutoArchivePreferencesResponses, GetAgentCodingPreferencesData, GetAgentCodingPreferencesErrors, GetAgentCodingPreferencesResponses, GetAgentDefaultsData, GetAgentDefaultsErrors, GetAgentDefaultsResponses, GetAgentSandboxSizeData, GetAgentSandboxSizeErrors, GetAgentSandboxSizeResponses, GetAgentSessionActivityData, GetAgentSessionActivityErrors, GetAgentSessionActivityResponses, GetAgentSessionArchiveContextData, GetAgentSessionArchiveContextErrors, GetAgentSessionArchiveContextResponses, GetAgentSessionAutoArchiveData, GetAgentSessionAutoArchiveErrors, GetAgentSessionAutoArchiveResponses, GetAgentSessionChangesData, GetAgentSessionChangesErrors, GetAgentSessionChangesPatchData, GetAgentSessionChangesPatchErrors, GetAgentSessionChangesPatchResponses, GetAgentSessionChangesResponses, GetAgentSessionData, GetAgentSessionErrors, GetAgentSessionFoldedLogData, GetAgentSessionFoldedLogErrors, GetAgentSessionFoldedLogResponses, GetAgentSessionLogData, GetAgentSessionLogErrors, GetAgentSessionLogResponses, GetAgentSessionPermissionsData, GetAgentSessionPermissionsErrors, GetAgentSessionPermissionsResponses, GetAgentSessionQueueData, GetAgentSessionQueueErrors, GetAgentSessionQueueResponses, GetAgentSessionResponses, GetAgentVoiceSampleData, GetAgentVoiceSampleErrors, GetAgentVoiceSampleResponses, GetAgentVoicesData, GetAgentVoicesErrors, GetAgentVoicesResponses, GetClaudeModeData, GetClaudeModeErrors, GetClaudeModeResponses, GetCodeExecutionData, GetCodeExecutionErrors, GetCodeExecutionResponses, GetSessionReviewData, GetSessionReviewErrors, GetSessionReviewResponses, GetTeammatePersonData, GetTeammatePersonErrors, GetTeammatePersonResponses, ImportAgentSessionsData, ImportAgentSessionsErrors, ImportAgentSessionsResponses, LinkAgentSessionPullRequestData, LinkAgentSessionPullRequestErrors, LinkAgentSessionPullRequestResponses, LinkAgentSessionTaskData, LinkAgentSessionTaskErrors, LinkAgentSessionTaskResponses, ListAgentArchivesData, ListAgentArchivesErrors, ListAgentArchivesResponses, ListAgentConversationsData, ListAgentConversationsErrors, ListAgentConversationsResponses, ListAgentRepositoriesData, ListAgentRepositoriesErrors, ListAgentRepositoriesResponses, ListAgentRepositoryBranchesData, ListAgentRepositoryBranchesErrors, ListAgentRepositoryBranchesResponses, ListAgentSessionPullRequestsData, ListAgentSessionPullRequestsErrors, ListAgentSessionPullRequestsResponses, ListAgentSessionUpdatesData, ListAgentSessionUpdatesErrors, ListAgentSessionUpdatesResponses, ListBotActionGrantsData, ListBotActionGrantsErrors, ListBotActionGrantsResponses, ListBotActionModesData, ListBotActionModesErrors, ListBotActionModesResponses, ListBotActionRequestsData, ListBotActionRequestsErrors, ListBotActionRequestsResponses, ListBotExternalActionsData, ListBotExternalActionsErrors, ListBotExternalActionsResponses, ListCodingAgentsData, ListCodingAgentsErrors, ListCodingAgentsResponses, ListConnectedAppToolsData, ListConnectedAppToolsErrors, ListConnectedAppToolsResponses, ListExecutionConnectedAppsData, ListExecutionConnectedAppsErrors, ListExecutionConnectedAppsResponses, ListExecutionReviewsData, ListExecutionReviewsErrors, ListExecutionReviewsResponses, ListOwnConnectedAppsData, ListOwnConnectedAppsErrors, ListOwnConnectedAppsResponses, ListOwnConnectedAppToolsData, ListOwnConnectedAppToolsErrors, ListOwnConnectedAppToolsResponses, ListTeamAgentBrowserNetworkEventsData, ListTeamAgentBrowserNetworkEventsErrors, ListTeamAgentBrowserNetworkEventsResponses, ListTeammateEventsData, ListTeammateEventsErrors, ListTeammateEventsResponses, ListTeammatePeopleData, ListTeammatePeopleErrors, ListTeammatePeopleResponses, LoadAgentModelsHandlerData, LoadAgentModelsHandlerErrors, LoadAgentModelsHandlerResponses, OpenInAppData, OpenInAppErrors, OpenInAppResponses, PresentSessionViewData, PresentSessionViewErrors, PresentSessionViewResponses, PreviewAgentSessionsData, PreviewAgentSessionsErrors, PreviewAgentSessionsResponses, PutAgentAutoArchivePreferencesData, PutAgentAutoArchivePreferencesErrors, PutAgentAutoArchivePreferencesResponses, PutAgentCodingPreferencesData, PutAgentCodingPreferencesErrors, PutAgentCodingPreferencesResponses, PutAgentDefaultsData, PutAgentDefaultsErrors, PutAgentDefaultsResponses, PutAgentSandboxSizeData, PutAgentSandboxSizeErrors, PutAgentSandboxSizeResponses, PutAgentSessionAutoArchiveData, PutAgentSessionAutoArchiveErrors, PutAgentSessionAutoArchiveResponses, PutAgentSessionSandboxSizeData, PutAgentSessionSandboxSizeErrors, PutAgentSessionSandboxSizeResponses, RefreshAgentSessionChangesData, RefreshAgentSessionChangesErrors, RefreshAgentSessionChangesResponses, RemoveQueuedActionData, RemoveQueuedActionErrors, RemoveQueuedActionResponses, RenameAgentSessionData, RenameAgentSessionErrors, RenameAgentSessionResponses, ReportAgentSessionAppConnectedData, ReportAgentSessionAppConnectedErrors, ReportAgentSessionAppConnectedResponses, RetryAgentConversationTurnData, RetryAgentConversationTurnErrors, RetryAgentConversationTurnResponses, RevokeBotActionGrantData, RevokeBotActionGrantErrors, RevokeBotActionGrantResponses, SearchConnectedAppToolsData, SearchConnectedAppToolsErrors, SearchConnectedAppToolsResponses, SearchOwnConnectedAppToolsData, SearchOwnConnectedAppToolsErrors, SearchOwnConnectedAppToolsResponses, SetAgentNextWakeData, SetAgentNextWakeErrors, SetAgentNextWakeResponses, SetAgentSessionArchivedData, SetAgentSessionArchivedErrors, SetAgentSessionArchivedResponses, SetBotActionModeData, SetBotActionModeErrors, SetBotActionModeResponses, StartClaudeSignInData, StartClaudeSignInErrors, StartClaudeSignInResponses, StartFreshAgentConversationData, StartFreshAgentConversationErrors, StartFreshAgentConversationResponses, SteerQueuedActionData, SteerQueuedActionErrors, SteerQueuedActionResponses, UnlinkAgentSessionPullRequestData, UnlinkAgentSessionPullRequestErrors, UnlinkAgentSessionPullRequestResponses, UpdateAgentSessionPermissionsData, UpdateAgentSessionPermissionsErrors, UpdateAgentSessionPermissionsResponses, WarmAgentSessionHandlerData, WarmAgentSessionHandlerResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -271,6 +271,35 @@ export class Sdk extends HeyApiClient {
     }
 
     /**
+     * List or search the caller's archives without loading any message bodies.
+     */
+    public listAgentArchives<ThrowOnError extends boolean = false>(options?: Options<ListAgentArchivesData, ThrowOnError>): RequestResult<ListAgentArchivesResponses, ListAgentArchivesErrors, ThrowOnError> {
+        return (options?.client ?? this.client).get<ListAgentArchivesResponses, ListAgentArchivesErrors, ThrowOnError>({ url: '/agent-sessions/archives', ...options });
+    }
+
+    /**
+     * Read a transcript as plain text for its owner.
+     */
+    public getAgentArchive<ThrowOnError extends boolean = false>(options: Options<GetAgentArchiveData, ThrowOnError>): RequestResult<GetAgentArchiveResponses, GetAgentArchiveErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<GetAgentArchiveResponses, GetAgentArchiveErrors, ThrowOnError>({ url: '/agent-sessions/archives/{archive_id}', ...options });
+    }
+
+    /**
+     * Start a separate live session. The only imported context is an owner-only
+     * backlink; transcript text is never used as a prompt or runtime instructions.
+     */
+    public continueAgentArchive<ThrowOnError extends boolean = false>(options: Options<ContinueAgentArchiveData, ThrowOnError>): RequestResult<ContinueAgentArchiveResponses, ContinueAgentArchiveErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<ContinueAgentArchiveResponses, ContinueAgentArchiveErrors, ThrowOnError>({
+            url: '/agent-sessions/archives/{archive_id}/continue',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
      * List the sessions associated with a pull request that the caller can view.
      */
     public agentSessionsForPullRequest<ThrowOnError extends boolean = false>(options: Options<AgentSessionsForPullRequestData, ThrowOnError>): RequestResult<AgentSessionsForPullRequestResponses, AgentSessionsForPullRequestErrors, ThrowOnError> {
@@ -291,6 +320,20 @@ export class Sdk extends HeyApiClient {
     public agentSessionsForPullRequests<ThrowOnError extends boolean = false>(options: Options<AgentSessionsForPullRequestsData, ThrowOnError>): RequestResult<AgentSessionsForPullRequestsResponses, AgentSessionsForPullRequestsErrors, ThrowOnError> {
         return (options.client ?? this.client).post<AgentSessionsForPullRequestsResponses, AgentSessionsForPullRequestsErrors, ThrowOnError>({
             url: '/agent-sessions/by-pull-requests',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Import read-only transcripts for the verified caller's onboarding run.
+     */
+    public importAgentSessions<ThrowOnError extends boolean = false>(options: Options<ImportAgentSessionsData, ThrowOnError>): RequestResult<ImportAgentSessionsResponses, ImportAgentSessionsErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<ImportAgentSessionsResponses, ImportAgentSessionsErrors, ThrowOnError>({
+            url: '/agent-sessions/import',
             ...options,
             headers: {
                 'Content-Type': 'application/json',
@@ -381,6 +424,13 @@ export class Sdk extends HeyApiClient {
                 ...options.headers
             }
         });
+    }
+
+    /**
+     * Read an archive reference only while both records belong to the caller.
+     */
+    public getAgentSessionArchiveContext<ThrowOnError extends boolean = false>(options: Options<GetAgentSessionArchiveContextData, ThrowOnError>): RequestResult<GetAgentSessionArchiveContextResponses, GetAgentSessionArchiveContextErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<GetAgentSessionArchiveContextResponses, GetAgentSessionArchiveContextErrors, ThrowOnError>({ url: '/agent-sessions/{session_id}/archive-context', ...options });
     }
 
     /**
@@ -776,73 +826,6 @@ export class Sdk extends HeyApiClient {
     }
 
     /**
-     * The standing permissions a personal bot and its automations have.
-     */
-    public listBotActionGrants<ThrowOnError extends boolean = false>(options: Options<ListBotActionGrantsData, ThrowOnError>): RequestResult<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants', ...options });
-    }
-
-    /**
-     * Take a standing permission back, from the bot's next action on.
-     */
-    public revokeBotActionGrant<ThrowOnError extends boolean = false>(options: Options<RevokeBotActionGrantData, ThrowOnError>): RequestResult<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError> {
-        return (options.client ?? this.client).delete<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants/{grant_id}', ...options });
-    }
-
-    /**
-     * The mode of every type of action of a personal bot.
-     */
-    public listBotActionModes<ThrowOnError extends boolean = false>(options: Options<ListBotActionModesData, ThrowOnError>): RequestResult<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-modes', ...options });
-    }
-
-    /**
-     * Choose what a personal bot does about one type of action, from its next
-     * action on. Choosing `do_it` for email, messages or the calendar lets it
-     * reach the owner's own addresses without asking.
-     */
-    public setBotActionMode<ThrowOnError extends boolean = false>(options: Options<SetBotActionModeData, ThrowOnError>): RequestResult<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError> {
-        return (options.client ?? this.client).put<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError>({
-            url: '/bots/{bot_id}/action-modes/{action_type}',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-
-    /**
-     * What a personal bot waits for its owner to approve.
-     */
-    public listBotActionRequests<ThrowOnError extends boolean = false>(options: Options<ListBotActionRequestsData, ThrowOnError>): RequestResult<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-requests', ...options });
-    }
-
-    /**
-     * Answer what a personal bot asked. An approval is good for exactly the
-     * content shown, one time, and for 24 hours from when the bot asked.
-     */
-    public answerBotActionRequest<ThrowOnError extends boolean = false>(options: Options<AnswerBotActionRequestData, ThrowOnError>): RequestResult<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError> {
-        return (options.client ?? this.client).post<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError>({
-            url: '/bots/{bot_id}/action-requests/{request_id}',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-
-    /**
-     * What a personal bot did outside its owner's workspace, newest first, with
-     * the permission or approval that allowed each.
-     */
-    public listBotExternalActions<ThrowOnError extends boolean = false>(options: Options<ListBotExternalActionsData, ThrowOnError>): RequestResult<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError>({ url: '/bots/{bot_id}/external-actions', ...options });
-    }
-
-    /**
      * List the coding agents the caller can start a session as: the same
      * personas the `ListCodingAgents` tool offers, including built-in ones whose
      * runtime the caller has connected (Cursor once its key is saved).
@@ -1049,5 +1032,72 @@ export class Sdk extends HeyApiClient {
      */
     public getAgentVoiceSample<ThrowOnError extends boolean = false>(options: Options<GetAgentVoiceSampleData, ThrowOnError>): RequestResult<GetAgentVoiceSampleResponses, GetAgentVoiceSampleErrors, ThrowOnError> {
         return (options.client ?? this.client).get<GetAgentVoiceSampleResponses, GetAgentVoiceSampleErrors, ThrowOnError>({ url: '/voices/{model}/sample', ...options });
+    }
+
+    /**
+     * The standing permissions a personal bot and its automations have.
+     */
+    public listBotActionGrants<ThrowOnError extends boolean = false>(options: Options<ListBotActionGrantsData, ThrowOnError>): RequestResult<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants', ...options });
+    }
+
+    /**
+     * Take a standing permission back, from the bot's next action on.
+     */
+    public revokeBotActionGrant<ThrowOnError extends boolean = false>(options: Options<RevokeBotActionGrantData, ThrowOnError>): RequestResult<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError> {
+        return (options.client ?? this.client).delete<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants/{grant_id}', ...options });
+    }
+
+    /**
+     * The mode of every type of action of a personal bot.
+     */
+    public listBotActionModes<ThrowOnError extends boolean = false>(options: Options<ListBotActionModesData, ThrowOnError>): RequestResult<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-modes', ...options });
+    }
+
+    /**
+     * Choose what a personal bot does about one type of action, from its next
+     * action on. Choosing `do_it` for email, messages or the calendar lets it
+     * reach the owner's own addresses without asking.
+     */
+    public setBotActionMode<ThrowOnError extends boolean = false>(options: Options<SetBotActionModeData, ThrowOnError>): RequestResult<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError> {
+        return (options.client ?? this.client).put<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError>({
+            url: '/bots/{bot_id}/action-modes/{action_type}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * What a personal bot waits for its owner to approve.
+     */
+    public listBotActionRequests<ThrowOnError extends boolean = false>(options: Options<ListBotActionRequestsData, ThrowOnError>): RequestResult<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-requests', ...options });
+    }
+
+    /**
+     * Answer what a personal bot asked. An approval is good for exactly the
+     * content shown, one time, and for 24 hours from when the bot asked.
+     */
+    public answerBotActionRequest<ThrowOnError extends boolean = false>(options: Options<AnswerBotActionRequestData, ThrowOnError>): RequestResult<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError>({
+            url: '/bots/{bot_id}/action-requests/{request_id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * What a personal bot did outside its owner's workspace, newest first, with
+     * the permission or approval that allowed each.
+     */
+    public listBotExternalActions<ThrowOnError extends boolean = false>(options: Options<ListBotExternalActionsData, ThrowOnError>): RequestResult<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError>({ url: '/bots/{bot_id}/external-actions', ...options });
     }
 }

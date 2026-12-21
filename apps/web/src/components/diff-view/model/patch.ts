@@ -3,6 +3,7 @@
  * to the host's files by path.
  */
 
+import { t } from '@app/lib/i18n';
 import { type FileDiffMetadata, parsePatchFiles } from '@pierre/diffs';
 import type { DiffFile } from './diff-file';
 
@@ -35,9 +36,9 @@ export function matchFilesToDiffs(
   diffs: ReadonlyMap<string, FileDiffMetadata>
 ): DiffEntry[] {
   return files.map((file) => {
-    if (file.binary) return { file, note: 'Binary file' };
+    if (file.binary) return { file, note: t('prPage.binaryFile') };
     if (file.patchOmitted) {
-      return { file, note: 'Diff left out to fit the size budget' };
+      return { file, note: t('prPage.diffLeftOut') };
     }
     const diff =
       diffs.get(file.path) ??
@@ -47,8 +48,8 @@ export function matchFilesToDiffs(
         file,
         note:
           file.kind === 'renamed' && file.additions + file.deletions === 0
-            ? 'Renamed without changes'
-            : 'No diff text for this file',
+            ? t('prPage.renamedWithoutChanges')
+            : t('prPage.noDiffText'),
       };
     }
     return { file, diff };

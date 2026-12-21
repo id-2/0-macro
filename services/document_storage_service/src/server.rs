@@ -347,7 +347,14 @@ fn load_extensions_catalog(
 
 /// Published warehouse address for LiveKit Cloud, when one can be opened
 /// from outside this machine. The in-network name `localstack` is not used.
+/// `CALL_RECORDING_S3_ENDPOINT` names it outright: a recorder signs the whole
+/// path, so it cannot write through the public URL's path prefix.
 fn recording_warehouse_endpoint() -> Option<String> {
+    if let Some(endpoint) = config::CallRecordingS3Endpoint::new()
+        && !endpoint.as_ref().trim().is_empty()
+    {
+        return Some(endpoint.as_ref().to_owned());
+    }
     let candidate = rox_aws_config::LocalAwsPublicUrl::new()
         .map(|url| url.as_ref().to_owned())
         .or_else(|| rox_aws_config::LocalAwsUrl::new().map(|url| url.as_ref().to_owned()))?;

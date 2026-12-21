@@ -10,18 +10,17 @@ import re
 import subprocess
 import time
 import urllib.request
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
 from .config import Config
-from .evidence import CommandProof, CriterionResult, EvidenceBundle, render_evidence_pr_body, validate_evidence_pr_body
+from .evidence import CommandProof, CriterionResult, EvidenceBundle, render_public_evidence_pr_body, validate_evidence_pr_body
 from .github_client import GitHubClient
 from .linear_client import LinearClient, LinearIssue
-from .security import scan_and_redact_public_text
+from .security import is_authorized_github_actor, scan_and_redact_public_text
 from .slack_client import SlackClient
-from .state import AutomationStore, TaskRecord
+from .state import AutomationStore, PublicationStatus, TaskRecord
 
 LOG = logging.getLogger("rox_automation.worker")
 
@@ -47,11 +46,13 @@ ALLOWED_WORKSPACE_TOP_LEVEL_DIRS: frozenset[str] = frozenset(
 REPO_BRAND_CHECK_CMD = "bash scripts/check-old-brand.sh"
 REPO_PII_CHECK_CMD = "python3 tooling/pii/scan.py --skip-gitleaks --changed"
 REPO_GUARDRAIL_COMMANDS: frozenset[str] = frozenset({REPO_BRAND_CHECK_CMD, REPO_PII_CHECK_CMD})
+PRIVATE_TRACKER_URL = re.compile(r"https?://(?:[a-z0-9-]+\.)*(?:linear\.app|slack\.com)(?![a-z0-9.-])", re.IGNORECASE)
+GIT_COMMIT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 
 @dataclass(frozen=True)
 class WorkerOutcome:
-    status: str  # in_review | needs_human | failed
+    status: str  # in_review | linear_sync_required | needs_human | stale | publication_uncertain
     pr_number: Optional[int]
     pr_url: Optional[str]
     branch_name: str
@@ -76,6 +77,40 @@ def _run_cmd(cmd: list[str], *, cwd: Path, timeout: int = 300, env: dict[str, st
     t0 = time.monotonic()
     res = subprocess.run(cmd, cwd=str(cwd), text=True, capture_output=True, timeout=timeout, env=env)
     return res.returncode, res.stdout, res.stderr, time.monotonic() - t0
+
+
+def _worktree_head(worktree: Path) -> str | None:
+    rc, output, _, _ = _run_cmd(
+        ["git", "--no-replace-objects", "rev-parse", "--verify", "HEAD^{commit}"],
+        cwd=worktree, timeout=15,
+    )
+    head = output.strip()
+    return head if rc == 0 and GIT_COMMIT_ID.fullmatch(head) else None
+
+
+def _checked_outgoing_head(worktree: Path, base: str, private_literals: tuple[str, ...]) -> str | None:
+    """Inspect every outgoing commit and each merge-parent patch, then return the inspected object."""
+    head = _worktree_head(worktree)
+    if not head or head == base:
+        return None
+    git = ["git", "--no-replace-objects"]
+    rc, _, _, _ = _run_cmd([*git, "merge-base", "--is-ancestor", base, head], cwd=worktree, timeout=30)
+    if rc != 0:
+        return None
+    rc, history, _, _ = _run_cmd(
+        [*git, "-c", "core.quotePath=false", "log", "--format=raw", "--no-show-signature", "--full-history",
+         "--diff-merges=separate",
+         "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "--patch", f"{base}..{head}", "--"],
+        cwd=worktree, timeout=60,
+    )
+    if (
+        rc != 0 or not history
+        or re.search(r"(?m)^-\t-\t", history)
+        or PRIVATE_TRACKER_URL.search(history)
+        or not scan_and_redact_public_text(history, private_literals).clean
+    ):
+        return None
+    return head
 
 
 def _ensure_safe_relpath(worktree: Path, rel_path: str) -> Path:
@@ -360,80 +395,74 @@ class WorktreeWorker:
             proofs.append(CommandProof(command=cmd, exit_code=rc, duration_s=dur, summary=snippet[:240]))
         return proofs
 
-    def _escalate_needs_human(
-        self,
-        *,
-        task: TaskRecord,
-        linear_issue: Optional[LinearIssue],
-        team_uuid: str,
-        reason: str,
-        pr_url: Optional[str] = None,
-    ) -> None:
-        safe_reason = scan_and_redact_public_text(reason, self.config.extra_privacy_patterns).redacted_text
-        if linear_issue:
+    def _publication_authorized(self, task: TaskRecord, linear_snapshot: LinearIssue | None) -> bool:
+        tracked = self.store.find_task_by_key(task.canonical_key)
+        if (
+            self.config.pause_autonomous_dispatch or tracked is None or tracked.worker_id != task.worker_id
+            or tracked.status not in ("running", "publishing") or tracked.source != task.source
+            or tracked.linear_issue_id != task.linear_issue_id or tracked.github_issue_number != task.github_issue_number
+            or task.linear_issue_id != (linear_snapshot.id if linear_snapshot else None)
+        ):
+            return False
+        hold_label = self.config.linear_needs_human_label.lower()
+        if linear_snapshot is not None:
             try:
-                nh_label = self.linear.ensure_label(
-                    name=self.config.linear_needs_human_label,
-                    team_uuid=team_uuid,
-                    color="#d93f0b",
-                    description="Requires human review, clarification, or manual intervention",
-                )
-                self.linear.update_issue_safe(linear_issue.id, add_label_ids=[nh_label.id])
-                self.linear.add_comment(
-                    linear_issue.id,
-                    f"Autonomous execution paused (`needs-human`).\n\n- **Reason:** {safe_reason}"
-                    + (f"\n- **Draft PR:** {pr_url}" if pr_url else ""),
-                )
+                current = self.linear.get_issue(linear_snapshot.id)
             except Exception:
-                LOG.exception("Failed updating Linear issue during needs-human escalation")
+                return False
+            if current is None or current != linear_snapshot or current.archived_at or current.state_type != "unstarted":
+                return False
+            labels = {label.lower() for label in current.label_names}
+            if hold_label in labels or self.config.linear_ready_label.lower() not in labels:
+                return False
 
-        if task.github_issue_number is not None:
-            try:
-                self.github.add_labels(task.github_issue_number, ["needs-human"])
-                self.github.comment_issue(
-                    task.github_issue_number,
-                    f"Autonomous execution paused (`needs-human`).\n\n- **Reason:** {safe_reason}"
-                    + (f"\n- **Draft PR:** {pr_url}" if pr_url else ""),
-                )
-            except Exception:
-                LOG.exception("Failed updating GitHub issue during needs-human escalation")
-
-        ref = linear_issue.identifier if linear_issue else f"#{task.github_issue_number}"
-        msg = f":warning: *{ref}* requires human review (`needs-human`): {safe_reason}" + (f"\nDraft PR: {pr_url}" if pr_url else "")
-        if task.slack_channel and task.slack_ts:
-            self.slack.post_message(task.slack_channel, msg, thread_ts=task.slack_ts)
-        if self.config.slack_approvals_channel:
-            self.slack.post_message(self.config.slack_approvals_channel, msg)
-        if self.config.slack_failures_channel:
-            self.slack.post_message(self.config.slack_failures_channel, msg)
+        if task.source != "github":  # A one-way mirror does not grant or revoke Linear approval.
+            return True
+        number = task.github_issue_number
+        if number is None or self.github.repo.lower() != self.config.github_repo.lower():
+            return False
+        try:
+            issue = self.github.get_issue(number)
+        except Exception:
+            return False
+        labels = {label.lower() for label in issue.labels}
+        return (
+            issue.number == number and not issue.is_pull_request and issue.state == "open"
+            and "ready-for-agent" in labels and "needs-human" not in labels and hold_label not in labels
+            and is_authorized_github_actor(issue.author_login, issue.author_association, self.config.github_allowed_authors)
+        )
 
     def execute_task(self, task: TaskRecord, *, title: str, spec_md: str, linear_issue: Optional[LinearIssue] = None) -> WorkerOutcome:
-        worker_id = f"worker-{uuid.uuid4().hex[:8]}"
-        team_uuid = self.linear.resolve_team_uuid(self.config.linear_team_key)
-        fallback_slug = f"{(task.linear_identifier or f'gh-{task.github_issue_number or 0}').lower()}-task"
-        branch = sanitize_branch_name(linear_issue.branch_name if linear_issue else task.branch_name, fallback_slug)
-        ref = task.linear_identifier or f"#{task.github_issue_number}"
-
-        # 1. Claim in Linear -> In Progress (preserving existing labels per Guide 02)
+        worker_id = task.worker_id
+        stale = WorkerOutcome("stale", None, None, "", "Execution lease is no longer current")
+        if worker_id is None or not self.store.renew_execution(task.canonical_key, worker_id):
+            return stale
+        branch = sanitize_branch_name(f"rox/change/{worker_id}", "rox-change")
+        local_branch = f"rox-worker/{worker_id}"
+        private_literals = (*self.config.extra_privacy_patterns, title, spec_md, task.linear_identifier or "")
         if linear_issue:
-            in_prog_id = self.linear.resolve_state_id(team_uuid, preferred_type="started", preferred_name="In Progress")
-            if in_prog_id:
-                self.linear.update_issue_safe(linear_issue.id, state_id=in_prog_id)
-            self.linear.add_comment(
-                linear_issue.id,
-                f"Claimed by autonomous worker `{worker_id}` in isolated worktree branch `{branch}`.",
-            )
-        if self.config.slack_sessions_channel:
-            self.slack.post_message(
-                self.config.slack_sessions_channel,
-                f":gear: `{worker_id}` claimed *{ref}* (`{branch}`): {title}",
-            )
-
+            private_literals += (linear_issue.url, linear_issue.description)
         worktree: Optional[Path] = None
         pr_number: Optional[int] = None
         pr_url: Optional[str] = None
+        publishing = False
+
+        def finish_failed(reason: str) -> WorkerOutcome:
+            # No conditional Linear label write is available; the hold stays local.
+            if not self.store.finish_execution(task.canonical_key, worker_id, "needs_human"):
+                return stale
+            return WorkerOutcome("needs_human", None, None, "", reason)
+
         try:
-            worktree = self.prepare_worktree(branch)
+            if branch == self.config.default_branch:
+                return finish_failed("Refusing to publish a worker result to the default branch")
+            worktree = self.prepare_worktree(local_branch)
+            try:
+                base = _worktree_head(worktree)
+            except (OSError, subprocess.SubprocessError, UnicodeError):
+                base = None
+            if base is None:
+                return finish_failed("Could not pin the worktree base")
 
             # 2. Execute implementation
             proofs: list[CommandProof] = []
@@ -447,15 +476,11 @@ class WorktreeWorker:
             changed = self._collect_changed_files(worktree)
             if not ok_impl or not changed:
                 reason = summary if not ok_impl else "No file changes were produced inside the worktree."
-                self._escalate_needs_human(task=task, linear_issue=linear_issue, team_uuid=team_uuid, reason=reason)
-                self.store.finish_execution(task.canonical_key, "needs_human", branch_name=branch)
-                return WorkerOutcome(status="needs_human", pr_number=None, pr_url=None, branch_name=branch, summary=reason)
+                return finish_failed(reason)
 
             ok_paths, path_reason = _validate_workspace_patch_paths(worktree, changed)
             if not ok_paths:
-                self._escalate_needs_human(task=task, linear_issue=linear_issue, team_uuid=team_uuid, reason=path_reason)
-                self.store.finish_execution(task.canonical_key, "needs_human", branch_name=branch)
-                return WorkerOutcome(status="needs_human", pr_number=None, pr_url=None, branch_name=branch, summary=path_reason)
+                return finish_failed(path_reason)
 
             # 3. Run verification commands
             proofs.extend(self._run_verification_commands(worktree, verify_cmds))
@@ -463,46 +488,13 @@ class WorktreeWorker:
             if failed_guardrails:
                 details = "; ".join(f"{p.command} ({p.summary})" for p in failed_guardrails)
                 reason = f"Blocked push by repository brand/privacy guardrail check: {details}"
-                self._escalate_needs_human(task=task, linear_issue=linear_issue, team_uuid=team_uuid, reason=reason)
-                self.store.finish_execution(task.canonical_key, "needs_human", branch_name=branch)
-                return WorkerOutcome(status="needs_human", pr_number=None, pr_url=None, branch_name=branch, summary=reason)
-            all_passed = all(p.exit_code == 0 for p in proofs)
+                return finish_failed(reason)
+            if not proofs or any(p.exit_code != 0 for p in proofs):
+                return finish_failed("Verification did not pass")
 
-            # 4. Privacy scan on diff before committing/pushing to public repo
-            _run_cmd(["git", "add", "-A"], cwd=worktree, timeout=60)
-            _, diff_text, _, _ = _run_cmd(["git", "diff", "--cached"], cwd=worktree, timeout=60)
-            privacy = scan_and_redact_public_text(diff_text, self.config.extra_privacy_patterns)
-            if not privacy.clean:
-                reason = f"Blocked push by public-repo privacy guard: {', '.join(privacy.findings)}"
-                self._escalate_needs_human(task=task, linear_issue=linear_issue, team_uuid=team_uuid, reason=reason)
-                self.store.finish_execution(task.canonical_key, "needs_human", branch_name=branch)
-                return WorkerOutcome(status="needs_human", pr_number=None, pr_url=None, branch_name=branch, summary=reason)
-
-            # 5. Commit & push branch without persisting token in git config
-            commit_msg = f"feat(rox): {title} ({ref})"
-            rc, _, err, _ = _run_cmd(
-                ["git", "-c", "user.name=id-2", "-c", "user.email=anti@mail.com", "commit", "-m", commit_msg],
-                cwd=worktree,
-                timeout=60,
-            )
+            rc, _, _, _ = _run_cmd(["git", "add", "-A"], cwd=worktree, timeout=60)
             if rc != 0:
-                raise RuntimeError(f"git commit failed: {err[:300]}")
-
-            auth = _git_auth_args(self.config.github_token)
-            rc, _, err, _ = _run_cmd(
-                ["git", *auth, "push", "-u", "origin", branch],
-                cwd=worktree,
-                timeout=120,
-            )
-            if rc != 0:
-                raise RuntimeError(f"git push failed: {err[:300]}")
-
-            # 6. Build 5-section Evidence & Artifacts PR Body
-            slack_link = (
-                self.slack.get_permalink(task.slack_channel, task.slack_ts)
-                if task.slack_channel and task.slack_ts
-                else None
-            )
+                return finish_failed("Could not stage the local result")
             criteria = [
                 CriterionResult(
                     criterion="Scoped implementation in isolated worktree",
@@ -514,35 +506,78 @@ class WorktreeWorker:
                 CriterionResult(
                     criterion="Automated checks & verification",
                     expected="All verification commands exit 0",
-                    observed=f"{sum(1 for p in proofs if p.exit_code == 0)}/{len(proofs)} commands passed",
-                    status="PASS" if all_passed else "FAIL",
+                    observed=f"{len(proofs)}/{len(proofs)} commands passed",
+                    status="PASS",
                     proof="See Section 3 table",
                 ),
                 CriterionResult(
                     criterion="Public-repository privacy & secret hygiene",
                     expected="0 leaked tokens, local paths, or private IPs",
-                    observed="0 findings on staged diff",
+                    observed="0 findings across outgoing commits and diffs",
                     status="PASS",
                     proof="Automated privacy scan passed prior to push",
                 ),
             ]
             bundle = EvidenceBundle(
-                objective=summary,
-                linear_identifier=task.linear_identifier,
-                linear_url=linear_issue.url if linear_issue else None,
+                objective="Verified automation change.",
+                linear_identifier=None,
+                linear_url=None,
                 github_issue_number=task.github_issue_number,
-                slack_permalink=slack_link,
+                slack_permalink=None,
                 criteria=criteria,
-                commands=proofs,
+                commands=[
+                    CommandProof(p.command if p.command in REPO_GUARDRAIL_COMMANDS else "verification check",
+                                 p.exit_code, p.duration_s, "Passed")
+                    for p in proofs
+                ],
                 changed_files=changed,
-                artifacts=[f"Worktree branch: `{branch}`", f"Worker run ID: `{worker_id}`"],
-                risks=[] if all_passed else ["One or more verification checks failed; PR remains Draft for human triage."],
-                extra_privacy_literals=self.config.extra_privacy_patterns,
+                artifacts=[f"Public branch: `{branch}`"],
+                risks=[],
+                extra_privacy_literals=private_literals,
             )
-            pr_body = render_evidence_pr_body(bundle)
-            pr_title = f"[{ref}] {title}"
+            try:
+                pr_body = render_public_evidence_pr_body(bundle)
+            except ValueError:
+                return finish_failed("Public evidence contains prohibited content")
+            if PRIVATE_TRACKER_URL.search(pr_body) or not validate_evidence_pr_body(pr_body, private_literals).ok:
+                return finish_failed("Public evidence validation failed")
 
-            # 7. Open Draft PR first
+            pr_title = "Verified automation change"
+            rc, _, _, _ = _run_cmd(
+                ["git", "-c", "user.name=id-2", "-c", "user.email=anti@mail.com", "commit", "-m", pr_title],
+                cwd=worktree, timeout=60,
+            )
+            if rc != 0:
+                return finish_failed("Local commit failed")
+            try:
+                head = _checked_outgoing_head(worktree, base, private_literals)
+            except (OSError, subprocess.SubprocessError, UnicodeError):
+                head = None
+            if head is None:
+                return finish_failed("Outgoing history could not be approved for publication")
+
+            if not self._publication_authorized(task, linear_issue):
+                return finish_failed("Current publication approval was not confirmed")
+
+            # A timed-out publication releases capacity but never becomes runnable again.
+            publishing = self.store.begin_publication(task.canonical_key, worker_id)
+            if not publishing:
+                return stale
+            auth = _git_auth_args(self.config.github_token)
+            rc, _, _, _ = _run_cmd(
+                ["git", "--no-replace-objects", *auth, "push", "origin", f"{head}:refs/heads/{branch}"],
+                cwd=worktree, timeout=120,
+            )
+            if rc != 0:
+                raise RuntimeError("Branch publication was not confirmed")
+
+            def continue_publication() -> None:
+                if not self._publication_authorized(task, linear_issue):
+                    raise RuntimeError("Current publication approval was not confirmed")
+                if not self.store.renew_publication(task.canonical_key, worker_id):
+                    raise RuntimeError("Publication reservation expired")
+
+            continue_publication()
             pr = self.github.create_pull_request(
                 title=pr_title,
                 body=pr_body,
@@ -553,53 +588,45 @@ class WorktreeWorker:
             pr_number = pr.number
             pr_url = pr.html_url
 
-            validation = validate_evidence_pr_body(pr_body, self.config.extra_privacy_patterns)
-            if not all_passed or not validation.ok:
-                reason = "Verification failed or Evidence Contract incomplete: " + "; ".join(validation.errors or ["check exited non-zero"])
-                self._escalate_needs_human(
-                    task=task, linear_issue=linear_issue, team_uuid=team_uuid, reason=reason, pr_url=pr_url
-                )
-                self.store.finish_execution(task.canonical_key, "needs_human", pr_number=pr_number, branch_name=branch)
-                return WorkerOutcome(status="needs_human", pr_number=pr_number, pr_url=pr_url, branch_name=branch, summary=reason)
-
-            # 8. Mark PR Ready for Review & sync Linear/GitHub/Slack
-            if pr.node_id:
-                self.github.mark_pull_request_ready(pr.node_id)
-
+            if not pr.node_id or not pr_url or not pr.draft or pr.state != "open":
+                raise RuntimeError("Draft pull request was not confirmed")
+            continue_publication()
+            self.github.mark_pull_request_ready(pr.node_id)
             if linear_issue:
-                in_review_id = self.linear.resolve_state_id(team_uuid, preferred_type="started", preferred_name="In Review")
-                if in_review_id:
-                    self.linear.update_issue_safe(linear_issue.id, state_id=in_review_id)
-                self.linear.attach_url(linear_issue.id, f"GitHub PR #{pr_number}", pr_url)
-                self.linear.add_comment(
-                    linear_issue.id,
-                    f"Verified PR ready for review: {pr_url}\n- Changed files: {len(changed)}\n- Verification commands passed: {len(proofs)}/{len(proofs)}",
-                )
+                continue_publication()
+                attachment_id = self.linear.attach_url(linear_issue.id, f"GitHub PR #{pr_number}", pr_url)
+                if not attachment_id:
+                    raise RuntimeError("Linear attachment acknowledgement is incomplete")
+                continue_publication()
+                comment_id = self.linear.add_comment(linear_issue.id, f"GitHub reports PR ready for review: {pr_url}")
+                if not comment_id:
+                    raise RuntimeError("Linear comment acknowledgement is incomplete")
             if task.github_issue_number is not None:
-                self.github.comment_issue(
-                    task.github_issue_number,
-                    f"Verified PR opened and marked Ready for Review: {pr_url} (Linear: `{ref}`).",
+                continue_publication()
+                ack = self.github.comment_issue(
+                    task.github_issue_number, f"Verified PR ready for review: {pr_url}",
                 )
+                if not ack.get("id"):
+                    raise RuntimeError("GitHub issue synchronization was not confirmed")
 
-            done_msg = f":white_check_mark: *{ref}* verified PR ready for review: {pr_url}\n• {summary}\n• Checks passed: {len(proofs)}/{len(proofs)}"
-            if task.slack_channel and task.slack_ts:
-                self.slack.post_message(task.slack_channel, done_msg, thread_ts=task.slack_ts)
-            if self.config.slack_pr_channel:
-                self.slack.post_message(self.config.slack_pr_channel, done_msg)
-            if self.config.slack_deliverables_channel:
-                self.slack.post_message(self.config.slack_deliverables_channel, done_msg)
-
-            self.store.finish_execution(task.canonical_key, "in_review", pr_number=pr_number, branch_name=branch)
-            return WorkerOutcome(status="in_review", pr_number=pr_number, pr_url=pr_url, branch_name=branch, summary=summary)
-        except Exception as exc:
-            LOG.exception("Worker failed for %s", task.canonical_key)
-            self._escalate_needs_human(
-                task=task, linear_issue=linear_issue, team_uuid=team_uuid, reason=str(exc), pr_url=pr_url
+            outcome: PublicationStatus = "linear_sync_required" if linear_issue else "in_review"
+            if not self.store.finish_publication(
+                task.canonical_key, worker_id, outcome=outcome, pr_number=pr_number, branch_name=branch,
+            ):
+                raise RuntimeError("Local publication status was not confirmed")
+            if linear_issue:
+                summary = f"{summary}\nPR is ready on GitHub; authorized human status synchronization in Linear is required."
+            return WorkerOutcome(outcome, pr_number, pr_url, branch, summary)
+        except Exception:
+            if not publishing:
+                return finish_failed("Worker failed before publication")
+            self.store.finish_publication(
+                task.canonical_key, worker_id, outcome="publication_uncertain", pr_number=pr_number, branch_name=branch,
             )
-            self.store.finish_execution(task.canonical_key, "needs_human", pr_number=pr_number, branch_name=branch)
-            return WorkerOutcome(status="failed", pr_number=pr_number, pr_url=pr_url, branch_name=branch, summary=str(exc))
+            LOG.warning("Worker publication or synchronization is unconfirmed")
+            return WorkerOutcome("publication_uncertain", pr_number, pr_url, branch, "Publication or synchronization is unconfirmed")
         finally:
-            if worktree is not None and worktree.exists():
-                _run_cmd(["git", "worktree", "remove", "--force", str(worktree)], cwd=Path(self.config.repo_dir), timeout=60)
-            if branch and branch != self.config.default_branch:
-                _run_cmd(["git", "branch", "-D", branch], cwd=Path(self.config.repo_dir), timeout=30)
+            if worktree is not None:
+                if worktree.exists():
+                    _run_cmd(["git", "worktree", "remove", "--force", str(worktree)], cwd=Path(self.config.repo_dir), timeout=60)
+                _run_cmd(["git", "branch", "-D", local_branch], cwd=Path(self.config.repo_dir), timeout=30)

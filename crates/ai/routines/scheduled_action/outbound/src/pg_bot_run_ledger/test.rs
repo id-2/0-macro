@@ -434,3 +434,45 @@ async fn an_exhausted_allowance_stops_conversations_but_no_admitted_run(pool: Pg
     f.finish(run).await;
     assert!(turn(run).await.is_err());
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_bots_code_spends_under_the_daily_limit_and_any_other_needs_consent(pool: PgPool) {
+    use crate::pg_scheduled_action_repo::test::NoBots;
+    use agent_attribution::context::RoutineRun;
+    use ai_billing_core::{AiAdmissionError, DenyReason};
+    use entity_registry_core::OwnerGrantPolicy;
+    use entity_registry_db_utils::OwnedEntityRegistrar;
+
+    let f = fixture(pool).await;
+    let repo = test_repo(f.pool.clone());
+    let consents = crate::pg_sponsorship_repo::pg_routine_consents(
+        f.pool.clone(),
+        OwnedEntityRegistrar::new(OwnerGrantPolicy::new(NoBots)),
+    );
+    let step = |routine: &ScheduledAction, run_id| RoutineRun {
+        routine_id: routine.id.unwrap(),
+        run_id,
+        root_id: routine.id.unwrap(),
+        step: Some(0),
+    };
+
+    let bots = f.routine().await;
+    let run = f.start(&bots, Utc::now()).await;
+    assert_eq!(consents.check(step(&bots, run)).await, Ok(()));
+    assert!(f.stored(&bots).await.enabled);
+    f.spend(run, 1_000.0).await;
+    assert_eq!(
+        consents.check(step(&bots, run)).await,
+        Err(AiAdmissionError::Denied(DenyReason::OverageLimitReached))
+    );
+
+    let other = repo
+        .create_action(sample_action(user_owner(USER_A), "Digest"), None)
+        .await
+        .unwrap();
+    let run = f.start(&other, Utc::now()).await;
+    assert_eq!(
+        consents.check(step(&other, run)).await,
+        Err(AiAdmissionError::RoutineConsent)
+    );
+}

@@ -1292,3 +1292,37 @@ async fn actual_cost_or_reprice_above_hold_pauses_schedule_with_ceiling_reached(
     assert_eq!(reason.as_deref(), Some("ceiling_reached"));
     assert!(!enabled);
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_refused_step_is_stored_as_paid_and_pauses_the_schedule(pool: PgPool) {
+    use scheduled_action_core::sponsorship::{RepositorySponsorshipGate, ScheduledSponsorshipGate};
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let mut hidden = sample_action(user_owner(USER), "judged free");
+    hidden.task = serde_json::json!({ "steps": [{
+        "type": "code",
+        "title": "Decide",
+        "source": "export {}",
+    }] });
+    let id = actions
+        .create_action(hidden, None)
+        .await
+        .expect("action should create")
+        .id
+        .unwrap();
+    let gate =
+        RepositorySponsorshipGate::new(Arc::new(PgSponsorshipRepo::new(pool.clone(), actions)));
+
+    gate.authorize_spending(id, Some(0))
+        .await
+        .expect_err("no consent was given");
+
+    let (paid_code, enabled): (serde_json::Value, bool) =
+        sqlx::query_as("SELECT task -> 'paid_code', enabled FROM scheduled_action WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .expect("action should load");
+    assert_eq!(paid_code, serde_json::json!([{ "index": 0 }]));
+    assert!(!enabled);
+}

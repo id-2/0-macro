@@ -38,6 +38,8 @@ pub struct DenoChecker {
     binary: PathBuf,
     root: PathBuf,
     types: PathBuf,
+    /// The declarations again, without the SDK's paid methods.
+    free_types: PathBuf,
     config: PathBuf,
     fingerprint: String,
     /// Checks running or waiting for a slot; one more is refused as busy.
@@ -50,6 +52,8 @@ pub struct DenoChecker {
 struct SdkTypes {
     fingerprint: String,
     files: BTreeMap<String, String>,
+    /// The files that declare paid methods, without them.
+    free: BTreeMap<String, String>,
     /// Handlebars' declarations, outside the fingerprint: routines can't
     /// import it.
     handlebars: String,
@@ -89,19 +93,12 @@ impl DenoChecker {
                 (HANDLEBARS_MODULE, HANDLEBARS_MODULE_SOURCE),
             ]);
         for (path, text) in files {
-            let relative = std::path::Path::new(path);
-            if relative.is_absolute()
-                || relative
-                    .components()
-                    .any(|part| !matches!(part, std::path::Component::Normal(_)))
-            {
-                return Err(rootcause::report!("invalid SDK declaration path"));
-            }
-            let file = types.join(relative);
-            if let Some(parent) = file.parent() {
-                tokio::fs::create_dir_all(parent).await?;
-            }
-            tokio::fs::write(file, text).await?;
+            write_declaration(&types, path, text).await?;
+        }
+        let free_types = root.join("free-types");
+        for (path, text) in &sdk.files {
+            let text = sdk.free.get(path).unwrap_or(text);
+            write_declaration(&free_types, path, text).await?;
         }
         tokio::fs::create_dir_all(root.join("cache")).await?;
         let config = root.join("check.json");
@@ -110,6 +107,7 @@ impl DenoChecker {
             binary,
             root,
             types,
+            free_types,
             config,
             fingerprint: sdk.fingerprint,
             admitted: Arc::new(Semaphore::new(concurrency.max(1) + max_queued)),
@@ -138,7 +136,11 @@ impl DenoChecker {
             .await
             .map_err(internal)?;
         let check_url = directory_url(check)?;
-        let types_url = directory_url(&self.types)?;
+        let types = match imports {
+            ProgramImports::Sdk | ProgramImports::SdkAndHandlebars => &self.types,
+            ProgramImports::FreeSdk => &self.free_types,
+        };
+        let types_url = directory_url(types)?;
         // Every file URL outside the check and the declarations resolves to
         // a root that doesn't exist, so the checker can't read (and quote in
         // a diagnostic) any other file, whatever the source imports or
@@ -153,7 +155,7 @@ impl DenoChecker {
             (types_url.clone(), types_url.clone()),
         ]);
         match imports {
-            ProgramImports::Sdk => {}
+            ProgramImports::Sdk | ProgramImports::FreeSdk => {}
             ProgramImports::SdkAndHandlebars => {
                 map.insert(
                     "handlebars".to_owned(),
@@ -316,6 +318,28 @@ fn located_in(message: &str) -> Option<String> {
         .find_map(|line| line.trim().strip_prefix("at "))?;
     let file = at.split(':').next()?;
     (file.ends_with(".ts") && !file.contains('/')).then(|| file.to_owned())
+}
+
+/// Write one declaration file under `root`, refusing a path that leaves it.
+async fn write_declaration(
+    root: &std::path::Path,
+    path: &str,
+    text: &str,
+) -> Result<(), rootcause::Report> {
+    let relative = std::path::Path::new(path);
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|part| !matches!(part, std::path::Component::Normal(_)))
+    {
+        return Err(rootcause::report!("invalid SDK declaration path"));
+    }
+    let file = root.join(relative);
+    if let Some(parent) = file.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    tokio::fs::write(file, text).await?;
+    Ok(())
 }
 
 fn directory_url(path: &std::path::Path) -> Result<String, CheckError> {

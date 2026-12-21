@@ -1,0 +1,32 @@
+# Routes a self-hosted proxy needs in the site block that serves the web app.
+# The generated local Caddyfile does not contain them: add them by hand, in
+# place of its /local-storage/* block. RECORDING_KEY_ID is the recorder's key.
+
+# The call recorder signs the whole path, so it writes here, not below a prefix.
+@call_recorder {
+	path /macro-call-recording-local/calls/*
+	header_regexp Authorization "Credential=RECORDING_KEY_ID/"
+}
+handle @call_recorder {
+	reverse_proxy minio:8333 {
+		# Part of the recorder's signature, and Cloudflare rewrites it.
+		header_up Accept-Encoding identity
+	}
+}
+
+handle_path /local-storage/* {
+	@s3_link query X-Amz-Signature=*
+	@cdn_link query Key-Pair-Id=*
+	route {
+		# Signed by the services for the storage's inner name.
+		reverse_proxy @s3_link minio:8333 {
+			header_up Host minio:8333
+			header_up -X-Forwarded-Host
+		}
+		# There is no CDN here; the gate checks its signature instead.
+		reverse_proxy @cdn_link storage_gate:8080 {
+			header_up X-Original-Uri {http.request.orig_uri}
+		}
+		respond 403
+	}
+}

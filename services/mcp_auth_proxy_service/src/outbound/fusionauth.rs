@@ -18,18 +18,24 @@ use crate::domain::{
 #[derive(Clone)]
 pub struct FusionAuthOAuthProvider {
     client: Arc<fusionauth::FusionAuthClient>,
-    google_idp_id: String,
+    google_idp_id: Option<String>,
 }
 
 impl FusionAuthOAuthProvider {
-    /// Creates a provider and resolves the Google identity provider ID.
+    /// Creates a provider; tenants that don't offer Google sign-in may omit its IdP.
     #[tracing::instrument(skip(client), err)]
     pub async fn new(client: fusionauth::FusionAuthClient) -> anyhow::Result<Self> {
-        let google_idp_id = client
+        let google_idp_id = match client
             .get_identity_provider_id_by_name("google_gmail")
             .await
-            .context("failed to look up Google Gmail identity provider in FusionAuth")?;
-        tracing::debug!(%google_idp_id, "resolved Google IDP ID from FusionAuth");
+        {
+            Ok(id) => Some(id),
+            Err(FusionAuthClientError::NoIdentityProviderFound) => None,
+            Err(error) => {
+                return Err(error)
+                    .context("failed to look up Google Gmail identity provider in FusionAuth");
+            }
+        };
 
         Ok(Self {
             client: Arc::new(client),
@@ -68,7 +74,9 @@ impl OAuthProvider for FusionAuthOAuthProvider {
     ) -> anyhow::Result<String> {
         match login {
             UpstreamLogin::Google => self.client.construct_oauth2_authorize_url(
-                &self.google_idp_id,
+                self.google_idp_id
+                    .as_deref()
+                    .context("Google sign-in is not configured")?,
                 None,
                 Some(state.to_owned()),
             ),

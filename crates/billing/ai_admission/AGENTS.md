@@ -10,6 +10,8 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 ## Scope
 
 - Owns: the port, `DisabledAiAdmissionService`, the error codes and messages,
+  `RoutineConsentAdmission`, which asks `RoutineConsents` before billing when
+  the request is a routine run's (its credential signs the run),
   and, with the default-on `http` feature, `IntoResponse` for
   `AiAdmissionError` (402 for denials, 503 when billing can't validate).
 - Owns the daily limit on what a user's personal bots spend on background
@@ -24,7 +26,7 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 
 ## Boundaries
 
-- Depends on: `ai_usage_core` (for `AiFeature`), `rox_user_id`.
+- Depends on: `agent_attribution`, `ai_usage_core`, `rox_user_id`, `rox_uuid`.
 - Used by: `ai_billing` (re-exports everything at its old paths), `jev_classifier`.
 - Pure cores use `default-features = false`; they must not enable or forward
   `http`. HTTP adapters explicitly enable `http` because
@@ -39,6 +41,9 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
   (`LimitSizes::resolve`). `authentication_service` serves it.
 - `bot_runs::in_session` marks work with a task local, which a spawned task
   doesn't inherit: enter it again there.
+- The routine run lives in task-local context, which a bare `tokio::spawn`
+  loses: work that reaches `admit` from a spawned task needs
+  `agent_attribution::context::capture`, or a routine spends without consent.
 - Error codes and messages are a public API contract; the tests in
   `src/http/test.rs` pin them.
 

@@ -1,18 +1,28 @@
+use agent_attribution::{context::current_scope, scope::SessionScope};
 use axum::{
     Json, Router,
-    extract::{FromRef, Query, State},
-    http::StatusCode,
+    extract::{DefaultBodyLimit, FromRef, Query, State, rejection::JsonRejection},
+    http::{StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, patch},
+    routing::{get, patch, post},
 };
 use chrono::NaiveDate;
+pub use memory_core::models::ImportExplicitMemoryRequest;
 use memory_core::{
     BotMemoryService, MemoryError, MemoryService,
-    models::{ActivityReports, ExplicitMemory, MemoryEdit},
+    models::{
+        ActivityReports, ExplicitMemory, ImportExplicitMemoryResponse,
+        MAX_IMPORT_MEMORY_BODY_BYTES, MemoryEdit,
+    },
 };
+use rate_limit_core::{
+    models::{RateLimitConfig, RateLimitKey},
+    ports::RateLimitPort,
+};
+use rox_authorization_core::models::{CredentialOrigin, RoxUserAuthentication};
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 use utoipa::{IntoParams, ToSchema};
 use {
     rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
@@ -40,39 +50,52 @@ pub struct MemoryErrorBody {
 
 /// Router state containing the memory service and the authorization state
 /// used to authenticate callers.
-pub struct MemoryRouterState<T, Auth> {
+pub struct MemoryRouterState<T, Auth, L> {
     /// The memory service implementation.
     pub service: Arc<T>,
     /// The authorization state used by the request extractors.
     pub authorization_state: RoxAuthorizationState<Auth>,
+    /// Shared rate-limit storage for authenticated memory import requests.
+    pub import_rate_limiter: L,
 }
 
 // Manual Clone impl so T doesn't need to be Clone (it's behind Arc).
-impl<T, Auth> Clone for MemoryRouterState<T, Auth> {
+impl<T, Auth, L: Clone> Clone for MemoryRouterState<T, Auth, L> {
     fn clone(&self) -> Self {
         Self {
             service: self.service.clone(),
             authorization_state: self.authorization_state.clone(),
+            import_rate_limiter: self.import_rate_limiter.clone(),
         }
     }
 }
 
-impl<T, Auth> FromRef<MemoryRouterState<T, Auth>> for Arc<T> {
-    fn from_ref(state: &MemoryRouterState<T, Auth>) -> Self {
+impl<T, Auth, L> FromRef<MemoryRouterState<T, Auth, L>> for Arc<T> {
+    fn from_ref(state: &MemoryRouterState<T, Auth, L>) -> Self {
         state.service.clone()
     }
 }
 
-impl<T, Auth> FromRef<MemoryRouterState<T, Auth>> for RoxAuthorizationState<Auth> {
-    fn from_ref(state: &MemoryRouterState<T, Auth>) -> Self {
+impl<T, Auth, L> FromRef<MemoryRouterState<T, Auth, L>> for RoxAuthorizationState<Auth> {
+    fn from_ref(state: &MemoryRouterState<T, Auth, L>) -> Self {
         state.authorization_state.clone()
     }
 }
 
-pub fn memory_router<T, Auth, S>(state: MemoryRouterState<T, Auth>) -> Router<S>
+/// Separates the rate limiter from the other extracted router state.
+pub struct MemoryImportRateLimiter<L>(L);
+
+impl<T, Auth, L: Clone> FromRef<MemoryRouterState<T, Auth, L>> for MemoryImportRateLimiter<L> {
+    fn from_ref(state: &MemoryRouterState<T, Auth, L>) -> Self {
+        Self(state.import_rate_limiter.clone())
+    }
+}
+
+pub fn memory_router<T, Auth, L, S>(state: MemoryRouterState<T, Auth, L>) -> Router<S>
 where
     T: MemoryService + BotMemoryService,
     Auth: RoxAuthorizationService,
+    L: RateLimitPort + Clone,
     S: Send + Sync + Clone + 'static,
 {
     Router::new()
@@ -95,6 +118,11 @@ where
             "/memory/entries/{id}",
             patch(entries::update_memory_entry_handler::<T, Auth>)
                 .delete(entries::delete_memory_entry_handler::<T, Auth>),
+        )
+        .route(
+            "/memory/import",
+            post(import_explicit_memory_handler::<T, Auth, L>)
+                .layer(DefaultBodyLimit::max(MAX_IMPORT_MEMORY_BODY_BYTES)),
         )
         .with_state(state)
 }
@@ -222,6 +250,116 @@ pub async fn update_explicit_memory_handler<T: MemoryService, Auth: RoxAuthoriza
     }
 }
 
+/// Review and import a batch of statements into the caller's private explicit memory.
+#[utoipa::path(
+    post,
+    operation_id = "import_explicit_memory",
+    path = "/memory/import",
+    request_body = ImportExplicitMemoryRequest,
+    responses(
+        (status = 200, description = "Result for each input line", body = ImportExplicitMemoryResponse),
+        (status = 400, description = "Invalid JSON or batch size", body = MemoryErrorBody),
+        (status = 403, description = "Caller or onboarding run is not eligible for memory import", body = MemoryErrorBody),
+        (status = 409, description = "Concurrent memory edits prevented import", body = MemoryErrorBody),
+        (status = 413, description = "Request body exceeds 128 KiB", body = MemoryErrorBody),
+        (status = 429, description = "Per-user import rate limit exceeded", body = MemoryErrorBody),
+        (status = 500, description = "Internal server error", body = MemoryErrorBody),
+        (status = 503, description = "Privacy review or rate limiter unavailable; nothing was saved", body = MemoryErrorBody),
+    ),
+    tag = "memory"
+)]
+#[tracing::instrument(skip_all, fields(actor = %user.acting_entity()))]
+pub async fn import_explicit_memory_handler<
+    T: MemoryService,
+    Auth: RoxAuthorizationService,
+    L: RateLimitPort,
+>(
+    State(service): State<Arc<T>>,
+    State(MemoryImportRateLimiter(limiter)): State<MemoryImportRateLimiter<L>>,
+    user: RoxAuthorizationExtractor<Auth, ActingUser>,
+    request: std::result::Result<Json<ImportExplicitMemoryRequest>, JsonRejection>,
+) -> Response {
+    let principal = user.authorization.user;
+    if !can_import_memory(&principal, current_scope()) {
+        return import_error(
+            StatusCode::FORBIDDEN,
+            "credential cannot import onboarding memory",
+        );
+    }
+    let Json(request) = match request {
+        Ok(request) => request,
+        Err(error) if error.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            return import_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "memory import body is too large",
+            );
+        }
+        Err(_) => {
+            return import_error(StatusCode::BAD_REQUEST, "invalid memory import request");
+        }
+    };
+    let caller = principal.rox_user_id;
+    let key = RateLimitKey::builder(&"byo_memory_import")
+        .append(&caller.as_ref())
+        .finish();
+    match limiter
+        .check(key, RateLimitConfig::new(6, Duration::from_secs(60)))
+        .await
+    {
+        Ok(Ok(_)) => {}
+        Ok(Err(exceeded)) => {
+            let retry_after = exceeded
+                .retry_after
+                .as_secs()
+                .saturating_add(u64::from(exceeded.retry_after.subsec_nanos() != 0))
+                .max(1);
+            return (
+                [(header::RETRY_AFTER, retry_after.to_string())],
+                import_error(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "memory import rate limit exceeded",
+                ),
+            )
+                .into_response();
+        }
+        Err(_) => {
+            tracing::warn!("memory import rate limiter is unavailable");
+            return import_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "memory import is temporarily unavailable",
+            );
+        }
+    }
+    match service.import_explicit_memory(caller, &request).await {
+        Ok(response) => Json(response).into_response(),
+        Err(error) => memory_error_response(error),
+    }
+}
+
+fn can_import_memory(user: &RoxUserAuthentication, scope: Option<SessionScope>) -> bool {
+    if user.routine_id.is_some() || user.artifact_id.is_some() {
+        return false;
+    }
+    let mcp = user.agent_id.is_some() && scope == Some(SessionScope::Mcp);
+    match &user.origin {
+        CredentialOrigin::Session => user.is_human_session(),
+        CredentialOrigin::UserApiKey => user.agent_id.is_none(),
+        CredentialOrigin::RoxApiJwt => user.agent_id.is_none() || mcp,
+        CredentialOrigin::ScopedMacroApiJwt => mcp,
+        _ => false,
+    }
+}
+
+fn import_error(status: StatusCode, error: &str) -> Response {
+    (
+        status,
+        Json(MemoryErrorBody {
+            error: error.to_owned(),
+        }),
+    )
+        .into_response()
+}
+
 /// Read privacy-reviewed professional activity of the caller or a current teammate.
 ///
 /// Reports use UTC calendar days, Monday-start weeks and calendar months.
@@ -275,10 +413,11 @@ pub async fn get_user_activity_handler<T: MemoryService, Auth: RoxAuthorizationS
 fn memory_error_response(error: MemoryError) -> Response {
     let status = match &error {
         MemoryError::Conflict => StatusCode::CONFLICT,
-        MemoryError::InvalidLine | MemoryError::InvalidContent | MemoryError::InvalidDate => {
-            StatusCode::BAD_REQUEST
-        }
-        MemoryError::Forbidden => StatusCode::FORBIDDEN,
+        MemoryError::InvalidLine
+        | MemoryError::InvalidContent
+        | MemoryError::InvalidImportBatch
+        | MemoryError::InvalidDate => StatusCode::BAD_REQUEST,
+        MemoryError::Forbidden | MemoryError::ImportRunUnavailable => StatusCode::FORBIDDEN,
         MemoryError::NoBotMemory | MemoryError::EntryNotFound => StatusCode::NOT_FOUND,
         MemoryError::Rejected(_) => StatusCode::UNPROCESSABLE_ENTITY,
         MemoryError::ReviewUnavailable => StatusCode::SERVICE_UNAVAILABLE,

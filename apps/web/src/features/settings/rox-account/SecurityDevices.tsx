@@ -27,25 +27,36 @@ export function SecurityDevices() {
   const [renamingId, setRenamingId] = useScopedDraft<string | null>(() => null);
   const [renameDraft, setRenameDraft] = useScopedDraft(() => '');
   const [busy, setBusy] = createSignal(false);
+  const [addFailed, setAddFailed] = useScopedDraft(() => false);
 
   const handleAddPasskey = async () => {
     const label = newPasskeyName().trim() || 'Backup Passkey';
     if (busy()) return;
+    const current = query.data();
+    if (!current?.externalSignInEmail) {
+      setAddFailed(true);
+      return;
+    }
     setBusy(true);
+    setAddFailed(false);
     const req = scope.beginScopedRequest();
+    const isCurrent = () =>
+      !req.context.signal.aborted && scope.scopeEpoch() === req.epoch;
     try {
-      const created = await scope.client().addPasskey(req.context, label);
-      const current = query.data();
-      if (
-        current &&
-        !req.context.signal.aborted &&
-        scope.scopeEpoch() === req.epoch
-      ) {
-        query.mutateLocal({
-          ...current,
-          passkeys: [...current.passkeys, created],
-        });
+      const updated = await scope
+        .client()
+        .addPasskey(req.context, label, current.externalSignInEmail);
+      if (isCurrent()) {
+        if (updated.accountId !== current.accountId) {
+          throw new Error('Security account changed');
+        }
+        query.mutateLocal(updated);
         setNewPasskeyName('');
+      }
+    } catch {
+      if (isCurrent()) {
+        setAddFailed(true);
+        query.refetch();
       }
     } finally {
       req.finish();
@@ -150,6 +161,21 @@ export function SecurityDevices() {
         </div>
       </Show>
 
+      <Show when={query.error()}>
+        <SettingsCard>
+          <div role="alert" class="flex items-center gap-3 p-4">
+            <span>{t('roxAccount.statusError')}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => query.refetch()}
+            >
+              {t('roxAccount.retrySafe')}
+            </Button>
+          </div>
+        </SettingsCard>
+      </Show>
+
       <Show when={query.data()}>
         {(data) => {
           const isLastPasskey = () => data().passkeys.length <= 1;
@@ -198,6 +224,11 @@ export function SecurityDevices() {
                       </Button>
                     </div>
                   </SettingsRow>
+                  <Show when={addFailed()}>
+                    <p role="alert" class="px-4 py-2 text-sm text-ink">
+                      {t('roxAccount.securityAddPasskeyFailed')}
+                    </p>
+                  </Show>
 
                   <For each={data().passkeys}>
                     {(passkey) => (

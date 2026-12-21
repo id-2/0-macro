@@ -1,4 +1,5 @@
 import { internalDrag } from '@core/directive/internalDragState';
+import { t } from '@app/lib/i18n';
 import { cn, Skeleton } from '@ui';
 import {
   createEffect,
@@ -20,7 +21,7 @@ function ImagePlaceholder(props: {
 }) {
   return (
     <Skeleton.Root
-      label="Loading image"
+      label={t('channelUi.loadingImage')}
       class={cn('flex', props.fill && 'size-full')}
     >
       <span

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For } from 'solid-js';
 
@@ -29,7 +30,10 @@ export function DiffHunkSkeleton() {
 /** The diff panel while one file's patch loads. */
 export function DiffPatchSkeleton() {
   return (
-    <Skeleton.Root label="Loading the diff" class="flex flex-col gap-3 p-3">
+    <Skeleton.Root
+      label={t('changesView.loadingDiff')}
+      class="flex flex-col gap-3 p-3"
+    >
       <DiffHunkSkeleton />
     </Skeleton.Root>
   );
@@ -39,7 +43,7 @@ export function DiffPatchSkeleton() {
 export function ChangesSkeleton() {
   return (
     <Skeleton.Root
-      label="Loading changes"
+      label={t('changesView.loadingChanges')}
       class="flex min-h-0 flex-1 overflow-hidden"
     >
       <span class="flex w-56 shrink-0 flex-col gap-1 p-2 max-sm:hidden">

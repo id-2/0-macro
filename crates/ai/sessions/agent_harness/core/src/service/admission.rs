@@ -379,6 +379,22 @@ where
         self.admit_entry(&session, actor, context).await
     }
 
+    /// Admit a turn the current request asks for on behalf of a routine's run.
+    /// The session's worker admits every turn too, but outside the request,
+    /// where the run is no longer known. Other requests are left to it.
+    pub(super) async fn admit_routine_turn(
+        &self,
+        session_id: AgentSessionId,
+        actor: Option<&RoxUserIdStr<'static>>,
+    ) -> agent_session_core::error::Result<()> {
+        if agent_attribution::context::current_routine_run().is_none() {
+            return Ok(());
+        }
+        self.admit_session_id_as(session_id, actor, None)
+            .await
+            .map_err(into_session_error)
+    }
+
     /// Admit Macro-funded agent work for `owner`: through [`SessionFunding`],
     /// so an agent on its own usable key never spends the allowance.
     ///

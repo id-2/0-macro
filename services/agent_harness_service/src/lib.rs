@@ -438,6 +438,10 @@ pub async fn run() -> anyhow::Result<()> {
         teams_outbound::team_repo::TeamRepositoryImpl::new(pool.clone()),
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
+        scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
+            pool.clone(),
+            OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone()))),
+        ),
     );
     // A personal bot's background run is held to its owner's daily limit for
     // bots, so an exhausted chat allowance does not stop it.
@@ -2850,6 +2854,20 @@ pub async fn run() -> anyhow::Result<()> {
         RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
     )
     .context("invalid macrod telemetry assertion configuration")?;
+    let archive_sessions = agent_session_inbound::axum_router::archive::agent_archives_router(
+        agent_session_outbound::archive::PgAgentArchives::new(pool.clone()),
+        harness.clone(),
+        RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
+        api::ArchiveHttpBudget(rate_limit_core::RateLimitServiceImpl {
+            repo: rate_limit_outbound::redis::RedisRateLimitAdapter {
+                redis: redis.clone(),
+            },
+        }),
+        || {
+            agent_attribution::context::current_scope()
+                == Some(agent_attribution::scope::SessionScope::Mcp)
+        },
+    );
     let http_shutdown = service_shutdown.clone();
     let http = tokio::spawn(async move {
         if let Err(error) = api::setup_and_serve(
@@ -2863,6 +2881,7 @@ pub async fn run() -> anyhow::Result<()> {
                 changes_state,
             )
             .with_agent_correlation(correlation)
+            .with_archive_sessions(archive_sessions)
             .with_activity(agent_activity)
             .with_sharing(sharing)
             .with_conversations(conversations)

@@ -150,6 +150,11 @@ where
     ) -> agent_session_core::error::Result<AcceptedControl> {
         let action = DeliverAction::control(event);
         let action_id = action.id;
+        if action.action.occupies_turn() {
+            self.inner
+                .admit_routine_turn(id, action.actor.as_ref())
+                .await?;
+        }
         let outcome = self
             .execute(id, HarnessCommand::Deliver(action))
             .await
@@ -187,6 +192,8 @@ where
         actor: Option<RoxUserIdStr<'static>>,
         principal: agent_session_core::control::ControlPrincipal,
     ) -> agent_session_core::error::Result<()> {
+        // The turn will run the editor's words, and charge them.
+        self.inner.admit_routine_turn(id, actor.as_ref()).await?;
         self.execute(
             id,
             HarnessCommand::EditQueued {
