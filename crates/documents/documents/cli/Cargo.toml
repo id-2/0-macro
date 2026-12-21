@@ -8,6 +8,7 @@ publish = false
 anyhow = {workspace = true}
 aws-sdk-s3 = {workspace = true}
 aws-sdk-secretsmanager = {workspace = true}
+axum = {workspace = true}
 clap = {workspace = true, features = ["derive"]}
 documents_core = {workspace = true, features = ["ai_tools", "schema", "document_create", "document_create_adapters", "service"]}
 documents_outbound = {workspace = true, features = ["ai_tools", "schema", "backfill_binary", "document_create", "document_create_adapters", "markdown_init", "service"]}

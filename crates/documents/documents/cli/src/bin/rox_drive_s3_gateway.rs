@@ -9,7 +9,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use documents::outbound::storage_provider::{
+use documents_outbound::storage_provider::{
     DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES, DriveOAuthRefreshConfig, DriveOwnerPolicy, DriveTransport,
     EnvelopeCipher, GoogleDriveAdapter, HttpDriveTransport, InMemoryS3PointerIndex,
     InMemoryStorageObjectRegistry, MasterKey, OwnerKeyRing, PgS3PointerIndex,
