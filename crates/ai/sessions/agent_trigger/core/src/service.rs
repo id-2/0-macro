@@ -292,6 +292,11 @@ where
             if !agent.bot.has_agent {
                 return Ok(false);
             }
+            // Being in a channel shares a team agent with its members, but a
+            // personal bot answers only its owner, wherever it was added.
+            if agent.personal {
+                return self.owner_allows(caller, agent.bot.owner.as_ref()).await;
+            }
             // Channel selection restricts channel placement. Other conversations,
             // including call chat, require ownership or team membership and are
             // bounded by the invoking user's parent access at execution time.
