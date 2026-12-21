@@ -12,23 +12,43 @@ export const DEFAULT_HIDDEN_IDS = [
   'activity',
 ] as const;
 
+export type SidebarPosition = 'left' | 'top';
+export type SidebarDensity = 'A' | 'B' | 'C' | 'D' | 'E';
+export type SidebarIconSet = 'phosphor' | 'rune';
+
 export type SidebarPrefs = {
   /** Item ids hidden from the outer rail. Home is never included. */
   hidden: Set<string>;
   /** Custom rail order. Missing ids fall back to the default catalog order. */
   order: string[];
+  /** Rail placement: left vertical rail or top horizontal navigation bar. */
+  position: SidebarPosition;
+  /** Compactness density preset (A comfort -> E icon-only). */
+  density: SidebarDensity;
+  /** Navigation glyph library. */
+  iconSet: SidebarIconSet;
 };
 
 type StoredPrefs = {
-  version?: 1 | 2;
+  version?: 1 | 2 | 3;
   hidden?: string[];
   order?: string[];
+  position?: SidebarPosition;
+  density?: SidebarDensity;
+  iconSet?: SidebarIconSet;
 };
+
+const VALID_POSITIONS = new Set<SidebarPosition>(['left', 'top']);
+const VALID_DENSITIES = new Set<SidebarDensity>(['A', 'B', 'C', 'D', 'E']);
+const VALID_ICON_SETS = new Set<SidebarIconSet>(['phosphor', 'rune']);
 
 function defaultPrefs(): SidebarPrefs {
   return {
     hidden: new Set(DEFAULT_HIDDEN_IDS),
     order: [],
+    position: 'left',
+    density: 'C',
+    iconSet: 'phosphor',
   };
 }
 
@@ -49,6 +69,18 @@ function loadPrefs(): SidebarPrefs {
       return {
         hidden: new Set(hidden),
         order: Array.isArray(parsed.order) ? parsed.order : [],
+        position:
+          parsed.position && VALID_POSITIONS.has(parsed.position)
+            ? parsed.position
+            : 'left',
+        density:
+          parsed.density && VALID_DENSITIES.has(parsed.density)
+            ? parsed.density
+            : 'C',
+        iconSet:
+          parsed.iconSet && VALID_ICON_SETS.has(parsed.iconSet)
+            ? parsed.iconSet
+            : 'phosphor',
       };
     }
 
@@ -60,7 +92,13 @@ function loadPrefs(): SidebarPrefs {
         const pinnedSet = new Set(pinned as string[]);
         const hidden = DEFAULT_HIDDEN_IDS.filter((id) => !pinnedSet.has(id));
         localStorage.removeItem(LEGACY_PINNED_KEY);
-        const prefs = { hidden: new Set(hidden), order: [] as string[] };
+        const prefs: SidebarPrefs = {
+          hidden: new Set(hidden),
+          order: [] as string[],
+          position: 'left',
+          density: 'C',
+          iconSet: 'phosphor',
+        };
         savePrefs(prefs);
         return prefs;
       }
@@ -74,9 +112,12 @@ function loadPrefs(): SidebarPrefs {
 function savePrefs(prefs: SidebarPrefs): void {
   try {
     const payload: StoredPrefs = {
-      version: 2,
+      version: 3,
       hidden: [...prefs.hidden].filter((id) => id !== 'home'),
       order: prefs.order,
+      position: prefs.position,
+      density: prefs.density,
+      iconSet: prefs.iconSet,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -152,10 +193,25 @@ export const [SidebarPrefsProvider, useSidebarPrefs] =
       updatePrefs((current) => ({ ...current, order: nextOrder }));
     }
 
+    function setSidebarPosition(position: SidebarPosition): void {
+      updatePrefs((current) => ({ ...current, position }));
+    }
+
+    function setSidebarDensity(density: SidebarDensity): void {
+      updatePrefs((current) => ({ ...current, density }));
+    }
+
+    function setSidebarIconSet(iconSet: SidebarIconSet): void {
+      updatePrefs((current) => ({ ...current, iconSet }));
+    }
+
     return {
       prefs,
       hideSidebarItem,
       setSidebarItemVisible,
       reorderSidebarItems,
+      setSidebarPosition,
+      setSidebarDensity,
+      setSidebarIconSet,
     };
   });

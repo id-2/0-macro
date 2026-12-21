@@ -1007,3 +1007,61 @@ export const enablePasswords = defineFlag({
   env: 'ENABLE_PASSWORDS',
   default: LOCAL_ONLY || undefined,
 });
+
+// ---------------------------------------------------------------------------
+// Rox UI Overhaul (2026-12) feature flags
+// ---------------------------------------------------------------------------
+
+/** 28 authentic Rox theme collections (56 Light & Dark variants). */
+export const enableRoxOverhaulThemes = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_THEMES',
+  default: true,
+});
+
+/** Left/Top navigation placement, 5 density presets (A-E), reorder, and Rune Icons option. */
+export const enableRoxOverhaulNav = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_NAV',
+  default: true,
+});
+
+/** Home Bento v4: imprinted macOS status strip, Ask Rox 2/3 + Top 7 sessions 1/3, shortcuts, videos, announcements, drag/resize, dock panels. */
+export const enableRoxOverhaulHomeBento = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_HOME_BENTO',
+  default: true,
+});
+
+/** Universal per-section quick widgets / actions bar across all 16 product screens. */
+export const enableRoxOverhaulSectionQuickBar = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_SECTION_QUICK_BAR',
+  default: true,
+});
+
+/** Calendar overhaul: mini-month week highlight, mode tabs, live current-time line. */
+export const enableRoxOverhaulCalendar = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_CALENDAR',
+  default: true,
+});
+
+/** Drive & Bases overhaul: quick actions, pinned folders, custom tags, templates. */
+export const enableRoxOverhaulDrive = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_DRIVE',
+  default: true,
+});
+
+/** Calls & Meetings overhaul: 6 quick tiles, featured upcoming card, AI summary list. */
+export const enableRoxOverhaulCalls = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_CALLS',
+  default: true,
+});
+
+/** Chats overhaul: pinned contacts row and customizable per-channel tabs. */
+export const enableRoxOverhaulChatTabs = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_CHAT_TABS',
+  default: true,
+});
+
+/** Integrated Rox Feed: curated + community, RSS/Cards views, voting, privacy-scoped comments, 4-group categories. */
+export const enableRoxOverhaulFeed = defineFlag({
+  env: 'ENABLE_ROX_OVERHAUL_FEED',
+  default: true,
+});
