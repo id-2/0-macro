@@ -33,7 +33,7 @@ const linked = [
 const installed = [
   join(packageRoot, 'node_modules'),
   join(packageRoot, '..', '..', 'node_modules'),
-].find((directory) => existsSync(join(directory, '@macro-inc', 'teammate')));
+].find((directory) => existsSync(join(directory, '@rox-one', 'teammate')));
 const settingsExample = 'agent.example.json';
 const settingsFile = 'agent.json';
 const settingsSource = (root: string): string =>
@@ -110,7 +110,7 @@ beforeAll(async () => {
   credentials = join(workspace, 'agent.env');
   await Bun.write(
     credentials,
-    'ROX_API_KEY="mak_fake"\nMACRO_GATEWAY="https://gateway.example.com"\n'
+    'ROX_API_KEY="mak_fake"\nROX_GATEWAY="https://gateway.example.com"\n'
   );
 });
 

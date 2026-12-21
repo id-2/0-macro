@@ -87,7 +87,9 @@ fn checkout() -> Step<Use> {
 /// in `~/.cargo/bin` (persisted on the cache volume); cold installs compile
 /// through Namespace's remote sccache.
 fn install_checker() -> Step<Run> {
-    Step::new("install tool").run("cargo install cargo-workspace-dependency-checker@1.0.1")
+    // Nothing here reuses the cache, and sccache fails in a cold container.
+    Step::new("install tool")
+        .run("RUSTC_WRAPPER= cargo install cargo-workspace-dependency-checker@1.0.1")
 }
 
 fn run_checker() -> Step<Run> {
