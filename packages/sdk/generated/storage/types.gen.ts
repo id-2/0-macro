@@ -263,6 +263,60 @@ export type ActiveMeetingsResponse = {
 };
 
 /**
+ * Folded skill entry currently loaded in a session.
+ */
+export type ActiveSessionSkill = {
+    /**
+     * Verified SHA-256 digest of `markdown_body`.
+     */
+    contentSha256: string;
+    /**
+     * Skill short description.
+     */
+    description: string;
+    /**
+     * Timestamp of the most recent `loaded` journal entry for this skill.
+     */
+    loadedAt: string;
+    /**
+     * Full markdown instructions for the loaded revision.
+     */
+    markdownBody: string;
+    /**
+     * The user message (counted from 0) the skill rides with; absent when loaded explicitly.
+     */
+    requestIndex?: number | null;
+    /**
+     * Loaded immutable revision UUID.
+     */
+    revisionId: string;
+    /**
+     * Loaded 1-based revision number.
+     */
+    revisionNumber: number;
+    /**
+     * Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).
+     */
+    runtimeEnabled: boolean;
+    /**
+     * Skill ownership scope.
+     */
+    scopeKind: SkillScopeKind;
+    /**
+     * Skill UUID.
+     */
+    skillId: string;
+    /**
+     * Skill slug.
+     */
+    slug: string;
+    /**
+     * Skill title.
+     */
+    title: string;
+};
+
+/**
  * Activities the recipient may see were recorded.
  */
 export type ActivityPublicEvent = {
@@ -1757,6 +1811,20 @@ export type ApprovePairingRequest = {
      * Team to open the harness to. Omit to keep it to the approving user.
      */
     team_id?: string | null;
+};
+
+/**
+ * Response from `DELETE /skills/v1/skills/{skill_id}`.
+ */
+export type ArchiveRegisteredSkillResponse = {
+    /**
+     * Archive timestamp (UTC).
+     */
+    archivedAt: string;
+    /**
+     * Archived skill UUID.
+     */
+    skillId: string;
 };
 
 /**
@@ -6910,6 +6978,45 @@ export type CreateProjectTemplateRequest = {
     teamId?: string | null;
 };
 
+/**
+ * Request payload for `POST /skills/v1/skills` (create from scratch or fork an existing skill).
+ */
+export type CreateRegisteredSkillCommand = {
+    /**
+     * Short description (inherits source description when forking if omitted).
+     */
+    description?: string | null;
+    /**
+     * Optional source skill UUID to fork from (starter, personal, team, or extension).
+     */
+    forkFromSkillId?: string | null;
+    /**
+     * Optional structured frontmatter JSON object.
+     */
+    frontmatterJson?: unknown;
+    /**
+     * Initial revision 1 markdown instructions (inherits source markdown when forking if omitted).
+     */
+    markdownBody?: string | null;
+    /**
+     * Owning team UUID when creating or forking a `team` skill.
+     */
+    ownerTeamId?: string | null;
+    scopeKind?: null | SkillScopeKind;
+    /**
+     * Optional explicit slug; derived from `title` when omitted.
+     */
+    slug?: string | null;
+    /**
+     * Tags applied to the skill (inherits source tags when forking if omitted).
+     */
+    tags?: Array<string> | null;
+    /**
+     * Skill title (optional when forking; defaults to `<Source Title> (Fork)`).
+     */
+    title?: string | null;
+};
+
 export type CreateSavedViewDefinitionRequest = {
     appearance?: null | EntityAppearance;
     /**
@@ -6930,6 +7037,32 @@ export type CreateSavedViewDefinitionRequest = {
      * Team to share with, which the creator must belong to.
      */
     sharedTeamId?: string | null;
+};
+
+/**
+ * Request payload for `POST /skills/v1/bindings`.
+ */
+export type CreateSkillBindingCommand = {
+    /**
+     * Optional expected 64-character hex SHA-256 digest verified before persisting the binding.
+     */
+    expectedSha256?: string | null;
+    /**
+     * Optional specific revision UUID to pin (defaults to the skill's latest revision).
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Skill UUID to bind.
+     */
+    skillId: string;
+    /**
+     * Target entity identifier.
+     */
+    targetId: string;
+    /**
+     * Target entity kind (`agent`, `routine`, or `teammate`).
+     */
+    targetKind: SkillBindingTargetKind;
 };
 
 /**
@@ -8207,6 +8340,20 @@ export type DateRangeOperator = 'contains' | 'doesNotContain' | 'endsBefore' | '
 export type DeleteEntityMentionResponse = {
     /**
      * Whether the mention was deleted.
+     */
+    deleted: boolean;
+};
+
+/**
+ * Response from `DELETE /skills/v1/bindings/{binding_id}`.
+ */
+export type DeleteSkillBindingResponse = {
+    /**
+     * Deleted binding UUID.
+     */
+    bindingId: string;
+    /**
+     * Always `true` once removed.
      */
     deleted: boolean;
 };
@@ -12828,6 +12975,10 @@ export type ExtensionChange = {
         [key: string]: unknown;
     } | null;
     /**
+     * Seconds an `enable` lasts before it turns back, at most 3600.
+     */
+    ttl?: number | null;
+    /**
      * Target release for `install` and `update`; absent means the newest allowed one.
      */
     version?: string | null;
@@ -12904,6 +13055,14 @@ export type ExtensionEffectiveIdentity = {
  */
 export type ExtensionEffectivePackage = {
     /**
+     * Whether an agent turned it on for a time.
+     */
+    enabledByAgent?: boolean;
+    /**
+     * End of a temporary enable; absent when the package stays on.
+     */
+    expiresAt?: string | null;
+    /**
      * Live granted capabilities admitted by team policy.
      */
     grantedCapabilities: Array<string>;
@@ -12938,6 +13097,14 @@ export type ExtensionEffectiveSet = {
      * Enabled, policy-admitted packages sorted by package id.
      */
     packages: Array<ExtensionEffectivePackage>;
+    safeMode?: null | ExtensionSafeMode;
+    /**
+     * Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>/<contribution id>`.
+     * The service picks it; a place without an entry shows its built-in view.
+     */
+    slotHolders?: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -13442,6 +13609,58 @@ export type ExtensionRevokeRequest = {
      * Caller-minted idempotency key; the same id with another body gives `idempotency_key_reused`.
      */
     operationId: string;
+};
+
+/**
+ * An active safe mode record.
+ */
+export type ExtensionSafeMode = {
+    /**
+     * Device that reported a launch flag or a crash loop.
+     */
+    deviceId?: string | null;
+    /**
+     * When it started.
+     */
+    enteredAt: string;
+    /**
+     * Why it is on.
+     */
+    reason: ExtensionSafeModeReason;
+    /**
+     * Package ids whose load was cut.
+     */
+    suspects?: Array<string>;
+};
+
+/**
+ * Body of `POST /safe-mode`.
+ */
+export type ExtensionSafeModeEnter = {
+    /**
+     * Reporting device.
+     */
+    deviceId?: string | null;
+    /**
+     * Why. `agent` is reserved for program callers and answers `invalid_input` here.
+     */
+    reason: ExtensionSafeModeReason;
+    /**
+     * Package ids whose load was cut, for `crash_loop`.
+     */
+    suspects?: Array<string>;
+};
+
+/**
+ * Why safe mode is on.
+ */
+export type ExtensionSafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agent';
+
+/**
+ * Answer of the safe mode endpoints.
+ */
+export type ExtensionSafeModeState = {
+    safeMode?: null | ExtensionSafeMode;
 };
 
 /**
@@ -18048,6 +18267,68 @@ export type ListDatabaseWebhooksResponse = {
      * Oldest first.
      */
     webhooks: Array<DatabaseWebhookResponse>;
+};
+
+/**
+ * Filter parameters for `GET /skills/v1/skills`.
+ */
+export type ListRegisteredSkillsQuery = {
+    /**
+     * When `true`, return only skills whose effective runtime `enabled` flag is `true`.
+     */
+    enabledOnly?: boolean | null;
+    /**
+     * Include archived personal/team skills when `true`.
+     */
+    includeArchived?: boolean | null;
+    /**
+     * Case-insensitive substring filter over title, slug, description, and tags.
+     */
+    query?: string | null;
+    scopeKind?: null | SkillScopeKind;
+    /**
+     * Optional exact lowercase tag filter.
+     */
+    tag?: string | null;
+    /**
+     * Optional team UUID filter.
+     */
+    teamId?: string | null;
+};
+
+/**
+ * Catalog response from `GET /skills/v1/skills`.
+ */
+export type ListRegisteredSkillsResponse = {
+    /**
+     * Merged starter, personal, team, and extension skills visible to the caller.
+     */
+    items: Array<RegisteredSkillSummary>;
+};
+
+/**
+ * Filter parameters for `GET /skills/v1/bindings`.
+ */
+export type ListSkillBindingsQuery = {
+    /**
+     * Optional skill UUID filter.
+     */
+    skillId?: string | null;
+    /**
+     * Optional target entity ID filter.
+     */
+    targetId?: string | null;
+    targetKind?: null | SkillBindingTargetKind;
+};
+
+/**
+ * Response from `GET /skills/v1/bindings`.
+ */
+export type ListSkillBindingsResponse = {
+    /**
+     * Matching version-pinned bindings visible to the caller.
+     */
+    items: Array<SkillBindingRecord>;
 };
 
 /**
@@ -24331,6 +24612,186 @@ export type RegisterUploads = {
 };
 
 /**
+ * Full skill detail including latest markdown instructions, revision history, and target bindings.
+ */
+export type RegisteredSkillDetail = {
+    /**
+     * Count of active target bindings referencing this skill.
+     */
+    activeBindingsCount: number;
+    /**
+     * Archive timestamp when soft-deleted.
+     */
+    archivedAt?: string | null;
+    /**
+     * Active bindings referencing this skill.
+     */
+    bindings: Array<SkillBindingRecord>;
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Short summary description.
+     */
+    description: string;
+    /**
+     * Effective runtime enabled state for the caller.
+     */
+    enabled: boolean;
+    /**
+     * Extension package ID for `extension` skills.
+     */
+    extensionPackageId?: string | null;
+    /**
+     * Source skill UUID when forked from a starter or shared skill.
+     */
+    forkedFromSkillId?: string | null;
+    /**
+     * Skill UUID.
+     */
+    id: string;
+    /**
+     * SHA-256 digest of the latest revision's markdown body.
+     */
+    latestContentSha256: string;
+    /**
+     * Latest revision's frontmatter JSON metadata.
+     */
+    latestFrontmatterJson: unknown;
+    /**
+     * Latest revision's full markdown instructions.
+     */
+    latestMarkdownBody: string;
+    /**
+     * Latest immutable revision UUID.
+     */
+    latestRevisionId: string;
+    /**
+     * Latest 1-based revision number.
+     */
+    latestRevisionNumber: number;
+    /**
+     * Owner team UUID for `team` skills.
+     */
+    ownerTeamId?: string | null;
+    /**
+     * Owner user ID for `personal` skills.
+     */
+    ownerUserId?: string | null;
+    /**
+     * Optional revision UUID pinned by the caller's installation preference.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Immutable revision history ordered newest first.
+     */
+    revisions: Array<SkillRevisionRecord>;
+    /**
+     * Ownership scope (`system`, `personal`, `team`, or `extension`).
+     */
+    scopeKind: SkillScopeKind;
+    /**
+     * URL-safe slug unique within its active scope.
+     */
+    slug: string;
+    /**
+     * Normalized lowercase tags.
+     */
+    tags: Array<string>;
+    /**
+     * Human-readable title.
+     */
+    title: string;
+    /**
+     * Last metadata or revision update timestamp (UTC).
+     */
+    updatedAt: string;
+};
+
+/**
+ * Summary card row for a registered skill in `/skills/v1/skills`.
+ */
+export type RegisteredSkillSummary = {
+    /**
+     * Count of active target bindings referencing this skill.
+     */
+    activeBindingsCount: number;
+    /**
+     * Archive timestamp when soft-deleted.
+     */
+    archivedAt?: string | null;
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Short summary description used in catalog cards and routing.
+     */
+    description: string;
+    /**
+     * Effective runtime enabled state for the caller.
+     */
+    enabled: boolean;
+    /**
+     * Extension package ID for `extension` skills.
+     */
+    extensionPackageId?: string | null;
+    /**
+     * Source skill UUID when forked from a starter or shared skill.
+     */
+    forkedFromSkillId?: string | null;
+    /**
+     * Skill UUID.
+     */
+    id: string;
+    /**
+     * SHA-256 digest of the latest revision's markdown body.
+     */
+    latestContentSha256: string;
+    /**
+     * Latest immutable revision UUID.
+     */
+    latestRevisionId: string;
+    /**
+     * Latest 1-based revision number.
+     */
+    latestRevisionNumber: number;
+    /**
+     * Owner team UUID for `team` skills.
+     */
+    ownerTeamId?: string | null;
+    /**
+     * Owner user ID for `personal` skills.
+     */
+    ownerUserId?: string | null;
+    /**
+     * Optional revision UUID pinned by the caller's installation preference.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Ownership scope (`system`, `personal`, `team`, or `extension`).
+     */
+    scopeKind: SkillScopeKind;
+    /**
+     * URL-safe slug unique within its active scope.
+     */
+    slug: string;
+    /**
+     * Normalized lowercase tags.
+     */
+    tags: Array<string>;
+    /**
+     * Human-readable title.
+     */
+    title: string;
+    /**
+     * Last metadata or revision update timestamp (UTC).
+     */
+    updatedAt: string;
+};
+
+/**
  * A request to remove what one mailbox alone added.
  */
 export type RemovalCommand = {
@@ -25444,6 +25905,24 @@ export type SessionIdentity = {
 };
 
 /**
+ * Request payload for `POST /skills/v1/sessions/{session_id}/load`.
+ */
+export type SessionLoadSkillCommand = {
+    /**
+     * Optional explicit revision UUID to load (defaults to pinned installation revision or latest).
+     */
+    revisionId?: string | null;
+    /**
+     * Skill UUID to load (provide `skill_id` or `slug`).
+     */
+    skillId?: string | null;
+    /**
+     * Skill slug to load when `skill_id` is omitted.
+     */
+    slug?: string | null;
+};
+
+/**
  * A session was created.
  */
 export type SessionOpenedMetadata = {
@@ -25501,6 +25980,20 @@ export type SessionStoppedMetadata = {
      */
     reason: string;
     turn_in_flight?: null | InFlightTurnSummary;
+};
+
+/**
+ * Request payload for `POST /skills/v1/sessions/{session_id}/unload`.
+ */
+export type SessionUnloadSkillCommand = {
+    /**
+     * Skill UUID to unload (provide `skill_id` or `slug`).
+     */
+    skillId?: string | null;
+    /**
+     * Skill slug to unload when `skill_id` is omitted.
+     */
+    slug?: string | null;
 };
 
 /**
@@ -25917,6 +26410,61 @@ export type SimpleMention = {
 };
 
 /**
+ * Version-pinned, SHA-256-verified binding between a skill revision and a target entity.
+ */
+export type SkillBindingRecord = {
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * User ID that created the binding.
+     */
+    createdBy: string;
+    /**
+     * Binding UUID.
+     */
+    id: string;
+    /**
+     * Pinned immutable revision UUID.
+     */
+    pinnedRevisionId: string;
+    /**
+     * Pinned 1-based revision number.
+     */
+    pinnedRevisionNumber: number;
+    /**
+     * Verified 64-character hex SHA-256 digest of the pinned revision.
+     */
+    pinnedSha256: string;
+    /**
+     * Bound skill UUID.
+     */
+    skillId: string;
+    /**
+     * Bound skill slug for display and routing.
+     */
+    skillSlug: string;
+    /**
+     * Bound skill title.
+     */
+    skillTitle: string;
+    /**
+     * Bound target entity identifier.
+     */
+    targetId: string;
+    /**
+     * Bound target entity kind (`agent`, `routine`, or `teammate`).
+     */
+    targetKind: SkillBindingTargetKind;
+};
+
+/**
+ * Entity target kind that a versioned skill revision can be bound to.
+ */
+export type SkillBindingTargetKind = 'agent' | 'routine' | 'teammate';
+
+/**
  * A skill's routing description.
  */
 export type SkillDescriptionBody = {
@@ -25925,6 +26473,110 @@ export type SkillDescriptionBody = {
      * skill created before descriptions existed.
      */
     description?: string | null;
+};
+
+/**
+ * Immutable append-only revision of a skill's markdown instructions.
+ */
+export type SkillRevisionRecord = {
+    /**
+     * Lowercase hex SHA-256 digest of `markdown_body`.
+     */
+    contentSha256: string;
+    /**
+     * Creation timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Actor user ID or `"system"` that published this revision.
+     */
+    createdBy: string;
+    /**
+     * Structured frontmatter metadata captured with this revision.
+     */
+    frontmatterJson: unknown;
+    /**
+     * Revision UUID.
+     */
+    id: string;
+    /**
+     * Full markdown body for this revision.
+     */
+    markdownBody: string;
+    /**
+     * Monotonically increasing 1-based revision number.
+     */
+    revisionNumber: number;
+    /**
+     * Owning skill UUID.
+     */
+    skillId: string;
+};
+
+/**
+ * Ownership and visibility scope for a registered skill.
+ */
+export type SkillScopeKind = 'system' | 'personal' | 'team' | 'extension';
+
+/**
+ * Durable journal action recorded when a session loads or unloads a skill.
+ */
+export type SkillSessionAction = 'loaded' | 'unloaded';
+
+/**
+ * Single durable event row in `skill_session_journal`.
+ */
+export type SkillSessionJournalEntry = {
+    /**
+     * Durable action (`loaded` or `unloaded`).
+     */
+    action: SkillSessionAction;
+    /**
+     * Event timestamp (UTC).
+     */
+    createdAt: string;
+    /**
+     * Journal entry UUID.
+     */
+    id: string;
+    /**
+     * The user message (counted from 0) a routed load rode with; absent for explicit loads.
+     */
+    requestIndex?: number | null;
+    /**
+     * Skill revision UUID associated with the event.
+     */
+    revisionId: string;
+    /**
+     * Runtime session identifier.
+     */
+    sessionId: string;
+    /**
+     * Skill UUID loaded or unloaded.
+     */
+    skillId: string;
+};
+
+/**
+ * Resolved durable skill state for a runtime session.
+ */
+export type SkillSessionState = {
+    /**
+     * Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.
+     */
+    effectiveSkills: Array<ActiveSessionSkill>;
+    /**
+     * Chronological durable load/unload journal for this session.
+     */
+    journal: Array<SkillSessionJournalEntry>;
+    /**
+     * Skills currently in `loaded` state after folding the durable journal.
+     */
+    loadedSkills: Array<ActiveSessionSkill>;
+    /**
+     * Runtime session identifier.
+     */
+    sessionId: string;
 };
 
 /**
@@ -30542,6 +31194,46 @@ export type TimerState = {
 };
 
 /**
+ * Request payload for `POST /skills/v1/skills/{skill_id}/toggle`.
+ */
+export type ToggleRegisteredSkillCommand = {
+    /**
+     * Desired runtime enabled state (`true` = active immediately, `false` = disabled immediately).
+     */
+    enabled: boolean;
+    /**
+     * Optional pinned revision UUID for this installation.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Optional team UUID to toggle at team installation level instead of personal level.
+     */
+    teamId?: string | null;
+};
+
+/**
+ * Response from `POST /skills/v1/skills/{skill_id}/toggle`.
+ */
+export type ToggleRegisteredSkillResponse = {
+    /**
+     * Effective enabled state after the toggle.
+     */
+    enabled: boolean;
+    /**
+     * Optional pinned revision UUID on the installation record.
+     */
+    pinnedRevisionId?: string | null;
+    /**
+     * Toggled skill UUID.
+     */
+    skillId: string;
+    /**
+     * Timestamp of the toggle mutation (UTC).
+     */
+    updatedAt: string;
+};
+
+/**
  * A column a table's changes since some version touched.
  */
 export type TouchedColumn = {
@@ -31178,6 +31870,36 @@ export type UpdateProjectTemplateRequest = {
      * Revision observed when editing began.
      */
     revision: number;
+};
+
+/**
+ * Request payload for `PATCH /skills/v1/skills/{skill_id}`.
+ */
+export type UpdateRegisteredSkillCommand = {
+    /**
+     * Optional new description.
+     */
+    description?: string | null;
+    /**
+     * Optional frontmatter JSON stored with a newly published revision.
+     */
+    frontmatterJson?: unknown;
+    /**
+     * When set, appends a new immutable `skill_revisions` entry with verified SHA-256 digest.
+     */
+    markdownBody?: string | null;
+    /**
+     * Optional new slug.
+     */
+    slug?: string | null;
+    /**
+     * Optional replacement tag list.
+     */
+    tags?: Array<string> | null;
+    /**
+     * Optional new title.
+     */
+    title?: string | null;
 };
 
 export type UpdateSavedViewDefinitionRequest = {
@@ -42209,6 +42931,67 @@ export type ExtensionsConsentResponses = {
 
 export type ExtensionsConsentResponse = ExtensionsConsentResponses[keyof ExtensionsConsentResponses];
 
+export type ExtensionsSafeModeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode';
+};
+
+export type ExtensionsSafeModeErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeError = ExtensionsSafeModeErrors[keyof ExtensionsSafeModeErrors];
+
+export type ExtensionsSafeModeResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeResponse = ExtensionsSafeModeResponses[keyof ExtensionsSafeModeResponses];
+
+export type ExtensionsSafeModeEnterData = {
+    body: ExtensionSafeModeEnter;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode';
+};
+
+export type ExtensionsSafeModeEnterErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeEnterError = ExtensionsSafeModeEnterErrors[keyof ExtensionsSafeModeEnterErrors];
+
+export type ExtensionsSafeModeEnterResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeEnterResponse = ExtensionsSafeModeEnterResponses[keyof ExtensionsSafeModeEnterResponses];
+
+export type ExtensionsSafeModeExitData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode/exit';
+};
+
+export type ExtensionsSafeModeExitErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeExitError = ExtensionsSafeModeExitErrors[keyof ExtensionsSafeModeExitErrors];
+
+export type ExtensionsSafeModeExitResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeExitResponse = ExtensionsSafeModeExitResponses[keyof ExtensionsSafeModeExitResponses];
+
 export type ExternalChatsData = {
     body?: never;
     path?: never;
@@ -47211,6 +47994,350 @@ export type PatchViewHandlerError = PatchViewHandlerErrors[keyof PatchViewHandle
 export type PatchViewHandlerResponses = {
     200: unknown;
 };
+
+export type SkillsV1ListBindingsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional target entity kind filter.
+         */
+        targetKind?: null | SkillBindingTargetKind;
+        /**
+         * Optional target entity ID filter.
+         */
+        targetId?: string | null;
+        /**
+         * Optional skill UUID filter.
+         */
+        skillId?: string | null;
+    };
+    url: '/skills/v1/bindings';
+};
+
+export type SkillsV1ListBindingsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ListBindingsError = SkillsV1ListBindingsErrors[keyof SkillsV1ListBindingsErrors];
+
+export type SkillsV1ListBindingsResponses = {
+    200: ListSkillBindingsResponse;
+};
+
+export type SkillsV1ListBindingsResponse = SkillsV1ListBindingsResponses[keyof SkillsV1ListBindingsResponses];
+
+export type SkillsV1CreateBindingData = {
+    body: CreateSkillBindingCommand;
+    path?: never;
+    query?: never;
+    url: '/skills/v1/bindings';
+};
+
+export type SkillsV1CreateBindingErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1CreateBindingError = SkillsV1CreateBindingErrors[keyof SkillsV1CreateBindingErrors];
+
+export type SkillsV1CreateBindingResponses = {
+    200: SkillBindingRecord;
+};
+
+export type SkillsV1CreateBindingResponse = SkillsV1CreateBindingResponses[keyof SkillsV1CreateBindingResponses];
+
+export type SkillsV1DeleteBindingData = {
+    body?: never;
+    path: {
+        /**
+         * Skill binding UUID
+         */
+        binding_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/bindings/{binding_id}';
+};
+
+export type SkillsV1DeleteBindingErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1DeleteBindingError = SkillsV1DeleteBindingErrors[keyof SkillsV1DeleteBindingErrors];
+
+export type SkillsV1DeleteBindingResponses = {
+    200: DeleteSkillBindingResponse;
+};
+
+export type SkillsV1DeleteBindingResponse = SkillsV1DeleteBindingResponses[keyof SkillsV1DeleteBindingResponses];
+
+export type SkillsV1GetSessionData = {
+    body?: never;
+    path: {
+        /**
+         * Runtime session identifier
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/sessions/{session_id}';
+};
+
+export type SkillsV1GetSessionErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1GetSessionError = SkillsV1GetSessionErrors[keyof SkillsV1GetSessionErrors];
+
+export type SkillsV1GetSessionResponses = {
+    200: SkillSessionState;
+};
+
+export type SkillsV1GetSessionResponse = SkillsV1GetSessionResponses[keyof SkillsV1GetSessionResponses];
+
+export type SkillsV1LoadSessionSkillData = {
+    body: SessionLoadSkillCommand;
+    path: {
+        /**
+         * Runtime session identifier
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/sessions/{session_id}/load';
+};
+
+export type SkillsV1LoadSessionSkillErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1LoadSessionSkillError = SkillsV1LoadSessionSkillErrors[keyof SkillsV1LoadSessionSkillErrors];
+
+export type SkillsV1LoadSessionSkillResponses = {
+    200: SkillSessionState;
+};
+
+export type SkillsV1LoadSessionSkillResponse = SkillsV1LoadSessionSkillResponses[keyof SkillsV1LoadSessionSkillResponses];
+
+export type SkillsV1UnloadSessionSkillData = {
+    body: SessionUnloadSkillCommand;
+    path: {
+        /**
+         * Runtime session identifier
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/sessions/{session_id}/unload';
+};
+
+export type SkillsV1UnloadSessionSkillErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1UnloadSessionSkillError = SkillsV1UnloadSessionSkillErrors[keyof SkillsV1UnloadSessionSkillErrors];
+
+export type SkillsV1UnloadSessionSkillResponses = {
+    200: SkillSessionState;
+};
+
+export type SkillsV1UnloadSessionSkillResponse = SkillsV1UnloadSessionSkillResponses[keyof SkillsV1UnloadSessionSkillResponses];
+
+export type SkillsV1ListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional scope filter (`system`, `personal`, `team`, or `extension`).
+         */
+        scopeKind?: null | SkillScopeKind;
+        /**
+         * When `true`, return only skills whose effective runtime `enabled` flag is `true`.
+         */
+        enabledOnly?: boolean | null;
+        /**
+         * Case-insensitive substring filter over title, slug, description, and tags.
+         */
+        query?: string | null;
+        /**
+         * Optional exact lowercase tag filter.
+         */
+        tag?: string | null;
+        /**
+         * Optional team UUID filter.
+         */
+        teamId?: string | null;
+        /**
+         * Include archived personal/team skills when `true`.
+         */
+        includeArchived?: boolean | null;
+    };
+    url: '/skills/v1/skills';
+};
+
+export type SkillsV1ListErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ListError = SkillsV1ListErrors[keyof SkillsV1ListErrors];
+
+export type SkillsV1ListResponses = {
+    200: ListRegisteredSkillsResponse;
+};
+
+export type SkillsV1ListResponse = SkillsV1ListResponses[keyof SkillsV1ListResponses];
+
+export type SkillsV1CreateData = {
+    body: CreateRegisteredSkillCommand;
+    path?: never;
+    query?: never;
+    url: '/skills/v1/skills';
+};
+
+export type SkillsV1CreateErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1CreateError = SkillsV1CreateErrors[keyof SkillsV1CreateErrors];
+
+export type SkillsV1CreateResponses = {
+    200: RegisteredSkillDetail;
+};
+
+export type SkillsV1CreateResponse = SkillsV1CreateResponses[keyof SkillsV1CreateResponses];
+
+export type SkillsV1ArchiveData = {
+    body?: never;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}';
+};
+
+export type SkillsV1ArchiveErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ArchiveError = SkillsV1ArchiveErrors[keyof SkillsV1ArchiveErrors];
+
+export type SkillsV1ArchiveResponses = {
+    200: ArchiveRegisteredSkillResponse;
+};
+
+export type SkillsV1ArchiveResponse = SkillsV1ArchiveResponses[keyof SkillsV1ArchiveResponses];
+
+export type SkillsV1GetData = {
+    body?: never;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}';
+};
+
+export type SkillsV1GetErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1GetError = SkillsV1GetErrors[keyof SkillsV1GetErrors];
+
+export type SkillsV1GetResponses = {
+    200: RegisteredSkillDetail;
+};
+
+export type SkillsV1GetResponse = SkillsV1GetResponses[keyof SkillsV1GetResponses];
+
+export type SkillsV1UpdateData = {
+    body: UpdateRegisteredSkillCommand;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}';
+};
+
+export type SkillsV1UpdateErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1UpdateError = SkillsV1UpdateErrors[keyof SkillsV1UpdateErrors];
+
+export type SkillsV1UpdateResponses = {
+    200: RegisteredSkillDetail;
+};
+
+export type SkillsV1UpdateResponse = SkillsV1UpdateResponses[keyof SkillsV1UpdateResponses];
+
+export type SkillsV1ToggleData = {
+    body: ToggleRegisteredSkillCommand;
+    path: {
+        /**
+         * Registered skill UUID
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/skills/v1/skills/{skill_id}/toggle';
+};
+
+export type SkillsV1ToggleErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SkillsV1ToggleError = SkillsV1ToggleErrors[keyof SkillsV1ToggleErrors];
+
+export type SkillsV1ToggleResponses = {
+    200: ToggleRegisteredSkillResponse;
+};
+
+export type SkillsV1ToggleResponse = SkillsV1ToggleResponses[keyof SkillsV1ToggleResponses];
 
 export type ListSlackImportsData = {
     body?: never;

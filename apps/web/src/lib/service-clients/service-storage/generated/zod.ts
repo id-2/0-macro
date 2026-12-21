@@ -45961,6 +45961,16 @@ export const extensionsEffectiveResponse = zod
       .array(
         zod
           .object({
+            enabledByAgent: zod
+              .boolean()
+              .optional()
+              .describe('Whether an agent turned it on for a time.'),
+            expiresAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe(
+                'End of a temporary enable; absent when the package stays on.'
+              ),
             grantedCapabilities: zod
               .array(zod.string())
               .describe('Live granted capabilities admitted by team policy.'),
@@ -45980,6 +45990,33 @@ export const extensionsEffectiveResponse = zod
           )
       )
       .describe('Enabled, policy-admitted packages sorted by package id.'),
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+    slotHolders: zod
+      .record(zod.string(), zod.string())
+      .optional()
+      .describe(
+        'Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>\/<contribution id>`.\nThe service picks it; a place without an entry shows its built-in view.'
+      ),
   })
   .describe(
     "The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,\nand packages denied by team policy are excluded."
@@ -46680,6 +46717,8 @@ export const extensionsPlanHeader = zod.object({
   'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
 });
 
+export const extensionsPlanBodyChangesItemTtlMin = 0;
+
 export const extensionsPlanBody = zod
   .object({
     changes: zod
@@ -46715,6 +46754,13 @@ export const extensionsPlanBody = zod
               .describe(
                 'New setting values for `configure`; validated against the manifest by the service.'
               ),
+            ttl: zod
+              .number()
+              .min(extensionsPlanBodyChangesItemTtlMin)
+              .nullish()
+              .describe(
+                'Seconds an `enable` lasts before it turns back, at most 3600.'
+              ),
             version: zod
               .string()
               .nullish()
@@ -46727,6 +46773,8 @@ export const extensionsPlanBody = zod
       .describe('One to 16 changes.'),
   })
   .describe('Request body of the plan route.');
+
+export const extensionsPlanResponseChangesItemTtlMin = 0;
 
 export const extensionsPlanResponseEffectBlastRadiusAgentsAffectedMin = 0;
 
@@ -46768,6 +46816,13 @@ export const extensionsPlanResponse = zod
               .nullish()
               .describe(
                 'New setting values for `configure`; validated against the manifest by the service.'
+              ),
+            ttl: zod
+              .number()
+              .min(extensionsPlanResponseChangesItemTtlMin)
+              .nullish()
+              .describe(
+                'Seconds an `enable` lasts before it turns back, at most 3600.'
               ),
             version: zod
               .string()
@@ -46900,6 +46955,106 @@ export const extensionsConsentResponse = zod
       .describe('After this instant the consent is unusable.'),
   })
   .describe('A stored consent row.');
+
+/**
+ * @summary Read the caller's safe mode record.
+ */
+export const extensionsSafeModeResponse = zod
+  .object({
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+  })
+  .describe('Answer of the safe mode endpoints.');
+
+/**
+ * @summary Enter safe mode: no package runs for the caller until a person leaves it. Narrows rights, needs no consent.
+ */
+export const extensionsSafeModeEnterBody = zod
+  .object({
+    deviceId: zod.string().nullish().describe('Reporting device.'),
+    reason: zod
+      .enum(['manual', 'launch', 'crash_loop', 'agent'])
+      .describe('Why safe mode is on.'),
+    suspects: zod
+      .array(zod.string())
+      .optional()
+      .describe('Package ids whose load was cut, for `crash_loop`.'),
+  })
+  .describe('Body of `POST \/safe-mode`.');
+
+export const extensionsSafeModeEnterResponse = zod
+  .object({
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+  })
+  .describe('Answer of the safe mode endpoints.');
+
+/**
+ * @summary Leave safe mode. A person only: a program credential gets `program_cannot_consent`.
+ */
+export const extensionsSafeModeExitResponse = zod
+  .object({
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+  })
+  .describe('Answer of the safe mode endpoints.');
 
 /**
  * @summary List external chats the caller can view, including without a provider account.
@@ -102917,6 +103072,1269 @@ export const patchViewHandlerBody = zod.object({
   config: zod.unknown().optional(),
   name: zod.string().nullish(),
 });
+
+/**
+ * @summary List versioned skill bindings filtered by target kind, target ID, or skill ID.
+ */
+export const skillsV1ListBindingsQueryParams = zod.object({
+  targetKind: zod
+    .union([
+      zod.null(),
+      zod
+        .enum(['agent', 'routine', 'teammate'])
+        .describe(
+          'Entity target kind that a versioned skill revision can be bound to.'
+        ),
+    ])
+    .optional()
+    .describe('Optional target entity kind filter.'),
+  targetId: zod
+    .string()
+    .nullish()
+    .describe('Optional target entity ID filter.'),
+  skillId: zod.uuid().nullish().describe('Optional skill UUID filter.'),
+});
+
+export const skillsV1ListBindingsResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Matching version-pinned bindings visible to the caller.'),
+  })
+  .describe('Response from `GET \/skills\/v1\/bindings`.');
+
+/**
+ * @summary Bind a versioned skill revision with verified SHA-256 digest to a Custom Agent, Routine, Teammate, or Project.
+ */
+export const skillsV1CreateBindingBody = zod
+  .object({
+    expectedSha256: zod
+      .string()
+      .nullish()
+      .describe(
+        'Optional expected 64-character hex SHA-256 digest verified before persisting the binding.'
+      ),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional specific revision UUID to pin (defaults to the skill's latest revision)."
+      ),
+    skillId: zod.uuid().describe('Skill UUID to bind.'),
+    targetId: zod.string().describe('Target entity identifier.'),
+    targetKind: zod
+      .enum(['agent', 'routine', 'teammate'])
+      .describe(
+        'Entity target kind that a versioned skill revision can be bound to.'
+      ),
+  })
+  .describe('Request payload for `POST \/skills\/v1\/bindings`.');
+
+export const skillsV1CreateBindingResponse = zod
+  .object({
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    createdBy: zod.string().describe('User ID that created the binding.'),
+    id: zod.uuid().describe('Binding UUID.'),
+    pinnedRevisionId: zod.uuid().describe('Pinned immutable revision UUID.'),
+    pinnedRevisionNumber: zod
+      .number()
+      .describe('Pinned 1-based revision number.'),
+    pinnedSha256: zod
+      .string()
+      .describe(
+        'Verified 64-character hex SHA-256 digest of the pinned revision.'
+      ),
+    skillId: zod.uuid().describe('Bound skill UUID.'),
+    skillSlug: zod
+      .string()
+      .describe('Bound skill slug for display and routing.'),
+    skillTitle: zod.string().describe('Bound skill title.'),
+    targetId: zod.string().describe('Bound target entity identifier.'),
+    targetKind: zod
+      .enum(['agent', 'routine', 'teammate'])
+      .describe(
+        'Entity target kind that a versioned skill revision can be bound to.'
+      ),
+  })
+  .describe(
+    'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+  );
+
+/**
+ * @summary Unbind a versioned skill binding by binding UUID.
+ */
+export const skillsV1DeleteBindingParams = zod.object({
+  binding_id: zod.uuid().describe('Skill binding UUID'),
+});
+
+export const skillsV1DeleteBindingResponse = zod
+  .object({
+    bindingId: zod.uuid().describe('Deleted binding UUID.'),
+    deleted: zod.boolean().describe('Always `true` once removed.'),
+  })
+  .describe('Response from `DELETE \/skills\/v1\/bindings\/{binding_id}`.');
+
+/**
+ * @summary Resolve durable loaded and effective active skills for a runtime session.
+ */
+export const skillsV1GetSessionParams = zod.object({
+  session_id: zod.string().describe('Runtime session identifier'),
+});
+
+export const skillsV1GetSessionResponse = zod
+  .object({
+    effectiveSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.'
+      ),
+    journal: zod
+      .array(
+        zod
+          .object({
+            action: zod
+              .enum(['loaded', 'unloaded'])
+              .describe(
+                'Durable journal action recorded when a session loads or unloads a skill.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Event timestamp (UTC).'),
+            id: zod.uuid().describe('Journal entry UUID.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) a routed load rode with; absent for explicit loads.'
+              ),
+            revisionId: zod
+              .uuid()
+              .describe('Skill revision UUID associated with the event.'),
+            sessionId: zod.string().describe('Runtime session identifier.'),
+            skillId: zod.uuid().describe('Skill UUID loaded or unloaded.'),
+          })
+          .describe('Single durable event row in `skill_session_journal`.')
+      )
+      .describe('Chronological durable load\/unload journal for this session.'),
+    loadedSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Skills currently in `loaded` state after folding the durable journal.'
+      ),
+    sessionId: zod.string().describe('Runtime session identifier.'),
+  })
+  .describe('Resolved durable skill state for a runtime session.');
+
+/**
+ * @summary Durably load a skill revision into a runtime session and return updated effective session state.
+ */
+export const skillsV1LoadSessionSkillParams = zod.object({
+  session_id: zod.string().describe('Runtime session identifier'),
+});
+
+export const skillsV1LoadSessionSkillBody = zod
+  .object({
+    revisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Optional explicit revision UUID to load (defaults to pinned installation revision or latest).'
+      ),
+    skillId: zod
+      .uuid()
+      .nullish()
+      .describe('Skill UUID to load (provide `skill_id` or `slug`).'),
+    slug: zod
+      .string()
+      .nullish()
+      .describe('Skill slug to load when `skill_id` is omitted.'),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/sessions\/{session_id}\/load`.'
+  );
+
+export const skillsV1LoadSessionSkillResponse = zod
+  .object({
+    effectiveSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.'
+      ),
+    journal: zod
+      .array(
+        zod
+          .object({
+            action: zod
+              .enum(['loaded', 'unloaded'])
+              .describe(
+                'Durable journal action recorded when a session loads or unloads a skill.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Event timestamp (UTC).'),
+            id: zod.uuid().describe('Journal entry UUID.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) a routed load rode with; absent for explicit loads.'
+              ),
+            revisionId: zod
+              .uuid()
+              .describe('Skill revision UUID associated with the event.'),
+            sessionId: zod.string().describe('Runtime session identifier.'),
+            skillId: zod.uuid().describe('Skill UUID loaded or unloaded.'),
+          })
+          .describe('Single durable event row in `skill_session_journal`.')
+      )
+      .describe('Chronological durable load\/unload journal for this session.'),
+    loadedSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Skills currently in `loaded` state after folding the durable journal.'
+      ),
+    sessionId: zod.string().describe('Runtime session identifier.'),
+  })
+  .describe('Resolved durable skill state for a runtime session.');
+
+/**
+ * @summary Durably unload a skill from a runtime session and return updated effective session state.
+ */
+export const skillsV1UnloadSessionSkillParams = zod.object({
+  session_id: zod.string().describe('Runtime session identifier'),
+});
+
+export const skillsV1UnloadSessionSkillBody = zod
+  .object({
+    skillId: zod
+      .uuid()
+      .nullish()
+      .describe('Skill UUID to unload (provide `skill_id` or `slug`).'),
+    slug: zod
+      .string()
+      .nullish()
+      .describe('Skill slug to unload when `skill_id` is omitted.'),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/sessions\/{session_id}\/unload`.'
+  );
+
+export const skillsV1UnloadSessionSkillResponse = zod
+  .object({
+    effectiveSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.'
+      ),
+    journal: zod
+      .array(
+        zod
+          .object({
+            action: zod
+              .enum(['loaded', 'unloaded'])
+              .describe(
+                'Durable journal action recorded when a session loads or unloads a skill.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Event timestamp (UTC).'),
+            id: zod.uuid().describe('Journal entry UUID.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) a routed load rode with; absent for explicit loads.'
+              ),
+            revisionId: zod
+              .uuid()
+              .describe('Skill revision UUID associated with the event.'),
+            sessionId: zod.string().describe('Runtime session identifier.'),
+            skillId: zod.uuid().describe('Skill UUID loaded or unloaded.'),
+          })
+          .describe('Single durable event row in `skill_session_journal`.')
+      )
+      .describe('Chronological durable load\/unload journal for this session.'),
+    loadedSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Skills currently in `loaded` state after folding the durable journal.'
+      ),
+    sessionId: zod.string().describe('Runtime session identifier.'),
+  })
+  .describe('Resolved durable skill state for a runtime session.');
+
+/**
+ * @summary List merged starter, personal, team, and extension skills with effective `enabled` state and active bindings count.
+ */
+export const skillsV1ListQueryParams = zod.object({
+  scopeKind: zod
+    .union([
+      zod.null(),
+      zod
+        .enum(['system', 'personal', 'team', 'extension'])
+        .describe('Ownership and visibility scope for a registered skill.'),
+    ])
+    .optional()
+    .describe(
+      'Optional scope filter (`system`, `personal`, `team`, or `extension`).'
+    ),
+  enabledOnly: zod
+    .boolean()
+    .nullish()
+    .describe(
+      'When `true`, return only skills whose effective runtime `enabled` flag is `true`.'
+    ),
+  query: zod
+    .string()
+    .nullish()
+    .describe(
+      'Case-insensitive substring filter over title, slug, description, and tags.'
+    ),
+  tag: zod.string().nullish().describe('Optional exact lowercase tag filter.'),
+  teamId: zod.uuid().nullish().describe('Optional team UUID filter.'),
+  includeArchived: zod
+    .boolean()
+    .nullish()
+    .describe('Include archived personal\/team skills when `true`.'),
+});
+
+export const skillsV1ListResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            activeBindingsCount: zod
+              .number()
+              .describe(
+                'Count of active target bindings referencing this skill.'
+              ),
+            archivedAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe('Archive timestamp when soft-deleted.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            description: zod
+              .string()
+              .describe(
+                'Short summary description used in catalog cards and routing.'
+              ),
+            enabled: zod
+              .boolean()
+              .describe('Effective runtime enabled state for the caller.'),
+            extensionPackageId: zod
+              .string()
+              .nullish()
+              .describe('Extension package ID for `extension` skills.'),
+            forkedFromSkillId: zod
+              .uuid()
+              .nullish()
+              .describe(
+                'Source skill UUID when forked from a starter or shared skill.'
+              ),
+            id: zod.uuid().describe('Skill UUID.'),
+            latestContentSha256: zod
+              .string()
+              .describe(
+                "SHA-256 digest of the latest revision's markdown body."
+              ),
+            latestRevisionId: zod
+              .uuid()
+              .describe('Latest immutable revision UUID.'),
+            latestRevisionNumber: zod
+              .number()
+              .describe('Latest 1-based revision number.'),
+            ownerTeamId: zod
+              .uuid()
+              .nullish()
+              .describe('Owner team UUID for `team` skills.'),
+            ownerUserId: zod
+              .string()
+              .nullish()
+              .describe('Owner user ID for `personal` skills.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .nullish()
+              .describe(
+                "Optional revision UUID pinned by the caller's installation preference."
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            slug: zod
+              .string()
+              .describe('URL-safe slug unique within its active scope.'),
+            tags: zod
+              .array(zod.string())
+              .describe('Normalized lowercase tags.'),
+            title: zod.string().describe('Human-readable title.'),
+            updatedAt: zod.iso
+              .datetime({})
+              .describe('Last metadata or revision update timestamp (UTC).'),
+          })
+          .describe(
+            'Summary card row for a registered skill in `\/skills\/v1\/skills`.'
+          )
+      )
+      .describe(
+        'Merged starter, personal, team, and extension skills visible to the caller.'
+      ),
+  })
+  .describe('Catalog response from `GET \/skills\/v1\/skills`.');
+
+/**
+ * @summary Create a personal or team skill, or fork a starter/shared skill, persisting revision 1 with verified SHA-256 digest.
+ */
+export const skillsV1CreateBody = zod
+  .object({
+    description: zod
+      .string()
+      .nullish()
+      .describe(
+        'Short description (inherits source description when forking if omitted).'
+      ),
+    forkFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Optional source skill UUID to fork from (starter, personal, team, or extension).'
+      ),
+    frontmatterJson: zod
+      .unknown()
+      .optional()
+      .describe('Optional structured frontmatter JSON object.'),
+    markdownBody: zod
+      .string()
+      .nullish()
+      .describe(
+        'Initial revision 1 markdown instructions (inherits source markdown when forking if omitted).'
+      ),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owning team UUID when creating or forking a `team` skill.'),
+    scopeKind: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['system', 'personal', 'team', 'extension'])
+          .describe('Ownership and visibility scope for a registered skill.'),
+      ])
+      .optional(),
+    slug: zod
+      .string()
+      .nullish()
+      .describe('Optional explicit slug; derived from `title` when omitted.'),
+    tags: zod
+      .array(zod.string())
+      .nullish()
+      .describe(
+        'Tags applied to the skill (inherits source tags when forking if omitted).'
+      ),
+    title: zod
+      .string()
+      .nullish()
+      .describe(
+        'Skill title (optional when forking; defaults to `<Source Title> (Fork)`).'
+      ),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/skills` (create from scratch or fork an existing skill).'
+  );
+
+export const skillsV1CreateResponse = zod
+  .object({
+    activeBindingsCount: zod
+      .number()
+      .describe('Count of active target bindings referencing this skill.'),
+    archivedAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('Archive timestamp when soft-deleted.'),
+    bindings: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Active bindings referencing this skill.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    description: zod.string().describe('Short summary description.'),
+    enabled: zod
+      .boolean()
+      .describe('Effective runtime enabled state for the caller.'),
+    extensionPackageId: zod
+      .string()
+      .nullish()
+      .describe('Extension package ID for `extension` skills.'),
+    forkedFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Source skill UUID when forked from a starter or shared skill.'
+      ),
+    id: zod.uuid().describe('Skill UUID.'),
+    latestContentSha256: zod
+      .string()
+      .describe("SHA-256 digest of the latest revision's markdown body."),
+    latestFrontmatterJson: zod
+      .unknown()
+      .describe("Latest revision's frontmatter JSON metadata."),
+    latestMarkdownBody: zod
+      .string()
+      .describe("Latest revision's full markdown instructions."),
+    latestRevisionId: zod.uuid().describe('Latest immutable revision UUID.'),
+    latestRevisionNumber: zod
+      .number()
+      .describe('Latest 1-based revision number.'),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owner team UUID for `team` skills.'),
+    ownerUserId: zod
+      .string()
+      .nullish()
+      .describe('Owner user ID for `personal` skills.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional revision UUID pinned by the caller's installation preference."
+      ),
+    revisions: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Lowercase hex SHA-256 digest of `markdown_body`.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe(
+                'Actor user ID or `\"system\"` that published this revision.'
+              ),
+            frontmatterJson: zod
+              .unknown()
+              .describe(
+                'Structured frontmatter metadata captured with this revision.'
+              ),
+            id: zod.uuid().describe('Revision UUID.'),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown body for this revision.'),
+            revisionNumber: zod
+              .number()
+              .describe('Monotonically increasing 1-based revision number.'),
+            skillId: zod.uuid().describe('Owning skill UUID.'),
+          })
+          .describe(
+            "Immutable append-only revision of a skill's markdown instructions."
+          )
+      )
+      .describe('Immutable revision history ordered newest first.'),
+    scopeKind: zod
+      .enum(['system', 'personal', 'team', 'extension'])
+      .describe('Ownership and visibility scope for a registered skill.'),
+    slug: zod
+      .string()
+      .describe('URL-safe slug unique within its active scope.'),
+    tags: zod.array(zod.string()).describe('Normalized lowercase tags.'),
+    title: zod.string().describe('Human-readable title.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Last metadata or revision update timestamp (UTC).'),
+  })
+  .describe(
+    'Full skill detail including latest markdown instructions, revision history, and target bindings.'
+  );
+
+/**
+ * @summary Fetch full skill detail including latest markdown instructions, immutable revision history, and target bindings.
+ */
+export const skillsV1GetParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1GetResponse = zod
+  .object({
+    activeBindingsCount: zod
+      .number()
+      .describe('Count of active target bindings referencing this skill.'),
+    archivedAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('Archive timestamp when soft-deleted.'),
+    bindings: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Active bindings referencing this skill.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    description: zod.string().describe('Short summary description.'),
+    enabled: zod
+      .boolean()
+      .describe('Effective runtime enabled state for the caller.'),
+    extensionPackageId: zod
+      .string()
+      .nullish()
+      .describe('Extension package ID for `extension` skills.'),
+    forkedFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Source skill UUID when forked from a starter or shared skill.'
+      ),
+    id: zod.uuid().describe('Skill UUID.'),
+    latestContentSha256: zod
+      .string()
+      .describe("SHA-256 digest of the latest revision's markdown body."),
+    latestFrontmatterJson: zod
+      .unknown()
+      .describe("Latest revision's frontmatter JSON metadata."),
+    latestMarkdownBody: zod
+      .string()
+      .describe("Latest revision's full markdown instructions."),
+    latestRevisionId: zod.uuid().describe('Latest immutable revision UUID.'),
+    latestRevisionNumber: zod
+      .number()
+      .describe('Latest 1-based revision number.'),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owner team UUID for `team` skills.'),
+    ownerUserId: zod
+      .string()
+      .nullish()
+      .describe('Owner user ID for `personal` skills.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional revision UUID pinned by the caller's installation preference."
+      ),
+    revisions: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Lowercase hex SHA-256 digest of `markdown_body`.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe(
+                'Actor user ID or `\"system\"` that published this revision.'
+              ),
+            frontmatterJson: zod
+              .unknown()
+              .describe(
+                'Structured frontmatter metadata captured with this revision.'
+              ),
+            id: zod.uuid().describe('Revision UUID.'),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown body for this revision.'),
+            revisionNumber: zod
+              .number()
+              .describe('Monotonically increasing 1-based revision number.'),
+            skillId: zod.uuid().describe('Owning skill UUID.'),
+          })
+          .describe(
+            "Immutable append-only revision of a skill's markdown instructions."
+          )
+      )
+      .describe('Immutable revision history ordered newest first.'),
+    scopeKind: zod
+      .enum(['system', 'personal', 'team', 'extension'])
+      .describe('Ownership and visibility scope for a registered skill.'),
+    slug: zod
+      .string()
+      .describe('URL-safe slug unique within its active scope.'),
+    tags: zod.array(zod.string()).describe('Normalized lowercase tags.'),
+    title: zod.string().describe('Human-readable title.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Last metadata or revision update timestamp (UTC).'),
+  })
+  .describe(
+    'Full skill detail including latest markdown instructions, revision history, and target bindings.'
+  );
+
+/**
+ * @summary Soft-archive a personal or team skill.
+ */
+export const skillsV1ArchiveParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1ArchiveResponse = zod
+  .object({
+    archivedAt: zod.iso.datetime({}).describe('Archive timestamp (UTC).'),
+    skillId: zod.uuid().describe('Archived skill UUID.'),
+  })
+  .describe('Response from `DELETE \/skills\/v1\/skills\/{skill_id}`.');
+
+/**
+ * @summary Update skill metadata or publish a new immutable `skill_revisions` entry with verified SHA-256 digest.
+ */
+export const skillsV1UpdateParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1UpdateBody = zod
+  .object({
+    description: zod.string().nullish().describe('Optional new description.'),
+    frontmatterJson: zod
+      .unknown()
+      .optional()
+      .describe(
+        'Optional frontmatter JSON stored with a newly published revision.'
+      ),
+    markdownBody: zod
+      .string()
+      .nullish()
+      .describe(
+        'When set, appends a new immutable `skill_revisions` entry with verified SHA-256 digest.'
+      ),
+    slug: zod.string().nullish().describe('Optional new slug.'),
+    tags: zod
+      .array(zod.string())
+      .nullish()
+      .describe('Optional replacement tag list.'),
+    title: zod.string().nullish().describe('Optional new title.'),
+  })
+  .describe('Request payload for `PATCH \/skills\/v1\/skills\/{skill_id}`.');
+
+export const skillsV1UpdateResponse = zod
+  .object({
+    activeBindingsCount: zod
+      .number()
+      .describe('Count of active target bindings referencing this skill.'),
+    archivedAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('Archive timestamp when soft-deleted.'),
+    bindings: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Active bindings referencing this skill.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    description: zod.string().describe('Short summary description.'),
+    enabled: zod
+      .boolean()
+      .describe('Effective runtime enabled state for the caller.'),
+    extensionPackageId: zod
+      .string()
+      .nullish()
+      .describe('Extension package ID for `extension` skills.'),
+    forkedFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Source skill UUID when forked from a starter or shared skill.'
+      ),
+    id: zod.uuid().describe('Skill UUID.'),
+    latestContentSha256: zod
+      .string()
+      .describe("SHA-256 digest of the latest revision's markdown body."),
+    latestFrontmatterJson: zod
+      .unknown()
+      .describe("Latest revision's frontmatter JSON metadata."),
+    latestMarkdownBody: zod
+      .string()
+      .describe("Latest revision's full markdown instructions."),
+    latestRevisionId: zod.uuid().describe('Latest immutable revision UUID.'),
+    latestRevisionNumber: zod
+      .number()
+      .describe('Latest 1-based revision number.'),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owner team UUID for `team` skills.'),
+    ownerUserId: zod
+      .string()
+      .nullish()
+      .describe('Owner user ID for `personal` skills.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional revision UUID pinned by the caller's installation preference."
+      ),
+    revisions: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Lowercase hex SHA-256 digest of `markdown_body`.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe(
+                'Actor user ID or `\"system\"` that published this revision.'
+              ),
+            frontmatterJson: zod
+              .unknown()
+              .describe(
+                'Structured frontmatter metadata captured with this revision.'
+              ),
+            id: zod.uuid().describe('Revision UUID.'),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown body for this revision.'),
+            revisionNumber: zod
+              .number()
+              .describe('Monotonically increasing 1-based revision number.'),
+            skillId: zod.uuid().describe('Owning skill UUID.'),
+          })
+          .describe(
+            "Immutable append-only revision of a skill's markdown instructions."
+          )
+      )
+      .describe('Immutable revision history ordered newest first.'),
+    scopeKind: zod
+      .enum(['system', 'personal', 'team', 'extension'])
+      .describe('Ownership and visibility scope for a registered skill.'),
+    slug: zod
+      .string()
+      .describe('URL-safe slug unique within its active scope.'),
+    tags: zod.array(zod.string()).describe('Normalized lowercase tags.'),
+    title: zod.string().describe('Human-readable title.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Last metadata or revision update timestamp (UTC).'),
+  })
+  .describe(
+    'Full skill detail including latest markdown instructions, revision history, and target bindings.'
+  );
+
+/**
+ * @summary Toggle runtime `enabled` state for a skill immediately without restarting active sessions.
+ */
+export const skillsV1ToggleParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1ToggleBody = zod
+  .object({
+    enabled: zod
+      .boolean()
+      .describe(
+        'Desired runtime enabled state (`true` = active immediately, `false` = disabled immediately).'
+      ),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe('Optional pinned revision UUID for this installation.'),
+    teamId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Optional team UUID to toggle at team installation level instead of personal level.'
+      ),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/skills\/{skill_id}\/toggle`.'
+  );
+
+export const skillsV1ToggleResponse = zod
+  .object({
+    enabled: zod
+      .boolean()
+      .describe('Effective enabled state after the toggle.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe('Optional pinned revision UUID on the installation record.'),
+    skillId: zod.uuid().describe('Toggled skill UUID.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Timestamp of the toggle mutation (UTC).'),
+  })
+  .describe('Response from `POST \/skills\/v1\/skills\/{skill_id}\/toggle`.');
 
 /**
  * @summary List this administrator's team receipts, effective server limits and source binding.
