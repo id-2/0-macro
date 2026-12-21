@@ -118,6 +118,11 @@ import {
   renameItemHandler,
   updateSharingHandler,
 } from './EntityLifecycle';
+import {
+  extensionToolHandlers,
+  knowledgeBaseToolHandlers,
+  skillRegistryToolHandlers,
+} from './ExtensionAndLibraryTools';
 import { lazyFormsToolHandlers } from './FormsHandlers';
 import { generateImageHandler } from './GenerateImage';
 import { getThreadHandler } from './GetThread';
@@ -227,6 +232,9 @@ import {
 const toolHandlers: ToolHandlerMap<RenderContext> = {
   ...initiativeToolHandlers,
   ...timeTrackingHandlers,
+  ...extensionToolHandlers,
+  ...knowledgeBaseToolHandlers,
+  ...skillRegistryToolHandlers,
   ExecuteCode: executeCodeHandler,
   DescribeCodeTools: describeCodeToolsHandler,
   ReadCodeDocs: readCodeDocsHandler,

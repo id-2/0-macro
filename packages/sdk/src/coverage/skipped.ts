@@ -131,6 +131,13 @@ export const authExcluded = [
   'mergeGithubPullRequest',
   'oauth2Callback',
   'oauthRedirect',
+  // Signing up and signing in with a passkey happen in the app's own pages.
+  'completeRegistration',
+  'passkeyAssert',
+  'passkeyChallenge',
+  'passkeyLookup',
+  'passkeyRegister',
+  'reserveRegistrationHandle',
   'passwordLogin',
   'passwordlessCallback',
   'passwordlessLogin',
