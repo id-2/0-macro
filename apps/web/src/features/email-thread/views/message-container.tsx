@@ -199,6 +199,11 @@ export function MessageContainer(props: MessageContainerProps) {
       onFocus={scrollFocusedCardIntoView}
       onOpenAttachment={rendering.openAttachment}
       onDownloadAttachment={rendering.downloadAttachment}
+      onSaveToKb={
+        rendering.saveMessageToKb
+          ? () => rendering.saveMessageToKb?.(props.message)
+          : undefined
+      }
       hiddenActions={hiddenActions()}
       onReply={
         context.permissions().canReply

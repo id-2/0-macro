@@ -86037,6 +86037,163 @@ export const kbBootstrapResponse = zod
   );
 
 /**
+ * @summary Fetch a web page, feed, X post, YouTube video, arXiv paper, Reddit thread, or inline
+Telegram export and store every unique item as a Markdown Knowledge Base record.
+ */
+export const kbCaptureSourceBody = zod
+  .object({
+    databaseId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Target KB database ID (defaults to the caller's Universal Inbox database)."
+      ),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe(
+        'Target Group `\"Project\".\"id\"` (if omitted, records land in `inbox` state).'
+      ),
+    kind: zod
+      .enum([
+        'web_page',
+        'feed',
+        'x_post',
+        'youtube',
+        'arxiv',
+        'reddit',
+        'telegram_export',
+      ])
+      .describe('External knowledge source a capture request reads from.'),
+    payload: zod
+      .string()
+      .nullish()
+      .describe('Inline Telegram export JSON (`telegram_export` only).'),
+    tags: zod
+      .array(zod.string())
+      .optional()
+      .describe('Extra tag names applied to every captured record.'),
+    transcriptUrl: zod
+      .string()
+      .nullish()
+      .describe('Optional timed-text transcript URL (`youtube` only).'),
+    url: zod
+      .string()
+      .nullish()
+      .describe(
+        'Public `http(s)` URL of the page, feed, post, video, paper, or thread (all kinds except `telegram_export`).'
+      ),
+  })
+  .describe('Request body for `POST \/kb\/v1\/capture`.');
+
+export const kbCaptureSourceResponseDuplicateCountMin = 0;
+
+export const kbCaptureSourceResponseFetchedCountMin = 0;
+
+export const kbCaptureSourceResponseTruncatedCountMin = 0;
+
+export const kbCaptureSourceResponse = zod
+  .object({
+    duplicateCount: zod
+      .number()
+      .min(kbCaptureSourceResponseDuplicateCountMin)
+      .describe('Items dropped because their body duplicated an earlier item.'),
+    fetchedCount: zod
+      .number()
+      .min(kbCaptureSourceResponseFetchedCountMin)
+      .describe(
+        'Items the source returned before de-duplication and the item cap.'
+      ),
+    records: zod
+      .array(
+        zod
+          .object({
+            byteSize: zod
+              .number()
+              .describe('Raw byte length of captured payload.'),
+            captureSource: zod
+              .enum([
+                'upload',
+                'drag_drop',
+                'quick_capture',
+                'web_clipper',
+                'mail_forward',
+                'share',
+                'mcp',
+                'seed',
+              ])
+              .describe(
+                'Provenance channel through which a KB record entered the workspace.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            fileType: zod
+              .string()
+              .describe(
+                'Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).'
+              ),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe(
+                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+              ),
+            groupName: zod.string().nullish().describe('Current Group name.'),
+            id: zod.string().describe('`\"Document\".\"id\"`.'),
+            inboxState: zod
+              .enum(['inbox', 'filed', 'archived'])
+              .describe('Inbox triage lifecycle state for a KB record.'),
+            kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            name: zod.string().describe('Record title \/ filename.'),
+            rank: zod
+              .number()
+              .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            snippet: zod
+              .string()
+              .describe('Short preview snippet from extracted text.'),
+            sourceUrl: zod
+              .string()
+              .nullish()
+              .describe('Optional origin URL (Web Clipper).'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Applied tags.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uri: zod
+              .string()
+              .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
+          })
+          .describe(
+            'Condensed KB record row returned in search, Inbox, and Smart Group lists.'
+          )
+      )
+      .describe('Records created, in source order.'),
+    truncatedCount: zod
+      .number()
+      .min(kbCaptureSourceResponseTruncatedCountMin)
+      .describe(
+        'Items dropped because the source returned more than [`MAX_CAPTURE_ITEMS`].'
+      ),
+  })
+  .describe('Response body for `POST \/kb\/v1\/capture`.');
+
+/**
  * @summary Create a personal or team-shared Knowledge Base database.
  */
 export const kbCreateDatabaseBody = zod

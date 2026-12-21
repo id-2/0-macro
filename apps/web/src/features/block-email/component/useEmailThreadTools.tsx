@@ -3,6 +3,8 @@ import {
   openChatWithAgent,
 } from '@app/features/chat/ChatWithAgentButton';
 import { useThreadExclusionAction } from '@app/features/crm/thread-exclusion-adapter';
+import { selectSavableThreadMessages } from '@app/features/email-message/core/email-kb-capture';
+import { saveEmailThreadToKb } from '@app/features/email-message/email-kb-capture-adapter';
 import { downloadEmailMessageEml } from '@app/features/email-message/eml-download-adapter';
 import type { EmailThreadListNavigation } from '@app/features/email-thread/context/email-thread-context';
 import { useEmailThreadState } from '@app/features/email-thread/context/email-thread-state-context';
@@ -38,6 +40,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { buildEntityData } from '@entity';
 import IconShared from '@icon/share.svg';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import CalendarPlusIcon from '@icon/system/regular/calendar-plus.svg';
 import CheckCircleIcon from '@icon/system/regular/check-circle.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
@@ -283,6 +286,24 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     fireAndForget(downloadEmailMessageEml(message), 'email-thread-tools');
   };
 
+  const savableKbMessages = () => {
+    const thread = emailCtx.thread();
+    return thread ? selectSavableThreadMessages(thread.messages) : [];
+  };
+
+  const saveToKb = () => {
+    const messages = savableKbMessages();
+    if (messages.length === 0) return;
+    fireAndForget(
+      saveEmailThreadToKb({
+        threadId: emailCtx.thread()?.db_id,
+        title: props.title,
+        messages,
+      }),
+      'email-thread-tools'
+    );
+  };
+
   const shareTool: BlockTool = {
     group: 'sharing',
     label: 'Share',
@@ -375,6 +396,15 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
         const entity = emailEntity();
         return !!entity && canMoveToFolder();
       },
+    },
+    saveToKb: {
+      group: 'file',
+      get label() {
+        return t('entityActions.saveToKb');
+      },
+      icon: BookOpenIcon,
+      action: saveToKb,
+      condition: () => savableKbMessages().length > 0,
     },
     downloadEml: {
       group: 'file',

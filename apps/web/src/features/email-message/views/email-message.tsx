@@ -57,6 +57,7 @@ export interface EmailMessageViewProps {
   onUnhover?: () => void;
   onFocus?: (element: HTMLElement) => void;
   onReply?: (action: EmailMessageAction) => void;
+  onSaveToKb?: () => void;
   /** Reply actions to leave out when `onReply` is set. */
   hiddenActions?: EmailMessageAction[];
   /** Settles once the attachment's viewer has opened, or failed to. */
@@ -209,6 +210,7 @@ export function EmailMessageView(props: EmailMessageViewProps) {
             setExpandedHeader={setExpandedHeader}
             setFocusedMessageId={() => props.onSelect?.()}
             onReply={props.onReply}
+            onSaveToKb={props.onSaveToKb}
             isTouch={props.isTouch}
             viewerEmail={props.viewerEmail}
             readReceipt={props.readReceipt}

@@ -185,6 +185,9 @@ workspace-members = [
     # workspace-hack dep would bring into every member's tree. Cheap, as the
     # agent_fold chain above: what they add to the union (serde, uuid,
     # strum, chrono, tokio, reqwest) other members add anyway.
+    # Shared with apps/web/tauri/src-tauri for desktop local folder indexing;
+    # keep free of workspace-hack so Tauri lockfiles stay slim.
+    "kb_capture",
     "teammates_admin",
     "teammate_guest_protocol",
     "computer_id",
