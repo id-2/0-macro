@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { isPlatform } from '@core/util/platform';
 import { type JSX, Show } from 'solid-js';
 import type { DictationController } from '../../dictation/core/types';
@@ -24,6 +25,7 @@ export function DefaultActions(props: {
         </Show>
       </Input.Layout.ActionsLeft>
       <Input.Layout.ActionsRight>
+        <AdditiveSlot slot="composer-accessory" props={{}} />
         <MicrophoneAction
           dictation={props.dictation}
           memo={props.voiceMemo}

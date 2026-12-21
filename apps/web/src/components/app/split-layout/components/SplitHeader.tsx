@@ -44,7 +44,10 @@ import { projectLocation } from '../project-back-navigation';
 import { canSpotlight } from '../utils/canSpotlight';
 import { HeaderIsland } from './HeaderIsland';
 import { SplitBackButton, splitBackFallback } from './SplitBackButton';
-import { SplitExtensionActions } from './SplitExtensionActions';
+import {
+  SplitExtensionActions,
+  SplitExtensionHeaderBadge,
+} from './SplitExtensionActions';
 import { SplitHeaderContextMenu } from './SplitHeaderContextMenu';
 
 export { SplitBackButton } from './SplitBackButton';
@@ -458,6 +461,7 @@ export function SplitHeader(props: {
               });
             }}
           />
+          <SplitExtensionHeaderBadge />
 
           <div class="header-actions h-full grow shrink flex items-center justify-end gap-2 px-2 touch:px-0">
             <div

@@ -566,6 +566,14 @@ export function Message(props: {
             {/* Package places of a finished reply; one props shape with the
               channel's message places. */}
             <Show when={!inFlight()}>
+              <AdditiveSlot
+                slot="chat-message-footer"
+                props={{
+                  sessionId: message().agentSessionId,
+                  messageId: `${message().agentSessionId}:${message().key}`,
+                  role: 'assistant',
+                }}
+              />
               <div class="flex min-w-0 flex-wrap items-center gap-1 empty:hidden">
                 <AdditiveSlot
                   slot="chat-message-meta"
