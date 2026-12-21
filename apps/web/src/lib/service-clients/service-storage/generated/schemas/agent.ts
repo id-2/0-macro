@@ -6,8 +6,10 @@
  */
 import type { AgentAutoAcceptPermissions } from './agentAutoAcceptPermissions';
 import type { AgentChannelScope } from './agentChannelScope';
+import type { AgentDefaultModel } from './agentDefaultModel';
 import type { AgentHarnessId } from './agentHarnessId';
 import type { AgentMcpServers } from './agentMcpServers';
+import type { AgentPaused } from './agentPaused';
 import type { AgentStoppedReasonProperty } from './agentStoppedReasonProperty';
 import type { Bot } from './bot';
 
@@ -24,8 +26,9 @@ asking. `None` means always prompt. Bypass also requires the harness's opt-in. *
   channel_ids: string[];
   /** Whether the agent is global or channel-specific. */
   channel_scope: AgentChannelScope;
-  /** Model selected specifically for this agent. */
-  default_model: string;
+  /** Model selected specifically for this agent. None for a personal bot:
+Rox chooses its model and does not say which. */
+  default_model?: AgentDefaultModel;
   /** Harness used to run the agent. */
   harness: string;
   harness_id?: AgentHarnessId;
@@ -36,7 +39,13 @@ a channel mention: a coding agent posts a magic chip into its live
 session, a chat agent replies in the thread. Chosen in the agent's
 settings; the persona's word, not the runtime's. */
   is_coding: boolean;
+  /** Whether this is the personal bot its owner was given to start with. */
+  is_default?: boolean;
   /** Which MCP servers sessions of this agent are handed. */
   mcp: AgentMcpServers;
+  paused?: AgentPaused;
+  /** Whether this is its owner's personal bot, which counts toward their
+limit and whose model and runtime Rox chooses. */
+  personal?: boolean;
   stopped_reason?: AgentStoppedReasonProperty;
 }

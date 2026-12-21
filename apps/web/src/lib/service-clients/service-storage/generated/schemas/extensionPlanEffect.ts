@@ -7,6 +7,7 @@
 import type { ExtensionBlastRadius } from './extensionBlastRadius';
 import type { ExtensionBlocker } from './extensionBlocker';
 import type { ExtensionPermissionDelta } from './extensionPermissionDelta';
+import type { ExtensionPlanEffectBot } from './extensionPlanEffectBot';
 import type { ExtensionRestartScope } from './extensionRestartScope';
 
 /**
@@ -17,6 +18,7 @@ export interface ExtensionPlanEffect {
   blastRadius: ExtensionBlastRadius;
   /** Reasons the plan cannot apply; empty when it can. */
   blockedBy: ExtensionBlocker[];
+  bot?: ExtensionPlanEffectBot;
   /** Installed packages that depend on a changed one. */
   dependentsAffected: string[];
   /** Packages the plan installs as dependencies. */

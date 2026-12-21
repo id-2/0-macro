@@ -243,6 +243,154 @@
         }
       }
     },
+    "/bots/{bot_id}/skills": {
+      "get": {
+        "tags": ["skills"],
+        "summary": "List the skills turned on or off for one of the caller's bots.",
+        "operationId": "list_bot_skills",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The bot's id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bot's skill set; a skill not listed is on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSkillsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The caller owns no such bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Reading failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/skills/{skill_id}": {
+      "put": {
+        "tags": ["skills"],
+        "summary": "Turn one skill on or off for one of the caller's bots. An agent's program\nmay only turn skills off.",
+        "operationId": "set_bot_skill",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The bot's id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "skill_id",
+            "in": "path",
+            "description": "The skill's id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBotSkillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The skill is now on or off for the bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSkillEntry"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "A program asked to turn a skill on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller owns no such bot or can view no such skill",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Saving failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Access check unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/calendar/events/create-confirmed": {
       "post": {
         "tags": ["confirmed_actions"],
@@ -2681,6 +2829,300 @@
         }
       }
     },
+    "/memory/entries": {
+      "get": {
+        "tags": ["memory"],
+        "summary": "List the caller's general memory and one agent's own memory as entries.",
+        "operationId": "list_memory_entries",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "query",
+            "description": "One of the caller's agents. Ignored when an agent calls, which always\nlists its own memory.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Both memories as entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryEntriesResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named agent is not the caller's own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["memory"],
+        "summary": "Save an entry to the calling agent's own memory.",
+        "description": "Only an agent may call this; the entry goes to the agent its credential\nsigns. Saving content it already remembers returns the existing entry.",
+        "operationId": "create_memory_entry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The saved entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotMemoryEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content, or the memory is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not an agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The agent has no memory of its own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rejected by privacy review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Privacy review is unavailable; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/memory/entries/{id}": {
+      "delete": {
+        "tags": ["memory"],
+        "summary": "Delete one entry from an agent's own memory.",
+        "description": "The owner may delete any of their agents' entries, an agent only its own.",
+        "operationId": "delete_memory_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The entry's id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The entry is deleted"
+          },
+          "403": {
+            "description": "The credential can't change an agent's memory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The entry does not exist for this caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["memory"],
+        "summary": "Replace the content of one entry in an agent's own memory.",
+        "description": "The owner may edit any of their agents' entries, an agent only its own.",
+        "operationId": "update_memory_entry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The entry's id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The edited entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotMemoryEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid content, or the memory is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential can't change an agent's memory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The entry does not exist for this caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rejected by privacy review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Privacy review is unavailable; nothing was saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/memory/explicit": {
       "get": {
         "tags": ["memory"],
@@ -3044,6 +3486,16 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "403": {
+            "description": "The skill is turned off for the calling agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "No skill the caller can view has this id",
@@ -4110,7 +4562,8 @@
           "routine_condition",
           "routine_code_upgrade",
           "email_draft_reply",
-          "email_draft_reply_free"
+          "email_draft_reply_free",
+          "bot_background"
         ]
       },
       "AssistantMessagePart": {
@@ -4375,6 +4828,72 @@
               "type": "string"
             },
             "description": "Keys whose request failed or missed the deadline."
+          }
+        }
+      },
+      "BotMemoryEntry": {
+        "type": "object",
+        "description": "One thing an agent remembers.",
+        "required": ["id", "content", "createdAt", "updatedAt"],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "One line of text."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the agent first saved the entry."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The entry's id."
+          },
+          "sourceSessionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The agent session whose turn wrote the content, when known."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the agent or its owner last changed it."
+          }
+        }
+      },
+      "BotSkillEntry": {
+        "type": "object",
+        "description": "One skill turned on or off for a bot.",
+        "required": ["skillId", "enabled", "updatedAt"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the bot may use the skill."
+          },
+          "skillId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The skill's id, as `GET /skills` returns it."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this last changed."
+          }
+        }
+      },
+      "BotSkillsResponse": {
+        "type": "object",
+        "description": "A bot's skill set.",
+        "required": ["skills"],
+        "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSkillEntry"
+            },
+            "description": "Skills turned on or off for the bot. A skill that is not here is on."
           }
         }
       },
@@ -4797,7 +5316,14 @@
           {
             "type": "object",
             "description": "The user message that initiated this stream, sent as the first item\nso other clients can add it to their local chat state.",
-            "required": ["stream_id", "chat_id", "message_id", "content", "attachments", "type"],
+            "required": [
+              "stream_id",
+              "chat_id",
+              "message_id",
+              "content",
+              "attachments",
+              "type"
+            ],
             "properties": {
               "attachments": {
                 "type": "array",
@@ -4826,7 +5352,13 @@
           {
             "type": "object",
             "description": "Indicates a response from the chat completion API for a given message",
-            "required": ["stream_id", "message_id", "chat_id", "content", "type"],
+            "required": [
+              "stream_id",
+              "message_id",
+              "chat_id",
+              "content",
+              "type"
+            ],
             "properties": {
               "chat_id": {
                 "type": "string"
@@ -4903,7 +5435,13 @@
       "ConfirmedNotionWrites": {
         "type": "object",
         "description": "Objects confirmed in the current Notion write's ledger.",
-        "required": ["documents", "databases", "databaseRows", "taskLists", "tasks"],
+        "required": [
+          "documents",
+          "databases",
+          "databaseRows",
+          "taskLists",
+          "tasks"
+        ],
         "properties": {
           "databaseRows": {
             "type": "integer",
@@ -5305,7 +5843,13 @@
       "DatabaseQueryAnswer": {
         "type": "object",
         "description": "A proposal, never stored results or permission to read the named database.",
-        "required": ["answerable", "sql", "explanation", "title", "displayMode"],
+        "required": [
+          "answerable",
+          "sql",
+          "explanation",
+          "title",
+          "displayMode"
+        ],
         "properties": {
           "answerable": {
             "type": "boolean"
@@ -6115,6 +6659,7 @@
           "doc",
           "pptx",
           "xlsx",
+          "eml",
           "db",
           "sqlite",
           "sqlite3",
@@ -6182,6 +6727,41 @@
         "type": "string",
         "description": "A `provider/model` id every user may request without professional features.",
         "enum": ["rox/rox-r1-max"]
+      },
+      "GeneralMemoryEntries": {
+        "type": "object",
+        "description": "The user's general memory as entries, all at one revision.",
+        "required": ["revision", "entries"],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeneralMemoryEntry"
+            },
+            "description": "The nonempty lines in order."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The revision an edit of any of these lines must carry."
+          }
+        }
+      },
+      "GeneralMemoryEntry": {
+        "type": "object",
+        "description": "One nonempty line of the user's general memory.",
+        "required": ["line", "content"],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The line's text."
+          },
+          "line": {
+            "type": "integer",
+            "description": "Its one-based line, which edits address.",
+            "minimum": 0
+          }
+        }
       },
       "GenerateImageAspectRatio": {
         "type": "string",
@@ -6272,7 +6852,14 @@
       "GenerateImageResponse": {
         "type": "object",
         "description": "The stored generated image.",
-        "required": ["staticFileId", "url", "mimeType", "sizeBytes", "width", "height"],
+        "required": [
+          "staticFileId",
+          "url",
+          "mimeType",
+          "sizeBytes",
+          "width",
+          "height"
+        ],
         "properties": {
           "height": {
             "type": "integer",
@@ -6777,9 +7364,6 @@
         "description": "Defines who can access an item through its share link.",
         "enum": ["PUBLIC", "TEAM"]
       },
-      "RoxUserIdStr": {
-        "type": "string"
-      },
       "MemoryEdit": {
         "oneOf": [
           {
@@ -6832,6 +7416,35 @@
           }
         ],
         "description": "An edit to one one-based line. A revision is required to prevent replay\nor concurrent edits from inserting twice or deleting a different line."
+      },
+      "MemoryEntriesResponse": {
+        "type": "object",
+        "description": "Both memories an agent works with, entry by entry.",
+        "required": ["general"],
+        "properties": {
+          "bot": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/BotMemoryEntry"
+            },
+            "description": "The agent's own entries, oldest first; null when no agent was named or\nthe calling agent has no memory of its own."
+          },
+          "general": {
+            "$ref": "#/components/schemas/GeneralMemoryEntries",
+            "description": "The user's general memory, which every agent of theirs reads. Edit a\nline through `PATCH /memory/explicit` with this revision."
+          }
+        }
+      },
+      "MemoryEntryRequest": {
+        "type": "object",
+        "description": "The content of a memory entry.",
+        "required": ["content"],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "One nonempty line."
+          }
+        }
       },
       "MemoryErrorBody": {
         "type": "object",
@@ -7854,6 +8467,9 @@
         "description": "The role of a message participant.",
         "enum": ["user", "assistant", "system"]
       },
+      "RoxUserIdStr": {
+        "type": "string"
+      },
       "RunErrorKind": {
         "type": "string",
         "description": "Why a run failed, as a closed set readers branch on instead of the error\ntext. Stored in `import_run.error_kind`; `None` on runs that failed\nbefore it was recorded.",
@@ -7915,7 +8531,14 @@
       "RunStatus": {
         "type": "string",
         "description": "Lifecycle of a discovery run (one per user × source).",
-        "enum": ["running", "ready", "importing", "completed", "failed", "dismissed"]
+        "enum": [
+          "running",
+          "ready",
+          "importing",
+          "completed",
+          "failed",
+          "dismissed"
+        ]
       },
       "ScanCounts": {
         "type": "object",
@@ -7996,6 +8619,17 @@
           "stream_id": {
             "type": "string",
             "description": "The stream ID that will receive the response chunks (same as message_id)"
+          }
+        }
+      },
+      "SetBotSkillRequest": {
+        "type": "object",
+        "description": "Whether the bot may use the skill.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "`true` turns the skill on, which only the owner in person may do."
           }
         }
       },
@@ -8638,7 +9272,13 @@
       "ToolActivityEvent": {
         "type": "object",
         "description": "One activity event returned by [`ReadActivity`].",
-        "required": ["actorId", "entityType", "entityId", "action", "occurredAt"],
+        "required": [
+          "actorId",
+          "entityType",
+          "entityId",
+          "action",
+          "occurredAt"
+        ],
         "properties": {
           "action": {
             "$ref": "#/components/schemas/ToolActivityAction",

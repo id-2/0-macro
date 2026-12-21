@@ -4,12 +4,12 @@
  * agent_harness_service
  * OpenAPI spec version: 0.1.0
  */
-import type { TriggerOriginOneOfOnefiveOrigin } from './triggerOriginOneOfOnefiveOrigin';
+import type { TriggerOriginOneOfOnesixOrigin } from './triggerOriginOneOfOnesixOrigin';
 
 /**
  * Not known: an unclaimed warm session, a producer that predates this
 record, or a kind this build does not know.
  */
-export type TriggerOriginOneOfOnefive = {
-  origin: TriggerOriginOneOfOnefiveOrigin;
+export type TriggerOriginOneOfOnesix = {
+  origin: TriggerOriginOneOfOnesixOrigin;
 };

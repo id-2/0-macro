@@ -1083,6 +1083,26 @@
               }
             }
           },
+          "403": {
+            "description": "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller has no room for another personal bot, or its handle is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "",
             "content": {
@@ -1153,8 +1173,28 @@
               }
             }
           },
+          "403": {
+            "description": "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
+                }
+              }
+            }
+          },
           "404": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A personal bot rule refuses the change: the limit, or a handle that is taken",
             "content": {
               "application/json": {
                 "schema": {
@@ -1231,8 +1271,28 @@
               }
             }
           },
+          "403": {
+            "description": "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
+                }
+              }
+            }
+          },
           "404": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A personal bot rule refuses the change: the limit, or a handle that is taken",
             "content": {
               "application/json": {
                 "schema": {
@@ -1584,6 +1644,65 @@
               }
             }
           },
+          "403": {
+            "description": "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/default": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Handler for `POST /bots/default`: make sure the caller was given their\ndefault personal bot, with a pinned direct chat. Safe to repeat; call it\nagain while the state is `creating`.",
+        "operationId": "ensure_default_bot",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultBotStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program cannot create the default bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "",
             "content": {
@@ -1725,6 +1844,241 @@
         }
       }
     },
+    "/bots/proposals": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "Handler for `GET /bots/proposals`: the changes to the caller's personal bots\nthat wait for them, newest first.",
+        "operationId": "list_bot_proposals",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "query",
+            "description": "Only what waits in this bot's chat: changes to it, changes its own\nprograms asked for, and new bots asked for outside any bot's chat.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BotId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotProposal"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/proposals/{proposal_id}/apply": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Handler for `POST /bots/proposals/{proposal_id}/apply`: make the proposed\nchange. Only the owner in person may.",
+        "operationId": "apply_bot_proposal",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "description": "Proposal ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotProposal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program cannot answer a proposal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The bot changed since, the proposal was answered or ran out, the owner has no room for another bot, or the handle is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotProposalRefused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/proposals/{proposal_id}/reject": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Handler for `POST /bots/proposals/{proposal_id}/reject`: turn the proposed\nchange down. Only the owner in person may.",
+        "operationId": "reject_bot_proposal",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "description": "Proposal ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotProposal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program cannot answer a proposal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The proposal was applied already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotProposalRefused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bots/{bot_id}": {
       "get": {
         "tags": ["bots"],
@@ -1786,7 +2140,7 @@
       },
       "delete": {
         "tags": ["bots"],
-        "summary": "Handler for `DELETE /bots/{bot_id}`.",
+        "summary": "Handler for `DELETE /bots/{bot_id}`. A user's own agent is out of use at\nonce; deleting it again finishes removing what it kept.",
         "operationId": "delete_bot",
         "parameters": [
           {
@@ -1813,6 +2167,16 @@
               }
             }
           },
+          "403": {
+            "description": "A program cannot delete a personal bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "",
             "content": {
@@ -1825,6 +2189,16 @@
           },
           "500": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Deleted, but some of its data is still being removed; delete it again to finish",
             "content": {
               "application/json": {
                 "schema": {
@@ -1891,8 +2265,28 @@
               }
             }
           },
+          "403": {
+            "description": "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
+                }
+              }
+            }
+          },
           "404": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A personal bot rule refuses the change: the limit, or a handle that is taken",
             "content": {
               "application/json": {
                 "schema": {
@@ -2029,6 +2423,259 @@
           },
           "500": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/pause": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Handler for `POST /bots/{bot_id}/pause`: stop a personal bot's work and hold\nits routines. It still answers in its chats. A program may pause a bot too.",
+        "operationId": "pause_bot",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "Bot ID",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BotId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotPause"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a personal bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Paused, but some of its work may still be stopping; pause it again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/proposals": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Handler for `POST /bots/{bot_id}/proposals`: ask the bot's owner to turn a\nskill or routine on, or to change a routine's priority. Changes to the bot\nitself become proposals when a program sends them to their own routes.",
+        "operationId": "propose_bot_change",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "Bot ID",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BotId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeBotChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotProposal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/resume": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Handler for `POST /bots/{bot_id}/resume`: let a paused bot work again. Only\nits owner in person may; runs missed meanwhile are not made up.",
+        "operationId": "resume_bot",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "Bot ID",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BotId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "Not a personal bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program cannot resume a bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Resumed, but its routines are still on hold; resume it again",
             "content": {
               "application/json": {
                 "schema": {
@@ -7927,6 +8574,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
                 }
               }
             }
@@ -22950,6 +23607,141 @@
             }
           },
           "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/safe-mode": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "Read the caller's safe mode record.",
+        "operationId": "extensions_safe_mode",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionSafeModeState"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Enter safe mode: no package runs for the caller until a person leaves it. Narrows rights, needs no consent.",
+        "operationId": "extensions_safe_mode_enter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionSafeModeEnter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionSafeModeState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/safe-mode/exit": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Leave safe mode. A person only: a program credential gets `program_cannot_consent`.",
+        "operationId": "extensions_safe_mode_exit",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionSafeModeState"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "",
             "content": {
               "application/json": {
@@ -39630,7 +40422,6 @@
           "bot",
           "instructions",
           "harness",
-          "default_model",
           "channel_scope",
           "channel_ids",
           "mcp",
@@ -39658,8 +40449,8 @@
             "description": "Whether the agent is global or channel-specific."
           },
           "default_model": {
-            "type": "string",
-            "description": "Model selected specifically for this agent."
+            "type": ["string", "null"],
+            "description": "Model selected specifically for this agent. None for a personal bot:\nRox chooses its model and does not say which."
           },
           "harness": {
             "type": "string",
@@ -39684,9 +40475,28 @@
             "type": "boolean",
             "description": "Whether the agent works in a repository, which decides how it answers\na channel mention: a coding agent posts a magic chip into its live\nsession, a chat agent replies in the thread. Chosen in the agent's\nsettings; the persona's word, not the runtime's."
           },
+          "is_default": {
+            "type": "boolean",
+            "description": "Whether this is the personal bot its owner was given to start with."
+          },
           "mcp": {
             "$ref": "#/components/schemas/AgentMcpServers",
             "description": "Which MCP servers sessions of this agent are handed."
+          },
+          "paused": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotPause",
+                "description": "When and by whom a personal bot was paused, or `None` while it works. A\npaused bot still answers in its chats."
+              }
+            ]
+          },
+          "personal": {
+            "type": "boolean",
+            "description": "Whether this is its owner's personal bot, which counts toward their\nlimit and whose model and runtime Rox chooses."
           },
           "stopped_reason": {
             "oneOf": [
@@ -42216,6 +43026,21 @@
           }
         }
       },
+      "BotChangeProposed": {
+        "type": "object",
+        "description": "A program asked for a change only the bot's owner can make. Nothing\nchanged; the change waits as a proposal.",
+        "required": ["message", "proposal"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "What happened and what to do next."
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/BotProposal",
+            "description": "The proposal the owner can apply or reject."
+          }
+        }
+      },
       "BotChannel": {
         "type": "object",
         "description": "Channel containing a bot.",
@@ -42309,6 +43134,62 @@
           }
         }
       },
+      "BotEdit": {
+        "type": "object",
+        "description": "The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.",
+        "properties": {
+          "auto_accept_permissions": {
+            "type": ["boolean", "null"],
+            "description": "Whether its sessions approve permission requests without asking."
+          },
+          "avatar_url": {
+            "type": ["string", "null"],
+            "description": "Avatar URL. Empty for none."
+          },
+          "channels": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentChannelSelection",
+                "description": "Where the bot can be mentioned."
+              }
+            ]
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "Description. Empty for none."
+          },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Mention handle."
+          },
+          "instructions": {
+            "type": ["string", "null"],
+            "description": "Instructions, whole."
+          },
+          "is_coding": {
+            "type": ["boolean", "null"],
+            "description": "Whether it works in a repository."
+          },
+          "mcp": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentMcpServers",
+                "description": "Which connected apps its sessions get."
+              }
+            ]
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "Display name."
+          }
+        }
+      },
       "BotField": {
         "type": "string",
         "description": "A bot field an update changed.",
@@ -42393,6 +43274,149 @@
           }
         }
       },
+      "BotPause": {
+        "type": "object",
+        "description": "A bot's pause.",
+        "required": ["at", "by"],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was paused."
+          },
+          "by": {
+            "$ref": "#/components/schemas/BotPausedBy",
+            "description": "Who paused it."
+          }
+        }
+      },
+      "BotPausedBy": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Its owner in person.",
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["owner"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A program with the owner's access.",
+            "required": ["type"],
+            "properties": {
+              "bot_id": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BotId",
+                    "description": "The agent it ran for, which can be the bot itself."
+                  }
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["program"]
+              }
+            }
+          }
+        ],
+        "description": "Who paused a bot."
+      },
+      "BotProposal": {
+        "type": "object",
+        "description": "A change waiting for, or answered by, the owner of the bot.",
+        "required": ["id", "change", "status", "created_at", "expires_at"],
+        "properties": {
+          "bot_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotId",
+                "description": "The bot to change. Null for a new bot until it is created."
+              }
+            ]
+          },
+          "change": {
+            "$ref": "#/components/schemas/ProposedChange",
+            "description": "The change."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was proposed."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it can no longer be applied."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Proposal id."
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotEdit",
+                "description": "The values an edit replaces."
+              }
+            ]
+          },
+          "proposed_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotId",
+                "description": "The agent whose program asked, when that is known."
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus",
+            "description": "What became of it."
+          },
+          "subject": {
+            "type": ["string", "null"],
+            "description": "The name of the skill, routine or channel the change is about."
+          }
+        }
+      },
+      "BotProposalRefused": {
+        "type": "object",
+        "description": "A proposal could not be answered.",
+        "required": ["message"],
+        "properties": {
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotEdit",
+                "description": "When the bot was edited after the proposal was made, its present values\nof what the proposal would have changed."
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Why."
+          }
+        }
+      },
       "BotPublicEvent": {
         "oneOf": [
           {
@@ -42442,6 +43466,11 @@
           }
         ],
         "description": "The public projection of [`BotTopicEvent`], delivered to the bot's owning\nuser or team. Thin: ids, kind, owner, names and who acted; never the\ndescription, avatar or tokens."
+      },
+      "BotRoutinePriority": {
+        "type": "string",
+        "description": "Which of a bot's routines stop first as its owner's daily limit runs out.",
+        "enum": ["normal", "important"]
       },
       "BotSenderProfile": {
         "type": "object",
@@ -48022,7 +49051,7 @@
           },
           "default_model": {
             "type": "string",
-            "description": "Model selected specifically for this agent."
+            "description": "Model selected specifically for this agent. Ignored for a personal bot."
           },
           "description": {
             "type": ["string", "null"],
@@ -50831,6 +51860,33 @@
           "startsAfter",
           "startsOnOrBefore"
         ]
+      },
+      "DefaultBotState": {
+        "type": "string",
+        "description": "How far a user's default bot has come.",
+        "enum": ["creating", "ready"]
+      },
+      "DefaultBotStatus": {
+        "type": "object",
+        "description": "A user's default bot, as the request that ensures it answers.",
+        "required": ["state"],
+        "properties": {
+          "bot_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotId",
+                "description": "The default bot. Null when the user already had personal bots, or\ndeleted it: it is not created again."
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/DefaultBotState",
+            "description": "How far the bot has come."
+          }
+        }
       },
       "DeleteEntityMentionResponse": {
         "type": "object",
@@ -58269,6 +59325,11 @@
             "$ref": "#/components/schemas/ExtensionApplication",
             "description": "Result class."
           },
+          "botId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The bot the operation created."
+          },
           "changed": {
             "type": "boolean",
             "description": "False when the state already equalled the request."
@@ -58415,6 +59476,137 @@
           }
         }
       },
+      "ExtensionBotAutomationPreview": {
+        "type": "object",
+        "description": "One automation on the screen a person confirms.",
+        "required": ["id", "name", "missingConnections"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id in the template."
+          },
+          "missingConnections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Services it needs that the person has not connected."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name in the person's language."
+          }
+        }
+      },
+      "ExtensionBotConnectionPreview": {
+        "type": "object",
+        "description": "One service on the screen a person confirms.",
+        "required": ["app", "connected"],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "App slug."
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "Whether the person has connected it."
+          }
+        }
+      },
+      "ExtensionBotInstall": {
+        "type": "object",
+        "description": "What the interface tells about the person who installs a template.",
+        "required": ["locale", "timezone"],
+        "properties": {
+          "locale": {
+            "$ref": "#/components/schemas/ExtensionBotLocale",
+            "description": "Language of the interface; names come from the template in it."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone the automations' schedules run in."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtensionBotLocale": {
+        "type": "string",
+        "description": "A language a template is written in.",
+        "enum": ["en", "ru"]
+      },
+      "ExtensionBotPreview": {
+        "type": "object",
+        "description": "The bot a plan creates. The plan digest covers it, so a consent binds to what was shown.",
+        "required": [
+          "name",
+          "description",
+          "handle",
+          "connections",
+          "automations"
+        ],
+        "properties": {
+          "automations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionBotAutomationPreview"
+            },
+            "description": "Automations the bot starts with, all off until the person tries each one."
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionBotConnectionPreview"
+            },
+            "description": "Services the bot uses."
+          },
+          "description": {
+            "type": "string",
+            "description": "Description in the person's language."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Handle the bot asks for; it gets a suffix when the handle is taken."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name in the person's language."
+          }
+        }
+      },
+      "ExtensionBotTemplateCard": {
+        "type": "object",
+        "description": "What the card of a bot template shows.",
+        "required": ["name", "description", "avatar"],
+        "properties": {
+          "avatar": {
+            "type": "string",
+            "description": "Avatar as a data URL."
+          },
+          "description": {
+            "$ref": "#/components/schemas/ExtensionBotTemplateText",
+            "description": "Description per language."
+          },
+          "name": {
+            "$ref": "#/components/schemas/ExtensionBotTemplateText",
+            "description": "Name per language."
+          }
+        }
+      },
+      "ExtensionBotTemplateText": {
+        "type": "object",
+        "description": "A text of a bot template in both of its languages.",
+        "required": ["en", "ru"],
+        "properties": {
+          "en": {
+            "type": "string",
+            "description": "English."
+          },
+          "ru": {
+            "type": "string",
+            "description": "Russian."
+          }
+        }
+      },
       "ExtensionCatalogItem": {
         "type": "object",
         "description": "One catalog row.",
@@ -58430,6 +59622,17 @@
           "policy"
         ],
         "properties": {
+          "bot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionBotTemplateCard",
+                "description": "Present for a bot template: installing it makes a bot, not a package of the profile."
+              }
+            ]
+          },
           "categories": {
             "type": "array",
             "items": {
@@ -58510,6 +59713,17 @@
         "description": "One requested change of a plan.",
         "required": ["kind", "packageId"],
         "properties": {
+          "bot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionBotInstall",
+                "description": "For the `install` of a bot template: the interface language and the person's time zone."
+              }
+            ]
+          },
           "capabilities": {
             "type": ["array", "null"],
             "items": {
@@ -58535,6 +59749,12 @@
           "settings": {
             "type": ["object", "null"],
             "description": "New setting values for `configure`; validated against the manifest by the service."
+          },
+          "ttl": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Seconds an `enable` lasts before it turns back, at most 3600.",
+            "minimum": 0
           },
           "version": {
             "type": ["string", "null"],
@@ -58638,6 +59858,15 @@
           "grantedCapabilities"
         ],
         "properties": {
+          "enabledByAgent": {
+            "type": "boolean",
+            "description": "Whether an agent turned it on for a time."
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "End of a temporary enable; absent when the package stays on."
+          },
           "grantedCapabilities": {
             "type": "array",
             "items": {
@@ -58680,6 +59909,27 @@
               "$ref": "#/components/schemas/ExtensionEffectivePackage"
             },
             "description": "Enabled, policy-admitted packages sorted by package id."
+          },
+          "safeMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionSafeMode",
+                "description": "The caller's safe mode record. When set, `packages` and `slot_holders` are empty."
+              }
+            ]
+          },
+          "slotHolders": {
+            "type": "object",
+            "description": "Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>/<contribution id>`.\nThe service picks it; a place without an entry shows its built-in view.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },
@@ -58718,6 +59968,7 @@
           "rox_too_old",
           "rox_too_new",
           "platform_unsupported",
+          "bot_limit_reached",
           "invalid_input",
           "cancelled",
           "host_unavailable"
@@ -59146,6 +60397,17 @@
             },
             "description": "Reasons the plan cannot apply; empty when it can."
           },
+          "bot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionBotPreview",
+                "description": "The bot apply creates, when the plan installs a bot template."
+              }
+            ]
+          },
           "dependentsAffected": {
             "type": "array",
             "items": {
@@ -59422,6 +60684,77 @@
           }
         },
         "additionalProperties": false
+      },
+      "ExtensionSafeMode": {
+        "type": "object",
+        "description": "An active safe mode record.",
+        "required": ["reason", "enteredAt"],
+        "properties": {
+          "deviceId": {
+            "type": ["string", "null"],
+            "description": "Device that reported a launch flag or a crash loop."
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it started."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ExtensionSafeModeReason",
+            "description": "Why it is on."
+          },
+          "suspects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Package ids whose load was cut."
+          }
+        }
+      },
+      "ExtensionSafeModeEnter": {
+        "type": "object",
+        "description": "Body of `POST /safe-mode`.",
+        "required": ["reason"],
+        "properties": {
+          "deviceId": {
+            "type": ["string", "null"],
+            "description": "Reporting device."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ExtensionSafeModeReason",
+            "description": "Why. `agent` is reserved for program callers and answers `invalid_input` here."
+          },
+          "suspects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Package ids whose load was cut, for `crash_loop`."
+          }
+        }
+      },
+      "ExtensionSafeModeReason": {
+        "type": "string",
+        "description": "Why safe mode is on.",
+        "enum": ["manual", "launch", "crash_loop", "agent"]
+      },
+      "ExtensionSafeModeState": {
+        "type": "object",
+        "description": "Answer of the safe mode endpoints.",
+        "properties": {
+          "safeMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionSafeMode",
+                "description": "The active record, `None` when off."
+              }
+            ]
+          }
+        }
       },
       "ExtensionUpdateAvailability": {
         "type": "object",
@@ -69358,6 +70691,56 @@
           }
         }
       },
+      "NewPersonalBot": {
+        "type": "object",
+        "description": "A personal bot to create.",
+        "required": [
+          "name",
+          "handle",
+          "instructions",
+          "channels",
+          "mcp",
+          "is_coding"
+        ],
+        "properties": {
+          "auto_accept_permissions": {
+            "type": ["boolean", "null"],
+            "description": "Whether its sessions approve permission requests without asking."
+          },
+          "avatar_url": {
+            "type": ["string", "null"],
+            "description": "Avatar URL."
+          },
+          "channels": {
+            "$ref": "#/components/schemas/AgentChannelSelection",
+            "description": "Where the bot can be mentioned."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "Description."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Mention handle."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Instructions."
+          },
+          "is_coding": {
+            "type": "boolean",
+            "description": "Whether it works in a repository."
+          },
+          "mcp": {
+            "$ref": "#/components/schemas/AgentMcpServers",
+            "description": "Which connected apps its sessions get."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          }
+        }
+      },
       "NewShape": {
         "oneOf": [
           {
@@ -72388,7 +73771,7 @@
           },
           "default_model": {
             "type": ["string", "null"],
-            "description": "Replacement model."
+            "description": "Replacement model. Refused for a personal bot."
           },
           "harness": {
             "oneOf": [
@@ -72397,7 +73780,7 @@
               },
               {
                 "$ref": "#/components/schemas/AgentHarnessSelection",
-                "description": "Replacement runtime."
+                "description": "Replacement runtime. Refused for a personal bot."
               }
             ]
           },
@@ -75460,6 +76843,179 @@
           }
         ],
         "description": "Property value (service representation).\n\nRepresents the actual value stored for an entity property.\nThis is serialized to/from JSONB in the database."
+      },
+      "ProposalStatus": {
+        "type": "string",
+        "description": "What became of a proposal.",
+        "enum": ["pending", "applied", "rejected", "stale", "expired"]
+      },
+      "ProposeBotChangeRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Turn a skill on for the bot.",
+            "required": ["skill_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_skill"]
+              },
+              "skill_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The skill."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turn one of the bot's routines on.",
+            "required": ["routine_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_routine"]
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Change the priority of one of the bot's routines.",
+            "required": ["routine_id", "priority", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["set_routine_priority"]
+              },
+              "priority": {
+                "$ref": "#/components/schemas/BotRoutinePriority",
+                "description": "Its new priority."
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          }
+        ],
+        "description": "A request to propose something a bot may only be given by its owner."
+      },
+      "ProposedChange": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotEdit",
+                "description": "Change the bot's profile, instructions or settings."
+              },
+              {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["edit_bot"]
+                  }
+                }
+              }
+            ],
+            "description": "Change the bot's profile, instructions or settings."
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewPersonalBot",
+                "description": "Create another personal bot."
+              },
+              {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["create_bot"]
+                  }
+                }
+              }
+            ],
+            "description": "Create another personal bot."
+          },
+          {
+            "type": "object",
+            "description": "Add the bot to a channel.",
+            "required": ["channel_id", "kind"],
+            "properties": {
+              "channel_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The channel."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["join_channel"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turn a skill on for the bot.",
+            "required": ["skill_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_skill"]
+              },
+              "skill_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The skill."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turn one of the bot's routines on.",
+            "required": ["routine_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_routine"]
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Change which of the bot's routines stop first as the daily limit runs out.",
+            "required": ["routine_id", "priority", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["set_routine_priority"]
+              },
+              "priority": {
+                "$ref": "#/components/schemas/BotRoutinePriority",
+                "description": "Its new priority."
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          }
+        ],
+        "description": "A change to a personal bot waiting for its owner."
       },
       "PublicActivity": {
         "type": "object",
@@ -86676,7 +88232,7 @@
           },
           "default_model": {
             "type": "string",
-            "description": "Model selected specifically for this agent."
+            "description": "Model selected specifically for this agent. Ignored for a personal bot."
           },
           "description": {
             "type": ["string", "null"],
@@ -86688,7 +88244,7 @@
           },
           "harness": {
             "type": "string",
-            "description": "Harness used to run the agent."
+            "description": "Harness used to run the agent. Ignored for a personal bot."
           },
           "harness_id": {
             "oneOf": [

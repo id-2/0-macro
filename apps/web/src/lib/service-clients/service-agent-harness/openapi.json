@@ -3722,6 +3722,383 @@
         }
       }
     },
+    "/bots/{bot_id}/action-grants": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "The standing permissions a personal bot and its automations have.",
+        "operationId": "list_bot_action_grants",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActionGrant"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/action-grants/{grant_id}": {
+      "delete": {
+        "tags": ["bots"],
+        "summary": "Take a standing permission back, from the bot's next action on.",
+        "operationId": "revoke_bot_action_grant",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "description": "The permission",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Not the person in their own session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/action-modes": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "The mode of every type of action of a personal bot.",
+        "operationId": "list_bot_action_modes",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActionModeSetting"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/action-modes/{action_type}": {
+      "put": {
+        "tags": ["bots"],
+        "summary": "Choose what a personal bot does about one type of action, from its next\naction on. Choosing `do_it` for email, messages or the calendar lets it\nreach the owner's own addresses without asking.",
+        "operationId": "set_bot_action_mode",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action_type",
+            "in": "path",
+            "description": "The type of action",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ActionType"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetActionModeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "A program asked for a looser mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/action-requests": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "What a personal bot waits for its owner to approve.",
+        "operationId": "list_bot_action_requests",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActionRequest"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/action-requests/{request_id}": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Answer what a personal bot asked. An approval is good for exactly the\ncontent shown, one time, and for 24 hours from when the bot asked.",
+        "operationId": "answer_bot_action_request",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "description": "The request",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "A program tried to approve",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Expired; nothing was done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/external-actions": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "What a personal bot did outside its owner's workspace, newest first, with\nthe permission or approval that allowed each.",
+        "operationId": "list_bot_external_actions",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExternalAction"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/coding-agents": {
       "get": {
         "tags": ["coding-agents"],
@@ -5007,6 +5384,162 @@
         },
         "additionalProperties": false
       },
+      "ActionGrant": {
+        "type": "object",
+        "description": "The owner's standing permission, as they see it.",
+        "required": ["id", "actionType", "recipients", "grantedAt"],
+        "properties": {
+          "actionType": {
+            "$ref": "#/components/schemas/ActionType",
+            "description": "The type of action it covers."
+          },
+          "automationId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The one automation it is for; absent when it is the bot's own."
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the owner gave it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who may be reached besides the owner's own addresses."
+          }
+        }
+      },
+      "ActionMode": {
+        "type": "string",
+        "description": "How far a bot goes on its own, from most to least.",
+        "enum": ["do_it", "do_if_asked", "ask_first", "hand_over"]
+      },
+      "ActionModeSetting": {
+        "type": "object",
+        "description": "The mode of one type of action.",
+        "required": ["actionType", "mode"],
+        "properties": {
+          "actionType": {
+            "$ref": "#/components/schemas/ActionType",
+            "description": "The type of action."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ActionMode",
+            "description": "What the bot does about it."
+          }
+        }
+      },
+      "ActionOutcome": {
+        "type": "string",
+        "description": "Whether an external action happened.",
+        "enum": ["executed", "draft"]
+      },
+      "ActionRequest": {
+        "type": "object",
+        "description": "Something a bot asked its owner to approve.",
+        "required": [
+          "id",
+          "botId",
+          "sessionId",
+          "operation",
+          "summary",
+          "recipients",
+          "content",
+          "status",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "actionType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionType",
+                "description": "The type of action; absent for one the policy doesn't know."
+              }
+            ]
+          },
+          "botId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bot."
+          },
+          "content": {
+            "type": "object",
+            "description": "Exactly what would be done."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was asked."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it stops being answerable."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "operation": {
+            "type": "string",
+            "description": "The tool, or the method and path of the request."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Whom it reaches, where the call says so."
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The session it asked in."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus",
+            "description": "Where it stands."
+          },
+          "summary": {
+            "type": "string",
+            "description": "One line saying what it does."
+          }
+        }
+      },
+      "ActionRequestAnswer": {
+        "type": "string",
+        "description": "The owner's answer to a request.",
+        "enum": ["approve", "deny"]
+      },
+      "ActionType": {
+        "type": "string",
+        "description": "A type of action whose mode the owner chooses.",
+        "enum": [
+          "read",
+          "edit_workspace",
+          "send_email",
+          "send_message",
+          "change_calendar",
+          "share_access",
+          "manage_people",
+          "start_work",
+          "use_connected_app",
+          "change_settings"
+        ]
+      },
       "ActivityWireRow": {
         "type": "object",
         "description": "One activity row on the wire — the realtime projection of an inserted\n`activity_events` row.",
@@ -6048,7 +6581,7 @@
           },
           "taskId": {
             "type": ["string", "null"],
-            "description": "The Macro task the session was linked to."
+            "description": "The Rox task the session was linked to."
           },
           "threadChannelId": {
             "type": ["string", "null"],
@@ -6201,6 +6734,17 @@
         "type": "object",
         "description": "Editable fields for ai inference, before submission and identity resolution.",
         "additionalProperties": false
+      },
+      "AnswerActionRequest": {
+        "type": "object",
+        "description": "Body answering a request.",
+        "required": ["answer"],
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/ActionRequestAnswer",
+            "description": "The answer."
+          }
+        }
       },
       "AnswerToolApprovalRequest": {
         "type": "object",
@@ -6532,7 +7076,7 @@
       "CapabilityHarnessDto": {
         "type": "string",
         "description": "Harness names accepted by the capability-discovery endpoint.",
-        "enum": ["in-memory", "cursor", "roxd"]
+        "enum": ["in-memory", "cursor", "macrod"]
       },
       "CaptureAttemptDto": {
         "type": "object",
@@ -6934,7 +7478,7 @@
         "properties": {
           "createTasks": {
             "type": "boolean",
-            "description": "Whether new coding sessions research prior work and link a Macro task."
+            "description": "Whether new coding sessions research prior work and link a Rox task."
           },
           "openPullRequests": {
             "type": "boolean",
@@ -7876,6 +8420,77 @@
         "description": "The recorded outcome of a program.",
         "enum": ["running", "succeeded", "failed", "cancelled", "timed_out"]
       },
+      "ExternalAction": {
+        "type": "object",
+        "description": "One external action, for the owner's record of what the bot did. It is\nwritten before the action, so it may name one that then failed.",
+        "required": [
+          "id",
+          "botId",
+          "sessionId",
+          "summary",
+          "recipients",
+          "outcome",
+          "createdAt"
+        ],
+        "properties": {
+          "actionType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActionType",
+                "description": "The type of action; absent for one the policy doesn't know."
+              }
+            ]
+          },
+          "botId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bot."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When."
+          },
+          "grantId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The grant that allowed it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ActionOutcome",
+            "description": "Whether it happened."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Whom it reaches, where the call says so."
+          },
+          "requestId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The owner's approval that allowed it."
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The session it acted in; a routine run's id is its session's."
+          },
+          "summary": {
+            "type": "string",
+            "description": "One line saying what it does."
+          }
+        }
+      },
       "ExternalSessionResponse": {
         "type": "object",
         "description": "The provider-side identity of an externally-served session.",
@@ -8436,9 +9051,6 @@
         ],
         "description": "One event as the agent's computer reads it."
       },
-      "RoxUserIdStr": {
-        "type": "string"
-      },
       "MailReceived": {
         "type": "object",
         "description": "`mail.received`.",
@@ -8592,7 +9204,7 @@
       "ModelHarnessDto": {
         "type": "string",
         "description": "Harness names accepted by the model discovery endpoint.",
-        "enum": ["in-memory", "cursor", "roxd"]
+        "enum": ["in-memory", "cursor", "macrod"]
       },
       "MonthlyWeekday": {
         "type": "object",
@@ -9380,6 +9992,18 @@
           }
         }
       },
+      "RequestStatus": {
+        "type": "string",
+        "description": "Where something a bot asked stands.",
+        "enum": [
+          "pending",
+          "approved",
+          "denied",
+          "expired",
+          "cancelled",
+          "executed"
+        ]
+      },
       "RetryAgentConversationTurnRequest": {
         "type": "object",
         "description": "The attempt the user saw and chose to retry; prevents double-click reruns.",
@@ -9657,6 +10281,9 @@
           }
         ],
         "description": "What made a routine fire."
+      },
+      "RoxUserIdStr": {
+        "type": "string"
       },
       "SandboxSize": {
         "type": "string",
@@ -10034,6 +10661,17 @@
         ],
         "description": "Transport representation of a session's status, mirroring\n[`SessionStatus`]."
       },
+      "SetActionModeRequest": {
+        "type": "object",
+        "description": "The mode to use from now on.",
+        "required": ["mode"],
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/ActionMode",
+            "description": "The mode."
+          }
+        }
+      },
       "SetAgentSessionArchivedRequest": {
         "type": "object",
         "description": "Request body for archiving or unarchiving an agent session.",
@@ -10110,6 +10748,26 @@
           "computer_busy",
           "rollout_disabled"
         ]
+      },
+      "SpawningSession": {
+        "type": "object",
+        "description": "The session that spawned another, with the agent it ran as. The host\nfills it from the running session; no tool argument names it.",
+        "required": ["bot", "session", "root"],
+        "properties": {
+          "bot": {
+            "$ref": "#/components/schemas/BotId",
+            "description": "The agent of the spawning session."
+          },
+          "root": {
+            "$ref": "#/components/schemas/Root",
+            "description": "The first non-agent cause of its work."
+          },
+          "session": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The spawning session."
+          }
+        }
       },
       "Stance": {
         "type": "string",
@@ -10443,6 +11101,17 @@
               "origin": {
                 "type": "string",
                 "enum": ["dispatched"]
+              },
+              "spawned_from": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SpawningSession",
+                    "description": "The session that dispatched this one and the agent it ran as, when\na session spawned it. Stored as `acting_session_id`."
+                  }
+                ]
               }
             }
           },

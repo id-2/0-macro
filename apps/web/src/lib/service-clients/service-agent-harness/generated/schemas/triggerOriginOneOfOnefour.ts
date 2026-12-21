@@ -5,15 +5,15 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RoutineCause } from './routineCause';
-import type { TriggerOriginOneOfOnethreeOrigin } from './triggerOriginOneOfOnethreeOrigin';
+import type { TriggerOriginOneOfOnefourOrigin } from './triggerOriginOneOfOnefourOrigin';
 
 /**
  * A routine fired. Its owner owns the session, so the owner is not repeated.
  */
-export type TriggerOriginOneOfOnethree = {
+export type TriggerOriginOneOfOnefour = {
   /** What made it fire. */
   firing: RoutineCause;
-  origin: TriggerOriginOneOfOnethreeOrigin;
+  origin: TriggerOriginOneOfOnefourOrigin;
   /** The routine. */
   routine: string;
 };

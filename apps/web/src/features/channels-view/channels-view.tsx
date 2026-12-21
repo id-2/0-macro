@@ -60,6 +60,11 @@ import { ChannelsTouchSidebar } from './components/ChannelsTouchSidebar';
 import { ChannelsViewMain } from './components/ChannelsViewMain';
 import { ChannelThreadsView } from './components/ChannelThreadsView';
 import { PendingDirectMessageDetail } from './components/PendingDirectMessageDetail';
+import {
+  RailBotStrip,
+  TouchBotStrip,
+  useBotChatIds,
+} from './components/rail/bot-pin-strip';
 import { ChannelsRail } from './components/rail/ChannelsRail';
 import { RailListSkeleton } from './components/rail/ChannelsRailSection';
 import { createSectionSearchSource } from './components/rail/next/channel-discovery-source';
@@ -156,6 +161,7 @@ function MobileChannelsList(props: {
     scope: () => 'recents',
     source: () => props.sources.recents,
   });
+  const botChatIds = useBotChatIds();
   const favoritesData = useFavoritesData({ entityType: ['channel'] });
   // Recents carry the latest message and unread state; the channel list
   // covers favorites that have not surfaced in Recents yet.
@@ -166,7 +172,12 @@ function MobileChannelsList(props: {
       )
     );
     return (favoritesData()?.favorites ?? [])
-      .filter((favorite) => favorite.entityType === 'channel')
+      .filter(
+        (favorite) =>
+          favorite.entityType === 'channel' &&
+          // The strip above shows the viewer's bots.
+          !botChatIds().has(favorite.entityId)
+      )
       .flatMap((favorite) => channelsById.get(favorite.entityId) ?? []);
   });
   return (
@@ -176,6 +187,7 @@ function MobileChannelsList(props: {
         fallback={
           <ChannelsMobileView
             source={mobileSearchSource}
+            top={<TouchBotStrip />}
             pinned={pinned().slice(0, MAX_PINNED_CHANNELS)}
             searchQuery={mobileSearchText()}
             onClearSearch={() => SearchState.setQuery('')}
@@ -186,6 +198,7 @@ function MobileChannelsList(props: {
         <MobileSectionsView
           sources={props.sources}
           localChannels={listChannels}
+          top={<TouchBotStrip />}
           pinned={pinned()}
           openPreview={mobileLayout() ? undefined : openPreview}
         />
@@ -232,6 +245,7 @@ function DesktopChannelsRail(props: {
       onSearchQueryChange={setSearchQuery}
       searchOpen={props.searchOpen}
       onSearchOpenChange={props.onSearchOpenChange}
+      top={<RailBotStrip />}
     />
   );
 }

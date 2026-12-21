@@ -1702,7 +1702,7 @@
             }
           },
           "409": {
-            "description": "Action is already running",
+            "description": "Action is already running, or something blocks it",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1806,6 +1806,96 @@
         }
       }
     },
+    "/scheduled-actions/{id}/preferences": {
+      "put": {
+        "tags": ["scheduled actions"],
+        "summary": "Change the priority and notifications of a personal bot's routine; absent\nfields stay as they are.",
+        "operationId": "set_scheduled_action_preferences",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutinePreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a personal bot's routine",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the owner may change them, in their own session",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/{id}/runs/usage": {
       "post": {
         "tags": ["scheduled actions"],
@@ -1867,6 +1957,269 @@
           },
           "404": {
             "description": "No such routine",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/sponsorship": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "operationId": "get_scheduled_action_sponsorship",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the responsible owner in their own session may view payment sponsorship",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/sponsorship/confirm": {
+      "post": {
+        "tags": ["scheduled actions"],
+        "operationId": "confirm_scheduled_action_sponsorship",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSponsorshipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ceiling or term",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Responsible payer is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the responsible owner in their own session may confirm payment sponsorship",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/sponsorship/revoke": {
+      "post": {
+        "tags": ["scheduled actions"],
+        "operationId": "revoke_scheduled_action_sponsorship",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RevokeSponsorshipRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the responsible owner in their own session may revoke payment sponsorship",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
             "content": {
               "text/plain": {
                 "schema": {
@@ -3993,6 +4346,47 @@
         },
         "additionalProperties": false
       },
+      "BlockReason": {
+        "type": "string",
+        "description": "Why a bot's routine doesn't run although its owner has it on.",
+        "enum": [
+          "bot_paused",
+          "failures",
+          "daily_limit",
+          "bot_cap",
+          "missing_connection",
+          "needs_login",
+          "plan_limit",
+          "awaiting_dry_run"
+        ]
+      },
+      "BotRoutine": {
+        "type": "object",
+        "description": "How a routine belongs to its owner's personal bot.",
+        "required": ["bot_id", "priority", "quiet", "block_reasons"],
+        "properties": {
+          "block_reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockReason"
+            },
+            "description": "What keeps it from running now; it runs only when this is empty."
+          },
+          "bot_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bot. It runs the routine's only step."
+          },
+          "priority": {
+            "$ref": "#/components/schemas/RoutinePriority",
+            "description": "Which routines stop first as the owner's daily limit runs out."
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "Successful runs send no notification; failures always do."
+          }
+        }
+      },
       "CatalogEntry": {
         "type": "object",
         "description": "One of Macro's routines, ready to start a new routine from.",
@@ -4314,6 +4708,23 @@
           }
         ],
         "description": "Why an event-triggered run was skipped before it started."
+      },
+      "ConfirmSponsorshipRequest": {
+        "type": "object",
+        "description": "Request payload from the responsible user confirming payment sponsorship.",
+        "required": ["ceilingMicroUsd"],
+        "properties": {
+          "ceilingMicroUsd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Maximum spend authorized under these terms in micro-USD (must be > 0)."
+          },
+          "endsAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Optional expiration timestamp; must be in the future if present."
+          }
+        }
       },
       "CreatedItem": {
         "type": "object",
@@ -5773,6 +6184,15 @@
         ],
         "description": "One suggestion AI made for the person, as a routines session reviews it."
       },
+      "RevokeSponsorshipRequest": {
+        "type": "object",
+        "description": "Optional reason metadata when revoking sponsorship consent.",
+        "properties": {
+          "reason": {
+            "type": ["string", "null"]
+          }
+        }
+      },
       "RewriteSuggestion": {
         "type": "object",
         "description": "Changes to an open suggestion; fields left out stay.",
@@ -6170,6 +6590,26 @@
       "RoutineModelId": {
         "type": "string",
         "description": "A nonblank model identifier. Runtime catalogs, not the scheduler, own availability."
+      },
+      "RoutinePreferences": {
+        "type": "object",
+        "description": "The preferences of a bot's routine an owner changes; absent ones stay.",
+        "properties": {
+          "priority": {
+            "$ref": "#/components/schemas/RoutinePriority",
+            "description": "Which routines stop first as the daily limit runs out."
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "Whether successful runs send no notification."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoutinePriority": {
+        "type": "string",
+        "description": "Which of a bot's routines stop first as the owner's daily limit runs out.",
+        "enum": ["normal", "important"]
       },
       "RoutineProgram": {
         "type": "object",
@@ -6999,6 +7439,17 @@
             "$ref": "#/components/schemas/EntityAppearance",
             "description": "Optional presentation overrides; absent values use routine defaults."
           },
+          "bot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotRoutine",
+                "description": "Set on a routine that belongs to its owner's personal bot."
+              }
+            ]
+          },
           "claimed": {
             "type": ["string", "null"],
             "format": "date-time"
@@ -7257,6 +7708,207 @@
           }
         },
         "additionalProperties": false
+      },
+      "SponsorshipActionSummary": {
+        "type": "object",
+        "description": "Summary of one configured action step inside a sponsored job.",
+        "required": ["kind", "title", "paid"],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SponsorshipErrorBody": {
+        "type": "object",
+        "description": "Paid scheduled run or activation blocked due to missing, changed, or revoked sponsorship.",
+        "required": ["error", "reason"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Human-readable explanation."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SponsorshipPauseReason",
+            "description": "Structured reason paid execution is paused."
+          }
+        }
+      },
+      "SponsorshipPauseReason": {
+        "type": "string",
+        "description": "Why paid runs for a schedule are currently paused or blocked.",
+        "enum": [
+          "missing_consent",
+          "scope_changed",
+          "consent_revoked",
+          "consent_expired",
+          "membership_changed",
+          "payer_unavailable",
+          "ceiling_reached"
+        ]
+      },
+      "SponsorshipStatus": {
+        "type": "string",
+        "description": "Lifecycle state of a schedule's sponsorship consent.",
+        "enum": [
+          "not_required",
+          "unconfirmed",
+          "confirmed",
+          "paused",
+          "revoked",
+          "superseded"
+        ]
+      },
+      "SponsorshipTerm": {
+        "type": "object",
+        "description": "Validity interval of a confirmed sponsorship agreement.",
+        "required": ["startsAt"],
+        "properties": {
+          "endsAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SponsorshipTriggerSummary": {
+        "type": "object",
+        "description": "Summary of schedule/event trigger conditions shown at consent review.",
+        "required": ["kind", "description", "hasConditions"],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "hasConditions": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "SponsorshipView": {
+        "type": "object",
+        "description": "Complete view returned to the responsible user in their own session.",
+        "required": [
+          "jobId",
+          "jobName",
+          "configurationRevision",
+          "requiresPaidSponsorship",
+          "enabled",
+          "status",
+          "scopeDigest",
+          "termsDigest",
+          "payerUserId",
+          "membershipGeneration",
+          "actions",
+          "triggerConditions",
+          "term",
+          "ceilingMicroUsd"
+        ],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SponsorshipActionSummary"
+            }
+          },
+          "ceilingMicroUsd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "configurationRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confirmedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "confirmedMembershipGeneration": {
+            "type": ["integer", "null"],
+            "format": "int64"
+          },
+          "confirmedTermsDigest": {
+            "type": ["string", "null"]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "membershipGeneration": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pauseReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SponsorshipPauseReason"
+              }
+            ]
+          },
+          "pauseReasonMessage": {
+            "type": ["string", "null"]
+          },
+          "payerAccountId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "payerUserId": {
+            "type": "string"
+          },
+          "requiresPaidSponsorship": {
+            "type": "boolean"
+          },
+          "revokedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "scopeDigest": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SponsorshipStatus"
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "term": {
+            "$ref": "#/components/schemas/SponsorshipTerm"
+          },
+          "termsDigest": {
+            "type": "string"
+          },
+          "termsVersion": {
+            "type": ["integer", "null"],
+            "format": "int64"
+          },
+          "triggerConditions": {
+            "$ref": "#/components/schemas/SponsorshipTriggerSummary"
+          }
+        }
       },
       "StartDraftJobRequest": {
         "type": "object",

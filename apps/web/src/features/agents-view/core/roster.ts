@@ -44,7 +44,8 @@ export type PersistedAgentLike = {
   harness_id?: string | null;
   /** Coding agents run the prompter's instructions; others live on the machine. */
   is_coding?: boolean;
-  default_model: string;
+  /** None for a personal bot: Rox chooses its model. */
+  default_model?: string | null;
 };
 
 /** A registered macrod runtime, as far as the roster cares. */
@@ -206,6 +207,13 @@ function availability(
   return {};
 }
 
+function savedModel(agent: PersistedAgentLike): string | undefined {
+  if (!agent.default_model) return undefined;
+  return isMacroHarness(agent.harness)
+    ? currentModelId(agent.default_model)
+    : agent.default_model;
+}
+
 function persistedAgent(
   agent: PersistedAgentLike,
   input: RosterInput
@@ -234,9 +242,7 @@ function persistedAgent(
     harness: agent.harness,
     harnessId,
     // A Macro agent saved on a retired model runs on its replacement.
-    defaultModel: isMacroHarness(agent.harness)
-      ? currentModelId(agent.default_model)
-      : agent.default_model,
+    defaultModel: savedModel(agent),
     share: agent.bot.owner?.type === 'team' ? 'team' : 'private',
     runtime: {
       label: runtimeLabel(agent.harness, harnessId, input.runtimes),

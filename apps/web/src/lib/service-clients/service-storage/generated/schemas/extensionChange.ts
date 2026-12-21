@@ -4,16 +4,19 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
+import type { ExtensionChangeBot } from './extensionChangeBot';
 import type { ExtensionChangeCapabilities } from './extensionChangeCapabilities';
 import type { ExtensionChangeKind } from './extensionChangeKind';
 import type { ExtensionChangeParts } from './extensionChangeParts';
 import type { ExtensionChangeSettings } from './extensionChangeSettings';
+import type { ExtensionChangeTtl } from './extensionChangeTtl';
 import type { ExtensionChangeVersion } from './extensionChangeVersion';
 
 /**
  * One requested change of a plan.
  */
 export interface ExtensionChange {
+  bot?: ExtensionChangeBot;
   /** Capabilities for `grant`. */
   capabilities?: ExtensionChangeCapabilities;
   /** What to do. */
@@ -24,6 +27,11 @@ export interface ExtensionChange {
   parts?: ExtensionChangeParts;
   /** New setting values for `configure`; validated against the manifest by the service. */
   settings?: ExtensionChangeSettings;
+  /**
+   * Seconds an `enable` lasts before it turns back, at most 3600.
+   * @minimum 0
+   */
+  ttl?: ExtensionChangeTtl;
   /** Target release for `install` and `update`; absent means the newest allowed one. */
   version?: ExtensionChangeVersion;
 }

@@ -5,10 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type TriggerOriginOneOfOnethreeOrigin =
-  (typeof TriggerOriginOneOfOnethreeOrigin)[keyof typeof TriggerOriginOneOfOnethreeOrigin];
+export type TriggerOriginOneOfOnefourOrigin =
+  (typeof TriggerOriginOneOfOnefourOrigin)[keyof typeof TriggerOriginOneOfOnefourOrigin];
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export const TriggerOriginOneOfOnethreeOrigin = {
+export const TriggerOriginOneOfOnefourOrigin = {
   routine: 'routine',
 } as const;

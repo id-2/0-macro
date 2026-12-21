@@ -1253,6 +1253,9 @@ describe('Agents', () => {
       within(dialog).getByRole('radio', { name: 'On your machine' })
     ).toHaveProperty('disabled', true);
     expect(within(dialog).queryByLabelText('Machine')).toBeNull();
+    // Private in Rox makes a personal bot, whose model Rox chooses.
+    expect(within(dialog).queryByLabelText('Default model')).toBeNull();
+    fireEvent.click(within(dialog).getByLabelText('Team'));
     expect(within(dialog).getAllByLabelText('Default model')).toHaveLength(1);
     expect(within(dialog).getByText('Who can use it')).toBeTruthy();
     expect(within(dialog).getByRole('group', { name: 'Share' })).toBeTruthy();
@@ -1359,6 +1362,54 @@ describe('Agents', () => {
     ).toBeTruthy();
   });
 
+  it('edits a personal bot without a model or runtime choice', async () => {
+    agentMocks.query.data = [
+      {
+        bot: {
+          id: 'agent-1',
+          kind: 'owned',
+          owner: { type: 'user', user_id: 'macro|user@example.com' },
+          name: 'Assistant',
+          handle: 'assistant',
+          has_agent: true,
+          created_at: '2026-08-27T12:00:00Z',
+          updated_at: '2026-08-27T12:00:00Z',
+        },
+        instructions: '',
+        harness: 'in-memory',
+        default_model: null,
+        personal: true,
+        is_default: true,
+        channel_scope: 'all',
+        channel_ids: [],
+      },
+    ];
+
+    render(() => <Agents {...agentsPageProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Assistant' }));
+    const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    expect(within(dialog).queryByLabelText('Default model')).toBeNull();
+    expect(
+      within(dialog).queryByRole('radio', { name: 'In Cursor' })
+    ).toBeNull();
+
+    fireEvent.input(within(dialog).getByLabelText('Name'), {
+      target: { value: 'Помощник' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Save changes' })
+    );
+    await waitFor(() =>
+      expect(agentMocks.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Помощник',
+          handle: 'assistant',
+          harness: 'in-memory',
+        })
+      )
+    );
+  });
+
   it('persists creation through the agents API', async () => {
     render(() => <Agents {...agentsPageProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
@@ -1403,6 +1454,7 @@ describe('Agents', () => {
     fireEvent.input(within(dialog).getByLabelText('Name'), {
       target: { value: 'Bug fixer' },
     });
+    fireEvent.click(within(dialog).getByLabelText('Team'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add key' }));
     fireEvent.input(within(dialog).getByLabelText('Anthropic API key'), {
       target: { value: 'sk-ant-api03-abc' },
@@ -1425,6 +1477,7 @@ describe('Agents', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
 
     const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.click(within(dialog).getByLabelText('Team'));
     expect(within(dialog).queryByLabelText('Anthropic API key')).toBeNull();
     expect(
       within(dialog).getByText(
@@ -1457,7 +1510,8 @@ describe('Agents', () => {
         bot: {
           id: 'agent-1',
           kind: 'owned',
-          owner: { type: 'user', user_id: 'macro|user@example.com' },
+          owner: { type: 'team', team_id: 'team-1' },
+          created_by: 'macro|user@example.com',
           name: 'Bug fixer',
           handle: 'bug-fixer',
           has_agent: true,
@@ -1500,7 +1554,8 @@ describe('Agents', () => {
         bot: {
           id: 'agent-1',
           kind: 'owned',
-          owner: { type: 'user', user_id: 'macro|user@example.com' },
+          owner: { type: 'team', team_id: 'team-1' },
+          created_by: 'macro|user@example.com',
           name: 'Bug fixer',
           handle: 'bug-fixer',
           has_agent: true,
@@ -1729,6 +1784,7 @@ describe('Agents', () => {
     render(() => <Agents {...agentsPageProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.click(within(dialog).getByLabelText('Team'));
     expect(within(dialog).getByText('Sonnet 5.5')).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole('radio', { name: 'In Cursor' }));
@@ -1914,7 +1970,8 @@ describe('Agents', () => {
         bot: {
           id: 'agent-1',
           kind: 'owned',
-          owner: { type: 'user', user_id: 'macro|user@example.com' },
+          owner: { type: 'team', team_id: 'team-1' },
+          created_by: 'macro|user@example.com',
           name: 'Bug fixer',
           handle: 'bug-fixer',
           has_agent: true,
@@ -1956,7 +2013,8 @@ describe('Agents', () => {
         bot: {
           id: 'agent-1',
           kind: 'owned',
-          owner: { type: 'user', user_id: 'macro|user@example.com' },
+          owner: { type: 'team', team_id: 'team-1' },
+          created_by: 'macro|user@example.com',
           name: 'Bug fixer',
           handle: 'bug-fixer',
           has_agent: true,

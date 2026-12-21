@@ -36,4 +36,5 @@ export const AiFeature = {
   routine_code_upgrade: 'routine_code_upgrade',
   email_draft_reply: 'email_draft_reply',
   email_draft_reply_free: 'email_draft_reply_free',
+  bot_background: 'bot_background',
 } as const;

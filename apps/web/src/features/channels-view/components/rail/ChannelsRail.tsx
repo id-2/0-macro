@@ -58,6 +58,7 @@ import {
   createSignal,
   createUniqueId,
   getOwner,
+  type JSX,
   on,
   onCleanup,
   Show,
@@ -158,6 +159,8 @@ export type ChannelsRailProps = {
    * `sources` already leave out the ones it doesn't.
    */
   listedInChat?: (channel: ChannelEntity) => boolean;
+  /** Above the lists, out of their scroll; a search takes its place. */
+  top?: JSX.Element;
 };
 
 export function ChannelsRail(props: ChannelsRailProps) {
@@ -1810,9 +1813,9 @@ export function ChannelsRail(props: ChannelsRailProps) {
       >
         <Show
           when={sectionsEnabled()}
-          fallback={<ExpandedChannelsRail search={search} />}
+          fallback={<ExpandedChannelsRail search={search} top={props.top} />}
         >
-          <NextChannelsRail search={search} />
+          <NextChannelsRail search={search} top={props.top} />
         </Show>
       </aside>
     </ChannelsRailProvider>

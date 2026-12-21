@@ -6,6 +6,8 @@
  */
 import type { ExtensionEffectiveIdentity } from './extensionEffectiveIdentity';
 import type { ExtensionEffectivePackage } from './extensionEffectivePackage';
+import type { ExtensionEffectiveSetSafeMode } from './extensionEffectiveSetSafeMode';
+import type { ExtensionEffectiveSetSlotHolders } from './extensionEffectiveSetSlotHolders';
 
 /**
  * The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,
@@ -16,4 +18,8 @@ export interface ExtensionEffectiveSet {
   identity: ExtensionEffectiveIdentity;
   /** Enabled, policy-admitted packages sorted by package id. */
   packages: ExtensionEffectivePackage[];
+  safeMode?: ExtensionEffectiveSetSafeMode;
+  /** Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>/<contribution id>`.
+The service picks it; a place without an entry shows its built-in view. */
+  slotHolders?: ExtensionEffectiveSetSlotHolders;
 }

@@ -13,6 +13,9 @@ projections, and routed conversation detail.
   search, and mobile pins.
 - `core/member-discovery.ts`: forward-cursor discovery of uncached section
   members (25 at a time, Load more after 100 misses).
+- `components/rail/bot-pin-strip.tsx` + `primitives/my-bots.ts`: the viewer's
+  personal bots above the lists. `useMyBots` also gives a viewer without a bot
+  their first one; the Agents workspace shares it.
 
 ## Gotchas
 
