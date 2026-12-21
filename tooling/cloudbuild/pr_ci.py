@@ -93,6 +93,22 @@ def pull_request(number: str) -> dict:
         return json.load(response)
 
 
+def act(event_name: str, event: dict, workflows: dict[str, dict], work: Path, args: list[str]) -> int:
+    """Run `workflows` for one event and return `act`'s exit code."""
+    (work / "event.json").write_text(json.dumps(event))
+    directory = work / "workflows"
+    directory.mkdir(exist_ok=True)
+    for name, content in workflows.items():
+        (directory / f"{name}.yml").write_text(yaml.safe_dump(content, sort_keys=False))
+
+    command = ["act", event_name, "--rm"]
+    command += ["--workflows", str(directory), "--eventpath", str(work / "event.json")]
+    command += ["--concurrent-jobs", os.environ.get("CI_JOBS", "6")]
+    for label, image in PLATFORMS.items():
+        command += ["--platform", f"{label}={image}"]
+    return subprocess.run(command + args).returncode
+
+
 def main() -> int:
     number, work = sys.argv[1], Path(sys.argv[2])
     root = Path.cwd()
@@ -114,17 +130,7 @@ def main() -> int:
         "pull_request": pull,
         "repository": pull["base"]["repo"],
     }
-    (work / "event.json").write_text(json.dumps(event))
-    workflows = work / "workflows"
-    workflows.mkdir(exist_ok=True)
-    for name, content in {"pr-ci": without_github(workflow), **cut}.items():
-        (workflows / f"{name}.yml").write_text(yaml.safe_dump(content, sort_keys=False))
-    command = ["act", "pull_request", "--rm"]
-    command += ["--workflows", str(workflows), "--eventpath", str(work / "event.json")]
-    command += ["--concurrent-jobs", os.environ.get("CI_JOBS", "6")]
-    for label, image in PLATFORMS.items():
-        command += ["--platform", f"{label}={image}"]
-    return subprocess.run(command + sys.argv[3:]).returncode
+    return act("pull_request", event, {"pr-ci": without_github(workflow), **cut}, work, sys.argv[3:])
 
 
 if __name__ == "__main__":

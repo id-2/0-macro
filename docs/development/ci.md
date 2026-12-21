@@ -80,6 +80,17 @@ does not unblock a merge. It starts by listing the jobs it leaves out: those on
 macOS and Windows, and those in `NOT_HERE`, which need KVM, a GitHub token or
 Doppler.
 
+`Main Tests` has two suites, each a build of its own, so start one or both:
+
+```bash
+gcloud builds submit --no-source --config tooling/cloudbuild/main-tests.yaml --substitutions=_SUITE=rust,_REF=main --project <project>
+gcloud builds submit --no-source --config tooling/cloudbuild/main-tests.yaml --substitutions=_SUITE=web,_REF=main --project <project>
+```
+
+`_REF` is the branch, tag or commit to test; push it first. A build runs every
+test of its suite, never only those a change affects, for up to six hours. It
+posts no alert, and `Main Tests` does not count its pass.
+
 ## Main tests
 
 `Main Tests` (`main_tests.yml`) runs the suites that used to run on every pull
