@@ -146,6 +146,7 @@ export const TOKENS = {
       external: 'sidebar.goTo.external',
       extensions: 'sidebar.goTo.extensions',
       companies: 'sidebar.goTo.companies',
+      contacts: 'sidebar.goTo.contacts',
       folders: 'sidebar.goTo.folders',
     },
   },

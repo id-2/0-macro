@@ -32,3 +32,13 @@ it('omits CRM navigation and its hotkey for a denied member', () => {
   const allowed = buildSidebarLinks(false, false, false, false, true);
   expect(linksOnKey(allowed, 'o')).toEqual(['companies']);
 });
+
+it('registers Go to Contacts on g b for solo users even when CRM is omitted', () => {
+  const soloLinks = buildSidebarLinks(false, false, false, false, false);
+  expect(soloLinks.find((link) => link.id === 'contacts')).toMatchObject({
+    id: 'contacts',
+    href: '/contacts',
+    hotkey: 'b',
+  });
+  expect(linksOnKey(soloLinks, 'b')).toEqual(['contacts']);
+});
