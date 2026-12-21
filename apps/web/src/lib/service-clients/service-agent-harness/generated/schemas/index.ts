@@ -7,6 +7,7 @@
 
 export * from './accessLevel';
 export * from './ackTeammateEventsRequest';
+export * from './actionDetails';
 export * from './actionGrant';
 export * from './actionGrantAutomationId';
 export * from './actionMode';
@@ -572,6 +573,7 @@ export * from './sharePermissionV2LinkShareAccessLevel';
 export * from './sharePermissionV2TeamShareAccessLevel';
 export * from './signInRecoveryCode';
 export * from './spawningSession';
+export * from './specialAction';
 export * from './stance';
 export * from './startFreshAgentConversationRequest';
 export * from './taskSearchSuggestions';

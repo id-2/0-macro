@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,\n                   content, status, created_at, expires_at\n            FROM bot_action_requests\n            WHERE bot_id = $1 AND status = 'pending' AND expires_at > $2\n            ORDER BY created_at DESC, id DESC\n            LIMIT $3\n            ",
+  "query": "\n            SELECT id, bot_id, agent_session_id, action_type, summary,\n                   details AS \"details: Json<ActionDetails>\", recipients, outcome, grant_id,\n                   request_id, content, created_at\n            FROM bot_external_actions\n            WHERE agent_session_id = $1 AND outcome = 'draft'\n            ORDER BY created_at, id\n            ",
   "describe": {
     "columns": [
       {
@@ -25,13 +25,13 @@
       },
       {
         "ordinal": 4,
-        "name": "operation",
+        "name": "summary",
         "type_info": "Text"
       },
       {
         "ordinal": 5,
-        "name": "summary",
-        "type_info": "Text"
+        "name": "details: Json<ActionDetails>",
+        "type_info": "Jsonb"
       },
       {
         "ordinal": 6,
@@ -40,30 +40,33 @@
       },
       {
         "ordinal": 7,
+        "name": "outcome",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "grant_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "request_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
         "name": "content",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 8,
-        "name": "status",
-        "type_info": "Text"
-      },
-      {
-        "ordinal": 9,
+        "ordinal": 11,
         "name": "created_at",
-        "type_info": "Timestamptz"
-      },
-      {
-        "ordinal": 10,
-        "name": "expires_at",
         "type_info": "Timestamptz"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Timestamptz",
-        "Int8"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -75,10 +78,11 @@
       false,
       false,
       false,
-      false,
-      false,
+      true,
+      true,
+      true,
       false
     ]
   },
-  "hash": "1177fb3e8f43708c95e68f42d2e4981901ff3968d7bdd02f4ad50fa080035979"
+  "hash": "867a07d43a07fe3f0a1fe333ab90d3b38482714b290439d48ec63289fa043484"
 }

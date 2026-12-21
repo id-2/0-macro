@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+import type { ActionDetails } from './actionDetails';
 import type { ActionOutcome } from './actionOutcome';
 import type { ExternalActionActionType } from './externalActionActionType';
 import type { ExternalActionContent } from './externalActionContent';
@@ -24,6 +25,8 @@ happened, and for a draft too large to keep. */
   content?: ExternalActionContent;
   /** When. */
   createdAt: string;
+  /** What else to say of it, for a client that words it itself. */
+  details: ActionDetails;
   /** The grant that allowed it. */
   grantId?: ExternalActionGrantId;
   /** Its id. */
@@ -36,6 +39,6 @@ happened, and for a draft too large to keep. */
   requestId?: ExternalActionRequestId;
   /** The session it acted in; a routine run's id is its session's. */
   sessionId: string;
-  /** One line saying what it does. */
+  /** One line saying what it does, in the owner's language back then. */
   summary: string;
 }

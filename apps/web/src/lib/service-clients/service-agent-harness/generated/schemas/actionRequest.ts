@@ -4,6 +4,8 @@
  * agent_harness_service
  * OpenAPI spec version: 0.1.0
  */
+
+import type { ActionDetails } from './actionDetails';
 import type { ActionRequestActionType } from './actionRequestActionType';
 import type { ActionRequestContent } from './actionRequestContent';
 import type { RequestStatus } from './requestStatus';
@@ -19,6 +21,8 @@ export interface ActionRequest {
   content: ActionRequestContent;
   /** When it was asked. */
   createdAt: string;
+  /** What else to say of it, for a client that words it itself. */
+  details: ActionDetails;
   /** When it stops being answerable. */
   expiresAt: string;
   /** Its id. */
@@ -31,6 +35,6 @@ export interface ActionRequest {
   sessionId: string;
   /** Where it stands. */
   status: RequestStatus;
-  /** One line saying what it does. */
+  /** One line saying what it does, in the owner's language when it asked. */
   summary: string;
 }

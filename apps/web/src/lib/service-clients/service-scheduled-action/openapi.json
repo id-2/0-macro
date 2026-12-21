@@ -5775,6 +5775,24 @@
           }
         }
       },
+      "DraftDetails": {
+        "type": "object",
+        "description": "What a drafted action's summary says beside its type and recipients.",
+        "properties": {
+          "special": {
+            "type": "string",
+            "description": "What it does when that is narrower than its type, e.g. `open_page`."
+          },
+          "subject": {
+            "type": "string",
+            "description": "What it is about, such as an email's subject."
+          },
+          "tool": {
+            "type": "string",
+            "description": "The connected app's tool it uses."
+          }
+        }
+      },
       "DraftJob": {
         "allOf": [
           {
@@ -6025,6 +6043,10 @@
           "content": {
             "type": "object",
             "description": "Exactly what it would have sent; absent when that is too large to keep."
+          },
+          "details": {
+            "$ref": "#/components/schemas/DraftDetails",
+            "description": "What else to say of it, for a client that words it itself."
           },
           "recipients": {
             "type": "array",

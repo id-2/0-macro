@@ -20,6 +20,25 @@ export type AckTeammateEventsRequest = {
 };
 
 /**
+ * What [`Action::summary`] says that neither the type nor the recipients do,
+ * for a client that words the action itself.
+ */
+export type ActionDetails = {
+    /**
+     * What it does, when that is narrower than its type.
+     */
+    special?: SpecialAction;
+    /**
+     * What it is about, such as an email's subject.
+     */
+    subject?: string;
+    /**
+     * The connected app's tool it uses, whose arguments are the app's own.
+     */
+    tool?: string;
+};
+
+/**
  * The owner's standing permission, as they see it.
  */
 export type ActionGrant = {
@@ -89,6 +108,10 @@ export type ActionRequest = {
      */
     createdAt: string;
     /**
+     * What else to say of it, for a client that words it itself.
+     */
+    details: ActionDetails;
+    /**
      * When it stops being answerable.
      */
     expiresAt: string;
@@ -113,7 +136,7 @@ export type ActionRequest = {
      */
     status: RequestStatus;
     /**
-     * One line saying what it does.
+     * One line saying what it does, in the owner's language when it asked.
      */
     summary: string;
 };
@@ -2474,6 +2497,10 @@ export type ExternalAction = {
      */
     createdAt: string;
     /**
+     * What else to say of it, for a client that words it itself.
+     */
+    details: ActionDetails;
+    /**
      * The grant that allowed it.
      */
     grantId?: string | null;
@@ -2498,7 +2525,7 @@ export type ExternalAction = {
      */
     sessionId: string;
     /**
-     * One line saying what it does.
+     * One line saying what it does, in the owner's language back then.
      */
     summary: string;
 };
@@ -3916,6 +3943,11 @@ export type SpawningSession = {
      */
     session: string;
 };
+
+/**
+ * An action the owner is told of by more than its type.
+ */
+export type SpecialAction = 'open_page' | 'start_agent' | 'change_skill';
 
 /**
  * The agent's stance toward someone, from its feeling.

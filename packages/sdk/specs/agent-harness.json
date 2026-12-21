@@ -5700,6 +5700,24 @@
         },
         "additionalProperties": false
       },
+      "ActionDetails": {
+        "type": "object",
+        "description": "What [`Action::summary`] says that neither the type nor the recipients do,\nfor a client that words the action itself.",
+        "properties": {
+          "special": {
+            "$ref": "#/components/schemas/SpecialAction",
+            "description": "What it does, when that is narrower than its type."
+          },
+          "subject": {
+            "type": "string",
+            "description": "What it is about, such as an email's subject."
+          },
+          "tool": {
+            "type": "string",
+            "description": "The connected app's tool it uses, whose arguments are the app's own."
+          }
+        }
+      },
       "ActionGrant": {
         "type": "object",
         "description": "The owner's standing permission, as they see it.",
@@ -5767,6 +5785,7 @@
           "sessionId",
           "operation",
           "summary",
+          "details",
           "recipients",
           "content",
           "status",
@@ -5798,6 +5817,10 @@
             "type": "string",
             "format": "date-time",
             "description": "When it was asked."
+          },
+          "details": {
+            "$ref": "#/components/schemas/ActionDetails",
+            "description": "What else to say of it, for a client that words it itself."
           },
           "expiresAt": {
             "type": "string",
@@ -5831,7 +5854,7 @@
           },
           "summary": {
             "type": "string",
-            "description": "One line saying what it does."
+            "description": "One line saying what it does, in the owner's language when it asked."
           }
         }
       },
@@ -9018,6 +9041,7 @@
           "botId",
           "sessionId",
           "summary",
+          "details",
           "recipients",
           "outcome",
           "createdAt"
@@ -9047,6 +9071,10 @@
             "type": "string",
             "format": "date-time",
             "description": "When."
+          },
+          "details": {
+            "$ref": "#/components/schemas/ActionDetails",
+            "description": "What else to say of it, for a client that words it itself."
           },
           "grantId": {
             "type": ["string", "null"],
@@ -9081,7 +9109,7 @@
           },
           "summary": {
             "type": "string",
-            "description": "One line saying what it does."
+            "description": "One line saying what it does, in the owner's language back then."
           }
         }
       },
@@ -11379,6 +11407,11 @@
             "description": "The spawning session."
           }
         }
+      },
+      "SpecialAction": {
+        "type": "string",
+        "description": "An action the owner is told of by more than its type.",
+        "enum": ["open_page", "start_agent", "change_skill"]
       },
       "Stance": {
         "type": "string",

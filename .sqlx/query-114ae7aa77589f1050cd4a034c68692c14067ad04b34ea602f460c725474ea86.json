@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1 FROM project_template\n            WHERE id = ANY($1)\n              AND (\n                  configuration::text LIKE '%\"bot|%'\n                  OR EXISTS (\n                      SELECT 1\n                      FROM jsonb_path_query(configuration, '$.**.taskTemplateId') AS named(id)\n                      JOIN task_template ON task_template.id::text = named.id #>> '{}'\n                      WHERE task_template.configuration::text LIKE '%\"bot|%'\n                  )\n              )\n        ) OR EXISTS (\n            SELECT 1 FROM task_template\n            WHERE id = ANY($1) AND configuration::text LIKE '%\"bot|%'\n        ) AS \"any!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "any!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "114ae7aa77589f1050cd4a034c68692c14067ad04b34ea602f460c725474ea86"
+}

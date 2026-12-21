@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT action_id, event_id, configuration_revision, event_context, admitted_at, traceparent\n            FROM scheduled_action_event_run\n            WHERE action_id = $1 AND state = 'pending'\n            ORDER BY admission_order LIMIT $2\n            ",
+  "query": "\n            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.condition_met,\n                   GREATEST(r.admitted_at, a.postponed_until) AS \"retried_since!\", r.traceparent\n            FROM scheduled_action_event_run r\n            JOIN scheduled_action a ON a.id = r.action_id\n            WHERE r.action_id = $1 AND r.state = 'pending'\n            ORDER BY r.admission_order LIMIT $2\n            ",
   "describe": {
     "columns": [
       {
@@ -25,11 +25,16 @@
       },
       {
         "ordinal": 4,
-        "name": "admitted_at",
-        "type_info": "Timestamptz"
+        "name": "condition_met",
+        "type_info": "Bool"
       },
       {
         "ordinal": 5,
+        "name": "retried_since!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
         "name": "traceparent",
         "type_info": "Text"
       }
@@ -46,8 +51,9 @@
       false,
       false,
       false,
+      null,
       true
     ]
   },
-  "hash": "fa42e2a3a097e1580d6ef1d2564965fe4d7b632f94c67b5772f8274bf97347e8"
+  "hash": "f4efe26aa90bc2871b5b9c05048b29e96c80fd31ca42b40db932d84fd85a699a"
 }

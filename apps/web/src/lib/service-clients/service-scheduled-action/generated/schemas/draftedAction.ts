@@ -5,6 +5,8 @@
  * API for managing scheduled actions
  * OpenAPI spec version: 0.1.0
  */
+
+import type { DraftDetails } from './draftDetails';
 import type { DraftedActionContent } from './draftedActionContent';
 
 /**
@@ -16,6 +18,8 @@ which the routine will ask about each time. */
   action_type?: string;
   /** Exactly what it would have sent; absent when that is too large to keep. */
   content?: DraftedActionContent;
+  /** What else to say of it, for a client that words it itself. */
+  details?: DraftDetails;
   /** Whom it would reach. */
   recipients: string[];
   /** What it would do, in one line. */

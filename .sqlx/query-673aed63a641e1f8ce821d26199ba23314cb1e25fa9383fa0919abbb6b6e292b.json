@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,\n                   content, status, created_at, expires_at\n            FROM bot_action_requests\n            WHERE agent_session_id = $1\n              AND (status = 'pending' OR (status IN ('approved', 'denied') AND answered_at >= $2))\n            ORDER BY created_at, id\n            ",
+  "query": "\n            SELECT id, bot_id, agent_session_id, action_type, operation, summary,\n                   details AS \"details: Json<ActionDetails>\", recipients, content, status,\n                   created_at, expires_at\n            FROM bot_action_requests\n            WHERE agent_session_id = $1\n              AND (status = 'pending' OR (status IN ('approved', 'denied') AND answered_at >= $2))\n            ORDER BY created_at, id\n            ",
   "describe": {
     "columns": [
       {
@@ -35,26 +35,31 @@
       },
       {
         "ordinal": 6,
+        "name": "details: Json<ActionDetails>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
         "name": "recipients",
         "type_info": "TextArray"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "content",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "status",
         "type_info": "Text"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "expires_at",
         "type_info": "Timestamptz"
       }
@@ -76,8 +81,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "1be00255e54ba563518cb61d685fc6b3b66cfe5faee07037eb69ecd705f4cfc7"
+  "hash": "673aed63a641e1f8ce821d26199ba23314cb1e25fa9383fa0919abbb6b6e292b"
 }

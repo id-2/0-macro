@@ -800,6 +800,24 @@ export type DraftCreated = {
 };
 
 /**
+ * What a drafted action's summary says beside its type and recipients.
+ */
+export type DraftDetails = {
+    /**
+     * What it does when that is narrower than its type, e.g. `open_page`.
+     */
+    special?: string;
+    /**
+     * What it is about, such as an email's subject.
+     */
+    subject?: string;
+    /**
+     * The connected app's tool it uses.
+     */
+    tool?: string;
+};
+
+/**
  * A background draft, as its owner reads it.
  */
 export type DraftJob = DraftJobState & {
@@ -908,6 +926,10 @@ export type DraftedAction = {
     content?: {
         [key: string]: unknown;
     };
+    /**
+     * What else to say of it, for a client that words it itself.
+     */
+    details?: DraftDetails;
     /**
      * Whom it would reach.
      */

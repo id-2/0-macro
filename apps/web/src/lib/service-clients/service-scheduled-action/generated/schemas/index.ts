@@ -109,6 +109,7 @@ export * from './draftAsked';
 export * from './draftContext';
 export * from './draftCreated';
 export * from './draftCreatedEntityType';
+export * from './draftDetails';
 export * from './draftedAction';
 export * from './draftedActionContent';
 export * from './draftedRoutine';

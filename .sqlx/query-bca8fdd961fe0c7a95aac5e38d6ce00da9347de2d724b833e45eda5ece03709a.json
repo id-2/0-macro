@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO bot_action_requests (\n                id, bot_id, user_id, agent_session_id, action_type, operation, summary,\n                recipients, content, digest, from_program, created_at, expires_at\n            )\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n            RETURNING id, bot_id, agent_session_id, action_type, operation, summary, recipients,\n                      content, status, created_at, expires_at\n            ",
+  "query": "\n            SELECT id, bot_id, agent_session_id, action_type, operation, summary,\n                   details AS \"details: Json<ActionDetails>\", recipients, content, status,\n                   created_at, expires_at\n            FROM bot_action_requests\n            WHERE bot_id = $1 AND status = 'pending' AND expires_at > $2\n            ORDER BY created_at DESC, id DESC\n            LIMIT $3\n            ",
   "describe": {
     "columns": [
       {
@@ -35,26 +35,31 @@
       },
       {
         "ordinal": 6,
+        "name": "details: Json<ActionDetails>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
         "name": "recipients",
         "type_info": "TextArray"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "content",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "status",
         "type_info": "Text"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "expires_at",
         "type_info": "Timestamptz"
       }
@@ -62,18 +67,8 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Text",
-        "Uuid",
-        "Text",
-        "Text",
-        "Text",
-        "TextArray",
-        "Jsonb",
-        "Text",
-        "Bool",
         "Timestamptz",
-        "Timestamptz"
+        "Int8"
       ]
     },
     "nullable": [
@@ -87,8 +82,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "2d9303ce66716db2fa4a0be222ee936c1cfe8f753ecad76cc90412ab75d7fb60"
+  "hash": "bca8fdd961fe0c7a95aac5e38d6ce00da9347de2d724b833e45eda5ece03709a"
 }

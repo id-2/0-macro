@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,\n                   content, status, created_at, expires_at\n            FROM bot_action_requests\n            WHERE agent_session_id = $1 AND created_at >= $2\n              AND status = 'pending' AND from_program\n            ORDER BY created_at, id\n            ",
+  "query": "\n            INSERT INTO bot_action_requests (\n                id, bot_id, user_id, agent_session_id, action_type, operation, summary,\n                recipients, content, digest, from_program, created_at, expires_at, details\n            )\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)\n            RETURNING id, bot_id, agent_session_id, action_type, operation, summary,\n                      details AS \"details: Json<ActionDetails>\", recipients, content, status,\n                      created_at, expires_at\n            ",
   "describe": {
     "columns": [
       {
@@ -35,26 +35,31 @@
       },
       {
         "ordinal": 6,
+        "name": "details: Json<ActionDetails>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
         "name": "recipients",
         "type_info": "TextArray"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "content",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "status",
         "type_info": "Text"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "expires_at",
         "type_info": "Timestamptz"
       }
@@ -62,7 +67,19 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Timestamptz"
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Jsonb",
+        "Text",
+        "Bool",
+        "Timestamptz",
+        "Timestamptz",
+        "Jsonb"
       ]
     },
     "nullable": [
@@ -76,8 +93,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "9cb98d973d46b434623ec09b4a1e8381fc5ddcf3560b6d9c14aff7eec40ab490"
+  "hash": "5cbd05852e038aa10ea2f6dcde332f53dbb562ce51867abeb7dc2a5ac2b18c77"
 }
