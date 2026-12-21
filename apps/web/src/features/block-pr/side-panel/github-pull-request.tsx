@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel/SidePanel';
 import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg';
 import CheckCircle from '@icon/system/regular/check-circle.svg';
@@ -132,7 +133,9 @@ export function GithubPullRequestDetailsContent(props: {
   return (
     <Show
       when={props.enrichment}
-      fallback={<Skeleton.Section label="Loading details" count={4} />}
+      fallback={
+        <Skeleton.Section label={t('prPage.loadingDetails')} count={4} />
+      }
     >
       {(enrichment) => (
         <SidePanel.Grid>
@@ -148,13 +151,13 @@ export function GithubPullRequestDetailsRows(props: {
 }) {
   return (
     <>
-      <SidePanel.Row label="Author">
+      <SidePanel.Row label={t('prPage.author')}>
         <SidePanel.Pill>
           <Show
             when={props.enrichment.authorLogin}
             fallback={
               <Skeleton.Root
-                label="Loading author"
+                label={t('prPage.loadingAuthor')}
                 class="flex items-center gap-1"
               >
                 <Skeleton.Box radius="full" class="size-3.5" />
@@ -176,14 +179,14 @@ export function GithubPullRequestDetailsRows(props: {
           </Show>
         </SidePanel.Pill>
       </SidePanel.Row>
-      <SidePanel.Row label="Repository">
+      <SidePanel.Row label={t('prPage.repository')}>
         <span class="truncate">
           {props.enrichment.owner}/{props.enrichment.repo}
         </span>
       </SidePanel.Row>
       <Show when={props.enrichment.status}>
         {(status) => (
-          <SidePanel.Row label="Status">
+          <SidePanel.Row label={t('prPage.status')}>
             <GithubPullRequestStatusChip
               status={status()}
               class="text-xs px-1.5 py-0.5 gap-1"
@@ -197,13 +200,13 @@ export function GithubPullRequestDetailsRows(props: {
           props.enrichment.deletions != null
         }
       >
-        <SidePanel.Row label="Changes">
+        <SidePanel.Row label={t('prPage.changes')}>
           <span class="text-success">+{props.enrichment.additions ?? 0}</span>
           <span class="text-ink-extra-muted">/</span>
           <span class="text-failure">−{props.enrichment.deletions ?? 0}</span>
         </SidePanel.Row>
       </Show>
-      <SidePanel.Row label="GitHub">
+      <SidePanel.Row label={t('prPage.github')}>
         <a
           href={props.enrichment.url}
           target="_blank"
@@ -225,7 +228,7 @@ export function GithubPullRequestChecksContent(props: {
   return (
     <Show
       when={checks().length > 0}
-      fallback={<div class="text-ink-placeholder">No checks</div>}
+      fallback={<div class="text-ink-placeholder">{t('prPage.noChecks')}</div>}
     >
       <div class="flex flex-col gap-1 text-xs">
         <div class="flex flex-wrap gap-x-2 text-xs text-ink-muted">
@@ -252,7 +255,9 @@ export function GithubPullRequestChecksContent(props: {
                       href={url()}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label={`Open ${check.name} on GitHub`}
+                      aria-label={t('prPage.openCheckRun', {
+                        name: check.name,
+                      })}
                       class="text-ink-muted hover:text-ink transition-colors"
                     >
                       <ArrowSquareOut class="size-3" />

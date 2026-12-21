@@ -1,4 +1,5 @@
 import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { PrDetailSkeleton } from './component/PrSkeletons';
 
@@ -9,7 +10,7 @@ import { PrDetailSkeleton } from './component/PrSkeletons';
 export function PrViewSkeleton() {
   return (
     <Skeleton.Root
-      label="Loading pull request"
+      label={t('prPage.loadingPullRequest')}
       delay={0}
       class="flex size-full min-h-0 flex-col overflow-hidden bg-panel"
     >

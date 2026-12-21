@@ -1,4 +1,5 @@
 import type * as NavigationModule from '@app/components/view-shell/ViewNavigationControls';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { SplitFileMenuProps } from '@components/app/split-layout/components/SplitFileMenu';
 import type { GithubPullRequestEntity } from '@entity/types/entity';
 import { currentQueryAccount } from '@queries/auth/account-scope';
@@ -16,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prForeignEntityDataFromSoup } from '../data/queries';
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -25,7 +27,10 @@ beforeEach(() => {
     }
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const mocks = vi.hoisted(() => ({
   width: (): number | undefined => undefined,

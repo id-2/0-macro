@@ -14,7 +14,7 @@ import {
   Show,
 } from 'solid-js';
 import {
-  REVIEWS_STATUS_TABS,
+  getReviewsStatusTabs,
   ReviewsStatusTabs,
 } from '../components/ReviewsStatusTabs';
 import type { ReviewsStatusTabId } from '../reviews-types';
@@ -50,11 +50,11 @@ export function ReviewsListHeader(props: {
       scopeId: panel.splitHotkeyScope,
       enabled: () => panel.isPanelActive() && hasStatus(),
       tabs,
-      ids: () => REVIEWS_STATUS_TABS.map((tab) => tab.value),
+      ids: () => getReviewsStatusTabs().map((tab) => tab.value),
       activeId: () => props.status?.value,
       setActiveId: (id) => props.status?.onChange(id),
       label: (id) =>
-        REVIEWS_STATUS_TABS.find((tab) => tab.value === id)?.label ?? id,
+        getReviewsStatusTabs().find((tab) => tab.value === id)?.label ?? id,
     });
   }
 

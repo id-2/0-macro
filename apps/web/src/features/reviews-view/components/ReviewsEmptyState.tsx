@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import EmptyStateNoFilterMatchGraphic from '@design/empty-state-no-filter-match.svg';
 import EmptyStateNoSearchMatchGraphic from '@design/empty-state-no-search-match.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
@@ -10,12 +11,12 @@ import {
   scopeMatchesViewerGithubId,
 } from '../reviews-types';
 
-const IDENTITY_SUBJECTS: Record<ReviewsScope, string> = {
-  all: 'pull requests',
-  authored: 'pull requests you authored',
-  assigned: 'pull requests assigned to you',
-  involving: 'pull requests involving you',
-  review_requests: 'pull requests awaiting your review',
+const IDENTITY_SUBJECTS: Record<ReviewsScope, () => string> = {
+  all: () => t('reviewsView.scopeSubjectAll'),
+  authored: () => t('reviewsView.scopeSubjectAuthored'),
+  assigned: () => t('reviewsView.scopeSubjectAssigned'),
+  involving: () => t('reviewsView.scopeSubjectInvolving'),
+  review_requests: () => t('reviewsView.scopeSubjectReviewRequests'),
 };
 
 export function ReviewsEmptyState(props: {
@@ -28,23 +29,29 @@ export function ReviewsEmptyState(props: {
   onClearFilters: () => void;
 }) {
   const identityCopy = () => {
-    const subject = IDENTITY_SUBJECTS[props.scope];
+    const subject = IDENTITY_SUBJECTS[props.scope]();
     return match(props.githubAccountStatus)
       .with('linked', () => ({
-        title: 'GitHub account details unavailable',
-        description: `We could not identify your linked account to find ${subject}. Try again later.`,
+        title: t('reviewsView.identityUnavailableTitle'),
+        description: t('reviewsView.identityUnavailableDescription', {
+          subject,
+        }),
       }))
       .with('reauthentication_required', () => ({
-        title: 'Reconnect your GitHub account',
-        description: `Your GitHub link has expired. Reconnect to see ${subject}.`,
+        title: t('reviewsView.identityReconnectTitle'),
+        description: t('reviewsView.identityReconnectDescription', {
+          subject,
+        }),
       }))
       .with('error', () => ({
-        title: 'Could not check your GitHub account',
-        description: `Try again later to see ${subject}.`,
+        title: t('reviewsView.identityCheckErrorTitle'),
+        description: t('reviewsView.identityCheckErrorDescription', {
+          subject,
+        }),
       }))
       .otherwise(() => ({
-        title: 'Connect your GitHub account',
-        description: `Link GitHub to see ${subject}.`,
+        title: t('reviewsView.identityConnectTitle'),
+        description: t('reviewsView.identityConnectDescription', { subject }),
       }));
   };
 
@@ -80,10 +87,12 @@ export function ReviewsEmptyState(props: {
         <EmptyStatePanel
           centered
           graphic={EmptyStateNoSearchMatchGraphic}
-          title={`No results for "${props.search.trim()}"`}
-          description="Try another pull request title, repository, number, or author."
+          title={t('reviewsView.searchNoResults', {
+            query: props.search.trim(),
+          })}
+          description={t('reviewsView.searchNoResultsDescription')}
           primaryAction={{
-            label: 'Clear search',
+            label: t('reviewsView.clearSearch'),
             onClick: props.onClearSearch,
           }}
         />
@@ -92,10 +101,10 @@ export function ReviewsEmptyState(props: {
         <EmptyStatePanel
           centered
           graphic={EmptyStateNoFilterMatchGraphic}
-          title="No pull requests match these filters"
-          description="Try other filters, or clear them."
+          title={t('reviewsView.filtersNoResults')}
+          description={t('reviewsView.filtersNoResultsDescription')}
           primaryAction={{
-            label: 'Clear filters',
+            label: t('reviewsView.clearFilters'),
             onClick: props.onClearFilters,
           }}
         />
@@ -104,40 +113,40 @@ export function ReviewsEmptyState(props: {
         <EmptyStatePanel
           centered
           graphic={GitPullRequestIcon}
-          title="No pull requests involving you"
-          description="Pull requests you authored, were assigned or asked to review, or participated in will appear here."
+          title={t('reviewsView.emptyInvolving')}
+          description={t('reviewsView.emptyInvolvingDescription')}
         />
       </Match>
       <Match when={props.scope === 'authored'}>
         <EmptyStatePanel
           centered
           graphic={GitPullRequestIcon}
-          title="No pull requests authored by you"
-          description="Pull requests you authored and can access in Rox will appear here."
+          title={t('reviewsView.emptyAuthored')}
+          description={t('reviewsView.emptyAuthoredDescription')}
         />
       </Match>
       <Match when={props.scope === 'assigned'}>
         <EmptyStatePanel
           centered
           graphic={GitPullRequestIcon}
-          title="No pull requests assigned to you"
-          description="Pull requests assigned to you and accessible in Rox will appear here."
+          title={t('reviewsView.emptyAssigned')}
+          description={t('reviewsView.emptyAssignedDescription')}
         />
       </Match>
       <Match when={props.scope === 'review_requests'}>
         <EmptyStatePanel
           centered
           graphic={GitPullRequestIcon}
-          title="No review requests"
-          description="Pull requests waiting on your review will appear here."
+          title={t('reviewsView.emptyReviewRequests')}
+          description={t('reviewsView.emptyReviewRequestsDescription')}
         />
       </Match>
       <Match when={true}>
         <EmptyStatePanel
           centered
           graphic={GitPullRequestIcon}
-          title="No pull requests yet"
-          description="GitHub pull requests accessible in your workspace will appear here."
+          title={t('reviewsView.emptyYet')}
+          description={t('reviewsView.emptyYetDescription')}
         />
       </Match>
     </Switch>

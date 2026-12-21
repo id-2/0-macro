@@ -1,11 +1,11 @@
 import { DiffCounts } from '@app/components/diff-view';
+import { t } from '@app/lib/i18n';
 import GitBranchIcon from '@icon/system/regular/git-branch.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import RowsIcon from '@icon/system/regular/rows.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button } from '@ui';
 import { Show } from 'solid-js';
-import { describeFileCount } from '../core/changeset';
 import { pullRequestNumber } from '../core/pull-request';
 
 /** The transcript's hand-off card into the Changes pane. */
@@ -23,25 +23,25 @@ export function ChangesReadyCard(props: {
   return (
     <section
       class="flex flex-col gap-2.5 rounded-xl bg-surface-1 p-3 shadow-[inset_0_0_0_1px_var(--color-edge-muted)]"
-      aria-label="Changes ready to review"
+      aria-label={t('changesView.changesReadyToReview')}
     >
       <div class="flex items-center gap-2">
         <GitBranchIcon class="size-4 shrink-0 text-accent" />
         <span class="text-[12.5px] font-semibold text-ink">
-          Changes ready to review
+          {t('changesView.changesReadyToReview')}
         </span>
         <span class="flex-1" />
         <Button
           variant="ghost"
           size="icon-xs"
-          tooltip="Dismiss"
+          tooltip={t('changesView.dismiss')}
           onClick={() => props.onDismiss()}
         >
           <XIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
         </Button>
       </div>
       <div class="flex items-center gap-2 font-mono text-[11px] text-ink-placeholder">
-        <span>{describeFileCount(props.fileCount)}</span>
+        <span>{t('changesView.fileCount', { count: props.fileCount })}</span>
         <DiffCounts additions={props.additions} deletions={props.deletions} />
       </div>
       <div class="flex flex-wrap gap-1.5">
@@ -52,7 +52,7 @@ export function ChangesReadyCard(props: {
           onClick={() => props.onReview()}
         >
           <RowsIcon class="size-3.5" />
-          <span>Review changes</span>
+          <span>{t('changesView.reviewChanges')}</span>
         </Button>
         <Show when={props.linkedUrl}>
           <Button
@@ -63,9 +63,14 @@ export function ChangesReadyCard(props: {
           >
             <GitPullRequestIcon class="size-3.5" />
             <span>
-              {linkedNumber()
-                ? `Pull request #${linkedNumber()}`
-                : 'Pull request'}
+              <Show
+                when={linkedNumber()}
+                fallback={t('changesView.viewPullRequest')}
+              >
+                {(number) =>
+                  t('prPage.pullRequestNumber', { number: number() })
+                }
+              </Show>
             </span>
           </Button>
         </Show>

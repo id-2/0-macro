@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   GithubPullRequestChecksContent,
   SidePanel,
@@ -18,33 +19,35 @@ export function PrSidePanelSections(props: {
       <SidePanel.Footer>
         <Show
           when={props.enrichment}
-          fallback={<Skeleton.Section label="Loading details" count={2} />}
+          fallback={
+            <Skeleton.Section label={t('prPage.loadingDetails')} count={2} />
+          }
         >
           {(pr) => (
             <div class="flex flex-col gap-1">
               <Show when={pr().authorLogin}>
                 {(author) => (
-                  <EntityMetadataRow label="Author">
+                  <EntityMetadataRow label={t('prPage.author')}>
                     {author()}
                   </EntityMetadataRow>
                 )}
               </Show>
-              <EntityMetadataRow label="Repository">
+              <EntityMetadataRow label={t('prPage.repository')}>
                 {pr().owner}/{pr().repo}
               </EntityMetadataRow>
               <Show when={pr().status}>
                 {(status) => (
-                  <EntityMetadataRow label="Status">
+                  <EntityMetadataRow label={t('prPage.status')}>
                     <span class="capitalize">{status()}</span>
                   </EntityMetadataRow>
                 )}
               </Show>
               <Show when={pr().additions != null || pr().deletions != null}>
-                <EntityMetadataRow label="Changes">
+                <EntityMetadataRow label={t('prPage.changes')}>
                   +{pr().additions ?? 0} / −{pr().deletions ?? 0}
                 </EntityMetadataRow>
               </Show>
-              <EntityMetadataRow label="Pull request">
+              <EntityMetadataRow label={t('prPage.pullRequest')}>
                 <a
                   href={pr().url}
                   target="_blank"
@@ -59,7 +62,7 @@ export function PrSidePanelSections(props: {
         </Show>
       </SidePanel.Footer>
 
-      <SidePanel.Section id="pr-checks" title="Checks" order={20}>
+      <SidePanel.Section id="pr-checks" title={t('prPage.checks')} order={20}>
         <GithubPullRequestChecksContent enrichment={props.enrichment} />
       </SidePanel.Section>
 

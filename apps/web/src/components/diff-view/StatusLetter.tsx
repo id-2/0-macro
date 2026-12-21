@@ -1,11 +1,20 @@
+import { t } from '@app/lib/i18n';
 import { cn } from '@ui';
 import { type DiffFileKind, statusLetter } from './model/diff-file';
 
 const LABELS: Record<DiffFileKind, string> = {
-  added: 'Added',
-  modified: 'Modified',
-  deleted: 'Deleted',
-  renamed: 'Renamed',
+  get added() {
+    return t('prPage.fileAdded');
+  },
+  get modified() {
+    return t('prPage.fileModified');
+  },
+  get deleted() {
+    return t('prPage.fileDeleted');
+  },
+  get renamed() {
+    return t('prPage.fileRenamed');
+  },
 };
 
 /** The one-letter change status, coloured like the diff it describes. */

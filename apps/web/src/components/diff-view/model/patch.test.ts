@@ -1,3 +1,4 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import type * as Pierre from '@pierre/diffs';
 import type { FileDiffOptions } from '@pierre/diffs';
 import { Checkbox } from '@ui';
@@ -9,13 +10,16 @@ import {
   useContext,
 } from 'solid-js';
 import { render } from 'solid-js/web';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiffView } from '../DiffView';
 import { generatedChanges } from '../debug/fixtures';
 import { PierreFileDiff } from '../pierre/PierreFileDiff';
 import { StatusLetter } from '../StatusLetter';
 import type { DiffFile } from './diff-file';
 import { matchFilesToDiffs, parsePatch } from './patch';
+
+beforeEach(() => setInterfaceLanguage(Language.en));
+afterEach(() => setInterfaceLanguage(Language.ru));
 
 const renderer = vi.hoisted(() => {
   let resolve: ((options: FileDiffOptions<string>) => void) | undefined;

@@ -4,6 +4,7 @@
  * Agent-only actions require the explicit note-sending capability.
  */
 
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { createSignal, Show } from 'solid-js';
 import { ChangesReadyCard } from '../components/ChangesReadyCard';
@@ -17,7 +18,7 @@ export function ChangesToggle() {
   const { available, layout } = controller;
   return (
     <Show when={available()}>
-      <HeaderActionGroup label="Changes view">
+      <HeaderActionGroup label={t('changesView.changesView')}>
         <ChangesToggleButton
           grouped
           open={layout.changesVisible()}

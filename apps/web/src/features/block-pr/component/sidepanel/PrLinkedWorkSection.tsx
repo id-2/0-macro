@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
 import { CrmRecordIcon } from '@core/component/CrmRecordIcon';
@@ -150,10 +151,14 @@ export function PrLinkedWorkSection(props: {
   };
 
   return (
-    <SidePanel.Section id="pr-linked-work" title="Linked work" order={25}>
+    <SidePanel.Section
+      id="pr-linked-work"
+      title={t('prPage.linkedWork')}
+      order={25}
+    >
       <Switch>
         <Match when={!props.pullRequest}>
-          <Skeleton.List label="Loading linked work" count={2} />
+          <Skeleton.List label={t('prPage.loadingLinks')} count={2} />
         </Match>
         <Match when={query.isError()}>
           <div class="text-ink-placeholder">Linked work couldn’t be loaded</div>
@@ -170,7 +175,7 @@ export function PrLinkedWorkSection(props: {
             <div class="flex flex-col gap-3 text-xs">
               <Show when={current().origin}>
                 {(origin) => (
-                  <LinkGroup label="Started from">
+                  <LinkGroup label={t('prPage.startedFrom')}>
                     <OriginRow origin={origin()} />
                     <div class="text-ink-placeholder">
                       {prOriginDescription(origin())}
@@ -178,7 +183,7 @@ export function PrLinkedWorkSection(props: {
                   </LinkGroup>
                 )}
               </Show>
-              <LinkGroup label="Priority">
+              <LinkGroup label={t('prPage.priority')}>
                 <div class="flex h-6 items-center gap-2">
                   <PrPriorityIcon
                     priority={current().priority.id}
@@ -192,7 +197,7 @@ export function PrLinkedWorkSection(props: {
                   {priorityDetail(current())}
                 </div>
               </LinkGroup>
-              <LinkGroup label="Tickets">
+              <LinkGroup label={t('prPage.tickets')}>
                 <Show
                   when={current().tasks.length > 0}
                   fallback={
@@ -220,7 +225,7 @@ export function PrLinkedWorkSection(props: {
                 </Show>
               </LinkGroup>
               <Show when={current().companyIds.length > 0}>
-                <LinkGroup label="Customers">
+                <LinkGroup label={t('prPage.customers')}>
                   <For each={current().companyIds}>
                     {(id) => (
                       <LinkRow
@@ -241,7 +246,7 @@ export function PrLinkedWorkSection(props: {
                 </LinkGroup>
               </Show>
               <Show when={current().channelIds.length > 0}>
-                <LinkGroup label="Channels">
+                <LinkGroup label={t('prPage.channels')}>
                   <For each={current().channelIds}>
                     {(id) => <ChannelRow id={id} />}
                   </For>
@@ -251,7 +256,7 @@ export function PrLinkedWorkSection(props: {
           )}
         </Match>
         <Match when={true}>
-          <Skeleton.List label="Loading linked work" count={2} />
+          <Skeleton.List label={t('prPage.loadingLinks')} count={2} />
         </Match>
       </Switch>
     </SidePanel.Section>

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { DialogClosesOnNavigation } from '@components/app/mobile/close-on-navigation';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { EntityIcon } from '@core/component/EntityIcon';
@@ -35,7 +36,7 @@ function PrShareModal(props: PrShareModalProps) {
           <MobileDrawer.Portal>
             <MobileDrawer.Overlay />
             <MobileDrawer.Content
-              aria-label="Share"
+              aria-label={t('prPage.share')}
               class="h-[80vh] overflow-y-auto"
             >
               <div class="flex justify-center pt-3 pb-1 shrink-0">
@@ -63,7 +64,7 @@ function PrShareModal(props: PrShareModalProps) {
                   onClick={() => props.copyLink()}
                   icon={<CopyIcon class="size-4" />}
                 >
-                  <span>Copy Link</span>
+                  <span>{t('prPage.copyShareLink')}</span>
                 </CopyButton>
               </div>
             </MobileDrawer.Content>
@@ -87,7 +88,7 @@ function PrShareModal(props: PrShareModalProps) {
               >
                 <Panel.Header class="px-4">
                   <Dialog.Title class="flex items-center gap-1.5 min-w-0 overflow-hidden whitespace-nowrap w-full text-sm font-medium">
-                    <span class="shrink-0">Share:</span>
+                    <span class="shrink-0">{t('prPage.sharePrefix')}</span>
                     <EntityIcon targetType="pr" size="sm" class="shrink-0" />
                     <span class="truncate">{props.name}</span>
                   </Dialog.Title>
@@ -113,14 +114,14 @@ function PrShareModal(props: PrShareModalProps) {
                 <Panel.Body>
                   <div class="flex items-center justify-between p-4 text-sm">
                     <span class="text-ink-muted">
-                      Anyone with access to the PR on GitHub can view it in Rox
+                      {t('prPage.shareLinkAccessText')}
                     </span>
                     <CopyButton
                       variant="secondary"
                       onClick={() => props.copyLink()}
                       icon={<CopyIcon class="size-4" />}
                     >
-                      <span>Copy Link</span>
+                      <span>{t('prPage.copyShareLink')}</span>
                     </CopyButton>
                   </div>
                 </Panel.Body>

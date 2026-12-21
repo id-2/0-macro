@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
 import GitBranchIcon from '@icon/system/regular/git-branch.svg';
 import WarningCircleIcon from '@icon/system/regular/warning-circle.svg';
@@ -33,7 +34,7 @@ export function ChangesNotice(props: {
           onClick={() => props.onRefresh?.()}
         >
           <ArrowsClockwiseIcon class="size-3 shrink-0 touch:size-6" />
-          <span>Refresh changes</span>
+          <span>{t('changesView.refreshChanges')}</span>
         </Button>
       </Show>
     </div>

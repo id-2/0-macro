@@ -90,11 +90,6 @@ function shortSha(sha: string | undefined): string | undefined {
   return sha ? sha.slice(0, 7) : undefined;
 }
 
-/** "6 files", "1 file". */
-export function describeFileCount(count: number): string {
-  return `${count} ${count === 1 ? 'file' : 'files'}`;
-}
-
 /**
  * Which state the pane is in, from the summary. A capture that is running
  * shows over a stale changeset; a failed one keeps the last good changeset
