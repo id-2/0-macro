@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO email_import_items (job_id,key,ordinal,frozen_entry)\n                SELECT $1, entry.value->>'key', entry.ordinal::int, entry.value\n                FROM jsonb_array_elements($2::jsonb->'entries') WITH ORDINALITY AS entry(value,ordinal)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b78f6e0f8eae6e39076673cc5d77cb7fdfccf8fac5a0e675bae8e738b937d52"
+}

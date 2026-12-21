@@ -450,6 +450,37 @@ mod historical_import {
         migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../../../fixtures", scripts("email_message"))
     )]
+    async fn historical_import_keyed_snapshot_keeps_canonical_fallback_dates(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        for date in ["0000-01-01T00:00:00Z", "2020-09-26T12:34:56.123456Z"] {
+            let mut wire = serde_json::to_value(manifest(target))?;
+            wire["fallback_received_at"] = date.into();
+            let input: CreateImport = serde_json::from_value(wire)?;
+            let full = ImportRepository::create(&repo, &owner, &input).await?;
+            let compact = repo
+                .get_item(&owner, full.id, &input.entries[0].key)
+                .await?;
+            assert_eq!(compact.fallback_received_at, full.fallback_received_at);
+            assert_eq!(serde_json::to_value(compact.fallback_received_at)?, date);
+        }
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
     async fn historical_import_is_owner_only_atomic_repeat_safe_and_does_not_resurrect_deleted_mail(
         pool: Pool<Postgres>,
     ) -> anyhow::Result<()> {
@@ -513,22 +544,49 @@ mod historical_import {
         let entry = &input.entries[0];
         let references = blobs(&input, entry);
         assert!(matches!(
-            repo.stage(&owner, input.id, &entry.key, &references).await,
+            repo.stage(
+                &owner,
+                input.id,
+                &entry.key,
+                &references,
+                ImportReceiptKind::Job
+            )
+            .await,
             Err(ImportError::Conflict(_))
         ));
         repo.control(&owner, input.id, ImportAction::Start).await?;
-        repo.stage(&owner, input.id, &entry.key, &references)
-            .await?;
-        let committed = repo
+        repo.stage(
+            &owner,
+            input.id,
+            &entry.key,
+            &references,
+            ImportReceiptKind::Job,
+        )
+        .await?;
+        let ImportUploadReceipt::Job(committed) = repo
             .commit(
                 &owner,
                 input.id,
                 &entry.key,
                 message(&input, entry),
                 &references,
+                ImportReceiptKind::Job,
             )
-            .await?;
+            .await?
+        else {
+            anyhow::bail!("expected the full import job");
+        };
         let receipt = &committed.entries[0];
+        let keyed = repo.get_item(&owner, input.id, &entry.key).await?;
+        assert_eq!(keyed.fallback_received_at, input.fallback_received_at);
+        assert_eq!(keyed.receipt.item.entry, *entry);
+        assert_eq!(keyed.receipt.item.message_id, receipt.message_id);
+        for (actor, key) in [(&stranger, entry.key.as_str()), (&owner, "absent")] {
+            assert!(matches!(
+                repo.get_item(actor, input.id, key).await,
+                Err(ImportError::NotFound)
+            ));
+        }
         let message_id = receipt.message_id.unwrap();
         let thread_id = receipt.thread_id.unwrap();
         assert_eq!(committed.counts.imported, 1);
@@ -615,15 +673,19 @@ mod historical_import {
         )
         .execute(&pool)
         .await?;
-        let retry = repo
+        let ImportUploadReceipt::Job(retry) = repo
             .commit(
                 &owner,
                 input.id,
                 &entry.key,
                 message(&input, entry),
                 &references,
+                ImportReceiptKind::Job,
             )
-            .await?;
+            .await?
+        else {
+            anyhow::bail!("expected the full import job");
+        };
         assert_eq!(retry.entries[0].message_id, Some(message_id));
         let flags = sqlx::query!(
             "SELECT is_read,is_starred FROM email_messages WHERE id = $1",
@@ -636,22 +698,48 @@ mod historical_import {
             .execute(&pool)
             .await?;
         assert_eq!(sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM email_draft_object_cleanup WHERE object_key = ANY($1)"#, &object_keys).fetch_one(&pool).await?, 2);
-        let deleted = repo
+        let ImportUploadReceipt::Job(deleted) = repo
             .commit(
                 &owner,
                 input.id,
                 &entry.key,
                 message(&input, entry),
                 &references,
+                ImportReceiptKind::Job,
             )
-            .await?;
+            .await?
+        else {
+            anyhow::bail!("expected the full import job");
+        };
         assert!(deleted.entries[0].deleted);
         assert_eq!(deleted.entries[0].message_id, Some(message_id));
+        let ImportUploadReceipt::Item(replayed) = repo
+            .stage(
+                &owner,
+                input.id,
+                &entry.key,
+                &references,
+                ImportReceiptKind::Item,
+            )
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("terminal stage did not return its receipt"))?
+        else {
+            anyhow::bail!("expected the keyed import item");
+        };
+        assert!(replayed.item.deleted);
+        assert_eq!(replayed.item.message_id, Some(message_id));
+        assert_eq!(replayed.item.thread_id, Some(thread_id));
         assert_eq!(deleted.counts.imported, 1);
         let second = &input.entries[1];
         let second_blobs = blobs(&input, second);
-        repo.stage(&owner, input.id, &second.key, &second_blobs)
-            .await?;
+        repo.stage(
+            &owner,
+            input.id,
+            &second.key,
+            &second_blobs,
+            ImportReceiptKind::Job,
+        )
+        .await?;
         repo.control(&owner, input.id, ImportAction::Pause).await?;
         assert!(matches!(
             repo.commit(
@@ -659,21 +747,26 @@ mod historical_import {
                 input.id,
                 &second.key,
                 message(&input, second),
-                &second_blobs
+                &second_blobs,
+                ImportReceiptKind::Job,
             )
             .await,
             Err(ImportError::Paused)
         ));
         repo.control(&owner, input.id, ImportAction::Resume).await?;
-        let done = repo
+        let ImportUploadReceipt::Job(done) = repo
             .commit(
                 &owner,
                 input.id,
                 &second.key,
                 message(&input, second),
                 &second_blobs,
+                ImportReceiptKind::Job,
             )
-            .await?;
+            .await?
+        else {
+            anyhow::bail!("expected the full import job");
+        };
         assert_eq!(done.state, ImportState::Completed);
         assert_eq!(done.counts.imported, 2);
         assert_ne!(done.entries[1].message_id, Some(message_id));
@@ -713,8 +806,14 @@ mod historical_import {
         .await?;
         ImportRepository::create(&repo, &owner, &input).await?;
         repo.control(&owner, input.id, ImportAction::Start).await?;
-        repo.stage(&owner, input.id, &entry.key, &references)
-            .await?;
+        repo.stage(
+            &owner,
+            input.id,
+            &entry.key,
+            &references,
+            ImportReceiptKind::Job,
+        )
+        .await?;
         sqlx::query!(
             "DELETE FROM email_draft_object_cleanup WHERE object_key = $1",
             &references[0].key
@@ -727,13 +826,15 @@ mod historical_import {
                 input.id,
                 &entry.key,
                 message_with_contacts(&input, entry),
-                &references
+                &references,
+                ImportReceiptKind::Job,
             )
             .await,
             Err(ImportError::Busy)
         ));
         let fresh = blobs(&input, entry);
-        repo.stage(&owner, input.id, &entry.key, &fresh).await?;
+        repo.stage(&owner, input.id, &entry.key, &fresh, ImportReceiptKind::Job)
+            .await?;
         sqlx::query!("UPDATE email_draft_object_cleanup SET lease_id = $2,lease_until = now() - interval '1 minute' WHERE object_key = $1",
             &fresh[0].key, Uuid::now_v7()).execute(&pool).await?;
         assert!(matches!(
@@ -742,13 +843,21 @@ mod historical_import {
                 input.id,
                 &entry.key,
                 message_with_contacts(&input, entry),
-                &fresh
+                &fresh,
+                ImportReceiptKind::Job,
             )
             .await,
             Err(ImportError::Busy)
         ));
         let expired = blobs(&input, entry);
-        repo.stage(&owner, input.id, &entry.key, &expired).await?;
+        repo.stage(
+            &owner,
+            input.id,
+            &entry.key,
+            &expired,
+            ImportReceiptKind::Job,
+        )
+        .await?;
         #[allow(clippy::disallowed_methods)]
         sqlx::query(
             "UPDATE email_draft_object_cleanup SET available_at = now() - interval '1 minute', lease_id = NULL, lease_until = NULL WHERE object_key = $1",
@@ -762,7 +871,8 @@ mod historical_import {
                 input.id,
                 &entry.key,
                 message_with_contacts(&input, entry),
-                &expired
+                &expired,
+                ImportReceiptKind::Job,
             )
             .await,
             Err(ImportError::Busy)
@@ -770,13 +880,26 @@ mod historical_import {
         // Fail after contacts were written, proving their changes roll back
         // with the message rather than committing in an earlier pool call.
         let rollback_blobs = blobs(&input, entry);
-        repo.stage(&owner, input.id, &entry.key, &rollback_blobs)
-            .await?;
+        repo.stage(
+            &owner,
+            input.id,
+            &entry.key,
+            &rollback_blobs,
+            ImportReceiptKind::Job,
+        )
+        .await?;
         let mut duplicate_id = message_with_contacts(&input, entry);
         duplicate_id.db_id = uuid::uuid!("ee000001-0000-0000-0000-000000000001");
         assert!(matches!(
-            repo.commit(&owner, input.id, &entry.key, duplicate_id, &rollback_blobs)
-                .await,
+            repo.commit(
+                &owner,
+                input.id,
+                &entry.key,
+                duplicate_id,
+                &rollback_blobs,
+                ImportReceiptKind::Job
+            )
+            .await,
             Err(ImportError::Infrastructure)
         ));
         let contacts = sqlx::query!(
@@ -790,8 +913,15 @@ mod historical_import {
         assert!(contacts[0].name.is_none());
         repo.control(&owner, input.id, ImportAction::Cancel).await?;
         assert!(matches!(
-            repo.commit(&owner, input.id, &entry.key, message(&input, entry), &fresh)
-                .await,
+            repo.commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message(&input, entry),
+                &fresh,
+                ImportReceiptKind::Job
+            )
+            .await,
             Err(ImportError::Cancelled)
         ));
         assert_eq!(
@@ -844,8 +974,14 @@ mod historical_import {
         let references = blobs(&input, &entry);
         ImportRepository::create(&repo, &owner, &input).await?;
         repo.control(&owner, input.id, ImportAction::Start).await?;
-        repo.stage(&owner, input.id, &entry.key, &references)
-            .await?;
+        repo.stage(
+            &owner,
+            input.id,
+            &entry.key,
+            &references,
+            ImportReceiptKind::Job,
+        )
+        .await?;
 
         let mut concurrent = pool.begin().await?;
         sqlx::query!(
@@ -863,7 +999,14 @@ mod historical_import {
             },
         ));
         tracing::callsite::rebuild_interest_cache();
-        let commit = repo.commit(&owner, input.id, &entry.key, imported_message, &references);
+        let commit = repo.commit(
+            &owner,
+            input.id,
+            &entry.key,
+            imported_message,
+            &references,
+            ImportReceiptKind::Job,
+        );
         // The import must pass the link lock and wait on this transaction's
         // contact key. FOR UPDATE would block earlier on its FK key-share.
         let finish_contact_writer = async {
@@ -883,7 +1026,9 @@ mod historical_import {
         };
         let (imported, writer) = tokio::join!(commit, finish_contact_writer);
         writer?;
-        let imported = imported?;
+        let ImportUploadReceipt::Job(imported) = imported? else {
+            anyhow::bail!("expected the full import job");
+        };
         assert_eq!(imported.counts.imported, 1);
         assert_eq!(imported.counts.pending, 1);
         Ok(())
@@ -1084,17 +1229,27 @@ mod historical_import {
         assert_eq!(partial.counts.failed, 1);
         let entry = &input.entries[1];
         let references = blobs(&input, entry);
-        repo.stage(&owner, input.id, &entry.key, &references)
-            .await?;
-        let completed = repo
+        repo.stage(
+            &owner,
+            input.id,
+            &entry.key,
+            &references,
+            ImportReceiptKind::Job,
+        )
+        .await?;
+        let ImportUploadReceipt::Job(completed) = repo
             .commit(
                 &owner,
                 input.id,
                 &entry.key,
                 message(&input, entry),
                 &references,
+                ImportReceiptKind::Job,
             )
-            .await?;
+            .await?
+        else {
+            anyhow::bail!("expected the full import job");
+        };
         assert_eq!(completed.state, ImportState::Completed);
         assert_eq!(
             (
