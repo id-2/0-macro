@@ -43028,7 +43028,7 @@
       },
       "BotChangeProposed": {
         "type": "object",
-        "description": "A program asked for a change only the bot's owner can make. Nothing\nchanged; the change waits as a proposal.",
+        "description": "How a route answers a program that asked for a change only the bot's owner\ncan make. Nothing changed; the change waits as a proposal.",
         "required": ["message", "proposal"],
         "properties": {
           "message": {

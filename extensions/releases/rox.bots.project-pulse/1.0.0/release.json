@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "25286b3f4bc35c2ee128576279e8bb2e07d957f12ae6c3e48757c305a55a4b05",
+    "size": 5922,
+    "unpackedSize": 9194
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:3fe0bd0b3ec35e72a6364999b07cf9abf20c16453920e91743dde99b0520a7dc",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-project-pulse.json",
+      "sha256": "fc42acff7c552392b65104bbe24a24dc6172dae01f1e780903e5d5ad4a40388c",
+      "size": 215
+    },
+    {
+      "path": "locale/ru/ext-bots-project-pulse.json",
+      "sha256": "e5421d90f92800307a614c95ade40236615ea53194df03ca78adeec54e06507f",
+      "size": 385
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "c4e7db7a5b87f25bc1d60de248c4d19cb044d32c8e7813eb0ac86c8b78e9706e",
+      "size": 8594
+    }
+  ],
+  "id": "rox.bots.project-pulse",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

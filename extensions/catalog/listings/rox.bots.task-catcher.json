@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.task-catcher",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Task Catcher",
+        "summary": "Finds promises and requests in mail, channels and calls and offers to make them tasks."
+      },
+      "ru": {
+        "name": "Ловец поручений",
+        "summary": "Находит просьбы и обещания в письмах, каналах и звонках и предлагает завести по ним задачи."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "tasks"
+    ]
+  }
+}

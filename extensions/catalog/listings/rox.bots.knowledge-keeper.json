@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.knowledge-keeper",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Knowledge Keeper",
+        "summary": "Finds outdated and duplicate pages in your notes and answers questions from them."
+      },
+      "ru": {
+        "name": "Хранитель знаний",
+        "summary": "Находит в заметках устаревшее и повторы и отвечает на вопросы по вашим записям."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "documents"
+    ]
+  }
+}

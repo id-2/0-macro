@@ -61,4 +61,26 @@ export default {
   blocked_plan_limit: 'Your plan doesn’t allow more active routines.',
   blocked_awaiting_dry_run: 'It waits for a trial run that you approve.',
   resume: 'Resume',
+  // Trying a bot's routine out on its page before turning it on.
+  dryRun: 'Trial run',
+  dryRunStart: 'Try it out',
+  dryRunAgain: 'Try again',
+  dryRunOpen: 'Open the run',
+  dryRunFirst: 'Try it out before turning it on',
+  dryRunNotStarted: 'Couldn’t start the trial run',
+  dryRun_required:
+    'See what this routine does before you turn it on. It does all of its work, and nothing is sent.',
+  dryRun_hint:
+    'See what this routine does now. It does all of its work, and nothing is sent.',
+  dryRun_running: 'Working. Nothing is sent.',
+  dryRun_failed: 'The trial didn’t finish. Open the run to see why.',
+  dryRun_outdated:
+    'The routine changed since its last trial. Try it out again.',
+  dryRun_agents:
+    'An agent tried this out. Run your own trial to turn the routine on.',
+  dryRun_ready:
+    'Nothing was sent. Once you turn the routine on, it does this without asking you.',
+  dryRunNoDrafts: 'It would send and change nothing outside your workspace.',
+  drafts: 'What it would do',
+  draftDetails: 'Show everything it would send',
 };

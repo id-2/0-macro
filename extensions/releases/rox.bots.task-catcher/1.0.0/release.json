@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "630949053981845c29dfa11e697cd2e6a133cdb52407454791864d7f5c41ead8",
+    "size": 6796,
+    "unpackedSize": 10724
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:0a77a6545cf0005c46c627096fea2b1d901e3a01e515b37a484760c0308b16e9",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-task-catcher.json",
+      "sha256": "8b84291b1117e70c72e758352b566768ee56656b31e5862e4bea3dc66fec8b58",
+      "size": 254
+    },
+    {
+      "path": "locale/ru/ext-bots-task-catcher.json",
+      "sha256": "65e10dda0692760d8d8abfe3155189dd275626040494446a913b8ccc45a5fe00",
+      "size": 431
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "983222a4b2fca611ec992b998844a22515be77b2af0d881f88800dcd38387f75",
+      "size": 10039
+    }
+  ],
+  "id": "rox.bots.task-catcher",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

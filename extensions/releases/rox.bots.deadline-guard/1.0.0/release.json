@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "12c9fe7d33390314fd930021775e847c3f57259b910d120158a94fe5af360c61",
+    "size": 6255,
+    "unpackedSize": 9915
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:4233c3a98a0e2686d28acc9fb0195105cd256e9e04e41202947f0b2b989eb07a",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-deadline-guard.json",
+      "sha256": "f5c0d5767de209df48fd06bc446b9e86062f137c93324f011971daef82cc74e8",
+      "size": 230
+    },
+    {
+      "path": "locale/ru/ext-bots-deadline-guard.json",
+      "sha256": "af741c3bc5fef117b921e116a27259b5da185e5f3eed4dc3435f6cc503b4ef27",
+      "size": 383
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "4e46cd04b651ea361ecc5dbbff6fb4ee7e26b1225389f2a71103d2788e3bc171",
+      "size": 9302
+    }
+  ],
+  "id": "rox.bots.deadline-guard",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

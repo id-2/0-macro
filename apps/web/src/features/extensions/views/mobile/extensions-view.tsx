@@ -18,6 +18,9 @@ import { StateBadge } from '../../components/state-badge';
 import { TemporaryBadge } from '../../components/temporary-badge';
 import type { ExtensionsTab } from '../../core/route';
 import type { ExtensionsScreen } from '../../primitives/screen';
+import { BotTemplateInstall } from '../bot-template-install';
+import { BotUpdatesList, onlyBotUpdates } from '../shared/bot-updates';
+import { BotsTab } from '../shared/bots-tab';
 import { CatalogResults } from '../shared/catalog-results';
 import { ChangeDialog } from '../shared/change-dialog';
 import { EnabledSwitch } from '../shared/enabled-switch';
@@ -27,6 +30,7 @@ import { RevokeConfirm } from '../shared/revoke-confirm';
 
 const TAB_KEYS = {
   browse: 'extensions.tabBrowse',
+  bots: 'extensions.tabBots',
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
@@ -115,6 +119,11 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
         </Show>
       </Show>
       <Switch>
+        <Match when={tab() === 'bots' && screen().location.packageId()}>
+          <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
+            <BotTemplateInstall screen={screen()} backInShell />
+          </main>
+        </Match>
         <Match when={screen().location.packageId()}>
           <main class="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--safe-bottom,0px)+96px)]">
             <Switch>
@@ -273,11 +282,13 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
               value={tab()}
               onChange={(value) => screen().setTab(value)}
             />
-            <ProfilePicker
-              profiles={screen().profile.profiles()}
-              selectedId={screen().profile.selected()?.id}
-              onSelect={(id) => screen().profile.select(id)}
-            />
+            <Show when={tab() !== 'bots'}>
+              <ProfilePicker
+                profiles={screen().profile.profiles()}
+                selectedId={screen().profile.selected()?.id}
+                onSelect={(id) => screen().profile.select(id)}
+              />
+            </Show>
             <Show when={tab() !== 'profiles'}>
               <TextField
                 value={screen().location.search().q ?? ''}
@@ -323,15 +334,25 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                   onSelect={(id) => screen().setCollection(id)}
                 />
               </Show>
-              <CatalogResults
-                view={screen().browse.view()}
-                tab={tab()}
-                busyPackageId={busy()}
-                onOpen={(id) => screen().openPackage(id)}
-                onAction={(card) => screen().runPrimary(card)}
-                onRetry={() => screen().browse.retry()}
-                columns="list"
-              />
+              <Show when={tab() === 'updates'}>
+                <BotUpdatesList screen={screen()} />
+              </Show>
+              <Show
+                when={tab() !== 'bots'}
+                fallback={<BotsTab screen={screen()} columns="list" />}
+              >
+                <Show when={!onlyBotUpdates(screen())}>
+                  <CatalogResults
+                    view={screen().browse.view()}
+                    tab={tab()}
+                    busyPackageId={busy()}
+                    onOpen={(id) => screen().openPackage(id)}
+                    onAction={(card) => screen().runPrimary(card)}
+                    onRetry={() => screen().browse.retry()}
+                    columns="list"
+                  />
+                </Show>
+              </Show>
             </Show>
           </main>
         </Match>

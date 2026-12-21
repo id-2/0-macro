@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "3393f58d616fe4321dbda656bc4390b33cf03d128267905911e72c604988ab7b",
+    "size": 6310,
+    "unpackedSize": 10006
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:68a2c343a4e13dc8f0e233c7bea9eb96b9f409c7771bbc294ff2e4d94841653f",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-channel-echo.json",
+      "sha256": "92c902b48627d1577203204d226cddfb7a069f27c189a0a075c3f38a2be38ff2",
+      "size": 234
+    },
+    {
+      "path": "locale/ru/ext-bots-channel-echo.json",
+      "sha256": "b2bab23b72f41a727a8a4a1f3ce8149954e069f2096230b7072138047e6accb0",
+      "size": 339
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "4954b7288a1cffdf25b2a2c391583ea981d2ed8c3045cf032e1fe5487326708c",
+      "size": 9433
+    }
+  ],
+  "id": "rox.bots.channel-echo",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

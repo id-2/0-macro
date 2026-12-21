@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "a91eb28a46f2d3f50117f5e9073d92702dc582d4eced1eb5a113ced93b222bcf",
+    "size": 5518,
+    "unpackedSize": 8686
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:953f37d22ba464e86114de560cb0d78a7f0bb11754d0cd21099eca851d539e8a",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-home-errands.json",
+      "sha256": "9e24d3485ddcb37a55ee1ce30ff3841e5833e4750d1e821cc9c7fb438840c9e6",
+      "size": 240
+    },
+    {
+      "path": "locale/ru/ext-bots-home-errands.json",
+      "sha256": "c1c31d960e15a089cf81d3cd1ef881369a9bfb81ed43401ce73e0cb620054eed",
+      "size": 385
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "d69803d79a2ebd9e28f7dafa6f2db1fe994138783ccf817d0406fd875241000c",
+      "size": 8061
+    }
+  ],
+  "id": "rox.bots.home-errands",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

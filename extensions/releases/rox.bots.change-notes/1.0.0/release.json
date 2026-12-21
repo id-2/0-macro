@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "23825f30befd0dd549649246189df240633f44471386ca340cfaf8ff322db9ed",
+    "size": 5709,
+    "unpackedSize": 8949
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:c58f59b5cf237c67d200ec22bc73de0bb25dc6ca5828fc32363605e6e747051b",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-change-notes.json",
+      "sha256": "2971f7360e14237def3e5ad0771565dbef71b60f6f8206492cf0b482b142d737",
+      "size": 228
+    },
+    {
+      "path": "locale/ru/ext-bots-change-notes.json",
+      "sha256": "0c7aa827725edc8729a1a16f78a3691067a920b398797eac704c9b7c51fe3d73",
+      "size": 365
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "8bca09dd0b1794f1c0a6efacb3532ca4d45a105913a5cdf59068331ce4009458",
+      "size": 8356
+    }
+  ],
+  "id": "rox.bots.change-notes",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

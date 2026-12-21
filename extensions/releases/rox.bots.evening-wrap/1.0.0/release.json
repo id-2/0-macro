@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "1ac6a679462cbea72306fce4f873c46348ac368a163637705e3028741cc82c22",
+    "size": 5914,
+    "unpackedSize": 9120
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:3dd970cc8847483c2e6cba0832cae877606a53f0ccaa71420e1e37a64c1b5527",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-evening-wrap.json",
+      "sha256": "0ec167834dad176913674ad58bf955adc910b79de3fa83435954c796749cf5d7",
+      "size": 246
+    },
+    {
+      "path": "locale/ru/ext-bots-evening-wrap.json",
+      "sha256": "2cdf118bfd5d605127f5db91a44a3e54b1b2adec966e3396ad98354a861e6787",
+      "size": 345
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "0f0898ea32f68a5ff7577363f4ea4d601125a123aae42168031d9802b116c2ac",
+      "size": 8529
+    }
+  ],
+  "id": "rox.bots.evening-wrap",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

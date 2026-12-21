@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.channel-echo",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Channel Echo",
+        "summary": "Retells what happened in your channels and where people are waiting for you."
+      },
+      "ru": {
+        "name": "Эхо каналов",
+        "summary": "Пересказывает, что было в каналах, и показывает, где ждут именно вас."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "mail"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.trip-folder",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Trip Folder",
+        "summary": "Collects tickets, bookings and addresses for a trip and checks that nothing clashes."
+      },
+      "ru": {
+        "name": "Папка поездки",
+        "summary": "Собирает билеты, брони и адреса для поездки и проверяет, что ничего не расходится."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "personal"
+    ]
+  }
+}

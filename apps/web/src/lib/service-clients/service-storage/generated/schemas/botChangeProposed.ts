@@ -7,8 +7,8 @@
 import type { BotProposal } from './botProposal';
 
 /**
- * A program asked for a change only the bot's owner can make. Nothing
-changed; the change waits as a proposal.
+ * How a route answers a program that asked for a change only the bot's owner
+can make. Nothing changed; the change waits as a proposal.
  */
 export interface BotChangeProposed {
   /** What happened and what to do next. */

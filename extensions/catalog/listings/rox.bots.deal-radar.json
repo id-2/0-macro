@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.deal-radar",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Deal Radar",
+        "summary": "Shows deals that have gone quiet and suggests how to move each one."
+      },
+      "ru": {
+        "name": "Радар сделок",
+        "summary": "Показывает сделки, которые затихли, и подсказывает, как сдвинуть каждую."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "sales"
+    ]
+  }
+}
