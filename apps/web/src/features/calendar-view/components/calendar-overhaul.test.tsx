@@ -12,10 +12,6 @@ import {
   getCurrentTimePercent,
 } from './CurrentTimeLine';
 
-vi.mock('@app/features/scheduling/calendar-actions', () => ({
-  CalendarSchedulingActions: () => <button type="button">Booking links</button>,
-}));
-
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -103,6 +99,8 @@ describe('CalendarModePanel', () => {
 
     expect(screen.getByTestId('calendar-mode-panel-slots')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Слоты записи' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Booking links' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Открыть расписание и ссылки' })
+    ).toBeTruthy();
   });
 });
