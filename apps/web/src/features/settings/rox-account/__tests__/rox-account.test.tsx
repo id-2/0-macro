@@ -482,12 +482,21 @@ function makeClient(
     }),
     fetchSecurityDevices: async (ctx) =>
       securityMap[ctx.accountId] ?? securityMap['acct-alice'],
-    addPasskey: async (_ctx, name) => ({
-      id: `pk-${Date.now()}`,
-      name,
-      createdAt: '2026-04-12',
-      lastUsedAt: null,
-    }),
+    addPasskey: async (ctx, name) => {
+      const snapshot = securityMap[ctx.accountId] ?? securityMap['acct-alice'];
+      return {
+        ...snapshot,
+        passkeys: [
+          ...snapshot.passkeys,
+          {
+            id: 'backup-passkey',
+            name,
+            createdAt: '2026-04-12',
+            lastUsedAt: null,
+          },
+        ],
+      };
+    },
     renamePasskey: async () => {},
     revokePasskey: async () => {},
     revokeSession: async () => {},
@@ -1265,6 +1274,114 @@ describe('S9: personal model limits', () => {
     expect(fetchAccountQuotas).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['stored', 'cancelled', 'rejected'] as const)(
+    'handles a %s backup passkey ceremony without inventing a saved key',
+    async (outcome) => {
+      const ctx = {
+        accountId: 'acct-alice',
+        scopeKind: 'personal' as const,
+        signal: new AbortController().signal,
+      };
+      const email = 'alice@example.com';
+      const passkey = {
+        id: 'server-key',
+        name: 'Backup',
+        createdAt: '2026-04-12',
+        lastUsedAt: null,
+      };
+      const before = Object.getOwnPropertyDescriptor(navigator, 'credentials');
+      const create = vi.fn().mockResolvedValue(
+        outcome === 'cancelled'
+          ? null
+          : {
+              type: 'public-key',
+              id: 'device-key',
+              response: {
+                clientDataJSON: Uint8Array.of(1).buffer,
+                attestationObject: Uint8Array.of(2).buffer,
+              },
+            }
+      );
+      Object.defineProperty(navigator, 'credentials', {
+        configurable: true,
+        value: { create },
+      });
+      mockBridge.platformFetch.mockResolvedValueOnce(
+        Response.json({
+          challenge: 'Aw',
+          attempt_id: 'issued-attempt',
+          rp_id: 'example.com',
+        })
+      );
+      if (outcome !== 'cancelled') {
+        mockBridge.platformFetch.mockResolvedValueOnce(
+          outcome === 'rejected'
+            ? new Response('verification failed', { status: 422 })
+            : Response.json({ stored: true })
+        );
+      }
+      if (outcome === 'stored') {
+        mockBridge.platformFetch.mockResolvedValueOnce(
+          Response.json({
+            accountId: ctx.accountId,
+            externalSignInEmail: email,
+            passkeys: [passkey],
+            sessions: [],
+          })
+        );
+      }
+      try {
+        const registration = createHttpRoxAccountClient().addPasskey(
+          ctx,
+          'Backup',
+          email
+        );
+        if (outcome !== 'stored') {
+          await expect(registration).rejects.toThrow();
+          expect(mockBridge.platformFetch).toHaveBeenCalledTimes(
+            outcome === 'cancelled' ? 1 : 2
+          );
+          return;
+        }
+        await expect(registration).resolves.toMatchObject({
+          passkeys: [passkey],
+        });
+        expect(create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            signal: ctx.signal,
+            publicKey: expect.objectContaining({
+              challenge: Uint8Array.of(3),
+              rp: { id: 'example.com', name: 'Rox' },
+            }),
+          })
+        );
+        const calls = mockBridge.platformFetch.mock.calls;
+        expect(String(calls[0]?.[0])).toMatch(
+          /\/login\/passwordless\/passkey\/challenge$/
+        );
+        expect(JSON.parse(String(calls[0]?.[1]?.body))).toEqual({
+          email,
+          ceremony: 'register',
+        });
+        expect(String(calls[1]?.[0])).toMatch(
+          /\/login\/passwordless\/passkey$/
+        );
+        expect(JSON.parse(String(calls[1]?.[1]?.body))).toEqual({
+          email,
+          credential_id: 'device-key',
+          client_data_json: 'AQ',
+          attestation_object: 'Ag',
+          attempt_id: 'issued-attempt',
+          label: 'Backup',
+        });
+        expect(String(calls[2]?.[0])).toMatch(/\/account\/security$/);
+      } finally {
+        if (before) Object.defineProperty(navigator, 'credentials', before);
+        else Reflect.deleteProperty(navigator, 'credentials');
+      }
+    }
+  );
+
   it('distinguishes loading, HTTP failure, and a successful empty response without leaking error details', async () => {
     const httpClient = createHttpRoxAccountClient();
     const response = Promise.withResolvers<Response>();
@@ -1301,7 +1418,9 @@ describe('S9: personal model limits', () => {
     const refresh = screen.getByRole('button', { name: 'Обновить лимиты' });
     refresh.focus();
     fireEvent.click(refresh);
-    expect(await screen.findByText('Нет данных о лимитах моделей')).toBeTruthy();
+    expect(
+      await screen.findByText('Нет данных о лимитах моделей')
+    ).toBeTruthy();
     expect(document.activeElement).toBe(refresh);
   });
 
@@ -1312,7 +1431,9 @@ describe('S9: personal model limits', () => {
       </AccountScopeProvider>
     ));
 
-    expect(await screen.findByText('Нет данных о лимитах моделей')).toBeTruthy();
+    expect(
+      await screen.findByText('Нет данных о лимитах моделей')
+    ).toBeTruthy();
     expect(screen.queryByText(/Осталось:/)).toBeNull();
     expect(screen.queryByText(/Режим бесплатных моделей/)).toBeNull();
   });
@@ -1344,7 +1465,10 @@ describe('S9: personal model limits', () => {
       const scope = useAccountScope();
       return (
         <>
-          <button type="button" onClick={() => scope.switchAccount(ACCOUNT_BOB)}>
+          <button
+            type="button"
+            onClick={() => scope.switchAccount(ACCOUNT_BOB)}
+          >
             Switch to Bob
           </button>
           <button type="button" onClick={() => scope.switchToTeam()}>

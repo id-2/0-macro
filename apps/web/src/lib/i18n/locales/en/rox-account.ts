@@ -123,6 +123,8 @@ export default {
     'Used only to sign in and recover access. Kept strictly separate from your @rox.one mailbox.',
   securityPasskeysSection: 'Passkeys',
   securityAddPasskey: 'Add backup passkey',
+  securityAddPasskeyFailed:
+    'Could not confirm the new passkey. Check the list before trying again.',
   securityPasskeyLastUsed: 'Last used: {{date}}',
   securityPasskeyNeverUsed: 'Not used yet',
   securityRenamePasskey: 'Rename',

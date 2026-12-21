@@ -219,7 +219,8 @@ function base64UrlFromBytes(bytes: Uint8Array): string {
 
 async function postPasskey(
   path: string,
-  body: Record<string, string>
+  body: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const response = await platformFetch(
     `${SERVER_HOSTS['auth-service']}${path}`,
@@ -228,6 +229,7 @@ async function postPasskey(
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal,
     }
   ).catch(() => undefined);
   if (!response) return { ok: false, message: PASSKEY_UNREACHABLE };
@@ -244,7 +246,8 @@ async function postPasskey(
 async function issuedChallenge(
   email: string,
   ceremony: 'register' | 'assert',
-  attemptId?: string
+  attemptId?: string,
+  signal?: AbortSignal
 ): Promise<
   | {
       challenge: Uint8Array<ArrayBuffer>;
@@ -266,13 +269,16 @@ async function issuedChallenge(
           ceremony,
           ...(attemptId && { attempt_id: attemptId }),
         }),
+        signal,
       }
     ).catch(() => undefined);
 
   let response = await fetchChallenge();
-  if (!response || response.status >= 500) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    response = await fetchChallenge();
+  if (!signal?.aborted && (!response || response.status >= 500)) {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    setTimeout(resolve, 300);
+    await promise;
+    if (!signal?.aborted) response = await fetchChallenge();
   }
   if (!response) return { message: PASSKEY_UNREACHABLE };
   if (!response.ok) {
@@ -325,13 +331,16 @@ export async function passkeyMode(email: string): Promise<PasskeyLookup> {
 export async function registerPasskey(input: {
   email: string;
   attemptId?: string;
+  label?: string;
+  signal?: AbortSignal;
 }): Promise<PasskeyResult> {
   if (!navigator.credentials?.create)
     return { t: 'failed', message: PASSKEY_BROWSER };
   const issued = await issuedChallenge(
     input.email,
     'register',
-    input.attemptId
+    input.attemptId,
+    input.signal
   );
   if ('message' in issued) return { t: 'failed', message: issued.message };
   let credential: Credential | null;
@@ -343,6 +352,7 @@ export async function registerPasskey(input: {
       )
     );
     credential = await navigator.credentials.create({
+      signal: input.signal,
       publicKey: {
         challenge: issued.challenge,
         rp: { name: 'Rox', id: issued.rpId ?? window.location.hostname },
@@ -365,23 +375,28 @@ export async function registerPasskey(input: {
   } catch {
     return { t: 'failed', message: PASSKEY_MISSING };
   }
-  if (!credential || credential.type !== 'public-key')
+  if (input.signal?.aborted || !credential || credential.type !== 'public-key')
     return { t: 'failed', message: PASSKEY_MISSING };
   const created = credential as PublicKeyCredential;
   const attestation = created.response as AuthenticatorAttestationResponse;
   if (!attestation.attestationObject)
     return { t: 'failed', message: PASSKEY_MISSING };
-  const stored = await postPasskey('/login/passwordless/passkey', {
-    email: input.email,
-    credential_id: created.id,
-    client_data_json: base64UrlFromBytes(
-      new Uint8Array(attestation.clientDataJSON)
-    ),
-    attestation_object: base64UrlFromBytes(
-      new Uint8Array(attestation.attestationObject)
-    ),
-    ...(issued.attemptId && { attempt_id: issued.attemptId }),
-  });
+  const stored = await postPasskey(
+    '/login/passwordless/passkey',
+    {
+      email: input.email,
+      credential_id: created.id,
+      client_data_json: base64UrlFromBytes(
+        new Uint8Array(attestation.clientDataJSON)
+      ),
+      attestation_object: base64UrlFromBytes(
+        new Uint8Array(attestation.attestationObject)
+      ),
+      ...(issued.attemptId && { attempt_id: issued.attemptId }),
+      ...(input.label && { label: input.label }),
+    },
+    input.signal
+  );
   return stored.ok
     ? { t: 'registered' }
     : { t: 'failed', message: stored.message };
