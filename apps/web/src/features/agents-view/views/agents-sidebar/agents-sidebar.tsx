@@ -11,22 +11,14 @@ import {
   TransformHiddenNotice,
   useContentTransform,
 } from '@app/lib/extension-host/views/content-transform';
+import { ExtensionSidebarGroups } from '@app/lib/extension-host/views/sidebar-groups';
 import { t } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
-import { fireAndForget } from '@core/util/fireAndForget';
 import { unreadFilterFn } from '@entity/utils/filter';
 import type { ObjectRef } from '@rox-one/extension-sdk';
 import { Key } from '@solid-primitives/keyed';
 import { Button, cn } from '@ui';
-import {
-  children,
-  createMemo,
-  createResource,
-  createSignal,
-  For,
-  type JSX,
-  Show,
-} from 'solid-js';
+import { children, createMemo, createSignal, type JSX, Show } from 'solid-js';
 import { AgentCreateMenu } from '../../components/AgentsSidebar';
 import { AgentsSidebarFooter } from '../../components/agents-sidebar/footer';
 import { AgentsSidebarHeader } from '../../components/agents-sidebar/header';
@@ -148,11 +140,6 @@ export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
       title: row.name ?? '',
     }));
   });
-  const [projectedGroups] = createResource(conversationRefs, (refs) =>
-    extensionHost
-      ? extensionHost.sidebarGroupsFor('conversations', refs)
-      : Promise.resolve({ groups: [], bulkActions: [] })
-  );
   const conversationsById = createMemo(
     () => new Map(transformedConversations().items.map((row) => [row.id, row]))
   );
@@ -387,63 +374,12 @@ export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
                   target="conversation-list"
                   view={transformedConversations()}
                 />
-                <Show when={(projectedGroups()?.groups.length ?? 0) > 0}>
-                  <div
-                    class="flex flex-col gap-1.5 pb-1.5"
-                    data-extension-sidebar-groups="conversations"
-                  >
-                    <For each={projectedGroups()?.groups ?? []}>
-                      {(group) => {
-                        const groupRows = () =>
-                          group.itemIds.flatMap((id) => {
-                            const found = conversationsById().get(id);
-                            return found ? [found] : [];
-                          });
-                        return (
-                          <Show when={groupRows().length > 0}>
-                            <div
-                              class="flex flex-col gap-0.5"
-                              data-sidebar-group={group.id}
-                            >
-                              <div class="flex items-center justify-between px-2 py-1 text-xs font-medium text-ink-muted">
-                                <span class="truncate">{group.label}</span>
-                                <div class="flex items-center gap-1">
-                                  <Show when={group.badgeCount !== undefined}>
-                                    <span class="tabular-nums text-ink-extra-muted">
-                                      {group.badgeCount}
-                                    </span>
-                                  </Show>
-                                  <For
-                                    each={projectedGroups()?.bulkActions ?? []}
-                                  >
-                                    {(action) => (
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() =>
-                                          fireAndForget(
-                                            Promise.resolve(
-                                              action.run(group.itemIds)
-                                            ),
-                                            'extension-sidebar-group'
-                                          )
-                                        }
-                                      >
-                                        {action.label}
-                                      </Button>
-                                    )}
-                                  </For>
-                                </div>
-                              </div>
-                              {renderRows(groupRows())}
-                            </div>
-                          </Show>
-                        );
-                      }}
-                    </For>
-                  </div>
-                </Show>
+                <ExtensionSidebarGroups
+                  target="conversations"
+                  refs={conversationRefs}
+                  rowOf={(id) => conversationsById().get(id)}
+                  renderRows={(rows) => renderRows(rows)}
+                />
                 {renderRows(transformedConversations().items)}
                 <Show when={props.loading && visibleCount() === 0}>
                   <ConversationSkeleton />
