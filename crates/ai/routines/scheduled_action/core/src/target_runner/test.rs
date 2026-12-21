@@ -577,6 +577,13 @@ impl OwnerAnswers for Asked {
     async fn of_run(&self, _: Uuid, _: chrono::DateTime<Utc>) -> Result<Vec<AskedAction>> {
         self.0.lock().unwrap().remove(0)
     }
+
+    async fn routine_edited(
+        &self,
+        _: &RoxUserIdStr<'static>,
+    ) -> Result<crate::waiting_runs::RoutineEdited> {
+        unimplemented!()
+    }
 }
 
 #[derive(Default)]

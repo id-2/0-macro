@@ -10,11 +10,12 @@ use anyhow::Result;
 use bot_id::BotId;
 use chrono::{DateTime, Duration, Utc};
 use routine_program::StepRecord;
+use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::event_runs::{EventRunKey, FinalizationResult, FinalizeEventRun};
+use super::event_runs::{ConfigurationRevision, EventRunKey, FinalizationResult, FinalizeEventRun};
 use super::execution::ExecutionHandle;
 use super::models::{RunInfo, ScheduledAction};
 use super::sponsorship::{SponsorshipBindingToken, SponsorshipGrant};
@@ -54,7 +55,16 @@ pub trait OwnerAnswers: Send + Sync + 'static {
     /// What `run` asked that is still open, and what was answered or ran out
     /// since `since`. An approval already used isn't among them.
     async fn of_run(&self, run: Uuid, since: DateTime<Utc>) -> Result<Vec<AskedAction>>;
+
+    /// [`RoutineEdited`] in the language `owner` reads.
+    async fn routine_edited(&self, owner: &RoxUserIdStr<'static>) -> Result<RoutineEdited>;
 }
+
+/// Why a run ends with its agent: its routine was edited while it waited, so
+/// the steps left are no longer the ones it began. No failure of its work.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct RoutineEdited(pub String);
 
 /// The error a runner ends a run's turn with when the run waits for its owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -92,6 +102,10 @@ pub struct RunSoFar {
     /// Set for a trial, which it stays to its end.
     #[serde(default)]
     pub trial: Option<WaitingTrial>,
+    /// The routine's configuration its steps are from. A run kept without one
+    /// counts as an edited routine's.
+    #[serde(default)]
+    pub configuration_revision: Option<ConfigurationRevision>,
 }
 
 /// What a trial that waits is.

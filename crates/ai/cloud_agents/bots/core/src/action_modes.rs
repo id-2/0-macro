@@ -25,7 +25,7 @@ mod test;
 use crate::{lifecycle::BotPauses, personal_settings::every_mode};
 use ai_toolset::action_policy::{
     self, Action, ActionClass, ActionDetails, ActionMode, ActionType, Circumstances, Decision,
-    HandOver, HardAction, Refusal, RunMode, normalize_recipient,
+    HandOver, HardAction, Refusal, RunMode, Wording, normalize_recipient,
 };
 use async_trait::async_trait;
 use bot_id::{BotId, is_system_bot};
@@ -278,6 +278,14 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
     /// Whether `session` runs a personal bot.
     pub async fn is_personal(&self, session: Uuid) -> Result<bool> {
         Ok(self.repo.session_bot(session).await?.is_some())
+    }
+
+    /// The language `owner` is written to in.
+    pub async fn wording(
+        &self,
+        owner: &rox_user_id::user_id::RoxUserIdStr<'static>,
+    ) -> Result<Wording> {
+        Ok(self.repo.wording(owner).await?)
     }
 
     /// What `session` is carrying out now.

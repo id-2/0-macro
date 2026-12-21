@@ -21,6 +21,7 @@ use super::event_trigger::EventId;
 use super::models::RoutineAppsError;
 use super::ports::RoutineRun;
 use super::sponsorship::{SponsorshipDenied, SponsorshipPauseReason};
+use super::waiting_runs::RoutineEdited;
 
 #[cfg(test)]
 mod test;
@@ -122,6 +123,9 @@ impl RunStatus {
         }
         if error.is::<BotLimitReached>() {
             return Self::LimitReached;
+        }
+        if error.is::<RoutineEdited>() {
+            return Self::Cancelled;
         }
         // It waits for its owner to connect the app, however often it comes up.
         if matches!(
