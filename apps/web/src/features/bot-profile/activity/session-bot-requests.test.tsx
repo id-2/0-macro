@@ -49,6 +49,7 @@ function request(id: string, sessionId: string): ActionRequest {
     actionType: 'send_message',
     operation: 'SendChannelMessage',
     summary: 'Send a message',
+    details: {},
     recipients: ['channel:channel-1'],
     content: { message: `From ${sessionId}` },
     status: 'pending',
