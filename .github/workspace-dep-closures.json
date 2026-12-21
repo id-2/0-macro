@@ -10178,6 +10178,7 @@
       "crates/projects/tasks/task_date_firings/core",
       "crates/projects/time_tracking",
       "crates/projects/time_tracking/core",
+      "crates/rox_feed",
       "crates/search/feeds/activity",
       "crates/search/feeds/activity/core",
       "crates/search/feeds/attention_feed",
@@ -13297,6 +13298,7 @@
       "crates/projects/time_tracking/inbound",
       "crates/projects/time_tracking/outbound",
       "crates/rox_db/rox_db_client",
+      "crates/rox_feed",
       "crates/search/feeds/activity",
       "crates/search/feeds/activity/core",
       "crates/search/feeds/activity/inbound",
@@ -25772,6 +25774,10 @@
     ],
     "rox_event_topics": [
       "crates/platform/events/rox_event_topics",
+      "crates/workspace_hack"
+    ],
+    "rox_feed": [
+      "crates/rox_feed",
       "crates/workspace_hack"
     ],
     "rox_kms": [
