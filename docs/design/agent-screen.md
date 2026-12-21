@@ -133,6 +133,43 @@ guest: Xvnc on 127.0.0.1:5901 (the agent's display :1)
   decoder can't reach the Macro origin. Bytes cross on a message port, and the
   frame may only send the RFB messages a viewer needs.
 
+## A personal bot's browser
+
+A personal bot has no computer, only a cloud browser that opens when it needs
+one. Its screen is another feature: `apps/web/src/features/bot-profile/browser`.
+
+- **Entry points:** a row in the bot's chats and on its profile while a browser
+  is open. When the bot asks for help (a login, a code, a human check), its chats
+  show a card instead: what it needs, its screen and Take control. Answered, the
+  card folds to a line with the outcome, until it is hidden or the chat is left.
+  All of a bot's chats show the same, because the browser belongs to the bot.
+- **Watching and driving:** the screen is Cloudflare's live view in a sandboxed
+  frame, which only watches until its owner takes control. Taking control and
+  losing it each load another link, so a frame that could type never outlives the
+  control. Handing back works on a site from the bot's list and saves the login
+  there; Hand back without saving works anywhere.
+- **Limits:** the bot waits 30 minutes. The owner loses control after 10 minutes
+  without input and after 60 minutes at most. The server keeps the limits, the
+  app only says them.
+- **The link is a key:** whoever has it sees the browser. The app asks for one
+  each time a screen opens, changes mode, is loaded again, goes on in another tab
+  (a sign-in's own window), or comes back from a minute in the background or from
+  being offline. It is held in one signal
+  (`screen-link.ts`) and nowhere else: never make it a query or a mutation, whose
+  caches would keep it. The frame is left out of session replay, and
+  `redactLinkTokens` removes such links from telemetry. Only `https` addresses
+  under `browser.run` are framed; another host needs a change in `isScreenLink`.
+- **Native apps don't show it yet:** their navigation plugin
+  (`apps/web/tauri/navigation_plugin`) cancels a frame of another site and opens
+  its address in the system browser, which would hand the link out. There the app
+  asks for no link and offers no control (`showsScreen`). Allowing it needs the
+  plugin to tell a frame from a page: otherwise the site could replace the app.
+- **Presence:** while the screen shows in a visible tab, the app says so every 20
+  seconds. On banks, payment systems and government services the bot acts only
+  while it hears that, so the screen shows before any page is open.
+- **Sites and logins:** the profile's Connections tab, only where the server says
+  browsers are available.
+
 ## Not in this version
 
 - The tab-only and desktop-in-calls sharing paths, and the H.264 stream and
