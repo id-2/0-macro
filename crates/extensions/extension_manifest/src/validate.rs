@@ -3,7 +3,7 @@
 //! is pure: the caller supplies the host facts, the module handler names, the
 //! message names and the manifests of the profile.
 
-use crate::capability::CapabilityStatus;
+use crate::capability::{Capability, CapabilityStatus};
 use crate::contribution::{Contribution, PanelPlacement, RunsOn, model_tool_name};
 use crate::decode::decode_manifest;
 use crate::ids::PackageId;
@@ -294,7 +294,7 @@ pub fn check_entries(manifest: &ExtensionManifest, exports: &ModuleExports) -> V
 
 /// Step 4: `registration_duplicate_id`, `registration_unknown_part`,
 /// `chat_card_unknown_tool`, and `schema_invalid` for an icon outside
-/// [`ICON_NAMES`].
+/// [`ICON_NAMES`] or a document provider naming no agent tool of the package.
 pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();
@@ -354,6 +354,17 @@ pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
                 format!("contributions[{index}].tool"),
                 format!("names no agentTool of this package: {tool}"),
             ));
+        }
+        if let Contribution::DocumentProvider { agent_tools, .. } = contribution {
+            for (tool_index, tool) in agent_tools.iter().enumerate() {
+                if !tools.contains(tool) {
+                    problems.push(Problem::new(
+                        ProblemCode::SchemaInvalid,
+                        format!("contributions[{index}].agentTools[{tool_index}]"),
+                        format!("names no agentTool of this package: {tool}"),
+                    ));
+                }
+            }
         }
     }
     for (index, contribution) in manifest.contributions.iter().enumerate() {
@@ -426,7 +437,10 @@ pub fn check_data_and_text(
 
 /// Step 6: `capability_unavailable` for a required reserved capability,
 /// `tool_requires_undeclared` for a run requirement the permissions do not
-/// declare or declare as optional. `capability_unknown` comes from decoding.
+/// declare or declare as optional, or for a document provider that writes
+/// documents without declaring `documents.write` (optional is enough: a
+/// person who leaves it off gets a provider that only shows documents).
+/// `capability_unknown` comes from decoding.
 pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
     let mut problems = Vec::new();
     for (index, permission) in manifest.permissions.iter().enumerate() {
@@ -474,14 +488,27 @@ pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
                 ));
             }
         }
+        if let Contribution::DocumentProvider { capabilities, .. } = contribution
+            && capabilities.iter().any(|capability| capability.writes())
+            && !manifest
+                .permissions
+                .iter()
+                .any(|permission| permission.capability == Capability::DocumentsWrite)
+        {
+            problems.push(Problem::new(
+                ProblemCode::ToolRequiresUndeclared,
+                format!("contributions[{index}].capabilities"),
+                "writes documents, which needs the permission documents.write",
+            ));
+        }
     }
     problems
 }
 
 /// Step 7, over the profile plus the candidate: `dependency_missing`,
 /// `dependency_version_out_of_range`, `dependency_cycle`, `conflict_declared`,
-/// `registration_slot_taken` (an executor scheme, or a rail panel past
-/// [`RAIL_PANEL_LIMIT`]), `tool_name_collision`.
+/// `registration_slot_taken` (an executor scheme, a document file type, or a
+/// rail panel past [`RAIL_PANEL_LIMIT`]), `tool_name_collision`.
 pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -> Vec<Problem> {
     let others: Vec<&ExtensionManifest> = profile
         .iter()
@@ -561,6 +588,25 @@ pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -
         }
     }
 
+    // One provider opens each file type, so a document never has two editors.
+    let provided: BTreeMap<&str, &PackageId> = others
+        .iter()
+        .flat_map(|other| file_types(other).map(move |file_type| (file_type, &other.id)))
+        .collect();
+    for (index, contribution) in candidate.contributions.iter().enumerate() {
+        if let Contribution::DocumentProvider { formats, .. } = contribution {
+            for (format_index, format) in formats.iter().enumerate() {
+                if let Some(holder) = provided.get(format.file_type.as_str()) {
+                    problems.push(Problem::new(
+                        ProblemCode::RegistrationSlotTaken,
+                        format!("contributions[{index}].formats[{format_index}].fileType"),
+                        format!("{} documents are opened by {holder}", format.file_type),
+                    ));
+                }
+            }
+        }
+    }
+
     // A candidate already in the profile keeps its rail place (update,
     // rollback); only new rail panels count against the limit.
     let adding = rail_panels(candidate);
@@ -622,6 +668,17 @@ fn schemes(manifest: &ExtensionManifest) -> impl Iterator<Item = &str> {
             Contribution::ExecutorAdapter { scheme, .. } => Some(scheme.as_str()),
             _ => None,
         })
+}
+
+fn file_types(manifest: &ExtensionManifest) -> impl Iterator<Item = &str> {
+    manifest
+        .contributions
+        .iter()
+        .flat_map(|contribution| match contribution {
+            Contribution::DocumentProvider { formats, .. } => formats.as_slice(),
+            _ => &[],
+        })
+        .map(|format| format.file_type.as_str())
 }
 
 /// A dependency path from `start` back to itself, if one exists. Optional

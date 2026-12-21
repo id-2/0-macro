@@ -54,6 +54,7 @@ export const CONTRIBUTION_KINDS = [
   'slot',
   'contentTransform',
   'composerSource',
+  'documentProvider',
   'agentSkill',
   'agentInstructions',
   'mcpServer',
