@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -11,6 +12,7 @@ import { createOpenSections } from '../../whatsapp-linked/primitives/open-sectio
 import { InMacroChats } from './in-rox-section';
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -22,6 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
   vi.unstubAllGlobals();
 });
 

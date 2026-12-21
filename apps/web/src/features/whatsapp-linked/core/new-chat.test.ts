@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chatSections, formatActivityDate, type WhatsAppChat } from './chat';
 import { normalizePhoneNumber } from './new-chat';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('normalizePhoneNumber', () => {
   it('accepts international numbers however they are spaced', () => {
