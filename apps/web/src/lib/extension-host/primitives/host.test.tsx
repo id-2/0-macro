@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import previousThemeCheckManifest from '@app/extensions/rox.theme-check/previous/rox-extension.json';
 import { useChoiceAnswer } from '@app/features/dynamic-ui/choice-answer';
 import { getActiveCommandsFromScope } from '@core/hotkey/getCommands';
 import { setActiveScope } from '@core/hotkey/state';
@@ -25,6 +26,7 @@ import {
 } from '../core/types';
 import { CARD_ANSWER_NAMESPACE, uuidV5 } from '../core/uuid-v5';
 import { HOTKEY_COMMAND_SINK } from '../hotkey-command-sink';
+import { bindBuiltInWorkerEntry } from '../sandbox/built-in-worker';
 import {
   CONTROL_ENABLED,
   CONTROL_ID,
@@ -112,6 +114,7 @@ function createHarness(
   extra?: {
     manifests?: HostManifest[];
     entries?: ExtensionEntry[];
+    openPanel?: (packageId: string, contributionId: string) => void;
     surfacesEnabled?: () => boolean;
     styleSurface?: StyleTargetSurface;
   }
@@ -152,6 +155,7 @@ function createHarness(
       notifications: notifications.feed,
       sessionUpdates: sessionUpdates.feed,
       transport,
+      openPanel: extra?.openPanel,
       openBeside,
       protectedSurface: () => protectedSurface,
       reportError: errors,
@@ -266,6 +270,36 @@ describe('test.control registers in every contribution kind', () => {
     ));
     expect(await screen.findByTestId('control-panel')).toBeTruthy();
   });
+});
+
+it('keeps the previous bundled Theme Check command native', async () => {
+  const { id, version } = previousThemeCheckManifest;
+  const openPanel = vi.fn();
+  const { host } = createHarness(
+    profileSet('profile-a', [
+      {
+        id,
+        version,
+        installId: 'theme-check-rollback',
+        grantedCapabilities: [],
+      },
+    ]),
+    {
+      manifests: [previousThemeCheckManifest as unknown as HostManifest],
+      entries: [
+        bindBuiltInWorkerEntry({
+          id,
+          version,
+          load: () => import('@app/extensions/rox.theme-check/previous'),
+        }),
+      ],
+      openPanel,
+    }
+  );
+
+  await settled(host, id, 'enabled');
+  await host.runCommand(`${id}/open-theme-check`);
+  expect(openPanel).toHaveBeenCalledExactlyOnceWith(id, 'theme-check');
 });
 
 describe('disable removes every contribution and listener', () => {
