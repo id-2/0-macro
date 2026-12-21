@@ -150,15 +150,10 @@ where
     ) -> agent_session_core::error::Result<AcceptedControl> {
         let action = DeliverAction::control(event);
         let action_id = action.id;
-        // The session's worker admits the turn too, but outside this request,
-        // where a routine step's run is no longer known.
-        if agent_attribution::context::current_routine_run().is_some()
-            && action.action.occupies_turn()
-        {
+        if action.action.occupies_turn() {
             self.inner
-                .admit_session_id_as(id, action.actor.as_ref(), None)
-                .await
-                .map_err(into_session_error)?;
+                .admit_routine_turn(id, action.actor.as_ref())
+                .await?;
         }
         let outcome = self
             .execute(id, HarnessCommand::Deliver(action))
@@ -197,6 +192,8 @@ where
         actor: Option<RoxUserIdStr<'static>>,
         principal: agent_session_core::control::ControlPrincipal,
     ) -> agent_session_core::error::Result<()> {
+        // The turn will run the editor's words, and charge them.
+        self.inner.admit_routine_turn(id, actor.as_ref()).await?;
         self.execute(
             id,
             HarnessCommand::EditQueued {

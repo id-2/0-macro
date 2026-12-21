@@ -1207,6 +1207,23 @@ async fn a_routine_steps_turn_is_admitted_as_the_routines_before_it_queues() {
             "{refused:?}"
         );
     }
+    let edit = service.edit_queued_control(
+        id,
+        AgentActionId::mint(),
+        "do this instead".to_owned(),
+        Some(staff_sender()),
+        agent_session_core::control::ControlPrincipal::Program,
+    );
+    let refused = scope_attribution(step, edit).await;
+    assert!(
+        matches!(
+            refused,
+            Err(AgentSessionError::Admission(
+                AiAdmissionError::RoutineConsent
+            ))
+        ),
+        "{refused:?}"
+    );
     assert!(service.queued_controls(id).await.unwrap().is_empty());
     assert_no_provisioning(&service);
 }

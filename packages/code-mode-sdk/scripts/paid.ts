@@ -12,6 +12,8 @@ export const PAID_OPERATIONS: ReadonlySet<string> = new Set([
   'agent-harness.classify',
   'agent-harness.controlAgentSession',
   'agent-harness.createAgentSession',
+  // Puts the caller's words in a turn that is waiting to run.
+  'agent-harness.editQueuedAction',
   'agent-harness.extract',
   // Synthesizes the sample unless one is cached.
   'agent-harness.getAgentVoiceSample',
