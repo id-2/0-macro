@@ -2,6 +2,7 @@ import { useAiUsageLimitState } from '@core/constant/AiUsageLimitState';
 import { DEV_MODE_ENV, LOCAL_ONLY } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { openExternalUrl } from '@core/util/url';
 import { getWebOrigin } from '@core/util/webOrigin';
 import {
   useAiBillingPlansQuery,
@@ -12,7 +13,7 @@ import {
   useUpdateAiAutoReloadMutation,
   useUpdateAiOverageMutation,
 } from '@queries/auth';
-import { createSignal, Suspense } from 'solid-js';
+import { createSignal, onMount, Suspense } from 'solid-js';
 import { useAiUsagePreview } from '../paywall/ai-usage-preview';
 import type { UsageContext } from './context/usage-context';
 import { type AutoReloadSettings, DEFAULT_AUTO_RELOAD } from './core/usage';
@@ -33,6 +34,73 @@ export function Usage() {
   const autoReloadPreview = () => usagePreview.plan() === 'paid';
   const [previewSettings, setPreviewSettings] =
     createSignal<AutoReloadSettings>({ ...DEFAULT_AUTO_RELOAD });
+  const [statsVisibility, setStatsVisibility] = createSignal<
+    'public' | 'masked'
+  >('public');
+  const [statsHandle, setStatsHandle] = createSignal<string | null>(null);
+  const [statsIsOwner, setStatsIsOwner] = createSignal(false);
+  const [statsPending, setStatsPending] = createSignal(true);
+  const [statsError, setStatsError] = createSignal<string | null>(null);
+  const STATS_ORIGIN = 'https://stats.rox.one';
+
+  onMount(() => {
+    fireAndForget(
+      fetch(`${STATS_ORIGIN}/api/v1/auth/me`, { credentials: 'include' })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const payload = (await res.json()) as {
+            user?: {
+              handle?: string;
+              role?: 'owner' | 'user';
+              visibility?: 'public' | 'masked';
+            } | null;
+          };
+          if (payload.user) {
+            if (payload.user.handle) setStatsHandle(payload.user.handle);
+            setStatsIsOwner(payload.user.role === 'owner');
+            if (
+              payload.user.visibility === 'masked' ||
+              payload.user.visibility === 'public'
+            ) {
+              setStatsVisibility(payload.user.visibility);
+            }
+          }
+        })
+        .catch(() => {
+          setStatsError('Unable to reach stats.rox.one. Please try again.');
+        })
+        .finally(() => setStatsPending(false)),
+      'public-stats-me'
+    );
+  });
+
+  const togglePublicStatsVisibility = async () => {
+    if (statsPending()) return;
+    const next = statsVisibility() === 'public' ? 'masked' : 'public';
+    setStatsPending(true);
+    setStatsError(null);
+    try {
+      const res = await fetch(`${STATS_ORIGIN}/api/v1/me/visibility`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ visibility: next }),
+      });
+      if (!res.ok) {
+        setStatsError(
+          res.status === 401
+            ? 'Sign in on stats.rox.one to sync visibility.'
+            : 'Failed to update visibility preference.'
+        );
+        return;
+      }
+      setStatsVisibility(next);
+    } catch {
+      setStatsError('Unable to reach stats.rox.one. Please try again.');
+    } finally {
+      setStatsPending(false);
+    }
+  };
   const previewing = usagePreview.active;
   const available = () => !usagePreview.beforeLaunch();
   // Stripe can't return to the native app's own origin.
@@ -137,6 +205,22 @@ export function Usage() {
     },
     openPlans: () => {
       if (available()) openSettings('Billing');
+    },
+    publicStats: {
+      visibility: statsVisibility,
+      handle: statsHandle,
+      isOwner: statsIsOwner,
+      pending: statsPending,
+      error: statsError,
+      toggleVisibility: togglePublicStatsVisibility,
+      openStatsPortal: () => openExternalUrl(STATS_ORIGIN),
+      openMyProfile: () => {
+        const h = statsHandle();
+        openExternalUrl(
+          h ? `https://rox.one/@${encodeURIComponent(h)}` : STATS_ORIGIN
+        );
+      },
+      openAdminStudio: () => openExternalUrl(`${STATS_ORIGIN}/admin`),
     },
     existingUsageBilling: {
       pending: () => overage.isPending,
