@@ -19,6 +19,9 @@ pub mod test;
 const MAX_PROBLEMS: usize = 10;
 /// Characters kept of each reported problem.
 const MAX_PROBLEM_CHARS: usize = 2_000;
+/// The fields of a stored task that record its code's last check.
+const SDK: &str = "sdk";
+const PAID_CODE: &str = "paid_code";
 
 /// A routine's code doesn't type-check, or can't be checked right now.
 /// Messages are written for the person or model building the routine.
@@ -107,7 +110,8 @@ pub async fn checked_task(
         return Ok(checked);
     }
     if !program.has_code() {
-        fields.remove("sdk");
+        fields.remove(SDK);
+        fields.remove(PAID_CODE);
         return Ok(checked);
     }
     let version = code.sdk().ok_or_else(|| {
@@ -131,7 +135,7 @@ pub async fn checked_task(
             });
         }
     }
-    fields.insert("sdk".into(), Value::String(version.into()));
+    fields.insert(SDK.into(), Value::String(version.into()));
     Ok(checked)
 }
 
@@ -309,18 +313,20 @@ fn bounded_step(step: StepProblems) -> StepProblems {
 }
 
 /// Whether two stored tasks configure the same routine; the SDK they were
-/// checked against is bookkeeping, not configuration.
+/// checked against, and what that check found, is bookkeeping, not
+/// configuration.
 pub fn same_task(left: &Value, right: &Value) -> bool {
-    without_sdk(left) == without_sdk(right)
+    without_check(left) == without_check(right)
 }
 
-/// `task` as its owner configured it: without the SDK its code was last
-/// checked against, which a release changes when the code checks unchanged.
-pub fn without_sdk(task: &Value) -> Value {
+/// `task` as its owner configured it: without what the last check of its code
+/// recorded, which an SDK release changes when the code checks unchanged.
+pub fn without_check(task: &Value) -> Value {
     match task {
         Value::Object(fields) => {
             let mut fields = fields.clone();
-            fields.remove("sdk");
+            fields.remove(SDK);
+            fields.remove(PAID_CODE);
             Value::Object(fields)
         }
         other => other.clone(),

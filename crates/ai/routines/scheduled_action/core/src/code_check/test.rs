@@ -330,3 +330,10 @@ async fn checking_steps_reports_knobs_and_sentences_saving_would_refuse() {
         ["the sentence shows `aboutMoney`, but the step has no knob by that name"]
     );
 }
+
+#[test]
+fn the_recorded_paid_steps_are_not_configuration() {
+    let mut recorded = task(&["one"], Some(VERSION));
+    recorded["paid_code"] = json!([{ "index": 0 }]);
+    assert!(same_task(&recorded, &task(&["one"], Some(VERSION))));
+}
