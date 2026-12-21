@@ -275,9 +275,7 @@ async function issuedChallenge(
 
   let response = await fetchChallenge();
   if (!signal?.aborted && (!response || response.status >= 500)) {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    setTimeout(resolve, 300);
-    await promise;
+    await new Promise<void>((resolve) => setTimeout(resolve, 300));
     if (!signal?.aborted) response = await fetchChallenge();
   }
   if (!response) return { message: PASSKEY_UNREACHABLE };
@@ -343,6 +341,7 @@ export async function registerPasskey(input: {
     input.signal
   );
   if ('message' in issued) return { t: 'failed', message: issued.message };
+  if (input.signal?.aborted) return { t: 'failed', message: PASSKEY_MISSING };
   let credential: Credential | null;
   try {
     const userId = new Uint8Array(

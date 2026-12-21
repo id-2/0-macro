@@ -31,8 +31,12 @@ export function SecurityDevices() {
 
   const handleAddPasskey = async () => {
     const label = newPasskeyName().trim() || 'Backup Passkey';
-    const email = query.data()?.externalSignInEmail;
-    if (busy() || !email) return;
+    if (busy()) return;
+    const current = query.data();
+    if (!current?.externalSignInEmail) {
+      setAddFailed(true);
+      return;
+    }
     setBusy(true);
     setAddFailed(false);
     const req = scope.beginScopedRequest();
@@ -41,13 +45,19 @@ export function SecurityDevices() {
     try {
       const updated = await scope
         .client()
-        .addPasskey(req.context, label, email);
+        .addPasskey(req.context, label, current.externalSignInEmail);
       if (isCurrent()) {
+        if (updated.accountId !== current.accountId) {
+          throw new Error('Security account changed');
+        }
         query.mutateLocal(updated);
         setNewPasskeyName('');
       }
     } catch {
-      if (isCurrent()) setAddFailed(true);
+      if (isCurrent()) {
+        setAddFailed(true);
+        query.refetch();
+      }
     } finally {
       req.finish();
       setBusy(false);
@@ -149,6 +159,21 @@ export function SecurityDevices() {
         <div role="status" class="text-sm text-ink-muted">
           {t('roxAccount.statusLoading')}
         </div>
+      </Show>
+
+      <Show when={query.error()}>
+        <SettingsCard>
+          <div role="alert" class="flex items-center gap-3 p-4">
+            <span>{t('roxAccount.statusError')}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => query.refetch()}
+            >
+              {t('roxAccount.retrySafe')}
+            </Button>
+          </div>
+        </SettingsCard>
       </Show>
 
       <Show when={query.data()}>

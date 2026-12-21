@@ -1274,13 +1274,14 @@ describe('S9: personal model limits', () => {
     expect(fetchAccountQuotas).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['stored', 'cancelled', 'rejected'] as const)(
+  it.each(['stored', 'cancelled', 'rejected', 'aborted'] as const)(
     'handles a %s backup passkey ceremony without inventing a saved key',
     async (outcome) => {
+      const controller = new AbortController();
       const ctx = {
         accountId: 'acct-alice',
         scopeKind: 'personal' as const,
-        signal: new AbortController().signal,
+        signal: controller.signal,
       };
       const email = 'alice@example.com';
       const passkey = {
@@ -1290,18 +1291,18 @@ describe('S9: personal model limits', () => {
         lastUsedAt: null,
       };
       const before = Object.getOwnPropertyDescriptor(navigator, 'credentials');
-      const create = vi.fn().mockResolvedValue(
-        outcome === 'cancelled'
-          ? null
-          : {
-              type: 'public-key',
-              id: 'device-key',
-              response: {
-                clientDataJSON: Uint8Array.of(1).buffer,
-                attestationObject: Uint8Array.of(2).buffer,
-              },
-            }
-      );
+      const create = vi.fn(async () => {
+        if (outcome === 'aborted') controller.abort();
+        if (outcome === 'cancelled') return null;
+        return {
+          type: 'public-key',
+          id: 'device-key',
+          response: {
+            clientDataJSON: Uint8Array.of(1).buffer,
+            attestationObject: Uint8Array.of(2).buffer,
+          },
+        };
+      });
       Object.defineProperty(navigator, 'credentials', {
         configurable: true,
         value: { create },
@@ -1313,7 +1314,7 @@ describe('S9: personal model limits', () => {
           rp_id: 'example.com',
         })
       );
-      if (outcome !== 'cancelled') {
+      if (outcome === 'stored' || outcome === 'rejected') {
         mockBridge.platformFetch.mockResolvedValueOnce(
           outcome === 'rejected'
             ? new Response('verification failed', { status: 422 })
@@ -1339,7 +1340,7 @@ describe('S9: personal model limits', () => {
         if (outcome !== 'stored') {
           await expect(registration).rejects.toThrow();
           expect(mockBridge.platformFetch).toHaveBeenCalledTimes(
-            outcome === 'cancelled' ? 1 : 2
+            outcome === 'rejected' ? 2 : 1
           );
           return;
         }
@@ -1590,6 +1591,44 @@ describe('T22: RU/EN localization, keyboard navigation, Contacts directory, Over
     const blockedTab = screen.getByRole('tab', { name: 'Заблокированные' });
     expect(blockedTab.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText(/Eve K/)).toBeTruthy();
+  });
+
+  it('refreshes the passkey list after an unconfirmed registration response', async () => {
+    const before: SecurityDevicesSnapshot = {
+      accountId: ACCOUNT_ALICE.accountId,
+      externalSignInEmail: ACCOUNT_ALICE.externalSignInEmail,
+      passkeys: [],
+      sessions: [],
+    };
+    const fetchSecurityDevices = vi
+      .fn()
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce({
+        ...before,
+        passkeys: [
+          {
+            id: 'saved-on-server',
+            name: 'Saved backup passkey',
+            createdAt: '2026-04-12',
+            lastUsedAt: null,
+          },
+        ],
+      });
+    const addPasskey = vi.fn().mockRejectedValue(new Error('Response lost'));
+    render(() => (
+      <AccountScopeProvider
+        account={() => ACCOUNT_ALICE}
+        client={makeClient({ fetchSecurityDevices, addPasskey })}
+      >
+        <SecurityDevices />
+      </AccountScopeProvider>
+    ));
+    const add = await screen.findByRole('button', {
+      name: 'Добавить резервный ключ',
+    });
+    fireEvent.click(add);
+    expect(await screen.findByText('Saved backup passkey')).toBeTruthy();
+    expect(addPasskey).toHaveBeenCalledTimes(1);
   });
 
   it('protects the last passkey in SecurityDevices and displays forwarding status in RoxMail', async () => {
