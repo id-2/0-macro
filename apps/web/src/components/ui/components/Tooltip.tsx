@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { HotkeyToken } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import type { PolymorphicProps } from '@kobalte/core/polymorphic';
@@ -270,7 +271,9 @@ function TooltipComponent(props: TooltipProps) {
                     <>
                       <Hotkey token={token} theme="subtle" />
                       <Show when={index() < tokens().length - 1}>
-                        <span class="text-ink-extra-muted">then</span>
+                        <span class="text-ink-extra-muted">
+                          {t('common.hotkeyThen')}
+                        </span>
                       </Show>
                     </>
                   )}
@@ -280,7 +283,9 @@ function TooltipComponent(props: TooltipProps) {
                     <>
                       <Hotkey shortcut={shortcut} theme="subtle" />
                       <Show when={index() < shortcuts().length - 1}>
-                        <span class="text-ink-extra-muted">then</span>
+                        <span class="text-ink-extra-muted">
+                          {t('common.hotkeyThen')}
+                        </span>
                       </Show>
                     </>
                   )}

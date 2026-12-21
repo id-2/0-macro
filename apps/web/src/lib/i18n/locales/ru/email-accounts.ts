@@ -1,0 +1,15 @@
+export default {
+  accounts: 'Аккаунты',
+  emailAccounts: 'Почтовые аккаунты',
+  inbox: 'Ящик',
+  noInboxesConnected: 'Нет подключённых ящиков',
+  selectInbox: 'Выбрать ящик: {{inbox}}',
+  switchInbox: 'Переключить ящик: {{inbox}}',
+  currentInbox: 'Ящик: {{inbox}}',
+  fromInbox: 'из',
+  alias: 'Псевдоним',
+  aliasOf: 'Псевдоним для {{inbox}}',
+  addressAliasOf: '{{address}}, псевдоним для {{inbox}}',
+  removing: 'Удаление…',
+  removed: 'Адрес {{address}} удалён',
+};

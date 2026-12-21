@@ -1136,41 +1136,41 @@ export const ruExtensionNamespaces = {
   extGithubAgent: {
     card_name: 'GitHub для агента',
     card_summary:
-      'Подключите разрешённые репозитории, выберите issue или PR и передайте его контекст агенту.',
+      'Подключите разрешённые репозитории, выберите issue или запрос на слияние и передайте его контекст агенту.',
     card_description:
-      'Показывает issues и pull requests из разрешённых вами репозиториев. Выберите запись в поле ввода или прикрепите выделенный фрагмент диффа к сессии агента. Отзыв репозитория немедленно очищает поиск и кэш.',
+      'Показывает issues и запросы на слияние из разрешённых вами репозиториев. Выберите запись в поле ввода или прикрепите выделенный фрагмент диффа к сессии агента. Отзыв репозитория немедленно очищает поиск и кэш.',
     help_overview:
-      'Разрешите хотя бы один репозиторий в настройках. Кэшированные issues и pull requests синхронизируются каждые 15 минут строго в пределах разрешённого списка.',
+      'Разрешите хотя бы один репозиторий в настройках. Кэшированные issues и запросы на слияние синхронизируются каждые 15 минут строго в пределах разрешённого списка.',
     listing_first_run: 'Открыть записи GitHub',
     panel_items: 'GitHub',
     panel_settings: 'GitHub для агента',
     action_attach_selection: 'Прикрепить фрагмент диффа',
-    command_pick_item: 'Выбрать issue или PR из GitHub',
+    command_pick_item: 'Выбрать issue или запрос на слияние из GitHub',
     keyword_github: 'github',
-    keyword_pr: 'pull request',
-    tool_list_items_title: 'Список issues и pull requests GitHub',
-    tool_get_item_title: 'Открыть issue или pull request GitHub',
+    keyword_pr: 'запрос на слияние',
+    tool_list_items_title: 'Список issues и запросов на слияние GitHub',
+    tool_get_item_title: 'Открыть issue или запрос на слияние GitHub',
     tool_send_diff_title: 'Передать фрагмент диффа агенту',
     perm_sessions_read_reason:
-      'Читать активную сессию агента для привязки issues и pull requests.',
+      'Читать активную сессию агента для привязки issues и запросов на слияние.',
     perm_sessions_start_reason:
-      'Запускать агента с выбранным issue, pull request или фрагментом диффа.',
+      'Запускать агента с выбранным issue, запросом на слияние или фрагментом диффа.',
     perm_connections_use_reason:
-      'Читать issues и pull requests через подключённый аккаунт GitHub.',
+      'Читать issues и запросы на слияние через подключённый аккаунт GitHub.',
     perm_network_connect_reason:
       'Обращаться к REST API GitHub по адресу api.github.com.',
     'setting_allowed-repos_label': 'Разрешённые репозитории',
     'setting_allowed-repos_help':
       'Явный список записей owner/repo. Пустой список ничего не синхронизирует.',
     'setting_sync-issues_label': 'Синхронизировать issues',
-    'setting_sync-pull-requests_label': 'Синхронизировать pull requests',
+    'setting_sync-pull-requests_label': 'Синхронизировать запросы на слияние',
     'setting_max-diff-lines_label': 'Максимум строк во фрагменте диффа',
     'setting_max-diff-lines_help':
       'Максимальное число строк в одном прикрепляемом фрагменте диффа (от 20 до 500).',
     ui_empty_allowlist:
       'Разрешённых репозиториев пока нет. Добавьте репозиторий в настройках.',
     ui_empty_items:
-      'Нет кэшированных issues или pull requests для разрешённых репозиториев.',
+      'Нет кэшированных issues или запросов на слияние для разрешённых репозиториев.',
     ui_revoke_repo: 'Отозвать репозиторий',
     ui_send_to_agent: 'Отправить агенту',
     ui_refresh: 'Обновить',
@@ -2540,6 +2540,23 @@ export const ruExtensionNamespaces = {
     failed: 'Сбой расширения',
     textVersionShow: 'Показать текстовую версию',
     textVersionHide: 'Скрыть текстовую версию',
+    transformHidden: 'Скрыто: {{count}} ({{name}})',
+    transformShow: 'Показать',
+    inspectorSection: 'Расширения',
+    composerSourceFailed: '«{{name}}» не отвечает',
+    safeModeManual: 'Безопасный режим: расширения отключены',
+    safeModeLaunch: 'Безопасный режим: приложение запущено без расширений',
+    safeModeCrashLoop:
+      'Безопасный режим: приложение 3 раза не запустилось при загрузке расширения',
+    safeModeAgent: 'Безопасный режим: агент отключил расширения',
+    safeModeTab: 'Безопасный режим в этой вкладке: расширения отключены',
+    safeModeSuspect: 'Под подозрением: {{names}}',
+    safeModeExit: 'Выйти из безопасного режима',
+    safeModeExitTitle: 'Снова включить расширения?',
+    safeModeExitBody:
+      'Все расширения, работавшие до безопасного режима, запустятся снова с прежними разрешениями.',
+    safeModeExitConfirm: 'Включить',
+    safeModeExitFailed: 'Не удалось выйти из безопасного режима',
   },
   extensions: {
     title: 'Расширения',
@@ -2683,6 +2700,10 @@ export const ruExtensionNamespaces = {
     },
     planRestartRequired: 'Для завершения нужен перезапуск Rox',
     planNoRestart: 'Перезапуск не нужен',
+    planTemporary: 'Включено на {{minutes}} мин, до {{until}}',
+    temporaryUntil: 'До {{until}}',
+    temporaryUntilByAgent: 'До {{until}}, включено агентом',
+    keepEnabled: 'Оставить включённым',
     planDataKept:
       'Документы, сессии и раскладка остаются. Данные расширения удаляются только отдельным действием.',
     planBlocked: 'Изменение нельзя применить: {{reason}}',

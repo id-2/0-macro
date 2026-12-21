@@ -1,11 +1,29 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage, t } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { DragDropProvider, DragDropSensors } from '@thisbeyond/solid-dnd';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { CustomizeSidebarModal } from './customize-sidebar-modal';
 import { SidebarPrefsProvider, useSidebarPrefs } from './use-sidebar-prefs';
 
 vi.mock('@core/mobile/isMobile', () => ({ isMobile: () => false }));
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 beforeEach(() => {
   localStorage.removeItem('macro:sidebar:prefs');
@@ -198,7 +216,7 @@ describe('sidebar customization drag sorting', () => {
       ));
     mount();
     const activity = await screen.findByRole<HTMLInputElement>('checkbox', {
-      name: 'Activity',
+      name: t('nav.activity'),
     });
     expect(activity.checked).toBe(false);
     fireEvent.click(activity);
@@ -208,7 +226,7 @@ describe('sidebar customization drag sorting', () => {
     expect(
       (
         await screen.findByRole<HTMLInputElement>('checkbox', {
-          name: 'Activity',
+          name: t('nav.activity'),
         })
       ).checked
     ).toBe(true);
