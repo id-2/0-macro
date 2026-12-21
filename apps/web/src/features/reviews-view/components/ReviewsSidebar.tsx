@@ -54,11 +54,36 @@ const SCOPE_ITEMS: Record<
   ReviewsScope,
   { label: string; icon: Component<{ class?: string }> }
 > = {
-  all: { label: 'Pull requests', icon: GitPullRequestIcon },
-  authored: { label: 'Authored by me', icon: UserIcon },
-  assigned: { label: 'Assigned to me', icon: UserCircleCheckIcon },
-  involving: { label: 'Involves me', icon: UsersThreeIcon },
-  review_requests: { label: 'Review requests', icon: EyeIcon },
+  all: {
+    get label() {
+      return t('reviewsView.scopeAll');
+    },
+    icon: GitPullRequestIcon,
+  },
+  authored: {
+    get label() {
+      return t('reviewsView.scopeAuthored');
+    },
+    icon: UserIcon,
+  },
+  assigned: {
+    get label() {
+      return t('reviewsView.scopeAssigned');
+    },
+    icon: UserCircleCheckIcon,
+  },
+  involving: {
+    get label() {
+      return t('reviewsView.scopeInvolving');
+    },
+    icon: UsersThreeIcon,
+  },
+  review_requests: {
+    get label() {
+      return t('reviewsView.scopeReviewRequests');
+    },
+    icon: EyeIcon,
+  },
 };
 
 function ReviewFavoriteRow(props: {
