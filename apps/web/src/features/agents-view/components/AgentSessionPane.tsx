@@ -1,6 +1,6 @@
 import { DEFAULT_VIEW_SHELL_BREAKPOINT_THRESHOLDS } from '@app/components/view-shell/view-shell-layout';
-import { AgentSessionProvider } from '@app/features/block-agent/agent-session-provider';
 import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
+import { AgentSessionProvider } from '@app/features/block-agent/agent-session-provider';
 import { AgentComposer } from '@app/features/block-agent/component/AgentComposer';
 import { AgentComposerRegion } from '@app/features/block-agent/component/AgentComposerRegion';
 import { AgentConnections } from '@app/features/block-agent/component/AgentConnections';
@@ -54,6 +54,7 @@ import { Permissions } from '@core/component/SharePermissions';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
 import { useShareModal } from '@core/component/TopBar/shareModal';
 import { enableAgentSessionActivity } from '@core/constant/featureFlags';
+import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
 import { createOpenTracker } from '@core/internal/open-tracker';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -131,6 +132,7 @@ function SessionContent(props: {
   onDeleted: (sessionId: string) => void;
   notificationSource: NotificationSource;
 }) {
+  const { openSettings } = useSettingsState();
   const {
     accessDenied,
     loadFailed,
@@ -480,6 +482,7 @@ function SessionContent(props: {
                           <AgentComposer
                             autofocus={!searchTarget()}
                             input={ChatSessionInput}
+                            onOpenAgentSettings={() => openSettings('Agents')}
                           />
                         </Show>
                       </div>

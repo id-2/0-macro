@@ -2735,6 +2735,22 @@ contracts and test coverage.
 Routine model/agent pickers retain model-only selection: they do not offer effort
 choices, because routine targets do not save an effort setting.
 
+### Message options
+
+The sliders button (**Options**) next to the model selector opens a panel above
+the input in new chats, open sessions, split views, and the phone composer's
+drawer. It adds instructions and an answer format (Text, Table, JSON, Report)
+to the message as text. **Add context** opens the `@` menu. Opening or closing
+the panel keeps the typed text and attachments.
+The preview shows exactly what Send delivers, as text and as the JSON action;
+a closed panel lists active options as chips whose × removes them. Options
+apply to one message and clear after it is sent, unless **Use for next
+messages in this chat** is on. Each chat keeps its own options beside its
+draft, so they survive a reload and never follow you to another chat. A
+message sent while the agent works joins the queue with its options already in
+the text. Options never change the session's model, effort, or the agent's
+permissions, tools, or budget; **Open agent settings** opens the agent editor.
+
 ## Reading skills
 
 Agents in Macro and connected MCP harnesses can discover saved skill documents

@@ -1412,3 +1412,196 @@ it('refuses pasted images for text-only models but still accepts documents', () 
   editor.paste?.([image, document], []);
   expect(attach).toHaveBeenCalledWith([document]);
 });
+
+describe('request options', () => {
+  const file: InputAttachmentData = {
+    id: 'file-id',
+    name: 'notes.pdf',
+    kind: 'document',
+  };
+
+  beforeEach(() => localStorage.clear());
+
+  const openOptions = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Параметры' }));
+  const chooseTable = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Таблица' }));
+  const writeInstructions = (value: string) =>
+    fireEvent.input(screen.getByRole('textbox', { name: 'Инструкции' }), {
+      target: { value },
+    });
+  const preview = () => screen.getByTestId('request-preview').textContent;
+  const tableLine = 'Формат ответа: таблица в Markdown.';
+
+  function NewChat(props: {
+    onSend: (prompt: string, attachments: InputAttachmentData[]) => void;
+    onDraftChange?: (draft: string) => void;
+  }) {
+    const [draft, setDraft] = createSignal('');
+    return (
+      <ChatComposer
+        draft={draft()}
+        onDraftChange={(value) => {
+          setDraft(value);
+          props.onDraftChange?.(value);
+        }}
+        selector={null}
+        attachments={[file]}
+        onSend={props.onSend}
+      />
+    );
+  }
+
+  it('sends exactly what it always did when the panel is never opened', () => {
+    const send = vi.fn();
+    render(() => <NewChat onSend={send} />);
+    type('Plain question');
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenCalledWith('Plain question', [file]);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('keeps the typed text and files while the panel opens and closes', () => {
+    const send = vi.fn();
+    const draftChange = vi.fn();
+    render(() => <NewChat onSend={send} onDraftChange={draftChange} />);
+    type('Keep me');
+    draftChange.mockClear();
+    openOptions();
+    expect(screen.getByRole('region', { name: 'Параметры' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть параметры' }));
+    openOptions();
+    openOptions();
+    expect(screen.queryByRole('region', { name: 'Параметры' })).toBeNull();
+    expect(draftChange).not.toHaveBeenCalled();
+    expect(editor.clear).not.toHaveBeenCalled();
+    expect(editor.setMarkdown).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenCalledWith('Keep me', [file]);
+  });
+
+  it('shows active options as chips and drops a removed one from the preview', () => {
+    render(() => <NewChat onSend={vi.fn()} />);
+    type('Compare plans');
+    openOptions();
+    chooseTable();
+    writeInstructions('Cite sources');
+    expect(preview()).toContain(tableLine);
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть параметры' }));
+    const chips = screen.getByRole('list', { name: 'Параметры сообщения' });
+    expect(chips.textContent).toContain('Таблица');
+    expect(chips.textContent).toContain('Инструкции');
+    fireEvent.click(screen.getByRole('button', { name: 'Убрать: Таблица' }));
+    expect(chips.textContent).not.toContain('Таблица');
+    openOptions();
+    expect(preview()).toBe(
+      'Compare plans\n\nДополнительные инструкции:\nCite sources'
+    );
+  });
+
+  it('sends the previewed message once, then returns to plain messages', () => {
+    const send = vi.fn();
+    render(() => <NewChat onSend={send} />);
+    type('  Compare plans  ');
+    openOptions();
+    chooseTable();
+    writeInstructions('Cite sources');
+    const shown = preview();
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenCalledWith(shown, [file]);
+    expect(shown).toBe(
+      `Compare plans\n\nДополнительные инструкции:\nCite sources\n\n${tableLine}`
+    );
+    expect(preview()).toBe('');
+    type('Next');
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenLastCalledWith('Next', [file]);
+  });
+
+  it('keeps options for the next messages of this chat only when asked', () => {
+    const send = vi.fn();
+    render(() => <NewChat onSend={send} />);
+    openOptions();
+    chooseTable();
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Использовать для следующих сообщений в этом чате',
+      })
+    );
+    type('First');
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    type('Second');
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenNthCalledWith(1, `First\n\n${tableLine}`, [file]);
+    expect(send).toHaveBeenNthCalledWith(2, `Second\n\n${tableLine}`, [file]);
+  });
+
+  it('queues a configured message behind a running turn with its options', () => {
+    const send = vi.fn();
+    render(() => (
+      <ChatSessionInput
+        busy
+        sessionId="busy-session"
+        turnOptionsSessionId="busy-session"
+        onSend={send}
+        onStop={vi.fn()}
+      />
+    ));
+    openOptions();
+    chooseTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Глубже' }));
+    type('Next request');
+    const shown = preview();
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenCalledWith(shown, [], { reasoningEffort: 'high' });
+    expect(shown).toBe(`Next request\n\n${tableLine}`);
+  });
+
+  it('restores unsent options after a reload, for that chat only', () => {
+    const first = render(() => (
+      <ChatSessionInput sessionId="chat-a" onSend={vi.fn()} />
+    ));
+    openOptions();
+    chooseTable();
+    first.unmount();
+    const other = render(() => (
+      <ChatSessionInput sessionId="chat-b" onSend={vi.fn()} />
+    ));
+    expect(screen.queryByRole('list', { name: 'Параметры сообщения' })).toBe(
+      null
+    );
+    other.unmount();
+    render(() => <ChatSessionInput sessionId="chat-a" onSend={vi.fn()} />);
+    expect(
+      screen.getByRole('list', { name: 'Параметры сообщения' }).textContent
+    ).toContain('Таблица');
+  });
+
+  it('opens the agent editor from the panel', () => {
+    const openSettings = vi.fn();
+    render(() => (
+      <ChatSessionInput onSend={vi.fn()} onOpenAgentSettings={openSettings} />
+    ));
+    openOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Настройки агента' }));
+    expect(openSettings).toHaveBeenCalledOnce();
+  });
+
+  it('opens inside the drawer on the phone layout', () => {
+    vi.mocked(isTouchDevice).mockReturnValue(true);
+    render(() => (
+      <ChatComposer
+        phoneLayout
+        draft=""
+        onDraftChange={vi.fn()}
+        onSend={vi.fn()}
+        selector={null}
+      />
+    ));
+    fireEvent.focusIn(screen.getByTestId('editor'));
+    openOptions();
+    const panel = screen.getByRole('region', { name: 'Параметры' });
+    expect(panel.closest('[hidden]')).toBeNull();
+    expect(panel.closest('[data-agent-composer]')).toBeNull();
+  });
+});

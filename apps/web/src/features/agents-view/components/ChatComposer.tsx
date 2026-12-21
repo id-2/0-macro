@@ -44,6 +44,19 @@ import {
 import { IMAGE_INPUT_WARNING } from '../../block-agent/state/image-input';
 import { AgentComposerAddMenu } from '../../block-agent/ui/AgentComposerAddMenu';
 import { openComposerTypeahead } from '../../block-agent/ui/open-composer-typeahead';
+import {
+  RequestOptionChips,
+  RequestOptionsPanel,
+  RequestOptionsTrigger,
+} from '../../request-builder/RequestOptionsPanel';
+import {
+  compileRequestOptions,
+  hasRequestOptions,
+} from '../../request-builder/request-options';
+import {
+  createRequestOptionsDraft,
+  requestOptionsKey,
+} from '../../request-builder/request-options-draft';
 import { createComposerExpansion } from '../primitives/composer-expansion';
 import { MobileComposerAttachments } from './mobile-composer/attachments';
 import { MobileComposerControls } from './mobile-composer/controls';
@@ -83,6 +96,13 @@ export function ChatComposer(props: {
   settingsPlacement?: 'inside' | 'below';
   drawerOpen?: boolean;
   placeholder?: string;
+  /**
+   * Where this chat keeps its Options panel choices beside its draft. Without
+   * one they last only as long as the composer.
+   */
+  optionsKey?: string;
+  /** Opens the agent editor from the Options panel. */
+  onOpenAgentSettings?: () => void;
 }) {
   const attachments = () => props.attachments ?? [];
   const hasContent = () => !!props.draft.trim() || attachments().length > 0;
@@ -164,6 +184,54 @@ export function ChatComposer(props: {
       >
         {interfaceLanguage() === 'en' ? 'Think harder' : 'Глубже'}
       </Button>
+    </Show>
+  );
+  const requestOptions = createRequestOptionsDraft(() => props.optionsKey);
+  const [optionsOpen, setOptionsOpen] = createSignal(false);
+  // A composer folded away takes its open Options panel with it.
+  createEffect(() => {
+    if (collapsed()) setOptionsOpen(false);
+  });
+  // What Send delivers for a prompt: the preview shows the same result.
+  const compileRequest = (prompt: string, attached: InputAttachmentData[]) =>
+    compileRequestOptions(requestOptions.options(), {
+      prompt,
+      attachments: attached,
+      highEffort: !!props.session?.turnOptionsSessionId && highEffort(),
+      language: interfaceLanguage() === 'en' ? 'en' : 'ru',
+    });
+  const optionsControl = () => (
+    <RequestOptionsTrigger
+      open={optionsOpen()}
+      active={hasRequestOptions(requestOptions.options())}
+      disabled={disabled()}
+      onToggle={() => setOptionsOpen((open) => !open)}
+    />
+  );
+  // The phone drawer also stays open to show the chips of active options.
+  const optionsDrawerOpen = () =>
+    optionsOpen() ||
+    hasRequestOptions(requestOptions.options()) ||
+    requestOptions.options().keep;
+  const optionsPanel = () => (
+    <Show
+      when={optionsOpen()}
+      fallback={
+        <RequestOptionChips
+          options={requestOptions.options()}
+          onChange={requestOptions.update}
+        />
+      }
+    >
+      <RequestOptionsPanel
+        options={requestOptions.options()}
+        onChange={requestOptions.update}
+        request={compileRequest(props.draft.trim(), attachments())}
+        disabled={disabled()}
+        onClose={() => setOptionsOpen(false)}
+        onAddContext={() => openTypeahead('library')}
+        onOpenAgentSettings={props.onOpenAgentSettings}
+      />
     </Show>
   );
   // The editor reports a host draft back as its own export, which can differ
@@ -309,14 +377,21 @@ export function ChatComposer(props: {
       disabled()
     )
       return;
-    const attached = attachments();
+    const request = compileRequest(prompt, attachments());
     sending = true;
     props.onDraftChange('');
     sending = false;
     editor.controls.clear();
-    if (props.session?.turnOptionsSessionId && highEffort()) {
+    // One-message options end with this send; a failed send hands the
+    // compiled text back to the draft, so they come back inside it.
+    if (!requestOptions.options().keep) requestOptions.clear();
+    if (request.turnOptions) {
       setHighEffort(false);
-      const sent = props.onSend(prompt, attached, { reasoningEffort: 'high' });
+      const sent = props.onSend(
+        request.prompt,
+        request.attachments,
+        request.turnOptions
+      );
       // A send that failed gets the one-shot option back with its text.
       if (sent)
         fireAndForget(
@@ -326,7 +401,7 @@ export function ChatComposer(props: {
           'chat-composer'
         );
     } else {
-      const sent = props.onSend(prompt, attached);
+      const sent = props.onSend(request.prompt, request.attachments);
       if (sent) fireAndForget(sent, 'chat-composer');
     }
   };
@@ -568,6 +643,7 @@ export function ChatComposer(props: {
               >
                 {repositoryDrawer()}
               </Show>
+              {optionsPanel()}
               <ComposerSurface
                 ref={itemDrop.ref}
                 classList={{
@@ -671,6 +747,7 @@ export function ChatComposer(props: {
                             }
                           >
                             <div class="min-w-0">{props.selector}</div>
+                            {optionsControl()}
                             {turnOptionsControl()}
                             <DictationButton
                               dictation={dictation}
@@ -693,6 +770,9 @@ export function ChatComposer(props: {
         >
           <MobileComposerDrawer open={!!drawerOpen()}>
             {props.drawer}
+          </MobileComposerDrawer>
+          <MobileComposerDrawer open={optionsDrawerOpen()}>
+            {optionsPanel()}
           </MobileComposerDrawer>
           <MobileComposerRoot
             onSurfaceRef={itemDrop.ref}
@@ -719,6 +799,7 @@ export function ChatComposer(props: {
               <Show when={props.onAttachFiles}>{attachControl()}</Show>
               <div class="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
                 <div class="min-w-0">{props.selector}</div>
+                {optionsControl()}
                 {turnOptionsControl()}
                 <DictationButton dictation={dictation} disabled={disabled()} />
                 {sendControl()}
@@ -754,6 +835,12 @@ export function ChatSessionInput(props: AgentInputProps) {
       attachments={props.attachments}
       onAttachFiles={props.onAttachFiles}
       onRemoveAttachment={props.onRemoveAttachment}
+      optionsKey={
+        props.sessionId
+          ? requestOptionsKey(`agent-session:${props.sessionId}`)
+          : undefined
+      }
+      onOpenAgentSettings={props.onOpenAgentSettings}
     />
   );
 }

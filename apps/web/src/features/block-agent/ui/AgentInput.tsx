@@ -104,6 +104,8 @@ export interface AgentInputProps {
   ) => void | Promise<boolean>;
   /** An active built-in session whose current model supports the override. */
   turnOptionsSessionId?: string;
+  /** Opens the agent editor from the composer's Options panel. */
+  onOpenAgentSettings?: () => void;
   onStop?: () => void;
   /**
    * A plain Enter with nothing to send: no text, no attachments, no
