@@ -15,12 +15,14 @@ import {
   useSplitPanelOrThrow,
 } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
+import { enableRoxOverhaulCalendar } from '@core/constant/featureFlags';
 import { isMobile } from '@core/mobile/isMobile';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { Layer } from '@ui';
 import { Pager, PagerSwipeGestures } from '@ui/components/Pager';
 import { tourTarget } from '@ui/components/Tour';
 import {
+  type Accessor,
   createEffect,
   createSignal,
   For,
@@ -33,7 +35,9 @@ import {
   Switch,
 } from 'solid-js';
 import { CALENDAR_TOUR, calendarTour } from '../tour';
+import { type CalendarMode, CalendarModePanel } from './CalendarModeTabs';
 import { CalendarSidebar } from './CalendarSidebar';
+import { CurrentTimeLine } from './CurrentTimeLine';
 import { Header } from './Header';
 import { Page } from './Page';
 import { SelectedEventDetails } from './SelectedEventDetails';
@@ -63,9 +67,14 @@ function CalendarPeriodPage(props: {
   );
 }
 
-function CalendarPages() {
+function CalendarPages(props: {
+  mode: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
+}) {
   const calendarView = useCalendarView();
   const calendarPager = useCalendarPager();
+  const overhaulEnabled = enableRoxOverhaulCalendar.enabled;
+  const activeMode = () => props.mode();
   // Opening the calendar paints the visible period alone. Its neighbors only
   // matter once someone swipes, so they mount on later tasks.
   const mountQueue = createRenderQueue();
@@ -146,7 +155,13 @@ function CalendarPages() {
           role="region"
           aria-label="Calendar periods"
         >
-          <Pager.Viewport class="size-full min-w-0 min-h-0">
+          <Pager.Viewport
+            class={
+              overhaulEnabled && activeMode() !== 'calendar'
+                ? 'hidden'
+                : 'size-full min-w-0 min-h-0'
+            }
+          >
             <For each={CALENDAR_PAGE_IDS}>
               {(pageId) => (
                 <Pager.Page id={pageId}>
@@ -160,6 +175,15 @@ function CalendarPages() {
               )}
             </For>
           </Pager.Viewport>
+          <Show when={overhaulEnabled && activeMode() === 'calendar'}>
+            <CurrentTimeLine class="z-10" />
+          </Show>
+          <Show when={overhaulEnabled && activeMode() !== 'calendar'}>
+            <CalendarModePanel
+              mode={activeMode() as Exclude<CalendarMode, 'calendar'>}
+              onBackToCalendar={() => props.onModeChange?.('calendar')}
+            />
+          </Show>
           <Show when={viewport()}>
             {(boundary) => (
               <SelectedEventDetails
@@ -191,18 +215,25 @@ function CalendarPages() {
   );
 }
 
-function CalendarPageContent() {
+function CalendarPageContent(props: {
+  mode: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
+}) {
   return (
     <div
       ref={tourTarget(CALENDAR_TOUR.grid)}
       class="calendar-view-content flex min-w-0 min-h-0 flex-1 flex-col"
     >
-      <CalendarPages />
+      <CalendarPages mode={props.mode} onModeChange={props.onModeChange} />
     </div>
   );
 }
 
-function WorkspaceContent(props: { headerLeading?: JSX.Element }) {
+function WorkspaceContent(props: {
+  headerLeading?: JSX.Element;
+  mode: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
+}) {
   const panel = useSplitPanelOrThrow();
 
   // An inline preview keeps its host's name.
@@ -212,9 +243,17 @@ function WorkspaceContent(props: { headerLeading?: JSX.Element }) {
     <Switch>
       <Match when={panel.isInlinePreview}>
         <div class="flex size-full min-h-0 min-w-0 flex-col">
-          <Header presentation="preview" leading={props.headerLeading} />
+          <Header
+            presentation="preview"
+            leading={props.headerLeading}
+            mode={props.mode()}
+            onModeChange={props.onModeChange}
+          />
           <main class="flex min-h-0 flex-1">
-            <CalendarPageContent />
+            <CalendarPageContent
+              mode={props.mode}
+              onModeChange={props.onModeChange}
+            />
           </main>
         </div>
       </Match>
@@ -231,10 +270,17 @@ function WorkspaceContent(props: { headerLeading?: JSX.Element }) {
                 <CalendarSidebar />
               </ViewShell.Aside>
               <ViewShell.Main class="relative">
-                <Header presentation="workspace" />
+                <Header
+                  presentation="workspace"
+                  mode={props.mode()}
+                  onModeChange={props.onModeChange}
+                />
                 <ViewTour tour={calendarTour} />
                 <ViewShell.Content class="flex min-h-0 flex-1">
-                  <CalendarPageContent />
+                  <CalendarPageContent
+                    mode={props.mode}
+                    onModeChange={props.onModeChange}
+                  />
                 </ViewShell.Content>
               </ViewShell.Main>
             </ViewShell.Root>
@@ -245,18 +291,32 @@ function WorkspaceContent(props: { headerLeading?: JSX.Element }) {
   );
 }
 
-function CalendarPagerWorkspace(props: { headerLeading?: JSX.Element }) {
+function CalendarPagerWorkspace(props: {
+  headerLeading?: JSX.Element;
+  mode: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
+}) {
   const calendarPager = useCalendarPager();
 
   return (
     <Pager.Root controller={calendarPager.pager}>
-      <WorkspaceContent headerLeading={props.headerLeading} />
+      <WorkspaceContent
+        headerLeading={props.headerLeading}
+        mode={props.mode}
+        onModeChange={props.onModeChange}
+      />
     </Pager.Root>
   );
 }
 
-export function Workspace(props: { headerLeading?: JSX.Element }) {
+export function Workspace(props: {
+  headerLeading?: JSX.Element;
+  mode?: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
+}) {
   const calendarView = useCalendarView();
+  const [fallbackMode] = createSignal<CalendarMode>('calendar');
+  const activeMode = () => props.mode?.() ?? fallbackMode();
 
   return (
     <CalendarPagerContextProvider
@@ -266,7 +326,11 @@ export function Workspace(props: { headerLeading?: JSX.Element }) {
       onNavigate={calendarView.closeEventDetails}
       onViewChange={calendarView.setPeriodView}
     >
-      <CalendarPagerWorkspace headerLeading={props.headerLeading} />
+      <CalendarPagerWorkspace
+        headerLeading={props.headerLeading}
+        mode={activeMode}
+        onModeChange={props.onModeChange}
+      />
     </CalendarPagerContextProvider>
   );
 }

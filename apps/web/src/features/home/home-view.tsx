@@ -2,6 +2,7 @@ import { useViewShell } from '@app/components/view-shell';
 import { SidebarCreateHeader } from '@app/components/view-shell/SidebarCreateButton';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
+import { FeedDockPanel } from '@app/features/feed/FeedDockPanel';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { createSearchParams, SplitRouter } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
@@ -13,10 +14,15 @@ import type { PreviewSelection } from '@components/app/previewTarget';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
+import {
+  enableRoxOverhaulHomeBento,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { ListEntityMetadataQueryProvider } from '@entity';
 import { onMount, Show } from 'solid-js';
+import { HomeBentoView } from './bento/HomeBentoView';
 import { HomeChatStart } from './components/HomeChatStart';
 import { HomeList } from './components/HomeList';
 import { HomeListLayout } from './components/HomeListLayout';
@@ -262,7 +268,12 @@ export function HomeView(props: HomeViewProps) {
   return (
     <DebugSuspense name="HomeView.root">
       <HomeViewProvider initialState={props.initialState}>
-        <HomeViewRoot />
+        <Show
+          when={isFeatureEnabled(enableRoxOverhaulHomeBento)}
+          fallback={<HomeViewRoot />}
+        >
+          <HomeBentoView renderNewsDock={() => <FeedDockPanel />} />
+        </Show>
       </HomeViewProvider>
     </DebugSuspense>
   );

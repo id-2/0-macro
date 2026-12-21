@@ -186,6 +186,7 @@ members = [
   "crates/whatsmeow",
   "crates/whatsmeow_proto",
   "crates/whatsmeow_signal",
+  "crates/rox_feed",
   "crates/work_feed",
   "crates/worker-rs-otel",
   "crates/workspace-hack",

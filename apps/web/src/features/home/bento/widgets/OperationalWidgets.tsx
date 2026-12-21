@@ -1,0 +1,210 @@
+import { For, type JSX } from 'solid-js';
+
+function DenseWidgetShell(props: {
+  testId: string;
+  title: string;
+  meta?: string;
+  children: JSX.Element;
+}) {
+  return (
+    <section
+      data-testid={props.testId}
+      class="flex h-full flex-col rounded-xl border border-edge-muted/70 bg-surface p-3"
+    >
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <h2 class="truncate text-[12px] font-semibold tracking-tight text-ink">
+          {props.title}
+        </h2>
+        {props.meta ? (
+          <span class="shrink-0 text-[10px] tabular-nums text-ink-extra-muted">
+            {props.meta}
+          </span>
+        ) : null}
+      </div>
+      <div class="flex flex-1 flex-col divide-y divide-edge-muted/45">
+        {props.children}
+      </div>
+    </section>
+  );
+}
+
+function DenseRow(props: { label: string; detail?: string; badge?: string }) {
+  return (
+    <div class="flex items-center justify-between gap-2 py-1">
+      <span class="min-w-0 flex-1 truncate text-[11px] text-ink">
+        {props.label}
+      </span>
+      {props.badge ? (
+        <span class="shrink-0 rounded bg-hover px-1.5 py-px text-[9px] font-medium text-ink-muted">
+          {props.badge}
+        </span>
+      ) : null}
+      {props.detail ? (
+        <span class="shrink-0 text-[10px] tabular-nums text-ink-extra-muted">
+          {props.detail}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function DrivePinnedWidget() {
+  const items = [
+    { label: 'Q1 Product Spec.pdf', detail: '2.4 МБ', badge: 'PDF' },
+    { label: 'Дизайн-система Bento v4', detail: '14м', badge: 'Док' },
+    { label: 'Финансовая модель 2027', detail: '2ч', badge: 'Таблица' },
+    { label: 'Запись демо-сессии', detail: 'вчера', badge: 'Видео' },
+  ];
+  return (
+    <DenseWidgetShell
+      testId="drive-pinned-widget"
+      title="Диск · закреплённые"
+      meta="4"
+    >
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function TeamChatsWidget() {
+  const items = [
+    { label: '#product-design', detail: '2м', badge: '3' },
+    { label: '#engineering', detail: '11м', badge: '7' },
+    { label: 'Анна Соколова', detail: '25м' },
+    { label: '#release-ops', detail: '1ч' },
+  ];
+  return (
+    <DenseWidgetShell
+      testId="team-chats-widget"
+      title="Чаты команды"
+      meta="10 нов."
+    >
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function MyTasksWidget() {
+  const items = [
+    {
+      label: 'Проверить адаптивность Home Bento',
+      detail: 'сегодня',
+      badge: 'P1',
+    },
+    { label: 'Финализировать шорткаты macOS', detail: 'сегодня', badge: 'P2' },
+    { label: 'Отправить апдейт по релизу', detail: 'завтра' },
+    { label: 'Согласовать превью видеоуроков', detail: 'чт' },
+  ];
+  return (
+    <DenseWidgetShell testId="my-tasks-widget" title="Мои задачи" meta="4">
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function AgentsMailWidget() {
+  const items = [
+    { label: 'Rox R1 Max · триаж входящих', detail: '12 писем', badge: 'OK' },
+    { label: 'Агент дайджеста · отчёт готов', detail: '09:00', badge: 'Нов.' },
+    { label: 'Входящее от партнёров', detail: '1ч' },
+    { label: 'Мониторинг CI · все проверки зелёные', detail: '3м' },
+  ];
+  return (
+    <DenseWidgetShell
+      testId="agents-mail-widget"
+      title="Агенты и почта"
+      meta="3 актив."
+    >
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function PinnedBasesWidget() {
+  const items = [
+    { label: 'Роадмап Q1 2027', detail: '148 записей' },
+    { label: 'База знаний команды', detail: '62 стр.' },
+    { label: 'Реестр экспериментов', detail: '24 актив.' },
+  ];
+  return (
+    <DenseWidgetShell
+      testId="pinned-bases-widget"
+      title="Закреплённые базы"
+      meta="3"
+    >
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function PrReviewsWidget() {
+  const items = [
+    { label: 'feat(home): bento v4 layout', detail: 'CI pass', badge: '#412' },
+    {
+      label: 'fix(nav): compact density preset',
+      detail: 'ждет ревью',
+      badge: '#409',
+    },
+    {
+      label: 'docs(shortcuts): update kbd map',
+      detail: 'одобрен',
+      badge: '#405',
+    },
+  ];
+  return (
+    <DenseWidgetShell testId="pr-reviews-widget" title="Ревью PR" meta="3">
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function CrmPipelineWidget() {
+  const items = [
+    { label: 'Enterprise · 4 сделки', detail: '€84k', badge: 'Переговоры' },
+    { label: 'Growth · 11 сделок', detail: '€42k', badge: 'Демо' },
+    { label: 'Inbound · 19 лидов', detail: '+6 за день' },
+  ];
+  return (
+    <DenseWidgetShell
+      testId="crm-pipeline-widget"
+      title="Воронка CRM"
+      meta="€126k"
+    >
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function PasswordsQuickWidget() {
+  const items = [
+    { label: 'GitHub Org Admin', detail: '2FA · 18с' },
+    { label: 'Cloudflare Production', detail: 'ключ' },
+    { label: 'Linear Workspace', detail: 'SSO' },
+  ];
+  return (
+    <DenseWidgetShell
+      testId="passwords-quick-widget"
+      title="Пароли"
+      meta="Сейф"
+    >
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}
+
+export function TodayCalendarWidget() {
+  const items = [
+    { label: 'Стендап продукта', detail: '11:00' },
+    { label: 'Дизайн-ревью Bento v4', detail: '14:30' },
+    { label: 'Демо · Rox R1 Max', detail: '18:00', badge: 'Live' },
+  ];
+  return (
+    <DenseWidgetShell
+      testId="today-calendar-widget"
+      title="Календарь на сегодня"
+      meta="3"
+    >
+      <For each={items}>{(item) => <DenseRow {...item} />}</For>
+    </DenseWidgetShell>
+  );
+}

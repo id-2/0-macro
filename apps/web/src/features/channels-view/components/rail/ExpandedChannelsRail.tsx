@@ -4,6 +4,10 @@ import { SidebarRoutineSuggestions } from '@app/features/routine-suggestions/rou
 import { SlackImportSidebar } from '@app/features/slack-import/slack-import-sidebar';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
+import {
+  enableRoxOverhaulChatTabs,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
 import EmptyStateNoSearchMatchGraphic from '@design/empty-state-no-search-match.svg';
@@ -27,6 +31,7 @@ import { Virtualizer, type VirtualizerHandle } from 'virtua/solid';
 import { canLabelChannel } from '../../core/channel-label-eligibility';
 import { CHANNELS_TOUR } from '../../tour';
 import type { ChannelsGroup, ChannelsTab } from '../../types';
+import { ChannelPinnedContacts } from '../ChannelPinnedContacts';
 import { ChannelsEmptyState } from '../ChannelsEmptyState';
 import { ConversationsCreateMenu } from '../ConversationsCreateMenu';
 import { ChannelCountPill } from './ChannelCountPill';
@@ -158,6 +163,9 @@ function ExpandedHeader(props: { search: ChannelRailSearch }) {
           <ConversationsCreateMenu presentation="sidebar" />
         </Show>
         <SidebarRoutineSuggestions surface="chat" />
+        <Show when={isFeatureEnabled(enableRoxOverhaulChatTabs)}>
+          <ChannelPinnedContacts />
+        </Show>
         <ViewSidebar.Toolbar class={!isTouchDevice() ? 'px-0' : undefined}>
           <Tabs
             aria-label="Chat sidebar views"

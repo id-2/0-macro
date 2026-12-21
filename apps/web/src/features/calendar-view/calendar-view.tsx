@@ -19,6 +19,7 @@ import {
   type Accessor,
   createEffect,
   createMemo,
+  createSignal,
   type JSX,
   on,
   onCleanup,
@@ -28,6 +29,7 @@ import { CalendarFocusContextProvider } from './calendar-focus-target';
 import { createCalendarFocusTarget } from './calendar-target';
 import { createCalendarTargetAim } from './calendar-target-request';
 import { calendarSearch, calendarSearchTarget } from './calendar-url';
+import type { CalendarMode } from './components/CalendarModeTabs';
 import { Workspace } from './components/Workspace';
 import { CALENDAR_VIEW_ID, type CalendarViewTarget } from './types';
 
@@ -52,6 +54,7 @@ export function CalendarView(props: CalendarViewProps) {
   const navigate = useNavigate();
   const routeParams = useParams<{ period: CalendarPeriodView }>();
   const [search, setSearch] = createSearchParams(calendarSearch);
+  const [activeMode, setActiveMode] = createSignal<CalendarMode>('calendar');
   const routeTarget = createMemo(
     () => calendarSearchTarget(search),
     undefined,
@@ -231,7 +234,11 @@ export function CalendarView(props: CalendarViewProps) {
         onPeriodViewChange={setPeriodView}
         onFocusedEventIdChange={setFocusedEventId}
       >
-        <Workspace headerLeading={props.headerLeading} />
+        <Workspace
+          headerLeading={props.headerLeading}
+          mode={activeMode}
+          onModeChange={setActiveMode}
+        />
       </CalendarViewContextProvider>
     </CalendarFocusContextProvider>
   );

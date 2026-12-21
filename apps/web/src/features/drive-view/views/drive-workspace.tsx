@@ -4,15 +4,27 @@ import {
   ViewShell,
 } from '@app/components/view-shell';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
+import { runCreateAction } from '@app/features/command/Launcher';
+import {
+  type DatabaseTemplate,
+  DatabaseTemplatesStrip,
+} from '@app/features/database/components/DatabaseTemplatesStrip';
 import { FolderDropZone } from '@app/features/next-soup/actions';
 import { SplitRouter } from '@app/lib/split-router';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
+import {
+  enableRoxOverhaulDrive,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import SpinnerIcon from '@icon/system/regular/spinner.svg';
-import { createMemo, type JSX, Show, Suspense } from 'solid-js';
+import { createMemo, createSignal, type JSX, Show, Suspense } from 'solid-js';
+import { DrivePinnedFoldersBar } from '../components/DrivePinnedFoldersBar';
+import { DriveQuickActionsBar } from '../components/DriveQuickActionsBar';
 import { DriveFileDropzone } from '../components/drive-file-dropzone';
 import { useDriveView } from '../context/drive-context';
 import { driveLocationBreadcrumbs } from '../core/breadcrumbs';
+import { driveCreateDestinationLabel } from '../core/location-label';
 import { DRIVE_TABS } from '../core/types';
 import { useDriveDetailNavigation } from '../drive-detail-navigation';
 import { DriveBreadcrumbs } from './drive-breadcrumbs';
@@ -45,6 +57,66 @@ function DriveBrowser() {
     <Show when={folderHierarchy()} fallback={<DriveList />}>
       <DriveFolderHierarchy />
     </Show>
+  );
+}
+
+function DriveOverhaulHeader() {
+  const { state, sidebar, actions } = useDriveView();
+  const [templatesOpen, setTemplatesOpen] = createSignal(false);
+
+  const destination = () =>
+    driveCreateDestinationLabel(state.projectId(), sidebar.folders());
+
+  const createDocument = () => {
+    runCreateAction('md', {
+      projectId: state.projectId(),
+      source: 'drive',
+      destination: destination(),
+      openCreated: actions.openCreated,
+    });
+  };
+
+  const createDatabase = () => {
+    runCreateAction('database', {
+      projectId: undefined,
+      source: 'drive',
+      destination: 'Drive',
+      openCreated: actions.openCreated,
+    });
+  };
+
+  const handleSelectTemplate = (_template: DatabaseTemplate) => {
+    setTemplatesOpen(false);
+    createDatabase();
+  };
+
+  return (
+    <div class="flex flex-col gap-3 px-4 pt-3 pb-1">
+      <DriveQuickActionsBar
+        onCreate={createDocument}
+        onUpload={actions.uploadFiles}
+        onNewBase={createDatabase}
+        onTemplates={() => setTemplatesOpen((open) => !open)}
+      />
+      <Show when={templatesOpen()}>
+        <DatabaseTemplatesStrip
+          onSelectTemplate={handleSelectTemplate}
+          bases={sidebar.databases().map((db) => ({
+            id: db.id,
+            name: db.name,
+          }))}
+          onOpenBase={(id) => {
+            const db = sidebar.databases().find((item) => item.id === id);
+            if (db) actions.openEntity(db);
+          }}
+        />
+      </Show>
+      <DrivePinnedFoldersBar
+        folders={sidebar.folders()}
+        activeFolderId={state.projectId()}
+        onSelectFolder={state.selectFolder}
+      />
+    </div>
   );
 }
 
@@ -103,6 +175,9 @@ export function DriveWorkspace(props: { tour?: JSX.Element }) {
                 >
                   <DriveHeader />
                   {props.tour}
+                  <Show when={isFeatureEnabled(enableRoxOverhaulDrive)}>
+                    <DriveOverhaulHeader />
+                  </Show>
                   <ViewShell.Content>
                     <Suspense fallback={<DriveLoading />}>
                       <FolderDropZone folderId={state.projectId()}>

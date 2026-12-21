@@ -58,6 +58,7 @@ import {
   EmailDetailRouteView,
   ExternalChatRouteView,
   ExternalRouteView,
+  FeedRouteView,
   FoldersRouteView,
   FormRespondRoutePage,
   ForYouRouteView,
@@ -141,6 +142,7 @@ import {
   emailThreadRoute,
   externalChatRoute,
   externalRoute,
+  feedRoute,
   foldersRoute,
   formRespondRoute,
   forYouRoute,
@@ -379,6 +381,7 @@ export function appRouteElements(): JSX.Element {
         <Route definition={forYouRoute} component={ForYouRouteView} />
         <Route definition={activityRoute} component={ActivityRouteView} />
         <Route definition={passwordsRoute} component={PasswordsRouteView} />
+        <Route definition={feedRoute} component={FeedRouteView} />
         <Route
           definition={notificationsRoute}
           component={NotificationsRouteView}

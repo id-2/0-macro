@@ -7,9 +7,15 @@ import {
 import type { ChannelTargetRequest } from '@channel/Channel/ChannelSurface';
 import { arrivalFocusesComposer } from '@channel/composer-arrival-focus';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import {
+  enableRoxOverhaulChatTabs,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import type { ChannelEntity } from '@entity';
+import { Show } from 'solid-js';
 import { channelsSearch } from '../channels-route';
 import { useChannelsView } from '../channels-view-context';
+import { ChannelTabsBar } from './ChannelTabsBar';
 
 /** Adapts a resolved conversation and navigation intent to the shared surface. */
 export function ChannelDetailView(props: {
@@ -31,23 +37,28 @@ export function ChannelDetailView(props: {
   };
 
   return (
-    <ChannelDetail
-      channelId={props.channel.id}
-      target={props.target}
-      navigationRequest={search.seek}
-      fallbackName={props.channel.name}
-      // Read as each conversation's composer connects: this view stays
-      // mounted while the rail switches conversations.
-      autofocus={arrivalFocusesComposer(panel.handle)}
-      composerFocusRequest={focusRequest()}
-      onEscapeToList={() => focusRailRow(props.channel.id)}
-    >
-      {(channel) => (
-        <ChannelDetailTopBar
-          channelId={channel.channelId}
-          fallbackName={props.channel.name}
-        />
-      )}
-    </ChannelDetail>
+    <div class="flex size-full min-h-0 flex-col">
+      <Show when={isFeatureEnabled(enableRoxOverhaulChatTabs)}>
+        <ChannelTabsBar channelId={props.channel.id} />
+      </Show>
+      <ChannelDetail
+        channelId={props.channel.id}
+        target={props.target}
+        navigationRequest={search.seek}
+        fallbackName={props.channel.name}
+        // Read as each conversation's composer connects: this view stays
+        // mounted while the rail switches conversations.
+        autofocus={arrivalFocusesComposer(panel.handle)}
+        composerFocusRequest={focusRequest()}
+        onEscapeToList={() => focusRailRow(props.channel.id)}
+      >
+        {(channel) => (
+          <ChannelDetailTopBar
+            channelId={channel.channelId}
+            fallbackName={props.channel.name}
+          />
+        )}
+      </ChannelDetail>
+    </div>
   );
 }

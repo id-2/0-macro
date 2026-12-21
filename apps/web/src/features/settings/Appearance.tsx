@@ -1,4 +1,10 @@
 import { toast } from '@core/component/Toast/Toast';
+import {
+  enableRoxOverhaulNav,
+  enableRoxOverhaulSectionQuickBar,
+  enableRoxOverhaulThemes,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ClipboardIcon from '@icon/system/regular/clipboard.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
@@ -44,6 +50,9 @@ import {
 } from '@ui/signals/signals';
 import { createSignal, For, Show } from 'solid-js';
 import { AppearanceModePicker } from './components/appearance-mode-picker';
+import { NavigationAppearanceSection } from './components/navigation-appearance-section';
+import { SectionQuickBarSettings } from './components/section-quick-bar-settings';
+import { ThemeCollectionsPicker } from './components/theme-collections-picker';
 import { LanguageSettings } from './LanguageSettings';
 import {
   SettingsCard,
@@ -548,6 +557,40 @@ export function Appearance() {
             </Show>
           </SettingsCard>
         </SettingsSection>
+
+        <Show when={isFeatureEnabled(enableRoxOverhaulThemes)}>
+          <SettingsSection title="Коллекции тем Rox">
+            <SettingsCard class="p-4">
+              <ThemeCollectionsPicker
+                selectedThemeId={currentThemeId()}
+                onSelectTheme={(theme) => {
+                  if (theme.mode === 'light') {
+                    setLightModeTheme(theme.id);
+                  } else {
+                    setDarkModeTheme(theme.id);
+                  }
+                  applyTheme(theme.id);
+                }}
+              />
+            </SettingsCard>
+          </SettingsSection>
+        </Show>
+
+        <Show when={isFeatureEnabled(enableRoxOverhaulNav)}>
+          <SettingsSection title="Навигация">
+            <SettingsCard class="p-4">
+              <NavigationAppearanceSection />
+            </SettingsCard>
+          </SettingsSection>
+        </Show>
+
+        <Show when={isFeatureEnabled(enableRoxOverhaulSectionQuickBar)}>
+          <SettingsSection title="Быстрые панели">
+            <SettingsCard class="p-4">
+              <SectionQuickBarSettings />
+            </SettingsCard>
+          </SettingsSection>
+        </Show>
 
         <SettingsSection title="Interface">
           <SettingsCard>

@@ -1,3 +1,4 @@
+import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import { useViewShell, ViewShell } from '@app/components/view-shell';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
@@ -468,6 +469,7 @@ function AgentsWorkspace(props: { route?: AgentsRoute }) {
               class="main touch:pt-[calc(var(--mobile-content-inset-top,var(--safe-top,0px))+0.5rem)] touch:[&>*]:[--mobile-content-inset-top:0px]"
               classList={{ hidden: mobileLayout() && mobileList() }}
             >
+              <SectionQuickBar sectionId="agents" class="shrink-0" />
               <Show
                 when={selected()?.conversation}
                 keyed

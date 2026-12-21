@@ -20,14 +20,17 @@ import { TutorialSidebarItem } from '@app/features/video-tutorials';
 import { ShowFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
-import { enableCalendarTeamOoo } from '@core/constant/featureFlags';
+import {
+  enableCalendarTeamOoo,
+  enableRoxOverhaulCalendar,
+} from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { Key } from '@solid-primitives/keyed';
 import { Button, Checkbox, cn, Calendar as MiniCalendar } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
-import { format, getDaysInMonth } from 'date-fns';
+import { addDays, format, getDaysInMonth, startOfWeek } from 'date-fns';
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { CalendarCallSidebar } from '../calendar-call-sidebar';
 import { useCalendarFocus } from '../calendar-focus-target';
@@ -49,33 +52,48 @@ export function CalendarMiniCalendar() {
     () => calendarPager.activeDateInfo()?.view.calendar.getDate() ?? initialDate
   );
   const [focusedDay, setFocusedDay] = createSignal(currentDate());
+  const overhaulEnabled = enableRoxOverhaulCalendar.enabled;
   const highlightedRange = createMemo(() => {
     const dateInfo = calendarPager.activeDateInfo();
-    if (dateInfo?.view.type !== 'timeGridWeek') return undefined;
-    return { end: dateInfo.end, start: dateInfo.start };
+    if (dateInfo?.view.type === 'timeGridWeek') {
+      return { end: dateInfo.end, start: dateInfo.start };
+    }
+    if (!overhaulEnabled) return undefined;
+    const start = startOfWeek(currentDate(), {
+      weekStartsOn: calendarView.displaySettings.weekStartsOn,
+    });
+    return { start, end: addDays(start, 7) };
   });
 
   // Keep focus local and clamp month-end dates so shorter months stay tabbable.
   return (
-    <MiniCalendar
-      required
-      fixedWeeks
-      startOfWeek={calendarView.displaySettings.weekStartsOn}
-      value={currentDate()}
-      focusedDay={focusedDay()}
-      highlightedRange={highlightedRange()}
-      onMonthChange={(month) =>
-        setFocusedDay(
-          new Date(
-            month.getFullYear(),
-            month.getMonth(),
-            Math.min(focusedDay().getDate(), getDaysInMonth(month))
+    <div
+      data-rox-overhaul-calendar={overhaulEnabled ? 'mini-month' : undefined}
+      class={cn(
+        overhaulEnabled &&
+          '[&_td[data-highlighted-range]]:bg-accent/12 [&_td[data-highlighted-range-start]]:rounded-l-full [&_td[data-highlighted-range-end]]:rounded-r-full [&_button[data-today]]:rounded-full [&_button[data-today]]:border-0 [&_button[data-today]]:bg-accent/15 [&_button[data-today]]:font-bold [&_button[data-today]]:text-accent [&_button[data-today]]:ring-1 [&_button[data-today]]:ring-accent/40 [&_button[data-selected]]:rounded-full'
+      )}
+    >
+      <MiniCalendar
+        required
+        fixedWeeks
+        startOfWeek={calendarView.displaySettings.weekStartsOn}
+        value={currentDate()}
+        focusedDay={focusedDay()}
+        highlightedRange={highlightedRange()}
+        onMonthChange={(month) =>
+          setFocusedDay(
+            new Date(
+              month.getFullYear(),
+              month.getMonth(),
+              Math.min(focusedDay().getDate(), getDaysInMonth(month))
+            )
           )
-        )
-      }
-      onFocusedDayChange={setFocusedDay}
-      onValueChange={(date) => date && calendarPager.gotoDate(date)}
-    />
+        }
+        onFocusedDayChange={setFocusedDay}
+        onValueChange={(date) => date && calendarPager.gotoDate(date)}
+      />
+    </div>
   );
 }
 

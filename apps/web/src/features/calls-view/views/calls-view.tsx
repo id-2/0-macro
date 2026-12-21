@@ -21,11 +21,23 @@ import {
 import { callsCallRoute, callsRoute } from '@app/routes/routes';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
+import {
+  enableRoxOverhaulCalls,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { onMount, Suspense } from 'solid-js';
+import { onMount, Show, Suspense } from 'solid-js';
+import {
+  type CallsQuickActionId,
+  CallsQuickActionsPanel,
+} from '../components/CallsQuickActionsPanel';
 import { CallsHeader } from '../components/calls-header';
 import { CallsSidebar } from '../components/calls-sidebar';
+import {
+  type UpcomingMeeting,
+  UpcomingMeetingCard,
+} from '../components/UpcomingMeetingCard';
 
 /**
  * Calls list. Desktop navigates and filters from a sidebar; touch keeps the
@@ -33,12 +45,28 @@ import { CallsSidebar } from '../components/calls-sidebar';
  */
 export function CallsView() {
   const preset = getViewPreset('calls');
+  const overhaulEnabled = () => isFeatureEnabled(enableRoxOverhaulCalls);
   const panel = useSplitPanelOrThrow();
   const inlinePreviewLayout = useInlinePreviewLayout();
   onMount(() => panel.handle.updateMeta?.({ splitPanelLayout: 'composable' }));
   const params = useParams<{ callId?: string }>();
   const navigate = useNavigate();
   const history = usePaneHistory();
+  const featuredMeeting: UpcomingMeeting = {
+    id: 'upcoming-standup',
+    title: 'Ежедневный синк команды',
+    timeRange: '14:00 – 14:30',
+    startsInMinutes: 12,
+    attendeeCount: 6,
+    aiNotesEnabled: true,
+    channelName: '#product',
+  };
+  const handleQuickAction = (_actionId: CallsQuickActionId) => {
+    openList();
+  };
+  const handleJoinMeeting = (_meeting: UpcomingMeeting) => {
+    openList();
+  };
   const openList = () => {
     if (!params.callId) return;
     const snapshot = history();
@@ -87,7 +115,27 @@ export function CallsView() {
         );
         return true;
       }}
-      listStart={<TutorialRow tutorial="calls" />}
+      listStart={
+        <>
+          <Show when={overhaulEnabled()}>
+            <div
+              data-calls-overhaul="true"
+              class="grid grid-cols-1 gap-3 px-3 pt-3 pb-2 sm:px-4 lg:grid-cols-12"
+            >
+              <div class="lg:col-span-5">
+                <CallsQuickActionsPanel onAction={handleQuickAction} />
+              </div>
+              <div class="lg:col-span-7">
+                <UpcomingMeetingCard
+                  meeting={featuredMeeting}
+                  onJoin={handleJoinMeeting}
+                />
+              </div>
+            </div>
+          </Show>
+          <TutorialRow tutorial="calls" />
+        </>
+      }
       renderContent={(rows) => (
         <CollectionPanes
           hasDetail={!!params.callId}

@@ -1,3 +1,4 @@
+import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import {
   CollectionPanes,
   useViewShell,
@@ -179,7 +180,10 @@ function DesktopEmailPanes(props: {
           />
         )}
       </Show>
-      <ViewShell.Content>{props.list}</ViewShell.Content>
+      <ViewShell.Content class="flex flex-col">
+        <SectionQuickBar sectionId="mail" class="shrink-0" />
+        <div class="min-h-0 flex-1">{props.list}</div>
+      </ViewShell.Content>
     </>
   );
 

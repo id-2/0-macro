@@ -1,0 +1,12 @@
+[package]
+edition = "2024"
+name = "rox_feed"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }

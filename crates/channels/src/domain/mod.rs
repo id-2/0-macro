@@ -9,6 +9,8 @@ pub mod broker_events;
 /// Agent personas that converse in a channel.
 #[cfg(feature = "ports")]
 pub mod channel_agents;
+/// Custom and built-in channel header tabs.
+pub mod channel_tabs;
 /// Direct-message identity and batch commands.
 pub mod dm;
 #[cfg(feature = "entity_mutation")]

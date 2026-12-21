@@ -17,10 +17,16 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import PhoneCallIcon from '@icon/system/fill/phone-call-fill.svg';
 import { Button, cn, Hotkey } from '@ui';
 import { Show } from 'solid-js';
+import { getLeftDensity, getTopDensity } from './density-config';
 import { NavGlyph } from './nav-glyph';
 import type { SidebarNextNavItem } from './nav-items';
 import { SidebarUnreadDot } from './unread-dot';
-import { useSidebarPrefs } from './use-sidebar-prefs';
+import {
+  type SidebarDensity,
+  type SidebarIconSet,
+  type SidebarPosition,
+  useSidebarPrefs,
+} from './use-sidebar-prefs';
 
 export type ListNavProps = {
   item: SidebarNextNavItem;
@@ -29,26 +35,47 @@ export type ListNavProps = {
   /** A short status pill under the glyph, e.g. `Now` or `12m`. */
   badge?: string;
   onContextMenuOpenChange?: (open: boolean) => void;
+  /** Placement context: left rail or top bar. */
+  placement?: SidebarPosition;
+  /** Density preset override (falls back to sidebar prefs). */
+  density?: SidebarDensity;
+  /** Icon family override (falls back to sidebar prefs). */
+  iconSet?: SidebarIconSet;
+  /** Whether Rox UI overhaul styling is active. */
+  overhaul?: boolean;
 };
 
 /**
- * A SidebarRail nav button: an icon-only `@ui` Button, plus the behaviour
- * behind it — active detection, navigation, shift-click into a new split, the
- * open-in-split context menu.
+ * A SidebarRail / TopNavBar nav button: an icon (and optional density-scaled
+ * label) `@ui` Button, plus the behaviour behind it — active detection,
+ * navigation, shift-click into a new split, the open-in-split context menu.
  *
- * There is no room for a label in a 40px square, so it lives in the tooltip
- * along with the full `g`-leader shortcut. After `g` is pressed, a small
- * badge in the corner shows the destination key, as the legacy sidebar did.
- *
- * Named for the shape it grows into: each nav is expected to expand into a list
- * of its own live items (Email accounts, Chat channels, Drive files). The slot
- * for that is deliberately absent until there is a data source to fill it.
+ * After `g` is pressed, a small badge in the corner shows the destination key,
+ * as the legacy sidebar did.
  */
 export const ListNav = (props: ListNavProps) => {
-  const { hideSidebarItem } = useSidebarPrefs();
+  const { prefs, hideSidebarItem } = useSidebarPrefs();
   const analytics = useAnalytics();
   const layout = useSplitLayout();
   const router = useSplitRouter();
+
+  const placement = () => props.placement ?? 'left';
+  const isTop = () => placement() === 'top';
+  const density = () => props.density ?? prefs().density;
+  const iconSet = () => props.iconSet ?? prefs().iconSet;
+  const showOverhaul = () => props.overhaul ?? true;
+  const leftSpec = () => getLeftDensity(density());
+  const topSpec = () => getTopDensity(density());
+  const iconSize = () =>
+    showOverhaul() ? (isTop() ? topSpec().icon : leftSpec().icon) : undefined;
+  const showLabel = () =>
+    showOverhaul()
+      ? isTop()
+        ? topSpec().showLabel
+        : leftSpec().showLabel
+      : false;
+  const labelSize = () =>
+    isTop() ? topSpec().labelSize : leftSpec().labelSize;
 
   const content = () => sidebarContent(props.item.id, props.item.params);
   const preload = () => layout.preloadContent(content());
@@ -118,8 +145,8 @@ export const ListNav = (props: ListNavProps) => {
     <SidebarOpenInSplitMenu
       content={content}
       onOpenChange={props.onContextMenuOpenChange}
-      // The trigger defaults to `w-full h-7`, which clips the round button.
-      triggerClass="size-10"
+      // The trigger defaults to `w-full h-7`, which clips the button.
+      triggerClass={isTop() ? 'w-auto h-auto' : 'w-full h-auto'}
       additionalActions={
         <Show when={props.item.id !== 'home'}>
           <MenuSeparator />
@@ -134,9 +161,37 @@ export const ListNav = (props: ListNavProps) => {
         aria-label={props.item.label}
         variant="ghost"
         size="icon-md"
+        style={
+          showOverhaul()
+            ? isTop()
+              ? {
+                  height: `${Math.max(28, topSpec().height - 10)}px`,
+                  'padding-left': `${topSpec().paddingX}px`,
+                  'padding-right': `${topSpec().paddingX}px`,
+                  gap: `${topSpec().gap}px`,
+                }
+              : {
+                  width: `${Math.max(leftSpec().itemSize, leftSpec().width - 10)}px`,
+                  'min-height': `${leftSpec().itemSize}px`,
+                }
+            : undefined
+        }
         class={cn(
-          'size-10 cursor-default rounded-xl',
-          isActive() && 'bg-hover text-ink'
+          'relative cursor-default rounded-xl',
+          showOverhaul()
+            ? [
+                'transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+                'active:scale-[0.92] motion-reduce:transition-none motion-reduce:active:scale-100',
+                isTop()
+                  ? topSpec().layout === 'stack'
+                    ? 'flex-col w-auto py-1'
+                    : 'flex-row w-auto'
+                  : 'flex-col w-full py-1 px-0.5',
+                isActive()
+                  ? 'bg-[var(--color-rail-active)] text-[var(--color-rail-active-ink)]'
+                  : 'text-[var(--color-rail-ink-muted)] hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)]',
+              ]
+            : ['size-10', isActive() && 'bg-hover text-ink']
         )}
         aria-description={
           [
@@ -149,7 +204,7 @@ export const ListNav = (props: ListNavProps) => {
         }
         tooltip={{
           content: t('nav.goTo', { label: props.item.label }),
-          placement: 'right',
+          placement: isTop() ? 'bottom' : 'right',
           hotkey: props.item.hotkeyToken
             ? [TOKENS.sidebar.goToLeader, props.item.hotkeyToken]
             : undefined,
@@ -160,6 +215,8 @@ export const ListNav = (props: ListNavProps) => {
         // retargeted from CSS and tests can select the active item.
         data-active={isActive() ? '' : undefined}
         data-sidebar-next-item={props.item.id}
+        data-nav-placement={placement()}
+        data-nav-density={density()}
         data-unread={props.unread ? '' : undefined}
         data-active-call={props.activeCall ? '' : undefined}
         data-badge={props.badge}
@@ -172,8 +229,25 @@ export const ListNav = (props: ListNavProps) => {
           icon={props.item.icon}
           iconActive={props.item.iconActive}
           filled={isActive()}
+          itemId={props.item.id}
+          iconSet={iconSet()}
+          size={iconSize()}
           class="size-5"
         />
+        <Show when={showLabel()}>
+          <span
+            aria-hidden="true"
+            class={cn(
+              'pointer-events-none truncate leading-none font-medium',
+              isTop() && topSpec().layout === 'inline'
+                ? 'max-w-[7rem]'
+                : 'max-w-full text-center'
+            )}
+            style={{ 'font-size': `${labelSize()}px` }}
+          >
+            {props.item.label}
+          </span>
+        </Show>
         <Show
           when={props.activeCall}
           fallback={<SidebarUnreadDot active={props.unread} />}

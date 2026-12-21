@@ -597,6 +597,12 @@ export const passwordsRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'passwords' }),
 });
 
+export const feedRoute = defineRoute({
+  id: 'view-feed',
+  path: 'feed',
+  claim: () => ({ namespace: 'component', id: 'feed' }),
+});
+
 export const activityRoute = defineRoute({
   info: OPEN_TO_AGENTS,
   id: 'view-activity',

@@ -16,6 +16,7 @@ import {
   SplitHeaderRight,
 } from '@components/app/split-layout/components/SplitHeader';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { enableRoxOverhaulCalendar } from '@core/constant/featureFlags';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -42,6 +43,7 @@ import {
   CalendarCreateEventItem,
 } from './CalendarCreateItems';
 import { CalendarCreateMenu } from './CalendarCreateMenu';
+import { type CalendarMode, CalendarModeTabs } from './CalendarModeTabs';
 import { CalendarSearch } from './CalendarSearch';
 
 const formatMonthTitle = new Intl.DateTimeFormat(undefined, {
@@ -80,7 +82,11 @@ function createLocalToday() {
 export function Header(props: {
   presentation: 'workspace' | 'preview';
   leading?: JSX.Element;
+  mode?: CalendarMode;
+  onModeChange?: (mode: CalendarMode) => void;
 }) {
+  const showModeTabs = () =>
+    enableRoxOverhaulCalendar.enabled && props.onModeChange !== undefined;
   const panel = useSplitPanelOrThrow();
   // Inline previews use the host's shell, not Calendar's sidebar state.
   const shell = props.presentation === 'workspace' ? useViewShell() : undefined;
@@ -284,6 +290,13 @@ export function Header(props: {
               <MonthDrawer month={currentDate()} />
               {todayButton(isTouchDevice())}
             </HeaderIsland>
+            <Show when={showModeTabs()}>
+              <CalendarModeTabs
+                activeMode={props.mode ?? 'calendar'}
+                onChange={(mode) => props.onModeChange?.(mode)}
+                class="ml-1"
+              />
+            </Show>
           </TouchHeaderLeft>
 
           <TouchHeaderRight>
@@ -321,11 +334,17 @@ export function Header(props: {
           ref={setHeaderElement}
           class="@container/calendar-toolbar h-auto min-h-12 flex-wrap gap-x-2 gap-y-2 py-2 [--view-search-height:2rem]"
         >
-          <div class="relative flex min-w-0 flex-1 items-center gap-2">
+          <div class="relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {props.leading}
             <h1 class="min-w-0 truncate px-1 text-sm font-semibold text-ink">
               {dateTitle()}
             </h1>
+            <Show when={showModeTabs()}>
+              <CalendarModeTabs
+                activeMode={props.mode ?? 'calendar'}
+                onChange={(mode) => props.onModeChange?.(mode)}
+              />
+            </Show>
           </div>
           <div
             class={cn(

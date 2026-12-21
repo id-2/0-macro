@@ -1,3 +1,4 @@
+import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import {
   SearchBar,
   useViewControlHotkeys,
@@ -406,86 +407,89 @@ function ReviewsRoot() {
           </Show>
         </ViewShell.Header>
       </Show>
-      <ViewShell.Content>
-        <Show
-          when={boardVisible()}
-          fallback={
-            <ReviewsList
-              list={listController}
-              source={listSource}
-              links={{
-                linksFor,
-                companyName: links.companyName,
-                onOpen: openLink,
-              }}
-              scope={scope()}
-              sort={sort()}
-              authorLogin={authorLogin()}
-              authorId={authorId()}
-              viewerName={viewer.userInfo()?.name ?? undefined}
-              githubIdentityLoading={githubLink.isPending}
-              githubAccountStatus={
-                githubLink.isError
-                  ? 'error'
-                  : githubLink.isPending
-                    ? undefined
-                    : githubLink.data?.status
-              }
-              search={search()}
-              hasFilters={
-                activeReviewsFilterCount(activeFilters()) >
-                (statusTab() === 'open' ? 1 : 0)
-              }
-              onClearFilters={clearFilters}
-              onClearSearch={clearSearch}
-              onOpen={openReview}
-            />
-          }
-        >
-          <Switch>
-            <Match when={listSource.isLoading()}>
-              <div
-                role="status"
-                class="grid size-full place-items-center text-sm text-ink-muted"
-              >
-                Loading pull requests…
-              </div>
-            </Match>
-            <Match when={listSource.error()}>
-              <div
-                role="alert"
-                class="flex size-full flex-col items-center justify-center gap-3 text-sm text-ink-muted"
-              >
-                <span>Reviews couldn’t be loaded.</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    fireAndForget(listSource.retry(), 'reviews-view')
-                  }
-                >
-                  Try again
-                </Button>
-              </div>
-            </Match>
-            <Match when={true}>
-              <ReviewsBoard
-                reviews={reviews()}
-                mergeability={mergeability.mergeability}
+      <ViewShell.Content class="flex flex-col">
+        <SectionQuickBar sectionId="reviews" class="shrink-0" />
+        <div class="min-h-0 flex-1">
+          <Show
+            when={boardVisible()}
+            fallback={
+              <ReviewsList
+                list={listController}
+                source={listSource}
                 links={{
                   linksFor,
                   companyName: links.companyName,
                   onOpen: openLink,
                 }}
-                scope={JSON.stringify([scope(), activeFilters(), search()])}
-                hasMore={source.hasMore()}
-                isLoadingMore={source.isLoadingMore()}
-                onLoadMore={() => fireAndForget(loadMore(), 'reviews-view')}
+                scope={scope()}
+                sort={sort()}
+                authorLogin={authorLogin()}
+                authorId={authorId()}
+                viewerName={viewer.userInfo()?.name ?? undefined}
+                githubIdentityLoading={githubLink.isPending}
+                githubAccountStatus={
+                  githubLink.isError
+                    ? 'error'
+                    : githubLink.isPending
+                      ? undefined
+                      : githubLink.data?.status
+                }
+                search={search()}
+                hasFilters={
+                  activeReviewsFilterCount(activeFilters()) >
+                  (statusTab() === 'open' ? 1 : 0)
+                }
+                onClearFilters={clearFilters}
+                onClearSearch={clearSearch}
                 onOpen={openReview}
               />
-            </Match>
-          </Switch>
-        </Show>
+            }
+          >
+            <Switch>
+              <Match when={listSource.isLoading()}>
+                <div
+                  role="status"
+                  class="grid size-full place-items-center text-sm text-ink-muted"
+                >
+                  Loading pull requests…
+                </div>
+              </Match>
+              <Match when={listSource.error()}>
+                <div
+                  role="alert"
+                  class="flex size-full flex-col items-center justify-center gap-3 text-sm text-ink-muted"
+                >
+                  <span>Reviews couldn’t be loaded.</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      fireAndForget(listSource.retry(), 'reviews-view')
+                    }
+                  >
+                    Try again
+                  </Button>
+                </div>
+              </Match>
+              <Match when={true}>
+                <ReviewsBoard
+                  reviews={reviews()}
+                  mergeability={mergeability.mergeability}
+                  links={{
+                    linksFor,
+                    companyName: links.companyName,
+                    onOpen: openLink,
+                  }}
+                  scope={JSON.stringify([scope(), activeFilters(), search()])}
+                  hasMore={source.hasMore()}
+                  isLoadingMore={source.isLoadingMore()}
+                  onLoadMore={() => fireAndForget(loadMore(), 'reviews-view')}
+                  onOpen={openReview}
+                />
+              </Match>
+            </Switch>
+          </Show>
+        </div>
       </ViewShell.Content>
     </>
   );
