@@ -598,3 +598,99 @@ pub struct TokenContext {
     /// The refresh token
     pub refresh_token: String,
 }
+
+impl ApiContext {
+    /// Builds live [`crate::service::provisioning::ProvisioningDependencies`] bound to
+    /// `document_storage_service` and `channels` / support welcome delivery.
+    pub(crate) fn provisioning_dependencies(
+        &self,
+    ) -> crate::service::provisioning::ProvisioningDependencies {
+        crate::service::provisioning::ProvisioningDependencies::from_services(
+            self.db.clone(),
+            self.document_storage_service_client.clone(),
+            self.channel_service.clone(),
+            self.channel_messages.clone(),
+            self.favorites_service.clone(),
+            self.entity_access_service.clone(),
+        )
+    }
+
+    /// Spawns an immediate scoped provisioning worker tick for `owner_id` so newly
+    /// activated accounts (Passkey or SSO) get their `@rox.one` mailbox, personal
+    /// calendar, personal folder, starter docs/tasks, and welcome channel without
+    /// waiting for the 5-second background poll interval.
+    pub(crate) fn spawn_provisioning_tick_for_owner(&self, owner_id: uuid::Uuid) {
+        let db = self.db.clone();
+        let deps = self.provisioning_dependencies();
+        tokio::spawn(async move {
+            let flags = crate::service::provisioning::load_provisioning_flags();
+            if let Err(error) =
+                crate::service::provisioning::run_provisioning_worker_tick_for_owner_with_deps(
+                    &db,
+                    flags,
+                    chrono::Utc::now(),
+                    owner_id,
+                    &deps,
+                )
+                .await
+            {
+                tracing::warn!(
+                    ?error,
+                    %owner_id,
+                    "immediate post-activation provisioning tick failed; background worker will retry"
+                );
+            }
+        });
+    }
+
+    /// Spawns one-time post-activation human effects (team domain auto-join, active
+    /// experiments enrollment, and Loops registration notice) once an account passes
+    /// the unified activation gate.
+    pub(crate) fn spawn_post_activation_human_effects(&self, user_profile_id: &str, email: &str) {
+        crate::api::webhooks::user::create_user_webhook::spawn_domain_team_join(
+            self,
+            user_profile_id,
+        );
+
+        tokio::spawn({
+            let db = self.db.clone();
+            let user_id = user_profile_id.to_owned();
+            async move {
+                if let Err(error) =
+                    crate::api::webhooks::user::create_user_webhook::initialize_user_experiments(
+                        &db, &user_id,
+                    )
+                    .await
+                {
+                    tracing::warn!(
+                        ?error,
+                        "failed to initialize user experiments after activation"
+                    );
+                }
+            }
+        });
+
+        tokio::spawn({
+            let loops_client = self.loops_client.clone();
+            let normalized_email = loops_client::normalize_email(email);
+            let user_id = user_profile_id.to_owned();
+            async move {
+                let _ = loops_client
+                    .send_event(
+                        &normalized_email,
+                        "user_registered",
+                        &serde_json::json!({
+                            "signupStage": "registered",
+                            "hasAccount": true,
+                            "source": "macro-signup",
+                        }),
+                        Some(&format!("user-registered-{user_id}")),
+                    )
+                    .await
+                    .inspect_err(|error| {
+                        tracing::warn!(?error, "failed to send Loops user_registered event");
+                    });
+            }
+        });
+    }
+}

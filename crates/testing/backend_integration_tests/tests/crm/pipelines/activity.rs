@@ -642,6 +642,16 @@ impl<R: PipelineRepo> PipelineRepo for UpgradeBeforeLockRepo<R> {
     async fn crm_enabled(&self, team: Uuid) -> Result<bool, Self::Error> {
         self.inner.crm_enabled(team).await
     }
+    async fn default_pipeline_pending(&self, team: Uuid) -> Result<bool, Self::Error> {
+        self.inner.default_pipeline_pending(team).await
+    }
+    async fn seed_default_pipeline(
+        &self,
+        team: Uuid,
+        blueprint: &PipelineBlueprint,
+    ) -> Result<bool, Self::Error> {
+        self.inner.seed_default_pipeline(team, blueprint).await
+    }
     async fn get_many(&self, ids: &[Uuid]) -> Result<Vec<Pipeline>, Self::Error> {
         self.inner.get_many(ids).await
     }

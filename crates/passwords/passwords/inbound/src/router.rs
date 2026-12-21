@@ -127,15 +127,18 @@ async fn purge_team_internal<A: RoxAuthorizationService>(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub(super) fn csrf_header(headers: &axum::http::HeaderMap) -> Option<&str> {
+    headers
+        .get("x-rox-passwords")
+        .or_else(|| headers.get("x-macro-passwords"))
+        .and_then(|value| value.to_str().ok())
+}
+
 pub(super) async fn csrf(request: axum::extract::Request, next: Next) -> Response {
     if !matches!(
         *request.method(),
         axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS
-    ) && (request
-        .headers()
-        .get("x-macro-passwords")
-        .and_then(|value| value.to_str().ok())
-        != Some("1")
+    ) && (csrf_header(request.headers()) != Some("1")
         || request
             .headers()
             .get("sec-fetch-site")

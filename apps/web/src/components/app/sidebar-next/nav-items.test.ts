@@ -330,6 +330,25 @@ it('omits CRM from the rail, More, and customization for a denied member', () =>
   ).toBe(true);
 });
 
+it('exposes Contacts on the rail even when CRM and every feature gate are off', () => {
+  const soloGates = defaultGates({
+    showCustomers: false,
+    showForYou: false,
+    showCalls: false,
+    showReviews: false,
+    showActivity: false,
+    showExternal: false,
+  });
+  const contacts = visibleNavItems(soloGates).find(
+    (item) => item.id === 'contacts'
+  );
+  expect(contacts).toMatchObject({
+    id: 'contacts',
+    label: 'Contacts',
+    href: '/contacts',
+  });
+});
+
 describe('railNavFitCount', () => {
   it('counts only whole buttons, never one cut short', () => {
     // 16px padding + 9 buttons (360px) + 8 gaps (32px) = 408px.

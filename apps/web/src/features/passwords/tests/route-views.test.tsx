@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal, type JSX, type ParentProps } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { personalVaultId } from '../core/personal-vault';
 import { PasswordsRouteView } from '../route-views';
 
 type TeamAnswer =
@@ -89,31 +90,10 @@ vi.mock('@app/components/view-shell/ViewSkeleton', () => ({
   },
 }));
 vi.mock('../components/vault-blocked-state', () => ({
-  VaultBlockedState: (props: {
-    reason: string;
-    onRetry?: () => void;
-    onCreateTeam?: () => void;
-    onOpenTeamSettings?: () => void;
-  }) => (
+  VaultBlockedState: (props: { reason: string; onRetry?: () => void }) => (
     <div data-testid="blocked" data-reason={props.reason}>
       <button type="button" onClick={() => props.onRetry?.()}>
         Retry
-      </button>
-      <button type="button" onClick={() => props.onCreateTeam?.()}>
-        Create team
-      </button>
-      <button type="button" onClick={() => props.onOpenTeamSettings?.()}>
-        Team settings
-      </button>
-    </div>
-  ),
-}));
-// The team creation dialog of team settings, which the route loads on demand.
-vi.mock('@app/features/settings/Team', () => ({
-  CreateTeamDialog: (props: { open: boolean; onClose: () => void }) => (
-    <div role="dialog" aria-label="Create Team">
-      <button type="button" onClick={() => props.onClose()}>
-        Close dialog
       </button>
     </div>
   ),
@@ -143,61 +123,50 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-it('tells an account without a team how to start and reads no vault for it', () => {
+it('opens the personal vault of an account without a team', () => {
   fixture.team = () => ({ status: 'success', data: null });
   render(() => <PasswordsRouteView />);
 
-  expect(screen.getByTestId('blocked').dataset.reason).toBe('noTeam');
-  expect(screen.queryByText('The vault')).toBeNull();
-  expect(fixture.createSource).not.toHaveBeenCalled();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Team settings' }));
-  expect(fixture.openSettings).toHaveBeenCalledExactlyOnceWith('Team');
+  expect(screen.getByText('The vault')).toBeTruthy();
+  expect(screen.queryByTestId('blocked')).toBeNull();
+  expect(fixture.createSource).toHaveBeenCalledExactlyOnceWith(
+    personalVaultId(VIEWER.userId),
+    expect.anything()
+  );
 });
 
-it('opens the team creation dialog for an account without a team, and reads no vault while it is open', async () => {
-  fixture.team = () => ({ status: 'success', data: null });
-  render(() => <PasswordsRouteView />);
-  expect(screen.queryByRole('dialog')).toBeNull();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
-
-  expect(
-    await screen.findByRole('dialog', { name: 'Create Team' })
-  ).toBeTruthy();
-  // The no-team state stays behind the dialog; team settings did not open.
-  expect(screen.getByTestId('blocked').dataset.reason).toBe('noTeam');
-  expect(fixture.openSettings).not.toHaveBeenCalled();
-  expect(fixture.createSource).not.toHaveBeenCalled();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
-  expect(screen.queryByRole('dialog')).toBeNull();
+it('gives each account its own personal vault, the same one on every visit', () => {
+  expect(personalVaultId('macro|Solo@Example.com ')).toBe(
+    personalVaultId('macro|solo@example.com')
+  );
+  expect(personalVaultId('macro|solo@example.com')).not.toBe(
+    personalVaultId('macro|other@example.com')
+  );
 });
 
-it('opens the vault of a team created from the no-team state and drops the dialog', async () => {
+it('moves from the personal vault to the vault of a team the account joins', () => {
   const [answer, setAnswer] = createSignal<TeamAnswer>({
     status: 'success',
     data: null,
   });
   fixture.team = answer;
   render(() => <PasswordsRouteView />);
-  fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
-  expect(
-    await screen.findByRole('dialog', { name: 'Create Team' })
-  ).toBeTruthy();
+  expect(fixture.createSource).toHaveBeenCalledExactlyOnceWith(
+    personalVaultId(VIEWER.userId),
+    expect.anything()
+  );
 
-  // The created team answers the refreshed team query.
   setAnswer(team('team-new'));
 
   expect(screen.getByText('The vault')).toBeTruthy();
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(fixture.createSource).toHaveBeenCalledExactlyOnceWith(
+  expect(fixture.createSource).toHaveBeenLastCalledWith(
     'team-new',
     expect.anything()
   );
+  expect(fixture.createSource).toHaveBeenCalledTimes(2);
 });
 
-it('shows the loading frame, not the no-team state, while the team or the account is unknown', () => {
+it('shows the loading frame, and opens no vault, while the team or the account is unknown', () => {
   const [answer, setAnswer] = createSignal<TeamAnswer>({ status: 'pending' });
   const [account, setAccount] = createSignal<typeof VIEWER>();
   fixture.team = answer;
@@ -210,13 +179,13 @@ it('shows the loading frame, not the no-team state, while the team or the accoun
   // The team answers before the account is known: still loading.
   setAnswer({ status: 'success', data: null });
   expect(screen.getByTestId('loading')).toBeTruthy();
-  expect(screen.queryByTestId('blocked')).toBeNull();
+  expect(fixture.createSource).not.toHaveBeenCalled();
 
   setAccount(VIEWER);
-  expect(screen.getByTestId('blocked').dataset.reason).toBe('noTeam');
+  expect(screen.getByText('The vault')).toBeTruthy();
 });
 
-it('offers a retry when the team could not be loaded', () => {
+it('offers a retry, and opens no personal vault, when the team could not be loaded', () => {
   fixture.team = () => ({ status: 'error' });
   render(() => <PasswordsRouteView />);
 
@@ -252,7 +221,7 @@ it('opens the vault of the team, and a new one when the team or the account chan
   expect(screen.getByText('The vault')).toBeTruthy();
 });
 
-it('closes the vault when the account leaves its team', () => {
+it('opens the personal vault in place of the team vault when the account leaves its team', () => {
   const [answer, setAnswer] = createSignal<TeamAnswer>(team('team-1'));
   fixture.team = answer;
   render(() => <PasswordsRouteView />);
@@ -260,6 +229,10 @@ it('closes the vault when the account leaves its team', () => {
 
   setAnswer({ status: 'success', data: null });
 
-  expect(screen.queryByText('The vault')).toBeNull();
-  expect(screen.getByTestId('blocked').dataset.reason).toBe('noTeam');
+  expect(screen.getByText('The vault')).toBeTruthy();
+  expect(fixture.createSource).toHaveBeenLastCalledWith(
+    personalVaultId(VIEWER.userId),
+    expect.anything()
+  );
+  expect(fixture.createSource).toHaveBeenCalledTimes(2);
 });
