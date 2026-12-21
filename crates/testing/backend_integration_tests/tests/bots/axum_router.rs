@@ -12,6 +12,7 @@ use bots_core::{
         PatchBotRequest, UpdateAgentRequest,
     },
     ports::{BotError, BotService, DefaultBots},
+    proposals::{BotCaller, BotChangeGate, BotProposal, RequestedChange},
     service::BotServiceImpl,
 };
 use bots_inbound::axum_router::{BotsRouterState, bots_router};
@@ -56,6 +57,8 @@ use {
     rox_authorization_inbound::BOT_SCOPE_HEADER, rox_authorization_inbound::BOT_TOKEN_HEADER,
     rox_authorization_inbound::RoxAuthorizationState,
 };
+
+mod program_changes;
 
 const DEFAULT_BEARER_TOKEN: &str = "macro|bot-admin@example.com";
 const INVALID_BEARER_TOKEN: &str = "invalid";
@@ -130,6 +133,17 @@ impl TestBotService {
             TestBotMode::Ok => Ok(()),
             TestBotMode::Unauthorized => Err(BotError::Unauthorized),
         }
+    }
+}
+
+impl BotChangeGate for TestBotService {
+    async fn hold_for_owner(
+        &self,
+        _user: RoxUserIdStr<'static>,
+        _caller: BotCaller,
+        _change: RequestedChange<'_>,
+    ) -> Result<Option<BotProposal>, BotError> {
+        Ok(None)
     }
 }
 

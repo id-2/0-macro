@@ -23,6 +23,9 @@ pub mod broker_lifecycle_publisher;
 /// Session actions through the owning harness service.
 mod session_actions_client;
 
+/// Stopping a paused or deleted bot's sessions.
+pub mod bot_runs;
+
 /// Durable system notifications.
 pub mod notifications;
 

@@ -1,10 +1,15 @@
 //! Axum router for bot management and channel reach.
 
+mod changes;
+mod error;
+
+pub use changes::*;
+pub use error::{BotChangeProposed, BotProposalRefused, BotsHandlerErr};
+
 use axum::{
     Json, Router,
     extract::{FromRef, Path, State},
     http::{HeaderMap, StatusCode},
-    response::IntoResponse,
     routing::{delete, get, patch, post, put},
 };
 use axum_extra::extract::Query;
@@ -16,6 +21,7 @@ use bots_core::{
         UpdateAgentRequest,
     },
     ports::{BotError, BotService, DefaultBots},
+    proposals::{BotCaller, BotChangeGate, RequestedChange},
 };
 use model_error_response::ErrorResponse;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -147,7 +153,7 @@ pub struct BotChannelPath {
 /// Create a bots router.
 pub fn bots_router<S, Svc, Auth, T>(state: BotsRouterState<S, Svc, Auth>) -> Router<T>
 where
-    S: BotService,
+    S: BotService + BotChangeGate,
     Svc: EntityAccessService,
     Auth: RoxAuthorizationService,
     T: Send + Sync,
@@ -172,7 +178,6 @@ where
         )
         .route("/bots/{bot_id}", get(get_bot_handler::<S, Svc, Auth>))
         .route("/bots/{bot_id}", patch(patch_bot_handler::<S, Svc, Auth>))
-        .route("/bots/{bot_id}", delete(delete_bot_handler::<S, Svc, Auth>))
         .route(
             "/bots/{bot_id}/channels",
             get(list_bot_channels_handler::<S, Svc, Auth>),
@@ -219,23 +224,26 @@ where
         (status = 201, body = Agent),
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
+        (status = 403, body = BotChangeProposed, description = "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner"),
         (status = 409, body = ErrorResponse, description = "The caller has no room for another personal bot, or its handle is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
 pub async fn create_agent_handler<
-    S: BotService,
+    S: BotService + BotChangeGate,
     Svc: EntityAccessService,
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    headers: HeaderMap,
     Json(req): Json<CreateAgentRequest>,
 ) -> Result<(StatusCode, Json<Agent>), BotsHandlerErr> {
-    let agent = state
-        .service
-        .create_agent(authorization.authorization.user.rox_user_id, req)
-        .await?;
+    let caller = bot_caller(&authorization.authorization, &headers);
+    let user = authorization.authorization.user.rox_user_id;
+    let change = RequestedChange::CreateAgent(&req);
+    hold_for_owner(state.service.as_ref(), &user, caller, change).await?;
+    let agent = state.service.create_agent(user, req).await?;
     Ok((StatusCode::CREATED, Json(agent)))
 }
 
@@ -281,30 +289,29 @@ pub async fn list_agents_handler<
         (status = 200, body = Agent),
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
+        (status = 403, body = BotChangeProposed, description = "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner"),
         (status = 404, body = ErrorResponse),
         (status = 409, body = ErrorResponse, description = "A personal bot rule refuses the change: the limit, or a handle that is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
 pub async fn update_agent_handler<
-    S: BotService,
+    S: BotService + BotChangeGate,
     Svc: EntityAccessService,
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    headers: HeaderMap,
     Path(path): Path<AgentPath>,
     Json(req): Json<UpdateAgentRequest>,
 ) -> Result<Json<Agent>, BotsHandlerErr> {
+    let caller = bot_caller(&authorization.authorization, &headers);
+    let user = authorization.authorization.user.rox_user_id;
+    let change = RequestedChange::Replace(path.agent_id, &req);
+    hold_for_owner(state.service.as_ref(), &user, caller, change).await?;
     Ok(Json(
-        state
-            .service
-            .update_agent(
-                authorization.authorization.user.rox_user_id,
-                path.agent_id,
-                req,
-            )
-            .await?,
+        state.service.update_agent(user, path.agent_id, req).await?,
     ))
 }
 
@@ -323,30 +330,29 @@ pub async fn update_agent_handler<
         (status = 200, body = Agent),
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
+        (status = 403, body = BotChangeProposed, description = "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner"),
         (status = 404, body = ErrorResponse),
         (status = 409, body = ErrorResponse, description = "A personal bot rule refuses the change: the limit, or a handle that is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
 pub async fn patch_agent_handler<
-    S: BotService,
+    S: BotService + BotChangeGate,
     Svc: EntityAccessService,
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    headers: HeaderMap,
     Path(path): Path<AgentPath>,
     Json(req): Json<PatchAgentRequest>,
 ) -> Result<Json<Agent>, BotsHandlerErr> {
+    let caller = bot_caller(&authorization.authorization, &headers);
+    let user = authorization.authorization.user.rox_user_id;
+    let change = RequestedChange::Configure(path.agent_id, &req);
+    hold_for_owner(state.service.as_ref(), &user, caller, change).await?;
     Ok(Json(
-        state
-            .service
-            .patch_agent(
-                authorization.authorization.user.rox_user_id,
-                path.agent_id,
-                req,
-            )
-            .await?,
+        state.service.patch_agent(user, path.agent_id, req).await?,
     ))
 }
 
@@ -370,22 +376,25 @@ fn caller_from_receipt(
         (status = 201, body = Bot),
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
+        (status = 403, body = BotChangeProposed, description = "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner"),
         (status = 500, body = ErrorResponse),
     )
 )]
 pub async fn create_bot_handler<
-    S: BotService,
+    S: BotService + BotChangeGate,
     Svc: EntityAccessService,
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    headers: HeaderMap,
     Json(req): Json<CreateBotRequest>,
 ) -> Result<(StatusCode, Json<Bot>), BotsHandlerErr> {
-    let bot = state
-        .service
-        .create_bot(authorization.authorization.user.rox_user_id, req)
-        .await?;
+    let caller = bot_caller(&authorization.authorization, &headers);
+    let user = authorization.authorization.user.rox_user_id;
+    let change = RequestedChange::CreateBot(&req);
+    hold_for_owner(state.service.as_ref(), &user, caller, change).await?;
+    let bot = state.service.create_bot(user, req).await?;
     Ok((StatusCode::CREATED, Json(bot)))
 }
 
@@ -458,6 +467,7 @@ pub async fn get_self_bot_handler<
     responses(
         (status = 200, body = DefaultBotStatus),
         (status = 401, body = ErrorResponse),
+        (status = 403, body = ErrorResponse, description = "A program cannot create the default bot"),
         (status = 500, body = ErrorResponse),
     )
 )]
@@ -468,7 +478,13 @@ pub async fn ensure_default_bot_handler<
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    headers: HeaderMap,
 ) -> Result<Json<DefaultBotStatus>, BotsHandlerErr> {
+    if bot_caller(&authorization.authorization, &headers) != BotCaller::Owner {
+        return Err(BotsHandlerErr::Forbidden(
+            "Only a person opening the app is given their first bot.",
+        ));
+    }
     Ok(Json(
         state
             .default_bots
@@ -554,63 +570,28 @@ pub async fn get_bot_handler<
         (status = 200, body = Bot),
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
+        (status = 403, body = BotChangeProposed, description = "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner"),
         (status = 404, body = ErrorResponse),
         (status = 409, body = ErrorResponse, description = "A personal bot rule refuses the change: the limit, or a handle that is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
 pub async fn patch_bot_handler<
-    S: BotService,
+    S: BotService + BotChangeGate,
     Svc: EntityAccessService,
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    headers: HeaderMap,
     Path(path): Path<BotPath>,
     Json(req): Json<PatchBotRequest>,
 ) -> Result<Json<Bot>, BotsHandlerErr> {
-    Ok(Json(
-        state
-            .service
-            .patch_bot(
-                authorization.authorization.user.rox_user_id,
-                path.bot_id,
-                req,
-            )
-            .await?,
-    ))
-}
-
-/// Handler for `DELETE /bots/{bot_id}`.
-#[utoipa::path(
-    delete,
-    tag = "bots",
-    operation_id = "delete_bot",
-    path = "/bots/{bot_id}",
-    params(
-        ("bot_id" = BotId, Path, description = "Bot ID")
-    ),
-    responses(
-        (status = 204),
-        (status = 401, body = ErrorResponse),
-        (status = 404, body = ErrorResponse),
-        (status = 500, body = ErrorResponse),
-    )
-)]
-pub async fn delete_bot_handler<
-    S: BotService,
-    Svc: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
-    State(state): State<BotsRouterState<S, Svc, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
-    Path(path): Path<BotPath>,
-) -> Result<StatusCode, BotsHandlerErr> {
-    state
-        .service
-        .delete_bot(authorization.authorization.user.rox_user_id, path.bot_id)
-        .await?;
-    Ok(StatusCode::NO_CONTENT)
+    let caller = bot_caller(&authorization.authorization, &headers);
+    let user = authorization.authorization.user.rox_user_id;
+    let change = RequestedChange::Profile(path.bot_id, &req);
+    hold_for_owner(state.service.as_ref(), &user, caller, change).await?;
+    Ok(Json(state.service.patch_bot(user, path.bot_id, req).await?))
 }
 
 /// Handler for `POST /bots/{bot_id}/tokens`.
@@ -863,20 +844,30 @@ pub async fn list_channel_bots_handler<
         (status = 204),
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
+        (status = 403, body = BotChangeProposed, description = "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner"),
         (status = 404, body = ErrorResponse),
         (status = 500, body = ErrorResponse),
     )
 )]
 pub async fn add_channel_bot_handler<
-    S: BotService,
+    S: BotService + BotChangeGate,
     Svc: EntityAccessService,
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
-    Path(_path): Path<ChannelPath>,
+    // The channel receipt drops who sent the request.
+    authorization: RoxAuthorizationExtractor<Auth, AnyPrincipal>,
+    headers: HeaderMap,
+    Path(path): Path<ChannelPath>,
     Json(req): Json<AddChannelBotRequest>,
 ) -> Result<StatusCode, BotsHandlerErr> {
+    // Without a user the service refuses the request itself.
+    if let Ok(user) = access.entity_access_receipt.get_authenticated_user() {
+        let caller = principal_caller(&authorization.authorization, &headers);
+        let change = RequestedChange::JoinChannel(req.bot_id, path.channel_id);
+        hold_for_owner(state.service.as_ref(), user, caller, change).await?;
+    }
     state
         .service
         .add_bot_to_channel(access.entity_access_receipt, req.bot_id)
@@ -899,47 +890,4 @@ async fn remove_channel_bot_handler<
         .remove_bot_from_channel(caller, path.channel_id, path.bot_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// Bots handler error.
-#[derive(Debug, thiserror::Error)]
-pub enum BotsHandlerErr {
-    /// Bad request.
-    #[error("{0}")]
-    BadRequest(&'static str),
-    /// The caller may not do this.
-    #[error("{0}")]
-    Forbidden(&'static str),
-    /// Domain error.
-    #[error(transparent)]
-    Bot(#[from] BotError),
-}
-
-impl IntoResponse for BotsHandlerErr {
-    fn into_response(self) -> axum::response::Response {
-        let status = match &self {
-            Self::BadRequest(_) | Self::Bot(BotError::BadRequest(_)) => StatusCode::BAD_REQUEST,
-            Self::Forbidden(_) => StatusCode::FORBIDDEN,
-            Self::Bot(BotError::NotFound(_)) => StatusCode::NOT_FOUND,
-            Self::Bot(BotError::AgentTeammateComputer | BotError::PersonalBotRefused(_)) => {
-                StatusCode::CONFLICT
-            }
-            Self::Bot(BotError::Unauthorized) => StatusCode::UNAUTHORIZED,
-            Self::Bot(BotError::Unavailable(_)) => StatusCode::SERVICE_UNAVAILABLE,
-            Self::Bot(BotError::Repo(_)) => StatusCode::INTERNAL_SERVER_ERROR,
-        };
-        if matches!(
-            status,
-            StatusCode::INTERNAL_SERVER_ERROR | StatusCode::SERVICE_UNAVAILABLE
-        ) {
-            tracing::error!(error=?self, "bots handler error");
-        }
-        (
-            status,
-            Json(ErrorResponse {
-                message: self.to_string().into(),
-            }),
-        )
-            .into_response()
-    }
 }

@@ -31,6 +31,23 @@ Sessions and channel triggers live in `crates/ai/sessions/agent_session` and
   `MAX_PERSONAL_BOTS` can be created. Every write that adds one or changes its
   handle goes through `pg_bots_repo/personal_bots.rs`, which holds a lock on
   the owner until it commits.
+- Only the owner in person changes a personal bot. A route or tool that changes
+  a bot asks `proposals::BotChangeGate::hold_for_owner` first; `BotService`
+  itself checks no caller. A program (`is_program_run`, and every bot, harness
+  or internal credential and AI tool call) gets a proposal and a 403 or a tool
+  error that says so. Team agents, and private agents on other runtimes, are
+  never held back.
+- A proposal applies only while its object has the version it was made against
+  (`bots.updated_at` for an edit). Applying takes the same checks as the
+  owner's own change; the limit and the handle are checked then, not before.
+- A program may pause a bot; only its owner resumes or deletes it. Anything
+  with an effect outside the bot's own chat checks `lifecycle::BotPauses::is_paused`
+  right before it acts, which is also true of a deleted bot.
+- Deleting a user's own agent soft-deletes it and opens a `bot_deletions` row in
+  one transaction; document storage then stops its runs, archives its chats and
+  runs each `BotCleanupStep`, again every minute until all succeeded. A domain
+  that stores something for a bot adds its step in
+  `services/document_storage_service/src/bot_changes.rs`.
 - `DefaultBots::ensure_default_bot` runs at signup and on `POST /bots/default`.
   The `default_bots` row, not the bot, says it was given: a deleted one stays
   deleted, and a chat unpinned after it finished stays unpinned.

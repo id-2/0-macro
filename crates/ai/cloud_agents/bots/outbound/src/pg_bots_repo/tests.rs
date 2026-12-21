@@ -27,8 +27,10 @@ use {
 mod agent_dm;
 mod agent_enabled;
 mod channel_announcements;
+mod lifecycle;
 mod personal_bots;
 mod profile_fanout;
+mod proposals;
 
 const USER_OWNER: &str = "macro|bot-owner@example.com";
 const USER_OTHER: &str = "macro|bot-other@example.com";

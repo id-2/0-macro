@@ -2,7 +2,9 @@ use super::{
     AgentChannelScopeSummary, AgentMcpScopeSummary, AgentMcpServerSummary, BotOwnerSummary,
     BotSummary, BotToolContext, bot_tool_error,
     configure_agent::{AgentHarnessOption, ConfigureAgent},
+    configure_bot::ConfigureBot,
     create_bot::CreateBot,
+    delete_bot::DeleteBot,
     get_bot_webhooks::GetBotWebhooks,
     issue_bot_credential::IssueBotCredential,
     list_agents::ListAgents,
@@ -20,6 +22,10 @@ use bots_core::models::{
 use bots_core::{
     models::{Bot, BotKind, BotOwner},
     ports::{BotError, BotService},
+    proposals::{
+        BotCaller, BotChangeGate, BotProposal, PROPOSED_NOT_APPLIED, ProposalStatus,
+        ProposedChange, RequestedChange,
+    },
 };
 use chrono::Utc;
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId, user_id::RoxUserIdStr};
@@ -92,6 +98,7 @@ fn sample_agent(handle: &str) -> Agent {
         auto_accept_permissions: None,
         is_coding: true,
         stopped_reason: None,
+        paused: None,
     }
 }
 
@@ -106,6 +113,32 @@ struct ToolTestBotService {
     patched: Arc<Mutex<Option<(BotId, PatchAgentRequest)>>>,
     add_error: Option<String>,
     patch_error: Option<String>,
+    /// Hold every change for the owner.
+    holds: bool,
+}
+
+impl BotChangeGate for ToolTestBotService {
+    async fn hold_for_owner(
+        &self,
+        _user: RoxUserIdStr<'static>,
+        caller: BotCaller,
+        _change: RequestedChange<'_>,
+    ) -> Result<Option<BotProposal>, BotError> {
+        assert_eq!(caller, BotCaller::Program { bot_id: None });
+        Ok(self.holds.then(|| BotProposal {
+            id: Uuid::nil(),
+            bot_id: None,
+            proposed_by: None,
+            change: ProposedChange::JoinChannel {
+                channel_id: Uuid::nil(),
+            },
+            previous: None,
+            subject: None,
+            status: ProposalStatus::Pending,
+            created_at: Utc::now(),
+            expires_at: Utc::now(),
+        }))
+    }
 }
 
 impl BotService for ToolTestBotService {
@@ -971,4 +1004,77 @@ async fn configure_agent_surfaces_domain_rejections() {
         error.description,
         "channel-specific agents require at least one channel"
     );
+}
+
+/// The fake panics when a bot it did not expect is patched, so reaching it
+/// fails too.
+#[tokio::test]
+async fn a_change_held_for_the_owner_is_reported_and_not_made() {
+    let service = ToolTestBotService {
+        holds: true,
+        ..ToolTestBotService::default()
+    };
+    let context = BotToolContext::new(
+        service.clone(),
+        AllowingEntityAccessService::default(),
+        "https://storage.example.com".to_string(),
+    );
+    let context = || ServiceContext(context.clone());
+    let request = || RequestContext::new(user_id());
+    let bot_id = Uuid::new_v4();
+
+    let configured = ConfigureAgent {
+        bot_id,
+        instructions: Some("Sort my mail.".to_string()),
+        ..ConfigureAgent::default()
+    }
+    .call(context(), request())
+    .await
+    .map(drop);
+    let renamed = ConfigureBot {
+        bot_id,
+        name: Some("Post".to_string()),
+        handle: None,
+        description: None,
+        avatar_url: None,
+        has_agent: None,
+    }
+    .call(context(), request())
+    .await
+    .map(drop);
+    let created = CreateBot {
+        team_id: None,
+        name: "Post".to_string(),
+        handle: "post".to_string(),
+        description: None,
+        avatar_url: None,
+        channel_id: None,
+        credential_label: None,
+        credential_expires_at: None,
+        has_agent: Some(true),
+    }
+    .call(context(), request())
+    .await
+    .map(drop);
+    let granted = ManageBotChannelAccess {
+        bot_id,
+        channel_id: Uuid::new_v4(),
+        action: BotChannelAccessAction::Grant,
+    }
+    .call(context(), request())
+    .await
+    .map(drop);
+    let deleted = DeleteBot { bot_id }
+        .call(context(), request())
+        .await
+        .map(drop);
+
+    for result in [configured, renamed, created, granted, deleted] {
+        let error = result.expect_err("a held change is not made");
+        assert_eq!(error.description, PROPOSED_NOT_APPLIED);
+    }
+    assert!(service.patched.lock().unwrap().is_none());
+    assert!(service.created.lock().unwrap().is_none());
+    assert!(service.added.lock().unwrap().is_none());
+    assert!(service.deleted.lock().unwrap().is_none());
 }

@@ -9,8 +9,12 @@ realtime = ["dep:connection_gateway_client", "dep:entity_kind"]
 test-utils = ["bots_core/test-utils"]
 
 [dependencies]
+agent_correlation_core = { workspace = true }
+ai_toolset = { workspace = true }
+ai_usage_core = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 anyhow = { workspace = true }
+async-trait = { workspace = true }
 bearer_token = { workspace = true }
 bot_id = { workspace = true, features = ["schema"] }
 bots_core = { workspace = true, default-features = false  }
@@ -18,10 +22,11 @@ chrono = { workspace = true }
 connection_gateway_client = { workspace = true, optional = true }
 entity_kind = { workspace = true, optional = true }
 harness_id = { workspace = true, features = ["schema", "sqlx"] }
-rox_user_id = { workspace = true }
+rox_user_id = { workspace = true, features = ["sqlx"] }
 rox_uuid = { workspace = true }
 model_owner = { workspace = true }
 rootcause = { workspace = true }
+scheduled_action_core = { workspace = true }
 serde_json = {workspace = true}
 sqlx = { workspace = true }
 tracing = { workspace = true }

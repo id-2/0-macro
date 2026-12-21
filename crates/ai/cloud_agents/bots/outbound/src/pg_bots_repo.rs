@@ -3,8 +3,10 @@
 #[cfg(test)]
 mod tests;
 
+mod lifecycle;
 mod owner_grants;
 mod personal_bots;
+mod proposals;
 mod team_roster;
 
 use anyhow::Context;
@@ -18,7 +20,7 @@ use bots_core::{
         DeletedHarnessAgents, HarnessFacts, HarnessId, PatchBotRequest, ReplacedAgent,
         UpdateAgentRequest, is_personal_agent,
     },
-    ports::{BotRepo, HarnessRemoved},
+    ports::{BotError, BotRepo, HarnessRemoved},
 };
 use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -166,6 +168,9 @@ struct AgentRow {
     personal: bool,
     is_default: bool,
     runtime_stopped: bool,
+    paused_at: Option<DateTime<Utc>>,
+    paused_by: Option<String>,
+    paused_by_bot_id: Option<Uuid>,
 }
 
 impl TryFrom<AgentRow> for Agent {
@@ -222,6 +227,11 @@ impl TryFrom<AgentRow> for Agent {
             stopped_reason: row
                 .runtime_stopped
                 .then_some(AgentStoppedReason::NoRuntimeAccess),
+            paused: lifecycle::pause_from_columns(
+                row.paused_at,
+                row.paused_by.as_deref(),
+                row.paused_by_bot_id,
+            ),
         })
     }
 }
@@ -460,6 +470,7 @@ async fn insert_agent(
         mcp: req.mcp,
         // Creating one checks that its owner may run on its runtime.
         stopped_reason: None,
+        paused: None,
     })
 }
 
@@ -507,6 +518,7 @@ impl BotRepo for PgBotsRepo {
         bot_id: BotId,
         owner: BotOwner,
         req: UpdateAgentRequest,
+        expected: Option<DateTime<Utc>>,
     ) -> Result<Option<ReplacedAgent>, Self::Err> {
         let mut tx = self
             .pool
@@ -536,6 +548,7 @@ impl BotRepo for PgBotsRepo {
             WHERE id = $1
               AND deleted_at IS NULL
               AND EXISTS (SELECT 1 FROM agent_configs WHERE bot_id = $1)
+              AND ($8::timestamptz IS NULL OR updated_at = $8)
             RETURNING
                 id,
                 kind,
@@ -558,12 +571,16 @@ impl BotRepo for PgBotsRepo {
             &req.handle,
             req.description.as_deref(),
             req.avatar_url.as_deref(),
+            expected,
         )
         .fetch_optional(&mut *tx)
         .await
         .context("failed to update agent bot")?
         else {
             tx.rollback().await?;
+            if expected.is_some() {
+                return Err(anyhow::Error::new(BotError::ChangedSince));
+            }
             return Ok(None);
         };
 
@@ -655,6 +672,7 @@ impl BotRepo for PgBotsRepo {
         }
 
         let is_default = personal_bots::is_default_bot(&mut tx, bot_id).await?;
+        let paused = lifecycle::pause_of(&mut tx, bot_id).await?;
         tx.commit()
             .await
             .context("failed to commit agent update transaction")?;
@@ -674,6 +692,7 @@ impl BotRepo for PgBotsRepo {
             is_coding: req.is_coding,
             // Saving one checks that its owner may run on its runtime.
             stopped_reason: None,
+            paused,
         };
         Ok(Some(ReplacedAgent {
             agent,
@@ -724,6 +743,9 @@ impl BotRepo for PgBotsRepo {
                     AND NOT a.is_coding
                     AND NOT agent_owner_can_run(b.id)
                 ) AS "runtime_stopped!",
+                b.paused_at,
+                b.paused_by,
+                b.paused_by_bot_id,
                 ARRAY(
                     SELECT p.channel_id
                     FROM comms_channel_participants p
@@ -1223,6 +1245,9 @@ impl BotRepo for PgBotsRepo {
                     AND NOT a.is_coding
                     AND NOT agent_owner_can_run(b.id)
                 ) AS "runtime_stopped!",
+                b.paused_at,
+                b.paused_by,
+                b.paused_by_bot_id,
                 ARRAY(
                     SELECT p.channel_id
                     FROM comms_channel_participants p
@@ -1584,6 +1609,7 @@ impl BotRepo for PgBotsRepo {
         .fetch_all(&mut *tx)
         .await
         .context("failed to remove deleted bot from channels")?;
+        lifecycle::begin_deletions(&mut tx, &[bot_id.as_uuid()]).await?;
 
         tx.commit().await?;
         Ok(Some(left_channel_ids))

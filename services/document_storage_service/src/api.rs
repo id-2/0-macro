@@ -59,7 +59,8 @@ pub(crate) async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(state.db.clone()),
         state.jwt_validation_args.clone(),
-    );
+    )
+    .with_program_actions(personal_bot_actions(&state.db));
     let app = api_router(state.clone())
         .layer(axum::middleware::from_fn_with_state(
             correlation,
@@ -371,6 +372,9 @@ fn api_router(state: ApiContext) -> Router {
         .merge(bots_inbound::axum_router::bots_router(
             state.bots_state.clone(),
         ))
+        .merge(bots_inbound::axum_router::bot_changes_router(
+            state.bot_changes_state.clone(),
+        ))
         .merge(harnesses_inbound::axum_router::harnesses_router(
             state.harnesses_state.clone(),
         ))
@@ -619,4 +623,25 @@ fn api_router(state: ApiContext) -> Router {
     Router::new()
         .merge(dss_router.clone())
         .nest("/dss", dss_router)
+}
+
+/// Asks the owner's action modes about each request of a personal bot's code.
+fn personal_bot_actions(
+    pool: &sqlx::PgPool,
+) -> std::sync::Arc<dyn agent_correlation_core::program_actions::ProgramActions> {
+    use std::sync::Arc;
+
+    use bots_outbound::action_modes::{BotProgramActions, PgActionModes, RoutineRuns};
+    let runs = RoutineRuns::new(
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(pool.clone())),
+        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            pool.clone(),
+        )),
+    );
+    let modes = bots_core::action_modes::ActionModes::new(
+        PgActionModes::new(pool.clone()),
+        Arc::new(runs),
+        Arc::new(bots_outbound::pg_bots_repo::PgBotsRepo::new(pool.clone())),
+    );
+    Arc::new(BotProgramActions(Arc::new(modes)))
 }

@@ -252,6 +252,7 @@ async fn a_session_an_agent_opens_is_one_deeper_than_the_session_it_acted_from(p
         CreateAgentSessionParams {
             origin: TriggerOrigin::Dispatched {
                 on_behalf_of: user(),
+                spawned_from: None,
             },
             ..new_session(bot, None, None)
         },

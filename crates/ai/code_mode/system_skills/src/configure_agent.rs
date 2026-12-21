@@ -13,6 +13,17 @@ static INSTRUCTIONS: &str = r##"Follow this skill when the user asks to change h
 1. Call `ListAgents`. It returns every agent the user can manage with its current instructions and settings. Match the user's wording against `bot.name` and `bot.handle`; if more than one agent fits or none does, list the candidates and ask rather than guessing.
 2. Keep the agent's `bot.botId` - every configuration call takes it.
 
+## Personal bots
+
+An agent whose `personal` is true belongs to the user alone, and only they change it. `ConfigureAgent`, `ConfigureBot`, creating another personal bot and adding one to a channel change nothing there: the call saves a proposal and answers that nothing changed yet. That answer is a success, not a refusal.
+
+- Tell the user what you proposed and that it waits in that bot's chat, where a card shows the old and the new text with Apply and Reject. Never say the change was made.
+- Do not send it again, and do not look for another way to make it.
+- If they changed the bot meanwhile, the proposal can no longer be applied: read the bot again and propose the edit against its current text.
+- You cannot delete or resume a personal bot, or choose its model or runtime. Tell the user to do it in the app.
+
+Team agents and agents on other runtimes change at once, as described below.
+
 ## Change instructions
 
 Instructions are replaced whole, not merged. To edit them:
@@ -39,12 +50,13 @@ Profile changes - display name, handle, description, picture - go through `Confi
 
 ## Report
 
-State what changed in one or two sentences, quoting the new instruction text or setting values. Mention that sessions already running keep the configuration they opened with; only new sessions pick up the change. If the tool refused the change, relay its reason and what would make it valid.
+For a personal bot, say what waits for the user and where. Otherwise state what changed in one or two sentences, quoting the new instruction text or setting values. Mention that sessions already running keep the configuration they opened with; only new sessions pick up the change. If the tool refused the change, relay its reason and what would make it valid.
 "##;
 
 static INTENT: &str = "Requests to change an agent's behavior are resolved to one manageable agent, applied as a \
      whole-text instruction replacement or a minimal settings patch through ConfigureAgent, and \
-     reported with what changed and that only new sessions see it.";
+     reported with what changed and that only new sessions see it, or, for a personal bot, as a \
+     proposal waiting for its owner.";
 
 /// The skill's instructions as a composable prompt section.
 pub static PROMPT: StaticPrompt<'static> = StaticPrompt::borrowed(TITLE, INSTRUCTIONS, INTENT);

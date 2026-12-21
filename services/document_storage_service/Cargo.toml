@@ -50,6 +50,8 @@ ai_billing_outbound = { workspace = true, default-features = false, features = [
 extension_catalog = { workspace = true }
 extension_packages = { workspace = true }
 extensions = { workspace = true }
+memory_core = { workspace = true }
+memory_outbound = { workspace = true }
 skills_core = { workspace = true }
 skills_outbound = { workspace = true }
 graphql_passwords = { workspace = true }
@@ -210,6 +212,7 @@ passwords_core = {workspace = true, default-features = false}
 passwords_inbound = {workspace = true, default-features = false}
 passwords_outbound = {workspace = true, default-features = false}
 agent_attribution = {workspace = true}
+agent_correlation_core = {workspace = true, default-features = false}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
 access_requests_core = {workspace = true, default-features = false}

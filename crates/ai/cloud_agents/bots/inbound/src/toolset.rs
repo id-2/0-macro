@@ -16,6 +16,7 @@ mod test;
 
 use ai_toolset::{AsyncToolCollection, RequestContext, ToolCallError};
 use bots_core::ports::{BotError, BotService};
+use bots_core::proposals::{BotCaller, BotChangeGate, PROPOSED_NOT_APPLIED, RequestedChange};
 use configure_agent::ConfigureAgent;
 use configure_bot::ConfigureBot;
 use create_bot::CreateBot;
@@ -44,7 +45,7 @@ pub use types::{
 /// Dependencies shared by bot-management AI tools.
 pub struct BotToolContext<Svc, AccessSvc>
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     /// Bot domain service. Ownership and team-administration policy live here.
@@ -57,7 +58,7 @@ where
 
 impl<Svc, AccessSvc> Clone for BotToolContext<Svc, AccessSvc>
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     fn clone(&self) -> Self {
@@ -71,7 +72,7 @@ where
 
 impl<Svc, AccessSvc> BotToolContext<Svc, AccessSvc>
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     /// Create a bot tool context.
@@ -105,6 +106,33 @@ where
             .await
             .map_err(channel_access_error)
     }
+
+    /// Ask whether the tool may make `change`. A tool call always comes from a
+    /// program, so a change to a personal bot is proposed to its owner, and the
+    /// error says so.
+    async fn hold_for_owner(
+        &self,
+        request_context: &RequestContext,
+        action: &'static str,
+        change: RequestedChange<'_>,
+    ) -> Result<(), ToolCallError> {
+        let held = self
+            .service
+            .hold_for_owner(
+                request_context.user_id.clone(),
+                BotCaller::Program { bot_id: None },
+                change,
+            )
+            .await
+            .map_err(|error| bot_tool_error(action, error))?;
+        match held {
+            Some(proposal) => Err(ToolCallError {
+                description: PROPOSED_NOT_APPLIED.to_owned(),
+                internal_error: anyhow::anyhow!("held for the owner as proposal {}", proposal.id),
+            }),
+            None => Ok(()),
+        }
+    }
 }
 
 fn channel_access_error(error: AccessError) -> ToolCallError {
@@ -133,7 +161,11 @@ fn bot_tool_error(action: &'static str, error: BotError) -> ToolCallError {
         BotError::Unauthorized => {
             "you do not have permission to manage this bot or its owning team".to_string()
         }
-        BotError::AgentTeammateComputer | BotError::PersonalBotRefused(_) => error.to_string(),
+        BotError::AgentTeammateComputer
+        | BotError::PersonalBotRefused(_)
+        | BotError::OwnerOnly(_)
+        | BotError::ChangedSince
+        | BotError::Proposal(_) => error.to_string(),
         BotError::Repo(_) => format!("failed to {action}"),
     };
 
@@ -146,7 +178,7 @@ fn bot_tool_error(action: &'static str, error: BotError) -> ToolCallError {
 /// Create the bot-management AI toolset.
 pub fn bot_toolset<Svc, AccessSvc>() -> AsyncToolCollection<BotToolContext<Svc, AccessSvc>>
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     AsyncToolCollection::new()

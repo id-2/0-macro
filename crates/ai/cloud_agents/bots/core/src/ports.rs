@@ -8,7 +8,9 @@ use super::models::{
     HarnessFacts, HarnessId, MAX_PERSONAL_BOTS, PatchAgentRequest, PatchBotRequest, ReplacedAgent,
     UpdateAgentRequest,
 };
+use crate::proposals::ProposalRefusal;
 use bearer_token::HashedBotToken;
+use chrono::{DateTime, Utc};
 use entity_access_core::models::{EntityAccessReceipt, MemberParticipantRole};
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -37,11 +39,15 @@ pub trait BotRepo: Send + Sync + 'static {
     /// [`Self::create_agent`] is.
     /// The direct agent conversations it takes part in are not among them and
     /// are left as they are.
+    ///
+    /// With `expected`, the bot's `updated_at` must still be that, or the
+    /// update fails with [`BotError::ChangedSince`].
     fn update_agent(
         &self,
         bot_id: BotId,
         owner: BotOwner,
         req: UpdateAgentRequest,
+        expected: Option<DateTime<Utc>>,
     ) -> impl Future<Output = Result<Option<ReplacedAgent>, Self::Err>> + Send;
 
     /// Give `user_id` their default bot, created from `req` with a free
@@ -214,7 +220,9 @@ pub trait BotRepo: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<Bot>, Self::Err>> + Send;
 
     /// Soft-delete an active bot and take it out of its channels, returning
-    /// the channels it left, or `None` when no active bot has that id.
+    /// the channels it left, or `None` when no active bot has that id. A
+    /// user's own bot is recorded as being deleted until what it kept
+    /// elsewhere is removed; its proposals go at once.
     fn delete_bot(
         &self,
         bot_id: BotId,
@@ -593,6 +601,16 @@ pub enum BotError {
     /// A personal bot broke its owner's limit or took a handle in use.
     #[error(transparent)]
     PersonalBotRefused(PersonalBotRefusal),
+    /// Only the bot's owner in person may do this, and it cannot be proposed.
+    #[error("{0}")]
+    OwnerOnly(&'static str),
+    /// The bot, skill or routine is no longer what the change was made for.
+    /// Repositories return it inside their error.
+    #[error("this was changed in the meantime")]
+    ChangedSince,
+    /// A proposal cannot be answered.
+    #[error(transparent)]
+    Proposal(Box<ProposalRefusal>),
     /// The MCP app directory could not answer, so a slug was not stored.
     #[error("{0}")]
     Unavailable(String),

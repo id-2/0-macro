@@ -631,6 +631,8 @@ pub(crate) type DssBotService = BotServiceImpl<
 /// Type alias for the bots router state.
 pub(crate) type DssBotsState =
     BotsRouterState<DssBotService, EntityAccessService, AuthorizationService>;
+pub(crate) type DssBotChangesState =
+    bots_inbound::axum_router::BotChangesRouterState<AuthorizationService>;
 
 /// Type alias for the harnesses service wired into DSS.
 pub(crate) type DssHarnessService = harnesses_core::service::HarnessServiceImpl<
@@ -1262,6 +1264,7 @@ pub(crate) struct ApiContext {
     /// the channels router (starter-doc seeding records mention backlinks).
     pub channel_service: Arc<DssChannelService>,
     pub bots_state: DssBotsState,
+    pub bot_changes_state: DssBotChangesState,
     pub harnesses_state: DssHarnessesState,
     pub channel_bot_webhook_state: DssChannelBotWebhookState,
     pub call_state: DssCallState,

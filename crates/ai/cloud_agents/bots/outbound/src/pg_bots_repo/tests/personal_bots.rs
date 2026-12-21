@@ -4,7 +4,7 @@ use bots_core::{
     ports::PersonalBotRefusal,
 };
 
-fn personal_req(handle: &str) -> CreateAgentRequest {
+pub(super) fn personal_req(handle: &str) -> CreateAgentRequest {
     CreateAgentRequest {
         harness: "in-memory".to_string(),
         default_model: "claude-sonnet-5-5".to_string(),

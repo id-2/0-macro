@@ -3,6 +3,8 @@
 //!
 //! Outbound adapters for bots.
 
+/// Postgres store of action modes, and what they need from other domains.
+pub mod action_modes;
 #[cfg(feature = "realtime")]
 /// Connection-gateway publisher for changed bot profiles.
 pub mod connection_gateway_profiles;

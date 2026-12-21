@@ -1,6 +1,7 @@
 //! Bot service implementation.
 
 mod agent_dm;
+mod change_gate;
 mod default_bot;
 mod harness_agents;
 mod personal;
@@ -500,12 +501,14 @@ where
     }
 
     /// Replace a manageable agent's configuration with `req`, `current` being
-    /// the bot [`Self::ensure_manageable`] returned for it.
+    /// the bot [`Self::ensure_manageable`] returned for it. See
+    /// [`BotRepo::update_agent`] for `expected`.
     async fn replace_agent(
         &self,
         caller: RoxUserIdStr<'static>,
         current: &Bot,
         req: UpdateAgentRequest,
+        expected: Option<DateTime<Utc>>,
     ) -> Result<Agent, BotError> {
         validate_update_agent_request(&req)?;
         if req.channel_scope == AgentChannelScope::Selected
@@ -532,7 +535,7 @@ where
             mut previous_channel_ids,
         } = self
             .repo
-            .update_agent(current.id, owner, req)
+            .update_agent(current.id, owner, req, expected)
             .await
             .map_err(binding_error)?
             .ok_or_else(|| BotError::NotFound("agent not found".to_string()))?;
@@ -655,7 +658,7 @@ where
         validate_runtime(&req.harness, req.harness_id)?;
         validate_update_agent_request(&req)?;
         reject_unknown_mcp_apps(&self.mcp_apps, &req.mcp, existing.mcp.servers()).await?;
-        self.replace_agent(caller, &current, req).await
+        self.replace_agent(caller, &current, req, None).await
     }
 
     async fn manageable_agent(
@@ -692,7 +695,7 @@ where
         personal::settle_update(&agent, &mut update)?;
         validate_update_agent_request(&update)?;
         reject_unknown_mcp_apps(&self.mcp_apps, &update.mcp, agent.mcp.servers()).await?;
-        self.replace_agent(caller, &current, update).await
+        self.replace_agent(caller, &current, update, None).await
     }
 
     async fn list_agents(&self, caller: RoxUserIdStr<'static>) -> Result<Vec<Agent>, BotError> {
@@ -1115,7 +1118,8 @@ async fn reject_unknown_mcp_apps<C: McpAppCatalog>(
 }
 
 /// A failed bot write: a bad request when its harness was deleted while it was
-/// being bound, and the refusal when a personal bot broke a rule.
+/// being bound, the refusal when a personal bot broke a rule, and
+/// [`BotError::ChangedSince`] when it was not the version expected.
 fn binding_error(err: impl Into<anyhow::Error>) -> BotError {
     let err = err.into();
     if err.is::<HarnessRemoved>() {
@@ -1123,6 +1127,9 @@ fn binding_error(err: impl Into<anyhow::Error>) -> BotError {
     }
     if let Some(refusal) = err.downcast_ref::<PersonalBotRefusal>() {
         return BotError::PersonalBotRefused(*refusal);
+    }
+    if matches!(err.downcast_ref::<BotError>(), Some(BotError::ChangedSince)) {
+        return BotError::ChangedSince;
     }
     BotError::Repo(err)
 }

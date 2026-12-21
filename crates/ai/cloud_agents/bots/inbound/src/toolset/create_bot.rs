@@ -9,7 +9,11 @@ use ai_toolset::{
     ToolResult,
 };
 use async_trait::async_trait;
-use bots_core::{models::CreateBotRequest, ports::BotService};
+use bots_core::{
+    models::CreateBotRequest,
+    ports::BotService,
+    proposals::{BotChangeGate, RequestedChange},
+};
 use chrono::{DateTime, Utc};
 use entity_access_core::ports::EntityAccessService;
 use schemars::JsonSchema;
@@ -33,7 +37,7 @@ pub struct CreateBotResponse {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "CreateBot",
-    description = "Create a bot with a name, stable handle, and optional profile. Omit teamId for a bot owned by the current user; provide teamId to create a team-owned bot, which requires team administrator or owner permission. Pass channelId when the bot should post to a channel immediately: the current user must be a member of that channel. The response then includes that channel's webhook URL and a credential proposal. The user mints the bearer token from the chat card or bot settings; the secret is never returned in this tool result. Omit channelId to create the bot only, then use ManageBotChannelAccess and IssueBotCredential for later setup."
+    description = "Create a bot with a name, stable handle, and optional profile. Omit teamId for a bot owned by the current user; one that is an AI agent is a personal bot, which the call proposes to the user instead of creating, and they apply or reject it in a bot's chat; provide teamId to create a team-owned bot, which requires team administrator or owner permission. Pass channelId when the bot should post to a channel immediately: the current user must be a member of that channel. The response then includes that channel's webhook URL and a credential proposal. The user mints the bearer token from the chat card or bot settings; the secret is never returned in this tool result. Omit channelId to create the bot only, then use ManageBotChannelAccess and IssueBotCredential for later setup."
 )]
 pub struct CreateBot {
     /// Team owner; omit for a user-owned bot.
@@ -93,7 +97,7 @@ impl ToolAnnotated for CreateBot {
 #[async_trait]
 impl<Svc, AccessSvc> AsyncTool<BotToolContext<Svc, AccessSvc>> for CreateBot
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     type Output = CreateBotResponse;
@@ -113,13 +117,29 @@ where
             });
         }
 
+        let request = CreateBotRequest {
+            team_id: self.team_id,
+            name: self.name.clone(),
+            handle: self.handle.clone(),
+            description: self.description.clone(),
+            avatar_url: self.avatar_url.clone(),
+            has_agent: self.has_agent,
+        };
+        service_context
+            .hold_for_owner(
+                &request_context,
+                "create bot",
+                RequestedChange::CreateBot(&request),
+            )
+            .await?;
+
         match self.channel_id {
             Some(channel_id) => {
-                self.create_for_channel(service_context, request_context, channel_id)
+                self.create_for_channel(service_context, request_context, channel_id, request)
                     .await
             }
             None => {
-                self.create_standalone(service_context, request_context)
+                self.create_standalone(service_context, request_context, request)
                     .await
             }
         }
@@ -131,24 +151,15 @@ impl CreateBot {
         &self,
         service_context: ServiceContext<BotToolContext<Svc, AccessSvc>>,
         request_context: RequestContext,
+        request: CreateBotRequest,
     ) -> ToolResult<CreateBotResponse>
     where
-        Svc: BotService,
+        Svc: BotService + BotChangeGate,
         AccessSvc: EntityAccessService,
     {
         let bot: BotSummary = service_context
             .service
-            .create_bot(
-                request_context.user_id,
-                CreateBotRequest {
-                    team_id: self.team_id,
-                    name: self.name.clone(),
-                    handle: self.handle.clone(),
-                    description: self.description.clone(),
-                    avatar_url: self.avatar_url.clone(),
-                    has_agent: self.has_agent,
-                },
-            )
+            .create_bot(request_context.user_id, request)
             .await
             .map_err(|error| bot_tool_error("create bot", error))?
             .try_into()?;
@@ -166,9 +177,10 @@ impl CreateBot {
         service_context: ServiceContext<BotToolContext<Svc, AccessSvc>>,
         request_context: RequestContext,
         channel_id: Uuid,
+        request: CreateBotRequest,
     ) -> ToolResult<CreateBotResponse>
     where
-        Svc: BotService,
+        Svc: BotService + BotChangeGate,
         AccessSvc: EntityAccessService,
     {
         let access = service_context
@@ -177,17 +189,7 @@ impl CreateBot {
         let caller = request_context.user_id.clone();
         let bot = service_context
             .service
-            .create_bot(
-                caller.clone(),
-                CreateBotRequest {
-                    team_id: self.team_id,
-                    name: self.name.clone(),
-                    handle: self.handle.clone(),
-                    description: self.description.clone(),
-                    avatar_url: self.avatar_url.clone(),
-                    has_agent: self.has_agent,
-                },
-            )
+            .create_bot(caller.clone(), request)
             .await
             .map_err(|error| bot_tool_error("create bot", error))?;
         if let Err(error) = service_context

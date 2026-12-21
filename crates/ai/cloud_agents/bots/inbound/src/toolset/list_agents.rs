@@ -6,6 +6,7 @@ use ai_toolset::{
 };
 use async_trait::async_trait;
 use bots_core::ports::BotService;
+use bots_core::proposals::BotChangeGate;
 use entity_access_core::ports::EntityAccessService;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -35,7 +36,7 @@ impl ToolAnnotated for ListAgents {
 #[async_trait]
 impl<Svc, AccessSvc> AsyncTool<BotToolContext<Svc, AccessSvc>> for ListAgents
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     type Output = ListAgentsResponse;

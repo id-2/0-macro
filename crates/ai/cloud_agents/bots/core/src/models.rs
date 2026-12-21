@@ -11,6 +11,8 @@ pub use bot_id::BotId;
 pub use harness_id::HarnessId;
 use harness_id::HarnessSlug;
 
+use crate::lifecycle::BotPause;
+
 /// Bot kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -371,6 +373,10 @@ pub struct Agent {
     /// Why the agent cannot run right now, or `None` while it can.
     #[serde(default)]
     pub stopped_reason: Option<AgentStoppedReason>,
+    /// When and by whom a personal bot was paused, or `None` while it works. A
+    /// paused bot still answers in its chats.
+    #[serde(default)]
+    pub paused: Option<BotPause>,
 }
 
 impl Agent {
@@ -544,7 +550,7 @@ pub struct AgentHarnessSelection {
 
 /// Where an agent can be mentioned: everywhere its owner can use it, or
 /// exactly the listed channels.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AgentChannelSelection {
     /// Whether the agent is global or channel-specific.

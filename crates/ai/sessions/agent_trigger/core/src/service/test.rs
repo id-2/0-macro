@@ -66,6 +66,7 @@ fn agent_with(bot_id: BotId, owner: BotOwner, channel_scope: AgentChannelScope) 
         harness: "in-memory".to_owned(),
         harness_id: None,
         default_model: Some("model".to_owned()),
+        paused: None,
         personal: false,
         is_default: false,
         channel_scope,

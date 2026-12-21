@@ -3,6 +3,8 @@
 //!
 //! Inbound HTTP and AI-tool adapters for bots.
 
+/// Axum router for what a personal bot may do without its owner.
+pub mod action_modes;
 /// Axum router for bot management.
 pub mod axum_router;
 /// Axum router for channel-scoped bot webhooks.
