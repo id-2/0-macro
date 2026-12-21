@@ -1,4 +1,5 @@
 import { Language, setInterfaceLanguage } from '@app/lib/i18n';
+import type { InputAttachmentData } from '@channel/Input/types';
 import { Model } from '@core/component/AI/constant/model';
 import {
   preferredSpeed,
@@ -547,7 +548,11 @@ it('retains the draft if editing access is revoked while applying speed', async 
 });
 
 describe('a message that fails to send', () => {
-  const file = { id: 'file-1', name: 'notes.txt', pending: false };
+  const file: InputAttachmentData = {
+    id: 'file-1',
+    name: 'notes.txt',
+    kind: 'document',
+  };
 
   it.each([
     [
