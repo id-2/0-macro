@@ -2075,6 +2075,7 @@ impl crate::ports::CodeUpgrades for Rewritten {
         &self,
         _: &ScheduledAction,
         _: &routine_program::SdkFingerprint,
+        _: &serde_json::Value,
     ) -> Result<()> {
         Ok(())
     }

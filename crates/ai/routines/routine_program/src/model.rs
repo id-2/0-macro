@@ -395,6 +395,14 @@ impl RoutineProgram {
         })
     }
 
+    /// Whether its code step `index`, or that of the sub-routine it defines,
+    /// can spend its owner's AI allowance.
+    pub fn code_is_paid(&self, sub_routine: Option<&SubRoutineId>, index: usize) -> bool {
+        self.paid_code
+            .iter()
+            .any(|step| step.sub_routine.as_ref() == sub_routine && step.index == index)
+    }
+
     /// Who its code steps write as.
     pub fn code_identity(&self) -> CodeIdentity {
         if self.dangerously_operate_as_user {

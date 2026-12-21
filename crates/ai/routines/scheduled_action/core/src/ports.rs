@@ -1119,6 +1119,15 @@ pub trait RoutineCode: Send + Sync + 'static {
         program: &routine_program::RoutineProgram,
     ) -> impl Future<Output = Result<Vec<StepProblems>, CodeUnavailable>> + Send;
 
+    /// The code steps of a program that checks ([`Self::check_program`])
+    /// which can spend its owner's AI allowance, as the type checker resolves
+    /// their calls. Code that hides a call from its type isn't found here;
+    /// AI admission refuses it when it runs.
+    fn paid_steps(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> impl Future<Output = Result<Vec<routine_program::CodeStepRef>, CodeUnavailable>> + Send;
+
     /// The IANA time zone of `owner`'s primary calendar, when they have one.
     fn owner_time_zone(
         &self,
@@ -1252,6 +1261,13 @@ impl RoutineCode for NoRoutineCode {
         Err(CodeUnavailable(NO_CODE.to_owned()))
     }
 
+    async fn paid_steps(
+        &self,
+        _: &routine_program::RoutineProgram,
+    ) -> Result<Vec<routine_program::CodeStepRef>, CodeUnavailable> {
+        Err(CodeUnavailable(NO_CODE.to_owned()))
+    }
+
     async fn owner_time_zone(&self, _: &RoxUserIdStr<'static>) -> Option<String> {
         None
     }
@@ -1302,6 +1318,16 @@ impl<Code: RoutineCode> RoutineCode for Option<Code> {
         match self {
             Some(code) => code.check_program(program).await,
             None => NoRoutineCode.check_program(program).await,
+        }
+    }
+
+    async fn paid_steps(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> Result<Vec<routine_program::CodeStepRef>, CodeUnavailable> {
+        match self {
+            Some(code) => code.paid_steps(program).await,
+            None => NoRoutineCode.paid_steps(program).await,
         }
     }
 
@@ -1375,11 +1401,13 @@ impl<Code: RoutineCode> RoutineCode for Option<Code> {
 /// fenced by the routine's configuration revision, so an owner's edit made
 /// meanwhile wins.
 pub trait CodeUpgrades: Send + Sync + 'static {
-    /// The code checked as it was: record `sdk` on the routine's task.
+    /// The code checked against `sdk` as it was: save `task`, the routine's
+    /// own with what the check recorded.
     fn record_checked(
         &self,
         action: &ScheduledAction,
         sdk: &routine_program::SdkFingerprint,
+        task: &serde_json::Value,
     ) -> impl Future<Output = Result<()>> + Send;
 
     /// Claim the one rewrite for this routine and SDK. False when another

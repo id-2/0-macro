@@ -20,8 +20,8 @@ use code_execution_core::{
     sdk_declarations,
 };
 use routine_program::{
-    CallRecord, CallStatus, CodeIdentity, CodeStep, MAX_OUTPUT_BYTES, RoutineProgram, STEP_CONTEXT,
-    SdkFingerprint, code_version,
+    CallRecord, CallStatus, CodeIdentity, CodeStep, CodeStepRef, MAX_OUTPUT_BYTES, RoutineProgram,
+    STEP_CONTEXT, SdkFingerprint, code_version,
 };
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
@@ -234,16 +234,12 @@ impl<Credentials> SdkRoutineCode<Credentials> {
         self.slots = Arc::new(Semaphore::new(slots));
         self
     }
-}
 
-impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials> {
-    fn sdk(&self) -> Option<SdkFingerprint> {
-        Some(code_version(self.checker.sdk_fingerprint()))
-    }
-
-    async fn check_program(
+    /// The steps of `program` that don't type-check with `imports`.
+    async fn failing_steps(
         &self,
         program: &RoutineProgram,
+        imports: ProgramImports,
     ) -> Result<Vec<StepProblems>, CodeUnavailable> {
         let files = program.check_files();
         if files.is_empty() {
@@ -258,7 +254,7 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
             .collect();
         let diagnostics = match self
             .checker
-            .check_files(&sources, STEP_CONTEXT, ProgramImports::Sdk)
+            .check_files(&sources, STEP_CONTEXT, imports)
             .await
         {
             Ok(diagnostics) => diagnostics,
@@ -302,6 +298,33 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
         }
         failing.sort_by(|a, b| (&a.sub_routine, a.index).cmp(&(&b.sub_routine, b.index)));
         Ok(failing)
+    }
+}
+
+impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials> {
+    fn sdk(&self) -> Option<SdkFingerprint> {
+        Some(code_version(self.checker.sdk_fingerprint()))
+    }
+
+    async fn check_program(
+        &self,
+        program: &RoutineProgram,
+    ) -> Result<Vec<StepProblems>, CodeUnavailable> {
+        self.failing_steps(program, ProgramImports::Sdk).await
+    }
+
+    async fn paid_steps(
+        &self,
+        program: &RoutineProgram,
+    ) -> Result<Vec<CodeStepRef>, CodeUnavailable> {
+        let failing = self.failing_steps(program, ProgramImports::FreeSdk).await?;
+        Ok(failing
+            .into_iter()
+            .map(|step| CodeStepRef {
+                sub_routine: step.sub_routine,
+                index: step.index,
+            })
+            .collect())
     }
 
     async fn owner_time_zone(&self, owner: &RoxUserIdStr<'static>) -> Option<String> {

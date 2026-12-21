@@ -9,8 +9,8 @@ use crate::ports::{CodeOutcome, CodeRun, CodeUnavailable, NoRoutineCode};
 
 const VERSION: &str = "0.3.0+current+ctx.0000";
 
-/// Reports a problem for every code step whose source contains `bad`, and
-/// records the programs it checked, as their steps' sources.
+/// Reports a problem for every code step whose source contains `bad`, finds
+/// one paid whose source contains `paid`, and records the programs it checked, as their steps' sources.
 #[derive(Default)]
 pub struct Checker {
     pub checked: Mutex<Vec<Vec<String>>>,
@@ -20,6 +20,21 @@ pub struct Checker {
 impl RoutineCode for Checker {
     fn sdk(&self) -> Option<routine_program::SdkFingerprint> {
         Some(VERSION.to_owned().try_into().unwrap())
+    }
+
+    async fn paid_steps(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> Result<Vec<routine_program::CodeStepRef>, CodeUnavailable> {
+        Ok(program
+            .check_files()
+            .into_iter()
+            .filter(|file| file.source.contains("paid"))
+            .map(|file| CodeStepRef {
+                sub_routine: file.sub_routine,
+                index: file.index,
+            })
+            .collect())
     }
 
     async fn check_program(
@@ -339,18 +354,36 @@ fn the_recorded_paid_steps_are_not_configuration() {
 }
 
 #[tokio::test]
-async fn an_authors_list_of_paid_steps_is_never_stored() {
+async fn a_checked_task_names_its_paid_steps_whatever_the_author_claims() {
     let checker = Checker::default();
-    let mut claimed = task(&["one"], None);
-    claimed["paid_code"] = json!([{ "index": 1 }]);
+    let forged = |mut task: Value| {
+        task["paid_code"] = json!([{ "index": 7 }]);
+        task
+    };
 
-    let checked = checked_task(&checker, &claimed, None).await.unwrap();
-    assert_eq!(checked["sdk"], VERSION);
-    assert_eq!(checked.get("paid_code"), None);
-
-    // The same code sent again is stored without a check, and without it too.
-    let again = checked_task(&checker, &claimed, Some(&checked))
+    let paid = checked_task(&checker, &forged(task(&["free", "paid"], None)), None)
         .await
         .unwrap();
-    assert_eq!(again.get("paid_code"), None);
+    assert_eq!(paid["paid_code"], json!([{ "index": 1 }]));
+
+    // Unchanged code keeps what its last check found.
+    let resubmitted = checked_task(&checker, &task(&["free", "paid"], None), Some(&paid))
+        .await
+        .unwrap();
+    assert_eq!(resubmitted, paid);
+    assert!(same_task(&paid, &task_named(&paid)));
+
+    let free = checked_task(&checker, &forged(task(&["free"], None)), None)
+        .await
+        .unwrap();
+    assert_eq!(free.get("paid_code"), None);
+}
+
+/// `task` as its author sends it back: without what its check recorded.
+fn task_named(task: &Value) -> Value {
+    let mut task = task.clone();
+    let fields = task.as_object_mut().unwrap();
+    fields.remove("sdk");
+    fields.remove("paid_code");
+    task
 }
