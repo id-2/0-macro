@@ -370,3 +370,74 @@ it('reports the amount actually charged, not the pack that was picked', async ()
     expect(toastMocks.success).toHaveBeenCalledWith('Added $100 in credits.')
   );
 });
+
+it('renders public stats visibility toggle and external desktop-safe links', async () => {
+  const lab = createBillingLab('pro');
+  let vis: 'public' | 'masked' = 'public';
+  const toggleVisibility = vi.fn(async () => {
+    vis = vis === 'public' ? 'masked' : 'public';
+  });
+  const openStatsPortal = vi.fn();
+  const openMyProfile = vi.fn();
+  const openAdminStudio = vi.fn();
+
+  render(() => (
+    <UsageSettingsView
+      context={{
+        ...lab.usage,
+        publicStats: {
+          visibility: () => vis,
+          handle: () => 'timur',
+          isOwner: () => true,
+          pending: () => false,
+          error: () => null,
+          toggleVisibility,
+          openStatsPortal,
+          openMyProfile,
+          openAdminStudio,
+        },
+      }}
+    />
+  ));
+
+  expect(screen.getByText('Public inference stats (stats.rox.one)')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Hide username' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Hide username' }));
+  expect(toggleVisibility).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open stats.rox.one' }));
+  expect(openStatsPortal).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'My profile (@timur)' }));
+  expect(openMyProfile).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Admin Studio' }));
+  expect(openAdminStudio).toHaveBeenCalledTimes(1);
+});
+
+it('shows masked status and error alert when public stats sync fails', () => {
+  const lab = createBillingLab('pro');
+  render(() => (
+    <UsageSettingsView
+      context={{
+        ...lab.usage,
+        publicStats: {
+          visibility: () => 'masked',
+          handle: () => null,
+          isOwner: () => false,
+          pending: () => false,
+          error: () => 'Sign in on stats.rox.one to sync visibility.',
+          toggleVisibility: async () => {},
+          openStatsPortal: () => {},
+          openMyProfile: () => {},
+          openAdminStudio: () => {},
+        },
+      }}
+    />
+  ));
+
+  expect(screen.getByRole('button', { name: 'Show username' })).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('Sign in on stats.rox.one');
+  expect(screen.queryByRole('button', { name: 'Admin Studio' })).toBeNull();
+});

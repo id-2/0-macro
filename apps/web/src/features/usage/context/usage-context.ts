@@ -54,6 +54,17 @@ export type UsageContext = {
   };
   navigateToPayment: (url: string) => void;
   openPlans: () => void;
+  publicStats?: {
+    visibility: Accessor<'public' | 'masked'>;
+    handle: Accessor<string | null>;
+    isOwner: Accessor<boolean>;
+    pending: Accessor<boolean>;
+    error: Accessor<string | null>;
+    toggleVisibility: () => Promise<void>;
+    openStatsPortal: () => void;
+    openMyProfile: () => void;
+    openAdminStudio: () => void;
+  };
   developer?: {
     openBillingLab?: () => void;
     active: Accessor<boolean>;
