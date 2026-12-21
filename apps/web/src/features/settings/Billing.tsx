@@ -42,20 +42,27 @@ const BillingPreview =
     ? lazyNamed(() => import('./views/billing-preview'), 'BillingPreview')
     : undefined;
 
-export function Billing() {
+export function Billing(
+  props: { section?: 'all' | 'plan' | 'breakdown' } = {}
+) {
   if (BillingPreview) {
     return (
       <Suspense fallback={<p role="status">Loading billing…</p>}>
         <BillingPreview
-          renderLive={(controls) => <LiveBilling controls={controls} />}
+          renderLive={(controls) => (
+            <LiveBilling controls={controls} section={props.section} />
+          )}
         />
       </Suspense>
     );
   }
-  return <LiveBilling />;
+  return <LiveBilling section={props.section} />;
 }
 
-function LiveBilling(props: { controls?: JSX.Element }) {
+function LiveBilling(props: {
+  controls?: JSX.Element;
+  section?: 'all' | 'plan' | 'breakdown';
+}) {
   const permissions = usePermissions();
   const analytics = useAnalytics();
   const hasPaid = useHasPaidAccess();
@@ -187,6 +194,7 @@ function LiveBilling(props: { controls?: JSX.Element }) {
   return (
     <BillingSettingsView
       state={state()}
+      section={props.section}
       controls={props.controls}
       renewalDate={
         queryReadyGate(subscriptionStatus)

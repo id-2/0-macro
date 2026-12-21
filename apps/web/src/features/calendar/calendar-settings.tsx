@@ -11,7 +11,7 @@ import {
   useSetAvailabilityCalendarMutation,
 } from '@queries/calendar/availability';
 import { useEmailLinksQuery } from '@queries/email/link';
-import { createMemo, createSignal, Suspense } from 'solid-js';
+import { createMemo, createSignal, Show, Suspense } from 'solid-js';
 import { CalendarTeamSettings } from '../calendar-team/calendar-team';
 import { SettingsPage } from '../settings/primitives';
 import {
@@ -182,14 +182,16 @@ export function CalendarConnectionSettings() {
   );
 }
 
-export function CalendarSettings() {
+export function CalendarSettings(props: { hideCountdown?: boolean } = {}) {
   return (
     <SettingsPage
       title="Calendar"
       description="Manage your connected accounts, calendar visibility, colors, and which calendars make you busy."
     >
       <CalendarConnectionSettings />
-      <NextMeetingCountdownSetting />
+      <Show when={!props.hideCountdown}>
+        <NextMeetingCountdownSetting />
+      </Show>
       <CalendarTeamSettings />
     </SettingsPage>
   );

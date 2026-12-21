@@ -12,6 +12,7 @@ import {
   SettingsCard,
   SettingsPage,
   SettingsRow,
+  SettingsScrollStack,
   SettingsSection,
 } from '../../primitives';
 import { getVisibleSubTabs } from '../hub-config';
@@ -41,11 +42,11 @@ export function AccountHubView(props: AccountHubViewProps) {
             <Account />
           </Match>
           <Match when={props.subTab === 'security'}>
-            <div class="flex h-full min-h-0 flex-col overflow-y-auto">
+            <SettingsScrollStack>
               <AccountManagers />
               <Show when={!isMobile() && isAvailable('API Keys')}>
-                <div class="mx-auto w-full max-w-[960px] px-12 pb-16 @max-[480px]/settings-page:px-4">
-                  <SettingsSection title="Персональные ключи API">
+                <SettingsPage title="Персональные ключи API">
+                  <SettingsSection>
                     <SettingsCard>
                       <SettingsRow
                         label={
@@ -66,30 +67,19 @@ export function AccountHubView(props: AccountHubViewProps) {
                       </SettingsRow>
                     </SettingsCard>
                   </SettingsSection>
-                </div>
+                </SettingsPage>
               </Show>
-            </div>
+            </SettingsScrollStack>
           </Match>
           <Match when={props.subTab === 'apps'}>
-            <SettingsPage
-              title="Приложения и обновления"
-              description="Установленные клиенты Rox на компьютере и телефоне."
-            >
+            <SettingsScrollStack>
               <Show when={isAvailable('Desktop App')}>
-                <SettingsSection title="Приложение для ПК">
-                  <div class="-m-4 overflow-hidden">
-                    <DesktopApp />
-                  </div>
-                </SettingsSection>
+                <DesktopApp />
               </Show>
               <Show when={isAvailable('Mobile App')}>
-                <SettingsSection title="Мобильное приложение">
-                  <div class="-m-4 overflow-hidden">
-                    <MobileApp />
-                  </div>
-                </SettingsSection>
+                <MobileApp />
               </Show>
-            </SettingsPage>
+            </SettingsScrollStack>
           </Match>
         </Switch>
       </div>

@@ -3,7 +3,13 @@ import { Button } from '@ui';
 import { Match, Switch } from 'solid-js';
 import { Usage } from '../../../usage/usage';
 import { Billing } from '../../Billing';
-import { SettingsCard, SettingsRow, SettingsSection } from '../../primitives';
+import {
+  SettingsCard,
+  SettingsPage,
+  SettingsRow,
+  SettingsScrollStack,
+  SettingsSection,
+} from '../../primitives';
 import { getVisibleSubTabs } from '../hub-config';
 import { SettingsHubTabs } from '../SettingsHubTabs';
 
@@ -25,18 +31,18 @@ export function BillingHubView(props: BillingHubViewProps) {
         onSelect={props.onSubTabChange}
       />
       <div class="min-h-0 flex-1 overflow-hidden">
-        <Switch fallback={<Billing />}>
+        <Switch fallback={<Billing section="plan" />}>
           <Match when={props.subTab === 'plan'}>
-            <Billing />
+            <Billing section="plan" />
           </Match>
           <Match when={props.subTab === 'usage'}>
             <Usage />
           </Match>
           <Match when={props.subTab === 'breakdown'}>
-            <div class="flex h-full min-h-0 flex-col overflow-y-auto">
-              <Billing />
-              <div class="mx-auto w-full max-w-[960px] px-12 pb-16 @max-[480px]/settings-page:px-4">
-                <SettingsSection title="Быстрые переходы">
+            <SettingsScrollStack>
+              <Billing section="breakdown" />
+              <SettingsPage title="Быстрые переходы">
+                <SettingsSection>
                   <SettingsCard>
                     <SettingsRow
                       label="Места команды (Pro / Max)"
@@ -64,8 +70,8 @@ export function BillingHubView(props: BillingHubViewProps) {
                     </SettingsRow>
                   </SettingsCard>
                 </SettingsSection>
-              </div>
-            </div>
+              </SettingsPage>
+            </SettingsScrollStack>
           </Match>
         </Switch>
       </div>

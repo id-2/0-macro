@@ -7,6 +7,8 @@ export function CreditPurchaseDialog(props: {
   sharedWithTeam?: boolean;
   /** A team member buying on the team owner's card. */
   teamCard?: boolean;
+  supportedAmounts?: readonly number[];
+  allowCustomAmount?: boolean;
   selection: number | 'other';
   customAmount: string;
   amountCents: number | undefined;
@@ -22,6 +24,9 @@ export function CreditPurchaseDialog(props: {
   error?: string;
 }) {
   const name = createUniqueId();
+  const amounts = () => props.supportedAmounts ?? [2_500, 5_000, 10_000];
+  const choices = (): readonly (number | 'other')[] =>
+    props.allowCustomAmount ? [...amounts(), 'other'] : amounts();
   return (
     <Dialog
       open
@@ -51,7 +56,7 @@ export function CreditPurchaseDialog(props: {
           </header>
           <fieldset class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <legend class="sr-only">Credit amount</legend>
-            <For each={[2_500, 5_000, 10_000, 'other'] as const}>
+            <For each={choices()}>
               {(amount) => (
                 <label class="relative flex min-h-22 items-start rounded-xl border border-edge-muted p-4 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent focus-within:ring-2 focus-within:ring-accent">
                   <input
@@ -69,7 +74,7 @@ export function CreditPurchaseDialog(props: {
               )}
             </For>
           </fieldset>
-          <Show when={props.selection === 'other'}>
+          <Show when={props.allowCustomAmount && props.selection === 'other'}>
             <InputGroup size="xl">
               <InputGroup.Input
                 aria-label="Custom credit amount in dollars"

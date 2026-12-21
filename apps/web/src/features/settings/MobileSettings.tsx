@@ -7,6 +7,7 @@ import {
   enableRoxSettingsVariantC,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import type { SettingsTab } from '@core/constant/SettingsState';
 import {
   type SettingsTabGroup,
   useSettingsTabs,
@@ -19,8 +20,10 @@ import { createSignal, Show, Suspense } from 'solid-js';
 import { useMobileSettings } from './context/mobile-settings';
 import { MobileSettingsSheet } from './MobileSettingsSheet';
 import { SettingsTabContent } from './SettingsTabContent';
+import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
 import {
+  getHubLabel,
   hubSubTabToLegacyTab,
   resolveHubTarget,
   SETTINGS_HUB_ITEMS,
@@ -35,10 +38,11 @@ export function MobileSettings() {
   const outlook = useOutlookAvailable(settings.open);
   const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
   const [subTabOverride, setSubTabOverride] = createSignal<{
+    page: SettingsTab;
     hub: SettingsHubId;
     subTab: string;
   }>();
-  const { groups, searchGroups } = useSettingsTabs();
+  const { groups, searchGroups, isAvailable } = useSettingsTabs();
   const navGroups = useTeamSettingsGroups(groups);
   const displayGroups = (): SettingsTabGroup[] => {
     if (!variantCEnabled()) return navGroups();
@@ -74,6 +78,19 @@ export function MobileSettings() {
       page={settings.page()}
       groups={displayGroups()}
       searchGroups={searchGroups()}
+      action={variantCEnabled() ? <TeamSidebarAction /> : undefined}
+      isPageAvailable={
+        variantCEnabled()
+          ? (page) =>
+              searchGroups().some((g) => g.items.some((i) => i.tab === page)) ||
+              isAvailable(page)
+          : undefined
+      }
+      resolvePageLabel={
+        variantCEnabled()
+          ? (page) => getHubLabel(resolveHubTarget(page).hub)
+          : undefined
+      }
       emailRowStyle={false}
       outlook={outlook()}
       macroComputers={macroComputers().enabled}
@@ -109,7 +126,11 @@ export function MobileSettings() {
             const target = () => {
               const base = resolveHubTarget(page);
               const override = subTabOverride();
-              return override && override.hub === base.hub ? override : base;
+              return override &&
+                override.page === page &&
+                override.hub === base.hub
+                ? { hub: override.hub, subTab: override.subTab }
+                : base;
             };
             return (
               <SettingsHubContent
@@ -117,8 +138,13 @@ export function MobileSettings() {
                 subTab={target().subTab}
                 onSubTabChange={(nextSubTab) => {
                   const hub = target().hub;
-                  setSubTabOverride({ hub, subTab: nextSubTab });
-                  settings.selectPage(hubSubTabToLegacyTab(hub, nextSubTab));
+                  const nextPage = hubSubTabToLegacyTab(hub, nextSubTab);
+                  setSubTabOverride({
+                    page: nextPage,
+                    hub,
+                    subTab: nextSubTab,
+                  });
+                  settings.selectPage(nextPage);
                 }}
                 phone
               />

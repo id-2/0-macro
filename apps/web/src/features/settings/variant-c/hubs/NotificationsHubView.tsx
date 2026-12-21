@@ -1,5 +1,13 @@
+import { toast } from '@core/component/Toast/Toast';
+import { fireAndForget } from '@core/util/fireAndForget';
+import { BLOCKABLE_NOTIFICATION_EVENT_TYPES } from '@notifications/notification-event-catalog';
+import { queryReadyGate } from '@queries/gate';
+import {
+  useNotificationTypePreferencesQuery,
+  useSetNotificationTypeEnabledMutation,
+} from '@queries/notification/type-preferences';
 import { cn } from '@ui';
-import { createSignal, For, Match, Switch } from 'solid-js';
+import { createMemo, createSignal, For } from 'solid-js';
 import { Notifications } from '../../Notifications';
 import { getVisibleSubTabs } from '../hub-config';
 import { SettingsHubTabs } from '../SettingsHubTabs';
@@ -13,6 +21,46 @@ const PRESETS: readonly { id: NotificationPreset; label: string }[] = [
   { id: 'custom', label: 'Свой' },
 ];
 
+const MENTIONS_ENABLED_TYPES = new Set<string>([
+  'channel_mention',
+  'document_mention',
+  'mentioned_in_document_comment',
+  'agent_session_mentioned',
+  'agent_session_waiting_for_input',
+  'github_pr_mention',
+  'github_review_requested',
+  'entity_access_requested',
+  'channel_access_requested',
+  'calendar_event_join_request',
+  'password_access_requested',
+  'task_assigned',
+  'calendar_event_reminder',
+]);
+
+const FOCUS_ENABLED_TYPES = new Set<string>([
+  'calendar_event_reminder',
+  'calendar_event_join_request',
+]);
+
+function disabledSetForPreset(
+  preset: Exclude<NotificationPreset, 'custom'>
+): Set<string> {
+  if (preset === 'important') return new Set();
+  const enabled =
+    preset === 'mentions' ? MENTIONS_ENABLED_TYPES : FOCUS_ENABLED_TYPES;
+  return new Set(
+    BLOCKABLE_NOTIFICATION_EVENT_TYPES.filter((type) => !enabled.has(type))
+  );
+}
+
+function setsEqual(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const item of a) {
+    if (!b.has(item)) return false;
+  }
+  return true;
+}
+
 type NotificationsHubViewProps = {
   subTab: string;
   onSubTabChange: (subTab: string) => void;
@@ -20,8 +68,69 @@ type NotificationsHubViewProps = {
 
 /** Hub 3 · Уведомления: пресет-бар + 3 вкладки поверх полного Notifications. */
 export function NotificationsHubView(props: NotificationsHubViewProps) {
-  const [preset, setPreset] = createSignal<NotificationPreset>('important');
+  const preferencesQuery = useNotificationTypePreferencesQuery();
+  const setTypeEnabled = useSetNotificationTypeEnabledMutation();
+  const [pendingPreset, setPendingPreset] = createSignal<NotificationPreset>();
   const tabs = () => getVisibleSubTabs('notifications');
+
+  const prefsReady = () =>
+    !preferencesQuery.isError && queryReadyGate(preferencesQuery);
+
+  const currentDisabled = createMemo(() => {
+    const raw =
+      !preferencesQuery.isError && queryReadyGate(preferencesQuery)
+        ? preferencesQuery.data.disabled_types
+        : [];
+    const blockable = new Set(BLOCKABLE_NOTIFICATION_EVENT_TYPES);
+    return new Set(raw.filter((type) => blockable.has(type)));
+  });
+
+  const activePreset = createMemo<NotificationPreset>(() => {
+    if (!prefsReady()) return 'custom';
+    const disabled = currentDisabled();
+    if (setsEqual(disabled, disabledSetForPreset('important')))
+      return 'important';
+    if (setsEqual(disabled, disabledSetForPreset('mentions')))
+      return 'mentions';
+    if (setsEqual(disabled, disabledSetForPreset('focus'))) return 'focus';
+    return 'custom';
+  });
+
+  const applyPreset = async (preset: NotificationPreset) => {
+    if (preset === 'custom') {
+      props.onSubTabChange('matrix');
+      return;
+    }
+    if (!prefsReady() || pendingPreset()) return;
+    const targetDisabled = disabledSetForPreset(preset);
+    const current = currentDisabled();
+    const changes: { type: string; enabled: boolean }[] = [];
+    for (const type of BLOCKABLE_NOTIFICATION_EVENT_TYPES) {
+      const shouldDisable = targetDisabled.has(type);
+      const isDisabled = current.has(type);
+      if (shouldDisable !== isDisabled) {
+        changes.push({ type, enabled: !shouldDisable });
+      }
+    }
+    if (changes.length === 0) return;
+    setPendingPreset(preset);
+    try {
+      await Promise.all(
+        changes.map((change) => setTypeEnabled.mutateAsync(change))
+      );
+    } catch {
+      toast.failure('Could not apply notification preset');
+    } finally {
+      setPendingPreset(undefined);
+    }
+  };
+
+  const section = (): 'delivery' | 'matrix' | 'muted' =>
+    props.subTab === 'delivery' ||
+    props.subTab === 'matrix' ||
+    props.subTab === 'muted'
+      ? props.subTab
+      : 'matrix';
 
   return (
     <div class="flex h-full min-h-0 flex-col bg-panel">
@@ -34,14 +143,20 @@ export function NotificationsHubView(props: NotificationsHubViewProps) {
         <span class="text-xs font-medium text-ink-muted">Быстрый пресет:</span>
         <For each={PRESETS}>
           {(item) => {
-            const active = () => preset() === item.id;
+            const active = () => activePreset() === item.id;
+            const disabled = () =>
+              item.id !== 'custom' &&
+              (!prefsReady() || pendingPreset() !== undefined);
             return (
               <button
                 type="button"
                 aria-pressed={active()}
-                onClick={() => setPreset(item.id)}
+                disabled={disabled()}
+                onClick={() =>
+                  fireAndForget(applyPreset(item.id), 'notification-preset')
+                }
                 class={cn(
-                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50',
                   active()
                     ? 'border-accent bg-accent-bg text-accent'
                     : 'border-edge-muted bg-surface text-ink-muted hover:text-ink'
@@ -54,17 +169,7 @@ export function NotificationsHubView(props: NotificationsHubViewProps) {
         </For>
       </div>
       <div class="min-h-0 flex-1 overflow-hidden">
-        <Switch fallback={<Notifications />}>
-          <Match when={props.subTab === 'delivery'}>
-            <Notifications />
-          </Match>
-          <Match when={props.subTab === 'matrix'}>
-            <Notifications />
-          </Match>
-          <Match when={props.subTab === 'muted'}>
-            <Notifications />
-          </Match>
-        </Switch>
+        <Notifications section={section()} />
       </div>
     </div>
   );

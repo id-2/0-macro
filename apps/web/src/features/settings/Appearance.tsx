@@ -498,7 +498,8 @@ function InterfaceThemeSelect(props: {
   );
 }
 
-export function Appearance() {
+export function Appearance(props: { section?: 'all' | 'themes' } = {}) {
+  const showAll = () => !props.section || props.section === 'all';
   const modeTheme = (mode: 'light' | 'dark') =>
     themes().find(
       (theme) =>
@@ -576,7 +577,7 @@ export function Appearance() {
           </SettingsSection>
         </Show>
 
-        <Show when={isFeatureEnabled(enableRoxOverhaulNav)}>
+        <Show when={showAll() && isFeatureEnabled(enableRoxOverhaulNav)}>
           <SettingsSection title="Навигация">
             <SettingsCard class="p-4">
               <NavigationAppearanceSection />
@@ -584,7 +585,9 @@ export function Appearance() {
           </SettingsSection>
         </Show>
 
-        <Show when={isFeatureEnabled(enableRoxOverhaulSectionQuickBar)}>
+        <Show
+          when={showAll() && isFeatureEnabled(enableRoxOverhaulSectionQuickBar)}
+        >
           <SettingsSection title="Быстрые панели">
             <SettingsCard class="p-4">
               <SectionQuickBarSettings />
@@ -619,7 +622,9 @@ export function Appearance() {
           </SettingsCard>
         </SettingsSection>
 
-        <LanguageSettings />
+        <Show when={showAll()}>
+          <LanguageSettings />
+        </Show>
       </SettingsPage>
     </div>
   );

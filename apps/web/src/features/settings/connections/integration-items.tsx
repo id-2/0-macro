@@ -14,7 +14,7 @@ import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import { useUserTeamsQuery } from '@queries/team/teams';
 import type { Team as TeamSummary } from '@service-auth/generated/schemas/team';
 import type { Link as EmailLink } from '@service-email/generated/schemas';
-import { type Accessor, Match, Show, Switch } from 'solid-js';
+import { type Accessor, createSignal, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import {
   GRANOLA_APP_SLUG,
@@ -26,6 +26,10 @@ import { GITHUB_APP_INSTALL_URL, useGithubConnection } from '../GitHub';
 import { ConnectAction } from '../integration-ui';
 import { useTeamViewer } from '../Team';
 import { ConnectionRowActions } from './connection-more';
+import {
+  type DisconnectConfirm,
+  DisconnectConfirmDialog,
+} from './disconnect-confirm';
 import { ImportAction } from './import-action';
 import type { IntegrationItem, IntegrationStatus } from './integrations-list';
 import {
@@ -160,48 +164,63 @@ export function useGithubItem(
   const agentStatus = () => agentToolStatus(model, 'github');
 
   function Actions() {
+    const [confirmDisconnect, setConfirmDisconnect] =
+      createSignal<DisconnectConfirm | null>(null);
     return (
-      <Switch>
-        <Match when={github.status() === 'linked'}>
-          <ConnectionRowActions
-            items={[
-              {
-                label: 'Configure GitHub App',
-                icon: 'external',
-                onSelect: () => openExternalUrl(GITHUB_APP_INSTALL_URL),
-              },
-              {
-                label: 'Agent tools',
-                icon: 'settings',
-                onSelect: () => view.openProvider('github'),
-              },
-              {
-                label: 'Disconnect',
-                icon: 'disconnect',
-                danger: true,
-                disabled: github.disconnecting(),
-                onSelect: () =>
-                  fireAndForget(github.disconnect(), 'github-settings'),
-              },
-            ]}
-          />
-        </Match>
-        <Match when={github.status() === 'reauthentication_required'}>
-          <ConnectAction
-            label="Reconnect"
-            onClick={() => fireAndForget(github.reconnect(), 'github-settings')}
-            disabled={github.reconnecting()}
-          />
-        </Match>
-        <Match when={!github.loading()}>
-          <ConnectAction
-            label="Connect"
-            ariaLabel="Connect GitHub"
-            onClick={() => fireAndForget(github.connect(), 'github-settings')}
-            disabled={github.connecting()}
-          />
-        </Match>
-      </Switch>
+      <>
+        <Switch>
+          <Match when={github.status() === 'linked'}>
+            <ConnectionRowActions
+              items={[
+                {
+                  label: 'Configure GitHub App',
+                  icon: 'external',
+                  onSelect: () => openExternalUrl(GITHUB_APP_INSTALL_URL),
+                },
+                {
+                  label: 'Agent tools',
+                  icon: 'settings',
+                  onSelect: () => view.openProvider('github'),
+                },
+                {
+                  label: 'Disconnect',
+                  icon: 'disconnect',
+                  danger: true,
+                  disabled: github.disconnecting(),
+                  onSelect: () =>
+                    setConfirmDisconnect({
+                      title: 'Disconnect GitHub',
+                      body: 'Rox stops syncing pull requests and repository access for agents until you reconnect.',
+                      onConfirm: () =>
+                        fireAndForget(github.disconnect(), 'github-settings'),
+                    }),
+                },
+              ]}
+            />
+          </Match>
+          <Match when={github.status() === 'reauthentication_required'}>
+            <ConnectAction
+              label="Reconnect"
+              onClick={() =>
+                fireAndForget(github.reconnect(), 'github-settings')
+              }
+              disabled={github.reconnecting()}
+            />
+          </Match>
+          <Match when={!github.loading()}>
+            <ConnectAction
+              label="Connect"
+              ariaLabel="Connect GitHub"
+              onClick={() => fireAndForget(github.connect(), 'github-settings')}
+              disabled={github.connecting()}
+            />
+          </Match>
+        </Switch>
+        <DisconnectConfirmDialog
+          request={confirmDisconnect()}
+          onClose={() => setConfirmDisconnect(null)}
+        />
+      </>
     );
   }
 
@@ -323,34 +342,51 @@ export function useGranolaItem(): IntegrationItem {
   const granola = createGranolaConnection();
 
   function Actions() {
+    const [confirmDisconnect, setConfirmDisconnect] =
+      createSignal<DisconnectConfirm | null>(null);
     return (
-      <Switch>
-        <Match when={granola.status() === 'connected'}>
-          <ConnectAction
-            label="Disconnect"
-            variant="danger"
-            onClick={() =>
-              fireAndForget(granola.disconnect(), 'granola-settings')
-            }
-            disabled={granola.disconnecting()}
-          />
-        </Match>
-        <Match when={granola.status() === 'disabled'}>
-          <ConnectAction
-            label="Resume"
-            onClick={() => fireAndForget(granola.connect(), 'granola-settings')}
-            loading={granola.connecting()}
-          />
-        </Match>
-        <Match when={granola.status() === 'available'}>
-          <ConnectAction
-            label="Connect"
-            ariaLabel="Connect Granola"
-            onClick={() => fireAndForget(granola.connect(), 'granola-settings')}
-            loading={granola.connecting()}
-          />
-        </Match>
-      </Switch>
+      <>
+        <Switch>
+          <Match when={granola.status() === 'connected'}>
+            <ConnectAction
+              label="Disconnect"
+              variant="danger"
+              onClick={() =>
+                setConfirmDisconnect({
+                  title: 'Disconnect Granola',
+                  body: 'New Granola meeting transcripts will stop importing into Rox. Existing calls remain.',
+                  onConfirm: () =>
+                    fireAndForget(granola.disconnect(), 'granola-settings'),
+                })
+              }
+              disabled={granola.disconnecting()}
+            />
+          </Match>
+          <Match when={granola.status() === 'disabled'}>
+            <ConnectAction
+              label="Resume"
+              onClick={() =>
+                fireAndForget(granola.connect(), 'granola-settings')
+              }
+              loading={granola.connecting()}
+            />
+          </Match>
+          <Match when={granola.status() === 'available'}>
+            <ConnectAction
+              label="Connect"
+              ariaLabel="Connect Granola"
+              onClick={() =>
+                fireAndForget(granola.connect(), 'granola-settings')
+              }
+              loading={granola.connecting()}
+            />
+          </Match>
+        </Switch>
+        <DisconnectConfirmDialog
+          request={confirmDisconnect()}
+          onClose={() => setConfirmDisconnect(null)}
+        />
+      </>
     );
   }
 

@@ -7,7 +7,13 @@ import { Agent } from '../../Agent';
 import { ApiKeys } from '../../ApiKeys';
 import { Bots } from '../../Bots';
 import { IntegrationsPage } from '../../IntegrationsPage';
-import { SettingsCard, SettingsRow, SettingsSection } from '../../primitives';
+import {
+  SettingsCard,
+  SettingsPage,
+  SettingsRow,
+  SettingsScrollStack,
+  SettingsSection,
+} from '../../primitives';
 import { getVisibleSubTabs } from '../hub-config';
 import { SettingsHubTabs } from '../SettingsHubTabs';
 
@@ -44,10 +50,10 @@ export function IntegrationsHubView(props: IntegrationsHubViewProps) {
             <ApiKeys />
           </Match>
           <Match when={props.subTab === 'bots'}>
-            <div class="flex h-full min-h-0 flex-col overflow-y-auto">
+            <SettingsScrollStack>
               <Bots />
-              <div class="mx-auto w-full max-w-[960px] px-12 pb-16 @max-[480px]/settings-page:px-4">
-                <SettingsSection title="Нужен AI-агент?">
+              <SettingsPage title="Нужен AI-агент?">
+                <SettingsSection>
                   <SettingsCard>
                     <SettingsRow
                       label="Агенты и AI-коллеги"
@@ -63,8 +69,8 @@ export function IntegrationsHubView(props: IntegrationsHubViewProps) {
                     </SettingsRow>
                   </SettingsCard>
                 </SettingsSection>
-              </div>
-            </div>
+              </SettingsPage>
+            </SettingsScrollStack>
           </Match>
         </Switch>
       </div>

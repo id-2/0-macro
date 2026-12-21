@@ -5,7 +5,7 @@ import { CursorConnectPage } from '../../CursorConnectPage';
 import { CodexHarness } from '../../codex/views/CodexHarness';
 import { AutoArchiveSetting } from '../../components/auto-archive-setting';
 import { CodingPreferencesSetting } from '../../components/coding-preferences-setting';
-import { SettingsPage } from '../../primitives';
+import { SettingsPage, SettingsScrollStack } from '../../primitives';
 import { getVisibleSubTabs } from '../hub-config';
 import { SettingsHubTabs } from '../SettingsHubTabs';
 
@@ -39,22 +39,20 @@ export function AiStudioHubView(props: AiStudioHubViewProps) {
             <AgentSettings initialSection="runtimes" />
           </Match>
           <Match when={props.subTab === 'providers'}>
-            <div class="flex h-full min-h-0 flex-col overflow-y-auto">
+            <SettingsScrollStack>
               <CursorConnectPage
                 onClose={() => props.onSubTabChange('agents')}
               />
-              <div class="mx-auto w-full max-w-[960px] px-12 pb-16 @max-[480px]/settings-page:px-4">
-                <SettingsPage
-                  title="Codex Cloud"
-                  description="Используйте аккаунт ChatGPT для запуска облачных сессий Codex в Rox."
-                >
-                  <CodexHarness />
-                </SettingsPage>
-              </div>
-            </div>
+              <SettingsPage
+                title="Codex Cloud"
+                description="Используйте аккаунт ChatGPT для запуска облачных сессий Codex в Rox."
+              >
+                <CodexHarness />
+              </SettingsPage>
+            </SettingsScrollStack>
           </Match>
           <Match when={props.subTab === 'routines'}>
-            <div class="flex h-full min-h-0 flex-col overflow-y-auto">
+            <SettingsScrollStack>
               <Suspense
                 fallback={
                   <div
@@ -71,7 +69,7 @@ export function AiStudioHubView(props: AiStudioHubViewProps) {
                 <CodingPreferencesSetting />
                 <AutoArchiveSetting />
               </div>
-            </div>
+            </SettingsScrollStack>
           </Match>
         </Switch>
       </div>

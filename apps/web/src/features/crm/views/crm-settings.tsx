@@ -498,7 +498,10 @@ function NoTeamState() {
   );
 }
 
-function CrmContent(props: { onOpenThread?: () => void }) {
+function CrmContent(props: {
+  onOpenThread?: () => void;
+  hideDuplicateBlockedDomains?: boolean;
+}) {
   const teamQuery = useCurrentTeamQuery();
 
   return (
@@ -509,16 +512,24 @@ function CrmContent(props: { onOpenThread?: () => void }) {
       >
         <CrmEmailPrivacySettings onOpenThread={props.onOpenThread} />
         <StagesSection />
-        <EmailSyncSection />
+        <EmailSyncSection
+          hideBlockedDomains={props.hideDuplicateBlockedDomains}
+        />
       </SettingsPage>
     </Show>
   );
 }
 
-export function Crm(props: { onOpenThread?: () => void }) {
+export function Crm(props: {
+  onOpenThread?: () => void;
+  hideDuplicateBlockedDomains?: boolean;
+}) {
   return (
     <Suspense fallback={<ListSkeleton.Bar class="m-6 h-4 w-32" />}>
-      <CrmContent onOpenThread={props.onOpenThread} />
+      <CrmContent
+        onOpenThread={props.onOpenThread}
+        hideDuplicateBlockedDomains={props.hideDuplicateBlockedDomains}
+      />
     </Suspense>
   );
 }

@@ -124,6 +124,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
   const [searchParams] = useSearchParams();
   const [hubSubTabOverride, setHubSubTabOverride] = createSignal<{
+    tab: SettingsTab;
     hub: SettingsHubId;
     subTab: string;
   }>();
@@ -134,14 +135,17 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const outlook = useOutlookAvailable();
   const macroComputers = useFeatureFlag(enableMacroComputers);
 
-  const activeNavigationTab = activeTabId;
+  const activeNavigationTab = () =>
+    variantCEnabled() ? activeHubTarget().hub : activeTabId();
   const activeHubTarget = createMemo(() => {
     const legacyTab = activeTabId() ?? 'Account';
     const rawSubTab = searchParams.tab;
     const querySubTab = typeof rawSubTab === 'string' ? rawSubTab : undefined;
     const base = resolveHubTarget(legacyTab, querySubTab);
     const override = hubSubTabOverride();
-    if (override && override.hub === base.hub) return override;
+    if (override && override.tab === legacyTab && override.hub === base.hub) {
+      return { hub: override.hub, subTab: override.subTab };
+    }
     return base;
   });
 
@@ -204,7 +208,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
     subTab: string
   ) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride({ hub, subTab });
+    setHubSubTabOverride({ tab, hub, subTab });
     selectTab(tab, (next) => {
       const slug =
         hub === 'admin'
@@ -258,6 +262,13 @@ export function SettingsPanel(props: SettingsPanelProps) {
   }
 
   const handleTabChange = (value: string) => {
+    if (variantCEnabled()) {
+      const hub = SETTINGS_HUB_ITEMS.find((item) => item.id === value);
+      if (hub) {
+        selectVariantCHub(hub.id, hub.defaultTab, hub.defaultSubTab);
+      }
+      return;
+    }
     if (navTabs().some((tab) => tab.tab === value)) {
       selectRoutedTab(value as SettingsTab);
     }
@@ -265,7 +276,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   // Tab list for the touch pill strip.
   const tabItems = () =>
-    navTabs().map((tab) => ({ value: tab.tab, label: tab.label }));
+    variantCEnabled()
+      ? SETTINGS_HUB_ITEMS.map((hub) => ({ value: hub.id, label: hub.label }))
+      : navTabs().map((tab) => ({ value: tab.tab, label: tab.label }));
 
   const content = () => (
     <Show when={activeTabId()}>

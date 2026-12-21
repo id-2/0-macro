@@ -25,12 +25,14 @@ export function CommunicationsHubView(props: CommunicationsHubViewProps) {
         onSelect={props.onSubTabChange}
       />
       <div class="min-h-0 flex-1 overflow-hidden">
-        <Switch fallback={<EmailSettings displayOptions={!props.phone} />}>
+        <Switch
+          fallback={<EmailSettings displayOptions={false} section="accounts" />}
+        >
           <Match when={props.subTab === 'accounts'}>
-            <EmailSettings displayOptions={!props.phone} />
+            <EmailSettings displayOptions={false} section="accounts" />
           </Match>
           <Match when={props.subTab === 'mail'}>
-            <EmailSettings displayOptions={!props.phone} />
+            <EmailSettings displayOptions={!props.phone} section="mail" />
           </Match>
           <Match when={props.subTab === 'rox-mail'}>
             <SettingsPage
@@ -41,10 +43,10 @@ export function CommunicationsHubView(props: CommunicationsHubViewProps) {
             </SettingsPage>
           </Match>
           <Match when={props.subTab === 'calendar'}>
-            <CalendarSettings />
+            <CalendarSettings hideCountdown />
           </Match>
           <Match when={props.subTab === 'crm'}>
-            <CrmSettings />
+            <CrmSettings hideDuplicateBlockedDomains />
           </Match>
         </Switch>
       </div>

@@ -10,7 +10,11 @@ import { Appearance } from '../../Appearance';
 import { NavigationAppearanceSection } from '../../components/navigation-appearance-section';
 import { SectionQuickBarSettings } from '../../components/section-quick-bar-settings';
 import { LanguageSettings } from '../../LanguageSettings';
-import { SettingsPage, SettingsSection } from '../../primitives';
+import {
+  SettingsPage,
+  SettingsScrollStack,
+  SettingsSection,
+} from '../../primitives';
 import { Shortcuts } from '../../Shortcuts';
 import { getVisibleSubTabs } from '../hub-config';
 import { SettingsHubTabs } from '../SettingsHubTabs';
@@ -32,9 +36,9 @@ export function AppearanceHubView(props: AppearanceHubViewProps) {
         onSelect={props.onSubTabChange}
       />
       <div class="min-h-0 flex-1 overflow-hidden">
-        <Switch fallback={<Appearance />}>
+        <Switch fallback={<Appearance section="themes" />}>
           <Match when={props.subTab === 'themes'}>
-            <Appearance />
+            <Appearance section="themes" />
           </Match>
           <Match when={props.subTab === 'navigation'}>
             <SettingsPage
@@ -62,7 +66,7 @@ export function AppearanceHubView(props: AppearanceHubViewProps) {
             </SettingsPage>
           </Match>
           <Match when={props.subTab === 'language'}>
-            <div class="flex h-full min-h-0 flex-col overflow-y-auto">
+            <SettingsScrollStack>
               <SettingsPage
                 title="Язык и сочетания клавиш"
                 description="Язык интерфейса и справочник горячих клавиш."
@@ -70,11 +74,9 @@ export function AppearanceHubView(props: AppearanceHubViewProps) {
                 <LanguageSettings />
               </SettingsPage>
               <Show when={!isTouchDevice()}>
-                <div class="-mt-16">
-                  <Shortcuts />
-                </div>
+                <Shortcuts />
               </Show>
-            </div>
+            </SettingsScrollStack>
           </Match>
         </Switch>
       </div>

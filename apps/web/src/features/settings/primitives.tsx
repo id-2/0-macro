@@ -6,6 +6,25 @@ import { settingsTarget } from './core/settings-target';
 /** Detail pages inherit the mobile sheet's header and compact spacing. */
 export const SettingsSheetContext = createContext(false);
 
+/** Embedded pages share a single parent scroll container instead of scrolling independently. */
+export const SettingsPageEmbeddedContext = createContext(false);
+
+/** Single scroll container for composite Variant C hub tabs stacking multiple `SettingsPage` blocks. */
+export function SettingsScrollStack(props: { children: JSX.Element }) {
+  const inSheet = useContext(SettingsSheetContext);
+  return (
+    <div
+      data-settings-page
+      data-drawer-scroll-body={inSheet ? true : undefined}
+      class="@container/settings-page h-full min-h-0 overflow-y-auto [overflow-anchor:none] select-children bg-panel"
+    >
+      <SettingsPageEmbeddedContext.Provider value={true}>
+        {props.children}
+      </SettingsPageEmbeddedContext.Provider>
+    </div>
+  );
+}
+
 /*
  * Shared building blocks for the settings panels. Every settings tab composes
  * these so the whole menu shares one rhythm: a centered content column,
@@ -47,11 +66,16 @@ export function SettingsPage(props: {
   children: JSX.Element;
 }) {
   const inSheet = useContext(SettingsSheetContext);
+  const embedded = useContext(SettingsPageEmbeddedContext);
   return (
     <div
       data-settings-page
-      data-drawer-scroll-body={inSheet ? true : undefined}
-      class="@container/settings-page h-full min-h-0 overflow-y-auto [overflow-anchor:none] select-children bg-panel"
+      data-drawer-scroll-body={inSheet && !embedded ? true : undefined}
+      class={
+        embedded
+          ? '@container/settings-page select-children bg-panel'
+          : '@container/settings-page h-full min-h-0 overflow-y-auto [overflow-anchor:none] select-children bg-panel'
+      }
     >
       {/* On mobile/tablet the page is full-frame: the chrome insets live inside the
           scroll content (plus the usual breathing room) so pages scroll under
@@ -59,9 +83,13 @@ export function SettingsPage(props: {
       <div
         class={cn(
           'mx-auto w-full max-w-[960px]',
-          inSheet
-            ? '@container px-3 pt-2 pb-[max(24px,var(--mobile-sheet-safe-padding))]'
-            : '@container px-12 pt-8 pb-24 @max-[480px]/settings-page:px-4 touch:px-5 touch:pt-[calc(var(--mobile-content-inset-top,0px)+2rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]',
+          embedded
+            ? inSheet
+              ? '@container px-3 pt-4 pb-6'
+              : '@container px-12 pt-6 pb-8 @max-[480px]/settings-page:px-4'
+            : inSheet
+              ? '@container px-3 pt-2 pb-[max(24px,var(--mobile-sheet-safe-padding))]'
+              : '@container px-12 pt-8 pb-24 @max-[480px]/settings-page:px-4 touch:px-5 touch:pt-[calc(var(--mobile-content-inset-top,0px)+2rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]',
           props.contentClass
         )}
       >
