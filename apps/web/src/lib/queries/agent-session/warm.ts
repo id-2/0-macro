@@ -14,7 +14,7 @@ import { agentSessionWarmKeys } from './keys';
 const CLIENT_WARM_TTL_MS = 5 * 60 * 1000;
 type WarmSession = {
   id: string;
-  model: string;
+  model?: string;
   instructions?: string | null;
   expires: number;
 };

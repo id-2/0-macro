@@ -1,5 +1,15 @@
 import type { ActionType } from './permissions';
 
+/** What to say of an action besides its type and whom it reaches. */
+export type ActionDetails = {
+  /** What it does, when that is narrower than its type. */
+  special?: string;
+  /** The connected app's tool it uses, whose arguments are the app's own. */
+  tool?: string;
+  /** What it is about, such as an email's subject. */
+  subject?: string;
+};
+
 /** Something the bot asked its owner to approve. */
 export type ActionRequest = {
   id: string;
@@ -8,6 +18,7 @@ export type ActionRequest = {
   actionType?: ActionType | null;
   /** One line saying what it does. */
   summary: string;
+  details?: ActionDetails;
   recipients: string[];
   /** The websites it opens, once told apart from whom it reaches. */
   sites?: string[];
@@ -148,18 +159,6 @@ export function reachOf(
   };
 }
 
-/** What an action is about, such as an email's subject: what its summary says
- *  after whom it reaches. */
-export function subjectOf(action: {
-  summary: string;
-  recipients: readonly string[];
-}): string | undefined {
-  const reach = action.recipients.join(', ');
-  const start = reach ? action.summary.indexOf(reach) + reach.length : 0;
-  const colon = action.summary.indexOf(': ', start);
-  return colon < 0 ? undefined : action.summary.slice(colon + 2);
-}
-
 /**
  * A request as its owner reads it: whom it reaches by name, and the ids of
  * those channels in its content by name too. A channel without a known name
@@ -196,22 +195,32 @@ export function withNames(
   };
 }
 
-export type ContentRow = { field: string; text: string };
+/** Whether `content` is a request the bot's code sent to Rox, rather than the
+ *  arguments of a tool. */
+export function isRoxRequest(content: Record<string, unknown>): boolean {
+  return typeof content.method === 'string' && typeof content.path === 'string';
+}
+
+export type ContentRow = {
+  /** The field's name, after those of the fields it is in. */
+  path: string[];
+  text: string;
+};
 
 /**
  * All of an action's content, one row per field, so the owner approves what
- * they read. Nested objects become dotted fields; a list of plain values
- * takes a line per value, and any other list stays JSON.
+ * they read. A field in a nested object takes a row of its own; a list of
+ * plain values takes a line per value, and any other list stays JSON.
  */
 export function contentRows(
   content: Record<string, unknown>,
-  prefix = ''
+  parents: readonly string[] = []
 ): ContentRow[] {
   return Object.entries(content).flatMap(([key, value]) => {
-    const field = `${prefix}${key}`;
+    const path = [...parents, key];
     if (isRecord(value) && Object.keys(value).length > 0)
-      return contentRows(value, `${field}.`);
-    return [{ field, text: valueText(value) }];
+      return contentRows(value, path);
+    return [{ path, text: valueText(value) }];
   });
 }
 

@@ -25,12 +25,20 @@ import { queryOptions, useQuery } from '@tanstack/solid-query';
 import { type Accessor, createMemo } from 'solid-js';
 import { actionLine } from '../activity/action-words';
 import type { ActivitySource, Read } from '../context/bot-profile-context';
-import { type WorkSession, type WorkStep, withNames } from '../core/activity';
+import {
+  type ActionDetails,
+  type WorkSession,
+  type WorkStep,
+  withNames,
+} from '../core/activity';
 import { outcomeOf, read, readOf, send } from './http';
 import { botProfileKeys } from './keys';
 import { useChannelNames, useRecipientNames } from './permissions';
 
 const HOST = 'agent-harness';
+
+/** A server from before `details` doesn't send them. */
+type Detailed = { details?: ActionDetails };
 
 /** A request waits for a person, so it shows soon after the bot asks. */
 const REQUESTS_POLL_MS = 10_000;
@@ -40,7 +48,11 @@ function requestsQueryOptions(botId: string) {
   return queryOptions({
     queryKey: botProfileKeys.requests(botId).queryKey,
     queryFn: ({ signal }) =>
-      read<ActionRequest[]>(HOST, `/bots/${botId}/action-requests`, signal),
+      read<(ActionRequest & Detailed)[]>(
+        HOST,
+        `/bots/${botId}/action-requests`,
+        signal
+      ),
     refetchInterval: REQUESTS_POLL_MS,
     refetchOnWindowFocus: true,
   });
@@ -50,7 +62,11 @@ function externalActionsQueryOptions(botId: string) {
   return queryOptions({
     queryKey: botProfileKeys.externalActions(botId).queryKey,
     queryFn: ({ signal }) =>
-      read<ExternalAction[]>(HOST, `/bots/${botId}/external-actions`, signal),
+      read<(ExternalAction & Detailed)[]>(
+        HOST,
+        `/bots/${botId}/external-actions`,
+        signal
+      ),
     refetchInterval: ACTIONS_POLL_MS,
   });
 }

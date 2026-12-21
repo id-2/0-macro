@@ -10,6 +10,7 @@ use bots_core::{
     models::{BotOwner, CreateAgentRequest, DefaultBotClaim, MAX_PERSONAL_BOTS},
     ports::{BotRepo, KeyedCreation, PersonalBotRefusal},
 };
+use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
@@ -365,5 +366,34 @@ impl PgBotsRepo {
         .await
         .context("failed to record a finished default bot")?;
         Ok(())
+    }
+
+    pub(super) async fn rename_untouched_default_bot_inner(
+        &self,
+        user_id: &RoxUserIdStr<'static>,
+        name: &str,
+    ) -> anyhow::Result<Option<(BotId, DateTime<Utc>)>> {
+        // Every change to a bot's profile or settings moves `updated_at`.
+        let renamed = sqlx::query!(
+            r#"
+            UPDATE bots AS bot
+            SET name = $2, updated_at = now()
+            FROM default_bots AS given
+            WHERE given.user_id = $1
+              AND bot.id = given.bot_id
+              AND bot.owner_user_id = given.user_id
+              AND bot.personal
+              AND bot.deleted_at IS NULL
+              AND bot.updated_at = bot.created_at
+              AND bot.name <> $2
+            RETURNING bot.id, bot.updated_at
+            "#,
+            user_id.as_ref(),
+            name,
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .context("failed to rename the user's default bot")?;
+        Ok(renamed.map(|bot| (BotId::new_from_uuid(bot.id), bot.updated_at)))
     }
 }

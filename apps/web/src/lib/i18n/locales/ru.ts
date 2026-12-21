@@ -1,6 +1,7 @@
 import type { PartialDictionary } from '../dictionary';
 import { ruExtensionNamespaces } from './extensions/ru';
 import accountManager from './ru/account-manager';
+import actionFields from './ru/action-fields';
 import activity from './ru/activity';
 import agentAssignee from './ru/agent-assignee';
 import agentAutoArchive from './ru/agent-auto-archive';
@@ -121,6 +122,7 @@ export default {
   changesView,
   reviewsView,
   accountManager,
+  actionFields,
   activity,
   agentAssignee,
   agentAutoArchive,

@@ -86,12 +86,11 @@ impl<Ingress: NotificationIngress> RoutineRunNotifications<Ingress> {
         let body = match self.readers.wording(&run.owner).await {
             Wording::English => format!(
                 "{name} stopped after {FAILURES_BEFORE_STOP} failed runs in a row. Last error: \
-                 {error}. Fix it, then switch the automation on again."
+                 {error}. Fix it, then resume the automation."
             ),
             Wording::Russian => format!(
                 "Автоматизация «{name}» остановлена: {FAILURES_BEFORE_STOP} неудачных запуска \
-                 подряд. Последняя ошибка: {error}. Устраните причину и включите автоматизацию \
-                 снова."
+                 подряд. Последняя ошибка: {error}. Устраните причину и возобновите автоматизацию."
             ),
         };
         let request = SendNotificationRequestBuilder {

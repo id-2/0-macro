@@ -25,6 +25,14 @@ const dryRunSchema = z.object({
     z.object({
       action_type: z.string().optional(),
       summary: z.string(),
+      // A server from before them doesn't send them.
+      details: z
+        .object({
+          special: z.string().optional(),
+          tool: z.string().optional(),
+          subject: z.string().optional(),
+        })
+        .optional(),
       recipients: z.array(z.string()),
       content: z.unknown().optional(),
     })
@@ -42,12 +50,14 @@ function toDryRun(sent: unknown): DryRun | null {
       .otherwise(() => 'failed' as const),
     byPerson: run.by_person,
     current: run.current,
-    drafts: run.drafts.map(({ action_type, summary, recipients, content }) => {
+    drafts: run.drafts.map((draft) => {
+      const { content } = draft;
       const text = draftText(content);
       return {
-        type: action_type,
-        summary,
-        recipients,
+        type: draft.action_type,
+        summary: draft.summary,
+        about: draft.details,
+        recipients: draft.recipients,
         text,
         details:
           text || content === undefined

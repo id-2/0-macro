@@ -76,6 +76,15 @@ pub trait BotRepo: Send + Sync + 'static {
         user_id: RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<(), Self::Err>> + Send;
 
+    /// Name `user_id`'s default bot `name`, unless anything about it was
+    /// changed since it was created. Returns the bot, and when it was renamed,
+    /// if it was.
+    fn rename_untouched_default_bot(
+        &self,
+        user_id: &RoxUserIdStr<'static>,
+        name: &str,
+    ) -> impl Future<Output = Result<Option<(BotId, DateTime<Utc>)>, Self::Err>> + Send;
+
     /// List active agents the caller can manage or start a managed session as.
     ///
     /// Own and team-owned agents are included, plus selected-channel agents
@@ -361,6 +370,14 @@ pub trait DefaultBotRecords: Send + Sync + 'static {
     fn complete_default_bot(
         &self,
         user_id: RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<(), BotError>> + Send;
+
+    /// Name the user's default bot in `language`, a BCP 47 tag. One its owner
+    /// renamed or edited stays as it is, and so does the handle of any.
+    fn name_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        language: &str,
     ) -> impl Future<Output = Result<(), BotError>> + Send;
 }
 

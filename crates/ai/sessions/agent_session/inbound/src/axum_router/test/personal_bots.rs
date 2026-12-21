@@ -142,8 +142,18 @@ async fn a_key_opens_a_personal_bots_session_as_a_program() {
 
         let response = router.oneshot(as_user(bearer, body.to_string())).await;
 
-        assert_eq!(response.unwrap().status(), StatusCode::CREATED);
-        let managed = opener.managed.lock().unwrap();
-        assert_eq!(managed[0].prompt.as_ref().unwrap().prompter, prompter);
+        let response = response.unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        {
+            let managed = opener.managed.lock().unwrap();
+            assert_eq!(managed[0].prompt.as_ref().unwrap().prompter, prompter);
+        }
+        // Rox chooses a personal bot's model and doesn't say which.
+        let body = axum::body::to_bytes(response.into_body(), 8192).await;
+        let body: serde_json::Value = serde_json::from_slice(&body.unwrap()).unwrap();
+        let model = body["session"]
+            .get("model")
+            .and_then(|model| model.as_str());
+        assert_eq!(model, (!personal).then_some("claude"));
     }
 }

@@ -35,7 +35,7 @@ fn one_of_each() -> Vec<AgentSessionLifecycleEvent> {
     vec![
         AgentSessionLifecycleEvent::Opened(SessionOpenedMetadata {
             identity: identity(),
-            model: "claude".to_owned(),
+            model: Some("claude".to_owned()),
             harness: "claude_code".to_owned(),
         }),
         AgentSessionLifecycleEvent::TurnStarted(TurnStartedMetadata {

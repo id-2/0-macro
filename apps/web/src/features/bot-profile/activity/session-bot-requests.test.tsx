@@ -13,6 +13,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@solidjs/testing-library';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { ok } from 'neverthrow';
@@ -26,6 +27,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import type { ActionDetails } from '../core/activity';
 import { SessionBotRequests } from './session-bot-requests';
 
 vi.mock('@core/util/fetchWithToken', () => ({ fetchWithToken: vi.fn() }));
@@ -55,7 +57,7 @@ function request(id: string, sessionId: string): ActionRequest {
   };
 }
 
-let requests: ActionRequest[];
+let requests: (ActionRequest & { details?: ActionDetails })[];
 let proposals: BotProposal[];
 const sent: string[] = [];
 
@@ -123,7 +125,8 @@ it('says which website the bot wants to open', async () => {
       ...request('r1', 'session-1'),
       actionType: 'read',
       operation: 'WebFetch',
-      summary: 'Open a web page at web:news.example.com',
+      summary: 'Открыть веб-страницу (web:news.example.com)',
+      details: { special: 'open_page' },
       recipients: ['web:news.example.com'],
       content: { url: 'https://news.example.com/today' },
     },
@@ -133,6 +136,7 @@ it('says which website the bot wants to open', async () => {
   const card = await screen.findByRole('article', { name: 'Open a web page' });
   expect(card.textContent).toContain('Website: news.example.com');
   expect(card.textContent).not.toContain('To:');
+  expect(within(card).getByText('Address').tagName).toBe('DT');
 });
 
 it('sends a refusal', async () => {

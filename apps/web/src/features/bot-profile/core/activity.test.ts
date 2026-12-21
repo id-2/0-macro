@@ -5,7 +5,6 @@ import {
   type ExternalAction,
   groupWork,
   reachOf,
-  subjectOf,
   timeLeft,
   type WorkSession,
   withNames,
@@ -124,14 +123,6 @@ it('tells the websites an action opens from whom it reaches', () => {
   ).toEqual({ recipients: ['<ada@example.com>'], sites: ['news.example.com'] });
 });
 
-it.each([
-  ['Send email to a@b.c: Re: Invoice', ['a@b.c'], 'Re: Invoice'],
-  ['Change your items: Plan', [], 'Plan'],
-  ['Send a message to channel:c1', ['channel:c1'], undefined],
-])('reads what %j is about', (summary, recipients, subject) => {
-  expect(subjectOf({ summary, recipients })).toBe(subject);
-});
-
 describe('timeLeft', () => {
   const now = Date.parse('2026-12-21T10:00:00Z');
 
@@ -160,12 +151,12 @@ it('leaves nothing of an action out of what the owner reads', () => {
       query: null,
     })
   ).toEqual([
-    { field: 'method', text: 'POST' },
-    { field: 'body.to', text: 'a@example.com\nb@example.com' },
-    { field: 'body.text', text: 'Hi' },
-    { field: 'body.draft', text: 'false' },
-    { field: 'body.parts', text: '[\n  {\n    "kind": "file"\n  }\n]' },
-    { field: 'body.headers', text: '{}' },
-    { field: 'query', text: 'null' },
+    { path: ['method'], text: 'POST' },
+    { path: ['body', 'to'], text: 'a@example.com\nb@example.com' },
+    { path: ['body', 'text'], text: 'Hi' },
+    { path: ['body', 'draft'], text: 'false' },
+    { path: ['body', 'parts'], text: '[\n  {\n    "kind": "file"\n  }\n]' },
+    { path: ['body', 'headers'], text: '{}' },
+    { path: ['query'], text: 'null' },
   ]);
 });

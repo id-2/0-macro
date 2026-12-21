@@ -8,6 +8,7 @@ use bots_core::{
     default_bot::DefaultBotSetup,
     models::{
         AgentChannelScope, AgentMcpServers, CreateAgentRequest, DefaultBotState, DefaultBotStatus,
+        PatchBotRequest,
     },
     ports::{BotError, BotService, DefaultBots},
     service::{BotServiceDmAuthorizer, BotServiceImpl},
@@ -28,9 +29,12 @@ use hosted_runtimes_outbound::pg::PgComputerAgents;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use rox_user_id::user_id::RoxUserIdStr;
+use shared_types::user::Language;
 use sqlx::PgPool;
+use user_language_core::{ports::UserLanguageService, service::UserLanguageServiceImpl};
+use user_language_outbound::pg_user_language_repo::PgUserLanguageRepo;
 
-use super::give_default_bot;
+use super::{LanguageNamesDefaultBot, give_default_bot};
 
 const USER: &str = "macro|new@example.com";
 
@@ -130,6 +134,13 @@ impl Setup {
 
     async fn ensure(&self) -> DefaultBotStatus {
         self.default_bots.ensure_default_bot(user()).await.unwrap()
+    }
+
+    fn languages(&self) -> impl UserLanguageService {
+        LanguageNamesDefaultBot::new(
+            UserLanguageServiceImpl::new(PgUserLanguageRepo::new(self.pool.clone())),
+            Arc::new(self.bots.clone()),
+        )
     }
 
     /// An agent as the release before the limit wrote it.
@@ -325,6 +336,62 @@ async fn default_bot_failure_ends_at_the_signup_step() {
     give_default_bot(&default_bots, "not a user id".to_owned()).await;
 
     assert_eq!(*default_bots.0.lock().unwrap(), [USER]);
+}
+
+/// Signing up creates the bot before any language is known.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn the_first_saved_language_names_a_default_bot_nobody_changed(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    let languages = setup.languages();
+    let bot = setup.ensure().await.bot_id.unwrap();
+
+    let russian = Some(Language::Russian);
+    languages.set_language(&user(), russian).await.unwrap();
+
+    let named = setup.bots.get_bot(user(), bot).await.unwrap();
+    assert_eq!(
+        (named.name.as_str(), named.handle.as_str()),
+        ("Ассистент", "assistant")
+    );
+    assert_eq!(languages.get_language(&user()).await.unwrap(), russian);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_default_bot_its_owner_changed_keeps_its_name(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    let bot = setup.ensure().await.bot_id.unwrap();
+    // The name is the one it was created with: only its description changed.
+    let edited = PatchBotRequest {
+        name: None,
+        handle: None,
+        description: Some("Keeps my calendar".to_owned()),
+        avatar_url: None,
+        has_agent: None,
+    };
+    setup.bots.patch_bot(user(), bot, edited).await.unwrap();
+
+    let languages = setup.languages();
+    let russian = Some(Language::Russian);
+    languages.set_language(&user(), russian).await.unwrap();
+
+    let named = setup.bots.get_bot(user(), bot).await.unwrap();
+    assert_eq!(named.name, "Assistant");
+}
+
+/// Whoever chose a language before saw the name and left it.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_later_language_renames_no_bot(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    let bot = setup.ensure().await.bot_id.unwrap();
+
+    let languages = setup.languages();
+    for language in [Language::English, Language::Russian] {
+        let saved = languages.set_language(&user(), Some(language)).await;
+        saved.unwrap();
+    }
+
+    let named = setup.bots.get_bot(user(), bot).await.unwrap();
+    assert_eq!(named.name, "Assistant");
 }
 
 /// Named in the language its owner reads: their own, else their team's. The

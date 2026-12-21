@@ -43,6 +43,7 @@ export function RoutineDraftLine(props: { draft: DraftedAction }) {
             ? props.draft.type
             : undefined,
           summary: props.draft.summary,
+          details: props.draft.about,
           recipients: props.draft.recipients,
         },
         recipientName

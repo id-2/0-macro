@@ -66,6 +66,9 @@ it('says why a routine with the viewer’s bot and other steps has no trial', ()
     name: 'No trial run for this routine',
   });
   expect(notice.textContent).toContain('beside those of Mail helper');
+  expect(notice.textContent).toContain(
+    'once you answer, Mail helper finishes and the steps after it run'
+  );
 });
 
 it('says nothing about agents that are not the viewer’s personal bots', () => {
@@ -83,13 +86,14 @@ it('names the channel a trial would have written to', () => {
     <RoutineDraftLine
       draft={{
         type: 'send_message',
-        summary: 'Send a message to channel:c1',
+        summary: 'Отправить сообщение (channel:c1): Lunch',
+        about: { subject: 'Lunch' },
         recipients: ['channel:c1'],
       }}
     />
   ));
 
   expect(
-    screen.getByText('Send messages and make calls · To: #general')
+    screen.getByText('Send messages and make calls · To: #general · Lunch')
   ).toBeTruthy();
 });

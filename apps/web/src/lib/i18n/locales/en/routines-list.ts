@@ -89,7 +89,7 @@ export default {
   // A routine that mixes a bot with code or other agents.
   dryRunNone: 'No trial run for this routine',
   dryRunNoneWhy:
-    'It has other steps beside those of {{bot}}, and only a routine made of one bot’s steps can be tried out. So {{bot}} asks you every time before an action it doesn’t take on its own, and the steps after it don’t run once it had to wait for your answer. To try the routine out, leave only the steps of {{bot}}.',
+    'It has other steps beside those of {{bot}}, and only a routine made of one bot’s steps can be tried out. So {{bot}} asks you every time before an action it doesn’t take on its own. The run waits for your answer for up to 24 hours: once you answer, {{bot}} finishes and the steps after it run; without an answer, the run ends there. To try the routine out, leave only the steps of {{bot}}.',
   dryRunNoDrafts: 'It would send and change nothing outside your workspace.',
   drafts: 'What it would do',
   draftDetails: 'Show everything it would send',
