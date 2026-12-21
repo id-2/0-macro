@@ -16,14 +16,14 @@ on:
         default: 'false'
 jobs:
   path-check:
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     outputs:
       should_run: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.should_run == 'true') && 'true' || 'false' }}
       i18n_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.i18n_changed == 'true') && 'true' || 'false' }}
       database_grid_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.database_grid_changed == 'true') && 'true' || 'false' }}
       kb_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.kb_changed == 'true') && 'true' || 'false' }}
       pptx_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.pptx_changed == 'true') && 'true' || 'false' }}
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] path-check runs git over main's commits
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -169,8 +169,8 @@ jobs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
     name: Test (${{ matrix.shard }}/3)
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       matrix:
         shard:
@@ -184,58 +184,14 @@ jobs:
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '10000'
           GIT_HTTP_LOW_SPEED_TIME: '60'
-      - name: Mount Namespace cache volume
-        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0
-        with:
-          cache: nix
-          path: |-
-            /home/runner/.bun/install/cache
-            ${{ github.workspace }}/node_modules
-            /home/runner/.cargo/registry
-            /home/runner/.cargo/git
-            /home/runner/.cache/.wasm-pack
-            /home/runner/.cache/vitest-modules
-            /home/runner/.cache/wasm-pkgs
-        continue-on-error: true
+      - name: Free disk space
+        run: |-
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
       - name: Setup
         uses: ./.github/actions/setup-reqs-web
-      - name: Configure Namespace remote sccache
-        if: (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
-        run: |-
-          set -euo pipefail
-          env_file="$(mktemp "$RUNNER_TEMP/namespace-sccache.XXXXXX")"
-          trap 'rm -f "$env_file"' EXIT
-          if nsc cache sccache setup --cache_name "$NAMESPACE_SCCACHE_NAME" > "$env_file"; then
-            # Register credential values as masked BEFORE exporting: GitHub only
-            # masks `secrets.*`, so without this SCCACHE_WEBDAV_TOKEN — a broad,
-            # ~24h Namespace workspace token (registry + cache write) — printed
-            # verbatim in every subsequent step's env dump. Masking is selective by
-            # key name: masking non-secrets like the endpoint URL or key prefix
-            # would redact those strings everywhere in the logs.
-            while IFS= read -r line; do
-              k="${line%%=*}"
-              v="${line#*=}"
-              [ -n "$v" ] && [ "$k" != "$line" ] || continue
-              case "$k" in
-                *TOKEN*|*SECRET*|*PASSWORD*) echo "::add-mask::$v" ;;
-              esac
-            done < "$env_file"
-            cat "$env_file" >> "$GITHUB_ENV"
-            # The server checks the WebDAV backend before it reports ready, and the
-            # client's default 10s wait can run out. This limit has no env var.
-            sccache_conf="$RUNNER_TEMP/sccache.toml"
-            echo 'server_startup_timeout_ms = 60000' > "$sccache_conf"
-            echo "SCCACHE_CONF=$sccache_conf" >> "$GITHUB_ENV"
-            # Force the next compiler invocation to start a server with the new remote
-            # backend even if a setup hook happened to launch one already.
-            sccache --stop-server >/dev/null 2>&1 || true
-          else
-            echo "::warning::Namespace remote sccache setup failed; using local cache fallback"
-          fi
-        env:
-          NAMESPACE_SCCACHE_NAME: ${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
       - name: Build agent-fold WASM for tests
         run: just build-agent-fold-wasm
         env:
@@ -286,67 +242,24 @@ jobs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
     name: Functional Tests
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
-    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '10000'
           GIT_HTTP_LOW_SPEED_TIME: '60'
-      - name: Mount Namespace cache volume
-        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0
-        with:
-          cache: nix
-          path: |-
-            /home/runner/.bun/install/cache
-            ${{ github.workspace }}/node_modules
-            /home/runner/.cargo/registry
-            /home/runner/.cargo/git
-            /home/runner/.cache/.wasm-pack
-            /home/runner/.cache/wasm-pkgs
-        continue-on-error: true
+      - name: Free disk space
+        run: |-
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
       - name: Setup
         uses: ./.github/actions/setup-reqs-web
         with:
           playwright: 'true'
-      - name: Configure Namespace remote sccache
-        if: (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
-        run: |-
-          set -euo pipefail
-          env_file="$(mktemp "$RUNNER_TEMP/namespace-sccache.XXXXXX")"
-          trap 'rm -f "$env_file"' EXIT
-          if nsc cache sccache setup --cache_name "$NAMESPACE_SCCACHE_NAME" > "$env_file"; then
-            # Register credential values as masked BEFORE exporting: GitHub only
-            # masks `secrets.*`, so without this SCCACHE_WEBDAV_TOKEN — a broad,
-            # ~24h Namespace workspace token (registry + cache write) — printed
-            # verbatim in every subsequent step's env dump. Masking is selective by
-            # key name: masking non-secrets like the endpoint URL or key prefix
-            # would redact those strings everywhere in the logs.
-            while IFS= read -r line; do
-              k="${line%%=*}"
-              v="${line#*=}"
-              [ -n "$v" ] && [ "$k" != "$line" ] || continue
-              case "$k" in
-                *TOKEN*|*SECRET*|*PASSWORD*) echo "::add-mask::$v" ;;
-              esac
-            done < "$env_file"
-            cat "$env_file" >> "$GITHUB_ENV"
-            # The server checks the WebDAV backend before it reports ready, and the
-            # client's default 10s wait can run out. This limit has no env var.
-            sccache_conf="$RUNNER_TEMP/sccache.toml"
-            echo 'server_startup_timeout_ms = 60000' > "$sccache_conf"
-            echo "SCCACHE_CONF=$sccache_conf" >> "$GITHUB_ENV"
-            # Force the next compiler invocation to start a server with the new remote
-            # backend even if a setup hook happened to launch one already.
-            sccache --stop-server >/dev/null 2>&1 || true
-          else
-            echo "::warning::Namespace remote sccache setup failed; using local cache fallback"
-          fi
-        env:
-          NAMESPACE_SCCACHE_NAME: ${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
       - name: Start sccache server
         run: sccache --start-server
       - name: Build wasm packages
@@ -376,68 +289,24 @@ jobs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
     name: Browser Tests
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '10000'
           GIT_HTTP_LOW_SPEED_TIME: '60'
-      - name: Mount Namespace cache volume
-        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0
-        with:
-          cache: nix
-          path: |-
-            /home/runner/.bun/install/cache
-            ${{ github.workspace }}/node_modules
-            /home/runner/.cargo/registry
-            /home/runner/.cargo/git
-            /home/runner/.cache/.wasm-pack
-            /home/runner/.cache/vitest-modules
-            /home/runner/.cache/wasm-pkgs
-        continue-on-error: true
+      - name: Free disk space
+        run: |-
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
       - name: Setup
         uses: ./.github/actions/setup-reqs-web
         with:
           playwright: 'true'
-      - name: Configure Namespace remote sccache
-        if: (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
-        run: |-
-          set -euo pipefail
-          env_file="$(mktemp "$RUNNER_TEMP/namespace-sccache.XXXXXX")"
-          trap 'rm -f "$env_file"' EXIT
-          if nsc cache sccache setup --cache_name "$NAMESPACE_SCCACHE_NAME" > "$env_file"; then
-            # Register credential values as masked BEFORE exporting: GitHub only
-            # masks `secrets.*`, so without this SCCACHE_WEBDAV_TOKEN — a broad,
-            # ~24h Namespace workspace token (registry + cache write) — printed
-            # verbatim in every subsequent step's env dump. Masking is selective by
-            # key name: masking non-secrets like the endpoint URL or key prefix
-            # would redact those strings everywhere in the logs.
-            while IFS= read -r line; do
-              k="${line%%=*}"
-              v="${line#*=}"
-              [ -n "$v" ] && [ "$k" != "$line" ] || continue
-              case "$k" in
-                *TOKEN*|*SECRET*|*PASSWORD*) echo "::add-mask::$v" ;;
-              esac
-            done < "$env_file"
-            cat "$env_file" >> "$GITHUB_ENV"
-            # The server checks the WebDAV backend before it reports ready, and the
-            # client's default 10s wait can run out. This limit has no env var.
-            sccache_conf="$RUNNER_TEMP/sccache.toml"
-            echo 'server_startup_timeout_ms = 60000' > "$sccache_conf"
-            echo "SCCACHE_CONF=$sccache_conf" >> "$GITHUB_ENV"
-            # Force the next compiler invocation to start a server with the new remote
-            # backend even if a setup hook happened to launch one already.
-            sccache --stop-server >/dev/null 2>&1 || true
-          else
-            echo "::warning::Namespace remote sccache setup failed; using local cache fallback"
-          fi
-        env:
-          NAMESPACE_SCCACHE_NAME: ${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
       - id: browser_setup
         name: Build agent-fold WASM for tests
         run: just build-agent-fold-wasm
@@ -474,67 +343,24 @@ jobs:
       - path-check
     if: needs.path-check.outputs.pptx_changed == 'true'
     name: Presentation Browser Tests
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '10000'
           GIT_HTTP_LOW_SPEED_TIME: '60'
-      - name: Mount Namespace cache volume
-        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0
-        with:
-          cache: nix
-          path: |-
-            /home/runner/.bun/install/cache
-            ${{ github.workspace }}/node_modules
-            /home/runner/.cargo/registry
-            /home/runner/.cargo/git
-            /home/runner/.cache/.wasm-pack
-            /home/runner/.cache/wasm-pkgs
-        continue-on-error: true
+      - name: Free disk space
+        run: |-
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Setup Nix
         uses: ./.github/actions/setup-nix
       - name: Setup
         uses: ./.github/actions/setup-reqs-web
         with:
           playwright: 'true'
-      - name: Configure Namespace remote sccache
-        if: (github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository
-        run: |-
-          set -euo pipefail
-          env_file="$(mktemp "$RUNNER_TEMP/namespace-sccache.XXXXXX")"
-          trap 'rm -f "$env_file"' EXIT
-          if nsc cache sccache setup --cache_name "$NAMESPACE_SCCACHE_NAME" > "$env_file"; then
-            # Register credential values as masked BEFORE exporting: GitHub only
-            # masks `secrets.*`, so without this SCCACHE_WEBDAV_TOKEN — a broad,
-            # ~24h Namespace workspace token (registry + cache write) — printed
-            # verbatim in every subsequent step's env dump. Masking is selective by
-            # key name: masking non-secrets like the endpoint URL or key prefix
-            # would redact those strings everywhere in the logs.
-            while IFS= read -r line; do
-              k="${line%%=*}"
-              v="${line#*=}"
-              [ -n "$v" ] && [ "$k" != "$line" ] || continue
-              case "$k" in
-                *TOKEN*|*SECRET*|*PASSWORD*) echo "::add-mask::$v" ;;
-              esac
-            done < "$env_file"
-            cat "$env_file" >> "$GITHUB_ENV"
-            # The server checks the WebDAV backend before it reports ready, and the
-            # client's default 10s wait can run out. This limit has no env var.
-            sccache_conf="$RUNNER_TEMP/sccache.toml"
-            echo 'server_startup_timeout_ms = 60000' > "$sccache_conf"
-            echo "SCCACHE_CONF=$sccache_conf" >> "$GITHUB_ENV"
-            # Force the next compiler invocation to start a server with the new remote
-            # backend even if a setup hook happened to launch one already.
-            sccache --stop-server >/dev/null 2>&1 || true
-          else
-            echo "::warning::Namespace remote sccache setup failed; using local cache fallback"
-          fi
-        env:
-          NAMESPACE_SCCACHE_NAME: ${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
       - name: Start sccache server
         run: sccache --start-server
       - name: Build pptx engine WASM and sync Worker
