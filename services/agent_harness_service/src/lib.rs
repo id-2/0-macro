@@ -450,6 +450,12 @@ pub async fn run() -> anyhow::Result<()> {
         config.ai_pricing(),
         config.settlement_route()?,
     );
+    // What a user-owned bot's session spends is attributed to the bot, and to
+    // its routine while a run is under way.
+    let recorder = ai_usage_core::for_bot_sessions(
+        recorder,
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(pool.clone())),
+    );
     let input_service = Arc::new(universal_input_core::UniversalInputService::new(
         config
             .typesafe_api_key

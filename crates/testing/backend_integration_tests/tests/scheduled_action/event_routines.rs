@@ -71,6 +71,7 @@ use {
     scheduled_action_core::event_trigger::IncomingEvent,
     scheduled_action_core::event_trigger::MessageFact,
     scheduled_action_core::execution::ExecutionHandle,
+    scheduled_action_core::knob_entities::UnusableKnob,
     scheduled_action_core::models::ExecutionResource,
     scheduled_action_core::models::ExecutionResourceType,
     scheduled_action_core::models::MAX_ACTION_TIME, scheduled_action_core::models::ScheduledAction,
@@ -78,6 +79,7 @@ use {
     scheduled_action_core::ports::ScheduledActionLiveUpdate,
     scheduled_action_core::ports::ScheduledActionRepo,
     scheduled_action_core::ports::ScheduledAgentRunner,
+    scheduled_action_core::ports::TaskTargetValidator,
     scheduled_action_core::service::ScheduledActionServiceImpl,
     scheduled_action_inbound::axum_router::ScheduledActionRouterState,
     scheduled_action_inbound::axum_router::scheduled_action_router,
@@ -85,13 +87,17 @@ use {
     scheduled_action_inbound::task_dates::RoutineTaskDates,
     scheduled_action_outbound::email_owner_inboxes::EmailOwnerInboxes,
     scheduled_action_outbound::inprocess_executor::InProcessExecutor,
+    scheduled_action_outbound::pg_bot_routines::PgBotRoutines,
     scheduled_action_outbound::pg_event_run_repo::PgEventRunRepo,
     scheduled_action_outbound::pg_inbox_delegates::PgInboxDelegates,
+    scheduled_action_outbound::pg_run_log::PgRunLog,
     scheduled_action_outbound::pg_scheduled_action_repo::PgScheduledActionRepo,
 };
 use {
     task_date_firings_core::models::TaskDateFiring, task_date_firings_core::models::TaskDateKind,
 };
+
+mod bot_routines;
 
 const USER: &str = "macro|event-run@rox.one";
 const ACTOR: &str = "macro|event-actor@rox.one";
@@ -211,6 +217,8 @@ struct FakeRunner {
     permits: Option<Semaphore>,
     outputs: Mutex<Vec<IncomingEvent>>,
     emit_bot_outputs: bool,
+    /// The events each run took besides the one that started it.
+    joined: Mutex<Vec<EventId>>,
 }
 impl ScheduledAgentRunner for FakeRunner {
     async fn prepare(
@@ -230,10 +238,14 @@ impl ScheduledAgentRunner for FakeRunner {
     async fn run(
         &self,
         action: &ScheduledAction,
-        _: &mut ExecutionHandle,
+        handle: &mut ExecutionHandle,
         firing: RoutineRun<'_>,
     ) -> anyhow::Result<()> {
         let event = firing.event();
+        self.joined
+            .lock()
+            .unwrap()
+            .extend(handle.joined_events.iter().map(EventReference::event_id));
         self.calls
             .lock()
             .unwrap()
@@ -297,6 +309,22 @@ impl scheduled_action_core::event_rollout::EventRoutineRollout for Everyone {
     }
 }
 
+/// Every agent can run: the runner is a fake that opens no session.
+struct AnyTarget;
+impl TaskTargetValidator for AnyTarget {
+    async fn validate_task(&self, _: &Value, _: &RoxUserIdStr<'static>) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn unusable_knobs(
+        &self,
+        _: &Value,
+        _: &RoxUserIdStr<'static>,
+    ) -> anyhow::Result<Vec<UnusableKnob>> {
+        Ok(Vec::new())
+    }
+}
+
 async fn insert_user(pool: &PgPool, user: &str) {
     sqlx::query!(
         "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2) ON CONFLICT DO NOTHING",
@@ -353,20 +381,26 @@ impl Harness {
         let runs = Arc::new(PgEventRunRepo::new(pool.clone()));
         let runner = Arc::new(runner);
         let tracker = TaskTracker::new();
-        let executor = Arc::new(InProcessExecutor::new(
-            actions.clone(),
-            runner.clone(),
-            Arc::new(NoLiveUpdates),
-            tracker.clone(),
-            CancellationToken::new(),
-        ));
+        let executor = Arc::new(
+            InProcessExecutor::new(
+                actions.clone(),
+                runner.clone(),
+                Arc::new(NoLiveUpdates),
+                tracker.clone(),
+                CancellationToken::new(),
+            )
+            .with_run_log(Arc::new(PgRunLog::new(pool.clone()))),
+        );
+        let bot_routines = PgBotRoutines::new(pool.clone());
         let (tx, notifications) = mpsc::channel(100);
         let access = Arc::new(EntityAccessServiceImpl::new(PgAccessRepository::new(
             pool.clone(),
         )));
         let service =
             ScheduledActionServiceImpl::new(actions.clone(), executor.clone(), tx, access.clone())
+                .with_target_validation(AnyTarget)
                 .with_event_routines(Everyone)
+                .with_personal_bots(Arc::new(bot_routines.clone()), Arc::new(bot_routines))
                 .with_owner_inboxes(Arc::new(EmailOwnerInboxes(
                     email_outbound::EmailPgRepo::new(
                         pool.clone(),

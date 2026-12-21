@@ -3,7 +3,8 @@
 //!
 //! A routine's spend arrives on two paths. Code steps, condition checks and
 //! code rewrites are stamped with the routine, its root (the parent of a
-//! sub-routine, else itself) and the run. Ask AI turns are not: they carry
+//! sub-routine, else itself) and the run. So are the Ask AI turns of a
+//! user-owned bot, its background work. Other Ask AI turns are not: they carry
 //! the run's session id, which is the run's id, and are found through the
 //! run's history record. A turn recorded more than [`FOLLOW_UP_AFTER`] after
 //! its run ended is follow-up chat in the run's conversation: a run's
@@ -31,6 +32,7 @@ mod test;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use ai_usage_core::AiFeature;
 use anyhow::{Result, bail};
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use entity_access_core::models::{EntityAccessReceipt, OwnerAccessLevel};
@@ -227,7 +229,10 @@ pub fn group_runs(runs: &[Uuid], rows: Vec<RunUsageRow>, budget: i32) -> Vec<Run
             continue;
         };
         let (session, follow_up, stamped) = &mut read[index];
-        if row.source == UsageSource::AskAi {
+        // A user-owned bot's turns are read on the stamped path.
+        let from_session =
+            row.source == UsageSource::AskAi && row.feature != AiFeature::BotBackground.to_string();
+        if from_session {
             *session += row.totals.calls;
             if row.follow_up {
                 *follow_up += row.totals.calls;

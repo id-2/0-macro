@@ -26,6 +26,14 @@ before treating a gap as unintentional. Layers: [`core`](core/AGENTS.md), [`inbo
 - Only a person makes a routine write as its owner
   (`dangerously_operate_as_user`): programs get `OwnerIdentityNeedsPerson`, and
   model rewrites never touch such code.
+- `enabled` is only what the owner wants. A personal bot's routine runs when it
+  is on and `block_reasons` is empty: change those through `BotRoutines`, never
+  by switching the routine off. Every poll, claim and event query checks both.
+- A program may create a personal bot's routine (off, awaiting a dry run) and
+  switch it off. All it leaves to the owner goes through `needs_owner` in
+  `core/src/service/bot_binding.rs`.
+- Before a run does something outside Macro, call `RunLog::record_external_action`:
+  a repeat of that firing then fails instead of doing it twice.
 - Reads and writes are owner-scoped: no grant is a 401, another owner's routine
   a 404. Inbox delegation and audience rules are never access grants.
 - An event starts a run only through its owner's relationship with the entity

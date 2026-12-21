@@ -1,8 +1,7 @@
 use super::*;
 use agent_session_core::model::SessionVisibility;
 use agent_session_core::routines::{
-    PreparedRoutineSession, RoutineFailureReason, RoutinePendingReason, RoutinePromptAccepted,
-    ValidatedRoutineSession,
+    PreparedRoutineSession, RoutineFailureReason, RoutinePromptAccepted, ValidatedRoutineSession,
 };
 use chrono::Utc;
 use model_owner::Owner;
@@ -226,6 +225,7 @@ fn action() -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 
@@ -451,6 +451,83 @@ async fn safe_reads_back_off_and_recover_without_replaying_prompt() {
         assert_identity(identity, &action, &handle);
     }
     assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
+}
+
+/// Keeps when runs were said to wait; saying it fails the first time.
+#[derive(Default)]
+struct WaitLog(Mutex<Vec<(Uuid, bool)>>);
+
+#[async_trait::async_trait]
+impl RunLog for WaitLog {
+    async fn begin(
+        &self,
+        _: crate::run_lifecycle::NewRun,
+    ) -> Result<crate::run_lifecycle::BeginRun> {
+        unimplemented!()
+    }
+
+    async fn finish(
+        &self,
+        _: Uuid,
+        _: crate::run_lifecycle::RunStatus,
+        _: chrono::DateTime<Utc>,
+    ) -> Result<bool> {
+        unimplemented!()
+    }
+
+    async fn set_waiting(&self, run_id: Uuid, waiting: bool) -> Result<()> {
+        let mut said = self.0.lock().unwrap();
+        said.push((run_id, waiting));
+        anyhow::ensure!(said.len() > 1, "the store is unreachable");
+        Ok(())
+    }
+
+    async fn record_external_action(
+        &self,
+        _: Uuid,
+        _: &str,
+        _: &str,
+    ) -> std::result::Result<(), crate::run_lifecycle::RecordActionError> {
+        unimplemented!()
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_run_is_recorded_as_waiting_only_while_its_owner_is_asked() {
+    let pending = |reason| Ok(RoutineActionStatus::Pending(reason));
+    let log = Arc::new(WaitLog::default());
+    let runner = runner(Sessions {
+        statuses: Mutex::new(
+            [
+                pending(RoutinePendingReason::Running),
+                pending(RoutinePendingReason::Permission),
+                pending(RoutinePendingReason::Elicitation),
+                pending(RoutinePendingReason::Permission),
+                pending(RoutinePendingReason::Running),
+                Ok(RoutineActionStatus::Succeeded),
+            ]
+            .into(),
+        ),
+        ..Default::default()
+    })
+    .with_run_log(log.clone());
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+    runner
+        .run(&owner(), &handle, PROMPT.into(), None)
+        .await
+        .unwrap();
+
+    // Said again after the failure, then not repeated while it still waits.
+    let run_id = handle.session_id;
+    assert_eq!(
+        *log.0.lock().unwrap(),
+        [(run_id, true), (run_id, true), (run_id, false)]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -758,6 +835,7 @@ fn event_run() -> ClaimedEventRun {
                 traceparent: None,
             },
         },
+        joined: Vec::new(),
         action,
         token: ClaimToken::generate(),
         started_at: Utc::now(),

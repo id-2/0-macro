@@ -1,6 +1,7 @@
 //! Part of `scheduled_action`: the domain: models, ports and services. No I/O.
 
 pub mod appearance;
+pub mod block_reasons;
 pub mod catalog;
 pub mod code_check;
 pub mod code_upgrade;
@@ -17,6 +18,7 @@ pub mod ports;
 pub mod program_runner;
 pub mod read_service;
 pub mod routine_limit;
+pub mod run_lifecycle;
 pub mod run_stops;
 pub mod service;
 pub mod sponsorship;

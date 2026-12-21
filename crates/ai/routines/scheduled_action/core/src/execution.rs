@@ -16,14 +16,18 @@ use tracing::Instrument;
 use crate::event_runs::{
     ClaimToken, ClaimedEventRun, EventExecutionResult, EventExecutor, EventRunOutcome,
 };
+use crate::event_trigger::EventReference;
 use crate::models::{
-    ActionExecutionRecord, ExecutionResource, ExecutionResult, InProgressExecution,
-    MAX_ACTION_TIME, ResolvedTaskTarget, RoutineAppsError, RunHistory, RunInfo, ScheduledAction,
-    ScheduledActionUpdate,
+    ActionExecutionRecord, AlreadyRunningError, ExecutionResource, ExecutionResult,
+    InProgressExecution, MAX_ACTION_TIME, ResolvedTaskTarget, RoutineAppsError, RunHistory,
+    RunInfo, ScheduledAction, ScheduledActionUpdate,
 };
 use crate::ports::{
     FinishedRoutineRun, RoutineRun, RoutineRunObserver, RunEnd, RunTarget, RunTrigger,
     ScheduledActionExecutor, ScheduledActionLiveUpdate, ScheduledActionRepo, ScheduledAgentRunner,
+};
+use crate::run_lifecycle::{
+    AlreadyActed, BeginRun, ExternalAction, NewRun, NoRunLog, RunKey, RunLog, RunStatus,
 };
 use crate::run_stops::{RunStops, StopWatch};
 use crate::sponsorship::{
@@ -56,6 +60,8 @@ pub struct ExecutionHandle {
     pub run: Option<RunInfo>,
     /// What fired the routine, for the session this run opens.
     pub firing: Option<trigger_context::origin::RoutineCause>,
+    /// The other events the run takes, for its agent.
+    pub joined_events: Vec<EventReference>,
     /// Verified sponsorship terms grant bound at queue start and re-checked
     /// before sends. This proves consent, scope, and membership, not spending
     /// headroom: the provider gateway reserves the actual hold per send.
@@ -80,6 +86,7 @@ impl Default for ExecutionHandle {
             history: RunHistory::default(),
             run: None,
             firing: None,
+            joined_events: Vec::new(),
             sponsorship: None,
             deadline: None,
             preparation_started: false,
@@ -107,6 +114,7 @@ pub struct InProcessExecutor<Rpo, Live, Runner> {
     admission: Arc<dyn AiAdmissionService>,
     sponsorship: Arc<dyn ScheduledSponsorshipGate>,
     observer: Arc<dyn RoutineRunObserver>,
+    runs: Arc<dyn RunLog>,
     stops: RunStops,
     tracker: TaskTracker,
     cancellation: CancellationToken,
@@ -121,6 +129,7 @@ impl<Rpo, Live, Runner> Clone for InProcessExecutor<Rpo, Live, Runner> {
             admission: self.admission.clone(),
             sponsorship: self.sponsorship.clone(),
             observer: self.observer.clone(),
+            runs: self.runs.clone(),
             stops: self.stops.clone(),
             tracker: self.tracker.clone(),
             cancellation: self.cancellation.clone(),
@@ -150,6 +159,7 @@ where
             admission: Arc::new(DisabledAiAdmissionService),
             sponsorship: Arc::new(DisabledSponsorshipGate),
             observer: Arc::new(()),
+            runs: Arc::new(NoRunLog),
             stops: RunStops::default(),
             tracker,
             cancellation,
@@ -175,6 +185,13 @@ where
     /// Tell `observer` about every run that starts and then ends.
     pub fn with_observer(mut self, observer: Arc<dyn RoutineRunObserver>) -> Self {
         self.observer = observer;
+        self
+    }
+
+    /// Record every run in `runs`, so one firing runs once. Without it nothing
+    /// tells a repeated firing from a new one.
+    pub fn with_run_log(mut self, runs: Arc<dyn RunLog>) -> Self {
+        self.runs = runs;
         self
     }
 
@@ -273,6 +290,77 @@ where
         }
     }
 
+    /// Record that run `run_id` of `action` starts for `firing`.
+    async fn begin(
+        &self,
+        action_id: Uuid,
+        firing: &RoutineRun<'_>,
+        run_id: Uuid,
+        started_at: DateTime<Utc>,
+    ) -> Result<BeginRun> {
+        let run = NewRun {
+            action_id,
+            key: RunKey::of(firing, run_id),
+            run_id,
+            started_at,
+        };
+        tokio::time::timeout(BOOKKEEPING_TIMEOUT, self.runs.begin(run))
+            .await
+            .context("recording a routine run timed out")?
+    }
+
+    /// Record how the run ended and tell the observer. A store that fails
+    /// leaves the run open until the routine's next one closes it.
+    async fn finish(
+        &self,
+        action: &ScheduledAction,
+        run_id: Uuid,
+        finished: Option<FinishedRoutineRun>,
+        result: &Result<()>,
+    ) {
+        let status = match result {
+            Err(error) if error.is::<ExecutionCancelled>() || error.is::<RunStopped>() => {
+                RunStatus::Cancelled
+            }
+            result => RunStatus::of(result),
+        };
+        let closed = self.runs.finish(run_id, status, Utc::now());
+        let stopped = match tokio::time::timeout(BOOKKEEPING_TIMEOUT, closed).await {
+            Ok(Ok(stopped)) => stopped,
+            Ok(Err(error)) => {
+                tracing::error!(?error, action_id = ?action.id, "failed to record how a run ended");
+                false
+            }
+            Err(_) => {
+                tracing::error!(action_id = ?action.id, "recording how a run ended timed out");
+                false
+            }
+        };
+        let Some(finished) = finished else {
+            return;
+        };
+        match result {
+            Err(error) if stopped => self
+                .observer
+                .stopped_after_failures(finished, error.to_string()),
+            _ if action.bot.as_ref().is_some_and(|bot| bot.quiet) => {
+                self.observer.quiet_run_finished(finished);
+            }
+            _ => self.observer.run_finished(finished),
+        }
+    }
+
+    /// Give back a claim whose run never started.
+    async fn give_back(&self, action_id: Uuid, token: ClaimToken) {
+        let release = self.repo.release_action(&action_id, token);
+        if !matches!(
+            tokio::time::timeout(BOOKKEEPING_TIMEOUT, release).await,
+            Ok(Ok(()))
+        ) {
+            tracing::error!(%action_id, "failed to release action claim");
+        }
+    }
+
     /// Close a run that was announced or established a transcript.
     async fn stopped(&self, action: &ScheduledAction, handle: &ExecutionHandle, is_success: bool) {
         if !handle.announced && handle.resource.is_none() {
@@ -304,6 +392,14 @@ struct ExecutionCancelled;
 #[derive(Debug, thiserror::Error)]
 #[error("Stopped")]
 struct RunStopped;
+
+/// Fail a run whose firing had already acted outside Rox, saying what it did.
+fn refuse_repeat(acted_before: Vec<ExternalAction>) -> Result<()> {
+    if acted_before.is_empty() {
+        return Ok(());
+    }
+    Err(AlreadyActed(acted_before).into())
+}
 
 /// End `operation` as [`RunStopped`] once `watch` hears a stop of `run`.
 /// Dropping it triggers local session guards, as a deadline does; the
@@ -464,6 +560,32 @@ where
                     return;
                 }
             };
+            // Recorded before the firing is consumed: a firing given back is
+            // taken over by its next attempt, and one that ran is not run again.
+            let acted_before = match executor
+                .begin(id, &firing, token.as_uuid(), start_time)
+                .await
+            {
+                Ok(BeginRun::Started) => Vec::new(),
+                Ok(BeginRun::ActedBefore(actions)) => actions,
+                Ok(BeginRun::AlreadyRan) => {
+                    // Its time was never moved on; do that now.
+                    if let Err(error) = executor.repo.update_next_run_at(&id).await {
+                        tracing::error!(?error, action_id = %id, "failed to pass a firing that ran");
+                    }
+                    executor.give_back(id, token).await;
+                    let _ = ready_tx.send(Err(AlreadyRunningError { action_id: id }.into()));
+                    return;
+                }
+                Err(error) => {
+                    tracing::error!(?error, action_id = %id, "failed to record a run");
+                    executor.give_back(id, token).await;
+                    let _ = ready_tx.send(Err(anyhow::anyhow!(
+                        "Couldn't start this run; it will be retried if it was scheduled."
+                    )));
+                    return;
+                }
+            };
             // Consume a scheduled firing before anything runs. If this process
             // dies mid-run, its claim goes stale and the poller would otherwise
             // find the same firing due and repeat every step's side effects;
@@ -479,13 +601,7 @@ where
                     // run bookkeeping later could repeat every step. Give the
                     // claim back untouched; the poller retries the firing.
                     tracing::error!(action_id = %id, "failed to consume the scheduled firing");
-                    let release = executor.repo.release_action(&id, token);
-                    if !matches!(
-                        tokio::time::timeout(BOOKKEEPING_TIMEOUT, release).await,
-                        Ok(Ok(()))
-                    ) {
-                        tracing::error!(action_id = %id, "failed to release action claim");
-                    }
+                    executor.give_back(id, token).await;
                     let _ = ready_tx.send(Err(anyhow::anyhow!(
                         "Couldn't start this scheduled run; it will be retried."
                     )));
@@ -500,6 +616,7 @@ where
                 ..ExecutionHandle::for_run(token)
             };
             let execution = async {
+                refuse_repeat(acted_before)?;
                 let resource = executor.prepare(&action, &mut handle).await?;
                 if let Some(ready_tx) = ready_tx.take() {
                     let _ = ready_tx.send(Ok(InProgressExecution {
@@ -530,9 +647,12 @@ where
                 _ => RunTrigger::Manual,
             };
             let parent_name = executor.parent_name(&action).await;
-            if let Some(run) = finished_run(&action, parent_name, trigger, start_time, &result) {
-                executor.observer.run_finished(run);
-            }
+            let finished = finished_run(&action, parent_name, trigger, start_time, &result);
+            // Before the next firing is computed: the ones that came due
+            // meanwhile are recorded from the stored one.
+            executor
+                .finish(&action, token.as_uuid(), finished, &result)
+                .await;
             let record = execution_record(&action, &handle, start_time, &result);
             let end_time = record.end_time;
             let bookkeeping = async {
@@ -605,6 +725,7 @@ where
         let deadline = run.deadline.min(run.started_at + MAX_ACTION_TIME);
         let mut handle = ExecutionHandle {
             firing: Some(RoutineRun::Event(&run.run).cause()),
+            joined_events: run.joined.clone(),
             deadline: Some(deadline),
             ..ExecutionHandle::for_run(run.token)
         };
@@ -615,6 +736,19 @@ where
             }
         };
         let execution = async {
+            let begun = self
+                .begin(
+                    run.run.pending.action_id,
+                    &RoutineRun::Event(&run.run),
+                    run.token.as_uuid(),
+                    run.started_at,
+                )
+                .await?;
+            match begun {
+                BeginRun::Started => {}
+                BeginRun::ActedBefore(actions) => refuse_repeat(actions)?,
+                BeginRun::AlreadyRan => anyhow::bail!("this event already ran its routine"),
+            }
             handle.sponsorship = self.sponsorship.authorize_queue_start(&run.action).await?;
             self.prepare(&run.action, &mut handle).await?;
             // Eligibility re-check only; provider sends reserve their own holds.
@@ -637,11 +771,9 @@ where
         }
         let trigger = RunTrigger::Event(run.run.pending.event.event_name());
         let parent_name = self.parent_name(&run.action).await;
-        if let Some(finished) =
-            finished_run(&run.action, parent_name, trigger, run.started_at, &result)
-        {
-            self.observer.run_finished(finished);
-        }
+        let finished = finished_run(&run.action, parent_name, trigger, run.started_at, &result);
+        self.finish(&run.action, run.token.as_uuid(), finished, &result)
+            .await;
         let record = execution_record(&run.action, &handle, run.started_at, &result);
         let _ = tokio::time::timeout(
             BOOKKEEPING_TIMEOUT,

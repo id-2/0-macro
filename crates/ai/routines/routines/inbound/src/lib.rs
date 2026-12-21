@@ -24,6 +24,14 @@ pub struct RoutineToolContext {
     pub service: Option<Arc<dyn RoutineService>>,
 }
 impl RoutineToolContext {
+    /// Run the tools as agent `agent_id`, so the scheduler holds a personal
+    /// bot to what it may change.
+    pub fn with_actor(self, agent_id: Uuid) -> Self {
+        Self {
+            service: self.service.map(|service| service.acting_as(agent_id)),
+        }
+    }
+
     fn service(&self) -> ToolResult<&dyn RoutineService> {
         self.service.as_deref().ok_or_else(|| {
             error(anyhow::anyhow!(
@@ -161,7 +169,8 @@ impl AsyncTool<RoutineToolContext> for ReadRoutine {
 #[derive(Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RoutineChange {
-    /// Pause or resume without rewriting configuration.
+    /// Pause or resume without rewriting configuration. Only the user can
+    /// resume a personal bot's routine.
     Enabled {
         /// New activation state.
         enabled: bool,

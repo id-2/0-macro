@@ -16,6 +16,7 @@ use agent_session_core::model::SessionVisibility;
 use bots_core::models::AgentMcpServer;
 use routine_program::{AgentStep, StepRecord};
 
+use super::block_reasons::{BlockReason, BotRoutine, OwnerDecision};
 use super::event_runs::ConfigurationRevision;
 use super::event_trigger::ActionTrigger;
 use super::routine_limit::RoutineLimit;
@@ -374,6 +375,26 @@ pub enum ActionPolicyError {
     SponsorshipSessionRequired,
     #[error("{0}")]
     InvalidSponsorshipTerms(String),
+    /// A program asked for something about a personal bot's routines that is
+    /// its owner's to decide.
+    #[error("{0}. Tell them what you would change and let them do it.")]
+    NeedsOwner(OwnerDecision),
+    #[error(
+        "a personal bot's routine has one Ask AI step, run by that bot, and no code steps or \
+         sub-routines"
+    )]
+    BotRoutineOnlyAsksBot,
+    #[error("this routine belongs to another bot; create a new routine for a different agent")]
+    BelongsToOtherBot,
+    #[error("this routine doesn't belong to a personal bot")]
+    NotBotRoutine,
+    #[error("this routine is stopped ({}); lift that before running it", reason_list(.0))]
+    Blocked(Vec<BlockReason>),
+}
+
+fn reason_list(reasons: &[BlockReason]) -> String {
+    let reasons: Vec<&str> = reasons.iter().map(|reason| reason.as_str()).collect();
+    reasons.join(", ")
 }
 
 impl ActionPolicyError {
@@ -490,16 +511,30 @@ pub struct RunningRun {
     pub run_id: Uuid,
 }
 
-/// How a create request says it comes from a routine's run. All of it comes
-/// from the request's signed credential, never from its body.
+/// Who sends a write, and the run or agent it comes from. All of it comes
+/// from the request's credential, never from its body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunCaller {
     /// The routine a code step's credential is signed for.
     pub routine: Option<Uuid>,
     /// The code-mode invocation of an agent session, validated against it.
     pub correlation: Option<Uuid>,
+    /// The agent an internal service calls for, when it names one.
+    pub agent: Option<BotId>,
     /// Whether a person or a program sends the request.
     pub requester: Requester,
+}
+
+/// A request that comes from no known run or agent.
+impl From<Requester> for RunCaller {
+    fn from(requester: Requester) -> Self {
+        Self {
+            routine: None,
+            correlation: None,
+            agent: None,
+            requester,
+        }
+    }
 }
 
 /// Who sends a request, as far as a routine's identity goes: only a person
@@ -645,6 +680,9 @@ pub struct ScheduledAction {
     /// it follows and the run that created it.
     #[serde(default)]
     pub sub_routine: Option<SubRoutine>,
+    /// Set on a routine that belongs to its owner's personal bot.
+    #[serde(default)]
+    pub bot: Option<BotRoutine>,
 }
 
 impl ScheduledAction {

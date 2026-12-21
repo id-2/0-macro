@@ -20,6 +20,7 @@ import type {
   RoutineListSource,
   RoutineRowOperations,
 } from '../context/routine-sources';
+import { readBlockReasons } from '../core/block-reasons';
 import { pendingCodeReview, taskSdk } from '../core/code-review';
 import type { DraftTemplate, ScheduleDraft } from '../core/draft';
 import type { UnusableItem } from '../core/knobs';
@@ -90,6 +91,7 @@ function toRoutine(schedule: ScheduledActionResponse): RoutineSnapshot {
           pausedByParent: schedule.sub_routine.paused_by_parent ?? false,
         }
       : undefined,
+    blockReasons: readBlockReasons(schedule),
   };
 }
 

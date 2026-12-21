@@ -1,4 +1,5 @@
 use super::appearance::{AppearanceSet, ChangeAppearance};
+use super::block_reasons::RoutinePreferences;
 use super::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision};
 use super::event_trigger::{EventName, EventReference};
 use super::execution::ExecutionHandle;
@@ -373,7 +374,7 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         input: ActionConfiguration,
         template_id: Uuid,
         appearance: EntityAppearance,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// `create_action` for a routine saved from routine suggestion
@@ -384,7 +385,7 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         principal: &CreationPrincipal,
         input: ActionConfiguration,
         suggestion_id: Uuid,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Actions `user_id` can access, within `scope`. Legacy clients see cron
@@ -397,11 +398,15 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         scope: ListScope,
     ) -> impl Future<Output = Result<Vec<ListedAction>>> + Send;
 
+    /// Replace the routine's configuration. A program can't switch on a
+    /// personal bot's routine, and its change of what one does waits for the
+    /// owner to try it out; a program that acts for a personal bot can't
+    /// change what any other routine does either (`NeedsOwner`).
     fn update_action(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Change the owner's routine presentation without changing its execution revision.
@@ -412,12 +417,24 @@ pub trait ScheduledActionService: Send + Sync + 'static {
     ) -> impl Future<Output = Result<EntityAppearance>> + Send;
 
     /// Change activation without touching configuration. Requesting the
-    /// current state returns the stored action unchanged.
+    /// current state returns the stored action unchanged, except that its
+    /// owner switching on a routine that repeated failures stopped resumes
+    /// it. The owner switching a personal bot's routine on agrees to pay for
+    /// its runs, each up to the cap on one run; a program can't.
     fn set_enabled(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send;
+
+    /// Change the priority and notifications of a personal bot's routine,
+    /// for its owner alone. `NotBotRoutine` for any other routine.
+    fn set_preferences(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        preferences: RoutinePreferences,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     fn delete_action(
@@ -896,7 +913,7 @@ pub trait RoutineTemplateService: Send + Sync + 'static {
         principal: &CreationPrincipal,
         template_id: Uuid,
         input: ActionConfiguration,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 }
 
@@ -1471,6 +1488,19 @@ pub struct FinishedRoutineRun {
 /// Called on the run's task, so implementations must be quick or spawn.
 pub trait RoutineRunObserver: Send + Sync + 'static {
     fn run_finished(&self, run: FinishedRoutineRun);
+
+    /// A run of a routine whose owner wants no word of its successes.
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        self.run_finished(run);
+    }
+
+    /// The failed run after which its bot's routine stopped, told once per
+    /// stop whether or not the routine is quiet. `error` is why this last run
+    /// failed, for its owner alone: it can quote their data.
+    fn stopped_after_failures(&self, run: FinishedRoutineRun, error: String) {
+        let _ = error;
+        self.run_finished(run);
+    }
 }
 
 impl RoutineRunObserver for () {
@@ -1482,5 +1512,15 @@ impl<First: RoutineRunObserver, Second: RoutineRunObserver> RoutineRunObserver f
     fn run_finished(&self, run: FinishedRoutineRun) {
         self.0.run_finished(run.clone());
         self.1.run_finished(run);
+    }
+
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        self.0.quiet_run_finished(run.clone());
+        self.1.quiet_run_finished(run);
+    }
+
+    fn stopped_after_failures(&self, run: FinishedRoutineRun, error: String) {
+        self.0.stopped_after_failures(run.clone(), error.clone());
+        self.1.stopped_after_failures(run, error);
     }
 }

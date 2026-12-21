@@ -9,6 +9,7 @@ use super::*;
 use crate::event_rollout::EventRoutineRollout;
 use crate::event_trigger::{ConditionRequirement, EventName};
 use crate::models::{ConditionResult, MAX_ACTION_TIME};
+use crate::run_lifecycle::MAX_QUEUED_EVENTS;
 use crate::sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate, SponsorshipDenied};
 
 /// How long after admission a condition that cannot be checked is retried
@@ -147,70 +148,9 @@ impl<
         else {
             return self.cancel(&pending, CancellationReason::Superseded).await;
         };
-        if let Err(reason) = configuration.check_pending(&pending) {
-            return self.cancel(&pending, reason).await;
-        }
-        let Owner::User(owner) = &configuration.owner else {
-            return self
-                .cancel(&pending, CancellationReason::NotUserOwned)
-                .await;
-        };
-        let rollout = async {
-            let events = self.rollout.enabled_for(owner).await?;
-            // A task date trigger needs its own rollout too; without it the
-            // run is cancelled like one without event routines.
-            let events = events
-                && (!pending.event.event_name().is_task_date()
-                    || self.rollout.task_dates_enabled_for(owner).await?);
-            if !events || pending.event.labels_gained().is_empty() {
-                return Ok((events, true));
-            }
-            Ok((true, self.rollout.email_labels_enabled_for(owner).await?))
-        };
-        let labels_enabled = match rollout.await {
-            Ok((true, labels)) => labels,
-            Ok((false, _)) => return self.cancel(&pending, CancellationReason::NotEnabled).await,
-            // An unreadable flag leaves the run pending, like authorization
-            // below, until the retry window closes.
-            Err(error) if Utc::now() < pending.admitted_at + CONDITION_RETRY_WINDOW => {
-                return Err(error);
-            }
-            Err(error) => {
-                tracing::warn!(
-                    action_id = %pending.action_id,
-                    ?error,
-                    outcome = "rollout_unavailable",
-                    "cancelling event run whose rollout flag could not be read"
-                );
-                return self.cancel(&pending, CancellationReason::NotEnabled).await;
-            }
-        };
-        // Without their rollout, label filters take no part: a run only they
-        // took is cancelled, and one a receipt filter took too is weighed as
-        // plain received mail, under that filter's condition.
-        let event = if labels_enabled {
-            pending.event.clone()
-        } else {
-            pending.event.without_labels()
-        };
-        if !labels_enabled
-            && (event.event_name() == EventName::EmailLabeled
-                || !configuration
-                    .filters
-                    .matches(&event, configuration.activated_at))
-        {
-            return self.cancel(&pending, CancellationReason::NotEnabled).await;
-        }
-        // Unavailability propagates without cancelling or claiming queued work.
-        let Some(access) = self.access.authorize(owner, &pending.event).await? else {
-            return self
-                .cancel(&pending, CancellationReason::AccessDenied)
-                .await;
-        };
-        let authorized = match AuthorizedEventRun::prepare(pending.clone(), &configuration, access)
-        {
-            Ok(run) => run,
-            Err(reason) => return self.cancel(&pending, reason).await,
+        let authorized = match self.authorize(&pending, &configuration).await? {
+            Eligible::Yes(authorized) => authorized,
+            Eligible::Ended(result) => return Ok(result),
         };
         if let Err(error) = self
             .sponsorship
@@ -227,20 +167,252 @@ impl<
         // The run's id from here on: its condition check's AI, its history
         // when skipped, and its claim all carry it.
         let token = ClaimToken::generate();
+        let authorized = match self.weigh(authorized, &configuration, token).await? {
+            Eligible::Yes(authorized) => authorized.run,
+            Eligible::Ended(result) => return Ok(result),
+        };
+        let queued = if configuration.takes_queued_events {
+            self.queued_with(&pending, &configuration).await?
+        } else {
+            Vec::new()
+        };
+        let mut cancellation = std::pin::pin!(cancellation);
+        // Authorization may have been in flight when intake stopped. Do not
+        // start a fresh claim after shutdown; already-started claims are terminal.
+        if cancellation.as_mut().now_or_never().is_some() {
+            return Ok(DispatchResult::NotStarted);
+        }
+        let started_at = Utc::now();
+        let Some(mut run) = self
+            .repository
+            .claim(authorized, token, started_at, started_at + MAX_ACTION_TIME)
+            .await?
+        else {
+            return Ok(DispatchResult::NotStarted);
+        };
+        if !queued.is_empty() {
+            run.joined = self.join(pending.action_id, token, queued).await;
+        }
+        // The committed claim is the linearization point. Do not reload config
+        // or undo execution for a disable/update after this point.
+        let execution = self.executor.execute(&run, cancellation).await;
+        let finalized = self
+            .repository
+            .finalize(FinalizeEventRun {
+                key: run.run.pending.key(),
+                token: run.token,
+                finished_at: Utc::now(),
+                execution,
+            })
+            .await?;
+        Ok(DispatchResult::Finished(finalized))
+    }
+}
+
+/// A pending run its owner may still have, with the event as the filters that
+/// take part see it.
+struct EligibleRun {
+    run: AuthorizedEventRun,
+    event: EventReference,
+}
+
+/// Whether a pending run goes on.
+enum Eligible {
+    Yes(Box<EligibleRun>),
+    /// It was cancelled or skipped.
+    Ended(DispatchResult),
+}
+
+impl<
+    R: EventRunRepository,
+    A: CurrentOwnerAccess,
+    E: EventExecutor,
+    O: EventRoutineRollout,
+    C: EventConditionCheck,
+> EventDispatchService<R, A, E, O, C>
+{
+    /// The other events waiting for `head`'s routine that its owner may still
+    /// have and whose conditions hold, oldest first. The rest end here, as
+    /// they would on their own turn; one that can't be checked now waits.
+    async fn queued_with(
+        &self,
+        head: &PendingEventRun,
+        configuration: &EventActionConfiguration,
+    ) -> Result<Vec<EventReference>, Report> {
+        let waiting = self
+            .repository
+            .queued_runs(head.action_id, MAX_QUEUED_EVENTS.try_into()?)
+            .await?;
+        let mut queued = Vec::new();
+
+        for pending in waiting {
+            if pending.key() == head.key() {
+                continue;
+            }
+            let checked = async {
+                match self.authorize(&pending, configuration).await? {
+                    // Its condition's AI is recorded under an id of its own,
+                    // which its history takes when it is skipped.
+                    Eligible::Yes(run) => {
+                        self.weigh(run, configuration, ClaimToken::generate()).await
+                    }
+                    ended => Ok(ended),
+                }
+            };
+            match checked.await {
+                Ok(Eligible::Yes(run)) => queued.push(run.run.pending.event),
+                Ok(Eligible::Ended(_)) => {}
+                Err(_) => tracing::warn!(
+                    action_id = %pending.action_id,
+                    outcome = "queued_event_unchecked",
+                    "leaving a queued event for a later run"
+                ),
+            }
+        }
+        Ok(queued)
+    }
+
+    /// Hand `queued` to the run under claim `token`. A failure leaves them for
+    /// the next run: this one goes on with the event it claimed.
+    async fn join(
+        &self,
+        action_id: Uuid,
+        token: ClaimToken,
+        queued: Vec<EventReference>,
+    ) -> Vec<EventReference> {
+        let events: Vec<EventId> = queued.iter().map(EventReference::event_id).collect();
+        match self.repository.join_queued(action_id, token, &events).await {
+            Ok(joined) => queued
+                .into_iter()
+                .filter(|event| joined.contains(&event.event_id()))
+                .collect(),
+            Err(_) => {
+                tracing::warn!(%action_id, "could not hand queued events to a run");
+                Vec::new()
+            }
+        }
+    }
+
+    /// Whether `pending`'s owner still wants and may have its event.
+    async fn authorize(
+        &self,
+        pending: &PendingEventRun,
+        configuration: &EventActionConfiguration,
+    ) -> Result<Eligible, Report> {
+        if let Err(reason) = configuration.check_pending(pending) {
+            return self.cancel(pending, reason).await.map(Eligible::Ended);
+        }
+        let Owner::User(owner) = &configuration.owner else {
+            return self
+                .cancel(pending, CancellationReason::NotUserOwned)
+                .await
+                .map(Eligible::Ended);
+        };
+        let rollout = async {
+            let events = self.rollout.enabled_for(owner).await?;
+            // A task date trigger needs its own rollout too; without it the
+            // run is cancelled like one without event routines.
+            let events = events
+                && (!pending.event.event_name().is_task_date()
+                    || self.rollout.task_dates_enabled_for(owner).await?);
+            if !events || pending.event.labels_gained().is_empty() {
+                return Ok((events, true));
+            }
+            Ok((true, self.rollout.email_labels_enabled_for(owner).await?))
+        };
+        let labels_enabled = match rollout.await {
+            Ok((true, labels)) => labels,
+            Ok((false, _)) => {
+                return self
+                    .cancel(pending, CancellationReason::NotEnabled)
+                    .await
+                    .map(Eligible::Ended);
+            }
+            // An unreadable flag leaves the run pending, like authorization
+            // below, until the retry window closes.
+            Err(error) if Utc::now() < pending.admitted_at + CONDITION_RETRY_WINDOW => {
+                return Err(error);
+            }
+            Err(error) => {
+                tracing::warn!(
+                    action_id = %pending.action_id,
+                    ?error,
+                    outcome = "rollout_unavailable",
+                    "cancelling event run whose rollout flag could not be read"
+                );
+                return self
+                    .cancel(pending, CancellationReason::NotEnabled)
+                    .await
+                    .map(Eligible::Ended);
+            }
+        };
+        // Without their rollout, label filters take no part: a run only they
+        // took is cancelled, and one a receipt filter took too is weighed as
+        // plain received mail, under that filter's condition.
+        let event = if labels_enabled {
+            pending.event.clone()
+        } else {
+            pending.event.without_labels()
+        };
+        if !labels_enabled
+            && (event.event_name() == EventName::EmailLabeled
+                || !configuration
+                    .filters
+                    .matches(&event, configuration.activated_at))
+        {
+            return self
+                .cancel(pending, CancellationReason::NotEnabled)
+                .await
+                .map(Eligible::Ended);
+        }
+        // Unavailability propagates without cancelling or claiming queued work.
+        let Some(access) = self.access.authorize(owner, &pending.event).await? else {
+            return self
+                .cancel(pending, CancellationReason::AccessDenied)
+                .await
+                .map(Eligible::Ended);
+        };
+        match AuthorizedEventRun::prepare(pending.clone(), configuration, access) {
+            Ok(run) => Ok(Eligible::Yes(Box::new(EligibleRun { run, event }))),
+            Err(reason) => self.cancel(pending, reason).await.map(Eligible::Ended),
+        }
+    }
+
+    /// Whether the conditions on `eligible`'s event hold, their AI recorded
+    /// under the run id `token`.
+    async fn weigh(
+        &self,
+        eligible: Box<EligibleRun>,
+        configuration: &EventActionConfiguration,
+        token: ClaimToken,
+    ) -> Result<Eligible, Report> {
+        let pending = &eligible.run.pending;
+        let Owner::User(owner) = &configuration.owner else {
+            return self
+                .cancel(pending, CancellationReason::NotUserOwned)
+                .await
+                .map(Eligible::Ended);
+        };
         if let ConditionRequirement::AnyOf(conditions) =
-            configuration.filters.condition_requirement(&event)
+            configuration.filters.condition_requirement(&eligible.event)
         {
             match self
                 .conditions
-                .check(owner, &authorized, &conditions, configuration.usage(token))
+                .check(
+                    owner,
+                    &eligible.run,
+                    &conditions,
+                    configuration.usage(token),
+                )
                 .await
             {
                 Ok(ConditionVerdict::Met(_)) => {}
                 Ok(ConditionVerdict::NotMet(probability)) => {
                     let probability = probability.get();
                     return self
-                        .skip(&pending, ConditionResult::NotMet { probability }, token)
-                        .await;
+                        .skip(pending, ConditionResult::NotMet { probability }, token)
+                        .await
+                        .map(Eligible::Ended);
                 }
                 // Unavailability leaves the run pending for a later attempt
                 // until the window closes, like authorization above.
@@ -257,37 +429,12 @@ impl<
                         "skipping event run whose condition could not be checked"
                     );
                     return self
-                        .skip(&pending, ConditionResult::Unavailable, token)
-                        .await;
+                        .skip(pending, ConditionResult::Unavailable, token)
+                        .await
+                        .map(Eligible::Ended);
                 }
             }
         }
-        let mut cancellation = std::pin::pin!(cancellation);
-        // Authorization may have been in flight when intake stopped. Do not
-        // start a fresh claim after shutdown; already-started claims are terminal.
-        if cancellation.as_mut().now_or_never().is_some() {
-            return Ok(DispatchResult::NotStarted);
-        }
-        let started_at = Utc::now();
-        let Some(run) = self
-            .repository
-            .claim(authorized, token, started_at, started_at + MAX_ACTION_TIME)
-            .await?
-        else {
-            return Ok(DispatchResult::NotStarted);
-        };
-        // The committed claim is the linearization point. Do not reload config
-        // or undo execution for a disable/update after this point.
-        let execution = self.executor.execute(&run, cancellation).await;
-        let finalized = self
-            .repository
-            .finalize(FinalizeEventRun {
-                key: run.run.pending.key(),
-                token: run.token,
-                finished_at: Utc::now(),
-                execution,
-            })
-            .await?;
-        Ok(DispatchResult::Finished(finalized))
+        Ok(Eligible::Yes(eligible))
     }
 }

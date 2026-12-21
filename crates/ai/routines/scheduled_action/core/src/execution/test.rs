@@ -447,6 +447,7 @@ fn action() -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 fn executor(repo: Repo, runner: Runner) -> InProcessExecutor<Repo, Live, Runner> {
@@ -486,6 +487,7 @@ fn event_run() -> ClaimedEventRun {
             ),
             pending,
         },
+        joined: Vec::new(),
         action,
         token: ClaimToken::generate(),
         started_at: Utc::now(),
@@ -1079,6 +1081,192 @@ async fn interrupted_runs_are_reported_as_interrupted() {
     assert_eq!(ends(&observer)[0].2, RunEnd::Interrupted);
 }
 
+/// A run log that answers every start with `begin` and every end with
+/// `stops`.
+struct Log {
+    begin: BeginRun,
+    stops: bool,
+    begun: Mutex<Vec<NewRun>>,
+    finished: Mutex<Vec<(Uuid, RunStatus)>>,
+}
+
+impl Log {
+    fn answering(begin: BeginRun, stops: bool) -> Arc<Self> {
+        Arc::new(Self {
+            begin,
+            stops,
+            begun: Mutex::default(),
+            finished: Mutex::default(),
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl RunLog for Log {
+    async fn begin(&self, run: NewRun) -> Result<BeginRun> {
+        self.begun.lock().unwrap().push(run);
+        Ok(self.begin.clone())
+    }
+
+    async fn finish(&self, run_id: Uuid, status: RunStatus, _: DateTime<Utc>) -> Result<bool> {
+        self.finished.lock().unwrap().push((run_id, status));
+        Ok(self.stops)
+    }
+
+    async fn set_waiting(&self, _: Uuid, _: bool) -> Result<()> {
+        unimplemented!()
+    }
+
+    async fn record_external_action(
+        &self,
+        _: Uuid,
+        _: &str,
+        _: &str,
+    ) -> Result<(), crate::run_lifecycle::RecordActionError> {
+        unimplemented!()
+    }
+}
+
+#[tokio::test]
+async fn a_run_is_recorded_under_what_started_it_and_how_it_ended() {
+    let scheduled = action();
+    let log = Log::answering(BeginRun::Started, false);
+    let first = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+    first.execute_action(scheduled.clone()).await.unwrap();
+    first.cancellation.cancel();
+    drain(&first).await;
+
+    let run = log.begun.lock().unwrap()[0];
+    assert_eq!(Some(run.action_id), scheduled.id);
+    assert_eq!(run.key, RunKey::Planned(scheduled.next_run_at.unwrap()));
+    assert_eq!(
+        first.repo.records.lock().unwrap()[0].id,
+        Some(run.run_id),
+        "the run and its history share an id"
+    );
+    // A shutdown isn't a failure of the routine's work.
+    assert_eq!(
+        *log.finished.lock().unwrap(),
+        [(run.run_id, RunStatus::Cancelled)]
+    );
+
+    let log = Log::answering(BeginRun::Started, false);
+    let failing = Runner {
+        fail_run: true,
+        ..Runner::default()
+    };
+    failing.finish.cancel();
+    let second = executor(Repo::default(), failing).with_run_log(log.clone());
+    let event = event_run();
+    second.execute(&event, std::future::pending()).await;
+    assert_eq!(
+        log.begun.lock().unwrap()[0].key,
+        RunKey::Event(event.run.pending.event.event_id())
+    );
+    assert_eq!(
+        *log.finished.lock().unwrap(),
+        [(event.token.as_uuid(), RunStatus::Failed)]
+    );
+}
+
+#[tokio::test]
+async fn a_repeat_of_a_firing_that_already_acted_fails_with_what_it_did() {
+    let sent = ExternalAction {
+        kind: "send_email".into(),
+        summary: "Sent the report to ada@example.com".into(),
+    };
+    let log = Log::answering(BeginRun::ActedBefore(vec![sent]), false);
+    let scheduled = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+    assert!(scheduled.execute_action(action()).await.is_err());
+    drain(&scheduled).await;
+    let by_event = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+    let result = by_event.execute(&event_run(), std::future::pending()).await;
+
+    assert_eq!(result.outcome, EventRunOutcome::Failed);
+    let records = scheduled.repo.records.lock().unwrap();
+    for record in [&records[0], &result.record.unwrap()] {
+        let error = record.result["error"].as_str().unwrap();
+        assert!(
+            error.contains("Sent the report to ada@example.com"),
+            "{error}"
+        );
+    }
+    for executor in [&scheduled, &by_event] {
+        assert_eq!(executor.runner.preparations.load(Ordering::SeqCst), 0);
+        assert_eq!(executor.runner.calls.load(Ordering::SeqCst), 0);
+    }
+}
+
+#[tokio::test]
+async fn a_firing_that_already_ran_is_passed_over() {
+    let log = Log::answering(BeginRun::AlreadyRan, false);
+    let executor = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+
+    let refused = executor.execute_action(action()).await.unwrap_err();
+
+    assert!(refused.is::<AlreadyRunningError>());
+    drain(&executor).await;
+    assert_eq!(executor.runner.calls.load(Ordering::SeqCst), 0);
+    // Moved on, or the dispatcher would find it due for ever.
+    assert_eq!(executor.repo.rescheduled.load(Ordering::SeqCst), 1);
+    assert_eq!(executor.repo.releases.load(Ordering::SeqCst), 1);
+    assert!(executor.repo.records.lock().unwrap().is_empty());
+}
+
+/// What an observer was told: the plain runs, the quiet ones and the stops.
+#[derive(Default)]
+struct Told {
+    runs: Mutex<Vec<RunEnd>>,
+    quiet: Mutex<Vec<RunEnd>>,
+    stops: Mutex<Vec<String>>,
+}
+
+impl RoutineRunObserver for Told {
+    fn run_finished(&self, run: FinishedRoutineRun) {
+        self.runs.lock().unwrap().push(run.end);
+    }
+
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        self.quiet.lock().unwrap().push(run.end);
+    }
+
+    fn stopped_after_failures(&self, _: FinishedRoutineRun, error: String) {
+        self.stops.lock().unwrap().push(error);
+    }
+}
+
+#[tokio::test]
+async fn a_quiet_routine_still_tells_its_owner_that_failures_stopped_it() {
+    let mut quiet = action();
+    let mut bot = crate::block_reasons::BotRoutine::new(bot_id::ROX_NEW_BOT_ID);
+    bot.quiet = true;
+    quiet.bot = Some(bot);
+
+    for stops in [false, true] {
+        let told = Arc::new(Told::default());
+        let runner = Runner {
+            fail_run: true,
+            ..Runner::default()
+        };
+        runner.finish.cancel();
+        let executor = executor(Repo::default(), runner)
+            .with_observer(told.clone())
+            .with_run_log(Log::answering(BeginRun::Started, stops));
+        executor.execute_action(quiet.clone()).await.unwrap();
+        drain(&executor).await;
+
+        assert!(told.runs.lock().unwrap().is_empty());
+        let (quietly, stopped) = (told.quiet.lock().unwrap(), told.stops.lock().unwrap());
+        if stops {
+            assert!(quietly.is_empty());
+            assert_eq!(*stopped, ["agent stream failed"]);
+        } else {
+            assert_eq!(*quietly, [RunEnd::Failed]);
+            assert!(stopped.is_empty());
+        }
+    }
+}
+
 #[tokio::test]
 async fn event_runs_report_the_event_that_fired_them() {
     let (executor, observer) = observed(executor(Repo::default(), Runner::default()));
@@ -1506,7 +1694,9 @@ async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
     let mut queued = action();
     queued.task["sdk"] = json!("0.3.0+ctx.a");
     let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
-    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(
+        Arc::clone(&repo),
+    ));
     gate.confirm_current_test_helper(&queued).await;
 
     let repo_hook = Arc::clone(&repo);
@@ -1536,7 +1726,10 @@ async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
     assert_eq!(runner.calls.load(Ordering::SeqCst), 1);
     use crate::sponsorship::ScheduledSponsorshipGate;
     let view = gate.view_sponsorship(&queued).await.unwrap();
-    assert_eq!(view.status, crate::sponsorship::SponsorshipStatus::Confirmed);
+    assert_eq!(
+        view.status,
+        crate::sponsorship::SponsorshipStatus::Confirmed
+    );
 }
 
 #[tokio::test]

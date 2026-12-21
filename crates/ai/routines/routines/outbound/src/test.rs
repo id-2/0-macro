@@ -276,6 +276,40 @@ async fn delete_and_run_now_call_the_owner_routes() {
     }
 }
 
+/// The scheduler holds a personal bot to what it may change only when it is
+/// told whose call it is, and the bot has to hear what its routine waits for.
+#[tokio::test]
+async fn an_agents_calls_name_it_and_report_what_blocks_its_routine() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/scheduled-action", listener.local_addr().unwrap());
+    let bot = Uuid::from_u128(9);
+    let paused = serde_json::json!({
+        "id": Uuid::from_u128(7), "name": "Check in", "enabled": false,
+        "trigger": { "type": "cron", "schedule": "0 0 9 * * *", "timezone": "UTC" },
+        "task": { "agent": { "bot_id": bot }, "prompt": "", "user_prompt": "Check in" },
+        "next_run_at": null,
+        "bot": {
+            "bot_id": bot, "priority": "normal", "quiet": false,
+            "block_reasons": ["awaiting_dry_run"],
+        },
+    })
+    .to_string();
+    let server = serve_responses(listener, vec![("200 OK", paused)]);
+    let client = RoutineClient::new(&url, "test-internal-key")
+        .unwrap()
+        .acting_as(bot);
+    let user = RoxUserIdStr::parse_from_str("macro|routine@example.com").unwrap();
+
+    let routine = client
+        .set_enabled(&user, Uuid::from_u128(7), false)
+        .await
+        .unwrap();
+
+    assert_eq!(routine.blocked_by, ["awaiting_dry_run"]);
+    let requests = server.await.unwrap();
+    assert!(requests[0].contains(&format!("{ACTING_AGENT_HEADER}: {bot}\r\n")));
+}
+
 #[tokio::test]
 async fn run_now_explains_an_exhausted_ai_allowance() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

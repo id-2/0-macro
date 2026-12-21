@@ -171,6 +171,7 @@ pub(super) fn action(owner: Owner, events: bool) -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 

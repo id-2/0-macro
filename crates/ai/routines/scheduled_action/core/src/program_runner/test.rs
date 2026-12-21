@@ -149,6 +149,7 @@ pub(crate) fn action(task: Value) -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 
@@ -212,6 +213,28 @@ async fn legacy_agent_routines_open_up_front_and_prompt_with_event_ids_when_it_i
         serde_json::to_value(&handle.steps).unwrap(),
         json!([{ "path": "0", "kind": "agent" }])
     );
+}
+
+#[tokio::test]
+async fn an_agent_is_told_every_event_its_run_took() {
+    let fixture = Fixture::new(Agents::default());
+    let action = action(json!({ "model": "m", "prompt": "", "user_prompt": "Summarize it" }));
+    let run = email_run(&action);
+    let joined: Vec<_> = (0..2).map(|_| email_run(&action).pending.event).collect();
+    let mut handle = ExecutionHandle::default();
+    handle.joined_events = joined.clone();
+    fixture.runner.prepare(&action, &mut handle).await.unwrap();
+    fixture
+        .runner
+        .run(&action, &mut handle, RoutineRun::Event(&run))
+        .await
+        .unwrap();
+
+    let prompts = fixture.agents.prompts.lock().unwrap();
+    for event in joined.iter().chain([&run.pending.event]) {
+        let id = event.entity_id().unwrap().to_string();
+        assert_eq!(prompts[0].matches(&id).count(), 1, "{}", prompts[0]);
+    }
 }
 
 #[tokio::test]

@@ -75,7 +75,7 @@ impl BotDirectory for PgBotDirectory {
                 .as_ref()
                 .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
             let managed_profile = agent.map(|agent| ManagedAgentProfile {
-                model: agent.default_model,
+                model: agent.run_model().to_owned(),
                 harness: agent.harness,
                 instructions: agent.instructions,
                 mcp_servers: agent.mcp,

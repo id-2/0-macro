@@ -14,6 +14,7 @@ import TrashIcon from '@icon/system/regular/trash-simple.svg';
 import { Button, cn, Dropdown, ToggleSwitch, Tooltip } from '@ui';
 import type { ComponentProps } from 'solid-js';
 import { type Accessor, createSignal, type JSX, Show } from 'solid-js';
+import { RoutineBlockNotice } from '../components/routine-block-notice';
 import { CodeReviewNotice } from '../components/routine-code-review';
 import { RoutineEditor } from '../components/routine-editor';
 import { RoutineRunButton } from '../components/routine-run-button';
@@ -444,6 +445,13 @@ export function RoutineDetailView(props: {
           }
           notice={
             <>
+              <Show when={isOwned() && routine().blockReasons?.length}>
+                <RoutineBlockNotice
+                  reasons={routine().blockReasons ?? []}
+                  resumeDisabled={activationDisabled()}
+                  onResume={() => props.source.setEnabled(true)}
+                />
+              </Show>
               <Show when={isOwned() && props.source.codeReview()}>
                 {(review) => (
                   <CodeReviewNotice

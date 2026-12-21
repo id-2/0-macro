@@ -150,6 +150,12 @@ pub enum CancellationReason {
     ConditionUnavailable,
     /// The owner is not in the event routines rollout.
     NotEnabled,
+    /// A bot's routine was busy and already held as many events as it takes
+    /// ([`crate::run_lifecycle::MAX_QUEUED_EVENTS`]).
+    QueueFull,
+    /// It waited while a bot's routine was busy, and the next run took it with
+    /// the others that did instead of it getting a run of its own.
+    JoinedRun,
 }
 
 /// All outcomes are terminal. In particular, failure and interruption never
@@ -185,6 +191,7 @@ pub enum EventRunState {
 pub struct EventActionConfiguration {
     pub action_id: Uuid,
     pub owner: Owner,
+    /// Its owner has it on and nothing blocks it.
     pub enabled: bool,
     pub revision: ConfigurationRevision,
     pub filters: EventFilters,
@@ -192,6 +199,10 @@ pub struct EventActionConfiguration {
     /// The routine this one follows, when a routine's run created it: its
     /// AI spend totals under that one.
     pub parent_id: Option<Uuid>,
+    /// Whether one run takes every event that waited while the routine was
+    /// busy, as a personal bot's does. Any other routine runs once per event:
+    /// its code reads a single triggering item.
+    pub takes_queued_events: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -335,6 +346,8 @@ impl EventActionConfiguration {
 /// transition do not retroactively undo a run. Execution must not claim again.
 pub struct ClaimedEventRun {
     pub run: AuthorizedEventRun,
+    /// The other events this run takes, oldest first; its owner may read them.
+    pub joined: Vec<EventReference>,
     pub action: ScheduledAction,
     pub token: ClaimToken,
     pub started_at: DateTime<Utc>,
@@ -345,8 +358,10 @@ pub struct ClaimedEventRun {
 pub enum AdmissionResult {
     Admitted,
     AlreadyPresent,
-    /// Deleted, disabled, changed trigger/revision or outside activation.
+    /// Deleted, disabled, blocked, changed trigger/revision or outside activation.
     Ineligible,
+    /// Recorded as dropped: the routine holds as many events as it takes.
+    QueueFull,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -398,7 +413,9 @@ pub trait EventRunRepository: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<EventActionConfiguration>, Report>> + Send;
 
     /// Atomically recheck enabled/event trigger/revision/activation and insert
-    /// ON CONFLICT DO NOTHING. Redelivery after partial fan-out is safe.
+    /// ON CONFLICT DO NOTHING. Redelivery after partial fan-out is safe. A new
+    /// event past [`crate::run_lifecycle::MAX_QUEUED_EVENTS`] pending ones of a
+    /// personal bot's routine is recorded as cancelled, `QueueFull`.
     fn admit(
         &self,
         action_id: Uuid,
@@ -422,6 +439,23 @@ pub trait EventRunRepository: Send + Sync + 'static {
         &self,
         limit: PageSize,
     ) -> impl Future<Output = Result<Vec<PendingEventRun>, Report>> + Send;
+
+    /// One action's pending runs, oldest first.
+    fn queued_runs(
+        &self,
+        action_id: Uuid,
+        limit: PageSize,
+    ) -> impl Future<Output = Result<Vec<PendingEventRun>, Report>> + Send;
+
+    /// End the pending runs of `events` as taken by the action's run under
+    /// claim `token`, which must be the one in progress. The events taken: one
+    /// that is no longer pending is left out.
+    fn join_queued(
+        &self,
+        action_id: Uuid,
+        token: ClaimToken,
+        events: &[EventId],
+    ) -> impl Future<Output = Result<Vec<EventId>, Report>> + Send;
 
     /// Atomically claim action + oldest pending run and transition to started.
     /// Recheck revision, enabled/event trigger and no other active execution

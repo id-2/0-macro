@@ -153,6 +153,90 @@ async fn transient_prestart_errors_leave_pending_but_failed_execution_is_termina
     );
 }
 
+/// Another event for `pending`'s routine, waiting behind it.
+fn queue_behind(repo: &Repo, pending: &PendingEventRun) -> PendingEventRun {
+    let queued = PendingEventRun {
+        event: incoming().normalize().unwrap(),
+        ..pending.clone()
+    };
+    repo.0.lock().unwrap().pending.push(queued.clone());
+    queued
+}
+
+#[tokio::test]
+async fn a_bots_run_takes_every_event_that_waited() {
+    let (repo, access, executor, pending) = setup();
+    repo.0.lock().unwrap().configurations[0].takes_queued_events = true;
+    let waiting: Vec<_> = (0..9)
+        .map(|_| queue_behind(&repo, &pending).event.event_id())
+        .collect();
+    let service = EventDispatchService::new(repo.clone(), access, executor.clone(), ROLLED_OUT);
+
+    dispatch(&service, pending.clone()).await.unwrap();
+
+    assert_eq!(*executor.calls.lock().unwrap(), [pending.key()]);
+    assert_eq!(*executor.joined.lock().unwrap(), [waiting]);
+    let state = repo.0.lock().unwrap();
+    assert!(state.pending.is_empty());
+    assert_eq!(state.finished.len(), 10);
+}
+
+/// Its code reads one triggering item, so an event it never ran for is lost.
+#[tokio::test]
+async fn any_other_routine_runs_once_per_event() {
+    let (repo, access, executor, pending) = setup();
+    let queued = queue_behind(&repo, &pending);
+    let service = EventDispatchService::new(repo.clone(), access, executor.clone(), ROLLED_OUT);
+
+    dispatch(&service, pending).await.unwrap();
+
+    assert_eq!(*executor.joined.lock().unwrap(), [Vec::new()]);
+    assert_eq!(repo.0.lock().unwrap().pending[0].key(), queued.key());
+}
+
+/// A queued event is weighed as it would be on its own turn: one whose
+/// condition doesn't hold is skipped, not handed over.
+#[tokio::test]
+async fn a_bots_run_takes_only_queued_events_that_meet_the_condition() {
+    let (repo, access, executor, pending) = setup();
+    {
+        let mut state = repo.0.lock().unwrap();
+        state.configurations[0].takes_queued_events = true;
+        state.configurations[0].filters = serde_json::from_value(
+            json!([{"events":["document.updated"], "condition": "Is it a contract?"}]),
+        )
+        .unwrap();
+    }
+    let unmet = queue_behind(&repo, &pending);
+    let met = queue_behind(&repo, &pending);
+    let conditions = Arc::new(Conditions::default());
+    conditions.verdicts.lock().unwrap().extend([
+        Ok(ConditionVerdict::Met(
+            jev_classifier_core::Probability::new(1.0).unwrap(),
+        )),
+        Ok(ConditionVerdict::NotMet(
+            jev_classifier_core::Probability::new(0.1).unwrap(),
+        )),
+    ]);
+    let service = EventDispatchService::new(repo.clone(), access, executor.clone(), ROLLED_OUT)
+        .with_conditions(conditions);
+
+    dispatch(&service, pending).await.unwrap();
+
+    assert_eq!(
+        *executor.joined.lock().unwrap(),
+        [vec![met.event.event_id()]]
+    );
+    let state = repo.0.lock().unwrap();
+    assert_eq!(state.history.len(), 1);
+    assert!(state.finished.contains(&(
+        unmet.key(),
+        EventRunOutcome::Cancelled {
+            reason: CancellationReason::ConditionNotMet
+        }
+    )));
+}
+
 #[tokio::test]
 async fn poststart_bookkeeping_failure_is_reconciled_without_reexecution() {
     let (repo, access, executor, pending) = setup();

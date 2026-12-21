@@ -631,6 +631,7 @@ dependencies = [
  "agent_attribution",
  "async-trait",
  "rootcause",
+ "serde_json",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
@@ -646,9 +647,11 @@ dependencies = [
  "agent_correlation_core",
  "async-trait",
  "axum",
+ "rootcause",
  "rox_auth",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
  "tower 0.5.3",
  "tracing",
@@ -2154,6 +2157,7 @@ dependencies = [
  "agent_session_inbound",
  "ai_usage_core",
  "anyhow",
+ "async-trait",
  "bot_id",
  "bots_core",
  "bots_outbound",
@@ -2846,6 +2850,7 @@ version = "0.1.0"
 name = "ai_toolset"
 version = "0.1.0"
 dependencies = [
+ "agent_attribution",
  "ai_tool_annotations",
  "anyhow",
  "async-trait",
@@ -2860,6 +2865,7 @@ dependencies = [
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "strum 0.27.2",
  "thiserror 2.0.18",
  "tokio",
  "tokio-util",
@@ -2867,6 +2873,7 @@ dependencies = [
  "tracing-opentelemetry",
  "tracing-subscriber",
  "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -5487,6 +5494,7 @@ dependencies = [
 name = "bots_core"
 version = "0.1.0"
 dependencies = [
+ "ai_toolset",
  "anyhow",
  "async-trait",
  "bearer_token",
@@ -5509,6 +5517,7 @@ dependencies = [
  "rox_user_id",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "strum 0.27.2",
  "thiserror 2.0.18",
  "tokio",
@@ -5560,7 +5569,11 @@ dependencies = [
 name = "bots_outbound"
 version = "0.1.0"
 dependencies = [
+ "agent_correlation_core",
+ "ai_toolset",
+ "ai_usage_core",
  "anyhow",
+ "async-trait",
  "bearer_token",
  "bot_id",
  "bots_core",
@@ -5576,6 +5589,7 @@ dependencies = [
  "rox_event_broker_core",
  "rox_user_id",
  "rox_uuid",
+ "scheduled_action_core",
  "serde_json",
  "sqlx",
  "tokio",

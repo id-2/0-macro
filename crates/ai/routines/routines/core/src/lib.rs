@@ -7,11 +7,13 @@
 use anyhow::{Result, ensure};
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Timelike, Utc};
+pub use routine_program::ACTING_AGENT_HEADER;
 use routine_program::{RoutineProgram, Step};
 use rox_user_id::user_id::RoxUserIdStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::Arc;
 use uuid::Uuid;
 
 #[cfg(test)]
@@ -549,6 +551,12 @@ pub struct RoutineInfo {
     pub not_editable_here: Option<String>,
     /// Next scheduled firing, absent after a one-off completes.
     pub next_run_at: Option<DateTime<Utc>>,
+    /// What keeps a personal bot's routine from running even while enabled.
+    /// `awaiting_dry_run`: its owner has to try it out first. `failures`: its
+    /// last runs failed and its owner has to resume it. Absent when nothing
+    /// does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<String>,
 }
 /// A bounded list with the full matching count.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -579,6 +587,10 @@ pub struct RoutineRunStarted {
 /// Owning-service capability: authorization remains in the scheduler, never the tools.
 #[async_trait]
 pub trait RoutineService: Send + Sync {
+    /// The same service for calls agent `agent_id` makes. A personal bot may
+    /// only prepare routines and switch them off; without its id the service
+    /// can't tell its calls from any other agent's.
+    fn acting_as(&self, agent_id: Uuid) -> Arc<dyn RoutineService>;
     /// Create for the authenticated user; target accessibility is checked server-side.
     async fn create(
         &self,

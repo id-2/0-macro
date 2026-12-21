@@ -40,6 +40,7 @@ use scheduled_action_core::drafts::jobs::DraftJobs;
 use scheduled_action_core::event_rollout::FlaggedEventRoutines;
 use scheduled_action_core::models::CreatedItem;
 use scheduled_action_core::program_runner::ProgramRunner;
+use scheduled_action_core::run_lifecycle::RunLog;
 use scheduled_action_core::run_stops::RunStops;
 use scheduled_action_core::service::ScheduledActionServiceImpl;
 use scheduled_action_core::target_runner::TargetRunner;
@@ -57,6 +58,7 @@ use scheduled_action_outbound::event_access::EventAccessAdapter;
 use scheduled_action_outbound::event_content::EventContentAdapter;
 use scheduled_action_outbound::inprocess_executor::InProcessExecutor;
 use scheduled_action_outbound::knob_entities::KnobEntityAccess;
+use scheduled_action_outbound::pg_bot_routines::PgBotRoutines;
 use scheduled_action_outbound::pg_code_upgrades::PgCodeUpgrades;
 use scheduled_action_outbound::pg_draft_hand_backs::PgDraftHandBacks;
 use scheduled_action_outbound::pg_event_run_repo::PgEventRunRepo;
@@ -64,6 +66,7 @@ use scheduled_action_outbound::pg_inbox_delegates::PgInboxDelegates;
 use scheduled_action_outbound::pg_payer_resolver::PgPayerResolver;
 use scheduled_action_outbound::pg_routine_template_repo::PgRoutineTemplateRepo;
 use scheduled_action_outbound::pg_routine_usage::PgRoutineUsage;
+use scheduled_action_outbound::pg_run_log::PgRunLog;
 use scheduled_action_outbound::pg_scheduled_action_repo::PgScheduledActionRepo;
 use scheduled_action_outbound::pg_sponsored_runs::PgSponsoredRuns;
 use scheduled_action_outbound::pg_sponsorship_repo::PgSponsorshipRepo;
@@ -102,6 +105,10 @@ use {
     scheduled_action_core::ports::LiveItems, scheduled_action_core::ports::RequestSessions,
     scheduled_action_core::ports::ScheduledActionDispatcher,
     scheduled_action_core::ports::SessionCreations,
+};
+use {
+    scheduled_action_core::ports::FinishedRoutineRun,
+    scheduled_action_core::ports::RoutineRunObserver, scheduled_action_core::ports::RunEnd,
 };
 use {
     scheduled_action_core::suggestions::RoutineBriefing,
@@ -238,6 +245,26 @@ impl RequestSessions for CorrelationSessions {
             .await
             .map_err(|error| anyhow::anyhow!("could not read a code-mode invocation: {error}"))?
             .map(|correlation| correlation.session_id))
+    }
+}
+
+/// Leaves out the successful runs of quiet routines: their owner still hears
+/// of every failure and of a routine that stopped.
+struct QuietSuccesses<Observer>(Observer);
+
+impl<Observer: RoutineRunObserver> RoutineRunObserver for QuietSuccesses<Observer> {
+    fn run_finished(&self, run: FinishedRoutineRun) {
+        self.0.run_finished(run);
+    }
+
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        if run.end != RunEnd::Succeeded {
+            self.0.run_finished(run);
+        }
+    }
+
+    fn stopped_after_failures(&self, run: FinishedRoutineRun, error: String) {
+        self.0.stopped_after_failures(run, error);
     }
 }
 
@@ -941,11 +968,15 @@ where
     let binding_signer = scheduled_action_core::sponsorship::BindingSigner::new(binding_key);
     let sponsored_runs: Arc<dyn scheduled_action_core::sponsorship::SponsoredRuns> =
         Arc::new(PgSponsoredRuns::new(db.clone()));
+    // Every run under what started it, so one firing runs once, and what it
+    // did outside Rox, so a repeat doesn't act twice.
+    let run_log: Arc<dyn RunLog> = Arc::new(PgRunLog::new(db.clone()));
     let runner = Arc::new(
         ProgramRunner::new(
             Arc::new(
                 TargetRunner::new(Arc::clone(&sessions))
-                    .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone()),
+                    .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone())
+                    .with_run_log(Arc::clone(&run_log)),
             ),
             Arc::clone(&event_content),
         )
@@ -971,6 +1002,7 @@ where
         lifecycle.stop_executions.clone(),
     )
     .with_stops(run_stops.clone())
+    .with_run_log(run_log)
     .with_admission(Arc::clone(&ai_admission))
     .with_sponsorship(Arc::clone(&sponsorship))
     .with_observer(Arc::new((
@@ -982,10 +1014,10 @@ where
                 &db,
             ),
         ),
-        routine_run_notifications::RoutineRunNotifications::new(
+        QuietSuccesses(routine_run_notifications::RoutineRunNotifications::new(
             notifications,
             lifecycle.executions.clone(),
-        ),
+        )),
     )));
     let service_executor = Arc::new(dispatcher_executor.clone());
 
@@ -1141,6 +1173,7 @@ where
     ));
     let request_sessions: Arc<dyn RequestSessions> = correlation_sessions.clone();
     let suggestion_repo = Arc::new(PgRoutineSuggestionRepo::new(db.clone()));
+    let bot_routines = PgBotRoutines::new(db.clone());
     let service = Arc::new(
         ScheduledActionServiceImpl::new(
             Arc::clone(&repo),
@@ -1162,6 +1195,7 @@ where
         )
         .with_draft_hand_backs(Arc::clone(&hand_backs), Arc::clone(&request_sessions))
         .with_run_sessions(Arc::clone(&request_sessions))
+        .with_personal_bots(Arc::new(bot_routines.clone()), Arc::new(bot_routines))
         .with_suggestion_origins(Arc::new(StoredSuggestionOrigins(Arc::clone(
             &suggestion_repo,
         ))))

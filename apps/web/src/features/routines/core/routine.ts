@@ -1,4 +1,5 @@
 import type { EntityAppearance } from '../../entity-appearance/core/appearance';
+import type { BlockReason } from './block-reasons';
 import { isClaimActive } from './claim';
 import type { ScheduleDraft } from './draft';
 import type { HistoryRecord } from './history';
@@ -23,6 +24,8 @@ export type RoutineSnapshot = {
   lastRun?: HistoryRecord;
   /** Set when one of another routine's runs created it. */
   parent?: RoutineParent;
+  /** What keeps it from running while it is on; empty when nothing does. */
+  blockReasons?: readonly BlockReason[];
 };
 
 /** How a sub-routine belongs to the routine whose run created it. */

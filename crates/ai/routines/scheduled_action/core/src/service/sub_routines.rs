@@ -162,8 +162,9 @@ where
             checked,
             default_timed,
         };
+        let actor = self.creator(principal, caller).await?;
         let saved = self
-            .create_sub_routine(principal, input, run, key, caller.requester, Some(spawned))
+            .create_sub_routine(principal, input, run, key, actor, Some(spawned))
             .await;
         let outcome = match &saved {
             Ok(SavedAction::Created(_)) => "created",
@@ -192,7 +193,7 @@ where
         mut input: ActionConfiguration,
         run: RunningRun,
         key: Option<SubRoutineKey>,
-        requester: Requester,
+        actor: Actor,
         spawned: Option<Spawned>,
     ) -> Result<SavedAction> {
         // One level: a sub-routine's creations follow its own parent.
@@ -220,7 +221,7 @@ where
             && let Some(existing) = self.repo.child_by_key(&parent_id, key).await?
         {
             return self
-                .update_keyed(existing, input, &run, respawn, paused_by_parent)
+                .update_keyed(existing, input, &run, respawn, paused_by_parent, actor)
                 .await;
         }
         let link = SubRoutine {
@@ -241,7 +242,7 @@ where
                 appearance,
                 None,
                 Some(link),
-                requester,
+                actor,
                 checked.as_ref(),
             )
             .await;
@@ -255,7 +256,7 @@ where
                     .child_by_key(&parent_id, key)
                     .await?
                     .ok_or(error)?;
-                self.update_keyed(existing, input, &run, respawn, paused_by_parent)
+                self.update_keyed(existing, input, &run, respawn, paused_by_parent, actor)
                     .await
             }
             (Err(error), _) => Err(error),
@@ -269,7 +270,12 @@ where
         run: &RunningRun,
         respawn: Option<bool>,
         paused_by_parent: bool,
+        actor: Actor,
     ) -> Result<SavedAction> {
+        // Off until its owner switches it on, however often it is created.
+        if !actor.is_person() && existing.bot.is_some() {
+            input.enabled = existing.enabled;
+        }
         if respawn == Some(true)
             && let Some(trigger) = retried_firing(&existing, run)
         {
@@ -288,7 +294,7 @@ where
                 .is_some_and(|link| link.created_by_run_id != run.run_id);
         let revision = existing.configuration_revision;
         let mut updated = self
-            .replace_one(existing, input, paused_by_parent, spawning)
+            .replace_one(existing, input, paused_by_parent, spawning, actor)
             .await?;
         if spawned_before
             && updated.configuration_revision == revision
@@ -315,8 +321,8 @@ where
     /// off pauses the ones that are on; switching it on resumes only those.
     /// One sub-routine that can't follow doesn't stop the rest.
     /// A program switching the parent on leaves the sub-routines that write as
-    /// their owner off: only a person switches those on.
-    pub(super) async fn follow_parent(&self, parent: &ScheduledAction, requester: Requester) {
+    /// their owner off, and a personal bot's: only a person switches those on.
+    pub(super) async fn follow_parent(&self, parent: &ScheduledAction, actor: Actor) {
         let Some(parent_id) = parent.id else {
             return;
         };
@@ -342,8 +348,8 @@ where
             for child in children {
                 let follows = match (&child.sub_routine, parent.enabled) {
                     (Some(link), true) => {
-                        link.paused_by_parent
-                            && (requester == Requester::Person || !writes_as_owner(&child.task))
+                        let needs_person = child.bot.is_some() || writes_as_owner(&child.task);
+                        link.paused_by_parent && (actor.is_person() || !needs_person)
                     }
                     (Some(_), false) => child.enabled,
                     (None, _) => false,
@@ -362,7 +368,7 @@ where
                     appearance: None,
                 };
                 let child_id = child.id;
-                match self.replace_one(child, input, true, None).await {
+                match self.replace_one(child, input, true, None, actor).await {
                     Ok(_) => changed += 1,
                     Err(error) => {
                         failed += 1;

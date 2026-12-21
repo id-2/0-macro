@@ -50,6 +50,7 @@ agent_session_core = {workspace = true, features = ["admission"], default-featur
 documents_core = {workspace = true,  default-features = false}
 
 [dev-dependencies]
+async-trait = { workspace = true }
 scheduled_action_core = { workspace = true, default-features = false, features = ["test-utils"] }
 bot_id = { workspace = true, features = ["test-utils"] }
 tower = {workspace = true, features = ["util"]}

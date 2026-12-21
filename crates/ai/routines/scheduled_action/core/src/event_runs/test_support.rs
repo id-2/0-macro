@@ -47,6 +47,7 @@ pub fn configuration() -> EventActionConfiguration {
         .unwrap(),
         activated_at: Utc::now() - chrono::Duration::days(1),
         parent_id: None,
+        takes_queued_events: false,
     }
 }
 
@@ -304,6 +305,47 @@ impl EventRunRepository for Repo {
             .cloned()
             .collect())
     }
+    async fn queued_runs(
+        &self,
+        action_id: Uuid,
+        limit: PageSize,
+    ) -> Result<Vec<PendingEventRun>, Report> {
+        let state = self.0.lock().unwrap();
+        Ok(state
+            .pending
+            .iter()
+            .filter(|p| p.action_id == action_id)
+            .take(limit.get().into())
+            .cloned()
+            .collect())
+    }
+    async fn join_queued(
+        &self,
+        action_id: Uuid,
+        token: ClaimToken,
+        events: &[EventId],
+    ) -> Result<Vec<EventId>, Report> {
+        let mut state = self.0.lock().unwrap();
+        assert!(state.started.iter().any(|(_, claim, _)| *claim == token));
+        let mut joined = Vec::new();
+        for event_id in events {
+            let key = EventRunKey {
+                action_id,
+                event_id: *event_id,
+            };
+            if let Some(index) = state.pending.iter().position(|p| p.key() == key) {
+                state.pending.remove(index);
+                state.finished.push((
+                    key,
+                    EventRunOutcome::Cancelled {
+                        reason: CancellationReason::JoinedRun,
+                    },
+                ));
+                joined.push(*event_id);
+            }
+        }
+        Ok(joined)
+    }
     async fn claim(
         &self,
         run: AuthorizedEventRun,
@@ -356,6 +398,7 @@ impl EventRunRepository for Repo {
         }
         Ok(Some(ClaimedEventRun {
             run,
+            joined: Vec::new(),
             token,
             started_at,
             deadline,
@@ -381,6 +424,7 @@ impl EventRunRepository for Repo {
                 suggestion_id: None,
                 description: String::new(),
                 sub_routine: None,
+                bot: None,
             },
         }))
     }
@@ -466,6 +510,8 @@ pub struct Executor {
     pub calls: Mutex<Vec<EventRunKey>>,
     /// The claim each run executed under, which is its id.
     pub tokens: Mutex<Vec<ClaimToken>>,
+    /// The other events each run took.
+    pub joined: Mutex<Vec<Vec<EventId>>>,
     pub outcomes: Mutex<VecDeque<EventRunOutcome>>,
 }
 impl EventExecutor for Executor {
@@ -476,6 +522,8 @@ impl EventExecutor for Executor {
     ) -> EventExecutionResult {
         self.calls.lock().unwrap().push(run.run.pending.key());
         self.tokens.lock().unwrap().push(run.token);
+        let joined = run.joined.iter().map(EventReference::event_id).collect();
+        self.joined.lock().unwrap().push(joined);
         assert!(run.run.access.authorizes(&user(), &run.run.pending.event));
         EventExecutionResult {
             outcome: self

@@ -45,4 +45,20 @@ export default {
     'Wait for the current run to finish before turning this routine on',
   turnedOff: '{{name}} is off',
   turnedOffHint: 'Its settings and past runs are kept',
+  // Why a bot's routine that is on doesn't run, shown on its page.
+  blocked: 'Not running right now',
+  blocked_bot_paused:
+    'Its bot is paused. It runs again once you resume the bot.',
+  blocked_failures:
+    'It failed three times in a row. Check its history, then resume it.',
+  blocked_daily_limit:
+    'Your bots reached their daily limit. It runs again when the limit resets.',
+  blocked_bot_cap:
+    'Its bot reached its own daily limit. It runs again when the limit resets.',
+  blocked_missing_connection:
+    'An app it needs isn’t connected. Connect the app to run it.',
+  blocked_needs_login: 'Its bot needs you to sign in to a site again.',
+  blocked_plan_limit: 'Your plan doesn’t allow more active routines.',
+  blocked_awaiting_dry_run: 'It waits for a trial run that you approve.',
+  resume: 'Resume',
 };

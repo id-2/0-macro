@@ -31,6 +31,7 @@ export function createRoutineDetail(
   const editableTrigger = () => Boolean(schedule());
   const isRunning = () => isClaimActive(schedule()?.claimedAt);
   const isActive = () => schedule()?.enabled ?? false;
+  const isBlocked = () => Boolean(schedule()?.blockReasons?.length);
   const [state, setRawState] = createSignal<ScheduleDraft | undefined>();
   const [editorVersion, setEditorVersion] = createSignal(0);
   let baselineRevision = 0;
@@ -112,7 +113,8 @@ export function createRoutineDetail(
       autosave.dirty() ||
       autosave.saving() ||
       source.runPending() ||
-      isRunning()
+      isRunning() ||
+      isBlocked()
     )
       return;
     source.run();
@@ -146,7 +148,7 @@ export function createRoutineDetail(
   );
 
   const nextRun = () => {
-    if (!isActive()) return 'Paused';
+    if (!isActive() || (isBlocked() && !isRunning())) return 'Paused';
     const next = schedule()?.nextRunAt;
     if (next) return formatDateTime(next);
     if (isRunning()) return 'Running now';
@@ -154,7 +156,9 @@ export function createRoutineDetail(
     return 'On the next matching event';
   };
 
-  const runDisabled = () =>
+  const runDisabled = () => isBlocked() || notReady();
+  /** Its owner may switch a blocked routine on: that is only their intent. */
+  const notReady = () =>
     !isOwned() ||
     source.runPending() ||
     isRunning() ||
@@ -165,7 +169,7 @@ export function createRoutineDetail(
   const activationDisabled = () =>
     !isOwned() ||
     source.activationPending() ||
-    (!isActive() && (isCompleted() || runDisabled()));
+    (!isActive() && (isCompleted() || notReady()));
 
   return {
     schedule,

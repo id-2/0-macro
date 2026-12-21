@@ -4,6 +4,8 @@ mod admission;
 #[cfg(test)]
 mod appearance;
 #[cfg(test)]
+mod bot_binding;
+#[cfg(test)]
 mod check;
 #[cfg(test)]
 mod inboxes;
@@ -1298,6 +1300,7 @@ fn claim_expiry_instant_still_blocks_replacement() {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     };
     let expires_at = action
         .claim_expires_at()
@@ -1369,6 +1372,7 @@ fn seeded(
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 
@@ -2248,16 +2252,19 @@ async fn only_a_person_makes_a_routine_write_as_them() {
     let agent_program = RunCaller {
         routine: None,
         correlation: None,
+        agent: None,
         requester: Requester::Program,
     };
     let routine_run = RunCaller {
         routine: Some(Uuid::from_u128(9)),
         correlation: None,
+        agent: None,
         requester: Requester::Program,
     };
     let person = RunCaller {
         routine: None,
         correlation: None,
+        agent: None,
         requester: Requester::Person,
     };
 

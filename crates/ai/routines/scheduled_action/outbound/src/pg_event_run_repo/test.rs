@@ -396,6 +396,7 @@ fn invalid_configuration_classifications_do_not_include_persisted_content() {
     fn row() -> ConfigurationRow {
         ConfigurationRow {
             parent_id: None,
+            belongs_to_bot: false,
             action_id: generate_uuid_v7(),
             owner: USER.into(),
             enabled: true,
@@ -428,6 +429,72 @@ fn invalid_configuration_classifications_do_not_include_persisted_content() {
             .to_string(),
         "invalid_filters"
     );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_bots_routine_holds_twenty_events_and_its_run_takes_them_together(pool: PgPool) {
+    let (repo, id, head) = setup(&pool).await;
+    // Any other routine takes as many as come.
+    let (_, unbound, _) = setup(&pool).await;
+    for _ in 0..=MAX_QUEUED_EVENTS {
+        admit(&repo, unbound, &new_event(generate_uuid_v7())).await;
+    }
+    sqlx::query!(
+        "UPDATE scheduled_action SET bot_id = $2 WHERE id = $1",
+        id,
+        generate_uuid_v7(),
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let configuration = repo.current_configuration(id).await.unwrap().unwrap();
+    assert!(configuration.takes_queued_events);
+
+    let mut events = vec![head];
+    events.extend((1..MAX_QUEUED_EVENTS).map(|_| new_event(generate_uuid_v7())));
+    for event in &events {
+        admit(&repo, id, event).await;
+    }
+    let dropped = new_event(generate_uuid_v7());
+    assert_eq!(
+        repo.admit(id, ConfigurationRevision::INITIAL, &dropped)
+            .await
+            .unwrap(),
+        AdmissionResult::QueueFull
+    );
+    // Delivered again, it stays dropped.
+    assert_eq!(
+        repo.admit(id, ConfigurationRevision::INITIAL, &dropped)
+            .await
+            .unwrap(),
+        AdmissionResult::AlreadyPresent
+    );
+
+    let queued = repo.queued_runs(id, page(100)).await.unwrap();
+    assert_eq!(
+        queued.iter().map(|run| &run.event).collect::<Vec<_>>(),
+        events.iter().collect::<Vec<_>>()
+    );
+    let run = claim(&repo, queued[0].clone()).await.unwrap();
+    let rest: Vec<_> = events[1..].iter().map(EventReference::event_id).collect();
+    assert!(
+        repo.join_queued(id, ClaimToken::generate(), &rest)
+            .await
+            .is_err(),
+        "only the run in progress takes them"
+    );
+    let mut joined = repo.join_queued(id, run.token, &rest).await.unwrap();
+    joined.sort_by_key(|event| event.as_uuid());
+    let mut expected = rest.clone();
+    expected.sort_by_key(|event| event.as_uuid());
+    assert_eq!(joined, expected);
+    assert_eq!(
+        repo.finalize(completion(&run, EventRunOutcome::Succeeded))
+            .await
+            .unwrap(),
+        FinalizationResult::Finalized
+    );
+    assert!(repo.queued_runs(id, page(100)).await.unwrap().is_empty());
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

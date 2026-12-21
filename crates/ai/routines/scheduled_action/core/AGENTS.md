@@ -5,6 +5,7 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 ## Map
 
 - `appearance`: A routine appearance write and its history policy.
+- `block_reasons`: What keeps a personal bot's routine from running while its owner has it on, and adding or clearing it for a routine, a bot or an owner.
 - `catalog`: The routine catalog as clients offer it: each of Macro's routines with its trigger in the owner's time zone, a…
 - `code_check`: Code steps are type-checked against the SDK and the step contract before a routine is saved, and the saved tas…
 - `code_upgrade`: Bring a routine's code to the SDK the executor has now, before a run uses it.
@@ -18,4 +19,5 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 - `models`
 - `ports`
 - `program_runner`: Run a routine's program: its steps in order, running code and handing off to its agent.
+- `run_lifecycle`: One run per firing, the actions a run took outside Macro, and stopping a bot's routine that keeps failing.
 - also: `read_service`, `routine_limit`, `run_stops`, `service`, `suggestions`, `target_runner`, `target_validation`, `templates`, `trace_context`

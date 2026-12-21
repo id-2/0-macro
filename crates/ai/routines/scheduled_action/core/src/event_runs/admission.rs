@@ -108,6 +108,8 @@ enum CandidateOutcome {
     OwnWrite,
     /// An automated change, and the routine used its automated run budget.
     OverBudget,
+    /// It holds as many events as its next run takes.
+    QueueFull,
     /// Disabled, not for its owner, not theirs to see, or already admitted.
     Skipped,
 }
@@ -183,10 +185,12 @@ impl<R: EventRunRepository, A: CurrentOwnerAccess, D: InboxDelegates>
                 &configuration.filters.run_event(event),
             )
             .await?;
-        Ok(if admitted == AdmissionResult::Admitted {
-            CandidateOutcome::Admitted
-        } else {
-            CandidateOutcome::Skipped
+        Ok(match admitted {
+            AdmissionResult::Admitted => CandidateOutcome::Admitted,
+            AdmissionResult::QueueFull => CandidateOutcome::QueueFull,
+            AdmissionResult::AlreadyPresent | AdmissionResult::Ineligible => {
+                CandidateOutcome::Skipped
+            }
         })
     }
 }
@@ -199,7 +203,8 @@ impl<R: EventRunRepository, A: CurrentOwnerAccess, D: InboxDelegates> EventInges
     // `outside_inboxes` those of them only their picked inboxes did.
     // `own_writes` counts routines the event came from (their own run, or an
     // agent working for their owner) and `over_budget` those that used their
-    // automated run budget (`AutomatedRunBudget`). A failure
+    // automated run budget (`AutomatedRunBudget`). `queue_full` counts bots'
+    // routines too busy to take another event. A failure
     // marks the span as an error without its report, which can carry payloads
     // or database values (the Kafka consumer withholds it for the same reason).
     #[tracing::instrument(
@@ -211,6 +216,7 @@ impl<R: EventRunRepository, A: CurrentOwnerAccess, D: InboxDelegates> EventInges
             outside_inboxes = tracing::field::Empty,
             own_writes = tracing::field::Empty,
             over_budget = tracing::field::Empty,
+            queue_full = tracing::field::Empty,
             automated = tracing::field::Empty,
             inserted = tracing::field::Empty,
             otel.status_code = tracing::field::Empty,
@@ -243,6 +249,7 @@ impl<R: EventRunRepository, A: CurrentOwnerAccess, D: InboxDelegates>
         let mut outside_inboxes = 0_usize;
         let mut own_writes = 0_usize;
         let mut over_budget = 0_usize;
+        let mut queue_full = 0_usize;
         tracing::Span::current().record("automated", incoming.automated());
         loop {
             let candidates = self
@@ -259,6 +266,7 @@ impl<R: EventRunRepository, A: CurrentOwnerAccess, D: InboxDelegates>
                 span.record("outside_inboxes", outside_inboxes);
                 span.record("own_writes", own_writes);
                 span.record("over_budget", over_budget);
+                span.record("queue_full", queue_full);
                 span.record("inserted", inserted);
                 return Ok(EventIngestionResult::Admitted { inserted });
             };
@@ -283,6 +291,7 @@ impl<R: EventRunRepository, A: CurrentOwnerAccess, D: InboxDelegates>
                     CandidateOutcome::OutsideInboxes => outside_inboxes += 1,
                     CandidateOutcome::OwnWrite => own_writes += 1,
                     CandidateOutcome::OverBudget => over_budget += 1,
+                    CandidateOutcome::QueueFull => queue_full += 1,
                     CandidateOutcome::Skipped => {}
                 }
             }

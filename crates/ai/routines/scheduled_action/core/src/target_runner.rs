@@ -6,8 +6,8 @@ use agent_runtime_protocol_core::action::AgentActionId;
 use agent_session_core::{
     model::{AgentSessionId, SessionSource},
     routines::{
-        PrepareRoutineSession, PromptRoutineSession, RoutineActionStatus, RoutineSessionAction,
-        RoutineSessionError, RoutineSessions, ValidateRoutineSession,
+        PrepareRoutineSession, PromptRoutineSession, RoutineActionStatus, RoutinePendingReason,
+        RoutineSessionAction, RoutineSessionError, RoutineSessions, ValidateRoutineSession,
     },
 };
 use anyhow::{Context, Result};
@@ -25,6 +25,7 @@ use super::{
         RoutineAppsError, ScheduledAction,
     },
     ports::RoutineAgents,
+    run_lifecycle::{NoRunLog, RunLog},
     sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
 };
 
@@ -39,6 +40,7 @@ const MAX_STATUS_FAILURES: u8 = 5;
 pub struct TargetRunner<Sessions> {
     sessions: Arc<Sessions>,
     sponsored: Option<SponsoredRunBinder>,
+    runs: Arc<dyn RunLog>,
 }
 
 /// Where a sponsored step's run is recorded as open, and what signs the
@@ -55,7 +57,15 @@ impl<Sessions> TargetRunner<Sessions> {
         Self {
             sessions,
             sponsored: None,
+            runs: Arc::new(NoRunLog),
         }
+    }
+
+    /// Say in `runs` when a run waits for its owner's answer.
+    #[must_use]
+    pub fn with_run_log(mut self, runs: Arc<dyn RunLog>) -> Self {
+        self.runs = runs;
+        self
     }
 
     /// Charge sponsored steps' brain calls to their schedule's payer: each
@@ -262,9 +272,25 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
         }
     }
 
+    /// Record whether the run waits for its owner; the next poll tries again
+    /// when that fails. Whether it was recorded.
+    async fn say_waiting(&self, identity: &RoutineSessionAction, waiting: bool) -> bool {
+        // A run's id is its session's.
+        let run_id = identity.session_id.as_uuid();
+        let said = tokio::time::timeout(STATUS_TIMEOUT, self.runs.set_waiting(run_id, waiting));
+        match said.await {
+            Ok(Ok(())) => true,
+            _ => {
+                tracing::warn!(%run_id, waiting, "could not record that a run waits for its owner");
+                false
+            }
+        }
+    }
+
     async fn await_completion(&self, identity: RoutineSessionAction) -> Result<()> {
         let mut delay = INITIAL_POLL_DELAY;
         let mut failures = 0;
+        let mut waiting = false;
         loop {
             // Snapshot immediately: a fast runtime may finish before prompt returns.
             // No detached tasks or fresh execution deadline: the executor's remaining
@@ -278,7 +304,16 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
                 Ok(RoutineActionStatus::Failed(reason)) => {
                     anyhow::bail!("initial agent action failed: {reason:?}");
                 }
-                Ok(RoutineActionStatus::Pending(_)) => failures = 0,
+                Ok(RoutineActionStatus::Pending(reason)) => {
+                    failures = 0;
+                    let waits = matches!(
+                        reason,
+                        RoutinePendingReason::Permission | RoutinePendingReason::Elicitation
+                    );
+                    if waits != waiting && self.say_waiting(&identity, waits).await {
+                        waiting = waits;
+                    }
+                }
                 Err(error) => {
                     failures += 1;
                     if !matches!(
