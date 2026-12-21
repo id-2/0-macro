@@ -23958,6 +23958,7 @@ dependencies = [
  "aws-types",
  "base64 0.22.1",
  "nom 8.0.0",
+ "p256 0.13.2",
  "reqwest 0.13.4",
  "rox_tower_layers",
  "serde",

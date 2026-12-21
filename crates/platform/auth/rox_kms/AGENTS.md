@@ -42,7 +42,8 @@ AES-256-GCM, bound to a `Purpose`, a scheme version and an owner. Model caller:
   key (`pinned`, WhatsApp); keep each caller's choice.
 - Never change `ScalewayKms`'s associated-data encoding (purpose, version,
   `kms_map()`): rows stop opening. It takes key UUIDs and `scw:` ids, not AWS
-  ARNs, reports no `invalid_ciphertext`, and accepts only DER signatures.
+  ARNs, reports no `invalid_ciphertext`, accepts only P-256 public keys and
+  canonical DER signatures, and refuses a non-`https` API URL override.
 - `KmsError` exposes retryability and explicit ciphertext rejection. Never log
   a provider's error detail.
 

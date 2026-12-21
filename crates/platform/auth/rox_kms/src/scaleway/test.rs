@@ -1,3 +1,5 @@
+use p256::SecretKey;
+use p256::pkcs8::{EncodePublicKey, LineEnding};
 use serde_json::{Value, json};
 use wiremock::matchers::{any, body_json, header, method, path};
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
@@ -302,6 +304,13 @@ async fn signing_returns_der_and_rejects_other_shapes() {
     for (signature, accepted) in [
         (vec![0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02], true),
         (vec![0x30, 0x02, 0x01, 0x00], false),
+        // Zero, padded and negative scalars.
+        (vec![0x30, 0x06, 0x02, 0x01, 0x00, 0x02, 0x01, 0x02], false),
+        (
+            vec![0x30, 0x07, 0x02, 0x02, 0x00, 0x01, 0x02, 0x01, 0x02],
+            false,
+        ),
+        (vec![0x30, 0x06, 0x02, 0x01, 0x80, 0x02, 0x01, 0x02], false),
         (vec![0x30; 64], false),
         (vec![0x01; 64], false),
     ] {
@@ -322,20 +331,32 @@ async fn signing_returns_der_and_rejects_other_shapes() {
 }
 
 #[tokio::test]
-async fn public_key_turns_pem_into_der() {
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path(format!("{ROOT}/public-key")))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "pem": "-----BEGIN PUBLIC KEY-----\nZGVy\nLWJ5dGVz\n-----END PUBLIC KEY-----\n",
-        })))
-        .mount(&server)
-        .await;
+async fn public_key_turns_a_p256_pem_into_der_and_refuses_anything_else() {
+    let public = SecretKey::from_slice(&[1; 32]).unwrap().public_key();
+    let pem = public.to_public_key_pem(LineEnding::LF).unwrap();
+    let not_a_key = "-----BEGIN PUBLIC KEY-----\nZGVy\n-----END PUBLIC KEY-----\n";
+    for (pem, accepted) in [(pem.as_str(), true), (not_a_key, false)] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("{ROOT}/public-key")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "pem": pem })))
+            .mount(&server)
+            .await;
 
-    let (der, id) = client(&server).public_key(&key()).await.unwrap();
+        let result = client(&server).public_key(&key()).await;
 
-    assert_eq!(der, b"der-bytes");
-    assert_eq!(id, KEY);
+        let expected = public.to_public_key_der().unwrap().into_vec();
+        assert_eq!(result.ok(), accepted.then(|| (expected, KEY.to_owned())));
+    }
+}
+
+#[test]
+fn a_plain_http_api_url_is_refused() {
+    assert!(matches!(
+        ScalewayKms::secure("http://stand-in.test", ScalewayRegion::FrPar, "test-token"),
+        Err(ScalewayConfigError::InsecureApiUrl)
+    ));
+    assert!(ScalewayKms::new(ScalewayRegion::FrPar, "test-token").is_ok());
 }
 
 #[test]

@@ -471,7 +471,7 @@ service_url! {
 
 service_url! {
     /// Scaleway API root, for `rox_kms`'s Key Manager adapter. Scaleway's host
-    /// in every environment; override it to run against a stand-in.
+    /// in every environment; override it to run against an `https` stand-in.
     pub struct ScalewayApiUrl {
         local: "https://api.scaleway.com",
         dev: "https://api.scaleway.com",

@@ -21,10 +21,11 @@ use aes_gcm::aead::rand_core::RngCore;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use nom::Parser;
-use nom::bytes::complete::{tag, take_until};
+use nom::bytes::complete::tag;
 use nom::character::complete::char;
-use nom::combinator::all_consuming;
-use nom::sequence::delimited;
+use p256::PublicKey;
+use p256::ecdsa::Signature;
+use p256::pkcs8::{DecodePublicKey, EncodePublicKey};
 use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use reqwest::{Method, StatusCode, redirect};
 use serde::{Deserialize, Serialize};
@@ -104,6 +105,9 @@ pub enum ScalewayConfigError {
     /// The secret key is blank or cannot be sent as a header.
     #[error("malformed Scaleway secret key")]
     MalformedSecretKey,
+    /// The API URL would carry the token and key material in cleartext.
+    #[error("the Scaleway API URL must use https")]
+    InsecureApiUrl,
     /// The HTTP client could not be built.
     #[error("could not build the Scaleway HTTP client")]
     HttpClient(#[source] reqwest::Error),
@@ -164,7 +168,20 @@ impl ScalewayKms {
     /// Calls Key Manager in `region` as the IAM application owning
     /// `secret_key`.
     pub fn new(region: ScalewayRegion, secret_key: &str) -> Result<Self, ScalewayConfigError> {
-        Self::at(ScalewayApiUrl::new()?.as_ref(), region, secret_key)
+        Self::secure(ScalewayApiUrl::new()?.as_ref(), region, secret_key)
+    }
+
+    /// [`Self::at`] for an API root that is not a test server: an override
+    /// must not downgrade the transport.
+    fn secure(
+        base_url: &str,
+        region: ScalewayRegion,
+        secret_key: &str,
+    ) -> Result<Self, ScalewayConfigError> {
+        if !base_url.starts_with("https://") {
+            return Err(ScalewayConfigError::InsecureApiUrl);
+        }
+        Self::at(base_url, region, secret_key)
     }
 
     fn at(
@@ -401,36 +418,11 @@ fn classify(status: StatusCode) -> KmsError {
     }
 }
 
-/// Whether `signature` is exactly `SEQUENCE { INTEGER, INTEGER }` sized for
-/// P-256, the DER this port promises.
-fn is_der_signature(signature: &[u8]) -> bool {
-    let [0x30, length, body @ ..] = signature else {
-        return false;
-    };
-    fn after_integer(bytes: &[u8]) -> Option<&[u8]> {
-        match bytes {
-            &[0x02, length @ 1..=33, ref rest @ ..] => rest.get(usize::from(length)..),
-            _ => None,
-        }
-    }
-    usize::from(*length) == body.len()
-        && after_integer(body)
-            .and_then(after_integer)
-            .is_some_and(<[u8]>::is_empty)
-}
-
-/// The DER inside a `PUBLIC KEY` PEM block.
+/// The SubjectPublicKeyInfo DER of a P-256 `PUBLIC KEY` PEM block.
 fn public_key_der(pem: &str) -> Result<Vec<u8>, KmsError> {
-    const END: &str = "-----END PUBLIC KEY-----";
-    let block: nom::IResult<&str, &str> = all_consuming(delimited(
-        tag("-----BEGIN PUBLIC KEY-----"),
-        take_until(END),
-        tag(END),
-    ))
-    .parse(pem.trim());
-    let (_, body) = block.map_err(|_| KmsError::refused())?;
-    let compact: String = body.split_ascii_whitespace().collect();
-    decode(&compact)
+    let key = PublicKey::from_public_key_pem(pem.trim()).map_err(|_| KmsError::refused())?;
+    let der = key.to_public_key_der().map_err(|_| KmsError::refused())?;
+    Ok(der.as_bytes().to_vec())
 }
 
 #[async_trait::async_trait]
@@ -590,11 +582,9 @@ impl KmsSigning for ScalewayKms {
                 )
                 .await?;
             let signature = decode(&response.signature)?;
-            if is_der_signature(&signature) {
-                Ok(signature)
-            } else {
-                Err(KmsError::refused())
-            }
+            // Accepts only canonical DER with both scalars in range for P-256.
+            Signature::from_der(&signature).map_err(|_| KmsError::refused())?;
+            Ok(signature)
         }
         .await;
         record_outcome(&result);
