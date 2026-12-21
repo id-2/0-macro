@@ -10,6 +10,9 @@ use utoipa::ToSchema;
 
 #[cfg(feature = "http")]
 pub mod http;
+mod routine;
+
+pub use routine::{NoRoutineRequests, RoutineConsentAdmission, RoutineConsents};
 
 #[cfg(test)]
 mod test;
@@ -69,6 +72,12 @@ pub enum AiAdmissionError {
     /// The user's allowance policy refuses new work.
     #[error("{}", .0.message())]
     Denied(DenyReason),
+    /// The work is a routine run's, and the routine's owner has no confirmed
+    /// spending consent for it.
+    #[error(
+        "This routine isn't allowed to spend AI usage. Confirm its spending on the routine's page. If the page doesn't ask for it, have the code call the SDK without type casts."
+    )]
+    RoutineConsent,
     /// Billing could not validate the request. Retry later without starting AI work.
     #[error("AI usage validation is temporarily unavailable. Please try again.")]
     Unavailable,
@@ -79,6 +88,7 @@ impl AiAdmissionError {
     pub fn code(self) -> &'static str {
         match self {
             Self::Denied(reason) => reason.code(),
+            Self::RoutineConsent => "routine_consent_required",
             Self::Unavailable => "ai_billing_unavailable",
         }
     }

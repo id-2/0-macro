@@ -335,3 +335,36 @@ fn recording_the_paid_steps_leaves_the_consent_digest_unchanged() {
         compute_scope_digest(&recorded)
     );
 }
+
+#[test]
+fn a_program_needs_consent_for_the_code_its_check_found_paid() {
+    let code = |title: &str| json!({ "type": "code", "title": title, "source": "export {}" });
+    let mut action = action();
+    action.task = json!({
+        "steps": [code("Read"), code("Classify")],
+        "sub_routines": [{
+            "id": "follow_up",
+            "name": "Follow up",
+            "trigger": { "type": "once" },
+            "steps": [code("Remind")],
+        }],
+    });
+    let paid = |action: &ScheduledAction| -> Vec<bool> {
+        let (actions, _) = summarize_actions(&action.task);
+        actions.iter().map(|action| action.paid).collect()
+    };
+    assert_eq!(paid(&action), [false, false, false]);
+    assert!(!requires_paid_sponsorship(&action));
+    let before = compute_scope_digest(&action);
+
+    action.task["paid_code"] = json!([{ "index": 1 }]);
+    assert_eq!(paid(&action), [false, true, false]);
+    assert!(requires_paid_sponsorship(&action));
+
+    action.task["paid_code"] = json!([{ "sub_routine": "follow_up", "index": 0 }]);
+    assert_eq!(paid(&action), [false, false, true]);
+    assert!(requires_paid_sponsorship(&action));
+
+    // What a check finds is not something the owner configured.
+    assert_eq!(compute_scope_digest(&action), before);
+}

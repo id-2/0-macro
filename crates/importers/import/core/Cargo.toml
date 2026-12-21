@@ -9,6 +9,7 @@ version = "0.1.0"
 test-utils = []
 
 [dependencies]
+agent_attribution = { workspace = true }
 documents_core = { workspace = true, default-features = false, features = ["document_create"] }
 import_attio_core = { workspace = true }
 import_drive_core = { workspace = true }

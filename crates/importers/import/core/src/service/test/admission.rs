@@ -406,6 +406,8 @@ pub(in crate::service) fn no_connections() -> Arc<NoConnector> {
 pub(in crate::service) struct Creator {
     pub(in crate::service) created: AtomicUsize,
     pub(in crate::service) hidden_from_caller: bool,
+    /// How many tasks were created while acting for a routine run.
+    for_routines: AtomicUsize,
 }
 
 impl EntityCreator for Creator {
@@ -424,6 +426,9 @@ impl EntityCreator for Creator {
         _: &str,
         _: &ImportedTaskProperties,
     ) -> anyhow::Result<String> {
+        if agent_attribution::context::current_routine_run().is_some() {
+            self.for_routines.fetch_add(1, Ordering::SeqCst);
+        }
         self.created.fetch_add(1, Ordering::SeqCst);
         Ok(Uuid::now_v7().to_string())
     }
@@ -619,6 +624,7 @@ async fn recording_an_import_refuses_an_entity_the_caller_cannot_see() {
         Arc::new(Creator {
             created: AtomicUsize::new(0),
             hidden_from_caller: true,
+            ..Creator::default()
         }),
         Arc::new(ai_usage_core::NoOpUsageRecorder),
     );
@@ -723,4 +729,38 @@ async fn refused_generic_drive_writes_never_trace_the_drive_file_id() {
         "{fields:?}"
     );
     assert!(repo.0.lock().unwrap().rows.is_empty());
+}
+
+/// The batch outlives the request that claims it, and its pages are admitted
+/// as whoever that request acted for.
+#[tokio::test]
+async fn an_import_a_routine_step_starts_runs_as_the_routines() {
+    use agent_attribution::context::{Attribution, RoutineRun, scope_attribution};
+    let service = service(Admission::refusing(denied()));
+    service.repo.0.lock().unwrap().team_id = Some(Uuid::now_v7());
+    let linear = service.repo.seed(ImportSource::Linear);
+    let routine_id = Uuid::from_u128(1);
+    let step = Attribution {
+        routine_id: Some(routine_id),
+        routine_run: Some(RoutineRun {
+            routine_id,
+            run_id: Uuid::from_u128(2),
+            root_id: routine_id,
+            step: Some(0),
+        }),
+        ..Attribution::default()
+    };
+
+    scope_attribution(step, service.run_import(user(), vec![linear.id], vec![]))
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while service.creator.created.load(Ordering::SeqCst) < 1 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(service.creator.for_routines.load(Ordering::SeqCst), 1);
 }

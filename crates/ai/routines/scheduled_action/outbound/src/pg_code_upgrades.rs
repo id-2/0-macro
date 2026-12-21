@@ -43,20 +43,24 @@ fn from_sdk(action: &ScheduledAction) -> Option<String> {
 }
 
 impl CodeUpgrades for PgCodeUpgrades {
-    async fn record_checked(&self, action: &ScheduledAction, sdk: &SdkFingerprint) -> Result<()> {
+    async fn record_checked(
+        &self,
+        action: &ScheduledAction,
+        sdk: &SdkFingerprint,
+        task: &Value,
+    ) -> Result<()> {
         let (id, revision) = identity(action)?;
         let mut transaction = self.pool.begin().await?;
         // Bookkeeping, not configuration: the revision stays, so queued
         // event runs aren't superseded.
         let updated = sqlx::query!(
             r#"
-            UPDATE scheduled_action
-            SET task = jsonb_set(task, '{sdk}', to_jsonb($3::text))
+            UPDATE scheduled_action SET task = $3
             WHERE id = $1 AND configuration_revision = $2
             "#,
             id,
             revision,
-            sdk.as_str(),
+            task,
         )
         .execute(&mut *transaction)
         .await?;

@@ -54,6 +54,7 @@ fn property_updated(
             actor_user_id: None,
             actor: None,
             on_behalf_of: None,
+            acting_session_id: None,
             source: None,
             inherited_from_project: None,
             value,

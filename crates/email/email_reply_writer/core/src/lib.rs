@@ -4,6 +4,7 @@
 //! the draft; this only picks the model the person may use, meters it, and
 //! returns the text.
 
+use agent_attribution::context::{Attribution, RoutineRun, scope_attribution};
 use ai_billing_core::{AiAdmissionError, AiAdmissionService};
 use ai_usage_core::{AiFeature, UsageContext};
 use chrono::NaiveDate;
@@ -73,6 +74,10 @@ pub struct WriteReplyRequest {
     pub instruction: Option<String>,
     /// Current composer text, when rewriting an existing draft.
     pub current_draft: Option<String>,
+    /// The routine run asking, so the reply is admitted and metered as its
+    /// spending; absent when a person asks.
+    #[serde(default)]
+    pub routine_run: Option<RoutineRun>,
 }
 
 /// The reply body, and what wrote it.
@@ -202,7 +207,14 @@ impl<M: ReplyModel> ReplyWriterService<M> {
         request: WriteReplyRequest,
     ) -> Result<WriteReplyResponse, WriteReplyError> {
         validate(&request)?;
-        tokio::time::timeout(MODEL_DEADLINE, self.write_in_time(owner, request))
+        let asked_by = Attribution {
+            routine_id: request.routine_run.map(|run| run.routine_id),
+            routine_run: request.routine_run,
+            program: request.routine_run.is_some(),
+            ..Attribution::default()
+        };
+        let writing = scope_attribution(asked_by, self.write_in_time(owner, request));
+        tokio::time::timeout(MODEL_DEADLINE, writing)
             .await
             .map_err(|_| WriteReplyError::Timeout)?
     }

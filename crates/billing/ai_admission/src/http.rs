@@ -25,7 +25,9 @@ pub struct AiAdmissionErrorBody {
 /// Map policy refusals to 402 and retryable validation failures to 503.
 pub fn admission_status(error: AiAdmissionError) -> StatusCode {
     match error {
-        AiAdmissionError::Denied(_) => StatusCode::PAYMENT_REQUIRED,
+        AiAdmissionError::Denied(_) | AiAdmissionError::RoutineConsent => {
+            StatusCode::PAYMENT_REQUIRED
+        }
         AiAdmissionError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
     }
 }

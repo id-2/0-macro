@@ -1001,10 +1001,11 @@ where
         outcome
     }
 
-    /// Run a claimed import batch in the background.
+    /// Run a claimed import batch in the background, attributed as the request
+    /// that claimed it: a routine step's import is admitted as the routine's.
     fn spawn_import_batch(&self, user: RoxUserIdStr<'static>, rows: Vec<ImportEntity>) {
         let service = self.clone();
-        tokio::spawn(async move {
+        tokio::spawn(agent_attribution::context::capture(async move {
             let batch_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
             let (notion_rows, direct_rows): (Vec<ImportEntity>, Vec<ImportEntity>) = rows
                 .into_iter()
@@ -1067,7 +1068,7 @@ where
                     .await;
                 service.notify(&user).await;
             }
-        });
+        }));
     }
 }
 

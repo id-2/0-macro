@@ -9,9 +9,11 @@ default = ["http"]
 http = ["dep:axum"]
 
 [dependencies]
+agent_attribution = { workspace = true }
 ai_usage_core = { workspace = true, default-features = false }
 axum = { workspace = true, optional = true }
 rox_user_id = { workspace = true }
+rox_uuid = { workspace = true }
 serde = { workspace = true }
 strum = { workspace = true }
 thiserror = { workspace = true }

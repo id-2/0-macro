@@ -6,6 +6,7 @@ version = "0.1.0"
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+agent_attribution = { workspace = true }
 ai_billing_core = { workspace = true }
 ai_usage_core = { workspace = true }
 async-trait = { workspace = true }

@@ -436,6 +436,10 @@ pub async fn run() -> anyhow::Result<()> {
         teams_outbound::team_repo::TeamRepositoryImpl::new(pool.clone()),
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
+        scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
+            pool.clone(),
+            OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone()))),
+        ),
     );
     // One recorder for everything this process meters: in-memory agent
     // turns, session naming, trigger inference, and repository selection.

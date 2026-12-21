@@ -117,7 +117,8 @@ dry run is refused by every SDK host.
 against the SDK's generated declarations (`sdk-types.json` from `crates/ai/code_mode/code_mode_assets`)
 without running it, plus a module of `declare global` types the host supplies
 (the type of `main`'s argument). `ProgramImports` says whether `handlebars`
-resolves, as it does for attended programs and not for unattended ones. It
+resolves, as it does for attended programs and not for unattended ones;
+`FreeSdk` leaves out the SDK's paid methods, to tell which routine steps spend. It
 skips checking declaration files (`skipLibCheck`), which took about 40% of
 every check; a test checks the SDK's declarations under the pinned Deno
 instead. `check_files` checks several modules together (up to 40), so one can
@@ -125,7 +126,7 @@ import another's types, and attributes each diagnostic to its file. An import
 map sends every file URL outside the
 check and the declarations to a root that doesn't exist, so a program can't
 make the checker read, or quote, another file. `sdk_fingerprint()` is the
-SDK version plus a hash of those declarations: code that checked under one
+SDK version plus a hash of those declarations and the `FreeSdk` ones: code that checked under one
 fingerprint stays valid until it changes.
 
 ## Limits and isolation

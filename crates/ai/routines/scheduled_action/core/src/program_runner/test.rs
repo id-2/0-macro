@@ -617,6 +617,13 @@ impl RoutineCode for Code {
         Some("0.2.2+fixture".to_owned().try_into().unwrap())
     }
 
+    async fn paid_steps(
+        &self,
+        _: &routine_program::RoutineProgram,
+    ) -> Result<Vec<routine_program::CodeStepRef>, crate::ports::CodeUnavailable> {
+        Ok(Vec::new())
+    }
+
     async fn check_program(
         &self,
         _: &RoutineProgram,

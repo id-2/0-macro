@@ -196,6 +196,8 @@ pub(super) struct Sessions {
     /// Where stopping a session waits.
     pub(super) stopping: Gate,
     pub(super) prepared: Mutex<Vec<PrepareRoutineSession>>,
+    /// The routine run each session was prepared for.
+    pub(super) runs: Mutex<Vec<Option<agent_attribution::context::RoutineRun>>>,
     pub(super) prompts: Mutex<Vec<String>>,
     pub(super) cancelled: Mutex<Vec<AgentSessionId>>,
     pub(super) deleted: Mutex<Vec<AgentSessionId>>,
@@ -217,6 +219,7 @@ impl Sessions {
             admitting: Gate::default(),
             stopping: Gate::default(),
             prepared: Mutex::new(Vec::new()),
+            runs: Mutex::new(Vec::new()),
             prompts: Mutex::new(Vec::new()),
             cancelled: Mutex::new(Vec::new()),
             deleted: Mutex::new(Vec::new()),
@@ -243,6 +246,8 @@ impl RoutineSessions for Sessions {
         }
         let session_id = command.session_id;
         self.prepared.lock().unwrap().push(command);
+        let run = agent_attribution::context::current_routine_run();
+        self.runs.lock().unwrap().push(run);
         Ok(PreparedRoutineSession { session_id })
     }
 

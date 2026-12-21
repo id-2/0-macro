@@ -15,13 +15,25 @@ use sqlx::PgPool;
 use scheduled_action_core::models::ScheduledAction;
 use scheduled_action_core::ports::ScheduledActionRepo;
 use scheduled_action_core::sponsorship::{
-    NewSponsorshipConsent, PayerContext, SponsorshipHold, SponsorshipHoldRequest,
-    SponsorshipHoldState, SponsorshipPauseReason, SponsorshipRecord, SponsorshipRepository,
-    SponsorshipReserveOutcome, SponsorshipStatus, SponsorshipTerm,
+    NewSponsorshipConsent, PayerContext, RepositorySponsorshipGate, SponsoredRoutines,
+    SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState, SponsorshipPauseReason,
+    SponsorshipRecord, SponsorshipRepository, SponsorshipReserveOutcome, SponsorshipStatus,
+    SponsorshipTerm,
 };
 
 use crate::pg_payer_resolver::PgPayerResolver;
 use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
+
+/// Answers AI admission for routine code from the sponsorships in `db`, for
+/// every host that serves requests its code can make.
+pub fn pg_routine_consents<B: entity_registry_core::BotFacts + 'static>(
+    db: PgPool,
+    registrar: entity_registry_db_utils::OwnedEntityRegistrar<B>,
+) -> Arc<dyn ai_billing_core::admission::RoutineConsents> {
+    let actions = Arc::new(PgScheduledActionRepo::new(db.clone(), registrar));
+    let gate = RepositorySponsorshipGate::new(Arc::new(PgSponsorshipRepo::new(db, actions)));
+    Arc::new(SponsoredRoutines::new(Arc::new(gate)))
+}
 
 /// Confirmed sponsorship plus the active membership generation, enforced
 /// before queue start and before each paid model/agent call.

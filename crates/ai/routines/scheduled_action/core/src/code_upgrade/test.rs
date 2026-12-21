@@ -34,6 +34,21 @@ impl RoutineCode for Code {
         Some(CURRENT.to_owned().try_into().unwrap())
     }
 
+    async fn paid_steps(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> Result<Vec<routine_program::CodeStepRef>, crate::ports::CodeUnavailable> {
+        Ok(program
+            .check_files()
+            .into_iter()
+            .filter(|file| file.source.contains("macro.ai."))
+            .map(|file| routine_program::CodeStepRef {
+                sub_routine: file.sub_routine,
+                index: file.index,
+            })
+            .collect())
+    }
+
     async fn check_program(
         &self,
         program: &RoutineProgram,
@@ -152,7 +167,12 @@ impl Default for Upgrades {
 }
 
 impl CodeUpgrades for Upgrades {
-    async fn record_checked(&self, _: &ScheduledAction, sdk: &SdkFingerprint) -> Result<()> {
+    async fn record_checked(
+        &self,
+        _: &ScheduledAction,
+        sdk: &SdkFingerprint,
+        _: &Value,
+    ) -> Result<()> {
         self.recorded
             .lock()
             .unwrap()
@@ -505,4 +525,19 @@ async fn a_paused_owner_routine_says_why_on_its_next_run() {
         *upgrades.recorded.lock().unwrap(),
         [Recorded::Claimed(CURRENT.into())]
     );
+}
+
+#[tokio::test]
+async fn code_brought_to_a_new_sdk_is_known_to_be_paid_before_it_runs() {
+    let (code, upgrades) = (Code::default(), Upgrades::default());
+    // Checked before paid steps were recorded.
+    let old = routine("await macro.ai.decide(x)", Some("0.2.0+old"));
+    assert!(
+        !RoutineProgram::from_task(&old.task)
+            .unwrap()
+            .code_is_paid(None, 0)
+    );
+
+    let program = upgrade(&code, &upgrades, &old).await.unwrap();
+    assert!(program.code_is_paid(None, 0));
 }

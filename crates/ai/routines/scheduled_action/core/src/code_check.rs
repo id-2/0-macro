@@ -1,11 +1,11 @@
 //! Code steps are type-checked against the SDK and the step contract
 //! before a routine is saved, and the saved task records the version they
-//! checked against.
+//! checked against and which of them spend AI allowance.
 
-use routine_program::{CODE_STEPS, RoutineProgram, STEP_CONTEXT};
+use routine_program::{CODE_STEPS, CodeStepRef, RoutineProgram, STEP_CONTEXT, SdkFingerprint};
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use utoipa::ToSchema;
 
 use super::ports::{RoutineCode, StepProblems};
@@ -91,11 +91,12 @@ pub fn named_steps(task: &Value) -> Value {
 }
 
 /// `task` with an id on every code step, and its `sdk` set to the
-/// version every code step now checks against. A routine's code steps,
+/// version every code step now checks against, and `paid_code` to the ones
+/// that can spend AI allowance, whatever `task` claimed. A routine's code steps,
 /// its sub-routines' included, are checked together, each against the
 /// outputs of the steps before it, unless
 /// `previous`, the task as stored, held the same code checked against the
-/// same version. A task without code steps is returned without an `sdk`.
+/// same version. A task without code steps is returned without either.
 pub async fn checked_task(
     code: &impl RoutineCode,
     task: &Value,
@@ -109,11 +110,9 @@ pub async fn checked_task(
     if !fields.contains_key("steps") {
         return Ok(checked);
     }
-    // Only a check may record these, and this one finds no paid steps. Storing
-    // an author's list would also leave a task older replicas can't read.
-    fields.remove(PAID_CODE);
     if !program.has_code() {
         fields.remove(SDK);
+        fields.remove(PAID_CODE);
         return Ok(checked);
     }
     let version = code.sdk().ok_or_else(|| {
@@ -123,10 +122,12 @@ pub async fn checked_task(
     })?;
     let unchanged = previous
         .and_then(|task| RoutineProgram::from_task(task).ok())
-        .is_some_and(|stored| {
+        .filter(|stored| {
             stored.sdk.as_ref() == Some(&version) && stored.check_files() == program.check_files()
         });
-    if !unchanged {
+    let paid = if let Some(stored) = unchanged {
+        stored.paid_code
+    } else {
         let failing = code
             .check_program(&program)
             .await
@@ -136,9 +137,27 @@ pub async fn checked_task(
                 steps: failing.into_iter().map(bounded_step).collect(),
             });
         }
-    }
-    fields.insert(SDK.into(), Value::String(version.into()));
+        code.paid_steps(&program)
+            .await
+            .map_err(|unavailable| CodeCheckError::Unavailable(unavailable.0))?
+    };
+    record_check(fields, &version, &paid);
     Ok(checked)
+}
+
+/// Record on a task that its code checks against `version`, and that `paid`
+/// of its steps can spend AI allowance.
+pub(crate) fn record_check(
+    fields: &mut Map<String, Value>,
+    version: &SdkFingerprint,
+    paid: &[CodeStepRef],
+) {
+    fields.insert(SDK.into(), Value::String(version.to_string()));
+    if paid.is_empty() {
+        fields.remove(PAID_CODE);
+    } else {
+        fields.insert(PAID_CODE.into(), serde_json::json!(paid));
+    }
 }
 
 /// Longest task description a guide is chosen for, in characters.

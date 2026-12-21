@@ -86,6 +86,12 @@ fn draft_guidance_accepts_old_and_empty_requests_and_crosses_the_harness_boundar
     let input: DraftReplyInput =
         serde_json::from_str(r#"{"instruction":"Shorter","current_draft":"Current edits"}"#)
             .unwrap();
+    let run = agent_attribution::context::RoutineRun {
+        routine_id: uuid::Uuid::from_u128(1),
+        run_id: uuid::Uuid::from_u128(2),
+        root_id: uuid::Uuid::from_u128(1),
+        step: None,
+    };
     let body = WriteReplyBody {
         thread_id: uuid::Uuid::nil(),
         subject: None,
@@ -93,8 +99,10 @@ fn draft_guidance_accepts_old_and_empty_requests_and_crosses_the_harness_boundar
         model: None,
         trigger: DraftReplyTrigger::Click,
         input: &input,
+        routine_run: Some(run),
     };
     let json = serde_json::to_value(body).unwrap();
+    assert_eq!(json["routine_run"]["run_id"], run.run_id.to_string());
     assert_eq!(json["instruction"], "Shorter");
     assert_eq!(json["current_draft"], "Current edits");
 }
