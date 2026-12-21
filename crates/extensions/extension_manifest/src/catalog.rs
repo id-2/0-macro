@@ -478,7 +478,7 @@ fn capability_summary(capability: Capability) -> &'static str {
             "Inspect, test, toggle, or disconnect connections without reading secrets."
         }
         Capability::SecretsUse => {
-            "Inject an opaque secret reference on allowlisted HTTPS requests with response scrubbing."
+            "Not served yet: the host has no secret store for opaque references, so calls refuse with capability_unavailable."
         }
         Capability::CatalogPropose => {
             "Stage verified external catalog drafts into the curator review queue."
@@ -497,6 +497,15 @@ fn capability_summary(capability: Capability) -> &'static str {
 }
 
 /// Build the canonical extension surface catalog.
+/// The status the catalog advertises. `secrets.use` is enforced by the manifest
+/// rules, but no host serves it yet, so the catalog shows it as reserved.
+fn advertised_status(capability: Capability) -> CapabilityStatus {
+    match capability {
+        Capability::SecretsUse => CapabilityStatus::Reserved,
+        other => other.status(),
+    }
+}
+
 pub fn surface_catalog() -> SurfaceCatalog {
     SurfaceCatalog {
         sdk_version: "0.2.0".to_owned(),
@@ -510,7 +519,7 @@ pub fn surface_catalog() -> SurfaceCatalog {
             .into_iter()
             .map(|capability| CapabilitySurface {
                 capability,
-                status: capability.status(),
+                status: advertised_status(capability),
                 allows_standing_grant: capability.allows_standing_grant(),
                 is_executor: capability.is_executor(),
                 scope_forms: capability.scope_forms().to_vec(),
