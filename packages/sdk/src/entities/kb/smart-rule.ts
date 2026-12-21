@@ -1,6 +1,7 @@
+import { match } from 'ts-pattern';
 import type {
-  KbSmartRule as KbSmartRuleDto,
   KbSmartRuleAction as KbSmartRuleActionDto,
+  KbSmartRule as KbSmartRuleDto,
   KbSmartRuleTrigger,
 } from '../../../generated/storage/types.gen';
 import { RoxNotFoundError, unwrap } from '../../utils';
@@ -113,18 +114,27 @@ const UPDATE_SMART_RULE_KEYS: Record<keyof UpdateKbSmartRuleOptions, true> = {
 export function serializeSmartRuleActions(
   actions: readonly KbSmartRuleActionSpec[],
 ): KbSmartRuleActionDto[] {
-  return actions.map((action) => {
-    switch (action.kind) {
-      case 'add_tags':
-        return { kind: 'add_tags', tags: [...action.tags] };
-      case 'replicate_to_group':
-        return { kind: 'replicate_to_group', groupId: action.group.id };
-      case 'move_to_group':
-        return { kind: 'move_to_group', groupId: action.group.id };
-      case 'run_routine':
-        return { kind: 'run_routine', routineId: action.routine.id };
-    }
-  });
+  return actions.map((action) =>
+    match(action)
+      .returnType<KbSmartRuleActionDto>()
+      .with({ kind: 'add_tags' }, (a) => ({
+        kind: 'add_tags',
+        tags: [...a.tags],
+      }))
+      .with({ kind: 'replicate_to_group' }, (a) => ({
+        kind: 'replicate_to_group',
+        groupId: a.group.id,
+      }))
+      .with({ kind: 'move_to_group' }, (a) => ({
+        kind: 'move_to_group',
+        groupId: a.group.id,
+      }))
+      .with({ kind: 'run_routine' }, (a) => ({
+        kind: 'run_routine',
+        routineId: a.routine.id,
+      }))
+      .exhaustive(),
+  );
 }
 
 /** An automated Knowledge Base Smart Rule that tags, replicates, files, or starts routines for matching records. */
@@ -216,7 +226,9 @@ export class KbSmartRule extends RoxEntity<KbSmartRuleDto> {
           triggerKind: opts.triggerKind ?? null,
           scheduleIntervalMinutes: opts.scheduleIntervalMinutes ?? null,
           filterQuery: opts.filterQuery ?? null,
-          actions: opts.actions ? serializeSmartRuleActions(opts.actions) : null,
+          actions: opts.actions
+            ? serializeSmartRuleActions(opts.actions)
+            : null,
         },
       }),
     );

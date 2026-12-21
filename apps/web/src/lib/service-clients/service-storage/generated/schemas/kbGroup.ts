@@ -25,7 +25,7 @@ export interface KbGroup {
   parentProjectId?: KbGroupParentProjectId;
   /** `"Project"."id"`. */
   projectId: string;
-  /** Count of non-deleted KB records currently filed in this group. */
+  /** Count of non-deleted KB records currently filed or replicated in this group. */
   recordCount: number;
   /** Last update timestamp. */
   updatedAt: string;

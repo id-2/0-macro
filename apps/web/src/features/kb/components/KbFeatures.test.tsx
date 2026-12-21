@@ -61,6 +61,7 @@ const SAMPLE_GROUPS: readonly KbGroupLike[] = [
     parentProjectId: 'proj-root-1',
     name: 'Architecture',
     isInboxGroup: false,
+    recordCount: 3,
   },
   {
     projectId: 'grp-sub-storage',
@@ -68,6 +69,7 @@ const SAMPLE_GROUPS: readonly KbGroupLike[] = [
     parentProjectId: 'grp-arch',
     name: 'Storage',
     isInboxGroup: false,
+    recordCount: 1,
   },
   {
     projectId: 'grp-ops',
@@ -75,12 +77,15 @@ const SAMPLE_GROUPS: readonly KbGroupLike[] = [
     parentProjectId: 'proj-root-1',
     name: 'Operations',
     isInboxGroup: false,
+    recordCount: 2,
   },
 ];
 
 describe('KbRichPreview', () => {
   it('renders native PDF object/iframe preview and Download original link when blob bytes are available', () => {
-    const pdfBytes = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj');
+    const pdfBytes = new TextEncoder().encode(
+      '%PDF-1.4\n1 0 obj\n<<>>\nendobj'
+    );
     render(() => (
       <KbRichPreview
         recordId="rec-pdf-1"
@@ -344,9 +349,9 @@ describe('KbReplicantsControl & KbClassifyPanel', () => {
 
     await user.click(screen.getByTestId('kb-classify-btn'));
 
-    expect(screen.getByTestId('kb-classify-group-grp-arch').textContent).toContain(
-      '91%'
-    );
+    expect(
+      screen.getByTestId('kb-classify-group-grp-arch').textContent
+    ).toContain('91%');
     await user.click(screen.getByTestId('kb-classify-move-grp-arch'));
     expect(moved).toEqual(['grp-arch']);
 
@@ -483,7 +488,9 @@ describe('KbSmartRulesManager', () => {
     await user.type(screen.getByTestId('kb-smart-rule-tags-input'), 'manual');
     await user.click(screen.getByTestId('kb-smart-rule-create-submit'));
 
-    expect(drafts.map((d) => [d.triggerKind, d.scheduleIntervalMinutes])).toEqual([
+    expect(
+      drafts.map((d) => [d.triggerKind, d.scheduleIntervalMinutes])
+    ).toEqual([
       ['scheduled', 10080],
       ['manual', undefined],
     ]);
@@ -526,7 +533,10 @@ describe('KbSmartRulesManager', () => {
       screen.getByTestId('kb-smart-rule-name-input'),
       'Digest invoices'
     );
-    await user.type(screen.getByTestId('kb-smart-rule-filter-input'), 'invoice');
+    await user.type(
+      screen.getByTestId('kb-smart-rule-filter-input'),
+      'invoice'
+    );
     await user.selectOptions(
       screen.getByTestId('kb-smart-rule-routine-select'),
       'routine-1'

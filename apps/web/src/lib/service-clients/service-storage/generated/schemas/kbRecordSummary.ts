@@ -6,8 +6,10 @@
  */
 import type { CaptureSource } from './captureSource';
 import type { InboxState } from './inboxState';
+import type { KbRecordSummaryContentLocation } from './kbRecordSummaryContentLocation';
 import type { KbRecordSummaryGroupId } from './kbRecordSummaryGroupId';
 import type { KbRecordSummaryGroupName } from './kbRecordSummaryGroupName';
+import type { KbRecordSummaryMimeType } from './kbRecordSummaryMimeType';
 import type { KbRecordSummarySourceUrl } from './kbRecordSummarySourceUrl';
 import type { KbTag } from './kbTag';
 
@@ -19,24 +21,32 @@ export interface KbRecordSummary {
   byteSize: number;
   /** Capture source. */
   captureSource: CaptureSource;
+  /** Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true. */
+  contentLocation?: KbRecordSummaryContentLocation;
   /** Creation timestamp. */
   createdAt: string;
   /** Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.). */
   fileType: string;
-  /** Current Group `"Project"."id"` when filed or scoped. */
+  /** Current primary Group `"Project"."id"` when filed. */
   groupId?: KbRecordSummaryGroupId;
-  /** Current Group name. */
+  /** Current primary Group name. */
   groupName?: KbRecordSummaryGroupName;
   /** `"Document"."id"`. */
   id: string;
   /** Inbox triage state. */
   inboxState: InboxState;
+  /** True when this record has one or more Replicant group memberships. */
+  isReplicant?: boolean;
   /** Owning KB database ID. */
   kbDatabaseId: string;
+  /** Detected or supplied MIME type (`application/pdf`, `image/png`, `text/markdown`, etc.). */
+  mimeType?: KbRecordSummaryMimeType;
   /** Record title / filename. */
   name: string;
   /** Deterministic relevance score in `0.0..=1.0`. */
   rank: number;
+  /** Secondary Group `"Project"."id"`s where this record is replicated. */
+  replicantGroupIds?: string[];
   /** Short preview snippet from extracted text. */
   snippet: string;
   /** Optional origin URL (Web Clipper). */
@@ -45,6 +55,8 @@ export interface KbRecordSummary {
   tags: KbTag[];
   /** Last update timestamp. */
   updatedAt: string;
+  /** True when the raw file blob is stored in object storage and retrievable via `/blob`. */
+  uploaded?: boolean;
   /** Canonical item link (`rox://kb/<id>`). */
   uri: string;
 }

@@ -383,7 +383,10 @@ export function KbNavigationTree(props: {
               data-testid="kb-nav-manage-smart-rules"
               onClick={() => {
                 nav.setMobileNavOpen(false);
-                nav.setDialog({ kind: 'smart-rules', databaseId: activeDbId() });
+                nav.setDialog({
+                  kind: 'smart-rules',
+                  databaseId: activeDbId(),
+                });
               }}
               class="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
             >

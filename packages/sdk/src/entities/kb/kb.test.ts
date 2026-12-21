@@ -540,16 +540,18 @@ describe('KB SDK namespace and handles', () => {
       ],
     });
     expect(rule).toBeInstanceOf(KbSmartRule);
-    expect(calls.find((c) => c.op === 'kbCreateSmartRule')?.args).toMatchObject({
-      body: {
-        actions: [
-          { kind: 'add_tags', tags: ['pdf'] },
-          { kind: 'replicate_to_group', groupId: 'grp-2' },
-          { kind: 'move_to_group', groupId: 'grp-1' },
-          { kind: 'run_routine', routineId: 'routine-1' },
-        ],
+    expect(calls.find((c) => c.op === 'kbCreateSmartRule')?.args).toMatchObject(
+      {
+        body: {
+          actions: [
+            { kind: 'add_tags', tags: ['pdf'] },
+            { kind: 'replicate_to_group', groupId: 'grp-2' },
+            { kind: 'move_to_group', groupId: 'grp-1' },
+            { kind: 'run_routine', routineId: 'routine-1' },
+          ],
+        },
       },
-    });
+    );
 
     const listedRules = await db.smartRules();
     expect(listedRules[0]).toBeInstanceOf(KbSmartRule);

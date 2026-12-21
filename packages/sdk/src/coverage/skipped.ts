@@ -591,8 +591,29 @@ export const storageExcluded = [
   'whatsappStartLookup',
 ] as const satisfies readonly (keyof StorageSdk)[];
 
-export const storageBacklog =
-  [] as const satisfies readonly (keyof StorageSdk)[];
+export const storageBacklog = [
+  // Extension packages: install, consent, profiles, and safe mode. They fit
+  // the entity model but have no SDK namespace yet.
+  'extensionsAudit',
+  'extensionsCatalog',
+  'extensionsConsent',
+  'extensionsDiagnostics',
+  'extensionsDisable',
+  'extensionsEffective',
+  'extensionsEnable',
+  'extensionsInstall',
+  'extensionsPackage',
+  'extensionsPermissions',
+  'extensionsPlan',
+  'extensionsProfiles',
+  'extensionsRemove',
+  'extensionsRevoke',
+  'extensionsRollback',
+  'extensionsSafeMode',
+  'extensionsSafeModeEnter',
+  'extensionsSafeModeExit',
+  'extensionsUpdate',
+] as const satisfies readonly (keyof StorageSdk)[];
 
 export const unfurlExcluded = [
   'proxyRequestHandler',

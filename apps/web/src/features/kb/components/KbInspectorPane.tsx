@@ -43,8 +43,7 @@ export function KbInspectorPane() {
   const blobQuery = useKbRecordBlobQuery(
     kb.selectedRecordId,
     () =>
-      kb.inspectorTab() === 'preview' &&
-      Boolean(kb.detailQuery.data?.uploaded)
+      kb.inspectorTab() === 'preview' && Boolean(kb.detailQuery.data?.uploaded)
   );
 
   const [newTagInput, setNewTagInput] = createSignal('');
@@ -196,11 +195,14 @@ export function KbInspectorPane() {
                   <ArrowLeftIcon class="size-4" />
                 </Button>
               </div>
-              <div class="flex flex-col gap-3 p-4">
-                <Skeleton class="h-10 w-full rounded-md" />
-                <Skeleton class="h-28 w-full rounded-md" />
-                <Skeleton class="h-28 w-full rounded-md" />
-              </div>
+              <Skeleton.Root
+                label={t('common.loading')}
+                class="flex flex-col gap-3 p-4"
+              >
+                <Skeleton.Box class="h-10 w-full" />
+                <Skeleton.Box class="h-28 w-full" />
+                <Skeleton.Box class="h-28 w-full" />
+              </Skeleton.Root>
             </div>
           </Match>
 

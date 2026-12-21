@@ -8,6 +8,7 @@ import type { ExtensionChangeCapabilities } from './extensionChangeCapabilities'
 import type { ExtensionChangeKind } from './extensionChangeKind';
 import type { ExtensionChangeParts } from './extensionChangeParts';
 import type { ExtensionChangeSettings } from './extensionChangeSettings';
+import type { ExtensionChangeTtl } from './extensionChangeTtl';
 import type { ExtensionChangeVersion } from './extensionChangeVersion';
 
 /**
@@ -24,6 +25,11 @@ export interface ExtensionChange {
   parts?: ExtensionChangeParts;
   /** New setting values for `configure`; validated against the manifest by the service. */
   settings?: ExtensionChangeSettings;
+  /**
+   * Seconds an `enable` lasts before it turns back, at most 3600.
+   * @minimum 0
+   */
+  ttl?: ExtensionChangeTtl;
   /** Target release for `install` and `update`; absent means the newest allowed one. */
   version?: ExtensionChangeVersion;
 }

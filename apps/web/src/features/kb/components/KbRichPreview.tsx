@@ -249,7 +249,9 @@ export function KbRichPreview(props: KbRichPreviewProps) {
         <Match when={previewKind() === 'pdf'}>
           <Switch fallback={renderPlainTextFallback()}>
             <Match when={props.blobPending && !blobUrl()}>
-              <Skeleton class="h-72 w-full rounded-md" />
+              <Skeleton.Root label={t('common.loading')}>
+                <Skeleton.Box class="h-72 w-full" />
+              </Skeleton.Root>
             </Match>
             <Match when={blobUrl()}>
               {(url) => (
@@ -285,7 +287,9 @@ export function KbRichPreview(props: KbRichPreviewProps) {
         <Match when={previewKind() === 'image'}>
           <Switch fallback={renderPlainTextFallback()}>
             <Match when={props.blobPending && !blobUrl()}>
-              <Skeleton class="h-56 w-full rounded-md" />
+              <Skeleton.Root label={t('common.loading')}>
+                <Skeleton.Box class="h-56 w-full" />
+              </Skeleton.Root>
             </Match>
             <Match when={blobUrl()}>
               {(url) => (

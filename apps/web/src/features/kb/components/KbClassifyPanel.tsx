@@ -64,10 +64,13 @@ export function KbClassifyPanel(props: KbClassifyPanelProps) {
       </div>
 
       <Show when={props.isClassifying}>
-        <div class="flex flex-col gap-1.5">
-          <Skeleton class="h-8 w-full rounded-md" />
-          <Skeleton class="h-8 w-full rounded-md" />
-        </div>
+        <Skeleton.Root
+          label={t('common.loading')}
+          class="flex flex-col gap-1.5"
+        >
+          <Skeleton.Box class="h-8 w-full" />
+          <Skeleton.Box class="h-8 w-full" />
+        </Skeleton.Root>
       </Show>
 
       <Show when={!props.isClassifying && props.hasLoaded}>

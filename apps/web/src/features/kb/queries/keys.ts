@@ -33,7 +33,7 @@ export const kbKeys = createQueryKeys('kb', {
   tags: (
     accountId: string | undefined,
     databaseId: string | null | undefined
-  ) => [accountId, databaseId ?? null],
+  ) => [accountId, databaseId ?? 'all-databases'],
   smartRules: (
     accountId: string | undefined,
     databaseId: string | undefined

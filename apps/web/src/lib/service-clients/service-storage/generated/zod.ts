@@ -45961,6 +45961,16 @@ export const extensionsEffectiveResponse = zod
       .array(
         zod
           .object({
+            enabledByAgent: zod
+              .boolean()
+              .optional()
+              .describe('Whether an agent turned it on for a time.'),
+            expiresAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe(
+                'End of a temporary enable; absent when the package stays on.'
+              ),
             grantedCapabilities: zod
               .array(zod.string())
               .describe('Live granted capabilities admitted by team policy.'),
@@ -45980,6 +45990,33 @@ export const extensionsEffectiveResponse = zod
           )
       )
       .describe('Enabled, policy-admitted packages sorted by package id.'),
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+    slotHolders: zod
+      .record(zod.string(), zod.string())
+      .optional()
+      .describe(
+        'Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>\/<contribution id>`.\nThe service picks it; a place without an entry shows its built-in view.'
+      ),
   })
   .describe(
     "The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,\nand packages denied by team policy are excluded."
@@ -46680,6 +46717,8 @@ export const extensionsPlanHeader = zod.object({
   'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
 });
 
+export const extensionsPlanBodyChangesItemTtlMin = 0;
+
 export const extensionsPlanBody = zod
   .object({
     changes: zod
@@ -46715,6 +46754,13 @@ export const extensionsPlanBody = zod
               .describe(
                 'New setting values for `configure`; validated against the manifest by the service.'
               ),
+            ttl: zod
+              .number()
+              .min(extensionsPlanBodyChangesItemTtlMin)
+              .nullish()
+              .describe(
+                'Seconds an `enable` lasts before it turns back, at most 3600.'
+              ),
             version: zod
               .string()
               .nullish()
@@ -46727,6 +46773,8 @@ export const extensionsPlanBody = zod
       .describe('One to 16 changes.'),
   })
   .describe('Request body of the plan route.');
+
+export const extensionsPlanResponseChangesItemTtlMin = 0;
 
 export const extensionsPlanResponseEffectBlastRadiusAgentsAffectedMin = 0;
 
@@ -46768,6 +46816,13 @@ export const extensionsPlanResponse = zod
               .nullish()
               .describe(
                 'New setting values for `configure`; validated against the manifest by the service.'
+              ),
+            ttl: zod
+              .number()
+              .min(extensionsPlanResponseChangesItemTtlMin)
+              .nullish()
+              .describe(
+                'Seconds an `enable` lasts before it turns back, at most 3600.'
               ),
             version: zod
               .string()
@@ -46900,6 +46955,106 @@ export const extensionsConsentResponse = zod
       .describe('After this instant the consent is unusable.'),
   })
   .describe('A stored consent row.');
+
+/**
+ * @summary Read the caller's safe mode record.
+ */
+export const extensionsSafeModeResponse = zod
+  .object({
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+  })
+  .describe('Answer of the safe mode endpoints.');
+
+/**
+ * @summary Enter safe mode: no package runs for the caller until a person leaves it. Narrows rights, needs no consent.
+ */
+export const extensionsSafeModeEnterBody = zod
+  .object({
+    deviceId: zod.string().nullish().describe('Reporting device.'),
+    reason: zod
+      .enum(['manual', 'launch', 'crash_loop', 'agent'])
+      .describe('Why safe mode is on.'),
+    suspects: zod
+      .array(zod.string())
+      .optional()
+      .describe('Package ids whose load was cut, for `crash_loop`.'),
+  })
+  .describe('Body of `POST \/safe-mode`.');
+
+export const extensionsSafeModeEnterResponse = zod
+  .object({
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+  })
+  .describe('Answer of the safe mode endpoints.');
+
+/**
+ * @summary Leave safe mode. A person only: a program credential gets `program_cannot_consent`.
+ */
+export const extensionsSafeModeExitResponse = zod
+  .object({
+    safeMode: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            deviceId: zod
+              .string()
+              .nullish()
+              .describe('Device that reported a launch flag or a crash loop.'),
+            enteredAt: zod.iso.datetime({}).describe('When it started.'),
+            reason: zod
+              .enum(['manual', 'launch', 'crash_loop', 'agent'])
+              .describe('Why safe mode is on.'),
+            suspects: zod
+              .array(zod.string())
+              .optional()
+              .describe('Package ids whose load was cut.'),
+          })
+          .describe('An active safe mode record.'),
+      ])
+      .optional(),
+  })
+  .describe('Answer of the safe mode endpoints.');
 
 /**
  * @summary List external chats the caller can view, including without a provider account.
@@ -85923,7 +86078,7 @@ export const kbBootstrapResponse = zod
             recordCount: zod
               .number()
               .describe(
-                'Count of non-deleted KB records currently filed in this group.'
+                'Count of non-deleted KB records currently filed or replicated in this group.'
               ),
             updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
           })
@@ -86068,6 +86223,115 @@ export const kbCreateDatabaseResponse = zod
   .describe('A Knowledge Base container backed by a root `\"Project\"`.');
 
 /**
+ * @summary List Smart Rules configured on a Knowledge Base database.
+ */
+export const kbListSmartRulesParams = zod.object({
+  id: zod.uuid().describe('KB Database ID'),
+});
+
+export const kbListSmartRulesResponse = zod
+  .object({
+    rules: zod
+      .array(
+        zod
+          .object({
+            actions: zod
+              .array(
+                zod
+                  .union([
+                    zod
+                      .object({
+                        kind: zod.enum(['add_tags']),
+                        tags: zod
+                          .array(zod.string())
+                          .describe('Tag names to add.'),
+                      })
+                      .describe(
+                        'Apply one or more tags to the matching record.'
+                      ),
+                    zod
+                      .object({
+                        groupId: zod
+                          .string()
+                          .describe('Target Group `\"Project\".\"id\"`.'),
+                        kind: zod.enum(['replicate_to_group']),
+                      })
+                      .describe(
+                        'Replicate the matching record into an additional Group in the same database.'
+                      ),
+                    zod
+                      .object({
+                        groupId: zod
+                          .string()
+                          .describe('Target Group `\"Project\".\"id\"`.'),
+                        kind: zod.enum(['move_to_group']),
+                      })
+                      .describe(
+                        'Move the matching record into a primary Group in the database (`filed`).'
+                      ),
+                    zod
+                      .object({
+                        kind: zod.enum(['run_routine']),
+                        routineId: zod
+                          .uuid()
+                          .describe('Routine (scheduled action) ID.'),
+                      })
+                      .describe(
+                        "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+                      ),
+                  ])
+                  .describe(
+                    'An automated action executed by a KB Smart Rule on matching records.'
+                  )
+              )
+              .describe(
+                'Ordered actions executed when a record matches `filter_query`.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            createdBy: zod.string().describe('Creator user ID.'),
+            databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+            enabled: zod
+              .boolean()
+              .describe(
+                'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+              ),
+            filterQuery: zod
+              .string()
+              .describe(
+                'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+              ),
+            id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+            lastRunAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe('When a `scheduled` rule last ran.'),
+            name: zod.string().describe('Rule display name.'),
+            nextRunAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe('When an enabled `scheduled` rule runs next.'),
+            scheduleIntervalMinutes: zod
+              .number()
+              .nullish()
+              .describe(
+                'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+              ),
+            triggerKind: zod
+              .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+              .describe('Trigger lifecycle event for a KB Smart Rule.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+          })
+          .describe(
+            'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+          )
+      )
+      .describe('Smart Rules configured on the database.'),
+  })
+  .describe(
+    'Response wrapper for listing Smart Rules on a KB database (`GET \/kb\/v1\/databases\/{id}\/smart-rules`).'
+  );
+
+/**
  * @summary Create a Group folder inside a Knowledge Base database.
  */
 export const kbCreateGroupBody = zod
@@ -86101,7 +86365,7 @@ export const kbCreateGroupResponse = zod
     recordCount: zod
       .number()
       .describe(
-        'Count of non-deleted KB records currently filed in this group.'
+        'Count of non-deleted KB records currently filed or replicated in this group.'
       ),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
   })
@@ -86232,6 +86496,12 @@ export const kbCreateRecordResponse = zod
       .describe(
         'Provenance channel through which a KB record entered the workspace.'
       ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
     createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
     fileType: zod
       .string()
@@ -86241,17 +86511,35 @@ export const kbCreateRecordResponse = zod
     groupId: zod
       .string()
       .nullish()
-      .describe('Current Group `\"Project\".\"id\"` when filed or scoped.'),
-    groupName: zod.string().nullish().describe('Current Group name.'),
+      .describe('Current primary Group `\"Project\".\"id\"` when filed.'),
+    groupName: zod.string().nullish().describe('Current primary Group name.'),
     id: zod.string().describe('`\"Document\".\"id\"`.'),
     inboxState: zod
       .enum(['inbox', 'filed', 'archived'])
       .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
     kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe(
+        'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+      ),
     name: zod.string().describe('Record title \/ filename.'),
     rank: zod
       .number()
       .describe('Deterministic relevance score in `0.0..=1.0`.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
     snippet: zod
       .string()
       .describe('Short preview snippet from extracted text.'),
@@ -86278,6 +86566,12 @@ export const kbCreateRecordResponse = zod
       )
       .describe('Applied tags.'),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
     uri: zod.string().describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
   })
   .describe(
@@ -86307,6 +86601,12 @@ export const kbGetRecordResponse = zod
       ])
       .describe(
         'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
       ),
     contentSha256: zod
       .string()
@@ -86339,8 +86639,8 @@ export const kbGetRecordResponse = zod
     groupId: zod
       .string()
       .nullish()
-      .describe('Group `\"Project\".\"id\"` if filed.'),
-    groupName: zod.string().nullish().describe('Group name if filed.'),
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
     id: zod.string().describe('`\"Document\".\"id\"`.'),
     inboundLinks: zod
       .array(
@@ -86372,7 +86672,17 @@ export const kbGetRecordResponse = zod
     inboxState: zod
       .enum(['inbox', 'filed', 'archived'])
       .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
     kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
     name: zod.string().describe('Title \/ filename.'),
     outboundLinks: zod
       .array(
@@ -86401,6 +86711,12 @@ export const kbGetRecordResponse = zod
           )
       )
       .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
     seeAlso: zod
       .array(
         zod
@@ -86469,6 +86785,12 @@ export const kbGetRecordResponse = zod
       )
       .describe('Applied tags.'),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
     uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
   })
   .describe(
@@ -86529,6 +86851,12 @@ export const kbUpdateRecordResponse = zod
       .describe(
         'Provenance channel through which a KB record entered the workspace.'
       ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
     contentSha256: zod
       .string()
       .nullish()
@@ -86560,8 +86888,8 @@ export const kbUpdateRecordResponse = zod
     groupId: zod
       .string()
       .nullish()
-      .describe('Group `\"Project\".\"id\"` if filed.'),
-    groupName: zod.string().nullish().describe('Group name if filed.'),
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
     id: zod.string().describe('`\"Document\".\"id\"`.'),
     inboundLinks: zod
       .array(
@@ -86593,7 +86921,17 @@ export const kbUpdateRecordResponse = zod
     inboxState: zod
       .enum(['inbox', 'filed', 'archived'])
       .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
     kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
     name: zod.string().describe('Title \/ filename.'),
     outboundLinks: zod
       .array(
@@ -86622,6 +86960,12 @@ export const kbUpdateRecordResponse = zod
           )
       )
       .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
     seeAlso: zod
       .array(
         zod
@@ -86690,6 +87034,531 @@ export const kbUpdateRecordResponse = zod
       )
       .describe('Applied tags.'),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
+    uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+  })
+  .describe(
+    'Full Knowledge Base record detail returned by `GET \/kb\/v1\/records\/{id}` and `kb_get`.'
+  );
+
+/**
+ * @summary Stream or download the raw content-addressed file blob for a Knowledge Base record.
+ */
+export const kbGetRecordBlobParams = zod.object({
+  id: zod.string().describe('Document ID or canonical rox:\/\/kb\/<id> URI'),
+});
+
+export const kbGetRecordBlobQueryParams = zod.object({
+  download: zod
+    .boolean()
+    .optional()
+    .describe('Force attachment Content-Disposition when true'),
+});
+
+/**
+ * @summary Compute ranked destination Group and Tag auto-filing suggestions for a Knowledge Base record.
+ */
+export const kbClassifyRecordParams = zod.object({
+  id: zod.string().describe('Document ID or canonical rox:\/\/kb\/<id> URI'),
+});
+
+export const kbClassifyRecordResponse = zod
+  .object({
+    recordId: zod.string().describe('Classified record ID.'),
+    suggestedGroups: zod
+      .array(
+        zod
+          .object({
+            groupId: zod
+              .string()
+              .describe('Candidate Group `\"Project\".\"id\"`.'),
+            groupName: zod.string().describe('Candidate Group display name.'),
+            reasons: zod
+              .array(zod.string())
+              .describe(
+                'Signals contributing to this recommendation (`vector_similarity`, `lexical_overlap`, `tag_overlap`, `group_name_match`).'
+              ),
+            score: zod
+              .number()
+              .describe('Similarity \/ confidence score in `0.0..=1.0`.'),
+          })
+          .describe('A candidate destination Group ranked by KB Classify.')
+      )
+      .describe("Top ranked destination Groups in the record's KB database."),
+    suggestedTags: zod
+      .array(
+        zod
+          .object({
+            color: zod.string().nullish().describe('Optional hex color.'),
+            name: zod.string().describe('Tag display name.'),
+            optionId: zod
+              .uuid()
+              .nullish()
+              .describe(
+                'Existing `property_options.id`, when present in an accessible Tag Set.'
+              ),
+            score: zod
+              .number()
+              .describe('Similarity \/ confidence score in `0.0..=1.0`.'),
+          })
+          .describe('A candidate Tag ranked by KB Classify.')
+      )
+      .describe('Top ranked Tags not yet applied to the record.'),
+  })
+  .describe(
+    'Ranked auto-filing recommendations returned by `POST \/kb\/v1\/records\/{id}\/classify`.'
+  );
+
+/**
+ * @summary Replicate a Knowledge Base record into an additional Group in the same KB database.
+ */
+export const kbAddReplicantParams = zod.object({
+  id: zod.string().describe('Document ID'),
+});
+
+export const kbAddReplicantBody = zod
+  .object({
+    groupId: zod
+      .string()
+      .describe(
+        'Target Group `\"Project\".\"id\"` within the record\'s KB database.'
+      ),
+  })
+  .describe(
+    'Command to replicate a KB record into another Group inside the same KB database.'
+  );
+
+export const kbAddReplicantResponse = zod
+  .object({
+    byteSize: zod.number().describe('Payload size in bytes.'),
+    captureSource: zod
+      .enum([
+        'upload',
+        'drag_drop',
+        'quick_capture',
+        'web_clipper',
+        'mail_forward',
+        'share',
+        'mcp',
+        'seed',
+      ])
+      .describe(
+        'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
+    contentSha256: zod
+      .string()
+      .nullish()
+      .describe('SHA-256 hex digest of captured bytes\/text.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    emlHeaders: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            bodyHtml: zod
+              .string()
+              .nullish()
+              .describe('Optional raw HTML part when present.'),
+            bodyText: zod.string().describe('Extracted plain-text body.'),
+            date: zod.string().nullish().describe('`Date` header.'),
+            from: zod.string().nullish().describe('`From` header.'),
+            messageId: zod.string().nullish().describe('`Message-ID` header.'),
+            subject: zod.string().nullish().describe('`Subject` header.'),
+            to: zod.string().nullish().describe('`To` header.'),
+          })
+          .describe(
+            'Parsed RFC 5322 email headers and body for `.eml` previews.'
+          ),
+      ])
+      .optional(),
+    extractedText: zod.string().describe('Synchronously extracted plain text.'),
+    fileType: zod.string().describe('Normalized file type.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
+    id: zod.string().describe('`\"Document\".\"id\"`.'),
+    inboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referencing this record (`Backlinks`).'),
+    inboxState: zod
+      .enum(['inbox', 'filed', 'archived'])
+      .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
+    kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
+    name: zod.string().describe('Title \/ filename.'),
+    outboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
+    seeAlso: zod
+      .array(
+        zod
+          .object({
+            fileType: zod.string().describe('Document file type.'),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Group `\"Project\".\"id\"` if filed.'),
+            groupName: zod.string().nullish().describe('Group name if filed.'),
+            id: zod.string().describe('Related `\"Document\".\"id\"`.'),
+            name: zod.string().describe('Document title.'),
+            rank: zod.number().describe('Similarity rank in `0.0..=1.0`.'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Shared\/record tags.'),
+            uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+          })
+          .describe(
+            'Ranked related record surfaced in the `See Also` inspector tab.'
+          )
+      )
+      .describe('Top 10 ranked related KB records.'),
+    sourceMeta: zod
+      .unknown()
+      .describe(
+        'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Origin URL when captured from the web.'),
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Applied tags.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
+    uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+  })
+  .describe(
+    'Full Knowledge Base record detail returned by `GET \/kb\/v1\/records\/{id}` and `kb_get`.'
+  );
+
+/**
+ * @summary Remove a secondary Replicant Group membership from a Knowledge Base record.
+ */
+export const kbRemoveReplicantParams = zod.object({
+  id: zod.string().describe('Document ID'),
+  group_id: zod.string().describe('Replicant Group Project ID'),
+});
+
+export const kbRemoveReplicantResponse = zod
+  .object({
+    byteSize: zod.number().describe('Payload size in bytes.'),
+    captureSource: zod
+      .enum([
+        'upload',
+        'drag_drop',
+        'quick_capture',
+        'web_clipper',
+        'mail_forward',
+        'share',
+        'mcp',
+        'seed',
+      ])
+      .describe(
+        'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
+    contentSha256: zod
+      .string()
+      .nullish()
+      .describe('SHA-256 hex digest of captured bytes\/text.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    emlHeaders: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            bodyHtml: zod
+              .string()
+              .nullish()
+              .describe('Optional raw HTML part when present.'),
+            bodyText: zod.string().describe('Extracted plain-text body.'),
+            date: zod.string().nullish().describe('`Date` header.'),
+            from: zod.string().nullish().describe('`From` header.'),
+            messageId: zod.string().nullish().describe('`Message-ID` header.'),
+            subject: zod.string().nullish().describe('`Subject` header.'),
+            to: zod.string().nullish().describe('`To` header.'),
+          })
+          .describe(
+            'Parsed RFC 5322 email headers and body for `.eml` previews.'
+          ),
+      ])
+      .optional(),
+    extractedText: zod.string().describe('Synchronously extracted plain text.'),
+    fileType: zod.string().describe('Normalized file type.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
+    id: zod.string().describe('`\"Document\".\"id\"`.'),
+    inboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referencing this record (`Backlinks`).'),
+    inboxState: zod
+      .enum(['inbox', 'filed', 'archived'])
+      .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
+    kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
+    name: zod.string().describe('Title \/ filename.'),
+    outboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
+    seeAlso: zod
+      .array(
+        zod
+          .object({
+            fileType: zod.string().describe('Document file type.'),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Group `\"Project\".\"id\"` if filed.'),
+            groupName: zod.string().nullish().describe('Group name if filed.'),
+            id: zod.string().describe('Related `\"Document\".\"id\"`.'),
+            name: zod.string().describe('Document title.'),
+            rank: zod.number().describe('Similarity rank in `0.0..=1.0`.'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Shared\/record tags.'),
+            uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+          })
+          .describe(
+            'Ranked related record surfaced in the `See Also` inspector tab.'
+          )
+      )
+      .describe('Top 10 ranked related KB records.'),
+    sourceMeta: zod
+      .unknown()
+      .describe(
+        'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Origin URL when captured from the web.'),
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Applied tags.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
     uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
   })
   .describe(
@@ -86835,6 +87704,12 @@ export const kbSearchResponse = zod
               .describe(
                 'Provenance channel through which a KB record entered the workspace.'
               ),
+            contentLocation: zod
+              .string()
+              .nullish()
+              .describe(
+                'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+              ),
             createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
             fileType: zod
               .string()
@@ -86845,18 +87720,39 @@ export const kbSearchResponse = zod
               .string()
               .nullish()
               .describe(
-                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+                'Current primary Group `\"Project\".\"id\"` when filed.'
               ),
-            groupName: zod.string().nullish().describe('Current Group name.'),
+            groupName: zod
+              .string()
+              .nullish()
+              .describe('Current primary Group name.'),
             id: zod.string().describe('`\"Document\".\"id\"`.'),
             inboxState: zod
               .enum(['inbox', 'filed', 'archived'])
               .describe('Inbox triage lifecycle state for a KB record.'),
+            isReplicant: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when this record has one or more Replicant group memberships.'
+              ),
             kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            mimeType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+              ),
             name: zod.string().describe('Record title \/ filename.'),
             rank: zod
               .number()
               .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            replicantGroupIds: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+              ),
             snippet: zod
               .string()
               .describe('Short preview snippet from extracted text.'),
@@ -86885,6 +87781,12 @@ export const kbSearchResponse = zod
               )
               .describe('Applied tags.'),
             updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uploaded: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+              ),
             uri: zod
               .string()
               .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
@@ -87264,6 +88166,12 @@ export const kbRunSmartGroupResponse = zod
               .describe(
                 'Provenance channel through which a KB record entered the workspace.'
               ),
+            contentLocation: zod
+              .string()
+              .nullish()
+              .describe(
+                'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+              ),
             createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
             fileType: zod
               .string()
@@ -87274,18 +88182,39 @@ export const kbRunSmartGroupResponse = zod
               .string()
               .nullish()
               .describe(
-                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+                'Current primary Group `\"Project\".\"id\"` when filed.'
               ),
-            groupName: zod.string().nullish().describe('Current Group name.'),
+            groupName: zod
+              .string()
+              .nullish()
+              .describe('Current primary Group name.'),
             id: zod.string().describe('`\"Document\".\"id\"`.'),
             inboxState: zod
               .enum(['inbox', 'filed', 'archived'])
               .describe('Inbox triage lifecycle state for a KB record.'),
+            isReplicant: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when this record has one or more Replicant group memberships.'
+              ),
             kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            mimeType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+              ),
             name: zod.string().describe('Record title \/ filename.'),
             rank: zod
               .number()
               .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            replicantGroupIds: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+              ),
             snippet: zod
               .string()
               .describe('Short preview snippet from extracted text.'),
@@ -87314,6 +88243,12 @@ export const kbRunSmartGroupResponse = zod
               )
               .describe('Applied tags.'),
             updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uploaded: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+              ),
             uri: zod
               .string()
               .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
@@ -87415,6 +88350,506 @@ export const kbRunSmartGroupResponse = zod
     totalCount: zod.number().describe('Total accessible matching count.'),
   })
   .describe('Paginated Smart Group execution result.');
+
+/**
+ * @summary Create an automated Smart Rule on a Knowledge Base database.
+ */
+export const kbCreateSmartRuleBody = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .describe('Actions executed on matching records.'),
+    databaseId: zod.uuid().describe('Target KB database UUID.'),
+    enabled: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Whether the rule is active for automatic triggers (`true` by default).'
+      ),
+    filterQuery: zod
+      .string()
+      .optional()
+      .describe('Filter query expression matching records in `database_id`.'),
+    name: zod.string().describe('Display name for the Smart Rule.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe(
+        'Minutes between runs; required for `scheduled` and rejected otherwise.'
+      ),
+    triggerKind: zod
+      .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+      .describe('Trigger lifecycle event for a KB Smart Rule.'),
+  })
+  .describe(
+    'Command to create an automated KB Smart Rule inside a KB database.'
+  );
+
+export const kbCreateSmartRuleResponse = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .describe(
+        'Ordered actions executed when a record matches `filter_query`.'
+      ),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    createdBy: zod.string().describe('Creator user ID.'),
+    databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+    enabled: zod
+      .boolean()
+      .describe(
+        'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+      ),
+    filterQuery: zod
+      .string()
+      .describe(
+        'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+      ),
+    id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+    lastRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When a `scheduled` rule last ran.'),
+    name: zod.string().describe('Rule display name.'),
+    nextRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When an enabled `scheduled` rule runs next.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe(
+        'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+      ),
+    triggerKind: zod
+      .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+      .describe('Trigger lifecycle event for a KB Smart Rule.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+  })
+  .describe(
+    'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+  );
+
+/**
+ * @summary Delete a Knowledge Base Smart Rule.
+ */
+export const kbDeleteSmartRuleParams = zod.object({
+  id: zod.uuid().describe('Smart Rule ID'),
+});
+
+export const kbDeleteSmartRuleResponseDefault = null;
+
+export const kbDeleteSmartRuleResponse = zod.unknown();
+
+/**
+ * @summary Update an existing Knowledge Base Smart Rule.
+ */
+export const kbUpdateSmartRuleParams = zod.object({
+  id: zod.uuid().describe('Smart Rule ID'),
+});
+
+export const kbUpdateSmartRuleBody = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .nullish()
+      .describe('Optional replacement action list.'),
+    enabled: zod.boolean().nullish().describe('Optional enabled toggle.'),
+    filterQuery: zod
+      .string()
+      .nullish()
+      .describe('Optional replacement filter query.'),
+    name: zod.string().nullish().describe('Optional replacement display name.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe('Optional replacement run interval for a `scheduled` rule.'),
+    triggerKind: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+          .describe('Trigger lifecycle event for a KB Smart Rule.'),
+      ])
+      .optional(),
+  })
+  .describe('Command to update an existing KB Smart Rule.');
+
+export const kbUpdateSmartRuleResponse = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .describe(
+        'Ordered actions executed when a record matches `filter_query`.'
+      ),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    createdBy: zod.string().describe('Creator user ID.'),
+    databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+    enabled: zod
+      .boolean()
+      .describe(
+        'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+      ),
+    filterQuery: zod
+      .string()
+      .describe(
+        'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+      ),
+    id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+    lastRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When a `scheduled` rule last ran.'),
+    name: zod.string().describe('Rule display name.'),
+    nextRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When an enabled `scheduled` rule runs next.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe(
+        'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+      ),
+    triggerKind: zod
+      .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+      .describe('Trigger lifecycle event for a KB Smart Rule.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+  })
+  .describe(
+    'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+  );
+
+/**
+ * @summary Manually execute a Knowledge Base Smart Rule across all matching records in its database.
+ */
+export const kbRunSmartRuleParams = zod.object({
+  id: zod.uuid().describe('Smart Rule ID'),
+});
+
+export const kbRunSmartRuleResponse = zod
+  .object({
+    failedRoutineIds: zod
+      .array(zod.uuid())
+      .optional()
+      .describe(
+        'Routines this run could not start; the record actions still applied.'
+      ),
+    matchedCount: zod
+      .number()
+      .describe(
+        'Count of accessible records in the database that matched `filter_query`.'
+      ),
+    modifiedRecordIds: zod
+      .array(zod.string())
+      .describe('IDs of records on which rule actions were applied.'),
+    rule: zod
+      .object({
+        actions: zod
+          .array(
+            zod
+              .union([
+                zod
+                  .object({
+                    kind: zod.enum(['add_tags']),
+                    tags: zod.array(zod.string()).describe('Tag names to add.'),
+                  })
+                  .describe('Apply one or more tags to the matching record.'),
+                zod
+                  .object({
+                    groupId: zod
+                      .string()
+                      .describe('Target Group `\"Project\".\"id\"`.'),
+                    kind: zod.enum(['replicate_to_group']),
+                  })
+                  .describe(
+                    'Replicate the matching record into an additional Group in the same database.'
+                  ),
+                zod
+                  .object({
+                    groupId: zod
+                      .string()
+                      .describe('Target Group `\"Project\".\"id\"`.'),
+                    kind: zod.enum(['move_to_group']),
+                  })
+                  .describe(
+                    'Move the matching record into a primary Group in the database (`filed`).'
+                  ),
+                zod
+                  .object({
+                    kind: zod.enum(['run_routine']),
+                    routineId: zod
+                      .uuid()
+                      .describe('Routine (scheduled action) ID.'),
+                  })
+                  .describe(
+                    "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+                  ),
+              ])
+              .describe(
+                'An automated action executed by a KB Smart Rule on matching records.'
+              )
+          )
+          .describe(
+            'Ordered actions executed when a record matches `filter_query`.'
+          ),
+        createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+        createdBy: zod.string().describe('Creator user ID.'),
+        databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+        enabled: zod
+          .boolean()
+          .describe(
+            'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+          ),
+        filterQuery: zod
+          .string()
+          .describe(
+            'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+          ),
+        id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+        lastRunAt: zod.iso
+          .datetime({})
+          .nullish()
+          .describe('When a `scheduled` rule last ran.'),
+        name: zod.string().describe('Rule display name.'),
+        nextRunAt: zod.iso
+          .datetime({})
+          .nullish()
+          .describe('When an enabled `scheduled` rule runs next.'),
+        scheduleIntervalMinutes: zod
+          .number()
+          .nullish()
+          .describe(
+            'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+          ),
+        triggerKind: zod
+          .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+          .describe('Trigger lifecycle event for a KB Smart Rule.'),
+        updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+      })
+      .describe(
+        'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+      ),
+    startedRoutineIds: zod
+      .array(zod.uuid())
+      .optional()
+      .describe('Routines this run started through `run_routine` actions.'),
+  })
+  .describe(
+    'Execution summary returned after manually running a KB Smart Rule.'
+  );
+
+/**
+ * @summary List all tags applied across accessible Knowledge Base records (optionally scoped to a database) with counts.
+ */
+export const kbListTagsQueryParams = zod.object({
+  databaseId: zod
+    .uuid()
+    .optional()
+    .describe('Optional KB database UUID filter'),
+});
+
+export const kbListTagsResponse = zod
+  .object({
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod.string().describe('Human-readable tag name.'),
+            optionId: zod
+              .uuid()
+              .describe('Representative `property_options.id`.'),
+            recordCount: zod
+              .number()
+              .describe(
+                'Number of accessible non-deleted KB records carrying this tag in scope.'
+              ),
+          })
+          .describe(
+            'Database-wide tag entry with live record count for sidebar navigation.'
+          )
+      )
+      .describe('Tags applied across accessible KB records with live counts.'),
+  })
+  .describe(
+    'Response wrapper for database-wide tag listing (`GET \/kb\/v1\/tags`).'
+  );
 
 /**
  * @summary Read a bounded timeline with lazy thread previews.

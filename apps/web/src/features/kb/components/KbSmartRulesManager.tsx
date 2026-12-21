@@ -199,7 +199,9 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
       {/* Existing rules list */}
       <div class="flex flex-col gap-2">
         <Show when={props.isLoading}>
-          <Skeleton class="h-14 w-full rounded-md" />
+          <Skeleton.Root label={t('common.loading')}>
+            <Skeleton.Box class="h-14 w-full" />
+          </Skeleton.Root>
         </Show>
 
         <Show when={!props.isLoading && props.rules.length === 0}>
@@ -467,7 +469,9 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
             >
               <option value="">{t('kb.dialogSmartRuleRoutineNone')}</option>
               <For each={props.routines}>
-                {(routine) => <option value={routine.id}>{routine.name}</option>}
+                {(routine) => (
+                  <option value={routine.id}>{routine.name}</option>
+                )}
               </For>
             </select>
             <span class="mt-1 block text-[11px] text-ink-muted">

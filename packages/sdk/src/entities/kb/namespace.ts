@@ -22,10 +22,7 @@ import {
   type KbSmartGroupFilter,
   serializeSmartGroupPredicate,
 } from './smart-group';
-import {
-  type CreateKbSmartRuleOptions,
-  KbSmartRule,
-} from './smart-rule';
+import { type CreateKbSmartRuleOptions, KbSmartRule } from './smart-rule';
 
 /** Options for capturing or wrapping a record in the Knowledge Base. */
 export interface CaptureKbRecordOptions {

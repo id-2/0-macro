@@ -1,7 +1,7 @@
 import { useSchedulesQuery } from '@app/features/routines/queries/schedules';
 import { t } from '@app/lib/i18n';
-import { useUserId } from '@core/context/user';
 import { toast } from '@core/component/Toast/Toast';
+import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import type { InboxState } from '@service-storage/generated/schemas/inboxState';
@@ -626,8 +626,7 @@ export function KbDialogs() {
                       }}
                       onRunRule={async (ruleId) => {
                         try {
-                          const result =
-                            await runSmartRule.mutateAsync(ruleId);
+                          const result = await runSmartRule.mutateAsync(ruleId);
                           toast.success(
                             t('kb.smartRuleRunToast', {
                               count: result.matchedCount,

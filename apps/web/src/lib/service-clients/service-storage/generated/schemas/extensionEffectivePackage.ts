@@ -4,11 +4,16 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
+import type { ExtensionEffectivePackageExpiresAt } from './extensionEffectivePackageExpiresAt';
 
 /**
  * One enabled, policy-admitted package in the caller's effective set.
  */
 export interface ExtensionEffectivePackage {
+  /** Whether an agent turned it on for a time. */
+  enabledByAgent?: boolean;
+  /** End of a temporary enable; absent when the package stays on. */
+  expiresAt?: ExtensionEffectivePackageExpiresAt;
   /** Live granted capabilities admitted by team policy. */
   grantedCapabilities: string[];
   /** Package id. */
