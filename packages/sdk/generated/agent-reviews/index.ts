@@ -327,7 +327,7 @@ export type EmailRecipient = {
 
 /**  One reminder override supplied to a calendar tool. */
 export type EventReminderOverrideInput = {
-	/**  Provider reminder method. `popup` creates a Macro notification. */
+	/**  Provider reminder method. `popup` creates a Rox notification. */
 	method: string,
 	/**  Minutes before the event start. */
 	minutes: number,

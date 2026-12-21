@@ -7776,7 +7776,7 @@ export interface EventRemindersInput {
  */
 export interface EventReminderOverrideInput {
   /**
-   * Provider reminder method. `popup` creates a Macro notification.
+   * Provider reminder method. `popup` creates a Rox notification.
    */
   method: string;
   /**

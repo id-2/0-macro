@@ -187,7 +187,7 @@ pub struct AttendeeInput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EventReminderOverrideInput {
-    /// Provider reminder method. `popup` creates a Macro notification.
+    /// Provider reminder method. `popup` creates a Rox notification.
     pub method: String,
     /// Minutes before the event start.
     pub minutes: u32,
