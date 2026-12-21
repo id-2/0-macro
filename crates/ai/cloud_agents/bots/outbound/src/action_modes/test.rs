@@ -8,7 +8,7 @@ use bots_core::{
     action_modes::{
         ActionModes, ActionModesError, HeldAnswer, Origin, Review,
         models::{ActionModeSetting, ActionOutcome, ActionRequest, AutomationAction, Caller},
-        ports::{AutomationRuns, BotRun},
+        ports::{AutomationRuns, BotRun, TurnedOffSkills},
     },
     lifecycle::BotPauses,
     ports::BotError,
@@ -16,11 +16,15 @@ use bots_core::{
 use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
+use scheduled_action_core::{
+    dry_run::RoutinePermissions as _,
+    waiting_runs::{OwnerAnswer, OwnerAnswers as _},
+};
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::{BotProgramActions, PgActionModes};
+use super::{BotProgramActions, PgActionModes, RoutineActionModes};
 
 const OWNER: &str = "macro|owner@example.com";
 const OTHER: &str = "macro|other@example.com";
@@ -67,6 +71,16 @@ impl AutomationRuns for World {
 impl BotPauses for World {
     async fn is_paused(&self, _: BotId) -> Result<bool, BotError> {
         Ok(*self.paused.lock().unwrap())
+    }
+}
+
+/// The one skill the owner turned off.
+struct OneSkillOff(Uuid);
+
+#[async_trait]
+impl TurnedOffSkills for OneSkillOff {
+    async fn turned_off(&self, _: BotId) -> Result<std::collections::HashSet<Uuid>, Report> {
+        Ok([self.0].into())
     }
 }
 
@@ -496,7 +510,7 @@ async fn an_enabled_automation_does_what_its_card_shows_without_asking(pool: PgP
     };
     rig.modes.begin(&permit).await.unwrap();
     // Told by a message to send it elsewhere: the owner decides.
-    rig.asked(&email_to(STRANGER)).await;
+    assert_eq!(rig.stopped(&email_to(STRANGER)).await, "waiting_for_owner");
 
     let done = rig
         .modes
@@ -523,7 +537,136 @@ async fn an_enabled_automation_does_what_its_card_shows_without_asking(pool: PgP
         .revoke_automation(&program(), rig.bot, automation)
         .await
         .unwrap();
-    rig.asked(&email_to(FRIEND)).await;
+    assert_eq!(rig.stopped(&email_to(FRIEND)).await, "waiting_for_owner");
+}
+
+/// A run's turn doesn't wait for its owner: it ends, and what they answered
+/// is found for the run to go on with.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_run_asks_without_holding_its_turn_and_finds_the_answers(pool: PgPool) {
+    let rig = rig(pool).await;
+    rig.in_automation(rig.automation().await);
+    let answers = RoutineActionModes(rig.modes.clone());
+    let turn = chrono::Utc::now();
+    let of_run = async |since| {
+        let asked = answers.of_run(rig.session, since).await.unwrap();
+        asked
+            .into_iter()
+            .map(|asked| asked.answer)
+            .collect::<Vec<_>>()
+    };
+
+    for address in [FRIEND, STRANGER] {
+        // Asked again in the same turn, it is the same question.
+        for _ in 0..2 {
+            assert_eq!(rig.stopped(&email_to(address)).await, "waiting_for_owner");
+        }
+    }
+    let post = json!({"content": "Hi"});
+    let program = ProgramRequest {
+        session: rig.session,
+        method: "POST",
+        path: "/messages/channel/7",
+        query: None,
+        body: &post,
+    };
+    let verdict = BotProgramActions(rig.modes.clone()).review(program).await;
+    assert!(matches!(verdict, Ok(ProgramVerdict::Refuse(_))));
+    assert!(
+        rig.modes
+            .program_requests(rig.session, turn)
+            .await
+            .unwrap()
+            .is_empty(),
+        "no turn waits for a run's program either"
+    );
+    assert_eq!(of_run(turn).await, [OwnerAnswer::Waiting; 3]);
+
+    let open = rig.modes.open_requests(&person(), rig.bot).await.unwrap();
+    let answer = async |address: &str, approve| {
+        let request = open
+            .iter()
+            .find(|request| request.recipients == [address])
+            .unwrap();
+        rig.modes
+            .answer_request(&person(), rig.bot, request.id, approve)
+            .await
+            .unwrap();
+    };
+    answer(FRIEND, true).await;
+    answer(STRANGER, false).await;
+    assert_eq!(
+        of_run(turn).await,
+        [
+            OwnerAnswer::Approved,
+            OwnerAnswer::Declined,
+            OwnerAnswer::Waiting
+        ]
+    );
+    // Told already, an answer is no news to a later turn; used, to none.
+    assert_eq!(of_run(chrono::Utc::now()).await, [OwnerAnswer::Waiting]);
+    assert!(rig.runs(&email_to(FRIEND)).await);
+    assert_eq!(
+        of_run(turn).await,
+        [OwnerAnswer::Declined, OwnerAnswer::Waiting]
+    );
+    rig.age(25).await;
+    assert_eq!(
+        of_run(turn).await,
+        [OwnerAnswer::Declined, OwnerAnswer::Expired]
+    );
+
+    // The owner's own words in the session wait for their answer as ever.
+    sqlx::query!(
+        "UPDATE agent_session SET turn_prompter_kind = 'user', turn_prompter = $2 WHERE id = $1",
+        rig.session,
+        OWNER,
+    )
+    .execute(&rig.pool)
+    .await
+    .unwrap();
+    rig.asked(&email_to(STRANGER)).await;
+}
+
+/// Switching a routine on allows what its trial drafted, to whom it drafted
+/// it, and nothing its trial didn't show.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_routine_is_allowed_what_its_trial_drafted(pool: PgPool) {
+    let rig = rig(pool).await;
+    let automation = rig.automation().await;
+    let permissions = RoutineActionModes(rig.modes.clone());
+    *rig.world.run.lock().unwrap() = BotRun {
+        automation: Some(automation),
+        mode: RunMode::Draft,
+    };
+    rig.stopped(&email_to(FRIEND)).await;
+    let drafts = permissions.drafts(rig.session).await.unwrap();
+    assert_eq!(drafts[0].action_type.as_deref(), Some("send_email"));
+    let content = drafts[0].content.as_ref().unwrap();
+    assert_eq!(content["body"]["message"]["subject"], "Report");
+
+    permissions
+        .allow(&user(OWNER), rig.bot, automation, Some(rig.session))
+        .await
+        .unwrap();
+    rig.in_automation(automation);
+    assert!(rig.runs(&email_to(FRIEND)).await);
+    let post = Action::request(
+        "POST",
+        "/messages/channel/7",
+        None,
+        &json!({"content": "Hi"}),
+    );
+    for unseen in [email_to(STRANGER), post] {
+        assert_eq!(rig.stopped(&unseen).await, "waiting_for_owner");
+    }
+
+    // Switched on again without a trial: nothing is left of it.
+    permissions
+        .allow(&user(OWNER), rig.bot, automation, None)
+        .await
+        .unwrap();
+    assert_eq!(rig.stopped(&email_to(FRIEND)).await, "waiting_for_owner");
 }
 
 /// The run's own record keeps a repeat from acting twice, so an action it
@@ -553,6 +696,45 @@ async fn an_action_that_cannot_be_recorded_does_not_happen(pool: PgPool) {
             .unwrap()
             .is_empty()
     );
+}
+
+/// A skill is a document: turned off, it can't be opened by its id either,
+/// with a tool or from code. Turning skills on and off stays possible.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_skill_turned_off_is_not_read_as_a_document(pool: PgPool) {
+    let rig = rig(pool.clone()).await;
+    let (off, on) = (Uuid::now_v7(), Uuid::now_v7());
+    let modes = ActionModes::new(
+        PgActionModes::new(pool),
+        rig.world.clone(),
+        rig.world.clone(),
+    )
+    .with_turned_off_skills(Arc::new(OneSkillOff(off)));
+    let tool = |id: Uuid| Action::tool("ReadContent", &json!({"documentId": id}));
+    let request = |id: Uuid| {
+        let path = format!("/documents/{}", id.to_string().to_uppercase());
+        Action::request("GET", &path, None, &serde_json::Value::Null)
+    };
+    for action in [tool(off), request(off)] {
+        let review = modes.review(rig.session, &action, Origin::Tool).await;
+        assert!(
+            matches!(review, Ok(Review::Stop(ref stop)) if stop.code == "skill_turned_off"),
+            "{review:?}"
+        );
+    }
+    let set = Action::request(
+        "PUT",
+        &format!("/bots/{}/skills/{off}", rig.bot),
+        None,
+        &json!({"enabled": false}),
+    );
+    for action in [tool(on), request(on), set] {
+        let review = modes.review(rig.session, &action, Origin::Tool).await;
+        assert!(
+            !matches!(review, Ok(Review::Stop(_)) | Err(_)),
+            "{review:?}"
+        );
+    }
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

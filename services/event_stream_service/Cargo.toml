@@ -47,6 +47,7 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../crates/workspace_hack" }
 agent_correlation_inbound = { workspace = true, default-features = false }
 agent_correlation_outbound = { workspace = true, default-features = false }
+scheduled_action_outbound = { workspace = true, default-features = false }
 bots_core = { workspace = true, default-features = false }
 bots_outbound = { workspace = true, default-features = false }
 contacts_core = { workspace = true }

@@ -10,6 +10,7 @@ use bot_id::BotId;
 use chrono::{DateTime, Utc};
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
+use std::collections::HashSet;
 use uuid::Uuid;
 
 /// Stored modes, grants, requests and the record of external actions. Every
@@ -108,6 +109,14 @@ pub trait ActionModesRepo: Send + Sync + 'static {
         since: DateTime<Utc>,
     ) -> impl Future<Output = Result<Vec<ActionRequest>, Report>> + Send;
 
+    /// The requests of `session` that are pending, and those approved or
+    /// denied since `since`, oldest first.
+    fn questions(
+        &self,
+        session: Uuid,
+        since: DateTime<Utc>,
+    ) -> impl Future<Output = Result<Vec<ActionRequest>, Report>> + Send;
+
     /// Move a request that is still pending to `status`; whether it was. One
     /// past its time only becomes [`RequestStatus::Expired`].
     fn resolve(
@@ -175,6 +184,14 @@ pub trait AutomationRuns: Send + Sync + 'static {
 
     /// Say whether `run` waits for its owner.
     async fn set_waiting(&self, run: Uuid, waiting: bool) -> Result<(), Report>;
+}
+
+/// The skills an owner turned off for a bot. Object-safe: the skills side
+/// implements it, and services hold it erased.
+#[async_trait]
+pub trait TurnedOffSkills: Send + Sync + 'static {
+    /// The documents of the skills turned off for `bot`.
+    async fn turned_off(&self, bot: BotId) -> Result<HashSet<Uuid>, Report>;
 }
 
 /// The mode a type has without the owner's choice.

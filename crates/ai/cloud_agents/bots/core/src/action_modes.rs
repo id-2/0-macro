@@ -9,6 +9,10 @@
 //! An approval is for exactly what was asked: it is stored with a hash of the
 //! content, is good for one time and for [`REQUEST_LIFETIME`]. Changing the
 //! content makes a new request.
+//!
+//! A tool call in a conversation waits for its answer. An automation's doesn't:
+//! its turn ends, and its run goes on once the owner answered
+//! ([`ActionModes::questions`]).
 
 /// What the owner chose, what the bot asked, and what it did.
 pub mod models;
@@ -30,7 +34,7 @@ use models::{
     ActionGrant, ActionModeSetting, ActionOutcome, ActionRequest, AutomationAction, Caller,
     ExternalAction, NewActionRequest, REQUEST_LIFETIME, RequestStatus, SessionBot,
 };
-use ports::{ActionModesRepo, AutomationRuns, BotRun, mode_or_default};
+use ports::{ActionModesRepo, AutomationRuns, BotRun, TurnedOffSkills, mode_or_default};
 use rootcause::Report;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -84,6 +88,8 @@ pub struct Permit {
     in_automation: bool,
     grant: Option<Uuid>,
     request: Option<Uuid>,
+    /// What a draft would have sent.
+    content: Option<Value>,
 }
 
 impl Permit {
@@ -103,6 +109,7 @@ impl Permit {
             in_automation: false,
             grant: None,
             request,
+            content: None,
         }
     }
 
@@ -170,6 +177,7 @@ pub struct ActionModes<Repo> {
     repo: Repo,
     runs: Arc<dyn AutomationRuns>,
     pauses: Arc<dyn BotPauses>,
+    skills: Option<Arc<dyn TurnedOffSkills>>,
 }
 
 /// What the hosts of bots' sessions need of [`ActionModes`]. Object-safe, so
@@ -247,12 +255,31 @@ impl<Repo: ActionModesRepo> BotActions for ActionModes<Repo> {
 impl<Repo: ActionModesRepo> ActionModes<Repo> {
     /// Action modes over their store, the automations' runs and the pauses.
     pub fn new(repo: Repo, runs: Arc<dyn AutomationRuns>, pauses: Arc<dyn BotPauses>) -> Self {
-        Self { repo, runs, pauses }
+        Self {
+            repo,
+            runs,
+            pauses,
+            skills: None,
+        }
+    }
+
+    /// Refuse a bot's reads of the skills turned off for it. A skill is a
+    /// document, so without this a bot that has its id opens it as one. Only
+    /// hosts that serve documents need it.
+    #[must_use]
+    pub fn with_turned_off_skills(mut self, skills: Arc<dyn TurnedOffSkills>) -> Self {
+        self.skills = Some(skills);
+        self
     }
 
     /// Whether `session` runs a personal bot.
     pub async fn is_personal(&self, session: Uuid) -> Result<bool> {
         Ok(self.repo.session_bot(session).await?.is_some())
+    }
+
+    /// What `session` is carrying out now.
+    pub async fn run_of(&self, session: Uuid) -> Result<BotRun> {
+        Ok(self.runs.run_of(session).await?)
     }
 
     /// Decide what becomes of `action` in `session`. A permit still has to
@@ -265,6 +292,15 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             return Ok(Review::Stop(Stop {
                 code: "bot_deleted",
                 message: "Nothing was done: this bot was deleted. Stop here.".to_owned(),
+            }));
+        }
+        if self.reads_turned_off_skill(&bot, action).await? {
+            return Ok(Review::Stop(Stop {
+                code: "skill_turned_off",
+                message: format!(
+                    "{} turned this skill off for this bot. Go on without it.",
+                    bot.owner.email_str()
+                ),
             }));
         }
         let run = self.runs.run_of(session).await?;
@@ -315,6 +351,19 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
                 expires_at: now + REQUEST_LIFETIME,
             })
             .await?;
+        // Holding a run's turn open for up to a day would hold its process
+        // and use up its time.
+        if is_run_turn(&bot, run) && origin == Origin::Tool {
+            return Ok(Review::Stop(Stop {
+                code: "waiting_for_owner",
+                message: format!(
+                    "Nothing was done yet: {} was asked to approve this. Do whatever else doesn't \
+                     depend on it, then end your turn. You will be told their answer here; do not \
+                     ask again or try another way.",
+                    bot.owner.email_str()
+                ),
+            }));
+        }
         Ok(Review::Ask(Box::new(request)))
     }
 
@@ -416,13 +465,41 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         Ok(())
     }
 
-    /// What programs of `session` asked since `since` and nobody answered.
+    /// What programs of `session` asked since `since` and nobody answered, for
+    /// the turn to wait for. None of an automation's: it doesn't wait.
     pub async fn program_requests(
         &self,
         session: Uuid,
         since: DateTime<Utc>,
     ) -> Result<Vec<ActionRequest>> {
+        let run = self.runs.run_of(session).await?;
+        let bot = self.repo.session_bot(session).await?;
+        if bot.is_some_and(|bot| is_run_turn(&bot, run)) {
+            return Ok(Vec::new());
+        }
         Ok(self.repo.program_requests(session, since).await?)
+    }
+
+    /// What `session` asked that the owner can still answer, and what they
+    /// answered since `since` that it hasn't used, oldest first. One whose
+    /// time ran out since is [`RequestStatus::Expired`].
+    pub async fn questions(
+        &self,
+        session: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<Vec<ActionRequest>> {
+        let now = Utc::now();
+        let mut requests = self.repo.questions(session, since).await?;
+        for request in &mut requests {
+            let unused = matches!(
+                request.status,
+                RequestStatus::Pending | RequestStatus::Approved
+            );
+            if unused && request.expires_at <= now {
+                request.status = RequestStatus::Expired;
+            }
+        }
+        Ok(requests)
     }
 
     /// Record the owner's answer to a request that no call is waiting on. An
@@ -671,6 +748,24 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         Ok(decision)
     }
 
+    /// Whether `action` reads something by the id of a skill that is off.
+    async fn reads_turned_off_skill(&self, bot: &SessionBot, action: &Action) -> Result<bool> {
+        let Some(skills) = &self.skills else {
+            return Ok(false);
+        };
+        if action.action_type() != Some(ActionType::Read) {
+            return Ok(false);
+        }
+        let turned_off = skills.turned_off(bot.bot_id).await?;
+        if turned_off.is_empty() {
+            return Ok(false);
+        }
+        let content = action.content.to_string().to_lowercase();
+        Ok(turned_off
+            .iter()
+            .any(|skill| content.contains(&skill.to_string())))
+    }
+
     async fn is_own_bot(&self, bot: &SessionBot, changed: Option<Uuid>) -> Result<bool> {
         let Some(changed) = changed else {
             return Ok(false);
@@ -695,7 +790,11 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
                 Ok(Review::Run(permit(session, bot, run, action, grant, None)))
             }
             Decision::Draft => {
-                let permit = permit(session, bot, run, action, None, None);
+                let mut permit = permit(session, bot, run, action, None, None);
+                // Larger than the owner would be shown: its summary stands.
+                permit.content = Some(&action.content)
+                    .filter(|content| content.to_string().len() <= LARGEST_QUESTION_BYTES)
+                    .cloned();
                 self.repo
                     .record(&external_action(&permit, ActionOutcome::Draft))
                     .await?;
@@ -744,6 +843,12 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
     }
 }
 
+/// Whether the turn in progress is an automation's, not the owner's own words
+/// in the session its run left.
+fn is_run_turn(bot: &SessionBot, run: BotRun) -> bool {
+    run.automation.is_some() && !bot.asked_by_owner
+}
+
 fn require_person(caller: &Caller) -> Result<()> {
     if caller.is_program {
         return Err(ActionModesError::PersonOnly);
@@ -772,6 +877,7 @@ fn permit(
         in_automation: run.automation.is_some() && run.mode == RunMode::Execute,
         grant,
         request,
+        content: None,
     }
 }
 
@@ -786,6 +892,7 @@ fn external_action(permit: &Permit, outcome: ActionOutcome) -> ExternalAction {
         outcome,
         grant_id: permit.grant,
         request_id: permit.request,
+        content: permit.content.clone(),
         created_at: Utc::now(),
     }
 }

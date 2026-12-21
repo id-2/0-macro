@@ -89,6 +89,7 @@ struct ExternalActionRow {
     outcome: String,
     grant_id: Option<Uuid>,
     request_id: Option<Uuid>,
+    content: Option<serde_json::Value>,
     created_at: DateTime<Utc>,
 }
 
@@ -106,6 +107,7 @@ impl ExternalActionRow {
             outcome: known::<ActionOutcome>(&self.outcome)?,
             grant_id: self.grant_id,
             request_id: self.request_id,
+            content: self.content,
             created_at: self.created_at,
         })
     }
@@ -539,6 +541,32 @@ impl ActionModesRepo for PgActionModes {
         .collect()
     }
 
+    async fn questions(
+        &self,
+        session: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<Vec<ActionRequest>, Report> {
+        sqlx::query_as!(
+            RequestRow,
+            r#"
+            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,
+                   content, status, created_at, expires_at
+            FROM bot_action_requests
+            WHERE agent_session_id = $1
+              AND (status = 'pending' OR (status IN ('approved', 'denied') AND answered_at >= $2))
+            ORDER BY created_at, id
+            "#,
+            session,
+            since,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)?
+        .into_iter()
+        .map(RequestRow::into_request)
+        .collect()
+    }
+
     async fn resolve(
         &self,
         id: Uuid,
@@ -620,9 +648,9 @@ impl ActionModesRepo for PgActionModes {
             r#"
             INSERT INTO bot_external_actions (
                 id, bot_id, agent_session_id, action_type, summary, recipients, outcome,
-                grant_id, request_id, created_at
+                grant_id, request_id, created_at, content
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
             "#,
             action.id,
             action.bot_id.as_uuid(),
@@ -634,6 +662,7 @@ impl ActionModesRepo for PgActionModes {
             action.grant_id,
             action.request_id,
             action.created_at,
+            action.content,
         )
         .execute(&self.pool)
         .await
@@ -650,7 +679,7 @@ impl ActionModesRepo for PgActionModes {
             ExternalActionRow,
             r#"
             SELECT id, bot_id, agent_session_id, action_type, summary, recipients, outcome,
-                   grant_id, request_id, created_at
+                   grant_id, request_id, content, created_at
             FROM bot_external_actions
             WHERE bot_id = $1
             ORDER BY created_at DESC, id DESC
@@ -672,7 +701,7 @@ impl ActionModesRepo for PgActionModes {
             ExternalActionRow,
             r#"
             SELECT id, bot_id, agent_session_id, action_type, summary, recipients, outcome,
-                   grant_id, request_id, created_at
+                   grant_id, request_id, content, created_at
             FROM bot_external_actions
             WHERE agent_session_id = $1 AND outcome = 'draft'
             ORDER BY created_at, id

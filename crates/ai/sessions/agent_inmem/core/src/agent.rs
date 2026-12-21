@@ -350,12 +350,17 @@ impl AgentState {
     /// for a provider other than `model`'s refuses the turn rather than
     /// quietly billing Macro.
     async fn turn_funding(&self, model: &str) -> Result<TurnFunding, AcpError> {
-        fund_turn(
-            &self.funding,
-            &self.owner,
-            self.agent_bot(),
-            self.feature,
-            model,
+        // Named so a personal bot's background run is admitted by the daily
+        // limit that already set its money aside, not by the chat allowance.
+        ai_billing_core::admission::in_session(
+            self.session_id.as_uuid(),
+            fund_turn(
+                &self.funding,
+                &self.owner,
+                self.agent_bot(),
+                self.feature,
+                model,
+            ),
         )
         .await
         .map_err(|error| match error {

@@ -25,6 +25,7 @@ mod agent_removals;
 mod agent_runtime_directory;
 mod anthropic_gateway;
 mod api;
+mod bot_turn_context;
 mod bots_directory;
 #[cfg(feature = "brain-bench")]
 pub mod brain_bench;
@@ -437,6 +438,12 @@ pub async fn run() -> anyhow::Result<()> {
         teams_outbound::team_repo::TeamRepositoryImpl::new(pool.clone()),
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
+    );
+    // A personal bot's background run is held to its owner's daily limit for
+    // bots, so an exhausted chat allowance does not stop it.
+    let admission = scheduled_action_outbound::pg_bot_run_ledger::admission_with_bot_runs(
+        pool.clone(),
+        admission,
     );
     // One recorder for everything this process meters: in-memory agent
     // turns, session naming, trigger inference, and repository selection.
@@ -1154,13 +1161,24 @@ pub async fn run() -> anyhow::Result<()> {
 
     let memory_service =
         agent_tools::memory::build_memory_service(pool.clone(), tool_context.clone());
-    let mut inmem_engine =
-        RigTurnEngine::new(memory_service, tool_context.clone())
-            .with_gate(owner_tool_gate)
-            .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
-                extension_link.clone(),
-                extension_link,
-            ));
+    let mut inmem_engine = RigTurnEngine::new(memory_service, tool_context.clone())
+        .with_gate(owner_tool_gate)
+        .with_bot_contexts(Arc::new(bot_turn_context::BotTurnContexts {
+            pool: pool.clone(),
+            sessions: session_repo.clone(),
+            modes: bot_action_modes.clone(),
+            pauses: Arc::new(PgBotsRepo::new(pool.clone())),
+            budgets: Arc::new(bot_turn_context::bot_limits(&pool)),
+            resources: Arc::new(bot_turn_context::ToolResources {
+                tools: tool_context.clone(),
+                connections: Arc::clone(&connectors_service),
+            }),
+            time_zones: Arc::clone(&owner_zones),
+        }))
+        .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
+            extension_link.clone(),
+            extension_link,
+        ));
     let gemini_4_key = config.gemini_4_api_key();
     if let Some(key) = gemini_4_key {
         let carbon_enabled =

@@ -11,9 +11,9 @@ file is attached to belongs to callers (`models_sfs` references).
   presigned PUT doesn't update file state.
 - A presigned URL limits size only when the caller sets `content_length`,
   which signs that exact size into the URL; without it any size uploads.
-- Every route runs behind `agent_correlation_inbound::enforce_signed_scope`:
-  a code-mode or routine dry-run credential is refused (403) outside the scope
-  it signs. With no database here, it checks the signed claim, not stored
-  correlation; keep new routes inside `app`.
+- Every route runs behind `agent_correlation_inbound::propagate`: a code-mode or
+  routine dry-run credential is refused (403) outside its session's scope, and a
+  personal bot's request goes by its owner's action modes, so a paused bot stores
+  nothing. Keep new routes inside `app`.
 - `tree_trace` and `dynamodb_client_test` are test-only Cargo features; never
   enable them in a deployed build.

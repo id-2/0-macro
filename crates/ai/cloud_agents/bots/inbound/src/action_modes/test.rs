@@ -187,6 +187,9 @@ impl ActionModesRepo for OneBot {
     ) -> Result<Vec<ActionRequest>, Report> {
         Ok(Vec::new())
     }
+    async fn questions(&self, _: Uuid, _: DateTime<Utc>) -> Result<Vec<ActionRequest>, Report> {
+        Ok(Vec::new())
+    }
     async fn resolve(
         &self,
         _: Uuid,

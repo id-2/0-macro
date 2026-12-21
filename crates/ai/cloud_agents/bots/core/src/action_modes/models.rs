@@ -179,7 +179,7 @@ impl ActionOutcome {
 
 /// One external action, for the owner's record of what the bot did. It is
 /// written before the action, so it may name one that then failed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExternalAction {
     /// Its id.
@@ -201,6 +201,11 @@ pub struct ExternalAction {
     pub grant_id: Option<Uuid>,
     /// The owner's approval that allowed it.
     pub request_id: Option<Uuid>,
+    /// Exactly what a draft would have done; absent for an action that
+    /// happened, and for a draft too large to keep.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Object, nullable = false)]
+    pub content: Option<serde_json::Value>,
     /// When.
     pub created_at: DateTime<Utc>,
 }

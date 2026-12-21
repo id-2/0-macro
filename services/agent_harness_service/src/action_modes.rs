@@ -4,10 +4,7 @@ use std::sync::Arc;
 
 use agent_correlation_core::SessionScope;
 use bots_core::action_modes::{ActionModes, ports::ActionModesRepo};
-use bots_outbound::{
-    action_modes::{PgActionModes, RoutineRuns},
-    pg_bots_repo::PgBotsRepo,
-};
+use bots_outbound::action_modes::{BotSkillSets, PgActionModes};
 use sqlx::PgPool;
 
 use crate::code_mode::SessionScopes;
@@ -17,16 +14,17 @@ mod test;
 
 /// The action modes of every personal bot in `pool`.
 pub fn action_modes(pool: &PgPool) -> Arc<ActionModes<PgActionModes>> {
-    Arc::new(ActionModes::new(
-        PgActionModes::new(pool.clone()),
-        Arc::new(RoutineRuns::new(
-            Arc::new(scheduled_action_outbound::PgBotSessions::new(pool.clone())),
-            Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
-                pool.clone(),
-            )),
+    let modes = bots_outbound::action_modes::action_modes(
+        pool,
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(pool.clone())),
+        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            pool.clone(),
         )),
-        Arc::new(PgBotsRepo::new(pool.clone())),
-    ))
+    )
+    .with_turned_off_skills(Arc::new(BotSkillSets(Arc::new(
+        skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(pool.clone()),
+    ))));
+    Arc::new(modes)
 }
 
 /// How long a personal bot's question waits: as long as an approval of it is

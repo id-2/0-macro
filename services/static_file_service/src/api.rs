@@ -8,6 +8,7 @@ use super::config::Config;
 use super::service::dynamodb::client::DynamodbClient;
 use super::service::s3::client::S3Client;
 use crate::api::context::{AppState, AuthorizationService};
+use agent_correlation_inbound::CorrelationState;
 use anyhow::Context;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -54,8 +55,10 @@ pub async fn setup_and_serve(
         config.static_storage_bucket.as_ref().to_owned(),
     );
 
-    // RoxDB only answers who a user API key belongs to (an agent teammate
-    // uploading a screenshot); the files stay in DynamoDB and S3.
+    // RoxDB only answers who a caller is and what it may do: whom a user API
+    // key belongs to (an agent teammate uploading a screenshot), and an
+    // agent's code's session and its owner's choices. The files stay in
+    // DynamoDB and S3.
     let db = PgPoolOptions::new()
         .min_connections(1)
         .max_connections(5)
@@ -70,8 +73,19 @@ pub async fn setup_and_serve(
             default_user_id: Some(ROX_INTERNAL_USER_ID.to_string()),
         },
         rox_authorization_core::ports::NoBotAuthorizer,
-        PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db)),
+        PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
     )));
+    let correlation = CorrelationState::new(
+        agent_correlation_outbound::PgCorrelationRepository(db.clone()),
+        jwt_validation_args,
+    )
+    .with_program_actions(bots_outbound::action_modes::program_actions(
+        &db,
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(db.clone())),
+        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            db.clone(),
+        )),
+    ));
 
     let state = AppState {
         metadata_client,
@@ -89,7 +103,7 @@ pub async fn setup_and_serve(
 
     let port = state.config.port;
     let environment = state.config.environment;
-    let app = app(state, jwt_validation_args);
+    let app = app(state, correlation);
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", port))
         .await
@@ -108,10 +122,10 @@ pub async fn setup_and_serve(
 
 /// Every route the service serves. Authentication is enforced per handler by
 /// `RoxAuthorizationExtractor`, which accepts user credentials (JWT) as well
-/// as the internal service key. A code-mode credential is refused outside the
-/// session scope it signs before any handler runs: this service has no
-/// database to look its correlation up in, so it checks the signed claim.
-fn app(state: AppState, jwt_validation_args: JwtValidationArgs) -> Router {
+/// as the internal service key. Before any handler runs, a code-mode credential
+/// is refused outside its session's scope, and a personal bot's request goes to
+/// its owner's action modes.
+fn app(state: AppState, correlation: CorrelationState) -> Router {
     Router::new()
         .nest(
             "/api", // needed for cdn routing
@@ -129,8 +143,8 @@ fn app(state: AppState, jwt_validation_args: JwtValidationArgs) -> Router {
                 .url("/api/api-doc/openapi.json", swagger::ApiDoc::openapi()),
         )
         .layer(axum::middleware::from_fn_with_state(
-            jwt_validation_args,
-            agent_correlation_inbound::enforce_signed_scope,
+            correlation,
+            agent_correlation_inbound::propagate,
         ))
         .layer(rox_cors::cors_layer())
         .layer(DefaultBodyLimit::disable())

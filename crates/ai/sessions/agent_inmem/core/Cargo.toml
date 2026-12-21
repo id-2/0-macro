@@ -18,6 +18,7 @@ agent_session_core = { workspace = true, default-features = true }
 agent_tools = { workspace = true }
 ai_billing_core = { workspace = true }
 ai_chat_core = { workspace = true }
+ai_toolset = { workspace = true }
 ai_usage_core = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }

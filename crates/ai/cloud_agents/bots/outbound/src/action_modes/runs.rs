@@ -40,7 +40,10 @@ impl AutomationRuns for RoutineRuns {
             // The part of a routine an automation's card describes is the
             // whole of it, so a sub-routine acts under its parent's card.
             automation: running.map(|run| run.root_id),
-            mode: RunMode::Execute,
+            mode: match running {
+                Some(_) if self.log.is_dry_run(session).await.map_err(report)? => RunMode::Draft,
+                _ => RunMode::Execute,
+            },
         })
     }
 

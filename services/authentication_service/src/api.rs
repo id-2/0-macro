@@ -210,7 +210,12 @@ fn api_router(state: ApiContext) -> Router {
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(state.db.clone()),
         state.jwt_args.clone(),
-    );
+    )
+    .with_program_actions(bots_outbound::action_modes::program_actions(
+        &state.db,
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(state.db.clone())),
+        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(state.db.clone())),
+    ));
     let owner_routes = owner::router(&state, correlation.clone());
     // `enterprise_router` applies its own state and returns a `Router`, so it is
     // built up front and merged into the stateful router once it is finished.

@@ -29,6 +29,8 @@ pub mod admission;
 pub mod agent;
 /// Which model an Auto turn runs on.
 pub mod auto_model;
+/// What a personal bot is told about itself and its owner before each turn.
+pub mod bot_context;
 pub mod engine;
 /// Whether a code-mode turn routes SDK entities and their guidance.
 pub mod entity_routing;

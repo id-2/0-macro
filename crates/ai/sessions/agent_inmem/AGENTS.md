@@ -31,6 +31,11 @@ ACP shapes â†’ `crates/ai/sessions/agent_runtime_protocol`; the session entity â
   (`outbound/src/approval_gate/bots.rs`). Its questions are held with nobody as the
   requester, so they take no standing approval; what its code was refused is asked
   about after `ExecuteCode` ends (`ProgramApprovals`).
+- A personal bot is told about itself before every turn (`domain::bot_context`, read by
+  `agent_harness_service`'s `bot_turn_context`). What its owner may change any time rides on
+  the request that first saw it, as documentation does; only its owner, the fixed rules and
+  the memories are in the system prompt. Its turns get no opening line. Never put a model
+  name, a secret or a link to a live screen there, and escape every name somebody typed.
 - Conversation turns always run code mode: a catalog without the `mcp__macro_internal__`
   code tools fails the turn (`code_tools_listed`). Keep `NameSearch`, `ContentSearch` and
   `ListEntities` native; `ReadChat` stays out of both runtime catalogs.

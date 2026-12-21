@@ -319,6 +319,8 @@ suggestions_outbound = {workspace = true, default-features = false}
 suggestion_generation_core = {workspace = true, default-features = false}
 suggestion_generation_inbound = {workspace = true, default-features = false}
 suggestion_generation_outbound = {workspace = true, default-features = false}
+skills_core = {workspace = true, default-features = false}
+skills_outbound = {workspace = true, default-features = false}
 skills_inbound = {workspace = true, features = ["ai_tools"], default-features = true}
 soup_core = {workspace = true,  default-features = false}
 soup_outbound = {workspace = true,  default-features = false}

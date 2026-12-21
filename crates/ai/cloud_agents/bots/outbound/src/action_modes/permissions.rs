@@ -1,0 +1,115 @@
+//! Action modes as the routines of bots need them: what a trial drafted, what
+//! switching a routine on allows, and what a run's owner answered.
+
+use std::sync::Arc;
+
+use anyhow::{Result, anyhow};
+use async_trait::async_trait;
+use bot_id::BotId;
+use bots_core::action_modes::{
+    ActionModes, ActionModesError,
+    models::{AutomationAction, Caller, RequestStatus},
+    ports::ActionModesRepo,
+};
+use chrono::{DateTime, Utc};
+use rox_user_id::user_id::RoxUserIdStr;
+use scheduled_action_core::{
+    dry_run::{DraftedAction, RoutinePermissions},
+    waiting_runs::{AskedAction, OwnerAnswer, OwnerAnswers},
+};
+use uuid::Uuid;
+
+/// The routine side of [`ActionModes`].
+pub struct RoutineActionModes<Repo>(pub Arc<ActionModes<Repo>>);
+
+fn failed(error: ActionModesError) -> anyhow::Error {
+    match error {
+        ActionModesError::Internal(report) => anyhow!("action modes failed: {report}"),
+        error => error.into(),
+    }
+}
+
+#[async_trait]
+impl<Repo: ActionModesRepo> RoutinePermissions for RoutineActionModes<Repo> {
+    async fn drafts(&self, run: Uuid) -> Result<Vec<DraftedAction>> {
+        let drafts = self.0.drafts(run).await.map_err(failed)?;
+        Ok(drafts
+            .into_iter()
+            .map(|draft| DraftedAction {
+                action_type: draft
+                    .action_type
+                    .map(|action_type| action_type.as_str().to_owned()),
+                summary: draft.summary,
+                recipients: draft.recipients,
+                content: draft.content,
+            })
+            .collect())
+    }
+
+    async fn allow(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        routine: Uuid,
+        run: Option<Uuid>,
+    ) -> Result<()> {
+        let drafts = match run {
+            Some(run) => self.0.drafts(run).await.map_err(failed)?,
+            None => Vec::new(),
+        };
+        // An action no type names is asked about every time.
+        let actions: Vec<AutomationAction> = drafts
+            .into_iter()
+            .filter_map(|draft| {
+                Some(AutomationAction {
+                    action_type: draft.action_type?,
+                    recipients: draft.recipients,
+                })
+            })
+            .collect();
+        let person = Caller {
+            user: owner.clone(),
+            is_program: false,
+        };
+        self.0
+            .grant_automation(&person, bot, routine, &actions)
+            .await
+            .map_err(failed)
+    }
+
+    async fn end(&self, owner: &RoxUserIdStr<'static>, bot: BotId, routine: Uuid) -> Result<()> {
+        // It only narrows, so it doesn't matter who changed the routine.
+        let caller = Caller {
+            user: owner.clone(),
+            is_program: true,
+        };
+        self.0
+            .revoke_automation(&caller, bot, routine)
+            .await
+            .map_err(failed)
+    }
+}
+
+#[async_trait]
+impl<Repo: ActionModesRepo> OwnerAnswers for RoutineActionModes<Repo> {
+    async fn of_run(&self, run: Uuid, since: DateTime<Utc>) -> Result<Vec<AskedAction>> {
+        let questions = self.0.questions(run, since).await.map_err(failed)?;
+        Ok(questions
+            .into_iter()
+            .filter_map(|request| {
+                let answer = match request.status {
+                    RequestStatus::Pending => OwnerAnswer::Waiting,
+                    RequestStatus::Approved => OwnerAnswer::Approved,
+                    RequestStatus::Denied => OwnerAnswer::Declined,
+                    RequestStatus::Expired => OwnerAnswer::Expired,
+                    RequestStatus::Cancelled | RequestStatus::Executed => return None,
+                };
+                Some(AskedAction {
+                    summary: request.summary,
+                    answer,
+                    expires_at: request.expires_at,
+                })
+            })
+            .collect())
+    }
+}
