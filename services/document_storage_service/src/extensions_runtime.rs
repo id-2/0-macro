@@ -6,6 +6,7 @@
 //! so offline builds (`SQLX_OFFLINE=true`) stay self-contained.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_session_core::events::{AgentSessionLifecycleEvent, AgentSessionLifecycleMacroEvent};
@@ -58,6 +59,7 @@ const TOPIC_METADATA_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct ExtensionRuntimeState<A> {
     pub pool: PgPool,
     pub authorization: RoxAuthorizationState<A>,
+    pub host_calls: Arc<crate::extensions_host_calls::HostCallBackends>,
 }
 
 impl<A> FromRef<ExtensionRuntimeState<A>> for RoxAuthorizationState<A> {
@@ -783,6 +785,7 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
         }
         _ => crate::extensions_dispatcher::handle_extended_broker_call(
             &state.pool,
+            &state.host_calls,
             profile,
             &package,
             body.install_id,

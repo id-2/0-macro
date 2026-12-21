@@ -1427,10 +1427,6 @@ async fn run_server() -> anyhow::Result<()> {
         ),
         authorization: authorization_state.clone(),
     };
-    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
-        pool: db.clone(),
-        authorization: authorization_state.clone(),
-    };
     consumer_tracker.spawn(crate::extensions_runtime::run_lifecycle_consumer(
         db.clone(),
         config.kafka_brokers.as_ref().to_string(),
@@ -2215,6 +2211,27 @@ async fn run_server() -> anyhow::Result<()> {
         document_files.clone(),
         config.document_permission_jwt.as_ref().to_string(),
     ));
+    // Extension host calls act through the same document, task, message and
+    // model services the app uses, with the caller's own access.
+    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
+        pool: db.clone(),
+        authorization: authorization_state.clone(),
+        host_calls: Arc::new(crate::extensions_host_calls::HostCallBackends {
+            workspace: Arc::new(crate::extensions_host_calls::ServiceWorkspace {
+                documents: document_service.clone(),
+                access: entity_access_service.clone(),
+                editing_worker: editing_worker.clone(),
+                document_permission_jwt: config.document_permission_jwt.as_ref().to_string(),
+                properties: system_properties_service.clone(),
+                messages: message_service.clone(),
+            }),
+            platform: extensions_platform.clone(),
+            recorder: ai_usage_outbound::composition::pg_recorder_with_enforcement(
+                db.clone(),
+                config.enable_ai_usage_enforcement,
+            ),
+        }),
+    };
     let bot_trigger_router = channel_bots_inbound::BotTriggerRouter::new_with_admission(
         message_service.clone(),
         conversation_access.clone(),

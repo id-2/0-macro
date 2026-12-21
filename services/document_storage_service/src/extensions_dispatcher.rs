@@ -4,7 +4,6 @@
 //! Uses runtime `sqlx::query` / `sqlx::query_scalar` bindings exclusively so
 //! offline builds (`SQLX_OFFLINE=true`) stay self-contained.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -23,10 +22,12 @@ use extensions::compose::BuiltinCatalog;
 use extensions::compose::dispatch::{HandlerCall, PackageToolHandler, ToolDispatcher};
 use extensions::domain::models::ErrorCode;
 use extensions::inbound::agent_tools::ports::PackageToolResult;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
+use crate::extensions_host_calls::{HostCallBackends, parse_task_status};
 use crate::extensions_runtime::{
     PgActivityBoardHost, PgTracesHost, RuntimeError, STORAGE_VALUE_MAX_BYTES, check_install_grant,
     compute_and_store_work_cost_report, has_session_access, load_projected_journal,
@@ -426,56 +427,10 @@ pub fn build_tool_dispatcher(pool: PgPool, catalog: &BuiltinCatalog) -> Arc<Tool
     Arc::new(dispatcher)
 }
 
-async fn has_document_access(
-    pool: &PgPool,
-    doc_id: &str,
-    user_id: &str,
-    require_write: bool,
-) -> Result<Option<(String, Option<String>)>, RuntimeError> {
-    let sql = if require_write {
-        r#"SELECT d.name, d."projectId" AS project_id
-           FROM "Document" d
-           WHERE d.id = $1 AND d."deletedAt" IS NULL
-             AND (
-                 d.owner = $2
-                 OR EXISTS (
-                     SELECT 1 FROM entity_access ea
-                     WHERE ea.entity_id::text = d.id AND ea.entity_type = 'document'
-                       AND ea.access_level IN ('edit', 'owner')
-                       AND (
-                           ea.source_id = $2
-                           OR ea.source_id IN (SELECT tu.team_id::text FROM team_user tu WHERE tu.user_id = $2)
-                       )
-                 )
-             )"#
-    } else {
-        r#"SELECT d.name, d."projectId" AS project_id
-           FROM "Document" d
-           WHERE d.id = $1 AND d."deletedAt" IS NULL
-             AND (
-                 d.owner = $2
-                 OR EXISTS (
-                     SELECT 1 FROM entity_access ea
-                     WHERE ea.entity_id::text = d.id AND ea.entity_type = 'document'
-                       AND (
-                           ea.source_id = $2
-                           OR ea.source_id IN (SELECT tu.team_id::text FROM team_user tu WHERE tu.user_id = $2)
-                       )
-                 )
-             )"#
-    };
-    let row = sqlx::query(sql)
-        .bind(doc_id)
-        .bind(user_id)
-        .fetch_optional(pool)
-        .await
-        .map_err(RuntimeError::db)?;
-    let Some(row) = row else {
-        return Ok(None);
-    };
-    let name: String = row.try_get("name").map_err(RuntimeError::db)?;
-    let project_id: Option<String> = row.try_get("project_id").ok().flatten();
-    Ok(Some((name, project_id)))
+fn caller(user_id: &str) -> Result<RoxUserIdStr<'static>, RuntimeError> {
+    RoxUserIdStr::parse_from_str(user_id)
+        .map(RoxUserIdStr::into_owned)
+        .map_err(|_| RuntimeError::new(StatusCode::FORBIDDEN, "forbidden"))
 }
 
 async fn has_project_access(
@@ -507,11 +462,13 @@ async fn has_project_access(
     .map_err(RuntimeError::db)
 }
 
-/// Extended `HostData` methods over DSS Postgres tables (`documents.*`, `tasks.update`,
-/// `memory.*`, `runtimes.status`, `sessions.plan`, `sessions.search`, `sessions.rename`,
-/// `sessions.share`, `sessions.revokeShare`).
+/// Extended `HostData` methods: `documents.*`, `tasks.update`, `messages.post` and
+/// `model.complete` through the app's own services, and `memory.*`, `runtimes.status`,
+/// `sessions.plan`, `sessions.search`, `sessions.rename`, `sessions.share`,
+/// `sessions.revokeShare` over Postgres.
 pub(crate) async fn handle_extended_broker_call(
     pool: &PgPool,
+    backends: &HostCallBackends,
     profile_id: Uuid,
     package_id: &str,
     install_id: Uuid,
@@ -527,40 +484,10 @@ pub(crate) async fn handle_extended_broker_call(
                 .and_then(Value::as_str)
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
-            let (title, project_id) = has_document_access(pool, doc_id, user_id, false)
+            backends
+                .workspace
+                .read_document(&caller(user_id)?, doc_id)
                 .await?
-                .ok_or_else(|| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
-            let stored = sqlx::query(
-                "SELECT value, revision FROM extension_shared_data
-                 WHERE profile_id = $1 AND package_id = $2 AND key = $3",
-            )
-            .bind(profile_id)
-            .bind(package_id)
-            .bind(format!("document_markdown/{doc_id}"))
-            .fetch_optional(pool)
-            .await
-            .map_err(RuntimeError::db)?;
-            let (markdown, revision) = match stored {
-                Some(row) => {
-                    let val: Value = row.try_get("value").map_err(RuntimeError::db)?;
-                    let rev: i64 = row.try_get("revision").map_err(RuntimeError::db)?;
-                    (
-                        val.get("markdown")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default()
-                            .to_owned(),
-                        rev,
-                    )
-                }
-                None => (String::new(), 1_i64),
-            };
-            json!({
-                "documentId": doc_id,
-                "projectId": project_id,
-                "title": title,
-                "markdown": markdown,
-                "revision": revision,
-            })
         }
         "documents.write" => {
             check_install_grant(pool, install_id, &["documents.write"], "documents.write").await?;
@@ -576,62 +503,15 @@ pub(crate) async fn handle_extended_broker_call(
                 .get("markdown")
                 .and_then(Value::as_str)
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
-            if markdown.len() > STORAGE_VALUE_MAX_BYTES {
-                return Err(RuntimeError::new(
-                    StatusCode::TOO_MANY_REQUESTS,
-                    "quota_exceeded",
-                ));
-            }
-            let expected_revision = req.get("expectedRevision").and_then(Value::as_i64);
-            let (title, project_id) = has_document_access(pool, doc_id, user_id, true)
+            let expected_revision = req
+                .get("expectedRevision")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            backends
+                .workspace
+                .write_document(&caller(user_id)?, doc_id, expected_revision, markdown)
                 .await?
-                .ok_or_else(|| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
-            let key = format!("document_markdown/{doc_id}");
-            let payload = json!({ "markdown": markdown });
-            let revision = if let Some(expected) = expected_revision {
-                sqlx::query_scalar::<_, i64>(
-                    "UPDATE extension_shared_data
-                     SET value = $4, revision = revision + 1, updated_at = now()
-                     WHERE profile_id = $1 AND package_id = $2 AND key = $3 AND revision = $5
-                     RETURNING revision",
-                )
-                .bind(profile_id)
-                .bind(package_id)
-                .bind(&key)
-                .bind(&payload)
-                .bind(expected)
-                .fetch_optional(pool)
-                .await
-                .map_err(RuntimeError::db)?
-                .ok_or_else(|| RuntimeError::new(StatusCode::CONFLICT, "invalid_input"))?
-            } else {
-                sqlx::query_scalar::<_, i64>(
-                    "INSERT INTO extension_shared_data (profile_id, package_id, key, value, revision, updated_at)
-                     VALUES ($1, $2, $3, $4, 1, now())
-                     ON CONFLICT (profile_id, package_id, key)
-                     DO UPDATE SET value = EXCLUDED.value, revision = extension_shared_data.revision + 1, updated_at = now()
-                     RETURNING revision",
-                )
-                .bind(profile_id)
-                .bind(package_id)
-                .bind(&key)
-                .bind(&payload)
-                .fetch_one(pool)
-                .await
-                .map_err(RuntimeError::db)?
-            };
-            sqlx::query(r#"UPDATE "Document" SET "updatedAt" = now() WHERE id = $1"#)
-                .bind(doc_id)
-                .execute(pool)
-                .await
-                .map_err(RuntimeError::db)?;
-            json!({
-                "documentId": doc_id,
-                "projectId": project_id,
-                "title": title,
-                "markdown": markdown,
-                "revision": revision,
-            })
         }
         "tasks.update" => {
             check_install_grant(pool, install_id, &["tasks.write"], "tasks.write").await?;
@@ -640,40 +520,121 @@ pub(crate) async fn handle_extended_broker_call(
                 .and_then(Value::as_str)
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
-            let change = args
+            let raw_status = args
                 .get(1)
-                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
-            if has_document_access(pool, task_id, user_id, true)
-                .await?
-                .is_none()
-            {
-                return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
-            }
-            if let Some(assignee) = change
-                .get("assigneeId")
+                .and_then(|change| change.get("status"))
                 .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let status = parse_task_status(raw_status)
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            backends
+                .workspace
+                .set_task_status(&caller(user_id)?, task_id, status)
+                .await?;
+            let mut snapshot = load_task_snapshot_json(pool, task_id, user_id).await?;
+            if let Some(obj) = snapshot.as_object_mut() {
+                obj.insert("status".to_owned(), Value::String(raw_status.to_owned()));
+            }
+            snapshot
+        }
+        "messages.post" => {
+            check_install_grant(pool, install_id, &["messages.write"], "messages.write").await?;
+            let req = args
+                .first()
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let channel_id = req
+                .get("discussionId")
+                .and_then(Value::as_str)
+                .and_then(|raw| Uuid::parse_str(raw).ok())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let markdown = req
+                .get("markdown")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let key = req
+                .get("idempotencyKey")
+                .and_then(Value::as_str)
+                .filter(|s| (1..=256).contains(&s.len()) && !s.chars().any(char::is_control))
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            // Reserve the key first: a repeated call returns the first post's id
+            // instead of posting again.
+            let message_id = Uuid::now_v7();
+            let reserved = sqlx::query_scalar::<_, Uuid>(
+                "INSERT INTO extension_message_posts (install_id, idempotency_key, message_id)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT (install_id, idempotency_key) DO NOTHING
+                 RETURNING message_id",
+            )
+            .bind(install_id)
+            .bind(key)
+            .bind(message_id)
+            .fetch_optional(pool)
+            .await
+            .map_err(RuntimeError::db)?;
+            if reserved.is_none() {
+                let existing = sqlx::query_scalar::<_, Uuid>(
+                    "SELECT message_id FROM extension_message_posts
+                     WHERE install_id = $1 AND idempotency_key = $2",
+                )
+                .bind(install_id)
+                .bind(key)
+                .fetch_one(pool)
+                .await
+                .map_err(RuntimeError::db)?;
+                return Ok(Some(json!({ "messageId": existing.to_string() })));
+            }
+            if let Err(error) = backends
+                .workspace
+                .post_message(&caller(user_id)?, channel_id, message_id, markdown.to_owned())
+                .await
             {
                 sqlx::query(
-                    r#"UPDATE "Document" SET owner = $2, "updatedAt" = now()
-                       WHERE id = $1 AND "fileType" = 'task'"#,
+                    "DELETE FROM extension_message_posts
+                     WHERE install_id = $1 AND idempotency_key = $2 AND message_id = $3",
                 )
-                .bind(task_id)
-                .bind(assignee)
+                .bind(install_id)
+                .bind(key)
+                .bind(message_id)
                 .execute(pool)
                 .await
                 .map_err(RuntimeError::db)?;
+                return Err(error);
             }
-            let mut snapshot = load_task_snapshot_json(pool, task_id, user_id).await?;
-            if let Some(status) = change
-                .get("status")
+            json!({ "messageId": message_id.to_string() })
+        }
+        "model.complete" => {
+            let req = args
+                .first()
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let session_id = req
+                .get("sessionId")
                 .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
-                && let Some(obj) = snapshot.as_object_mut()
-            {
-                obj.insert("status".to_owned(), Value::String(status.to_owned()));
+                .and_then(|raw| Uuid::parse_str(raw).ok())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let prompt = req
+                .get("prompt")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let max_response_bytes = req
+                .get("maxResponseBytes")
+                .and_then(Value::as_u64)
+                .and_then(|bytes| usize::try_from(bytes).ok());
+            if !has_session_access(pool, session_id, user_id).await? {
+                return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
             }
-            snapshot
+            let text = backends
+                .complete_model(
+                    pool,
+                    caller(user_id)?,
+                    package_id,
+                    session_id,
+                    prompt.to_owned(),
+                    max_response_bytes,
+                )
+                .await?;
+            json!({ "text": text })
         }
         "memory.read" => {
             check_install_grant(pool, install_id, &["memory.read"], "memory.read").await?;
@@ -1097,7 +1058,6 @@ pub(crate) async fn handle_extended_broker_call(
             .execute(pool)
             .await
             .map_err(RuntimeError::db)?;
-            let _ = BTreeMap::<String, String>::new();
             Value::Bool(removed.rows_affected() > 0)
         }
         _ => return Ok(None),
