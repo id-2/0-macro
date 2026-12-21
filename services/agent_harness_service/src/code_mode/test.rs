@@ -392,6 +392,10 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "scheduled-action.attachSuggestionDraft",
         // Every extensions route refuses every program.
         "storage.extensionsRevoke",
+        // Its route takes only a person's own session.
+        "agent-harness.continueAgentArchive",
+        // Keeps the person's old transcripts, for them alone to read.
+        "agent-harness.importAgentSessions",
         // Reads and inference sent as POST.
         "agent-harness.agentSessionsForPullRequest",
         "agent-harness.agentSessionsForPullRequests",
