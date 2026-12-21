@@ -710,26 +710,11 @@ export function createHttpRoxAccountClient(): RoxAccountClient {
         method: 'GET',
         signal: ctx.signal,
       }),
-    fetchAccountQuotas: async (ctx) => {
-      try {
-        return await fetchJson<AccountQuotasSnapshot>(
-          authUrl('/account/quotas'),
-          {
-            method: 'GET',
-            signal: ctx.signal,
-          }
-        );
-      } catch (err) {
-        if (ctx.signal.aborted) throw err;
-        return {
-          aiPaused: false,
-          freeFallbackEnabled: false,
-          freeFallbackModels: [],
-          anyFallbackActive: false,
-          pools: [],
-        };
-      }
-    },
+    fetchAccountQuotas: (ctx) =>
+      fetchJson<AccountQuotasSnapshot>(authUrl('/account/quotas'), {
+        method: 'GET',
+        signal: ctx.signal,
+      }),
     retryProvisioning: (ctx) =>
       fetchJson<OverviewSnapshot>(authUrl('/account/provisioning/retry'), {
         method: 'POST',

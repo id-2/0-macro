@@ -94,13 +94,26 @@ export type UpstreamSourceRow = {
   source_id: string;
   pool_id: string;
   provider: string;
+  route_provider?: string | null;
+  telemetry_live?: boolean;
+  zero_provider_tariff?: boolean;
+  max_request_micro_usd?: number | null;
+  /** Stored rolling 24h spend ceiling in USD (USD pools only); absent on older servers. */
+  daily_cap_usd?: number | null;
+  /** Stored rolling 30d spend ceiling in USD (USD pools only); absent on older servers. */
+  monthly_cap_usd?: number | null;
+  /** 24h ceiling the gateway currently enforces, from live telemetry. */
+  live_daily_cap_usd?: number | null;
+  /** 30d ceiling the gateway currently enforces, from live telemetry. */
+  live_monthly_cap_usd?: number | null;
   source_kind: 'api_key' | 'subscription' | 'free_upstream';
   display_name: string;
   secret_hint: string;
   models: string[];
   hard_cap_amount: number;
   observed_cap_amount?: number | null;
-  used_in_window: number;
+  live_hard_cap_amount?: number | null;
+  used_in_window?: number;
   hard_cap_rpm?: number | null;
   max_concurrency: number;
   priority: number;
@@ -132,31 +145,42 @@ export type SupplyPoolRow = {
   fallback_on_429: boolean;
   soft_rpm_per_user?: number | null;
   enabled: boolean;
-  healthy_sources: number;
-  assigned_accounts: number;
-  fallback_requests_24h: number;
-  capacity: PoolCapacitySummary;
+  telemetry_live?: boolean;
+  healthy_sources?: number;
+  assigned_accounts?: number;
+  fallback_requests_24h?: number;
+  capacity?: PoolCapacitySummary;
   sources: UpstreamSourceRow[];
 };
 
 export type SupplyDashboard = {
   pools: SupplyPoolRow[];
-  total_fallback_requests_24h: number;
+  total_fallback_requests_24h?: number;
+  telemetry_state?: 'live' | 'unavailable' | 'not_configured';
   free_fallback_pool_id: string;
   generated_at?: string;
 };
 
 export type AccountPoolAllocationItem = {
   pool_id: string;
+  /** Stored mode; `inherit_preset` also when the account has no row. */
   mode: 'inherit_preset' | 'pooled_cap' | 'percent_of_pool' | 'blocked';
+  has_override_row?: boolean;
+  /** Stored personal limit, the amount the pool total counts. */
   limit_amount: number;
-  active_boost: number;
-  total_limit: number;
+  /** What the gateway projection receives for this account and pool. */
+  effective_mode?: 'pooled_cap' | 'percent_of_pool' | 'blocked';
+  effective_source?: 'override' | 'preset' | 'none';
+  effective_limit?: number | null;
   share_pct?: number | null;
-  used_in_window: number;
-  remaining: number;
-  fallback_requests_24h: number;
+  active_boost: number;
+  total_limit?: number | null;
+  allow_free_fallback?: boolean;
   ai_paused: boolean;
+  /** Present only when the response says `usage_state: 'live'`. */
+  used_in_window?: number;
+  remaining?: number;
+  fallback_requests_24h?: number;
   window_reset_at?: string | null;
 };
 
@@ -179,9 +203,15 @@ export type AllocationsMatrixResponse = {
     safe_buffer_pct: number;
     fallback_pool_id?: string | null;
     enabled: boolean;
-    capacity: PoolCapacitySummary;
+    /** Configured capacity only; pool usage is not part of the matrix. */
+    capacity: Omit<PoolCapacitySummary, 'used' | 'remaining'>;
   }>;
   accounts: AccountAllocationRow[];
+  /** Absent or `unavailable`: no usage amount in the response is trusted. */
+  usage_state?: 'live' | 'unavailable';
+  page_limit?: number;
+  /** Cursor of the next page: pass it back as `after`. */
+  next_after?: string | null;
   presets: Array<{
     tier: string;
     pool_id: string;
@@ -250,7 +280,18 @@ export type OwnerPreview = {
   before: unknown;
   after: unknown;
   next_before?: number | null;
+  requires_assertion?: boolean;
 };
+
+export type OwnerSudoPreview = Pick<
+  OwnerPreview,
+  | 'preview_id'
+  | 'challenge'
+  | 'rp_id'
+  | 'user_verification'
+  | 'allow_credentials'
+  | 'expires_at'
+>;
 
 export type OwnerAssertion = {
   credential_id: string;
@@ -269,6 +310,7 @@ export type OwnerReceipt = {
 export type OwnerSession = {
   owner_account_id: string;
   csrf_token: string;
+  sudo_expires_at?: string | null;
 };
 
 export type OwnerApiError = Error & {
@@ -391,9 +433,18 @@ export type OwnerAdminClient = {
       command: OwnerCommand;
       preview_id: string;
       version: number;
-      assertion: OwnerAssertion;
+      assertion?: OwnerAssertion;
     }
   ) => Promise<OwnerReceipt>;
+  previewSudo?: (
+    ctx: OwnerRequestContext,
+    csrf: string
+  ) => Promise<OwnerSudoPreview>;
+  activateSudo?: (
+    ctx: OwnerRequestContext,
+    csrf: string,
+    input: { preview_id: string; assertion: OwnerAssertion }
+  ) => Promise<{ expires_at: string }>;
   downloadExport: (
     ctx: OwnerRequestContext,
     exportId: string
@@ -435,6 +486,20 @@ export function createHttpOwnerAdminClient(): OwnerAdminClient {
           version: input.version,
           assertion: input.assertion,
         },
+        csrf,
+        signal: ctx.signal,
+      }),
+    previewSudo: (ctx, csrf) =>
+      requestJson<OwnerSudoPreview>('/owner/sudo/preview', {
+        method: 'POST',
+        body: {},
+        csrf,
+        signal: ctx.signal,
+      }),
+    activateSudo: (ctx, csrf, body) =>
+      requestJson<{ expires_at: string }>('/owner/sudo/activate', {
+        method: 'POST',
+        body,
         csrf,
         signal: ctx.signal,
       }),

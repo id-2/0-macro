@@ -1,5 +1,6 @@
 import { useParams } from '@app/lib/split-router';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { Button } from '@ui/components/Button';
 import {
   type Accessor,
   createContext,
@@ -20,7 +21,6 @@ import { Admins } from './Admins';
 import { AllocationsMatrix } from './AllocationsMatrix';
 import { Audit } from './Audit';
 import { Capacity } from './Capacity';
-import type { SupplyDashboard } from './client';
 import {
   createHttpOwnerAdminClient,
   describeOwnerError,
@@ -31,16 +31,14 @@ import {
   type OwnerPreview,
   type OwnerReceipt,
   type OwnerRequestContext,
+  type OwnerSudoPreview,
 } from './client';
 import { Directory } from './Directory';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
+import { OwnerOverview } from './Overview';
 import { Services } from './Services';
-import {
-  formatPoolAmount,
-  overcommitBadgeClass,
-  SupplyPools,
-} from './SupplyPools';
+import { SupplyPools } from './SupplyPools';
 import { TeamLimits } from './TeamLimits';
 import { Usage } from './Usage';
 
@@ -87,6 +85,29 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   audit: 'Журнал',
 };
 
+type OwnerNavigationGroup = {
+  label: string;
+  sections: readonly [OwnerSection, ...OwnerSection[]];
+};
+
+const OWNER_NAVIGATION: readonly [
+  OwnerNavigationGroup,
+  ...OwnerNavigationGroup[],
+] = [
+  { label: SECTION_LABELS.overview, sections: ['overview'] },
+  { label: SECTION_LABELS.supply, sections: ['supply'] },
+  {
+    label: SECTION_LABELS.allocations,
+    sections: ['allocations', 'team_limits'],
+  },
+  { label: SECTION_LABELS.people, sections: ['people'] },
+  { label: 'Команды и компании', sections: ['teams', 'companies', 'spaces'] },
+  { label: SECTION_LABELS.rules, sections: ['rules'] },
+  { label: 'Расход и мощность', sections: ['spend', 'capacity'] },
+  { label: 'Сервисы и ключи', sections: ['services', 'keys', 'admins'] },
+  { label: SECTION_LABELS.audit, sections: ['audit'] },
+];
+
 export function isOwnerSection(
   value: string | undefined
 ): value is OwnerSection {
@@ -108,6 +129,12 @@ export type OwnerAdminContextValue = {
   client: Accessor<OwnerAdminClient>;
   admission: Accessor<OwnerAdmission>;
   csrf: Accessor<string | undefined>;
+  sudoExpiresAt: Accessor<number>;
+  activateSudo: () => Promise<void>;
+  allocationTarget: Accessor<
+    { view: 'pool' | 'account'; id: string } | undefined
+  >;
+  openAllocations: (view: 'pool' | 'account', id: string) => void;
   /** Monotonic key: every session/object switch that must discard late data. */
   epoch: Accessor<number>;
   beginRequest: () => {
@@ -144,6 +171,24 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     state: 'loading',
   });
   const [csrf, setCsrf] = createSignal<string | undefined>(undefined);
+  const [sudoExpiresAt, setSudoExpiresAt] = createSignal(0);
+  const [allocationTarget, setAllocationTarget] = createSignal<{
+    view: 'pool' | 'account';
+    id: string;
+  }>();
+  const rememberSudo = (expiresAt?: string | null) => {
+    const deadline = expiresAt ? Date.parse(expiresAt) : 0;
+    setSudoExpiresAt(deadline > Date.now() ? deadline : 0);
+  };
+  createEffect(() => {
+    const deadline = sudoExpiresAt();
+    if (!deadline) return;
+    const timeout = setTimeout(
+      () => setSudoExpiresAt(0),
+      Math.max(0, deadline - Date.now())
+    );
+    onCleanup(() => clearTimeout(timeout));
+  });
   const [epoch, setEpoch] = createSignal(1);
   const [section, setSectionState] = createSignal<OwnerSection>(
     props.initialSection ?? 'overview'
@@ -177,6 +222,8 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     for (const controller of controllers) controller.abort();
     controllers.clear();
     setCsrf(undefined);
+    setSudoExpiresAt(0);
+    setAllocationTarget(undefined);
     setAdmission({ state: 'loading' });
     setEpoch((n) => n + 1);
     setFreshness(undefined);
@@ -202,6 +249,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
       .then((session) => {
         if (request.context.signal.aborted || epoch() !== request.epoch) return;
         setCsrf(session.csrf_token);
+        rememberSudo(session.sudo_expires_at);
         setAdmission({
           state: 'admitted',
           ownerAccountId: session.owner_account_id,
@@ -228,6 +276,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
   const setSection = (next: OwnerSection) => {
     if (next === section()) return;
     setSectionState(next);
+    if (next !== 'allocations') setAllocationTarget(undefined);
     // Section switch bumps the epoch so a late response from the previous
     // section can never paint over the new one.
     setEpoch((n) => n + 1);
@@ -235,10 +284,40 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     for (const listener of resetListeners) listener();
   };
 
+  const activateSudo = async () => {
+    const api = client();
+    const token = csrf();
+    if (!token || !api.previewSudo || !api.activateSudo)
+      throw new Error('Режим подтверждённых правок недоступен');
+    const request = beginRequest();
+    try {
+      const preview = await api.previewSudo(request.context, token);
+      if (request.context.signal.aborted) return;
+      const assertion = await webauthnSign(preview);
+      if (request.context.signal.aborted) return;
+      if (!assertion)
+        throw new Error('Ключ не подтвердил открытие режима правок');
+      const active = await api.activateSudo(request.context, token, {
+        preview_id: preview.preview_id,
+        assertion,
+      });
+      if (!request.context.signal.aborted) rememberSudo(active.expires_at);
+    } finally {
+      request.finish();
+    }
+  };
+
   const value: OwnerAdminContextValue = {
     client,
     admission,
     csrf,
+    sudoExpiresAt,
+    activateSudo,
+    allocationTarget,
+    openAllocations: (view, id) => {
+      setAllocationTarget({ view, id });
+      setSection('allocations');
+    },
     epoch,
     beginRequest,
     closeSession,
@@ -326,9 +405,9 @@ export function useOwnerQuery<T>(
       setData(undefined);
     }
     setError(undefined);
-    // Refetching the same key keeps the current view mounted (no skeleton
-    // flash that would unmount command runners and drop their receipt).
-    setLoading(data() === undefined);
+    // Keep the current view on refetch without making loaded data a trigger
+    // for another request.
+    setLoading(untrack(data) === undefined);
     const request = owner.beginRequest();
     // Abandon the previous key's fetch: its late response must never paint
     // over the newly selected object.
@@ -562,21 +641,23 @@ export type SignAssertion = (
 ) => Promise<OwnerAssertion | undefined>;
 
 async function webauthnSign(
-  preview: OwnerPreview
+  preview: OwnerSudoPreview,
+  signal?: AbortSignal
 ): Promise<OwnerAssertion | undefined> {
   const credentials = navigator?.credentials;
   if (!credentials || typeof credentials.get !== 'function') return undefined;
-  const challenge = Uint8Array.from(atob(preview.challenge), (c) =>
-    c.charCodeAt(0)
-  );
+  const decode = (value: string) =>
+    Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
+      c.charCodeAt(0)
+    );
+  const challenge = decode(preview.challenge);
   const allowCredentials: PublicKeyCredentialDescriptor[] =
     preview.allow_credentials.map((id) => ({
       type: 'public-key',
-      id: Uint8Array.from(atob(id.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
-        c.charCodeAt(0)
-      ),
+      id: decode(id),
     }));
   const result = (await credentials.get({
+    signal,
     publicKey: {
       challenge,
       rpId: preview.rp_id || undefined,
@@ -625,17 +706,38 @@ export function CommandRunner(props: {
     { message: string; code: string; retryable: boolean } | undefined
   >(undefined);
   const [confirmed, setConfirmed] = createSignal(false);
-  const [commandId, setCommandId] = createSignal<string | undefined>(undefined);
+  let submitted: OwnerCommand | undefined;
+  let cycle = 0;
+
+  const routine = (command: OwnerCommand) => {
+    const action = command.action;
+    return (
+      action.kind === 'change' &&
+      action.domain === 'allocations' &&
+      ['set_allocation', 'grant_boost', 'set_ai_pause'].includes(
+        String(action.input.action)
+      )
+    );
+  };
+  const usesSudo = (shown: OwnerPreview) =>
+    shown.requires_assertion === false &&
+    !!submitted &&
+    routine(submitted) &&
+    owner.sudoExpiresAt() > Date.now();
 
   const resetAfterObjectSwitch = () => {
+    cycle += 1;
+    submitted = undefined;
     setPhase('idle');
     setPreview(undefined);
     setReceipt(undefined);
     setFailure(undefined);
     setConfirmed(false);
-    setCommandId(undefined);
   };
   onCleanup(owner.registerReset(resetAfterObjectSwitch));
+  onCleanup(() => {
+    cycle += 1;
+  });
 
   // A changed draft invalidates any shown preview or result: the confirmed
   // effect is never silently extended by later edits. Track only the draft
@@ -655,9 +757,7 @@ export function CommandRunner(props: {
     untrack(() => {
       if (key !== lastDraftKey) {
         lastDraftKey = key;
-        if (phase() === 'done' || phase() === 'failed') {
-          resetAfterObjectSwitch();
-        }
+        if (phase() !== 'idle') resetAfterObjectSwitch();
       }
     });
   });
@@ -670,11 +770,14 @@ export function CommandRunner(props: {
     }
     // One command_id per draft: retries replay the SAME command, so a lost
     // gateway can never double-apply.
-    const id = commandId() ?? newCommandId();
-    setCommandId(id);
+    const command = submitted ?? {
+      ...current.command,
+      command_id: newCommandId(),
+    };
+    submitted = command;
+    const currentCycle = ++cycle;
     setPhase('previewing');
     setFailure(undefined);
-    const request = owner.beginRequest();
     const token = owner.csrf();
     if (!token) {
       setPhase('failed');
@@ -685,19 +788,17 @@ export function CommandRunner(props: {
       });
       return;
     }
+    const request = owner.beginRequest();
     owner
       .client()
-      .previewCommand(request.context, token, {
-        ...current.command,
-        command_id: id,
-      })
+      .previewCommand(request.context, token, command)
       .then((result) => {
-        if (request.context.signal.aborted) return;
+        if (request.context.signal.aborted || currentCycle !== cycle) return;
         setPreview(result);
         setPhase('preview');
       })
       .catch((error: unknown) => {
-        if (request.context.signal.aborted) return;
+        if (request.context.signal.aborted || currentCycle !== cycle) return;
         setPhase('failed');
         setFailure(describeOwnerError(error));
       })
@@ -705,63 +806,79 @@ export function CommandRunner(props: {
   };
 
   const execute = async () => {
-    const current = props.draft();
     const shown = preview();
-    if (!current.supported || !shown || !confirmed()) return;
+    const command = submitted;
+    const token = owner.csrf();
+    if (!shown || !command || !token || !confirmed() || phase() === 'executing')
+      return;
+    const currentCycle = cycle;
+    const underSudo = usesSudo(shown);
+    if (!underSudo && shown.requires_assertion === false && routine(command)) {
+      // This preview was issued without a challenge during the window.
+      setConfirmed(false);
+      setPreview(undefined);
+      startPreview();
+      return;
+    }
     setPhase('executing');
     setFailure(undefined);
-    const sign = props.sign ?? webauthnSign;
-    let assertion: OwnerAssertion | undefined;
-    try {
-      assertion = await sign(shown);
-    } catch {
-      assertion = undefined;
-    }
-    if (!assertion) {
-      // No silent fallback: without a passkey assertion nothing is executed.
-      setPhase('preview');
-      setFailure({
-        message:
-          'Подтверждение ключом недоступно: команда не выполнена. Ничего не применено.',
-        code: 'assertion_unavailable',
-        retryable: false,
-      });
-      return;
-    }
     const request = owner.beginRequest();
-    const token = owner.csrf();
-    if (!token) {
+    try {
+      let assertion: OwnerAssertion | undefined;
+      if (!underSudo) {
+        try {
+          assertion = await (props.sign
+            ? props.sign(shown)
+            : webauthnSign(shown, request.context.signal));
+        } catch {
+          assertion = undefined;
+        }
+        if (
+          request.context.signal.aborted ||
+          currentCycle !== cycle ||
+          owner.epoch() !== request.epoch
+        )
+          return;
+        if (!assertion) {
+          setPhase('preview');
+          setFailure({
+            message:
+              'Подтверждение ключом недоступно: команда не выполнена. Ничего не применено.',
+            code: 'assertion_unavailable',
+            retryable: false,
+          });
+          return;
+        }
+      }
+      const result = await owner
+        .client()
+        .executeCommand(request.context, token, {
+          command,
+          preview_id: shown.preview_id,
+          version: shown.version,
+          ...(assertion ? { assertion } : {}),
+        });
+      if (
+        request.context.signal.aborted ||
+        currentCycle !== cycle ||
+        owner.epoch() !== request.epoch
+      )
+        return;
+      setReceipt(result);
+      setPhase('done');
+      props.onApplied?.(result);
+    } catch (error: unknown) {
+      if (
+        request.context.signal.aborted ||
+        currentCycle !== cycle ||
+        owner.epoch() !== request.epoch
+      )
+        return;
       setPhase('failed');
-      setFailure({
-        message: 'Нет допуска владельца',
-        code: 'forbidden',
-        retryable: false,
-      });
-      return;
+      setFailure(describeOwnerError(error));
+    } finally {
+      request.finish();
     }
-    owner
-      .client()
-      .executeCommand(request.context, token, {
-        command: {
-          ...current.command,
-          command_id: commandId() ?? shown.command.command_id,
-        },
-        preview_id: shown.preview_id,
-        version: shown.version,
-        assertion,
-      })
-      .then((result) => {
-        if (request.context.signal.aborted) return;
-        setReceipt(result);
-        setPhase('done');
-        props.onApplied?.(result);
-      })
-      .catch((error: unknown) => {
-        if (request.context.signal.aborted) return;
-        setPhase('failed');
-        setFailure(describeOwnerError(error));
-      })
-      .finally(() => request.finish());
   };
 
   const retry = () => {
@@ -850,7 +967,11 @@ export function CommandRunner(props: {
                 disabled={!confirmed() || phase() === 'executing'}
                 onClick={() => fireAndForget(execute(), 'owner-admin')}
               >
-                {phase() === 'executing' ? 'Применяю…' : 'Применить с ключом'}
+                {phase() === 'executing'
+                  ? 'Применяю…'
+                  : usesSudo(shown())
+                    ? 'Применить в режиме подтверждённых правок'
+                    : 'Применить с ключом'}
               </button>
               <button
                 type="button"
@@ -911,7 +1032,7 @@ export function CommandRunner(props: {
 // Shell: top bar (search + interval/timezone/freshness), left nav, sections.
 // ---------------------------------------------------------------------------
 
-function TopBar(props: { onSearch: (query: string) => void }) {
+function TopBar(props: { search: string; onSearch: (query: string) => void }) {
   const owner = useOwnerAdmin();
   let searchRef: HTMLInputElement | undefined;
   return (
@@ -924,6 +1045,18 @@ function TopBar(props: { onSearch: (query: string) => void }) {
         aria-label="Поиск по разделу"
         placeholder="Поиск по разделу…"
         class="owner-search"
+        value={props.search}
+        disabled={
+          ![
+            'allocations',
+            'supply',
+            'people',
+            'companies',
+            'teams',
+            'spaces',
+            'keys',
+          ].includes(owner.section())
+        }
         onInput={(event) => props.onSearch(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === '/') {
@@ -952,6 +1085,15 @@ function TopBar(props: { onSearch: (query: string) => void }) {
       <span class="owner-freshness" aria-live="polite" title="Свежесть данных">
         {owner.freshness() ?? 'свежесть неизвестна'}
       </span>
+      <Show
+        when={
+          owner.admission().state === 'admitted' &&
+          owner.client().previewSudo &&
+          owner.client().activateSudo
+        }
+      >
+        <SudoControl />
+      </Show>
       <button
         type="button"
         class="owner-btn"
@@ -963,9 +1105,78 @@ function TopBar(props: { onSearch: (query: string) => void }) {
   );
 }
 
+function SudoControl() {
+  const owner = useOwnerAdmin();
+  const [busy, setBusy] = createSignal(false);
+  const [failure, setFailure] = createSignal<string>();
+  const activate = async () => {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await owner.activateSudo();
+    } catch (error) {
+      setFailure(describeOwnerError(error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Show
+        when={owner.sudoExpiresAt()}
+        fallback={
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={busy()}
+            title="Открывает 15 минут правок лимитов, пауз и временных прибавок. Остальные команды по-прежнему требуют ключ."
+            onClick={() => fireAndForget(activate(), 'owner-admin')}
+          >
+            {busy() ? 'Подтверждаю ключом…' : 'Разрешить правки на 15 мин'}
+          </Button>
+        }
+      >
+        {(deadline) => (
+          <span
+            class="owner-badge owner-badge-ok"
+            role="status"
+            title="Предпросмотр и подтверждение остаются обязательными. Изменения политик, ключей и пулов требуют отдельной подписи."
+          >
+            Правки до{' '}
+            <time dateTime={new Date(deadline()).toISOString()}>
+              {new Date(deadline()).toLocaleTimeString('ru-RU', {
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: owner.timezone(),
+              })}
+            </time>
+          </span>
+        )}
+      </Show>
+      <Show when={failure()}>
+        <span role="alert" class="owner-note">
+          {failure()}
+        </span>
+      </Show>
+    </>
+  );
+}
+
 export function OwnerAdminRoot() {
   const owner = useOwnerAdmin();
   const [search, setSearch] = createSignal('');
+  const group = createMemo(() => {
+    const current = owner.section();
+    return (
+      OWNER_NAVIGATION.find(({ sections }) => sections.includes(current)) ??
+      OWNER_NAVIGATION[0]
+    );
+  });
+  createEffect(() => {
+    void owner.section();
+    setSearch('');
+  });
   const denied = createMemo(() => {
     const admission = owner.admission();
     return admission.state === 'denied' ? admission : undefined;
@@ -974,45 +1185,65 @@ export function OwnerAdminRoot() {
   return (
     <div class="owner-admin">
       <style>{OWNER_CSS}</style>
-      <TopBar onSearch={setSearch} />
+      <TopBar search={search()} onSearch={setSearch} />
       <div class="owner-body">
         <nav aria-label="Разделы владельца" class="owner-nav" role="tablist">
-          <For each={OWNER_SECTIONS}>
-            {(name) => (
+          <For each={OWNER_NAVIGATION}>
+            {(item, index) => (
               <button
                 type="button"
                 role="tab"
-                aria-selected={owner.section() === name}
-                class={`owner-nav-item ${owner.section() === name ? 'owner-nav-active' : ''}`}
-                onClick={() => owner.setSection(name)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
-                    return;
-                  event.preventDefault();
-                  const index = OWNER_SECTIONS.indexOf(name);
-                  const next =
-                    OWNER_SECTIONS[
-                      (index +
-                        (event.key === 'ArrowDown'
-                          ? 1
-                          : OWNER_SECTIONS.length - 1)) %
-                        OWNER_SECTIONS.length
-                    ];
-                  owner.setSection(next);
-                  (
-                    event.currentTarget.parentElement?.querySelector(
-                      `[data-section="${next}"]`
-                    ) as HTMLElement | null
-                  )?.focus();
+                id={`owner-tab-${item.sections[0]}`}
+                aria-controls="owner-current-panel"
+                aria-selected={group() === item}
+                tabIndex={group() === item ? 0 : -1}
+                class="owner-nav-item"
+                classList={{ 'owner-nav-active': group() === item }}
+                onClick={() => {
+                  if (group() !== item) owner.setSection(item.sections[0]);
                 }}
-                data-section={name}
+                onKeyDown={(event) => {
+                  const length = OWNER_NAVIGATION.length;
+                  let next: number;
+                  switch (event.key) {
+                    case 'Home':
+                      next = 0;
+                      break;
+                    case 'End':
+                      next = length - 1;
+                      break;
+                    case 'ArrowDown':
+                    case 'ArrowRight':
+                      next = (index() + 1) % length;
+                      break;
+                    case 'ArrowUp':
+                    case 'ArrowLeft':
+                      next = (index() + length - 1) % length;
+                      break;
+                    default:
+                      return;
+                  }
+                  event.preventDefault();
+                  const destination = OWNER_NAVIGATION[next];
+                  if (!destination) return;
+                  const section = destination.sections[0];
+                  if (destination !== item) owner.setSection(section);
+                  event.currentTarget.parentElement
+                    ?.querySelector<HTMLButtonElement>(`#owner-tab-${section}`)
+                    ?.focus();
+                }}
               >
-                {SECTION_LABELS[name]}
+                {item.label}
               </button>
             )}
           </For>
         </nav>
-        <main class="owner-main" role="tabpanel">
+        <main
+          class="owner-main"
+          role="tabpanel"
+          id="owner-current-panel"
+          aria-labelledby={`owner-tab-${group().sections[0]}`}
+        >
           <Show
             when={owner.admission().state === 'admitted'}
             fallback={
@@ -1030,6 +1261,27 @@ export function OwnerAdminRoot() {
               </Switch>
             }
           >
+            <Show when={group().sections.length > 1}>
+              <nav aria-label={group().label} class="owner-subnav">
+                <For each={group().sections}>
+                  {(name) => (
+                    <button
+                      type="button"
+                      class="owner-nav-item"
+                      classList={{
+                        'owner-nav-active': owner.section() === name,
+                      }}
+                      aria-current={
+                        owner.section() === name ? 'true' : undefined
+                      }
+                      onClick={() => owner.setSection(name)}
+                    >
+                      {SECTION_LABELS[name]}
+                    </button>
+                  )}
+                </For>
+              </nav>
+            </Show>
             <Switch>
               <Match when={owner.section() === 'overview'}>
                 <OwnerOverview />
@@ -1038,7 +1290,10 @@ export function OwnerAdminRoot() {
                 <SupplyPools search={search()} />
               </Match>
               <Match when={owner.section() === 'allocations'}>
-                <AllocationsMatrix search={search()} />
+                <AllocationsMatrix
+                  search={search()}
+                  initial={owner.allocationTarget()}
+                />
               </Match>
               <Match when={owner.section() === 'team_limits'}>
                 <TeamLimits search={search()} />
@@ -1096,125 +1351,6 @@ export function OwnerAdminRoot() {
   );
 }
 
-function OwnerOverview() {
-  const owner = useOwnerAdmin();
-  const admission = owner.admission();
-  const supply = useOwnerQuery<SupplyDashboard>(
-    () => 'overview:supply',
-    (ctx) =>
-      owner
-        .client()
-        .readDomain(ctx, owner.csrf() ?? '', 'supply', { view: 'dashboard' })
-        .then((page) => page as SupplyDashboard)
-  );
-  const pools = createMemo(() => supply.data()?.pools ?? []);
-  return (
-    <section aria-label="Обзор" class="owner-section">
-      <h2>Обзор</h2>
-      <dl class="owner-kv">
-        <div>
-          <dt>Допуск</dt>
-          <dd>
-            {admission.state === 'admitted' ? 'подтверждён сервером' : '—'}
-          </dd>
-        </div>
-        <div>
-          <dt>Учётная запись владельца</dt>
-          <dd>
-            {admission.state === 'admitted' ? (
-              <code>{admission.ownerAccountId}</code>
-            ) : (
-              <OwnerUnknown note="Допуск не подтверждён" />
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Часовой пояс</dt>
-          <dd>{owner.timezone()}</dd>
-        </div>
-      </dl>
-      <Show when={pools().length > 0}>
-        <h3>Сводка пулов мощности и fallback</h3>
-        <div class="owner-pool-grid">
-          <For each={pools()}>
-            {(pool) => (
-              <div
-                class={`owner-card ${pool.pool_role === 'fallback_free' ? 'owner-card-free' : ''}`}
-              >
-                <div class="owner-card-head">
-                  <strong>{pool.name}</strong>
-                  <Show
-                    when={pool.pool_role === 'fallback_free'}
-                    fallback={
-                      <span
-                        class={overcommitBadgeClass(
-                          pool.capacity.overcommit_state
-                        )}
-                      >
-                        {pool.capacity.overcommit_pct}%
-                      </span>
-                    }
-                  >
-                    <span class="owner-badge owner-badge-free">
-                      Fallback Pool
-                    </span>
-                  </Show>
-                </div>
-                <Show
-                  when={pool.pool_role === 'primary'}
-                  fallback={
-                    <div class="owner-note">
-                      Источников: {pool.sources.length} · переключений 24ч:{' '}
-                      {supply.data()?.total_fallback_requests_24h ?? 0}
-                    </div>
-                  }
-                >
-                  <div class="owner-note">
-                    Остаток:{' '}
-                    <code>
-                      {formatPoolAmount(pool.unit, pool.capacity.remaining)}
-                    </code>{' '}
-                    /{' '}
-                    <code>
-                      {formatPoolAmount(pool.unit, pool.capacity.effective_cap)}
-                    </code>{' '}
-                    · роздано:{' '}
-                    <code>
-                      {formatPoolAmount(pool.unit, pool.capacity.allocated)}
-                    </code>
-                  </div>
-                </Show>
-                <div class="owner-row-actions">
-                  <button
-                    type="button"
-                    class="owner-btn"
-                    onClick={() =>
-                      owner.setSection(
-                        pool.pool_role === 'fallback_free'
-                          ? 'supply'
-                          : 'allocations'
-                      )
-                    }
-                  >
-                    {pool.pool_role === 'fallback_free'
-                      ? 'Настроить пул →'
-                      : 'Нарезать лимиты →'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </For>
-        </div>
-      </Show>
-      <p class="owner-note">
-        Разделы слева читают проекции владельца. Каждое изменение идёт через
-        предпросмотр эффекта и подтверждение ключом; повтор использует тот же
-        идентификатор команды и не применяется дважды.
-      </p>
-    </section>
-  );
-}
-
 /** Route entry: gated owner console. Only the section slug travels in the URL. */
 export function OwnerAdminRouteView() {
   const params = useParams<{ section?: string }>();
@@ -1240,9 +1376,10 @@ const OWNER_CSS = `
 .owner-nav { display: flex; flex-direction: column; gap: 3px; padding: 12px 10px; border-right: 1px solid #e2e8f0; min-width: 196px; background: #fff; }
 .owner-nav-item { text-align: left; padding: 7px 11px; border: 1px solid transparent; border-radius: 7px; background: none; font: inherit; color: #334155; cursor: pointer; }
 .owner-nav-item:hover { background: #f1f5f9; color: #0f172a; }
-.owner-nav-item:focus-visible, .owner-btn:focus-visible, .owner-row:focus-visible, .owner-search:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.owner-admin :is(button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-accent, #2563eb); outline-offset: 2px; }
 .owner-nav-active { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; font-weight: 600; }
 .owner-main { flex: 1; padding: 18px 20px; min-width: 0; max-width: 1440px; }
+.owner-subnav { display: flex; flex-wrap: wrap; gap: 4px; padding-block-end: 9px; margin-block-end: 12px; border-bottom: 1px solid var(--owner-edge); }
 .owner-section h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 10px; color: #0f172a; }
 .owner-section h3 { font-size: 14px; font-weight: 600; margin: 14px 0 8px; color: #1e293b; }
 .owner-split { display: flex; gap: 14px; align-items: flex-start; }
@@ -1291,12 +1428,48 @@ const OWNER_CSS = `
 .owner-badge-warn { background: #fef3c7; color: #92400e; }
 .owner-badge-danger { background: #fee2e2; color: #991b1b; }
 .owner-badge-free { background: #ccfbf1; color: #0f766e; }
+.owner-admin { --owner-surface: var(--color-surface, #fff); --owner-base: var(--color-surface-2, #f8fafc); --owner-ink: var(--color-ink, #0f172a); --owner-muted: var(--color-ink-muted, #475569); --owner-edge: var(--color-edge, #cbd5e1); --owner-accent: var(--color-accent, #1d4ed8); color: var(--owner-ink); background: var(--owner-base); }
+.owner-admin :is(.owner-topbar, .owner-nav, .owner-card, .owner-status:not(.owner-status-error, .owner-status-ok), .owner-row, .owner-form input, .owner-form select, .owner-form textarea, .owner-interval select, .owner-table, .owner-limit-input, .owner-btn:not(.owner-btn-primary)) { background: var(--owner-surface); color: var(--owner-ink); border-color: var(--owner-edge); }
+.owner-admin :is(.owner-preview, .owner-table th, .owner-kv code, .owner-search, .owner-app-chip) { color: var(--owner-ink); background: var(--owner-base); border-color: var(--owner-edge); }
+.owner-admin :is(.owner-brand, .owner-section h2, .owner-section h3, .owner-preview-title, .owner-nav-item) { color: var(--owner-ink); }
+.owner-admin :is(.owner-note, .owner-kv dt, .owner-interval, .owner-tz, .owner-freshness, .owner-form label) { color: var(--owner-muted); }
+.owner-admin :is(.owner-nav-item:hover, .owner-nav-active, .owner-btn:not(.owner-btn-primary):hover:not(:disabled), .owner-row:hover, .owner-row-selected, .owner-app-chip:hover) { background: color-mix(in srgb, var(--owner-accent) 12%, var(--owner-surface)); color: var(--owner-ink); }
+.owner-admin :is(.owner-card, .owner-table) { box-shadow: none; }
+.owner-admin .owner-table :is(th, td) { border: 0; border-bottom: 1px solid var(--owner-edge); overflow-wrap: anywhere; }
+.owner-admin .owner-table td { border-color: var(--owner-edge); }
+.owner-admin .owner-card-free { border-inline-start: 3px solid #0d9488; }
+.owner-admin .owner-card-head { align-items: baseline; }
+.owner-admin :is(.owner-section, .owner-card) p { margin: 0; }
+.owner-stack { display: grid; min-width: 0; gap: 12px; }
+.owner-actions-inline { margin-top: 0; align-items: center; }
+.owner-table-scroll { max-width: 100%; overflow: auto; }
+.owner-limit-input { width: 7.5em; min-width: 0; font: inherit; border: 1px solid var(--owner-edge, #cbd5e1); border-radius: 6px; padding: 5px 7px; }
+.owner-form .owner-inline-check { display: flex; gap: 6px; align-items: center; }
+.owner-form :is(input, select, textarea), .owner-form label { min-width: 0; }
+.owner-form-grid { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+.owner-pool-grid { grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); }
+.owner-fieldset { min-width: 0; padding: 8px 12px; border: 1px solid var(--owner-edge, #cbd5e1); border-radius: 6px; }
+.owner-editor-list { list-style: none; margin: 0; padding: 0; }
+.owner-editor-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 8px; border-bottom: 1px solid var(--owner-edge, #cbd5e1); }
+.owner-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px 20px; padding-block: 12px; margin: 0; border-block: 1px solid var(--owner-edge); }
+.owner-metrics dt, .owner-metrics small { font-size: 12px; color: var(--owner-muted); }
+.owner-metrics dd { font-family: 'Rox Mono', ui-monospace, monospace; font-size: 23px; margin: 0; }
+.owner-overview-pool { display: grid; align-content: start; gap: 8px; }
+.owner-pool-reading strong { display: block; font-family: 'Rox Mono', ui-monospace, monospace; font-size: 19px; }
+.owner-pool-reading span { color: var(--owner-muted); }
+.owner-pool-meter { width: 100%; height: 12px; accent-color: var(--owner-accent); }
+.owner-pool-meter::-webkit-meter-bar { background: var(--owner-base); border-color: var(--owner-edge); }
+.owner-pool-meter::-webkit-meter-optimum-value { background: var(--owner-accent); }
+.owner-pool-foot { display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline; }
 @media (max-width: 760px) {
   .owner-split-open .owner-list { display: none; }
   .owner-split .owner-card { flex-basis: 100%; }
   .owner-split-open .owner-back { display: inline-block; }
   .owner-nav { flex-direction: row; overflow-x: auto; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
   .owner-body { flex-direction: column; }
+  .owner-main { padding: 12px; }
+  .owner-nav-item { white-space: nowrap; }
+  .owner-kv > div { grid-template-columns: minmax(90px, 40%) minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .owner-admin * { transition: none !important; animation: none !important; }

@@ -15,6 +15,7 @@ use std::fmt;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -91,13 +92,16 @@ impl OmniRouteCoreConfig {
     /// Load configuration from `ROX_OMNIROUTE_CORE_URL` and `ROX_OMNIROUTE_CORE_TOKEN`.
     ///
     /// Returns `None` when `ROX_OMNIROUTE_CORE_URL` is unset or blank (offline/disabled by default).
+    /// Read through the shared `rox_env_var` wrapper (Doppler `APP_SECRETS_JSON`, then the
+    /// process environment) per CS-14; an unreadable value counts as unset.
     pub fn from_env() -> Option<Self> {
-        let base_url = std::env::var(ENV_OMNIROUTE_CORE_URL).ok()?;
+        let setting = |key| rox_env_var::optional_read_env_var(key).ok().flatten();
+        let base_url = setting(ENV_OMNIROUTE_CORE_URL)?;
         let base_url = base_url.trim().trim_end_matches('/').to_owned();
         if base_url.is_empty() {
             return None;
         }
-        let token = std::env::var(ENV_OMNIROUTE_CORE_TOKEN)
+        let token = setting(ENV_OMNIROUTE_CORE_TOKEN)
             .unwrap_or_default()
             .trim()
             .to_owned();
@@ -106,6 +110,11 @@ impl OmniRouteCoreConfig {
 
     fn bearer_token(&self) -> &str {
         self.token.as_str()
+    }
+
+    /// Whether a non-blank management Bearer token is configured.
+    pub(crate) fn has_management_token(&self) -> bool {
+        !self.bearer_token().trim().is_empty()
     }
 }
 
@@ -774,6 +783,54 @@ impl OmniRouteCoreClient {
         format!("{}{}", self.config.base_url, path)
     }
 
+    /// Whether Core management calls can authenticate (non-blank Bearer token).
+    pub(crate) fn has_management_token(&self) -> bool {
+        self.config.has_management_token()
+    }
+
+    /// Build a server-authenticated request to an absolute path on the configured Core.
+    pub(crate) fn authenticated_request(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+    ) -> Option<reqwest::RequestBuilder> {
+        assert!(path.starts_with('/'), "Core API paths must begin with /");
+        let token = self.config.bearer_token();
+        if token.trim().is_empty() {
+            return None;
+        }
+        Some(
+            self.http
+                .request(method, self.endpoint(path))
+                .bearer_auth(token),
+        )
+    }
+
+    /// Read the public quota view for an account UUID resolved by the cabinet's authorization.
+    pub(crate) async fn read_account_quotas(
+        &self,
+        account_id: Uuid,
+    ) -> Result<AccountQuotasSnapshot, AccountQuotasReadError> {
+        let response = self
+            .authenticated_request(
+                reqwest::Method::GET,
+                &format!("/rox/accounts/{account_id}/quotas"),
+            )
+            .ok_or(AccountQuotasReadError::NotConfigured)?
+            .header(reqwest::header::CACHE_CONTROL, "no-cache, no-store")
+            .send()
+            .await
+            .map_err(|_| AccountQuotasReadError::Unavailable)?;
+        if response.status() != reqwest::StatusCode::OK {
+            return Err(AccountQuotasReadError::Unavailable);
+        }
+
+        response
+            .json()
+            .await
+            .map_err(|_| AccountQuotasReadError::Unavailable)
+    }
+
     fn with_auth(&self, builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         let token = self.config.bearer_token();
         if token.is_empty() {
@@ -815,6 +872,112 @@ impl OmniRouteCoreClient {
 
         Err(map_core_http_error(status, message))
     }
+}
+
+/// Public cabinet projection; deliberately ignores all upstream-only fields.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AccountQuotasSnapshot {
+    ai_paused: bool,
+    free_fallback_enabled: bool,
+    // Keep the cabinet's existing shape without exposing internal fallback model IDs.
+    #[serde(skip_deserializing)]
+    free_fallback_models: [String; 0],
+    any_fallback_active: bool,
+    pools: Vec<PublicAccountPoolQuota>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(try_from = "AccountPoolQuota<serde_json::Number>")]
+struct PublicAccountPoolQuota(AccountPoolQuota<f64>);
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AccountPoolQuota<Amount> {
+    family_label: QuotaFamily,
+    unit: QuotaUnit,
+    window_kind: QuotaWindow,
+    limit_amount: Amount,
+    used_amount: Amount,
+    remaining_amount: Amount,
+    reset_at: Option<DateTime<Utc>>,
+    fallback_active: bool,
+}
+
+impl TryFrom<AccountPoolQuota<serde_json::Number>> for PublicAccountPoolQuota {
+    type Error = &'static str;
+
+    fn try_from(core: AccountPoolQuota<serde_json::Number>) -> Result<Self, Self::Error> {
+        const MAX_SAFE_MICRO_USD: u64 = (1 << 53) - 1;
+        let is_usd = matches!(core.unit, QuotaUnit::Usd);
+        let public_amount = |amount: serde_json::Number| {
+            if is_usd {
+                // Core accounts in integer micros; validate before any float conversion can round.
+                amount
+                    .as_u64()
+                    .filter(|&micros| micros <= MAX_SAFE_MICRO_USD)
+                    .map(|micros| micros as f64 / 1_000_000.0)
+                    .ok_or("invalid Core microUSD quota amount")
+            } else {
+                amount.as_f64().ok_or("invalid Core quota amount")
+            }
+        };
+
+        Ok(Self(AccountPoolQuota {
+            family_label: core.family_label,
+            unit: core.unit,
+            window_kind: core.window_kind,
+            limit_amount: public_amount(core.limit_amount)?,
+            used_amount: public_amount(core.used_amount)?,
+            remaining_amount: public_amount(core.remaining_amount)?,
+            reset_at: core.reset_at,
+            fallback_active: core.fallback_active,
+        }))
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+enum QuotaFamily {
+    #[serde(rename = "Семейство Claude")]
+    Claude,
+    #[serde(rename = "Семейство ChatGPT / Reasoning")]
+    ChatGpt,
+    #[serde(rename = "Семейство Gemini")]
+    Gemini,
+    #[serde(rename = "Модели для кода")]
+    Coding,
+    #[serde(rename = "Расширенный API-баланс")]
+    PaidApi,
+    #[serde(rename = "Модели ИИ", other)]
+    Other,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum QuotaUnit {
+    Ru,
+    Usd,
+    Rpm,
+}
+
+#[derive(Deserialize, Serialize)]
+enum QuotaWindow {
+    #[serde(rename = "5h")]
+    FiveHours,
+    #[serde(rename = "24h")]
+    Day,
+    #[serde(rename = "7d")]
+    Week,
+    #[serde(rename = "30d")]
+    Month,
+    #[serde(rename = "unlimited")]
+    Unlimited,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum AccountQuotasReadError {
+    NotConfigured,
+    Unavailable,
 }
 
 #[derive(Deserialize)]
@@ -1901,6 +2064,59 @@ mod tests {
     use super::*;
 
     const CORE_TOKEN: &str = "core-mgmt-secret-token";
+
+    fn quota_amount_payload(unit: &str, limit: &str, used: &str, remaining: &str) -> String {
+        format!(
+            r#"{{"aiPaused":false,"freeFallbackEnabled":false,"anyFallbackActive":false,"pools":[{{"familyLabel":"Модели ИИ","unit":"{unit}","windowKind":"5h","limitAmount":{limit},"usedAmount":{used},"remainingAmount":{remaining},"resetAt":null,"fallbackActive":false}}]}}"#
+        )
+    }
+
+    #[test]
+    fn quota_bridge_converts_integer_microusd_without_rounding_other_units() {
+        for (unit, core, public) in [
+            (
+                "usd",
+                ["2500001", "2000000", "500001"],
+                [2.500001, 2.0, 0.500001],
+            ),
+            (
+                "usd",
+                ["9007199254740991", "0", "9007199254740991"],
+                [9_007_199_254.740_992, 0.0, 9_007_199_254.740_992],
+            ),
+            ("ru", ["2.5", "2", "0.5"], [2.5, 2.0, 0.5]),
+        ] {
+            let snapshot: AccountQuotasSnapshot =
+                serde_json::from_str(&quota_amount_payload(unit, core[0], core[1], core[2]))
+                    .unwrap();
+            let json = serde_json::to_value(snapshot).unwrap();
+            let pool = &json["pools"][0];
+            assert_eq!(pool["unit"], unit);
+            for (field, expected) in ["limitAmount", "usedAmount", "remainingAmount"]
+                .into_iter()
+                .zip(public)
+            {
+                assert_eq!(pool[field], serde_json::json!(expected), "{field}");
+            }
+        }
+    }
+
+    #[test]
+    fn quota_bridge_rejects_negative_fractional_and_unsafe_microusd() {
+        for invalid in ["-1", "0.5", "9007199254740990.5", "9007199254740992"] {
+            for index in 0..3 {
+                let mut amounts = ["100", "0", "100"];
+                amounts[index] = invalid;
+                assert!(
+                    serde_json::from_str::<AccountQuotasSnapshot>(&quota_amount_payload(
+                        "usd", amounts[0], amounts[1], amounts[2],
+                    ))
+                    .is_err(),
+                    "accepted invalid amount {invalid} in field {index}",
+                );
+            }
+        }
+    }
 
     #[tokio::test]
     async fn t17_provider_timeout_retry_and_concurrent_claim_yield_one_key_and_one_reveal() {

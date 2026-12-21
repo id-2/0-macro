@@ -7,6 +7,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '../primitives';
+import { AccountQuotaSection } from './AccountQuotaSection';
 import {
   ScopeOwnershipNotice,
   useAccountScope,
@@ -100,6 +101,7 @@ export function InferenceUsage(props: InferenceUsageProps) {
           </SettingsCard>
         }
       >
+        <AccountQuotaSection />
         <SettingsCard>
           <SettingsRow
             stackOnNarrow

@@ -51,6 +51,7 @@ enum Command {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {
+    account_id: Option<Uuid>,
     version: Option<i64>,
     offset: Option<i64>,
     limit: Option<i64>,
@@ -381,6 +382,25 @@ async fn scenario(
 
 pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
     let q: Query = parse(&query)?;
+    if let Some(account_id) = q.account_id {
+        if q.version.is_some() || q.offset.is_some() || q.limit.is_some() || q.request.is_some() {
+            return Err(ChangeError::Invalid);
+        }
+        let state = head(conn, false).await?;
+        let history = load_history(conn, state.version, state.now).await?;
+        let people = snapshots(conn, &[state.now], Some(account_id), None).await?;
+        let identities: Vec<_> = people.iter().map(|item| &item.identity).collect();
+        let mut result = projection::rights_for_channel(
+            &history,
+            &identities,
+            state.now,
+            None,
+            Some(Channel::External),
+        );
+        result["account_id"] = json!(account_id);
+        result["evaluated_at"] = json!(state.now);
+        return Ok(result);
+    }
     let offset = q.offset.unwrap_or(0);
     let limit = q.limit.unwrap_or(25);
     if !(1..=100).contains(&limit) || offset < 0 || q.version.is_some_and(|v| v <= 0) {

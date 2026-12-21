@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import 'fake-indexeddb/auto';
 import {
   interfaceLanguageReady,
   Language,
@@ -41,6 +42,7 @@ import {
 } from '../index';
 import type {
   AccountIdentity,
+  AccountQuotasSnapshot,
   ContactItem,
   InferenceKeyMetadata,
   InferenceUsageState,
@@ -1181,6 +1183,199 @@ describe('T22: Inference Usage states (unavailable vs zero vs disabled vs ready)
     expect(exports[0]?.content).not.toContain('SECRET');
     expect(exports[0]?.content).not.toContain('prompt');
     expect(exports[1]?.content).toContain('"inputTokens": 120000');
+  });
+});
+
+describe('S9: personal model limits', () => {
+  const resetAt = '2026-12-21T12:00:00Z';
+  const quotas = {
+    aiPaused: false,
+    freeFallbackEnabled: true,
+    freeFallbackModels: ['upstream-free-model-id'],
+    anyFallbackActive: true,
+    pools: [
+      {
+        familyLabel: 'Семейство Claude',
+        unit: 'ru',
+        windowKind: '5h',
+        limitAmount: 10.25,
+        usedAmount: 10.25,
+        remainingAmount: 0,
+        resetAt,
+        fallbackActive: true,
+        upstreamId: 'upstream-subscription-id',
+      },
+      {
+        familyLabel: 'Расширенный API-баланс',
+        unit: 'usd',
+        windowKind: '30d',
+        limitAmount: 2.5,
+        usedAmount: 2.499999,
+        remainingAmount: 0.000001,
+        resetAt: null,
+        fallbackActive: false,
+        token: 'provider-secret-must-not-render',
+      },
+      {
+        familyLabel: 'Модели для кода',
+        unit: 'rpm',
+        windowKind: 'unlimited',
+        limitAmount: 15,
+        usedAmount: 0,
+        remainingAmount: 15,
+        resetAt: null,
+        fallbackActive: false,
+      },
+    ],
+  };
+
+  it('reuses the personal quota snapshot across Overview and Usage, with truthful units and reset time', async () => {
+    const fetchAccountQuotas = vi.fn(async () => quotas);
+    const client = makeClient({ fetchAccountQuotas });
+    const [usage, setUsage] = createSignal(false);
+    const { container } = render(() => (
+      <AccountScopeProvider account={() => ACCOUNT_ALICE} client={client}>
+        {usage() ? <InferenceUsage /> : <Overview />}
+      </AccountScopeProvider>
+    ));
+
+    async function assertQuotas() {
+      expect(
+        await screen.findByRole('heading', { name: 'Личные лимиты моделей' })
+      ).toBeTruthy();
+      expect(await screen.findByText('Семейство Claude')).toBeTruthy();
+      expect(screen.getByText(/Осталось: 0 RU/)).toBeTruthy();
+      expect(screen.getByText(/Лимит: 10,25 RU/)).toBeTruthy();
+      expect(screen.getByText(/Осталось: 0,000001 USD/)).toBeTruthy();
+      expect(screen.getByText(/Лимит: 2,5 USD/)).toBeTruthy();
+      expect(screen.getByText(/Осталось: 15 запр\.\/мин/)).toBeTruthy();
+      expect(screen.getByText(/Период: 5 ч/)).toBeTruthy();
+      expect(container.querySelector('time')?.dateTime).toBe(resetAt);
+      expect(container.querySelector('time')?.textContent).not.toBe(resetAt);
+      expect(screen.getByText(/Время сброса не указано/)).toBeTruthy();
+      expect(screen.getByText('Режим бесплатных моделей активен')).toBeTruthy();
+      expect(container.textContent).not.toMatch(
+        /upstream-(free-model|subscription)-id|provider-secret-must-not-render/
+      );
+    }
+
+    await assertQuotas();
+    setUsage(true);
+    await assertQuotas();
+    expect(fetchAccountQuotas).toHaveBeenCalledTimes(1);
+  });
+
+  it('distinguishes loading, HTTP failure, and a successful empty response without leaking error details', async () => {
+    const httpClient = createHttpRoxAccountClient();
+    const response = Promise.withResolvers<Response>();
+    mockBridge.platformFetch
+      .mockReturnValueOnce(response.promise)
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ...quotas, pools: [], anyFallbackActive: false })
+        )
+      );
+    const client = makeClient({
+      fetchAccountQuotas: httpClient.fetchAccountQuotas,
+    });
+
+    render(() => (
+      <AccountScopeProvider account={() => ACCOUNT_ALICE} client={client}>
+        <InferenceUsage />
+      </AccountScopeProvider>
+    ));
+
+    expect(await screen.findByText('Загружаем лимиты моделей…')).toBeTruthy();
+    expect(screen.queryByText('Нет данных о лимитах моделей')).toBeNull();
+    response.resolve(
+      new Response(JSON.stringify({ message: 'upstream-secret-error' }), {
+        status: 503,
+      })
+    );
+    expect(
+      await screen.findByText('Не удалось загрузить лимиты моделей')
+    ).toBeTruthy();
+    expect(screen.queryByText('Нет данных о лимитах моделей')).toBeNull();
+    expect(document.body.textContent).not.toContain('upstream-secret-error');
+
+    const refresh = screen.getByRole('button', { name: 'Обновить лимиты' });
+    refresh.focus();
+    fireEvent.click(refresh);
+    expect(await screen.findByText('Нет данных о лимитах моделей')).toBeTruthy();
+    expect(document.activeElement).toBe(refresh);
+  });
+
+  it('shows no data when the injected client does not implement quotas', async () => {
+    render(() => (
+      <AccountScopeProvider account={() => ACCOUNT_ALICE} client={makeClient()}>
+        <Overview />
+      </AccountScopeProvider>
+    ));
+
+    expect(await screen.findByText('Нет данных о лимитах моделей')).toBeTruthy();
+    expect(screen.queryByText(/Осталось:/)).toBeNull();
+    expect(screen.queryByText(/Режим бесплатных моделей/)).toBeNull();
+  });
+
+  it('keeps quotas in Personal and rejects a previous account’s late snapshot', async () => {
+    const aliceQuotas = Promise.withResolvers<AccountQuotasSnapshot>();
+    let aliceSignal: AbortSignal | undefined;
+    const fetchAccountQuotas = vi.fn((ctx: ScopeRequestContext) => {
+      if (ctx.accountId === ACCOUNT_ALICE.accountId) {
+        aliceSignal = ctx.signal;
+        return aliceQuotas.promise;
+      }
+      return Promise.resolve({
+        ...quotas,
+        anyFallbackActive: false,
+        pools: [
+          {
+            ...quotas.pools[0],
+            familyLabel: 'Лимит Боба',
+            remainingAmount: 4,
+            fallbackActive: false,
+          },
+        ],
+      });
+    });
+    const client = makeClient({ fetchAccountQuotas });
+
+    function Harness() {
+      const scope = useAccountScope();
+      return (
+        <>
+          <button type="button" onClick={() => scope.switchAccount(ACCOUNT_BOB)}>
+            Switch to Bob
+          </button>
+          <button type="button" onClick={() => scope.switchToTeam()}>
+            Switch to Team
+          </button>
+          <Overview />
+        </>
+      );
+    }
+
+    render(() => (
+      <AccountScopeProvider account={() => ACCOUNT_ALICE} client={client}>
+        <Harness />
+      </AccountScopeProvider>
+    ));
+    await screen.findByText('Загружаем лимиты моделей…');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Bob' }));
+    expect(aliceSignal?.aborted).toBe(true);
+    expect(await screen.findByText('Лимит Боба')).toBeTruthy();
+    aliceQuotas.resolve(quotas);
+    await aliceQuotas.promise;
+    expect(screen.queryByText('Семейство Claude')).toBeNull();
+    expect(screen.getByText('Лимит Боба')).toBeTruthy();
+
+    const personalRequests = fetchAccountQuotas.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Team' }));
+    expect(screen.queryByText('Лимит Боба')).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Личные лимиты моделей' })
+    ).toBeNull();
+    expect(fetchAccountQuotas).toHaveBeenCalledTimes(personalRequests);
   });
 });
 
