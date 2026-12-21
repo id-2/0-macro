@@ -6,6 +6,15 @@
       "keyId": "fc75cdb1ba5f622c",
       "notBefore": "2026-12-15T00:00:00Z",
       "publicKey": "Lve8dS4nmxrDRWOxP3FuhomdW5b7kq5WBAq0Py/QMZo=",
+      "status": "revoked",
+      "trustDomain": "production"
+    },
+    {
+      "algorithm": "ed25519",
+      "catalogId": "rox",
+      "keyId": "9561d8beaae6fea7",
+      "notBefore": "2026-12-21T15:05:55Z",
+      "publicKey": "R4FKFhUe0CygYdjBg5Zd1KEkLz7K0xly2zId2/kTkOU=",
       "status": "active",
       "trustDomain": "production"
     }

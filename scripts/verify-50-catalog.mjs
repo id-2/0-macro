@@ -31,6 +31,8 @@ import { pathToFileURL } from 'node:url';
 
 export const CONTROL_PACKAGE_ID = 'rox.control-package';
 export const REQUIRED_VERSIONS = ['0.1.2', '0.1.3'];
+/** Bot templates share the signed index, but are not among the curated extensions. */
+const isBotTemplate = (id) => String(id).startsWith('rox.bots.');
 const ZERO_SHA256 = '0'.repeat(64);
 
 /** Canonical mapping of the 50 curated IDs (CONTRACT-v0.1.md §22). */
@@ -433,6 +435,7 @@ export async function verifyCatalog(options) {
     const indexIds = new Set();
 
     for (const pkg of packages) {
+      if (isBotTemplate(pkg.id)) continue;
       if (pkg.id === CONTROL_PACKAGE_ID) {
         fail(
           'CONTROL_PACKAGE_IN_PRODUCTION_INDEX',
@@ -535,7 +538,9 @@ export async function verifyCatalog(options) {
     } else {
       const payload = await res.json();
       const items = Array.isArray(payload.items) ? payload.items : [];
-      const apiIds = new Set(items.map((it) => it.packageId));
+      const apiIds = new Set(
+        items.map((it) => it.packageId).filter((id) => !isBotTemplate(id))
+      );
       summary.apiCount = apiIds.size;
 
       if (apiIds.has(CONTROL_PACKAGE_ID)) {
@@ -545,11 +550,11 @@ export async function verifyCatalog(options) {
           'Control package leaked into API /extensions/catalog response'
         );
       }
-      if (apiIds.size !== 50 || payload.total !== 50) {
+      if (apiIds.size !== 50 || payload.total !== items.length) {
         fail(
           'API_PARITY_MISMATCH',
           apiUrl,
-          `API catalog expected 50 unique IDs (total=50), got unique=${apiIds.size}, total=${payload.total}`
+          `API catalog expected 50 unique extension IDs and total=${items.length}, got unique=${apiIds.size}, total=${payload.total}`
         );
       }
       for (const expectedId of EXPECTED_ROX_IDS) {
@@ -711,6 +716,8 @@ function buildValidFixtureTree(rootDir) {
       releases,
     });
   }
+
+  indexPackages.push({ id: 'rox.bots.example', license: 'MIT', releases: [] });
 
   const indexDir = path.join(rootDir, 'extensions/index');
   fs.mkdirSync(indexDir, { recursive: true });
