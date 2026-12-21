@@ -235,7 +235,8 @@ export function AgentInput(props: AgentInputProps) {
     const attached = attachments();
     setMarkdown('');
     editor.controls.clear();
-    props.onSend(content, attached);
+    const sent = props.onSend(content, attached);
+    if (sent) fireAndForget(sent, 'agent-composer');
   };
 
   const editor = buildConfig('chat')

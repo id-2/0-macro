@@ -64,7 +64,7 @@ import {
 } from '../ui';
 import { OwnerOnlyNotice } from './OwnerOnlyNotice';
 import { PermissionRequest } from './PermissionRequest';
-import { draftAfterFailedSend, promptActionOf } from './prompt-action';
+import { promptActionOf } from './prompt-action';
 import { ToolApprovalRequest } from './ToolApprovalRequest';
 
 export function AgentComposer(props: {
@@ -326,14 +326,8 @@ export function AgentComposer(props: {
     );
     attachmentTracker.clearAttachments();
     if (!(await refused)) return true;
-    persistedDraft.setDraft(
-      draftAfterFailedSend(persistedDraft.draft(), prompt)
-    );
-    const present = new Set(
-      attachmentTracker.attachments().map((attachment) => attachment.id)
-    );
-    for (const attachment of attachments)
-      if (!present.has(attachment.id)) attachmentTracker.addAttachment(attachment);
+    persistedDraft.restoreFailed(prompt);
+    attachmentTracker.restoreFailed(attachments);
     return false;
   };
 

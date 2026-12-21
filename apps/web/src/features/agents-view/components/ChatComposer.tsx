@@ -326,7 +326,8 @@ export function ChatComposer(props: {
           'chat-composer'
         );
     } else {
-      props.onSend(prompt, attached);
+      const sent = props.onSend(prompt, attached);
+      if (sent) fireAndForget(sent, 'chat-composer');
     }
   };
 

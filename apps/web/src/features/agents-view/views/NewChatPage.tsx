@@ -1,8 +1,6 @@
-import {
-  draftAfterFailedSend,
-  promptActionOf,
-} from '@app/features/block-agent/component/prompt-action';
+import { promptActionOf } from '@app/features/block-agent/component/prompt-action';
 import { createRecentAgentSelections } from '@app/features/block-agent/context/recent-agent-selections';
+import { draftAfterFailedSend } from '@app/features/block-agent/primitives/session-composer-draft';
 import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
 import { interfaceLanguage, t } from '@app/lib/i18n';

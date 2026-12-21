@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { draftAfterFailedSend, promptActionOf } from './prompt-action';
+import { promptActionOf } from './prompt-action';
 
 const uploaded = {
   id: 'file-1',
@@ -66,17 +66,5 @@ describe('the prompt action', () => {
     expect(
       'attachments' in action ? action.attachments : undefined
     ).toHaveLength(1);
-  });
-});
-
-describe('draftAfterFailedSend', () => {
-  it('restores the failed prompt into an empty draft', () => {
-    expect(draftAfterFailedSend('  ', 'Failed prompt')).toBe('Failed prompt');
-  });
-
-  it('keeps text typed after sending and appends the failed prompt', () => {
-    expect(draftAfterFailedSend('Newer text', 'Failed prompt')).toBe(
-      'Newer text\n\nFailed prompt'
-    );
   });
 });

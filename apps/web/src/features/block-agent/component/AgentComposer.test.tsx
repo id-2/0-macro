@@ -4,6 +4,7 @@ import {
   preferredSpeed,
   setPreferredSpeed,
 } from '@core/component/AI/signal/speed';
+import { toast } from '@core/component/Toast/Toast';
 import type { TurnState } from '@service-agent-fold/generated/types';
 import type { DiscoverAgentCapabilitiesRequest } from '@service-agent-harness/generated/schemas';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
@@ -549,7 +550,10 @@ describe('a message that fails to send', () => {
   const file = { id: 'file-1', name: 'notes.txt', pending: false };
 
   it.each([
-    ['refused', () => mocks.issue.mockResolvedValue({ isErr: () => true, error: [] })],
+    [
+      'refused',
+      () => mocks.issue.mockResolvedValue({ isErr: () => true, error: [] }),
+    ],
     ['thrown', () => mocks.issue.mockRejectedValue(new Error('offline'))],
   ])('comes back with its file when %s', async (_, fail) => {
     mocks.session = () => ({ canEdit: true });
@@ -576,6 +580,30 @@ describe('a message that fails to send', () => {
     refuse();
     await sent;
     expect(mocks.input?.draft).toBe('Typed meanwhile\n\nFirst');
+  });
+
+  it('comes back with the review notes it carried', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.consumeNotes.mockReturnValue('Review notes');
+    mocks.issue.mockResolvedValue({ isErr: () => true, error: [] });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await mocks.input?.onSend('Lost?', []);
+    expect(mocks.input?.draft).toBe('Lost?\n\nReview notes');
+  });
+
+  it('is left to the transcript when the agent may not run', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.issue.mockResolvedValue({
+      isErr: () => true,
+      error: [{ code: 'NO_RUNTIME_ACCESS', message: 'stopped' }],
+    });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await mocks.input?.onSend('Stopped', [file]);
+    expect(mocks.input?.draft).toBe('');
+    expect(mocks.input?.attachments).toEqual([]);
+    expect(toast.failure).not.toHaveBeenCalled();
   });
 
   it('restores nothing when the send succeeds', async () => {

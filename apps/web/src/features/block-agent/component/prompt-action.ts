@@ -49,11 +49,3 @@ export function promptActionOf(
     ...(turnOptions ? { turnOptions } : {}),
   };
 }
-
-/**
- * The draft to show after a prompt failed to send: the failed prompt comes
- * back, and anything typed since it was sent stays in front of it.
- */
-export function draftAfterFailedSend(current: string, failed: string): string {
-  return current.trim().length > 0 ? `${current}\n\n${failed}` : failed;
-}
