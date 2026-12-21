@@ -436,7 +436,8 @@ def execute(db, value, client, *, verify_only=False, resume=False):
                         + "/email/imports/"
                         + manifest["id"]
                         + "/items/"
-                        + entry["key"],
+                        + entry["key"]
+                        + "?receipt=item",
                         raw[0],
                         mime="application/octet-stream",
                     )

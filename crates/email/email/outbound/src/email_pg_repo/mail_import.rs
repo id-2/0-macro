@@ -17,6 +17,24 @@ struct JobRow {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
+struct LockedJobRow {
+    target_link_id: Uuid,
+    state: String,
+}
+
+struct KeyedItemRow {
+    target_link_id: Uuid,
+    job_state: String,
+    updated_at: DateTime<Utc>,
+    entry: serde_json::Value,
+    fallback_received_at: String,
+    state: String,
+    message_id: Option<Uuid>,
+    thread_id: Option<Uuid>,
+    error: Option<String>,
+    deleted: bool,
+}
+
 struct ItemRow {
     job_id: Uuid,
     key: String,
@@ -82,7 +100,11 @@ async fn owner_lock(conn: &mut PgConnection, actor: &str, target: Uuid) -> Resul
 
 /// Always lock link before job, like connection lifecycle writes. The first
 /// indexed lookup is only a locator: ownership is rechecked under both locks.
-async fn locked_job(conn: &mut PgConnection, actor: &str, id: Uuid) -> Result<JobRow, ImportError> {
+async fn locked_job(
+    conn: &mut PgConnection,
+    actor: &str,
+    id: Uuid,
+) -> Result<LockedJobRow, ImportError> {
     let target = sqlx::query_scalar!(
         "SELECT target_link_id FROM email_import_jobs WHERE id = $1 AND owner_id = $2",
         id,
@@ -93,8 +115,8 @@ async fn locked_job(conn: &mut PgConnection, actor: &str, id: Uuid) -> Result<Jo
     .map_err(database)?
     .ok_or(ImportError::NotFound)?;
     owner_lock(conn, actor, target).await?;
-    let job = sqlx::query_as!(JobRow,
-        "SELECT id, owner_id, target_link_id, manifest, state, created_at, updated_at FROM email_import_jobs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+    let job = sqlx::query_as!(LockedJobRow,
+        "SELECT target_link_id, state FROM email_import_jobs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
         id, actor,
     ).fetch_optional(&mut *conn).await.map_err(database)?.ok_or(ImportError::NotFound)?;
     if job.target_link_id != target {
@@ -104,8 +126,17 @@ async fn locked_job(conn: &mut PgConnection, actor: &str, id: Uuid) -> Result<Jo
 }
 
 async fn item_state(conn: &mut PgConnection, id: Uuid, key: &str) -> Result<String, ImportError> {
+    // Generic plans can otherwise use the ordinal index and filter a whole
+    // job by key. Seek from the exact primary-key position and reject misses.
     sqlx::query_scalar!(
-        "SELECT state FROM email_import_items WHERE job_id = $1 AND key = $2",
+        r#"
+        SELECT state AS "state!" FROM (
+            SELECT job_id, key, state FROM email_import_items
+            WHERE (job_id, key) >= ($1, $2)
+            ORDER BY job_id, key LIMIT 1
+        ) item
+        WHERE job_id = $1 AND key = $2
+        "#,
         id,
         key
     )
@@ -113,6 +144,73 @@ async fn item_state(conn: &mut PgConnection, id: Uuid, key: &str) -> Result<Stri
     .await
     .map_err(database)?
     .ok_or(ImportError::NotFound)
+}
+
+#[tracing::instrument(name = "read_mail_import_item", skip_all)]
+async fn read_item(
+    conn: &mut PgConnection,
+    actor: &str,
+    id: Uuid,
+    key: &str,
+) -> Result<ImportItemSnapshot, ImportError> {
+    // Use the same primary-key seek as item_state. The fallback branches are
+    // for legacy records not yet projected; COALESCE avoids reading the large
+    // manifest when both small columns were supplied by the writer or migration.
+    let row = sqlx::query_as!(
+        KeyedItemRow,
+        r#"
+        SELECT j.target_link_id, j.state AS job_state, j.updated_at,
+            COALESCE(i.frozen_entry, j.manifest->'entries'->(i.ordinal - 1)) AS "entry!",
+            COALESCE(j.fallback_received_at, j.manifest->>'fallback_received_at') AS "fallback_received_at!",
+            i.state, i.message_id, i.thread_id, i.error,
+            (i.state = 'imported' AND m.id IS NULL) AS "deleted!"
+        FROM (
+            SELECT job_id, key, ordinal, frozen_entry, state, message_id, thread_id, error
+            FROM email_import_items
+            WHERE (job_id, key) >= ($1, $3)
+            ORDER BY job_id, key LIMIT 1
+        ) i
+        JOIN email_import_jobs j ON j.id = i.job_id
+        JOIN email_links l ON l.id = j.target_link_id
+        LEFT JOIN LATERAL (
+            SELECT id FROM email_messages WHERE id = i.message_id OFFSET 0
+        ) m ON true
+        WHERE i.job_id = $1 AND i.key = $3 AND j.owner_id = $2
+            AND l.rox_id = $2 AND l.provider = 'ROX'
+            AND l.disconnect_requested_at IS NULL AND l.deleting_at IS NULL
+        "#,
+        id,
+        actor,
+        key,
+    )
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(database)?
+    .ok_or(ImportError::NotFound)?;
+
+    let entry: ImportEntry = serde_json::from_value(row.entry).map_err(infrastructure)?;
+    if entry.key != key {
+        return Err(ImportError::Infrastructure);
+    }
+    Ok(ImportItemSnapshot {
+        receipt: ImportItemReceipt {
+            job_id: id,
+            target_link_id: row.target_link_id,
+            job_state: state(&row.job_state)?,
+            item: ImportItem {
+                entry,
+                state: serde_json::from_value(serde_json::Value::String(row.state))
+                    .map_err(infrastructure)?,
+                message_id: row.message_id,
+                thread_id: row.thread_id,
+                error: row.error,
+                deleted: row.deleted,
+            },
+            updated_at: row.updated_at,
+        },
+        fallback_received_at: parse_received_date(&row.fallback_received_at)
+            .map_err(infrastructure)?,
+    })
 }
 
 #[tracing::instrument(name = "assemble_mail_import", skip_all)]
@@ -193,6 +291,49 @@ async fn assemble(
         .collect()
 }
 
+async fn read_job(
+    conn: &mut PgConnection,
+    actor: &str,
+    id: Uuid,
+) -> Result<ImportJob, ImportError> {
+    let row = sqlx::query_as!(JobRow, r#"
+            SELECT j.id,j.owner_id,j.target_link_id,j.manifest,j.state,j.created_at,j.updated_at
+            FROM email_import_jobs j JOIN email_links l ON l.id = j.target_link_id
+            WHERE j.id = $1 AND j.owner_id = $2 AND l.rox_id = $2 AND l.provider = 'ROX' AND l.disconnect_requested_at IS NULL AND l.deleting_at IS NULL
+        "#, id, actor).fetch_optional(&mut *conn).await.map_err(database)?.ok_or(ImportError::NotFound)?;
+    assemble(conn, vec![row])
+        .await?
+        .pop()
+        .ok_or(ImportError::Infrastructure)
+}
+
+async fn finish_upload(
+    mut tx: Transaction<'static, Postgres>,
+    actor: &str,
+    id: Uuid,
+    key: &str,
+    receipt: ImportReceiptKind,
+) -> Result<ImportUploadReceipt, ImportError> {
+    let result = match receipt {
+        ImportReceiptKind::Job => ImportUploadReceipt::Job(read_job(&mut tx, actor, id).await?),
+        ImportReceiptKind::Item => {
+            ImportUploadReceipt::Item(read_item(&mut tx, actor, id, key).await?.receipt)
+        }
+    };
+    tx.commit().await.map_err(database)?;
+    Ok(result)
+}
+
+async fn update_import_progress(conn: &mut PgConnection, id: Uuid) -> Result<(), ImportError> {
+    sqlx::query!(r#"
+                UPDATE email_import_jobs j SET
+                    state = CASE WHEN NOT EXISTS (SELECT 1 FROM email_import_items i WHERE i.job_id = j.id AND i.state = 'pending')
+                        THEN 'completed' ELSE 'running' END, updated_at = now()
+                WHERE j.id = $1
+            "#, id).execute(&mut *conn).await.map_err(database)?;
+    Ok(())
+}
+
 impl ImportRepository for EmailPgRepo {
     async fn create(
         &self,
@@ -206,8 +347,9 @@ impl ImportRepository for EmailPgRepo {
         owner_lock(&mut tx, actor, manifest.target_link_id).await?;
         let inserted = sqlx::query_scalar!(
             r#"
-            INSERT INTO email_import_jobs (id, owner_id, target_link_id, manifest)
-            VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO NOTHING RETURNING id
+            INSERT INTO email_import_jobs (id, owner_id, target_link_id, manifest, fallback_received_at)
+            VALUES ($1,$2,$3,$4,$4::jsonb->>'fallback_received_at')
+            ON CONFLICT (id) DO NOTHING RETURNING id
         "#,
             manifest.id,
             actor,
@@ -231,19 +373,14 @@ impl ImportRepository for EmailPgRepo {
             ));
         }
         if inserted {
-            let keys: Vec<_> = manifest
-                .entries
-                .iter()
-                .map(|entry| entry.key.clone())
-                .collect();
             sqlx::query!(
                 r#"
-                INSERT INTO email_import_items (job_id,key,ordinal)
-                SELECT $1, entry.key, entry.ordinal::int
-                FROM unnest($2::text[]) WITH ORDINALITY AS entry(key,ordinal)
+                INSERT INTO email_import_items (job_id,key,ordinal,frozen_entry)
+                SELECT $1, entry.value->>'key', entry.ordinal::int, entry.value
+                FROM jsonb_array_elements($2::jsonb->'entries') WITH ORDINALITY AS entry(value,ordinal)
             "#,
                 manifest.id,
-                &keys
+                &value
             )
             .execute(&mut *tx)
             .await
@@ -333,15 +470,19 @@ impl ImportRepository for EmailPgRepo {
 
     async fn get(&self, actor: &RoxUserIdStr<'static>, id: Uuid) -> Result<ImportJob, ImportError> {
         let mut tx = begin_read(&self.pool).await?;
-        let row = sqlx::query_as!(JobRow, r#"
-            SELECT j.id,j.owner_id,j.target_link_id,j.manifest,j.state,j.created_at,j.updated_at
-            FROM email_import_jobs j JOIN email_links l ON l.id = j.target_link_id
-            WHERE j.id = $1 AND j.owner_id = $2 AND l.rox_id = $2 AND l.provider = 'ROX' AND l.disconnect_requested_at IS NULL AND l.deleting_at IS NULL
-        "#, id, actor.as_ref()).fetch_optional(&mut *tx).await.map_err(database)?.ok_or(ImportError::NotFound)?;
-        let result = assemble(&mut tx, vec![row])
-            .await?
-            .pop()
-            .ok_or(ImportError::Infrastructure)?;
+        let result = read_job(&mut tx, actor.as_ref(), id).await?;
+        tx.commit().await.map_err(database)?;
+        Ok(result)
+    }
+
+    async fn get_item(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        key: &str,
+    ) -> Result<ImportItemSnapshot, ImportError> {
+        let mut tx = begin_read(&self.pool).await?;
+        let result = read_item(&mut tx, actor.as_ref(), id, key).await?;
         tx.commit().await.map_err(database)?;
         Ok(result)
     }
@@ -353,17 +494,17 @@ impl ImportRepository for EmailPgRepo {
         action: ImportAction,
     ) -> Result<ImportJob, ImportError> {
         let mut tx = begin(&self.pool).await?;
-        let mut job = locked_job(&mut tx, actor.as_ref(), id).await?;
+        let job = locked_job(&mut tx, actor.as_ref(), id).await?;
         let next = transition(state(&job.state)?, action)?;
-        job.state = state_name(next).to_owned();
-        job.updated_at = sqlx::query_scalar!(
-            "UPDATE email_import_jobs SET state = $2, updated_at = now() WHERE id = $1 RETURNING updated_at",
-            id, &job.state,
-        ).fetch_one(&mut *tx).await.map_err(database)?;
-        let result = assemble(&mut tx, vec![job])
-            .await?
-            .pop()
-            .ok_or(ImportError::Infrastructure)?;
+        sqlx::query!(
+            "UPDATE email_import_jobs SET state = $2, updated_at = now() WHERE id = $1",
+            id,
+            state_name(next),
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(database)?;
+        let result = read_job(&mut tx, actor.as_ref(), id).await?;
         tx.commit().await.map_err(database)?;
         Ok(result)
     }
@@ -374,16 +515,14 @@ impl ImportRepository for EmailPgRepo {
         id: Uuid,
         key: &str,
         blobs: &[ImportBlob],
-    ) -> Result<Option<ImportJob>, ImportError> {
+        receipt: ImportReceiptKind,
+    ) -> Result<Option<ImportUploadReceipt>, ImportError> {
         let mut tx = begin(&self.pool).await?;
         let job = locked_job(&mut tx, actor.as_ref(), id).await?;
         if item_state(&mut tx, id, key).await? != "pending" {
-            let result = assemble(&mut tx, vec![job])
-                .await?
-                .pop()
-                .ok_or(ImportError::Infrastructure)?;
-            tx.commit().await.map_err(database)?;
-            return Ok(Some(result));
+            return finish_upload(tx, actor.as_ref(), id, key, receipt)
+                .await
+                .map(Some);
         }
         require_running(state(&job.state)?)?;
         let keys = object_keys(blobs);
@@ -413,17 +552,23 @@ impl ImportRepository for EmailPgRepo {
         key: &str,
         mut message: Message,
         blobs: &[ImportBlob],
-    ) -> Result<ImportJob, ImportError> {
-        let before = ImportRepository::get(self, actor, id).await?;
-        let item = before
-            .entries
-            .iter()
-            .find(|item| item.entry.key == key)
-            .ok_or(ImportError::NotFound)?;
-        if item.state != ImportItemState::Pending {
-            return Ok(before);
+        receipt: ImportReceiptKind,
+    ) -> Result<ImportUploadReceipt, ImportError> {
+        let mut read = begin_read(&self.pool).await?;
+        let before = read_item(&mut read, actor.as_ref(), id, key).await?.receipt;
+        if before.item.state != ImportItemState::Pending {
+            return match receipt {
+                ImportReceiptKind::Job => {
+                    finish_upload(read, actor.as_ref(), id, key, receipt).await
+                }
+                ImportReceiptKind::Item => {
+                    read.commit().await.map_err(database)?;
+                    Ok(ImportUploadReceipt::Item(before))
+                }
+            };
         }
-        require_running(before.state)?;
+        read.commit().await.map_err(database)?;
+        require_running(before.job_state)?;
         let identity = format!("import:{id}:{key}");
         if message.link_id != before.target_link_id
             || message.provider_id.as_deref() != Some(identity.as_str())
@@ -437,16 +582,12 @@ impl ImportRepository for EmailPgRepo {
                 "historical message has active provider state",
             ));
         }
-        validate_blobs(&message, &item.entry, blobs)?;
+        validate_blobs(&message, &before.item.entry, blobs)?;
+
         let mut tx = begin(&self.pool).await?;
-        let mut job = locked_job(&mut tx, actor.as_ref(), id).await?;
+        let job = locked_job(&mut tx, actor.as_ref(), id).await?;
         if item_state(&mut tx, id, key).await? != "pending" {
-            let result = assemble(&mut tx, vec![job])
-                .await?
-                .pop()
-                .ok_or(ImportError::Infrastructure)?;
-            tx.commit().await.map_err(database)?;
-            return Ok(result);
+            return finish_upload(tx, actor.as_ref(), id, key, receipt).await;
         }
         require_running(state(&job.state)?)?;
         let keys = object_keys(blobs);
@@ -577,24 +718,20 @@ impl ImportRepository for EmailPgRepo {
         .execute(&mut *tx)
         .await
         .map_err(database)?;
+        // The job lock serializes item changes. Resolve the tuple in this
+        // statement so a generic UPDATE plan cannot scan the ordinal index.
         sqlx::query!(r#"
             UPDATE email_import_items SET state = 'imported',message_id = $3,thread_id = $4,error = NULL
-            WHERE job_id = $1 AND key = $2
+            WHERE ctid = (
+                SELECT ctid FROM (
+                    SELECT ctid, job_id, key FROM email_import_items
+                    WHERE (job_id, key) >= ($1, $2)
+                    ORDER BY job_id, key LIMIT 1
+                ) item WHERE job_id = $1 AND key = $2
+            )
         "#, id, key, message_id, thread_id).execute(&mut *tx).await.map_err(database)?;
-        let next = sqlx::query!(r#"
-            UPDATE email_import_jobs j SET
-                state = CASE WHEN NOT EXISTS (SELECT 1 FROM email_import_items i WHERE i.job_id = j.id AND i.state = 'pending')
-                    THEN 'completed' ELSE 'running' END, updated_at = now()
-            WHERE j.id = $1 RETURNING state,updated_at
-        "#, id).fetch_one(&mut *tx).await.map_err(database)?;
-        job.state = next.state;
-        job.updated_at = next.updated_at;
-        let result = assemble(&mut tx, vec![job])
-            .await?
-            .pop()
-            .ok_or(ImportError::Infrastructure)?;
-        tx.commit().await.map_err(database)?;
-        Ok(result)
+        update_import_progress(&mut tx, id).await?;
+        finish_upload(tx, actor.as_ref(), id, key, receipt).await
     }
 
     async fn failed(
@@ -618,7 +755,13 @@ impl ImportRepository for EmailPgRepo {
             sqlx::query!(
                 r#"
                 UPDATE email_import_items SET state = $4,error = $3
-                WHERE job_id = $1 AND key = $2 AND state = 'pending'
+                WHERE state = 'pending' AND ctid = (
+                    SELECT ctid FROM (
+                        SELECT ctid, job_id, key FROM email_import_items
+                        WHERE (job_id, key) >= ($1, $2)
+                        ORDER BY job_id, key LIMIT 1
+                    ) item WHERE job_id = $1 AND key = $2
+                )
             "#,
                 id,
                 key,
@@ -628,12 +771,7 @@ impl ImportRepository for EmailPgRepo {
             .execute(&mut *tx)
             .await
             .map_err(database)?;
-            sqlx::query!(r#"
-                UPDATE email_import_jobs j SET
-                    state = CASE WHEN NOT EXISTS (SELECT 1 FROM email_import_items i WHERE i.job_id = j.id AND i.state = 'pending')
-                        THEN 'completed' ELSE 'running' END, updated_at = now()
-                WHERE j.id = $1
-            "#, id).execute(&mut *tx).await.map_err(database)?;
+            update_import_progress(&mut tx, id).await?;
         }
         tx.commit().await.map_err(database)?;
         Ok(())

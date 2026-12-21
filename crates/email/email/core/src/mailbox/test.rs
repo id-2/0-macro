@@ -404,7 +404,10 @@ mod historical_import {
         );
     }
 
-    struct ParsingRepository(ImportJob);
+    struct ParsingRepository {
+        job: ImportJob,
+        allow_full_read: bool,
+    }
 
     impl ImportRepository for ParsingRepository {
         async fn create(
@@ -426,7 +429,37 @@ mod historical_import {
             _: &rox_user_id::user_id::RoxUserIdStr<'static>,
             _: Uuid,
         ) -> Result<ImportJob, ImportError> {
-            Ok(self.0.clone())
+            assert!(
+                self.allow_full_read,
+                "a compact receipt must not load the ledger"
+            );
+            Ok(self.job.clone())
+        }
+        async fn get_item(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            id: Uuid,
+            key: &str,
+        ) -> Result<ImportItemSnapshot, ImportError> {
+            if self.job.id != id {
+                return Err(ImportError::NotFound);
+            }
+            let item = self
+                .job
+                .entries
+                .iter()
+                .find(|item| item.entry.key == key)
+                .ok_or(ImportError::NotFound)?;
+            Ok(ImportItemSnapshot {
+                receipt: ImportItemReceipt {
+                    job_id: id,
+                    target_link_id: self.job.target_link_id,
+                    job_state: self.job.state,
+                    item: item.clone(),
+                    updated_at: self.job.updated_at,
+                },
+                fallback_received_at: self.job.fallback_received_at,
+            })
         }
         async fn control(
             &self,
@@ -442,7 +475,8 @@ mod historical_import {
             _: Uuid,
             _: &str,
             _: &[ImportBlob],
-        ) -> Result<Option<ImportJob>, ImportError> {
+            _: ImportReceiptKind,
+        ) -> Result<Option<ImportUploadReceipt>, ImportError> {
             Err(ImportError::Infrastructure)
         }
         async fn commit(
@@ -452,7 +486,8 @@ mod historical_import {
             _: &str,
             _: email_types::service::message::Message,
             _: &[ImportBlob],
-        ) -> Result<ImportJob, ImportError> {
+            _: ImportReceiptKind,
+        ) -> Result<ImportUploadReceipt, ImportError> {
             Err(ImportError::Infrastructure)
         }
         async fn failed(
@@ -513,6 +548,77 @@ mod historical_import {
         }
     }
 
+    #[tokio::test]
+    async fn compact_terminal_replay_preserves_the_tombstone_and_requires_frozen_bytes() {
+        use sha2::{Digest, Sha256};
+        use std::sync::{Arc, Condvar, Mutex};
+
+        let raw = b"Subject: archived\r\n\r\nbody";
+        let mut input = manifest();
+        input.entries[0].size = raw.len() as u64;
+        input.entries[0].sha256 = format!("{:x}", Sha256::digest(raw));
+        let message_id = Uuid::now_v7();
+        let job = ImportJob {
+            id: input.id,
+            target_link_id: input.target_link_id,
+            state: ImportState::Cancelled,
+            entries: vec![ImportItem {
+                entry: input.entries[0].clone(),
+                state: ImportItemState::Imported,
+                message_id: Some(message_id),
+                thread_id: Some(Uuid::now_v7()),
+                deleted: true,
+                error: None,
+            }],
+            counts: ImportCounts::default(),
+            fallback_received_at: input.fallback_received_at,
+            created_at: input.fallback_received_at,
+            updated_at: input.fallback_received_at,
+        };
+        let (started, processing) = tokio::sync::mpsc::unbounded_channel();
+        drop(processing); // A terminal replay must never run the parser.
+        let service = MailImportService::new(
+            ParsingRepository {
+                job,
+                allow_full_read: false,
+            },
+            ControlledImportParser {
+                started,
+                release: Arc::new((Mutex::new(false), Condvar::new())),
+            },
+            UnusedImportStorage,
+        );
+        let actor =
+            rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|archive@example.invalid")
+                .unwrap();
+        let mut changed = raw.to_vec();
+        changed[0] = b'X';
+        assert!(matches!(
+            service
+                .upload(&actor, input.id, "one", changed, ImportReceiptKind::Item)
+                .await,
+            Err(ImportError::Integrity)
+        ));
+
+        let replay = service
+            .upload(
+                &actor,
+                input.id,
+                "one",
+                raw.to_vec(),
+                ImportReceiptKind::Item,
+            )
+            .await
+            .unwrap();
+        let ImportUploadReceipt::Item(replay) = replay else {
+            panic!("expected a compact replay");
+        };
+        assert_eq!(replay.job_state, ImportState::Cancelled);
+        assert_eq!(replay.item.message_id, Some(message_id));
+        assert!(replay.item.deleted);
+        assert_eq!(replay.item.entry, input.entries[0]);
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn archive_parsing_leaves_the_async_executor_responsive_and_bounds_in_flight_uploads() {
         use sha2::{Digest, Sha256};
@@ -546,7 +652,10 @@ mod historical_import {
         let (started, mut processing) = tokio::sync::mpsc::unbounded_channel();
         let release = ParsingRelease(Arc::new((Mutex::new(false), Condvar::new())));
         let service = Arc::new(MailImportService::new(
-            ParsingRepository(job),
+            ParsingRepository {
+                job,
+                allow_full_read: true,
+            },
             ControlledImportParser {
                 started,
                 release: release.0.clone(),
@@ -561,7 +670,15 @@ mod historical_import {
             let service = service.clone();
             let actor = actor.clone();
             uploads.push(tokio::spawn(async move {
-                service.upload(&actor, input.id, "one", raw.to_vec()).await
+                service
+                    .upload(
+                        &actor,
+                        input.id,
+                        "one",
+                        raw.to_vec(),
+                        ImportReceiptKind::Job,
+                    )
+                    .await
             }));
             tokio::time::timeout(std::time::Duration::from_secs(5), processing.recv())
                 .await
@@ -573,7 +690,15 @@ mod historical_import {
         assert!(cancelled.await.unwrap_err().is_cancelled());
         // Cancelling the request must not admit another large MIME body while
         // its already-started blocking parser still holds the owned bytes.
-        let refused = service.upload(&actor, input.id, "one", raw.to_vec()).await;
+        let refused = service
+            .upload(
+                &actor,
+                input.id,
+                "one",
+                raw.to_vec(),
+                ImportReceiptKind::Job,
+            )
+            .await;
         drop(release);
         assert!(matches!(refused, Err(ImportError::Busy)));
         for upload in uploads {
