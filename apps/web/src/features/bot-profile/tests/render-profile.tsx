@@ -1,6 +1,7 @@
 import { render } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { BotProfileRoot } from '../bot-profile-root';
+import type { SiteAccess } from '../browser/browser';
 import {
   type BotProfileCapabilities,
   BotProfileProvider,
@@ -20,6 +21,7 @@ import type { BotProfileTab } from '../core/route';
 import type { BotSkill } from '../core/skills';
 import type { AutomationRuns, BotAutomations } from '../schedule/automations';
 import type { SpendLimit, SpendReport } from '../spend/spend';
+import { createFakeBrowser } from './fake-browser';
 
 export const BOT: ProfileBot = {
   id: 'bot-1',
@@ -52,6 +54,7 @@ type Stored = {
   limit: SpendLimit;
   /** By how many days they cover. */
   reports: Record<number, SpendReport>;
+  sites: SiteAccess[];
 };
 
 const NO_SPEND: SpendReport = { days: [], automations: [] };
@@ -84,10 +87,14 @@ const EMPTY: Stored = {
   runs: { costs: {}, firings: {} },
   limit: LIMIT,
   reports: {},
+  sites: [],
 };
 
 /** The profile's services in memory: what one mount saves the next one reads. */
-export function createFakeService(initial: Partial<Stored> = {}) {
+export function createFakeService(
+  initial: Partial<Stored> = {},
+  browser = createFakeBrowser({ available: false, session: null })
+) {
   const [stored, setStored] = createSignal<Stored>({ ...EMPTY, ...initial });
   const [down, setDown] = createSignal(false);
   /** What the next change answers instead of being made. */
@@ -231,9 +238,9 @@ export function createFakeService(initial: Partial<Stored> = {}) {
       remove: () => change(() => ({ apiKey: undefined })),
     }),
     belongings: () =>
-      read(({ automations, memory }) => ({
+      read(({ automations, memory, sites }) => ({
         automations,
-        logins: 0,
+        logins: sites.filter(({ login }) => login).length,
         memories: memory.own.length,
       })),
     connectedApps: () => read(() => []),
@@ -262,6 +269,19 @@ export function createFakeService(initial: Partial<Stored> = {}) {
     links: () => ({
       openAutomation: () => undefined,
       openTab: () => undefined,
+    }),
+    browser: () => browser.source,
+    sites: () => ({
+      sites: read(({ sites }) => sites),
+      add: (site) => change(({ sites }) => ({ sites: [...sites, { site }] })),
+      remove: (site) =>
+        change(({ sites }) => ({
+          sites: sites.filter((one) => one.site !== site),
+        })),
+      signOut: (site) =>
+        change(({ sites }) => ({
+          sites: sites.map((one) => (one.site === site ? { site } : one)),
+        })),
     }),
   };
 

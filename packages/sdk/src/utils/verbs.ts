@@ -249,7 +249,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     generated: 'renderCanvas renderPresentation',
     rejected: 'declineCall',
     read: `
-      getAccountManagerGrant getAccountManagerPair getDocumentAnchors getSelfBot getBot meetingLookup
+      getAccountManagerGrant getAccountManagerPair getDocumentAnchors getSelfBot getBot getBotBrowser meetingLookup
       meetingInvitePermissions getCallRecord getCallSharePermissions previewSmartTag getActivity getChannel
       getMyChannelAccessRequest getChannelAccessRequest getContactByEmail getContact getCrmContactPhones getCompany getCompanyByDomain
       getCrmPipeline getCrmPipelinePermissions getCrmPipelineStageRequirements getCrmPipelineTable
@@ -413,7 +413,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     labeled: 'setChannelLabel kbUpdateRecordTags',
     marked: 'setEmailFollowup externalChatRead',
     ran: 'claimAccountManagerToken startTimer kbRunSmartGroup kbRunSmartRule',
-    stopped: 'stopTimer pauseBot',
+    stopped: 'stopTimer pauseBot closeBotBrowser',
     enabled: 'resumeBot',
     scheduled: 'planTime',
     moved: 'updatePlannedSession',

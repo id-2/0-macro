@@ -11,6 +11,7 @@ import { useActivitySource, useWorkSteps } from './activity';
 import { useApiKeySource } from './api-key';
 import { useAutomationsSource, useRunsSource } from './automations';
 import { useBotSource } from './bot';
+import { useBotLogins, useBrowserSource, useSitesSource } from './browser';
 import { bothReads, readOf } from './http';
 import { useInitiativeSource } from './initiative';
 import { useProfileLinks } from './links';
@@ -41,17 +42,21 @@ function useConnectedApps(): Read<string[]> {
 function useBelongings(botId: Accessor<string>): Read<Belongings> {
   const automations = useSchedulesQuery(() => true);
 
+  const kept = bothReads(
+    useBotLogins(botId),
+    useMemoryRead(botId),
+    (logins, memory) => ({
+      logins: logins.length,
+      memories: memory.own.length,
+    })
+  );
+
   return bothReads(
     readOf(automations, (all) =>
       all.filter((automation) => automation.bot?.bot_id === botId())
     ),
-    useMemoryRead(botId),
-    (owned, memory) => ({
-      automations: owned.length,
-      // A bot can't sign in to sites yet, so none has a login.
-      logins: 0,
-      memories: memory.own.length,
-    })
+    kept,
+    (owned, rest) => ({ automations: owned.length, ...rest })
   );
 }
 
@@ -72,4 +77,6 @@ export const botProfileCapabilities: BotProfileCapabilities = {
   runs: useRunsSource,
   spend: useSpendSource,
   links: useProfileLinks,
+  browser: useBrowserSource,
+  sites: useSitesSource,
 };

@@ -294,6 +294,7 @@ function AgentBlockContent(props: {
                       />
                       <SessionBotRequests
                         botId={ownBot()?.id}
+                        botName={ownBot()?.name}
                         sessionId={sessionId()}
                         turn={turn()}
                       />

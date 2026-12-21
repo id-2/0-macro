@@ -5,6 +5,12 @@ import {
   useContext,
 } from 'solid-js';
 import type {
+  BotBrowser,
+  HandBack,
+  ScreenMode,
+  SiteAccess,
+} from '../browser/browser';
+import type {
   ActionRequest,
   ExternalAction,
   WorkSession,
@@ -140,6 +146,35 @@ export type ProfileLinks = {
   openTab(tab: BotProfileTab): void;
 };
 
+/** A link to a live screen. Whoever has it sees the bot's browser: show it and
+ *  forget it, and never put it in a cache, storage, a URL or a log. */
+export type ScreenLink = { ok: true; url: string } | { ok: false };
+
+/** The bot's own browser: what is on it, and who holds it. */
+export type BrowserSource = {
+  browser: Read<BotBrowser>;
+  /** Whether this app can show a live screen; without it, no link is asked for
+   *  and control can't be taken. */
+  showsScreen: boolean;
+  /** Asks for a new link each time. */
+  openScreen(sessionId: string, mode: ScreenMode): Promise<ScreenLink>;
+  /** Says the owner has the screen open; repeated while they do. */
+  watching(sessionId: string): Promise<void>;
+  /** Takes control. The bot does nothing until it is handed back. */
+  take(sessionId: string): Promise<Outcome>;
+  /** Handing it back `done` works only on a listed site, and saves the login. */
+  handBack(sessionId: string, as: HandBack): Promise<Outcome>;
+};
+
+/** The sites the bot's browser may visit, and its logins there. */
+export type SitesSource = {
+  sites: Read<SiteAccess[]>;
+  add(site: string): Promise<Outcome>;
+  remove(site: string): Promise<Outcome>;
+  /** Forgets the login and leaves the site on the list. */
+  signOut(site: string): Promise<Outcome>;
+};
+
 /** What deleting the bot takes with it. */
 export type Belongings = {
   automations: number;
@@ -170,6 +205,8 @@ export type BotProfileCapabilities = {
   /** What the bot spent over the last `days`, today included. */
   spend(botId: Accessor<string>, days: Accessor<number>): SpendSource;
   links(botId: Accessor<string>): ProfileLinks;
+  browser(botId: Accessor<string>): BrowserSource;
+  sites(botId: Accessor<string>): SitesSource;
 };
 
 /** Where the profile's links lead. */

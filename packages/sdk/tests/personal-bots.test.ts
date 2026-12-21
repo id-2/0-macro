@@ -105,6 +105,24 @@ const PROFILE: Record<string, unknown> = {
     },
   ],
   [`/bots/${BOT}/skills`]: { skills: [skill] },
+  [`/bots/${BOT}/browser`]: {
+    available: true,
+    session: {
+      id: 'browser-1',
+      host: 'example.com',
+      url: 'https://example.com/login',
+      tab: '5f1c',
+      openedAt: AT,
+      state: 'waiting',
+      request: {
+        id: 'request-1',
+        reason: 'Sign in.',
+        status: 'waiting',
+        createdAt: AT,
+        expiresAt: LATER,
+      },
+    },
+  },
   [`/bots/${BOT}/browser/sites`]: [{ site: 'example.com', addedAt: AT }],
   [`/bots/${BOT}/browser/logins`]: [
     { site: 'example.com', savedAt: AT, expiresAt: LATER },
@@ -269,6 +287,17 @@ describe("the user's own bots", () => {
     // Connections
     expect(await bot.apps()).toEqual({ scope: 'owner_connections' });
     expect(await bot.channelScope()).toBe('all');
+    const { available, session: browser } = await bot.browser();
+    expect(available).toBe(true);
+    expect(browser?.host).toBe('example.com');
+    expect(browser?.tab).toBe('5f1c');
+    expect(browser?.state).toBe('waiting');
+    expect(browser?.request).toEqual({
+      reason: 'Sign in.',
+      status: 'waiting',
+      createdAt: AT,
+      expiresAt: LATER,
+    });
     expect((await bot.browserSites()).map(({ site }) => site)).toEqual([
       'example.com',
     ]);
@@ -340,6 +369,7 @@ describe("the user's own bots", () => {
 
     expect((await bot.pause()).agent?.id).toBe(BOT);
     await bot.setActionMode('send_email', 'hand_over');
+    await (await bot.browser()).session?.close();
     await (await bot.browserSites())[0]?.remove();
     await (await bot.browserLogins())[0]?.revoke();
     await (await bot.memory())[0]?.delete();
@@ -347,6 +377,7 @@ describe("the user's own bots", () => {
     expect(sent).toEqual([
       `POST /bots/${BOT}/pause`,
       `PUT /bots/${BOT}/action-modes/send_email`,
+      `DELETE /bots/${BOT}/browser/sessions/browser-1`,
       `DELETE /bots/${BOT}/browser/sites/example.com`,
       `DELETE /bots/${BOT}/browser/logins/example.com`,
       `DELETE /memory/entries/${ENTRY}`,

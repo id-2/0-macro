@@ -452,9 +452,12 @@ export const storageExcluded = [
   'callWebhook',
   'createChannelScopedBot',
   // Only the owner of a personal bot, signed in to the app, lets its browser
-  // visit a site or counts as watching its screen.
+  // visit a site, sees its screen or counts as watching it, or takes it over.
   'addBotBrowserSite',
+  'handBackBotBrowser',
+  'openBotBrowserScreen',
   'recordBotBrowserPresence',
+  'takeOverBotBrowser',
   // A proposal is answered on its card in the bot's chat, never by a program.
   'applyBotProposal',
   'rejectBotProposal',
