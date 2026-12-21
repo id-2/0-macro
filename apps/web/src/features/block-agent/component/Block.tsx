@@ -298,7 +298,6 @@ function AgentBlockContent(props: {
                         turn={turn()}
                       />
                       <AgentComposer
-                        personalBot={ownBot() !== undefined}
                         autofocus={
                           canAutofocusSplitContent &&
                           !navigatedFromJK() &&

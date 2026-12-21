@@ -262,7 +262,6 @@ export function createFakeService(initial: Partial<Stored> = {}) {
     links: () => ({
       openAutomation: () => undefined,
       openTab: () => undefined,
-      openPlans: () => undefined,
     }),
   };
 
@@ -307,7 +306,6 @@ export function renderProfile(
           links: () => ({
             openAutomation: (id) => openedAutomations.push(id),
             openTab: setTab,
-            openPlans: () => undefined,
           }),
         },
         host: {

@@ -26,6 +26,7 @@ import {
   UserToolComposer,
   type UserToolRequest,
 } from '@app/features/agent-interactions/components/LiveElicitation';
+import { t } from '@app/lib/i18n';
 import type {
   AnsweredField,
   AnsweredValue,
@@ -60,7 +61,7 @@ export function ElicitationPart(props: {
   part: ElicitationPartData;
   turn: number;
 }) {
-  const { interactions, bot } = useAgentSession();
+  const { interactions, bot, ownerOnly } = useAgentSession();
 
   // Live only while the metadata slot names this exact request.
   const live = () =>
@@ -84,16 +85,24 @@ export function ElicitationPart(props: {
     !interactions.canAnswer() || interactions.answering(identity());
   const respond: RespondToElicitation = (answer) =>
     interactions.respond({ ...identity(), answer });
-  const waitingFor = () =>
-    interactions.canAnswer() ? 'Waiting for you' : 'Waiting for an editor';
+  const waitingFor = () => {
+    if (interactions.canAnswer()) return 'Waiting for you';
+    return ownerOnly()
+      ? t('common.agentWaitsForOwner')
+      : 'Waiting for an editor';
+  };
+  const lockedNotice = () => {
+    if (interactions.canAnswer()) return undefined;
+    return ownerOnly()
+      ? t('common.agentOwnerAnswers')
+      : 'Only people who can edit this session can answer.';
+  };
 
   const summary = (): ElicitationSummary => ({
     title: `${agentName()} is asking`,
     status: waitingFor(),
     message: props.part.message,
-    notice: interactions.canAnswer()
-      ? undefined
-      : 'Only people who can edit this session can answer.',
+    notice: lockedNotice(),
   });
 
   return (

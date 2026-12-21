@@ -32,7 +32,7 @@ export function SaveForm(props: {
   return (
     <form
       aria-label={props.label}
-      class="grid min-w-0 gap-3"
+      class="grid min-w-0 grid-cols-1 gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         fireAndForget(submit(), 'bot-profile');

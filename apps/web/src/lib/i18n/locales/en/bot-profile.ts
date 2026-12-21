@@ -42,6 +42,10 @@ export default {
   waitingUnknown:
     "Couldn't check what waits for you. The list below may be incomplete.",
   requestTo: 'To: {{recipients}}',
+  requestSites: 'Website: {{sites}}',
+  requestOpenPage: 'Open a web page',
+  requestChangeSkill: 'Change a skill',
+  requestOtherAgent: 'Start or direct another agent',
   requestContent: 'Exactly what it will do',
   requestRun: 'Automation “{{name}}” waits for your answer and then goes on.',
   requestExpires: 'Expires {{when}}',
@@ -159,7 +163,7 @@ export default {
   action_act_on_website: 'Act on a website',
   action_change_settings: 'Change settings',
   doItReachesYou:
-    'On its own it reaches only your own addresses. For anybody else it asks.',
+    'On its own it reaches only your own addresses. For anybody else it asks, unless a standing permission covers them.',
   doIfAskedReachesYou:
     'When you ask, it does this alone only for your own addresses. For anybody else it asks you first, even if you named them, unless a standing permission covers them.',
   doIfAskedMeans:
@@ -185,9 +189,11 @@ export default {
   initiativeLoading: 'Loading suggestions',
 
   grants: 'Standing permissions',
-  grantsDescription: 'What the bot may send without asking you each time.',
+  grantsDescription: 'What the bot may do without asking you each time.',
   grantsEmpty: 'There are none.',
   grantsLoading: 'Loading standing permissions',
+  grantOwnAlone: 'The bot itself',
+  grantAutomationAlone: 'Automation {{name}}',
   grantOwn: 'The bot itself, to your own addresses',
   grantOwnTo: 'The bot itself, to you and {{recipients}}',
   grantAutomation: 'Automation {{name}}, to your own addresses',

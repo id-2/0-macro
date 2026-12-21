@@ -33,6 +33,8 @@ export type Grant = {
   actionType: ActionType;
   /** Who may be reached besides the owner, as the owner knows them. */
   recipients: string[];
+  /** The websites it lets the bot open. */
+  sites?: string[];
   /** The automation it is for; absent when it is the bot's own. */
   automation?: { name?: string };
   grantedAt: string;

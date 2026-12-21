@@ -1,3 +1,4 @@
+import { useOwnPersonalBot } from '@app/features/bot-profile/queries/bot';
 import { usePending } from '@app/observability/flow';
 /** App-facing composition for the agent session and its controllers. */
 
@@ -70,6 +71,19 @@ export function AgentSessionProvider(
     provisioning: pending,
     onAcquire: acquired,
   });
+  // The viewer's own bots are known at once, anybody else's once read.
+  const ownBot = useOwnPersonalBot(() => live.session()?.botId);
+  const personalBot = () => ownBot() !== undefined || live.runsPersonalBot();
+  const shownModel = () =>
+    personalBot()
+      ? undefined
+      : (live.metadata()?.model ?? live.session()?.model);
+  const ownerOnly = () => {
+    const session = live.session();
+    return (
+      session?.canEdit === true && session.ownerId !== userId() && personalBot()
+    );
+  };
   // A block opened by sending a first prompt shows that prompt, and the
   // working line under it, from its very first paint. Nothing else can: the
   // session does not exist until `POST /agent-sessions` answers, and the
@@ -129,7 +143,7 @@ export function AgentSessionProvider(
   const interactions = createInteractionController({
     sessionId,
     pending: () => live.metadata()?.pendingInteractions ?? [],
-    canEdit: () => live.session()?.canEdit,
+    canEdit: () => (ownerOnly() ? false : live.session()?.canEdit),
     issue: live.issue,
     onFailure: toast.failure,
   });
@@ -195,6 +209,9 @@ export function AgentSessionProvider(
           retryStartup: retry,
           session: live.session,
           bot: live.bot,
+          personalBot,
+          shownModel,
+          ownerOnly,
           metadata: live.metadata,
           messages,
           observeRenderedText: (id, turn, element) =>

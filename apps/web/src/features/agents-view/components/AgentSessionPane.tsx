@@ -139,6 +139,7 @@ function SessionContent(props: {
     retryLoad,
     session,
     sessionId,
+    shownModel,
     startupError,
     retryStartup,
     turn,
@@ -238,9 +239,7 @@ function SessionContent(props: {
                       label={title()}
                       icon={
                         <Show
-                          when={modelProvider(
-                            metadata()?.model ?? session()?.model
-                          )}
+                          when={modelProvider(shownModel())}
                           fallback={
                             <EntityIcon
                               targetType="chat"
@@ -250,7 +249,7 @@ function SessionContent(props: {
                           }
                         >
                           <ProviderIcon
-                            model={metadata()?.model ?? session()?.model}
+                            model={shownModel()}
                             class="size-4 shrink-0"
                           />
                         </Show>
@@ -479,7 +478,6 @@ function SessionContent(props: {
                             turn={turn()}
                           />
                           <AgentComposer
-                            personalBot={ownBot() !== undefined}
                             autofocus={!searchTarget()}
                             input={ChatSessionInput}
                           />

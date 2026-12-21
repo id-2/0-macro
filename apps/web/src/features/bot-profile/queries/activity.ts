@@ -23,6 +23,7 @@ import type {
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
 import { queryOptions, useQuery } from '@tanstack/solid-query';
 import { type Accessor, createMemo } from 'solid-js';
+import { actionLine } from '../activity/action-words';
 import type { ActivitySource, Read } from '../context/bot-profile-context';
 import { type WorkSession, type WorkStep, withNames } from '../core/activity';
 import { outcomeOf, read, readOf, send } from './http';
@@ -137,6 +138,7 @@ export function useActivitySource(botId: Accessor<string>): ActivitySource {
   const userId = useUserId();
   const { requests, answer } = useActionRequests(botId);
   const actions = useQuery(() => externalActionsQueryOptions(botId()));
+  const recipient = useRecipientNames();
   const proposals = useBotProposals(botId, () => false);
   const sessions = useSoupItemsQuery(() => {
     const owner = userId();
@@ -155,7 +157,12 @@ export function useActivitySource(botId: Accessor<string>): ActivitySource {
   return {
     requests,
     answer,
-    actions: readOf(actions, (all) => all),
+    actions: readOf(actions, (all) =>
+      all.map((action) => ({
+        ...action,
+        summary: actionLine(action, recipient),
+      }))
+    ),
     sessions: {
       status: () => {
         if (work()) return 'ready';

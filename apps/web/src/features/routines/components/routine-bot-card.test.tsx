@@ -87,12 +87,15 @@ describe('what a bot’s routine does', () => {
       actions: [
         { type: 'send_email', recipients: ['ada@example.com', '#sales'] },
         { type: 'a_newer_type', recipients: [] },
+        { type: 'read', recipients: [], sites: ['news.example.com'] },
       ],
     });
-    const [email, unknown] = screen.getAllByRole('listitem');
+    const [email, unknown, page] = screen.getAllByRole('listitem');
     expect(email.textContent).toContain('Send email');
     expect(email.textContent).toContain('ada@example.com, #sales');
     expect(unknown.textContent).not.toContain('a_newer_type');
+    expect(page.textContent).toContain('Website: news.example.com');
+    expect(page.textContent).not.toContain('To:');
   });
 
   it('warns of another bot on the same event', () => {

@@ -5,8 +5,6 @@ export const BLOCK_REASONS = [
   'daily_limit',
   'bot_cap',
   'missing_connection',
-  'needs_login',
-  'plan_limit',
   'awaiting_dry_run',
 ] as const;
 

@@ -10,7 +10,7 @@ import type {
 import { queryOptions, useQuery } from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
 import type { PermissionsSource } from '../context/bot-profile-context';
-import { channelIdOf } from '../core/activity';
+import { channelIdOf, reachOf } from '../core/activity';
 import { outcomeOf, read, readOf, send } from './http';
 import { botProfileKeys } from './keys';
 
@@ -51,7 +51,6 @@ export function useRecipientNames() {
   return (recipient: string) => {
     if (recipient.startsWith('external_chat:'))
       return t('botProfile.externalChat');
-    if (recipient.startsWith('web:')) return recipient.slice('web:'.length);
     const channelId = channelIdOf(recipient);
     if (channelId === undefined) return recipient;
     return channelName(channelId) ?? t('botProfile.channelUnnamed');
@@ -76,7 +75,7 @@ export function usePermissionsSource(
       all.map((grant) => ({
         id: grant.id,
         actionType: grant.actionType,
-        recipients: grant.recipients.map(recipientName),
+        ...reachOf(grant.recipients, recipientName),
         automation: grant.automationId
           ? { name: automationName(grant.automationId) }
           : undefined,

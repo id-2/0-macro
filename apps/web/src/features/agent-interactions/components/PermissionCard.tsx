@@ -12,6 +12,8 @@ export function PermissionCard(
     action?: string;
     detail?: string;
     canAnswer: boolean;
+    /** Who answers instead of the viewer; an editor unless said. */
+    waitingFor?: string;
   }
 ) {
   return (
@@ -32,7 +34,8 @@ export function PermissionCard(
             <Card.Description class="leading-5">
               {props.canAnswer
                 ? 'Review this action before the agent continues.'
-                : 'Waiting for a session editor to approve this action.'}
+                : (props.waitingFor ??
+                  'Waiting for a session editor to approve this action.')}
             </Card.Description>
           </Item.Content>
         </Item>

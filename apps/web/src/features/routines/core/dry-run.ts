@@ -1,3 +1,5 @@
+import type { ScheduleDraft } from './draft';
+
 /** Something a trial would have done outside Rox. */
 export type DraftedAction = {
   /** The type of action; absent for one no type names. */
@@ -47,7 +49,40 @@ export function showsDrafts(run: DryRun): boolean {
 }
 
 /** One type of action a trial drafted, with everyone it would reach. */
-export type DraftedKind = { type?: string; recipients: string[] };
+export type DraftedKind = {
+  type?: string;
+  recipients: string[];
+  /** The websites it opens, once told apart from whom it reaches. */
+  sites?: string[];
+};
+
+/**
+ * The agents a routine asks beside other work: code, a model, another agent or
+ * sub-routines. Such a routine belongs to no bot, so it has no trial. Empty
+ * for every other routine.
+ */
+export function agentsBesideOtherWork(
+  draft: Pick<ScheduleDraft, 'steps' | 'subRoutines'> | undefined
+): string[] {
+  const steps = draft?.steps ?? [];
+  const nested = (draft?.subRoutines ?? []).flatMap((one) => one.steps);
+  const asked = [
+    ...steps.map((step) =>
+      step.kind === 'agent' && step.target.kind === 'agent'
+        ? step.target.agentId
+        : undefined
+    ),
+    ...nested.map((step) =>
+      step.type === 'agent' ? step.agent?.bot_id : undefined
+    ),
+  ];
+  const agents = [...new Set(asked.filter((id) => id !== undefined))];
+  const alone =
+    !draft?.subRoutines?.length &&
+    agents.length === 1 &&
+    asked.every((id) => id !== undefined);
+  return alone ? [] : agents;
+}
 
 /** The types of action among `drafts`, each once, in the order they came. */
 export function draftedKinds(drafts: readonly DraftedAction[]): DraftedKind[] {
