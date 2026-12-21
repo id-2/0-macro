@@ -11,6 +11,7 @@ import {
 const DAY = 86_400_000;
 const T0 = Date.parse('2026-12-01T00:00:00Z');
 const KEYS = { apiKey: 'api', appKey: 'app', site: 'datadog.test' };
+const REVISION = 'a1b2c3d4e5f6';
 
 function calls(
   count: number,
@@ -18,7 +19,7 @@ function calls(
   spread = 0
 ): ShadowCall[] {
   return Array.from({ length: count }, (_, i) => ({
-    profiles: 'a1b2c3d4e5f6',
+    profiles: REVISION,
     ...call,
     start: T0 + (count > 1 ? (i * spread) / (count - 1) : 0),
   }));
@@ -73,8 +74,14 @@ describe('shadowReport', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  /** A report for the revision every call in `calls()` carries. */
+  function measure(window: ShadowCall[], options: { now?: number } = {}) {
+    return shadowReport('production', window, { revision: REVISION, ...options });
+  }
+
   test('a false block is a deny or confirm on a call that would otherwise succeed, rated over those calls', () => {
-    const report = shadowReport('development', [
+    const report = measure([
       ...calls(6, { operation: 'Document.permission', decision: 'allow', outcome: 'ok' }),
       ...calls(2, { operation: 'Team.list', decision: 'deny', outcome: 'ok' }),
       ...calls(1, { operation: 'Document.delete', decision: 'confirm', outcome: 'ok' }),
@@ -124,14 +131,14 @@ describe('shadowReport', () => {
   });
 
   test('a call without an outcome only ever counts against the gate', () => {
-    const blocked = shadowReport('production', [
+    const blocked = measure([
       ...calls(1, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, 0),
       ...calls(499, { operation: 'B.read', decision: 'deny', outcome: 'unknown' }, GATE.minDays * DAY),
     ]);
     expect(blocked).toMatchObject({ succeeded: 500, falseBlocks: 499 });
     expect(blocked.gate.unmet).toEqual(['falseBlockRate']);
 
-    const diluted = shadowReport('production', [
+    const diluted = measure([
       ...calls(49, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY),
       ...calls(1, { operation: 'B.read', decision: 'deny', outcome: 'ok' }),
       ...calls(450, { operation: 'A.read', decision: 'allow', outcome: 'unknown' }),
@@ -139,26 +146,28 @@ describe('shadowReport', () => {
     expect(diluted).toMatchObject({ succeeded: 50, falseBlocks: 1, falseBlockRate: 0.02 });
     expect(diluted.gate.unmet).toEqual(['calls', 'falseBlockRate']);
 
-    const padded = shadowReport('production', [
+    const padded = measure([
       ...calls(1, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, 0),
       ...calls(499, { operation: 'A.read', decision: 'allow', outcome: 'unknown' }, GATE.minDays * DAY),
     ]);
+    // Unmeasured calls neither fill the minimum nor stretch the window.
     expect(padded).toMatchObject({ calls: 500, unmeasured: 499, falseBlockRate: 0 });
-    expect(padded.gate.unmet).toEqual(['calls']);
+    expect(padded.window).toMatchObject({ days: 0, activeDays: 1 });
+    expect(padded.gate.unmet).toEqual(['calls', 'days', 'stale']);
   });
 
   test('a window that ended more than a day ago does not measure the deployed profiles', () => {
     const window = [
       ...calls(500, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY),
     ];
-    expect(shadowReport('production', window).gate.met).toBe(true);
+    expect(measure(window).gate.met).toBe(true);
     expect(
-      shadowReport('production', window, T0 + (GATE.minDays + 2) * DAY).gate.unmet
+      measure(window, { now: T0 + (GATE.minDays + 2) * DAY }).gate.unmet
     ).toEqual(['stale']);
   });
 
   test('the gate is met at its bounds: 500 calls over 7 days with 1% false blocks', () => {
-    const report = shadowReport('production', [
+    const report = measure([
       ...calls(495, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY),
       ...calls(5, { operation: 'B.read', decision: 'deny', outcome: 'ok' }),
     ]);
@@ -172,7 +181,7 @@ describe('shadowReport', () => {
   });
 
   test('the gate names every bound a short, small, noisy or profile-less window misses', () => {
-    const report = shadowReport('production', [
+    const report = measure([
       ...calls(400, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY - 1000),
       ...calls(5, { operation: 'B.read', decision: 'deny', outcome: 'ok', profiles: 'none' }),
     ]);
@@ -182,7 +191,7 @@ describe('shadowReport', () => {
       met: false,
       unmet: ['calls', 'days', 'falseBlockRate', 'profiles'],
     });
-    expect(shadowReport('production', []).gate.unmet).toEqual([
+    expect(measure([]).gate.unmet).toEqual([
       'calls',
       'days',
       'falseBlockRate',
@@ -190,11 +199,17 @@ describe('shadowReport', () => {
   });
 
   test('calls decided by two profile revisions do not measure either', () => {
-    const report = shadowReport('production', [
+    const report = measure([
       ...calls(500, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY),
       ...calls(1, { operation: 'A.read', decision: 'allow', outcome: 'ok', profiles: 'ffffffffffff' }),
     ]);
     expect(report.gate.unmet).toEqual(['profiles']);
+  });
+
+  test('a window measured under other profiles than enforce will use does not pass', () => {
+    const window = calls(500, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY);
+    for (const revision of [undefined, 'ffffffffffff'])
+      expect(shadowReport('production', window, { revision }).gate.unmet).toEqual(['profiles']);
   });
 });
 

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
@@ -37,7 +36,12 @@ import {
   purgeTarget,
   type Receipt,
 } from './approval';
-import { type Bindings, type Config, type Profile, parseConfig } from './config';
+import {
+  type Bindings,
+  type Config,
+  parseConfig,
+  profilesRevision,
+} from './config';
 import {
   keyBytes,
   PersonTokenError,
@@ -125,21 +129,6 @@ export function handlerFor(env: Bindings) {
 }
 
 const MAX_VIEWERS = 1000;
-
-/**
- * A short digest naming which profiles decided a call, so a shadow
- * measurement covers one revision. Approval keys are left out; bearer
- * hashes are digests already.
- */
-function profilesRevision(profiles: ReadonlyMap<string, Profile>) {
-  const shape = [...profiles.values()].map((profile) => [
-    profile.bearerHash,
-    profile.operations,
-    profile.effects ?? null,
-    profile.approval?.channel ?? null,
-  ]);
-  return createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 12);
-}
 
 async function bearerKey(token: string) {
   const digest = await crypto.subtle.digest(

@@ -6,12 +6,14 @@
  *   bun run shadow-report <dev|prod> [--since <ISO>] [--until <ISO>]
  *
  * Needs DD_API_KEY and DD_APP_KEY in the environment; DD_SITE defaults to
- * us5.datadoghq.com. Prints JSON with counts and operation names only (spans
- * carry no identifiers or arguments) and exits 0 only when the enforce gate
- * is met.
+ * us5.datadoghq.com. EFFECT_POLICY_PROFILES, the value enforce will use,
+ * names the profile revision the window must have measured; only its digest
+ * is printed. Prints JSON with counts and operation names only (spans carry
+ * no identifiers or arguments) and exits 0 only when the enforce gate is met.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { unstable_readConfig as readConfig } from 'wrangler';
+import { PROFILES, profilesRevision } from '../src/config';
 
 /** A Worker environment may switch to `enforce` only past these bounds. */
 export const GATE = { maxFalseBlockRate: 0.01, minCalls: 500, minDays: 7 };
@@ -98,13 +100,14 @@ function counts(calls: readonly ShadowCall[]) {
  * otherwise succeed: enforce would have refused it. The rate is over those
  * calls. The window is the time between the first and last shadow call, so
  * a mode switched on mid-query does not count as observed; `activeDays`
- * shows how many UTC days in it had calls. The last call must be within a
- * day of `now`, so the measured profile revision is the deployed one.
+ * shows how many UTC days in it had calls. Only measured calls set the
+ * window, and the last must be within a day of `now`. Every call must have
+ * been decided by `revision`, the profiles enforce will use.
  */
 export function shadowReport(
   environment: string,
   calls: readonly ShadowCall[],
-  now = Date.now()
+  { now = Date.now(), revision }: { now?: number; revision?: string } = {}
 ) {
   let first = Number.POSITIVE_INFINITY;
   let last = Number.NEGATIVE_INFINITY;
@@ -117,9 +120,11 @@ export function shadowReport(
   };
   const byOperation = new Map<string, ShadowCall[]>();
   for (const call of calls) {
-    first = Math.min(first, call.start);
-    last = Math.max(last, call.start);
-    days.add(Math.floor(call.start / DAY_MS));
+    if (call.outcome !== 'unknown' || call.decision !== 'allow') {
+      first = Math.min(first, call.start);
+      last = Math.max(last, call.start);
+      days.add(Math.floor(call.start / DAY_MS));
+    }
     profiles[call.profiles] = (profiles[call.profiles] ?? 0) + 1;
     const row = outcomes[call.decision];
     row[call.outcome] = (row[call.outcome] ?? 0) + 1;
@@ -127,7 +132,8 @@ export function shadowReport(
     if (group) group.push(call);
     else byOperation.set(call.operation, [call]);
   }
-  const span = calls.length ? (last - first) / DAY_MS : 0;
+  const measured = days.size > 0;
+  const span = measured ? (last - first) / DAY_MS : 0;
 
   const total = counts(calls);
   const unmet = [
@@ -137,17 +143,20 @@ export function shadowReport(
     total.falseBlockRate > GATE.maxFalseBlockRate
       ? ['falseBlockRate']
       : []),
-    // One revision of the profiles enforce will use decided every call.
-    ...(profiles.none || Object.keys(profiles).length > 1 ? ['profiles'] : []),
-    ...(calls.length && now - last > DAY_MS ? ['stale'] : []),
+    ...(revision === undefined ||
+    Object.keys(profiles).some((seen) => seen !== revision)
+      ? ['profiles']
+      : []),
+    ...(measured && now - last > DAY_MS ? ['stale'] : []),
   ];
   return {
     version: 1,
     environment,
     query: shadowQuery(environment),
+    revision: revision ?? null,
     window: {
-      first: calls.length ? new Date(first).toISOString() : null,
-      last: calls.length ? new Date(last).toISOString() : null,
+      first: measured ? new Date(first).toISOString() : null,
+      last: measured ? new Date(last).toISOString() : null,
       // Rounded down, so a window short of the gate never prints as long enough.
       days: Math.floor(span * 100) / 100,
       activeDays: days.size,
@@ -293,6 +302,10 @@ async function main(args: string[]) {
     option(rest, '--since') ??
     new Date(Date.parse(until) - LOOKBACK_DAYS * DAY_MS).toISOString();
 
+  const profiles = process.env.EFFECT_POLICY_PROFILES;
+  const revision = profiles
+    ? profilesRevision(PROFILES.parse(profiles))
+    : undefined;
   const environment = readConfig({ env }).vars.ENVIRONMENT;
   if (typeof environment !== 'string')
     throw new Error(`wrangler.jsonc has no ENVIRONMENT for ${env}`);
@@ -302,7 +315,7 @@ async function main(args: string[]) {
     site: process.env.DD_SITE ?? 'us5.datadoghq.com',
   });
   const calls = spans.flatMap((span) => shadowCall(span) ?? []);
-  const report = shadowReport(environment, calls);
+  const report = shadowReport(environment, calls, { revision });
   console.log(JSON.stringify({ ...report, since, until }, null, 2));
   if (!report.gate.met) process.exitCode = 1;
 }

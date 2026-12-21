@@ -275,13 +275,14 @@ and counts only.
 
 An environment may switch to `enforce` only when its report meets the gate
 (`gate.met`, exit status 0): at most 1% false blocks, at least 7 days
-between the first and last shadow call, at least 500 measured calls, every
-call decided by one revision of `EFFECT_POLICY_PROFILES`, and the last call
-less than a day old. Without profiles, shadow cannot predict profile
-denials; after a profile change, start a new window with `--since`. Below
-500 calls, extend the window. Enforce then changes only
-`EFFECT_POLICY_MODE` and keeps the measured profiles. Record the report on
-the change that enables enforce.
+between the first and last measured call, at least 500 measured calls,
+the last call less than a day old, and every call decided by the profiles
+enforce will use. Pass that `EFFECT_POLICY_PROFILES` value in the
+report's environment; the report prints only its digest (`revision`).
+Without profiles, shadow cannot predict profile denials; after a profile
+change, start a new window with `--since`. Below 500 calls, extend the
+window. Enforce then changes only `EFFECT_POLICY_MODE` and keeps the
+measured profiles. Record the report on the change that enables enforce.
 
 The report is evidence for review, not proof:
 
