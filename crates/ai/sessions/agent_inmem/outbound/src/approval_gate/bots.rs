@@ -22,7 +22,7 @@ pub(super) enum BotVerdict {
     /// The agent is no personal bot.
     NotPersonal,
     /// It may run once it is recorded.
-    Run(Permit),
+    Run(Box<Permit>),
     /// It does not run; this is what the model is told instead.
     Stop(String),
 }

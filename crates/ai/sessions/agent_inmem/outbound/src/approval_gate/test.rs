@@ -349,7 +349,7 @@ impl BotActions for Modes {
     ) -> ModesResult<Review> {
         self.answered.lock().unwrap().push(answer);
         Ok(match answer {
-            HeldAnswer::Approved => Review::Run(Permit::testing(Some(request.id))),
+            HeldAnswer::Approved => Review::Run(Box::new(Permit::testing(Some(request.id)))),
             _ => Review::Stop(Stop {
                 code: "owner_declined",
                 message: "The owner said no.".to_owned(),

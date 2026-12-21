@@ -144,7 +144,7 @@ pub enum Review {
     /// The session's agent is not a personal bot.
     NotPersonal,
     /// It may happen.
-    Run(Permit),
+    Run(Box<Permit>),
     /// The owner has to approve this request first.
     Ask(Box<ActionRequest>),
     /// It does not happen.
@@ -880,7 +880,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         action: &Action,
         grant: Option<Uuid>,
         request: Option<Uuid>,
-    ) -> Result<Permit> {
+    ) -> Result<Box<Permit>> {
         /// The kind recorded for an action no type names.
         const OTHER: &str = "other";
         let external = action.is_external();
@@ -890,7 +890,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         } else {
             String::new()
         };
-        Ok(Permit {
+        Ok(Box::new(Permit {
             session,
             bot_id: bot.bot_id,
             action_type: action.action_type(),
@@ -903,7 +903,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             grant,
             request,
             content: None,
-        })
+        }))
     }
 
     async fn is_own_bot(&self, bot: &SessionBot, changed: Option<Uuid>) -> Result<bool> {
