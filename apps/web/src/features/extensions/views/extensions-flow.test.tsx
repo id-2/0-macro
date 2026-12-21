@@ -8,7 +8,15 @@ import {
   waitFor,
   within,
 } from '@solidjs/testing-library';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { createFakeExtensionsService } from '../tests/fake-source';
 import { AGENT_GRAPH_ID, installState } from '../tests/fixtures';
 import { renderSurface } from '../tests/render-surface';
@@ -344,25 +352,43 @@ describe('Extensions: the owner scenario «Граф агентов»', () => {
     ).toBeTruthy();
   });
 
-  it('gates the 7-tab Plugin Guide behind enableExtensionSurfacesV2 and copies the agent catalog report', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-
-    effectiveSetFixture = mapEffectiveSetDto('u-1', {
-      identity: { userId: 'u-1', teamId: null, profileId: 'p-team' },
-      packages: [
-        {
-          id: AGENT_GRAPH_ID,
-          version: '1.2.0',
-          installId: 'inst-1',
-          profileId: 'p-team',
-          grantedCapabilities: ['tasks.read'],
-        },
-      ],
-      slotHolders: {
-        'chat-code-block': `${AGENT_GRAPH_ID}/sql-renderer`,
-      },
+  function setClipboard(clipboard: Pick<Clipboard, 'writeText'> | undefined) {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: clipboard,
     });
+    onTestFinished(() => {
+      if (descriptor) {
+        Object.defineProperty(navigator, 'clipboard', descriptor);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    });
+  }
+
+  const guideEffectiveSet = {
+    identity: { userId: 'u-1', teamId: null, profileId: 'p-team' },
+    packages: [
+      {
+        id: AGENT_GRAPH_ID,
+        version: '1.2.0',
+        installId: 'inst-1',
+        profileId: 'p-team',
+        grantedCapabilities: ['tasks.read'],
+      },
+    ],
+    slotHolders: {
+      'chat-code-block': `${AGENT_GRAPH_ID}/sql-renderer`,
+    },
+  };
+
+  it('gates the 7-tab Plugin Guide behind enableExtensionSurfacesV2 and copies the agent catalog report', async () => {
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined);
+    setClipboard({ writeText });
+    effectiveSetFixture = mapEffectiveSetDto('u-1', guideEffectiveSet);
 
     const service = createFakeExtensionsService();
 
@@ -412,5 +438,68 @@ describe('Extensions: the owner scenario «Граф агентов»', () => {
     );
     expect(copiedJson.enabledPackages).toEqual([AGENT_GRAPH_ID]);
     expect(copiedJson.safeMode).toBe(false);
+  });
+
+  it('reports a failed Plugin Guide copy when Clipboard is unavailable', async () => {
+    setClipboard(undefined);
+    surfacesFlagEnabled = true;
+    renderSurface(createFakeExtensionsService(), { tab: 'guide' });
+    const guide = within(await screen.findByTestId('plugin-guide'));
+
+    fireEvent.click(guide.getByRole('button', { name: 'Copy for agent' }));
+
+    expect(guide.getByRole('button', { name: 'Copy for agent' })).toBeTruthy();
+    expect(guide.getByRole('status').textContent).toBe(
+      'Could not copy the report. Try again.'
+    );
+  });
+
+  it('announces Plugin Guide denial, then copies the safe-mode report on retry', async () => {
+    const retry = Promise.withResolvers<void>();
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockRejectedValueOnce(
+        new DOMException('Private details', 'NotAllowedError')
+      )
+      .mockReturnValueOnce(retry.promise);
+    setClipboard({ writeText });
+    surfacesFlagEnabled = true;
+    effectiveSetFixture = mapEffectiveSetDto('u-1', {
+      // Even stale package and slot entries must stay out of the report.
+      ...guideEffectiveSet,
+      safeMode: {
+        reason: 'manual',
+        suspects: [AGENT_GRAPH_ID],
+        enteredAt: '2026-12-21T00:00:00Z',
+      },
+    });
+    renderSurface(createFakeExtensionsService(), { tab: 'guide' });
+    const guide = within(await screen.findByTestId('plugin-guide'));
+    const button = guide.getByRole('button', { name: 'Copy for agent' });
+
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(guide.getByRole('status').textContent).toBe(
+        'Could not copy the report. Try again.'
+      )
+    );
+
+    fireEvent.click(button);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(guide.getByRole('status').textContent).toBe('');
+    retry.resolve();
+    await waitFor(() =>
+      expect(guide.getByRole('status').textContent).toBe('Copied for agent')
+    );
+    expect(JSON.parse(writeText.mock.calls[1]![0])).toEqual({
+      catalog: expect.objectContaining({
+        slots: expect.any(Array),
+        contributionKinds: expect.any(Array),
+      }),
+      slotHolders: {},
+      enabledPackages: [],
+      safeMode: true,
+    });
   });
 });
