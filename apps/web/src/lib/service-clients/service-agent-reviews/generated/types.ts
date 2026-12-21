@@ -331,7 +331,7 @@ export type EmailRecipient = {
 
 /**  One reminder override supplied to a calendar tool. */
 export type EventReminderOverrideInput = {
-  /**  Provider reminder method. `popup` creates a Macro notification. */
+  /**  Provider reminder method. `popup` creates a Rox notification. */
   method: string;
   /**  Minutes before the event start. */
   minutes: number;
@@ -1346,7 +1346,7 @@ export type SendEmailResponse =
 /**  A calendar event as returned by the create and update tools. */
 export type ToolCalendarEvent = {
   /**
-   *  Macro calendar event id, used by UpdateCalendarEvent and
+   *  Rox calendar event id, used by UpdateCalendarEvent and
    *  DeleteCalendarEvent.
    */
   eventId: string;
@@ -1382,7 +1382,7 @@ export type ToolCalendarEvent = {
   /**  Conference join URL, when a conference is attached. */
   conferenceUrl: string | null;
   /**
-   *  Join URL of the event's Macro call, when CreateCalendarEvent or
+   *  Join URL of the event's Rox call, when CreateCalendarEvent or
    *  UpdateCalendarEvent was asked for one.
    */
   macroCallUrl: string | null;

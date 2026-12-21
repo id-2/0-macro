@@ -56,7 +56,8 @@ impl ArtifactScope {
 
 /// Requests that reach someone else: sending or scheduling mail, invites
 /// and calendar changes guests hear of, posts, reactions, mentions, shares,
-/// channel and call membership, team and booking settings, routines (which
+/// channel and call membership, team and booking settings, disabling or
+/// enabling a teammate and the runtimes the team may use, routines (which
 /// act later), connected apps and their tools, webhooks, pings, and fetching
 /// or searching the web, whose request carries what it's given out. Also the
 /// requests that start work with the person's full access: a new or warmed
@@ -244,6 +245,10 @@ const SENDS: &[(&str, &str)] = &[
     ("PUT", "/crm/email-privacy"),
     ("PUT", "/crm/email-privacy/policy"),
     ("POST", "/team/auto-join-domain/toggle"),
+    ("POST", "/team/members/{id}/disable"),
+    ("POST", "/team/members/{id}/enable"),
+    ("PUT", "/team/runtime-presets"),
+    ("DELETE", "/team/runtime-presets"),
     ("PUT", "/scheduling/links/{id}"),
     ("PUT", "/scheduling/settings"),
     ("POST", "/github_pull_requests/draft"),
