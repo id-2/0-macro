@@ -41,7 +41,7 @@ const MODEL_SYSTEM_PROMPT: &str =
 /// Workspace operations behind `documents.*`, `tasks.update` and `messages.post`.
 /// Every call checks the user's own access to the object first.
 #[async_trait]
-pub trait WorkspaceHostCalls: Send + Sync {
+pub(crate) trait WorkspaceHostCalls: Send + Sync {
     /// A markdown document's body and revision, as `DocumentSnapshot`.
     async fn read_document(
         &self,
@@ -77,13 +77,13 @@ pub trait WorkspaceHostCalls: Send + Sync {
 }
 
 /// The storage service's own document, access, task property and message services.
-pub struct ServiceWorkspace<D, E, W, S> {
-    pub documents: Arc<D>,
-    pub access: Arc<E>,
-    pub editing_worker: Arc<W>,
-    pub document_permission_jwt: String,
-    pub properties: Arc<S>,
-    pub messages: Arc<dyn MessageServiceApi>,
+pub(crate) struct ServiceWorkspace<D, E, W, S> {
+    pub(crate) documents: Arc<D>,
+    pub(crate) access: Arc<E>,
+    pub(crate) editing_worker: Arc<W>,
+    pub(crate) document_permission_jwt: String,
+    pub(crate) properties: Arc<S>,
+    pub(crate) messages: Arc<dyn MessageServiceApi>,
 }
 
 #[async_trait]
@@ -243,10 +243,10 @@ where
 }
 
 /// Backends of the `HostData` calls served by the storage service.
-pub struct HostCallBackends {
-    pub workspace: Arc<dyn WorkspaceHostCalls>,
-    pub platform: Arc<Platform>,
-    pub recorder: Arc<dyn UsageRecorder>,
+pub(crate) struct HostCallBackends {
+    pub(crate) workspace: Arc<dyn WorkspaceHostCalls>,
+    pub(crate) platform: Arc<Platform>,
+    pub(crate) recorder: Arc<dyn UsageRecorder>,
 }
 
 impl HostCallBackends {

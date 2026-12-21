@@ -59,7 +59,7 @@ const TOPIC_METADATA_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct ExtensionRuntimeState<A> {
     pub pool: PgPool,
     pub authorization: RoxAuthorizationState<A>,
-    pub host_calls: Arc<crate::extensions_host_calls::HostCallBackends>,
+    pub(crate) host_calls: Arc<crate::extensions_host_calls::HostCallBackends>,
 }
 
 impl<A> FromRef<ExtensionRuntimeState<A>> for RoxAuthorizationState<A> {

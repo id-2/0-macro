@@ -22,7 +22,7 @@ use extensions::compose::BuiltinCatalog;
 use extensions::compose::dispatch::{HandlerCall, PackageToolHandler, ToolDispatcher};
 use extensions::domain::models::ErrorCode;
 use extensions::inbound::agent_tools::ports::PackageToolResult;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
@@ -429,7 +429,7 @@ pub fn build_tool_dispatcher(pool: PgPool, catalog: &BuiltinCatalog) -> Arc<Tool
 
 fn caller(user_id: &str) -> Result<RoxUserIdStr<'static>, RuntimeError> {
     RoxUserIdStr::parse_from_str(user_id)
-        .map(RoxUserIdStr::into_owned)
+        .map(CowLike::into_owned)
         .map_err(|_| RuntimeError::new(StatusCode::FORBIDDEN, "forbidden"))
 }
 
