@@ -1,4 +1,4 @@
-// Author surface of @rox-one/extension-sdk, v0.2. Types only, plus
+// Author surface of @rox-one/extension-sdk, v0.2. Types, `checkCompatibility`, plus
 // `defineExtension`, which returns its argument. Manifest types come from
 // ./generated/manifest.ts, the specta output of crates/extension_manifest;
 // nothing here restates them.
@@ -16,10 +16,16 @@ import type {
   StyleSlotTarget,
 } from './generated/manifest';
 
-export type * from './generated/manifest';
+export type { CompatibilityProblem, HostApi } from './compatibility';
 
-/** The SDK version this package implements. A manifest's `compatibility.sdk` must contain it. */
-export const SDK_VERSION = '0.2.0';
+export {
+  CURRENT_HOST_API,
+  checkCompatibility,
+  HOST_FEATURES,
+  MANIFEST_FORMAT,
+  SDK_VERSION,
+} from './compatibility';
+export type * from './generated/manifest';
 
 /** A registration the host removes on deactivation. Calling it twice is safe. */
 export type Dispose = () => void;

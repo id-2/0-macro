@@ -99,6 +99,14 @@ checked_string!(
 );
 
 checked_string!(
+    /// A host feature a release needs, such as `documentProvider`. A host
+    /// refuses a release that names a feature it does not provide.
+    HostFeature,
+    r"^[a-z][A-Za-z0-9]{0,63}$",
+    "a host feature name in lowerCamelCase, such as documentProvider"
+);
+
+checked_string!(
     /// A message name in the package namespace. It has no dot.
     MessageKey,
     r"^[a-z][A-Za-z0-9_-]{0,95}$",
