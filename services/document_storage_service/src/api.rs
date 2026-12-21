@@ -56,11 +56,28 @@ pub const ROX_INTERNAL_USER_ID: &str = "macro|INTERNAL@rox.one";
 
 pub(crate) async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
     let sync_sessions = state.sync_sessions.clone();
+    // Skills are documents, so the ones turned off for a bot are refused here.
+    let bot_action_modes = bots_outbound::action_modes::action_modes(
+        &state.db,
+        std::sync::Arc::new(scheduled_action_outbound::PgBotSessions::new(
+            state.db.clone(),
+        )),
+        std::sync::Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            state.db.clone(),
+        )),
+    )
+    .with_turned_off_skills(std::sync::Arc::new(
+        bots_outbound::action_modes::BotSkillSets(std::sync::Arc::new(
+            skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(state.db.clone()),
+        )),
+    ));
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(state.db.clone()),
         state.jwt_validation_args.clone(),
     )
-    .with_program_actions(personal_bot_actions(&state.db));
+    .with_program_actions(std::sync::Arc::new(
+        bots_outbound::action_modes::BotProgramActions(std::sync::Arc::new(bot_action_modes)),
+    ));
     let app = api_router(state.clone())
         .layer(axum::middleware::from_fn_with_state(
             correlation,
@@ -623,25 +640,4 @@ fn api_router(state: ApiContext) -> Router {
     Router::new()
         .merge(dss_router.clone())
         .nest("/dss", dss_router)
-}
-
-/// Asks the owner's action modes about each request of a personal bot's code.
-fn personal_bot_actions(
-    pool: &sqlx::PgPool,
-) -> std::sync::Arc<dyn agent_correlation_core::program_actions::ProgramActions> {
-    use std::sync::Arc;
-
-    use bots_outbound::action_modes::{BotProgramActions, PgActionModes, RoutineRuns};
-    let runs = RoutineRuns::new(
-        Arc::new(scheduled_action_outbound::PgBotSessions::new(pool.clone())),
-        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
-            pool.clone(),
-        )),
-    );
-    let modes = bots_core::action_modes::ActionModes::new(
-        PgActionModes::new(pool.clone()),
-        Arc::new(runs),
-        Arc::new(bots_outbound::pg_bots_repo::PgBotsRepo::new(pool.clone())),
-    );
-    Arc::new(BotProgramActions(Arc::new(modes)))
 }

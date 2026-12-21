@@ -40,6 +40,12 @@ Sessions and channel triggers live in `crates/ai/sessions/agent_session` and
 - A proposal applies only while its object has the version it was made against
   (`bots.updated_at` for an edit). Applying takes the same checks as the
   owner's own change; the limit and the handle are checked then, not before.
+- An approved skill or routine change goes through the domain that owns it, as
+  the owner in person (`outbound/src/approved_changes.rs`), so it meets the same
+  plan limit, dry run and connection rules as a tap in the app. A route that
+  refuses a program such a change answers 403 with `BotChangeProposed`.
+- `KeyedPersonalBots` creates a bot under an id its caller chose, for installs
+  that are repeated. Never take that id from a request.
 - A program may pause a bot; only its owner resumes or deletes it. Anything
   with an effect outside the bot's own chat checks `lifecycle::BotPauses::is_paused`
   right before it acts, which is also true of a deleted bot.
@@ -51,6 +57,18 @@ Sessions and channel triggers live in `crates/ai/sessions/agent_session` and
 - `DefaultBots::ensure_default_bot` runs at signup and on `POST /bots/default`.
   The `default_bots` row, not the bot, says it was given: a deleted one stays
   deleted, and a chat unpinned after it finished stays unpinned.
+- What a personal bot does goes by its owner's action modes (`core/src/action_modes.rs`).
+  Types of action, the fixed list left to the owner and the decision are
+  `ai_toolset::action_policy`; a new tool or SDK write needs an entry there
+  (`agent_harness_service`'s `action_modes` tests fail without one) or it is
+  asked about every time. Tools ask in `agent_inmem`'s `OwnerApprovalGate`, code
+  in `agent_correlation_inbound::propagate`, before the handler.
+- A host that serves documents gives its action modes the bots' skill sets
+  (`with_turned_off_skills`), or a bot opens a skill turned off for it by its id.
+- Never cache modes or grants: a revoked grant stops the next action. An approval
+  is for one digest, one time, 24 hours. `Permit`s must pass `begin`, which
+  records the action first.
+- Only a person's own session widens a mode, revokes a grant or approves.
 - Soft-deleting a harness unbinds its agents; a Macro computer's release deletes
   them through the trusted `HarnessAgentDeletion::delete_harness_agents`, which
   has no caller check and must never become a route.

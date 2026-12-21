@@ -115,6 +115,8 @@ struct ToolTestBotService {
     patch_error: Option<String>,
     /// Hold every change for the owner.
     holds: bool,
+    /// The agent the tools must say they run for.
+    actor: Option<BotId>,
 }
 
 impl BotChangeGate for ToolTestBotService {
@@ -124,7 +126,7 @@ impl BotChangeGate for ToolTestBotService {
         caller: BotCaller,
         _change: RequestedChange<'_>,
     ) -> Result<Option<BotProposal>, BotError> {
-        assert_eq!(caller, BotCaller::Program { bot_id: None });
+        assert_eq!(caller, BotCaller::Program { bot_id: self.actor });
         Ok(self.holds.then(|| BotProposal {
             id: Uuid::nil(),
             bot_id: None,
@@ -1010,15 +1012,18 @@ async fn configure_agent_surfaces_domain_rejections() {
 /// fails too.
 #[tokio::test]
 async fn a_change_held_for_the_owner_is_reported_and_not_made() {
+    let actor = BotId::new_from_uuid(Uuid::new_v4());
     let service = ToolTestBotService {
         holds: true,
+        actor: Some(actor),
         ..ToolTestBotService::default()
     };
     let context = BotToolContext::new(
         service.clone(),
         AllowingEntityAccessService::default(),
         "https://storage.example.com".to_string(),
-    );
+    )
+    .with_actor(actor);
     let context = || ServiceContext(context.clone());
     let request = || RequestContext::new(user_id());
     let bot_id = Uuid::new_v4();

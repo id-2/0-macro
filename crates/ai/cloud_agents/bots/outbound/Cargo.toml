@@ -10,6 +10,7 @@ test-utils = ["bots_core/test-utils"]
 
 [dependencies]
 agent_correlation_core = { workspace = true }
+agent_session_core = { workspace = true, default-features = false }
 ai_toolset = { workspace = true }
 ai_usage_core = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
@@ -20,6 +21,7 @@ bot_id = { workspace = true, features = ["schema"] }
 bots_core = { workspace = true, default-features = false  }
 chrono = { workspace = true }
 connection_gateway_client = { workspace = true, optional = true }
+entity_access_core = { workspace = true, default-features = false }
 entity_kind = { workspace = true, optional = true }
 harness_id = { workspace = true, features = ["schema", "sqlx"] }
 rox_user_id = { workspace = true, features = ["sqlx"] }
@@ -28,6 +30,7 @@ model_owner = { workspace = true }
 rootcause = { workspace = true }
 scheduled_action_core = { workspace = true }
 serde_json = {workspace = true}
+skills_core = { workspace = true, default-features = false }
 sqlx = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
@@ -39,5 +42,4 @@ rox_db_migrator = { workspace = true }
 rootcause = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
-entity_access_core = {workspace = true,  default-features = false}
 rox_event_broker_core = {workspace = true, default-features = false}

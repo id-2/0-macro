@@ -1,28 +1,22 @@
 //! Bots made from catalog templates, through the services that own bots,
-//! skills and connections.
-//!
-//! Automations belong to the routine service, which runs in another process.
-//! Until [`BotAutomations`] reaches it, [`AutomationsUnavailable`] refuses a
-//! template that has any before a bot is created.
+//! their chats, skills, routines and connections.
 
 use std::{collections::BTreeSet, sync::Arc};
 
 use bot_id::BotId;
 use bots_core::{
+    default_bot::BotChats,
     models::{
-        Agent, AgentChannelScope, AgentMcpServers, BotOwner, CreateAgentRequest, MAX_PERSONAL_BOTS,
-        PERSONAL_BOT_HARNESS, PERSONAL_BOT_MODEL, PatchAgentRequest,
+        Agent, AgentChannelScope, AgentChannelSelection, AgentMcpServers, BotOwner,
+        MAX_PERSONAL_BOTS, PatchAgentRequest,
     },
-    ports::{BotError, BotService, PersonalBotRefusal},
+    ports::{BotError, BotService, KeyedPersonalBots, PersonalBotRefusal},
+    proposals::NewPersonalBot,
 };
-use connectors_core::{
-    models::{ConnectorKey, Status},
-    service::ConnectionManagementService,
-};
+use connectors_core::service::ConnectionManagementService;
 use extensions::domain::{
     bot_template::{
-        BotChanges, BotContents, BotTemplateInstaller, CreateBotError, CreatedBot, NewAutomation,
-        NewBot,
+        BotChanges, BotContents, BotTemplateInstaller, CreateBotError, CreatedBot, NewBot,
     },
     models::{PortError, UserId},
 };
@@ -30,77 +24,19 @@ use rox_user_id::user_id::RoxUserIdStr;
 use skills_core::ports::BotSkillSetRepo;
 use uuid::Uuid;
 
+use super::{bot_automations::BotAutomations, bot_routines::connected_apps};
+
 #[cfg(test)]
 mod test;
 
-/// The automations of a personal bot, as the routine service keeps them.
-#[async_trait::async_trait]
-pub trait BotAutomations: Send + Sync + 'static {
-    /// Whether automations can be written now. Asked before a bot is created.
-    fn available(&self) -> bool;
-
-    /// Create or replace automations under their own ids, with their block
-    /// reasons and switched on by nobody.
-    async fn write(
-        &self,
-        owner: &RoxUserIdStr<'static>,
-        bot_id: BotId,
-        automations: &[NewAutomation],
-    ) -> Result<(), PortError>;
-
-    /// The bot's automations by id.
-    async fn list(
-        &self,
-        owner: &RoxUserIdStr<'static>,
-        bot_id: BotId,
-    ) -> Result<
-        std::collections::BTreeMap<Uuid, extensions::domain::bot_template::AutomationContent>,
-        PortError,
-    >;
-}
-
-/// Stands in where the routine service is not reachable.
-pub struct AutomationsUnavailable;
-
-/// A template with automations was refused.
-#[derive(Debug, thiserror::Error)]
-#[error("bot automations cannot be written from this service")]
-struct NoAutomations;
-
-#[async_trait::async_trait]
-impl BotAutomations for AutomationsUnavailable {
-    fn available(&self) -> bool {
-        false
-    }
-
-    async fn write(
-        &self,
-        _: &RoxUserIdStr<'static>,
-        _: BotId,
-        _: &[NewAutomation],
-    ) -> Result<(), PortError> {
-        Err(PortError::new(NoAutomations))
-    }
-
-    async fn list(
-        &self,
-        _: &RoxUserIdStr<'static>,
-        _: BotId,
-    ) -> Result<
-        std::collections::BTreeMap<Uuid, extensions::domain::bot_template::AutomationContent>,
-        PortError,
-    > {
-        Ok(std::collections::BTreeMap::new())
-    }
-}
-
-/// Installs bot templates over the bot, skill and connection services.
+/// Installs bot templates over the services that own what a bot has.
 pub struct BotServicesInstaller<Bots, Connections> {
     bots: Bots,
     skills: Arc<dyn BotSkillSetRepo>,
     /// `None` where no connection can exist, so every needed one is missing.
     connections: Option<Connections>,
     automations: Arc<dyn BotAutomations>,
+    chats: Arc<dyn BotChats>,
 }
 
 impl<Bots, Connections> BotServicesInstaller<Bots, Connections> {
@@ -110,12 +46,14 @@ impl<Bots, Connections> BotServicesInstaller<Bots, Connections> {
         skills: Arc<dyn BotSkillSetRepo>,
         connections: Option<Connections>,
         automations: Arc<dyn BotAutomations>,
+        chats: Arc<dyn BotChats>,
     ) -> Self {
         Self {
             bots,
             skills,
             connections,
             automations,
+            chats,
         }
     }
 }
@@ -161,14 +99,13 @@ impl<Bots: BotService, Connections: ConnectionManagementService>
                 .await
                 .map_err(|error| failed("turning a skill on")(&error))?;
         }
-        if bot.automations.is_empty() {
-            return Ok(());
-        }
         self.automations
             .write(owner, bot_id, &bot.automations)
             .await
     }
 
+    /// Delete the bot. What it kept elsewhere is removed by the deletion the
+    /// bot service begins; its skills go at once, for a repeat of the install.
     async fn delete(&self, owner: &RoxUserIdStr<'static>, bot_id: BotId) -> Result<(), PortError> {
         match self.bots.delete_bot(owner.clone(), bot_id).await {
             Ok(()) | Err(BotError::NotFound(_)) => {}
@@ -196,8 +133,10 @@ impl<Bots: BotService, Connections: ConnectionManagementService>
 }
 
 #[async_trait::async_trait]
-impl<Bots: BotService, Connections: ConnectionManagementService> BotTemplateInstaller
-    for BotServicesInstaller<Bots, Connections>
+impl<Bots, Connections> BotTemplateInstaller for BotServicesInstaller<Bots, Connections>
+where
+    Bots: BotService + KeyedPersonalBots,
+    Connections: ConnectionManagementService,
 {
     async fn has_room(&self, owner: &UserId) -> Result<bool, PortError> {
         let owner = person(owner)?;
@@ -224,51 +163,39 @@ impl<Bots: BotService, Connections: ConnectionManagementService> BotTemplateInst
         if apps.is_empty() {
             return Ok(BTreeSet::new());
         }
-        let listed = connections
-            .list(&person(owner)?)
+        let connected = connected_apps(connections, &person(owner)?)
             .await
             .map_err(|error| failed("listing connections")(&error))?;
-        Ok(listed
-            .iter()
-            .filter(|connector| connector.status() == Status::Connected)
-            .filter_map(|connector| match connector.key() {
-                ConnectorKey::App(app) => Some(app.to_string()),
-                ConnectorKey::Server(_) => None,
-            })
-            .filter(|app| apps.contains(app))
-            .collect())
+        Ok(connected.intersection(apps).cloned().collect())
     }
 
     async fn create(&self, owner: &UserId, bot: &NewBot) -> Result<CreatedBot, CreateBotError> {
-        if !bot.automations.is_empty() && !self.automations.available() {
-            return Err(PortError::new(NoAutomations).into());
-        }
         // A built-in agent's handle is as taken as another bot's.
         if bot_id::system_bot_by_handle(&bot.handle).is_some() {
             return Err(CreateBotError::HandleTaken);
         }
         let owner = person(owner)?;
-        // The bot service picks the id itself, so `bot.id` goes unused: a bot
-        // created just before this process dies stays, and its owner has to
-        // delete it.
-        let request = CreateAgentRequest {
-            team_id: None,
-            harness_id: None,
+        let bot_id = BotId::new_from_uuid(bot.id);
+        let new_bot = NewPersonalBot {
             name: bot.name.clone(),
             handle: bot.handle.clone(),
             description: Some(bot.description.clone()),
             avatar_url: Some(bot.avatar.clone()),
             instructions: bot.instructions.clone(),
-            harness: PERSONAL_BOT_HARNESS.to_owned(),
-            default_model: PERSONAL_BOT_MODEL.to_owned(),
-            channel_scope: AgentChannelScope::All,
-            channel_ids: Vec::new(),
+            channels: AgentChannelSelection {
+                channel_scope: AgentChannelScope::All,
+                channel_ids: Vec::new(),
+            },
             mcp: AgentMcpServers::OwnerConnections,
             auto_accept_permissions: None,
             is_coding: false,
         };
-        let created = match self.bots.create_agent(owner.clone(), request).await {
-            Ok(created) => created,
+        match self
+            .bots
+            .create_personal_bot(owner.clone(), bot_id, new_bot)
+            .await
+        {
+            Ok(_) => {}
             Err(BotError::PersonalBotRefused(PersonalBotRefusal::LimitReached)) => {
                 return Err(CreateBotError::LimitReached);
             }
@@ -276,17 +203,18 @@ impl<Bots: BotService, Connections: ConnectionManagementService> BotTemplateInst
                 return Err(CreateBotError::HandleTaken);
             }
             Err(error) => return Err(failed("creating a bot")(&error).into()),
-        };
+        }
 
-        let bot_id = created.bot.id;
         if let Err(error) = self.equip(&owner, bot_id, bot).await {
             // A bot without its skills or automations is not what was confirmed.
             self.delete(&owner, bot_id).await?;
             return Err(error.into());
         }
-        Ok(CreatedBot {
-            bot_id: bot_id.as_uuid(),
-        })
+        // The bot is whole without its chat, which opening the bot creates.
+        if let Err(error) = self.chats.open_pinned_chat(&owner, bot_id).await {
+            tracing::error!(?error, %bot_id, "failed to open a template bot's chat");
+        }
+        Ok(CreatedBot { bot_id: bot.id })
     }
 
     async fn discard(&self, owner: &UserId, bot_id: Uuid) -> Result<(), PortError> {
@@ -319,9 +247,6 @@ impl<Bots: BotService, Connections: ConnectionManagementService> BotTemplateInst
         bot_id: Uuid,
         changes: &BotChanges,
     ) -> Result<(), PortError> {
-        if !changes.automations.is_empty() && !self.automations.available() {
-            return Err(PortError::new(NoAutomations));
-        }
         let owner = person(owner)?;
         let bot_id = BotId::new_from_uuid(bot_id);
         if let Some(instructions) = &changes.instructions {
@@ -342,9 +267,6 @@ impl<Bots: BotService, Connections: ConnectionManagementService> BotTemplateInst
                     .await
                     .map_err(|error| failed("changing a skill set")(&error))?;
             }
-        }
-        if changes.automations.is_empty() {
-            return Ok(());
         }
         self.automations
             .write(&owner, bot_id, &changes.automations)

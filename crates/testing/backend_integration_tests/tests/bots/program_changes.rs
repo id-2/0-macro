@@ -2,12 +2,17 @@
 
 use bots_core::{
     lifecycle::{BotLifecycleService, BotRuns, NoBotRoutines, RunsToStop},
-    proposals::{BotProposalService, BotSkillChanges, ProposalSubject, RoutineChangesUnavailable},
+    proposals::{
+        BotProposalService, BotRoutineChanges, BotSkillChanges, ProposalSubject,
+        RoutineChangesUnavailable,
+    },
 };
 use bots_inbound::axum_router::{BotChangesRouterState, bot_changes_router};
 use serde_json::{Value, json};
 
 use super::*;
+
+mod routines;
 
 const OWNER: &str = "macro|personal-owner@example.com";
 
@@ -67,6 +72,10 @@ impl BotSkillChanges for Nothing {
 }
 
 fn app(pool: &PgPool) -> Router {
+    app_changing_routines(pool, Arc::new(RoutineChangesUnavailable))
+}
+
+fn app_changing_routines(pool: &PgPool, routines: Arc<dyn BotRoutineChanges>) -> Router {
     let bots = BotServiceImpl::new(
         PgBotsRepo::new(pool.clone()),
         NoopMacroEventBroker,
@@ -78,7 +87,7 @@ fn app(pool: &PgPool) -> Router {
             bots.clone(),
             repo.clone(),
             Arc::new(Nothing),
-            Arc::new(RoutineChangesUnavailable),
+            routines,
         )),
         Arc::new(BotLifecycleService::new(
             bots.clone(),

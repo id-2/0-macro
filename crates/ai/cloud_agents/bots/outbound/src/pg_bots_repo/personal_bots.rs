@@ -6,7 +6,7 @@ use anyhow::Context;
 use bot_id::BotId;
 use bots_core::{
     models::{BotOwner, CreateAgentRequest, DefaultBotClaim, MAX_PERSONAL_BOTS},
-    ports::PersonalBotRefusal,
+    ports::{BotRepo, KeyedCreation, PersonalBotRefusal},
 };
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
@@ -217,6 +217,47 @@ async fn default_bot_record(
 }
 
 impl PgBotsRepo {
+    pub(super) async fn create_personal_bot_inner(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        bot_id: BotId,
+        req: CreateAgentRequest,
+    ) -> anyhow::Result<KeyedCreation> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .context("failed to begin personal bot creation transaction")?;
+        // Held first, so a repeat waits for the request that is creating it.
+        hold_personal_bots(&mut tx, user_id.as_ref()).await?;
+        let id_in_use = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM bots WHERE id = $1) AS "in_use!""#,
+            bot_id.as_uuid(),
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .context("failed to look for the bot")?;
+        if id_in_use {
+            let owner = personal_bot_owner(&mut tx, bot_id).await?;
+            drop(tx);
+            let existing = match owner {
+                Some(owner) if owner == user_id.as_ref() => self.get_agent(bot_id).await?,
+                _ => None,
+            };
+            return Ok(existing.map_or(KeyedCreation::IdTaken, KeyedCreation::Existing));
+        }
+
+        admit_new(&mut tx, user_id.as_ref(), &req.handle, None).await?;
+        let owner = BotOwner::User {
+            user_id: user_id.as_ref().to_owned(),
+        };
+        let agent = insert_agent(&mut tx, bot_id, owner, &user_id, req).await?;
+        tx.commit()
+            .await
+            .context("failed to commit personal bot creation transaction")?;
+        Ok(KeyedCreation::Created(agent))
+    }
+
     pub(super) async fn claim_default_bot_inner(
         &self,
         user_id: RoxUserIdStr<'static>,
@@ -258,7 +299,8 @@ impl PgBotsRepo {
             let owner = BotOwner::User {
                 user_id: user_id.as_ref().to_owned(),
             };
-            let mut agent = insert_agent(&mut tx, owner, &user_id, req).await?;
+            let bot_id = BotId::new_from_uuid(rox_uuid::generate_uuid_v7());
+            let mut agent = insert_agent(&mut tx, bot_id, owner, &user_id, req).await?;
             agent.is_default = true;
             Some(agent)
         } else {

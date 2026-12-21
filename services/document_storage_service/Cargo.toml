@@ -144,6 +144,7 @@ password_realtime_inbound = { workspace = true }
 tracing-opentelemetry = { workspace = true }
 rox_tower_layers = { workspace = true }
 rox_user_id = { workspace = true }
+routine_program = { workspace = true }
 rox_uuid = { workspace = true }
 mockall = { workspace = true }
 shared_types = { workspace = true, default-features = true, features = ["axum"] }
@@ -212,7 +213,6 @@ passwords_core = {workspace = true, default-features = false}
 passwords_inbound = {workspace = true, default-features = false}
 passwords_outbound = {workspace = true, default-features = false}
 agent_attribution = {workspace = true}
-agent_correlation_core = {workspace = true, default-features = false}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
 access_requests_core = {workspace = true, default-features = false}
@@ -403,6 +403,7 @@ search_types = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 bebop = { workspace = true }
 sync_service_bebop_schema = { workspace = true }
+system_skills = { workspace = true }
 tokio-tungstenite = { workspace = true }
 flate2 = "1"
 rox_auth = { workspace = true, features = ["testing"] }

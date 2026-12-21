@@ -13,6 +13,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, put},
 };
+use bots_core::proposals::{BotChangeProposed, BotProposals};
 use chrono::{DateTime, Utc};
 use entity_access_core::models::AccessError;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,8 @@ use skill_sets::{acting_bot, list_bot_skills_handler, set_bot_skill_handler};
 pub struct SkillRouterState<Svc, Auth> {
     service: Arc<Svc>,
     authorization: RoxAuthorizationState<Auth>,
+    /// Where a program's request to turn a skill on waits for the owner.
+    proposals: Option<Arc<dyn BotProposals>>,
 }
 
 impl<Svc: BotSkillSetService, Auth> SkillRouterState<Svc, Auth> {
@@ -56,6 +59,7 @@ impl<Svc, Auth> Clone for SkillRouterState<Svc, Auth> {
         Self {
             service: self.service.clone(),
             authorization: self.authorization.clone(),
+            proposals: self.proposals.clone(),
         }
     }
 }
@@ -66,7 +70,16 @@ impl<Svc, Auth> SkillRouterState<Svc, Auth> {
         Self {
             service,
             authorization,
+            proposals: None,
         }
+    }
+
+    /// Keep a program's request to turn a skill on as a proposal for the
+    /// bot's owner. Without it the request is only refused.
+    #[must_use]
+    pub fn with_proposals(mut self, proposals: Arc<dyn BotProposals>) -> Self {
+        self.proposals = Some(proposals);
+        self
     }
 }
 
@@ -180,15 +193,23 @@ pub struct SkillErrorBody {
     pub code: String,
 }
 
-/// An HTTP status with its [`SkillErrorBody`].
-pub struct SkillFailure {
-    status: StatusCode,
-    body: SkillErrorBody,
+/// What a failed skill request is answered with.
+pub enum SkillFailure {
+    /// An HTTP status with its [`SkillErrorBody`].
+    Failed {
+        /// The status.
+        status: StatusCode,
+        /// The body.
+        body: SkillErrorBody,
+    },
+    /// A program asked for what only the bot's owner may do; it waits for
+    /// them.
+    Proposed(Box<BotChangeProposed>),
 }
 
 impl SkillFailure {
     fn new(status: StatusCode, code: &str, error: String) -> Self {
-        Self {
+        Self::Failed {
             status,
             body: SkillErrorBody {
                 error,
@@ -255,7 +276,10 @@ impl From<SkillError> for SkillFailure {
 
 impl IntoResponse for SkillFailure {
     fn into_response(self) -> Response {
-        (self.status, Json(self.body)).into_response()
+        match self {
+            Self::Failed { status, body } => (status, Json(body)).into_response(),
+            Self::Proposed(proposed) => (StatusCode::FORBIDDEN, Json(proposed)).into_response(),
+        }
     }
 }
 

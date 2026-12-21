@@ -1,6 +1,7 @@
 //! How bot routes answer a refusal or a failure.
 
 use axum::{Json, http::StatusCode, response::IntoResponse};
+pub use bots_core::proposals::BotChangeProposed;
 use bots_core::{
     ports::BotError,
     proposals::{BotEdit, BotProposal, PROPOSED_NOT_APPLIED, ProposalRefusal},
@@ -23,16 +24,6 @@ pub enum BotsHandlerErr {
     /// Domain error.
     #[error(transparent)]
     Bot(#[from] BotError),
-}
-
-/// A program asked for a change only the bot's owner can make. Nothing
-/// changed; the change waits as a proposal.
-#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
-pub struct BotChangeProposed {
-    /// What happened and what to do next.
-    pub message: String,
-    /// The proposal the owner can apply or reject.
-    pub proposal: BotProposal,
 }
 
 /// A proposal could not be answered.
@@ -77,14 +68,9 @@ impl IntoResponse for BotsHandlerErr {
         }
         let message = self.to_string();
         match self {
-            Self::Proposed(proposal) => (
-                status,
-                Json(BotChangeProposed {
-                    message,
-                    proposal: *proposal,
-                }),
-            )
-                .into_response(),
+            Self::Proposed(proposal) => {
+                (status, Json(BotChangeProposed::from(*proposal))).into_response()
+            }
             Self::Bot(BotError::Proposal(refusal)) => {
                 let current = match *refusal {
                     ProposalRefusal::Stale { current } => current,

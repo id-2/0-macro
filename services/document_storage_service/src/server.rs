@@ -16,7 +16,9 @@ use crate::{
     db_pools,
     outbound::{
         self,
-        bot_template_installer::{AutomationsUnavailable, BotServicesInstaller},
+        bot_automations::RoutineAutomations,
+        bot_routines::{approved_routines, event_routine_rollout, routine_repo},
+        bot_template_installer::BotServicesInstaller,
     },
     service::{self, s3::S3},
 };
@@ -1392,47 +1394,6 @@ async fn run_server() -> anyhow::Result<()> {
         }),
         authorization: authorization_state.clone(),
     };
-    // Extension management API (R3 + M4B v0.2): lifecycle, authority, curator draft queue, dictation adapter.
-    let extensions_catalog = load_extensions_catalog(config.environment)?;
-    let extensions_platform = Arc::new(
-        extensions::compose::Platform::postgres(
-            db.clone(),
-            extensions_catalog,
-            Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
-                db.clone(),
-            )),
-        )
-        .with_bot_templates(Arc::new(BotServicesInstaller::new(
-            bots_service.clone(),
-            Arc::new(skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(
-                db.clone(),
-            )),
-            connectors
-                .as_ref()
-                .map(|composed| composed.connectors.clone()),
-            Arc::new(AutomationsUnavailable),
-        ))),
-    );
-    let extensions_state = extensions_platform.router_state(authorization_state.clone());
-    let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
-        extensions_platform.management(),
-        extensions_platform.tool_decision(),
-        dss_auth_key.as_ref(),
-    );
-    let extensions_curator_queue_state =
-        extensions::inbound::http::curator_queue::CuratorQueueRouterState {
-            queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
-                Arc::new(extensions_platform.broker()),
-                Arc::new(
-                    extensions::outbound::curator_queue_pg::PgCuratorDraftQueueStore::new(
-                        db.clone(),
-                    ),
-                ),
-                curator_accepted_domains(config.environment),
-                Arc::new(chrono::Utc::now),
-            )),
-            authorization: authorization_state.clone(),
-        };
     let extensions_dictation_state = extensions::inbound::http::dictation::DictationRouterState {
         transcriber: Arc::new(
             extensions::inbound::http::dictation::UnconfiguredDictationTranscriber,
@@ -1447,10 +1408,6 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         config.kafka_brokers.as_ref().to_string(),
         consumer_cancellation_token.clone(),
-    ));
-    consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
-        extensions_platform.clone(),
-        consumer_cancellation_token.clone().cancelled_owned(),
     ));
     consumer_tracker.spawn(crate::passwords_cleanup::run(
         passwords_state.service.clone(),
@@ -2161,6 +2118,14 @@ async fn run_server() -> anyhow::Result<()> {
         &db,
         bots_service.clone(),
         rox_agent_tool_context.skill_tool_context.service.clone(),
+        approved_routines(
+            &db,
+            entity_access_service.clone(),
+            event_routine_rollout(flags.clone(), config.environment),
+            connectors
+                .as_ref()
+                .map(|composed| composed.connectors.clone()),
+        ),
         rox_agent_tool_context
             .coding_agent_tool_context
             .sessions
@@ -2553,6 +2518,60 @@ async fn run_server() -> anyhow::Result<()> {
     );
 
     let favorites_service = Arc::new(FavoritesServiceImpl::new(PgFavoritesRepo::new(db.clone())));
+    // Extension management API (R3 + M4B v0.2): lifecycle, authority, curator draft queue, dictation adapter.
+    let extensions_catalog = load_extensions_catalog(config.environment)?;
+    let extensions_platform = Arc::new(
+        extensions::compose::Platform::postgres(
+            db.clone(),
+            extensions_catalog,
+            Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
+                db.clone(),
+            )),
+        )
+        .with_bot_templates(Arc::new(BotServicesInstaller::new(
+            bots_service.clone(),
+            Arc::new(skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(
+                db.clone(),
+            )),
+            connectors
+                .as_ref()
+                .map(|composed| composed.connectors.clone()),
+            Arc::new(RoutineAutomations::new(
+                routine_repo(&db),
+                Arc::new(
+                    scheduled_action_outbound::pg_bot_routines::PgBotRoutines::new(db.clone()),
+                ),
+            )),
+            Arc::new(bots_core::default_bot::PinnedBotChats::new(
+                agent_direct_messages.clone(),
+                favorites_service.clone(),
+            )),
+        ))),
+    );
+    let extensions_state = extensions_platform.router_state(authorization_state.clone());
+    let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
+        extensions_platform.management(),
+        extensions_platform.tool_decision(),
+        dss_auth_key.as_ref(),
+    );
+    let extensions_curator_queue_state =
+        extensions::inbound::http::curator_queue::CuratorQueueRouterState {
+            queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
+                Arc::new(extensions_platform.broker()),
+                Arc::new(
+                    extensions::outbound::curator_queue_pg::PgCuratorDraftQueueStore::new(
+                        db.clone(),
+                    ),
+                ),
+                curator_accepted_domains(config.environment),
+                Arc::new(chrono::Utc::now),
+            )),
+            authorization: authorization_state.clone(),
+        };
+    consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
+        extensions_platform.clone(),
+        consumer_cancellation_token.clone().cancelled_owned(),
+    ));
     let default_bots = Arc::new(bots_core::default_bot::DefaultBotSetup::new(
         bots_service.clone(),
         agent_direct_messages,

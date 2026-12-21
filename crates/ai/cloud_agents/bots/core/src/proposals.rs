@@ -430,6 +430,25 @@ pub struct BotProposal {
     pub expires_at: DateTime<Utc>,
 }
 
+/// How a route answers a program that asked for a change only the bot's owner
+/// can make. Nothing changed; the change waits as a proposal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct BotChangeProposed {
+    /// What happened and what to do next.
+    pub message: String,
+    /// The proposal the owner can apply or reject.
+    pub proposal: BotProposal,
+}
+
+impl From<BotProposal> for BotChangeProposed {
+    fn from(proposal: BotProposal) -> Self {
+        Self {
+            message: PROPOSED_NOT_APPLIED.to_owned(),
+            proposal,
+        }
+    }
+}
+
 /// A proposal to store.
 #[derive(Debug, Clone)]
 pub struct NewProposal {
@@ -655,6 +674,35 @@ impl BotRoutineChanges for RoutineChangesUnavailable {
     ) -> Result<(), BotError> {
         Err(BotError::Unavailable(
             "routines cannot be changed through a proposal here".to_owned(),
+        ))
+    }
+}
+
+/// Stands in where the skill service is not connected: a skill change can be
+/// neither proposed nor applied.
+pub struct SkillChangesUnavailable;
+
+#[async_trait::async_trait]
+impl BotSkillChanges for SkillChangesUnavailable {
+    async fn skill(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+        _: Uuid,
+    ) -> Result<ProposalSubject, BotError> {
+        Err(BotError::Unavailable(
+            "skills cannot be changed through a proposal here".to_owned(),
+        ))
+    }
+
+    async fn enable_skill(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+        _: Uuid,
+    ) -> Result<(), BotError> {
+        Err(BotError::Unavailable(
+            "skills cannot be changed through a proposal here".to_owned(),
         ))
     }
 }

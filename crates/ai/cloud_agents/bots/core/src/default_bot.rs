@@ -39,14 +39,40 @@ pub(crate) fn default_bot_request() -> CreateAgentRequest {
     }
 }
 
+/// Opens a user's direct chat with a new bot of theirs.
+#[async_trait::async_trait]
+pub trait BotChats: Send + Sync + 'static {
+    /// Open the user's chat with their bot and pin it. Safe to repeat.
+    async fn open_pinned_chat(
+        &self,
+        user_id: &RoxUserIdStr<'static>,
+        bot_id: BotId,
+    ) -> anyhow::Result<()>;
+}
+
+/// [`BotChats`] over the channel and favorites domains.
+pub struct PinnedBotChats<F> {
+    direct_messages: Arc<dyn AgentDirectMessages>,
+    favorites: Arc<F>,
+}
+
+impl<F> PinnedBotChats<F> {
+    /// Compose the domains that own the chat and the pin.
+    pub fn new(direct_messages: Arc<dyn AgentDirectMessages>, favorites: Arc<F>) -> Self {
+        Self {
+            direct_messages,
+            favorites,
+        }
+    }
+}
+
 /// Builds a user's default bot from the bot, channel and favorites domains.
 ///
 /// Every step can be repeated: a call that finds an earlier one unfinished
 /// does what is missing, and one that finds it finished only reads.
 pub struct DefaultBotSetup<B, F> {
     bots: B,
-    direct_messages: Arc<dyn AgentDirectMessages>,
-    favorites: Arc<F>,
+    chats: PinnedBotChats<F>,
 }
 
 impl<B, F> DefaultBotSetup<B, F> {
@@ -54,14 +80,13 @@ impl<B, F> DefaultBotSetup<B, F> {
     pub fn new(bots: B, direct_messages: Arc<dyn AgentDirectMessages>, favorites: Arc<F>) -> Self {
         Self {
             bots,
-            direct_messages,
-            favorites,
+            chats: PinnedBotChats::new(direct_messages, favorites),
         }
     }
 }
 
-impl<B: DefaultBotRecords, F: FavoritesService> DefaultBotSetup<B, F> {
-    /// Open the user's chat with their bot and pin it.
+#[async_trait::async_trait]
+impl<F: FavoritesService> BotChats for PinnedBotChats<F> {
     async fn open_pinned_chat(
         &self,
         user_id: &RoxUserIdStr<'static>,
@@ -88,13 +113,15 @@ impl<B: DefaultBotRecords, F: FavoritesService> DefaultBotSetup<B, F> {
             Err(error) => Err(error.into()),
         }
     }
+}
 
+impl<B: DefaultBotRecords, F: FavoritesService> DefaultBotSetup<B, F> {
     /// Finish the chats of a claim, reporting whether all of them are ready.
     /// The bots exist already, so a failure is logged and left to a later call.
     async fn finish(&self, user_id: &RoxUserIdStr<'static>, claim: &DefaultBotClaim) -> bool {
         let mut all_open = true;
         for bot_id in &claim.personal_bot_ids {
-            if let Err(error) = self.open_pinned_chat(user_id, *bot_id).await {
+            if let Err(error) = self.chats.open_pinned_chat(user_id, *bot_id).await {
                 tracing::error!(?error, %bot_id, "failed to open a personal bot's chat");
                 all_open = false;
             }

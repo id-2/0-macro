@@ -20,7 +20,7 @@ use bots_core::{
         DeletedHarnessAgents, HarnessFacts, HarnessId, PatchBotRequest, ReplacedAgent,
         UpdateAgentRequest, is_personal_agent,
     },
-    ports::{BotError, BotRepo, HarnessRemoved},
+    ports::{BotError, BotRepo, HarnessRemoved, KeyedCreation},
 };
 use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -370,11 +370,11 @@ async fn insert_mcp_servers(
 /// inside the caller's transaction.
 async fn insert_agent(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    bot_id: BotId,
     owner: BotOwner,
     created_by: &RoxUserIdStr<'static>,
     req: CreateAgentRequest,
 ) -> anyhow::Result<Agent> {
-    let bot_id = BotId::new_from_uuid(rox_uuid::generate_uuid_v7());
     let personal = is_personal_agent(&owner, &req.harness);
     let (owner_user_id, team_id) = owner_columns(owner);
     let bot_row = sqlx::query_as!(
@@ -494,11 +494,21 @@ impl BotRepo for PgBotsRepo {
             personal_bots::admit_new(&mut tx, user_id, &req.handle, None).await?;
         }
 
-        let agent = insert_agent(&mut tx, owner, &created_by, req).await?;
+        let bot_id = BotId::new_from_uuid(rox_uuid::generate_uuid_v7());
+        let agent = insert_agent(&mut tx, bot_id, owner, &created_by, req).await?;
         tx.commit()
             .await
             .context("failed to commit agent creation transaction")?;
         Ok(agent)
+    }
+
+    async fn create_personal_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        bot_id: BotId,
+        req: CreateAgentRequest,
+    ) -> Result<KeyedCreation, Self::Err> {
+        self.create_personal_bot_inner(user_id, bot_id, req).await
     }
 
     async fn claim_default_bot(

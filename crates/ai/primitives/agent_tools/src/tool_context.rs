@@ -226,6 +226,7 @@ pub fn build_bot_tool_context(
         document_storage_service_url: document_storage_service_url
             .trim_end_matches('/')
             .to_string(),
+        actor: None,
     }
 }
 
@@ -2688,6 +2689,7 @@ impl ToolServiceContext {
         self.coding_agent_tool_context = self.coding_agent_tool_context.with_actor(actor);
         self.skill_tool_context = self.skill_tool_context.with_actor(actor);
         self.schedule_tool_context = self.schedule_tool_context.with_actor(actor.as_uuid());
+        self.bot_tool_context = self.bot_tool_context.with_actor(actor);
         self
     }
 

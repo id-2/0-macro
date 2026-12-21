@@ -7,28 +7,23 @@ use agent_session_core::tool_actions::SessionActions;
 use agent_session_outbound::bot_runs::BotSessionRuns;
 use bot_id::BotId;
 use bots_core::{
-    lifecycle::{BotCleanupStep, BotLifecycle, BotLifecycleService, NoBotRoutines},
-    ports::BotError,
+    lifecycle::{BotCleanupStep, BotLifecycle, BotLifecycleService},
+    ports::BotService,
     proposals::{
-        BotProposalService, BotProposals, BotSkillChanges, ProposalSubject,
-        RoutineChangesUnavailable,
+        BotChangeGate, BotProposalService, BotProposals, BotRoutineChanges, PersonalBotChanges,
     },
 };
-use bots_outbound::pg_bots_repo::PgBotsRepo;
+use bots_outbound::{approved_changes::ApprovedSkills, pg_bots_repo::PgBotsRepo};
 use memory_core::BotMemoryRepo;
 use memory_outbound::pg_memory_repo::PgMemoryRepo;
 use rox_user_id::user_id::RoxUserIdStr;
-use skills_core::{
-    model::{SkillError, SkillSetCaller, SkillSetError},
-    ports::{BotSkillSetRepo, BotSkillSetService},
-};
+use skills_core::ports::{BotSkillSetRepo, BotSkillSetService};
 use skills_outbound::pg_bot_skill_sets::PgBotSkillSets;
 use sqlx::PgPool;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
-use crate::api::context::DssBotService;
+use crate::outbound::bot_routines::routine_holds;
 
 #[cfg(test)]
 mod test;
@@ -43,14 +38,21 @@ pub(crate) struct BotChanges {
 }
 
 /// Compose them. A domain that keeps something for a bot adds its step here.
-pub(crate) fn compose<Skills: BotSkillSetService>(
+pub(crate) fn compose<Bots, Skills>(
     db: &PgPool,
-    bots: DssBotService,
+    bots: Bots,
     skills: Arc<Skills>,
+    routines: Arc<dyn BotRoutineChanges>,
     sessions: Arc<dyn SessionActions>,
-) -> BotChanges {
+) -> BotChanges
+where
+    Bots: BotService + BotChangeGate + PersonalBotChanges + Clone,
+    Skills: BotSkillSetService,
+{
     let repo = PgBotsRepo::new(db.clone());
+    let routine_holds = Arc::new(routine_holds(db));
     let cleanup: Vec<Arc<dyn BotCleanupStep>> = vec![
+        routine_holds.clone(),
         Arc::new(BotMemoryCleanup(PgMemoryRepo::new(db.clone()))),
         Arc::new(BotSkillCleanup(Arc::new(PgBotSkillSets::new(db.clone())))),
     ];
@@ -59,13 +61,13 @@ pub(crate) fn compose<Skills: BotSkillSetService>(
             bots.clone(),
             repo.clone(),
             Arc::new(ApprovedSkills(skills)),
-            Arc::new(RoutineChangesUnavailable),
+            routines,
         )),
         lifecycle: Arc::new(BotLifecycleService::new(
             bots,
             repo,
             Arc::new(BotSessionRuns::new(db.clone(), sessions)),
-            Arc::new(NoBotRoutines),
+            routine_holds,
             cleanup,
         )),
     }
@@ -95,69 +97,6 @@ pub(crate) async fn finish_deletions(
                 });
             }
         }
-    }
-}
-
-/// Turns a skill on as the owner, who approved it in person.
-struct ApprovedSkills<Skills>(Arc<Skills>);
-
-fn skill_error(error: SkillError) -> BotError {
-    match error {
-        SkillError::AccessDenied(_) | SkillError::NotASkill => {
-            BotError::NotFound("skill not found".to_owned())
-        }
-        error => BotError::Repo(error.into()),
-    }
-}
-
-fn skill_set_error(error: SkillSetError) -> BotError {
-    match error {
-        SkillSetError::BotNotFound => BotError::NotFound("bot not found".to_owned()),
-        SkillSetError::Skill(error) => skill_error(error),
-        error @ (SkillSetError::EnableNeedsOwner { .. } | SkillSetError::Storage(_)) => {
-            BotError::Repo(error.into())
-        }
-    }
-}
-
-#[async_trait::async_trait]
-impl<Skills: BotSkillSetService> BotSkillChanges for ApprovedSkills<Skills> {
-    async fn skill(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        bot_id: BotId,
-        skill_id: Uuid,
-    ) -> Result<ProposalSubject, BotError> {
-        let set = self
-            .0
-            .skill_set(user, bot_id)
-            .await
-            .map_err(skill_set_error)?;
-        let content = self
-            .0
-            .read_skill(user, skill_id)
-            .await
-            .map_err(skill_error)?;
-        Ok(ProposalSubject {
-            name: Some(content.name),
-            version: set
-                .into_iter()
-                .find(|skill| skill.skill_id == skill_id)
-                .map(|skill| skill.updated_at.to_rfc3339()),
-        })
-    }
-
-    async fn enable_skill(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        bot_id: BotId,
-        skill_id: Uuid,
-    ) -> Result<(), BotError> {
-        self.0
-            .set_skill(user, SkillSetCaller::Owner, bot_id, skill_id, true)
-            .await
-            .map(drop)
-            .map_err(skill_set_error)
     }
 }
 

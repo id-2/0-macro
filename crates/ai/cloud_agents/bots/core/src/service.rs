@@ -4,6 +4,7 @@ mod agent_dm;
 mod change_gate;
 mod default_bot;
 mod harness_agents;
+mod keyed_creation;
 mod personal;
 
 pub use agent_dm::BotServiceDmAuthorizer;
@@ -599,20 +600,7 @@ where
         caller: RoxUserIdStr<'static>,
         req: CreateAgentRequest,
     ) -> Result<Agent, BotError> {
-        let mut req = req;
-        personal::settle_create(&mut req)?;
-        validate_agent_request(&req)?;
-        reject_unknown_mcp_apps(&self.mcp_apps, &req.mcp, &[]).await?;
-        if req.channel_scope == AgentChannelScope::Selected
-            && !self
-                .repo
-                .user_has_channels(caller.clone(), &req.channel_ids)
-                .await
-                .map_err(|err| BotError::Repo(err.into()))?
-        {
-            return Err(BotError::Unauthorized);
-        }
-
+        let mut req = self.checked_create_request(&caller, req).await?;
         let owner = self
             .agent_owner_for_request(caller.clone(), req.team_id)
             .await?;

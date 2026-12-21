@@ -1,7 +1,8 @@
 use super::*;
 use bots_core::{
     models::{MAX_PERSONAL_BOTS, PERSONAL_BOT_MODEL},
-    ports::PersonalBotRefusal,
+    ports::{KeyedPersonalBots, PersonalBotRefusal},
+    proposals::NewPersonalBot,
 };
 
 pub(super) fn personal_req(handle: &str) -> CreateAgentRequest {
@@ -198,6 +199,32 @@ async fn concurrent_creates_with_one_handle_make_one_bot(pool: PgPool) -> anyhow
         refusal(refused.into_iter().next().expect("one is refused")),
         PersonalBotRefusal::HandleTaken
     );
+    Ok(())
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_bot_is_created_once_under_a_chosen_id(pool: PgPool) -> anyhow::Result<()> {
+    let service = service(&pool);
+    let bot_id = BotId::new_from_uuid(Uuid::now_v7());
+    let new_bot = || NewPersonalBot::from(&personal_req("mail"));
+    let create = |user: &str| service.create_personal_bot(user_id(user), bot_id, new_bot());
+
+    let (first, second) = tokio::join!(create(USER_OWNER), create(USER_OWNER));
+    assert_eq!(first?.bot.id, bot_id);
+    assert_eq!(second?.bot.id, bot_id);
+    assert_eq!(service.list_agents(user_id(USER_OWNER)).await?.len(), 1);
+
+    // The id gives away nobody else's bot, and brings no deleted one back.
+    assert!(matches!(
+        create(USER_OTHER).await,
+        Err(BotError::NotFound(_))
+    ));
+    service.delete_bot(user_id(USER_OWNER), bot_id).await?;
+    assert!(matches!(
+        create(USER_OWNER).await,
+        Err(BotError::NotFound(_))
+    ));
+    assert!(service.list_agents(user_id(USER_OWNER)).await?.is_empty());
     Ok(())
 }
 

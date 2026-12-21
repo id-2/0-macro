@@ -15,6 +15,7 @@ mod types;
 mod test;
 
 use ai_toolset::{AsyncToolCollection, RequestContext, ToolCallError};
+use bots_core::models::BotId;
 use bots_core::ports::{BotError, BotService};
 use bots_core::proposals::{BotCaller, BotChangeGate, PROPOSED_NOT_APPLIED, RequestedChange};
 use configure_agent::ConfigureAgent;
@@ -54,6 +55,9 @@ where
     pub entity_access_service: Arc<AccessSvc>,
     /// Public document-storage service base URL used to construct webhook URLs.
     pub document_storage_service_url: String,
+    /// The agent the tools run for, named on the proposals they leave. Hosts
+    /// running a specific agent set it with [`Self::with_actor`].
+    pub actor: Option<BotId>,
 }
 
 impl<Svc, AccessSvc> Clone for BotToolContext<Svc, AccessSvc>
@@ -66,6 +70,7 @@ where
             service: self.service.clone(),
             entity_access_service: self.entity_access_service.clone(),
             document_storage_service_url: self.document_storage_service_url.clone(),
+            actor: self.actor,
         }
     }
 }
@@ -87,7 +92,15 @@ where
             document_storage_service_url: document_storage_service_url
                 .trim_end_matches('/')
                 .to_string(),
+            actor: None,
         }
+    }
+
+    /// Run the tools as agent `actor`.
+    #[must_use]
+    pub fn with_actor(mut self, actor: BotId) -> Self {
+        self.actor = Some(actor);
+        self
     }
 
     /// Verify that the request user is an active member of a channel.
@@ -120,7 +133,7 @@ where
             .service
             .hold_for_owner(
                 request_context.user_id.clone(),
-                BotCaller::Program { bot_id: None },
+                BotCaller::Program { bot_id: self.actor },
                 change,
             )
             .await

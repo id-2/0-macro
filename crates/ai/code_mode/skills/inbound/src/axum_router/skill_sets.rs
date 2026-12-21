@@ -7,6 +7,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
 };
 use bot_id::BotId;
+use bots_core::proposals::{BotChangeProposed, ProposeBotChangeRequest};
 use chrono::{DateTime, Utc};
 use rox_authorization_core::models::RoxAuthorization;
 use rox_authorization_core::ports::RoxAuthorizationService;
@@ -150,7 +151,7 @@ where
     responses(
         (status = 200, description = "The skill is now on or off for the bot", body = BotSkillEntry),
         (status = 401, description = "Unauthorized"),
-        (status = 403, description = "A program asked to turn a skill on", body = SkillErrorBody),
+        (status = 403, description = "A program asked to turn a skill on: nothing changed, and the change waits for the bot's owner", body = BotChangeProposed),
         (status = 404, description = "The caller owns no such bot or can view no such skill", body = SkillErrorBody),
         (status = 500, description = "Saving failed", body = SkillErrorBody),
         (status = 503, description = "Access check unavailable", body = SkillErrorBody),
@@ -167,15 +168,53 @@ where
     Svc: BotSkillSetService,
     Auth: RoxAuthorizationService,
 {
-    let entry = state
+    let caller = &caller.authorization;
+    let set = state
         .service
         .set_skill(
-            &caller.authorization.user.rox_user_id,
-            skill_set_caller(&caller.authorization, &headers),
+            &caller.user.rox_user_id,
+            skill_set_caller(caller, &headers),
             bot_id,
             skill_id,
             request.enabled,
         )
-        .await?;
-    Ok(Json(entry.into()))
+        .await;
+    match set {
+        Ok(entry) => Ok(Json(entry.into())),
+        Err(refusal @ SkillSetError::EnableNeedsOwner { .. }) => Err(state
+            .propose_enabling(caller, bot_id, skill_id, refusal)
+            .await),
+        Err(error) => Err(error.into()),
+    }
+}
+
+impl<Svc, Auth> SkillRouterState<Svc, Auth> {
+    /// Leave turning the skill on to the bot's owner. When it cannot be
+    /// proposed, the program gets the refusal itself.
+    async fn propose_enabling(
+        &self,
+        caller: &ActingUserAuthorization,
+        bot_id: BotId,
+        skill_id: Uuid,
+        refusal: SkillSetError,
+    ) -> SkillFailure {
+        let Some(proposals) = &self.proposals else {
+            return refusal.into();
+        };
+        let proposed = proposals
+            .propose(
+                caller.user.rox_user_id.clone(),
+                acting_bot(caller),
+                bot_id,
+                ProposeBotChangeRequest::EnableSkill { skill_id },
+            )
+            .await;
+        match proposed {
+            Ok(proposal) => SkillFailure::Proposed(Box::new(BotChangeProposed::from(proposal))),
+            Err(error) => {
+                tracing::warn!(error = ?error, "could not propose turning a skill on");
+                refusal.into()
+            }
+        }
+    }
 }

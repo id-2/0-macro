@@ -15,6 +15,7 @@ anyhow = { workspace = true }
 async-trait = { workspace = true, optional = true }
 axum = {workspace = true}
 bot_id = { workspace = true }
+bots_core = { workspace = true, default-features = false }
 chrono = { workspace = true }
 schemars = { workspace = true, optional = true }
 serde = { workspace = true }

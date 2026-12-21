@@ -6,6 +6,13 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use bot_id::BotId;
+use bots_core::{
+    ports::BotError,
+    proposals::{
+        BotCaller, BotProposal, BotProposals, PROPOSED_NOT_APPLIED, ProposalStatus,
+        ProposeBotChangeRequest,
+    },
+};
 use chrono::{TimeZone, Utc};
 use model_user::UserContext;
 use rootcause::Report;
@@ -193,6 +200,59 @@ impl SkillService for FakeSkills {
     }
 }
 
+/// Proposes whatever it is asked to.
+struct FakeProposals;
+
+#[async_trait::async_trait]
+impl BotProposals for FakeProposals {
+    async fn propose(
+        &self,
+        user: RoxUserIdStr<'static>,
+        proposed_by: Option<BotId>,
+        bot_id: BotId,
+        request: ProposeBotChangeRequest,
+    ) -> Result<BotProposal, BotError> {
+        assert_eq!(user.as_ref(), USER_ID);
+        Ok(BotProposal {
+            id: Uuid::nil(),
+            bot_id: Some(bot_id),
+            proposed_by,
+            change: request.into(),
+            previous: None,
+            subject: None,
+            status: ProposalStatus::Pending,
+            created_at: Utc::now(),
+            expires_at: Utc::now(),
+        })
+    }
+
+    async fn pending(
+        &self,
+        _: RoxUserIdStr<'static>,
+        _: Option<BotId>,
+    ) -> Result<Vec<BotProposal>, BotError> {
+        unreachable!("skill routes only propose")
+    }
+
+    async fn apply(
+        &self,
+        _: RoxUserIdStr<'static>,
+        _: BotCaller,
+        _: Uuid,
+    ) -> Result<BotProposal, BotError> {
+        unreachable!("skill routes only propose")
+    }
+
+    async fn reject(
+        &self,
+        _: RoxUserIdStr<'static>,
+        _: BotCaller,
+        _: Uuid,
+    ) -> Result<BotProposal, BotError> {
+        unreachable!("skill routes only propose")
+    }
+}
+
 #[derive(Clone, Default)]
 struct FakeAuthorization;
 
@@ -255,10 +315,13 @@ impl RoxAuthorizationService for FakeAuthorization {
 }
 
 fn router(skills: Arc<FakeSkills>) -> Router {
-    skills_router::<_, _, ()>(SkillRouterState::new(
-        skills,
-        RoxAuthorizationState::new(Arc::new(FakeAuthorization)),
-    ))
+    skills_router::<_, _, ()>(
+        SkillRouterState::new(
+            skills,
+            RoxAuthorizationState::new(Arc::new(FakeAuthorization)),
+        )
+        .with_proposals(Arc::new(FakeProposals)),
+    )
 }
 
 fn get(uri: &str, authorization: Option<&str>) -> Request<Body> {
@@ -571,13 +634,14 @@ async fn a_program_turns_skills_off_but_needs_the_owner_to_turn_them_on() {
         let (uri, body) = set_deploy_skill(enabled);
         as_bot("PUT", &uri, own_credential, &body)
     };
-    let programs: [(Request<Body>, Request<Body>); 3] = [
-        (code_mode(false), code_mode(true)),
-        (bot(false, false), bot(false, true)),
-        (bot(true, false), bot(true, true)),
+    let acting = json!(BotId::TEST_A);
+    let programs: [(Request<Body>, Request<Body>, Value); 3] = [
+        (code_mode(false), code_mode(true), Value::Null),
+        (bot(false, false), bot(false, true), acting.clone()),
+        (bot(true, false), bot(true, true), acting),
     ];
 
-    for (off, on) in programs {
+    for (off, on, proposed_by) in programs {
         let app = router(Arc::new(FakeSkills::default()));
 
         let off = app.clone().oneshot(off).await.unwrap();
@@ -585,6 +649,11 @@ async fn a_program_turns_skills_off_but_needs_the_owner_to_turn_them_on() {
 
         assert_eq!(off.status(), StatusCode::OK);
         assert_eq!(on.status(), StatusCode::FORBIDDEN);
-        assert_eq!(json_body(on).await["code"], "enable_needs_owner");
+        let on = json_body(on).await;
+        assert_eq!(on["message"], PROPOSED_NOT_APPLIED);
+        assert_eq!(on["proposal"]["change"]["kind"], "enable_skill");
+        assert_eq!(on["proposal"]["change"]["skill_id"], json!(DEPLOY_SKILL));
+        assert_eq!(on["proposal"]["bot_id"], json!(BotId::TEST_A));
+        assert_eq!(on["proposal"]["proposed_by"], proposed_by);
     }
 }

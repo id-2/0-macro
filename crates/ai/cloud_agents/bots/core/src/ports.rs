@@ -8,7 +8,7 @@ use super::models::{
     HarnessFacts, HarnessId, MAX_PERSONAL_BOTS, PatchAgentRequest, PatchBotRequest, ReplacedAgent,
     UpdateAgentRequest,
 };
-use crate::proposals::ProposalRefusal;
+use crate::proposals::{NewPersonalBot, ProposalRefusal};
 use bearer_token::HashedBotToken;
 use chrono::{DateTime, Utc};
 use entity_access_core::models::{EntityAccessReceipt, MemberParticipantRole};
@@ -49,6 +49,16 @@ pub trait BotRepo: Send + Sync + 'static {
         req: UpdateAgentRequest,
         expected: Option<DateTime<Utc>>,
     ) -> impl Future<Output = Result<Option<ReplacedAgent>, Self::Err>> + Send;
+
+    /// Create a personal bot of `user_id` under the id `bot_id`, checked as
+    /// [`Self::create_agent`] is, unless that id is in use. Concurrent
+    /// requests create one.
+    fn create_personal_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        bot_id: BotId,
+        req: CreateAgentRequest,
+    ) -> impl Future<Output = Result<KeyedCreation, Self::Err>> + Send;
 
     /// Give `user_id` their default bot, created from `req` with a free
     /// handle, unless they were given one before or already have a personal
@@ -308,6 +318,33 @@ pub trait BotRepo: Send + Sync + 'static {
     /// Mark a token as used.
     fn mark_token_used(&self, token_id: Uuid)
     -> impl Future<Output = Result<(), Self::Err>> + Send;
+}
+
+/// What became of creating a personal bot under an id its caller chose.
+#[derive(Debug, Clone)]
+pub enum KeyedCreation {
+    /// It was created now.
+    Created(Agent),
+    /// The user's live bot already had the id.
+    Existing(Agent),
+    /// The id belongs to a deleted bot or to one that is not the user's.
+    IdTaken,
+}
+
+/// Creating a personal bot under an id its caller chose, so that repeating an
+/// operation finds the bot it already made.
+///
+/// Trusted in-process callers only: no route may take the id from a request.
+pub trait KeyedPersonalBots: Send + Sync + 'static {
+    /// The user's personal bot `bot_id`, created from `bot` when there is
+    /// none. A bot that exists is returned as it is now. An id that was used
+    /// for another bot, or for one since deleted, is [`BotError::NotFound`].
+    fn create_personal_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        bot_id: BotId,
+        bot: NewPersonalBot,
+    ) -> impl Future<Output = Result<Agent, BotError>> + Send;
 }
 
 /// Durable record of who has been given their default bot.
