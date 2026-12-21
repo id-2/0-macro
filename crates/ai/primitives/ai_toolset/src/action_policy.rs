@@ -60,6 +60,8 @@ pub enum ActionType {
     StartWork,
     /// Using an app outside Rox.
     UseConnectedApp,
+    /// Typing, clicking and submitting on a website.
+    ActOnWebsite,
     /// Changing account, team and integration settings.
     ChangeSettings,
 }
@@ -115,6 +117,7 @@ impl ActionType {
             Self::ManagePeople => "Change people or channels",
             Self::StartWork => "Start work",
             Self::UseConnectedApp => "Use a connected app",
+            Self::ActOnWebsite => "Act on a website",
             Self::ChangeSettings => "Change settings",
         }
     }

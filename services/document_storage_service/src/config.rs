@@ -74,6 +74,9 @@ maybe_env_vars! {
     /// ARN of the asymmetric KMS key (ECC_NIST_P256) that signs the ES256
     /// OpenBao service JWTs; local stacks may name it by alias. Not a secret.
     pub struct PasswordsJwtKmsKeyId;
+    /// ARN of the KMS key that seals the logins of bots' browsers; local stacks
+    /// may name it by alias. Not a secret. Without it no login is stored.
+    pub struct BotBrowserLoginKmsKeyId;
     /// Rollout gate for entities owned by bots or teams.
     pub struct EnableNonUserOwners;
     /// Optional name of the LiveKit agent to dispatch for call transcription.
@@ -106,6 +109,7 @@ pub struct Config {
     pub openbao_address: OpenbaoAddress,
     pub passwords_jwt_issuer: PasswordsJwtIssuer,
     pub passwords_jwt_kms_key_id: PasswordsJwtKmsKeyId,
+    pub bot_browser_login_kms_key_id: BotBrowserLoginKmsKeyId,
     /// Required PostHog project key for backend feature flags.
     pub posthog_api_key: PosthogApiKey,
     /// PostHog host (optional)

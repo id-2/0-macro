@@ -16,6 +16,7 @@ mod test;
 
 use ai_toolset::{AsyncToolCollection, RequestContext, ToolCallError};
 use bots_core::models::BotId;
+use bots_core::personal_settings::PersonalBotSettingsReader;
 use bots_core::ports::{BotError, BotService};
 use bots_core::proposals::{BotCaller, BotChangeGate, PROPOSED_NOT_APPLIED, RequestedChange};
 use configure_agent::ConfigureAgent;
@@ -38,9 +39,10 @@ use {
 pub use configure_agent::{AgentHarnessOption, ConfigureAgentResponse};
 pub use list_agents::ListAgentsResponse;
 pub use types::{
-    AgentChannelScopeSummary, AgentMcpScopeSummary, AgentMcpServerSummary, AgentSummary,
-    BOT_WEBHOOK_SCOPE, BOT_WEBHOOK_SCOPE_HEADER, BOT_WEBHOOK_TOKEN_HEADER, BotOwnerSummary,
-    BotSummary, BotWebhook, CreatedBotChannelSetup,
+    ActionModeSummary, AgentChannelScopeSummary, AgentMcpScopeSummary, AgentMcpServerSummary,
+    AgentSummary, BOT_WEBHOOK_SCOPE, BOT_WEBHOOK_SCOPE_HEADER, BOT_WEBHOOK_TOKEN_HEADER,
+    BotOwnerSummary, BotPauseSummary, BotProposalSummary, BotSkillSummary, BotSummary, BotWebhook,
+    CreatedBotChannelSetup, PersonalBotSummary,
 };
 
 /// Dependencies shared by bot-management AI tools.
@@ -53,6 +55,8 @@ where
     pub service: Arc<Svc>,
     /// Entity access service used to verify channel membership at the edge.
     pub entity_access_service: Arc<AccessSvc>,
+    /// What the owners of personal bots chose for them.
+    pub personal_settings: Arc<dyn PersonalBotSettingsReader>,
     /// Public document-storage service base URL used to construct webhook URLs.
     pub document_storage_service_url: String,
     /// The agent the tools run for, named on the proposals they leave. Hosts
@@ -69,6 +73,7 @@ where
         Self {
             service: self.service.clone(),
             entity_access_service: self.entity_access_service.clone(),
+            personal_settings: self.personal_settings.clone(),
             document_storage_service_url: self.document_storage_service_url.clone(),
             actor: self.actor,
         }
@@ -84,11 +89,13 @@ where
     pub fn new(
         service: Svc,
         entity_access_service: AccessSvc,
+        personal_settings: Arc<dyn PersonalBotSettingsReader>,
         document_storage_service_url: String,
     ) -> Self {
         Self {
             service: Arc::new(service),
             entity_access_service: Arc::new(entity_access_service),
+            personal_settings,
             document_storage_service_url: document_storage_service_url
                 .trim_end_matches('/')
                 .to_string(),

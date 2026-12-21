@@ -97,6 +97,8 @@ const SESSION: Operations = &[
     ("POST", "/agent-sessions/{session_id}/ui-commands"),
     ("POST", "/agent-sessions/{session_id}/views"),
     ("PUT", "/bots/{bot_id}/action-modes/{action_type}"),
+    ("DELETE", "/bots/{bot_id}/browser/logins/{site}"),
+    ("DELETE", "/bots/{bot_id}/browser/sites/{site}"),
 ];
 
 /// What the bot remembers.
@@ -117,6 +119,8 @@ const BOT_SETTINGS: Operations = &[
     ("POST", "/bots/{bot_id}/proposals"),
     ("POST", "/bots/{bot_id}/resume"),
     ("PUT", "/bots/{bot_id}/skills/{skill_id}"),
+    // Its route lets a program only turn it off.
+    ("PUT", "/scheduled-actions/initiative/bots/{bot_id}"),
 ];
 
 /// Changes to the owner's own items that reach nobody else.
@@ -133,6 +137,7 @@ const EDIT_WORKSPACE: Operations = &[
     ("PATCH", "/annotations/anchors"),
     ("POST", "/annotations/anchors/document/{document_id}"),
     ("POST", "/api/file"),
+    ("PUT", "/api/file"),
     ("PUT", "/api/file/{file_id}"),
     ("POST", "/bots/default"),
     ("PUT", "/calendars/{calendar_id}/color"),
@@ -607,8 +612,10 @@ const START_WORK: Operations = &[
     ("POST", "/scheduled-actions/spawn"),
     ("PUT", "/scheduled-actions/{id}"),
     ("POST", "/scheduled-actions/{id}/detach"),
+    ("POST", "/scheduled-actions/{id}/dry-run"),
     ("PUT", "/scheduled-actions/{id}/enabled"),
     ("POST", "/scheduled-actions/{id}/execute"),
+    ("PUT", "/scheduled-actions/{id}/preferences"),
     ("POST", "/scheduled-actions/{id}/template/activate"),
     ("POST", "/slack/imports"),
     ("POST", "/slack/imports/{job_id}/finalize"),
@@ -699,6 +706,8 @@ const CHANGE_SETTINGS: Operations = &[
         "/extensions/profiles/{profile}/packages/{package}/update",
     ),
     ("POST", "/extensions/profiles/{profile}/plans"),
+    ("POST", "/extensions/safe-mode"),
+    ("POST", "/extensions/safe-mode/exit"),
     ("POST", "/external-chats"),
     ("POST", "/forms/{id}/collaboration"),
     ("PATCH", "/harnesses/{harness_id}"),
@@ -880,6 +889,11 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/bots/proposals/{proposal_id}/reject"),
     ("DELETE", "/bots/{bot_id}/action-grants/{grant_id}"),
     ("POST", "/bots/{bot_id}/action-requests/{request_id}"),
+    (
+        "PUT",
+        "/bots/{bot_id}/browser/sessions/{browser_session_id}/presence",
+    ),
+    ("PUT", "/bots/{bot_id}/browser/sites/{site}"),
     ("POST", "/bots/{bot_id}/tokens"),
     ("PUT", "/codex/config"),
     ("POST", "/codex/login"),
@@ -913,6 +927,9 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/login/passwordless"),
     ("POST", "/logout"),
     ("POST", "/merge"),
+    ("PUT", "/scheduled-actions/bot-limit/bots/{bot_id}"),
+    ("POST", "/scheduled-actions/{id}/sponsorship/confirm"),
+    ("POST", "/scheduled-actions/{id}/sponsorship/revoke"),
     ("POST", "/session"),
     ("POST", "/system-status"),
     ("POST", "/team"),

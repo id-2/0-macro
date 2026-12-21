@@ -338,6 +338,42 @@ fn a_connected_tool_is_judged_by_its_name_on_either_path() {
     );
 }
 
+/// A bot looks at allowed websites by itself, and asks before it types or
+/// clicks there. It may narrow what its browser reaches, never widen it, and
+/// may not say that its owner watches.
+#[test]
+fn a_bot_reads_websites_and_asks_before_it_acts_on_one() {
+    let decided = |action: &Action| decide(action, &moment(action));
+    let tool = |name: &str| {
+        decided(&Action::tool(
+            &format!("ext__rox_agent_browser__browser_{name}"),
+            &json!({}),
+        ))
+    };
+    for name in ["open", "read", "preview", "request_takeover", "close"] {
+        assert_eq!(tool(name), RUN, "{name}");
+    }
+    assert_eq!(tool("run"), Decision::Ask);
+
+    let request = |method, path| decided(&Action::request(method, path, None, &Value::Null));
+    for path in [
+        "/dss/bots/1/browser/sites/example.com",
+        "/dss/bots/1/browser/logins/example.com",
+    ] {
+        assert_eq!(request("DELETE", path), RUN, "{path}");
+    }
+    for path in [
+        "/dss/bots/1/browser/sites/example.com",
+        "/dss/bots/1/browser/sessions/2/presence",
+    ] {
+        assert_eq!(
+            request("PUT", path),
+            Decision::HandOver(HandOver::Hard(HardAction::OwnerDecision)),
+            "{path}"
+        );
+    }
+}
+
 /// The entry naming the most of a path wins over one with a parameter there,
 /// under any prefix, version or encoding the services accept.
 #[test]
@@ -354,6 +390,11 @@ fn a_request_is_classed_as_its_router_would_match_it() {
     assert_eq!(
         class("POST", "/cognition/%76%31/email/send-confirmed"),
         ActionClass::Typed(ActionType::SendEmail)
+    );
+    // Storing a file, as the SDK sends it.
+    assert_eq!(
+        class("PUT", "/api/file"),
+        ActionClass::Typed(ActionType::EditWorkspace)
     );
     assert_eq!(
         class("GET", "/email/threads/1"),

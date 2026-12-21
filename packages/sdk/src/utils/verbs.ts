@@ -62,6 +62,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       agentSessionsForPullRequest getAgentSessionActivity listExecutionConnectedApps
       listConnectedAppTools listExecutionReviews listAgentSessionPullRequests getAgentSessionQueue
       listAgentSessionUpdates listCodingAgents getAgentVoices
+      listBotActionModes listBotActionGrants listBotActionRequests listBotExternalActions
     `,
     searched: 'discoverConnectedApps searchConnectedAppTools',
     created: 'createAgentSession createSessionReview',
@@ -69,7 +70,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       putAgentAutoArchivePreferences putAgentCodingPreferences putAgentDefaults putAgentSandboxSize
       chooseAgentMode
       putAgentSessionAutoArchive updateAgentSessionPermissions editQueuedAction
-      putAgentSessionSandboxSize setAgentNextWake ackTeammateEvents
+      putAgentSessionSandboxSize setAgentNextWake ackTeammateEvents setBotActionMode
     `,
     renamed: 'renameAgentSession',
     archived: 'setAgentSessionArchived',
@@ -94,14 +95,19 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     generated: 'suggestRoutine',
     checked: 'checkScheduledAction',
     listed: 'listScheduledActions listScheduledActionHistory listSuggestions',
-    read: 'getScheduledAction getScheduledActionTemplate reviewSuggestions reviewRoutineSuggestions',
+    read: `
+      getScheduledAction getScheduledActionTemplate reviewSuggestions reviewRoutineSuggestions
+      getScheduledActionDryRun getScheduledActionRunCosts getBotLimit getBotInitiative
+    `,
     created:
       'createScheduledAction spawnSubRoutine addSuggestion nameSuggestionTopic',
     deleted: 'deleteScheduledAction',
-    edited:
-      'updateScheduledAction detachScheduledAction rewriteSuggestion setScheduledActionAppearance',
+    edited: `
+      updateScheduledAction detachScheduledAction rewriteSuggestion setScheduledActionAppearance
+      setScheduledActionPreferences setBotCaps setBotInitiative
+    `,
     enabled: 'setScheduledActionEnabled activateScheduledActionTemplate',
-    ran: 'executeScheduledActionNow',
+    ran: 'executeScheduledActionNow startScheduledActionDryRun',
     stopped: 'stopScheduledActionRun',
     unshared: 'unshareScheduledActionTemplate',
     shared: 'shareScheduledActionTemplate',
@@ -115,7 +121,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
   },
   unfurl: { read: 'getUnfurl getUnfurlBulk' },
   auth: {
-    read: 'macroApiToken getReferralCode getTeam getUserInfo postProfilePictures getOwnTeamAgentCosts getTeamAgentOwnerTimeZone',
+    read: 'roxApiToken getReferralCode getTeam getUserInfo postProfilePictures getOwnTeamAgentCosts getTeamAgentOwnerTimeZone',
     listed:
       'emailConnectionProviders getTeamInvites getUserTeams getUserNamesWithEmail',
     sent: 'sendReferralCode',
@@ -147,21 +153,21 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     cancelled: 'discardCalendarReplacement',
   },
   cognition: {
-    listed: 'listSkills listImportEntities',
+    listed: 'listSkills listImportEntities listBotSkills listMemoryEntries',
     added: 'trackImportEntity',
     rejected: 'declineImportEntity',
     imported: 'importNotionPage',
     read: `
-      getUsageHandler getChatHistoryHandler getChat fetchWebPage
+      getUsageHandler getChatHistoryHandler getChat fetchWebPage getBotSpend
       getChatPermissions getUserActivity readExplicitMemory readMyActivity readSkill
     `,
     searched: 'searchWeb',
     queried: 'decisions decisionsBatch structuredCompletion',
-    created: 'createConfirmedCalendarEvent createChat',
-    deleted: 'deleteChat permanentlyDeleteChat',
+    created: 'createConfirmedCalendarEvent createChat createMemoryEntry',
+    deleted: 'deleteChat permanentlyDeleteChat deleteMemoryEntry',
     edited: `
       patchChat
-      editExplicitMemory
+      editExplicitMemory updateMemoryEntry setBotSkill
     `,
     copied: 'copyChat',
     restored: 'revertDeleteChat',
@@ -268,6 +274,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     `,
     listed: `
       eventCatalog listAccountManagers listAgents listBots listBotChannels listBotTokens listOccurrences
+      listBotProposals listBotBrowserSites listBotBrowserLogins
       listTeamCalendar listTeamOutOfOffice meetingList meetingListActive listChannelLabels
       getChannelAttachments listChannelBots getChannelParticipants getChannels listCrmBlockedDomains
       listCrmEmailPolicyHistory listCrmExcludedEmailThreads
@@ -329,6 +336,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     renamed: 'renameChannelLabel renameCrmPipeline',
     deleted: `
       cancelCrmEmailRulePreview
+      revokeBotBrowserLogin
       deleteAnchor deleteBot revokeBotToken deleteCallRecord deleteChannelLabel deleteEntityMention
       deleteChannel permanentlyDeleteDocument deleteDocument accessRequestsRemoveDirect
       externalChatRemove deleteDatabaseWebhook deleteSelfHarness deleteHarness deleteInitiative
@@ -338,6 +346,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       deleteTaskTemplate deleteProjectTemplate deleteTimeEntry deletePlannedSession
     `,
     removed: `
+      removeBotBrowserSite
       removeBotFromChannelByBot removeParticipants removeFavoriteByEntity removePinHandler
       removeCrmPipelineEntries removeCrmMailboxRecords
     `,
@@ -397,7 +406,8 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     labeled: 'setChannelLabel kbUpdateRecordTags',
     marked: 'setEmailFollowup externalChatRead',
     ran: 'claimAccountManagerToken startTimer kbRunSmartGroup',
-    stopped: 'stopTimer',
+    stopped: 'stopTimer pauseBot',
+    enabled: 'resumeBot',
     scheduled: 'planTime',
     moved: 'updatePlannedSession',
   },

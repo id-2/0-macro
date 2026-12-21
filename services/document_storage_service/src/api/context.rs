@@ -633,6 +633,10 @@ pub(crate) type DssBotsState =
     BotsRouterState<DssBotService, EntityAccessService, AuthorizationService>;
 pub(crate) type DssBotChangesState =
     bots_inbound::axum_router::BotChangesRouterState<AuthorizationService>;
+pub(crate) type DssBotBrowserAccessState = bots_inbound::browser_access::BrowserAccessRouterState<
+    bots_outbound::browser_access::PgBrowserAccess,
+    AuthorizationService,
+>;
 
 /// Type alias for the harnesses service wired into DSS.
 pub(crate) type DssHarnessService = harnesses_core::service::HarnessServiceImpl<
@@ -1265,6 +1269,7 @@ pub(crate) struct ApiContext {
     pub channel_service: Arc<DssChannelService>,
     pub bots_state: DssBotsState,
     pub bot_changes_state: DssBotChangesState,
+    pub bot_browser_access_state: DssBotBrowserAccessState,
     pub harnesses_state: DssHarnessesState,
     pub channel_bot_webhook_state: DssChannelBotWebhookState,
     pub call_state: DssCallState,

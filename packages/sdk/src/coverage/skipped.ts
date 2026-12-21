@@ -51,6 +51,10 @@ export const agentHarnessExcluded = [
   'completeClaudeSignIn', // Computer account credentials are managed in the app.
   'getClaudeMode', // Computer account credentials are managed in the app.
   'startClaudeSignIn', // Computer account credentials are managed in the app.
+  // Only the owner of a personal bot, signed in to the app, approves what it
+  // asks and takes a standing permission back; every credential is refused.
+  'answerBotActionRequest',
+  'revokeBotActionGrant',
 ] as const satisfies readonly (keyof AgentHarnessSdk)[];
 
 export const agentHarnessBacklog = [
@@ -366,6 +370,9 @@ export const scheduledActionExcluded = [
   'recordSuggestionsViewed', // The app records the person opening the feed; an agent's read is not a visit.
   'dismissRoutineSuggestion', // The app's suggestion surfaces.
   'scheduledActionHealth',
+  'getScheduledActionSponsorship', // The routine page's payer consent.
+  'confirmScheduledActionSponsorship', // Only the payer in person consents.
+  'revokeScheduledActionSponsorship', // The routine page's payer consent.
 ] as const satisfies readonly (keyof ScheduledActionSdk)[];
 
 export const scheduledActionBacklog = [
@@ -435,6 +442,37 @@ export const storageExcluded = [
   'bulkWakeupSyncServiceDocuments',
   'callWebhook',
   'createChannelScopedBot',
+  // Only the owner of a personal bot, signed in to the app, lets its browser
+  // visit a site or counts as watching its screen.
+  'addBotBrowserSite',
+  'recordBotBrowserPresence',
+  // A proposal is answered on its card in the bot's chat, never by a program.
+  'applyBotProposal',
+  'rejectBotProposal',
+  // A refused change proposes itself, so nothing needs to ask for a proposal.
+  'proposeBotChange',
+  'ensureDefaultBot', // The app makes everyone's first bot.
+  // Installing extensions and consenting to them is the person's work in the
+  // app; agents have the extension tools.
+  'extensionsAudit',
+  'extensionsCatalog',
+  'extensionsConsent',
+  'extensionsDiagnostics',
+  'extensionsDisable',
+  'extensionsEffective',
+  'extensionsEnable',
+  'extensionsInstall',
+  'extensionsPackage',
+  'extensionsPermissions',
+  'extensionsPlan',
+  'extensionsProfiles',
+  'extensionsRemove',
+  'extensionsRevoke',
+  'extensionsRollback',
+  'extensionsSafeMode',
+  'extensionsSafeModeEnter',
+  'extensionsSafeModeExit',
+  'extensionsUpdate',
   'createCollabSurfaceToken',
   'createInstructionsHandler',
   'createViewHandler',

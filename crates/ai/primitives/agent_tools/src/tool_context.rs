@@ -223,6 +223,12 @@ pub fn build_bot_tool_context(
             )),
         ),
         entity_access_service,
+        personal_settings: Arc::new(bots_outbound::personal_settings::StoredBotSettings::new(
+            pool.clone(),
+            Arc::new(skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(
+                pool,
+            )),
+        )),
         document_storage_service_url: document_storage_service_url
             .trim_end_matches('/')
             .to_string(),

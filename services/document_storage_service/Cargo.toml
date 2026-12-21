@@ -135,6 +135,7 @@ rox_env_var = { workspace = true }
 rox_middleware = { workspace = true, features = [
   "cloud_storage",
 ] }
+rox_kms = { workspace = true }
 rox_queues = { workspace = true }
 rox_sha_count_client = { workspace = true }
 rox_sync_service_jwt = { workspace = true }
@@ -396,8 +397,10 @@ task_dedup_core = {workspace = true, default-features = false}
 task_dedup_outbound = {workspace = true, default-features = false}
 
 [dev-dependencies]
+extension_manifest = { workspace = true }
 item_filters = { workspace = true, default-features = true }
 rox_db_migrator = { workspace = true }
+rox_kms = { workspace = true, features = ["fake"] }
 search_service_core = { workspace = true, default-features = false, features = ["test-utils"] }
 search_types = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }

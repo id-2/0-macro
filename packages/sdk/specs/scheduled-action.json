@@ -229,6 +229,134 @@
         }
       }
     },
+    "/scheduled-actions/bot-limit": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "operationId": "get_bot_limit",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotLimit"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The limit can't be read now",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/bot-limit/bots/{bot_id}": {
+      "put": {
+        "tags": ["scheduled actions"],
+        "summary": "Change what one of the user's bots may spend in a day and in a run. Its\nautomations stop or resume to match at once.",
+        "operationId": "set_bot_caps",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "ID of one of the user's personal bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotCapsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotLimit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program asked; only the owner may",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bot",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The limit can't be read now",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/catalog": {
       "get": {
         "tags": ["scheduled actions"],
@@ -669,6 +797,134 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/initiative/bots/{bot_id}": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "summary": "Whether one of the user's bots looks through their services each working\nmorning and proposes things in its chat.",
+        "operationId": "get_bot_initiative",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "ID of one of the user's personal bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Initiative"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bot",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["scheduled actions"],
+        "summary": "Let one of the user's bots look for things to propose, or stop it.",
+        "operationId": "set_bot_initiative",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "ID of one of the user's personal bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitiative"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Initiative"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program asked to turn it on; only the owner may",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bot",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1536,6 +1792,180 @@
         }
       }
     },
+    "/scheduled-actions/{id}/dry-run": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "operationId": "get_scheduled_action_dry_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The routine's latest trial, in progress or over, with what it drafted; null when it has none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DryRunView"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["scheduled actions"],
+        "summary": "Try a personal bot's routine out now: it does its work, and whatever it\nwould send or change outside is only drafted. One its owner starts lets\nthem switch the routine on; one a program starts doesn't.",
+        "operationId": "start_scheduled_action_dry_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of a personal bot's routine",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InProgressExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a personal bot's routine",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The daily limit for the owner's bots is used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is already running, or something other than not being tried out stops it",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The routine's apps aren't all connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineAppsErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The daily limit can't be read; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/{id}/enabled": {
       "put": {
         "tags": ["scheduled actions"],
@@ -1598,6 +2028,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoutineLimitErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program asked to switch a personal bot's routine on: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
                 }
               }
             }
@@ -1682,7 +2122,7 @@
             }
           },
           "402": {
-            "description": "AI allowance exhausted",
+            "description": "AI allowance exhausted, or the daily limit for the owner's bots",
             "content": {
               "application/json": {
                 "schema": {
@@ -1702,7 +2142,7 @@
             }
           },
           "409": {
-            "description": "Action is already running",
+            "description": "Action is already running, or something blocks it",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1806,6 +2246,153 @@
         }
       }
     },
+    "/scheduled-actions/{id}/preferences": {
+      "put": {
+        "tags": ["scheduled actions"],
+        "summary": "Change the priority and notifications of a personal bot's routine; absent\nfields stay as they are.",
+        "operationId": "set_scheduled_action_preferences",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutinePreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a personal bot's routine",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program asked for another priority: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/run-costs": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "summary": "What an automation's runs cost, for telling what the next may cost.",
+        "operationId": "get_scheduled_action_run_costs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of an automation of one of the user's bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What its latest completed runs cost; null without any, or when it isn't an automation of the user's bot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RunCosts"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Spend can't be read now",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/{id}/runs/usage": {
       "post": {
         "tags": ["scheduled actions"],
@@ -1867,6 +2454,269 @@
           },
           "404": {
             "description": "No such routine",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/sponsorship": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "operationId": "get_scheduled_action_sponsorship",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the responsible owner in their own session may view payment sponsorship",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/sponsorship/confirm": {
+      "post": {
+        "tags": ["scheduled actions"],
+        "operationId": "confirm_scheduled_action_sponsorship",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSponsorshipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ceiling or term",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Responsible payer is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the responsible owner in their own session may confirm payment sponsorship",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/sponsorship/revoke": {
+      "post": {
+        "tags": ["scheduled actions"],
+        "operationId": "revoke_scheduled_action_sponsorship",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the scheduled action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RevokeSponsorshipRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SponsorshipView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the responsible owner in their own session may revoke payment sponsorship",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
             "content": {
               "text/plain": {
                 "schema": {
@@ -3809,6 +4659,31 @@
         ],
         "description": "A routine may run on one trigger or any of several schedules and Macro events."
       },
+      "AgentChannelScope": {
+        "type": "string",
+        "description": "Whether an agent is available everywhere or only in selected channels.",
+        "enum": ["all", "selected"]
+      },
+      "AgentChannelSelection": {
+        "type": "object",
+        "description": "Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.",
+        "required": ["channel_scope"],
+        "properties": {
+          "channel_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Selected channels. Must be non-empty only for `selected` scope."
+          },
+          "channel_scope": {
+            "$ref": "#/components/schemas/AgentChannelScope",
+            "description": "Whether the agent is global or channel-specific."
+          }
+        },
+        "additionalProperties": false
+      },
       "AgentMcpServer": {
         "type": "object",
         "description": "One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.",
@@ -3823,6 +4698,40 @@
             "description": "Display name, e.g. `Linear`."
           }
         }
+      },
+      "AgentMcpServers": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Whatever apps the person running the session has connected.",
+            "required": ["scope"],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": ["owner_connections"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Exactly these apps, connected or not.",
+            "required": ["servers", "scope"],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": ["selected"]
+              },
+              "servers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentMcpServer"
+                },
+                "description": "The apps, in the order the agent's author picked them."
+              }
+            }
+          }
+        ],
+        "description": "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
       },
       "AgentStep": {
         "type": "object",
@@ -3992,6 +4901,293 @@
           }
         },
         "additionalProperties": false
+      },
+      "BlockReason": {
+        "type": "string",
+        "description": "Why a bot's routine doesn't run although its owner has it on.",
+        "enum": [
+          "bot_paused",
+          "failures",
+          "daily_limit",
+          "bot_cap",
+          "missing_connection",
+          "needs_login",
+          "plan_limit",
+          "awaiting_dry_run"
+        ]
+      },
+      "BotCapsChange": {
+        "type": "object",
+        "description": "A change of a bot's caps: absent leaves a cap as it is, `null` removes it.",
+        "properties": {
+          "dailyCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "The daily cap, in micro-dollars."
+          },
+          "runCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "The cap of one run, in micro-dollars."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotChangeProposed": {
+        "type": "object",
+        "description": "How a route answers a program that asked for a change only the bot's owner\ncan make. Nothing changed; the change waits as a proposal.",
+        "required": ["message", "proposal"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "What happened and what to do next."
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/BotProposal",
+            "description": "The proposal the owner can apply or reject."
+          }
+        }
+      },
+      "BotEdit": {
+        "type": "object",
+        "description": "The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.",
+        "properties": {
+          "auto_accept_permissions": {
+            "type": ["boolean", "null"],
+            "description": "Whether its sessions approve permission requests without asking."
+          },
+          "avatar_url": {
+            "type": ["string", "null"],
+            "description": "Avatar URL. Empty for none."
+          },
+          "channels": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentChannelSelection",
+                "description": "Where the bot can be mentioned."
+              }
+            ]
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "Description. Empty for none."
+          },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Mention handle."
+          },
+          "instructions": {
+            "type": ["string", "null"],
+            "description": "Instructions, whole."
+          },
+          "is_coding": {
+            "type": ["boolean", "null"],
+            "description": "Whether it works in a repository."
+          },
+          "mcp": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentMcpServers",
+                "description": "Which connected apps its sessions get."
+              }
+            ]
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "Display name."
+          }
+        }
+      },
+      "BotId": {
+        "type": "string"
+      },
+      "BotLimit": {
+        "type": "object",
+        "description": "A user's daily limit for their bots, and what is spent of it. Amounts are\nmicro-dollars.",
+        "required": [
+          "limitMicros",
+          "source",
+          "spentMicros",
+          "remainingMicros",
+          "level",
+          "resetsAt",
+          "defaultRunCapMicros",
+          "bots"
+        ],
+        "properties": {
+          "bots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotLimitBot"
+            },
+            "description": "Each of the user's bots."
+          },
+          "defaultRunCapMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What one run may spend when its bot has no cap for a run."
+          },
+          "level": {
+            "$ref": "#/components/schemas/LimitLevel",
+            "description": "What is stopped now."
+          },
+          "limitMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The day's limit."
+          },
+          "remainingMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What is left today."
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the limit starts again: midnight UTC."
+          },
+          "source": {
+            "$ref": "#/components/schemas/LimitSource",
+            "description": "Who set it."
+          },
+          "spentMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What the bots' background work spent today. Conversations don't count."
+          }
+        }
+      },
+      "BotLimitBot": {
+        "type": "object",
+        "description": "One bot's part in its owner's limit.",
+        "required": ["botId", "spentMicros"],
+        "properties": {
+          "botId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bot."
+          },
+          "dailyCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Its own daily cap, when its owner set one."
+          },
+          "runCapMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "What one of its runs may spend, when its owner set that."
+          },
+          "spentMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What its background work spent today."
+          }
+        }
+      },
+      "BotProposal": {
+        "type": "object",
+        "description": "A change waiting for, or answered by, the owner of the bot.",
+        "required": ["id", "change", "status", "created_at", "expires_at"],
+        "properties": {
+          "bot_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotId",
+                "description": "The bot to change. Null for a new bot until it is created."
+              }
+            ]
+          },
+          "change": {
+            "$ref": "#/components/schemas/ProposedChange",
+            "description": "The change."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was proposed."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it can no longer be applied."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Proposal id."
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotEdit",
+                "description": "The values an edit replaces."
+              }
+            ]
+          },
+          "proposed_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotId",
+                "description": "The agent whose program asked, when that is known."
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus",
+            "description": "What became of it."
+          },
+          "subject": {
+            "type": ["string", "null"],
+            "description": "The name of the skill, routine or channel the change is about."
+          }
+        }
+      },
+      "BotRoutine": {
+        "type": "object",
+        "description": "How a routine belongs to its owner's personal bot.",
+        "required": ["bot_id", "priority", "quiet", "block_reasons"],
+        "properties": {
+          "block_reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockReason"
+            },
+            "description": "What keeps it from running now; it runs only when this is empty."
+          },
+          "bot_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bot. It runs the routine's only step."
+          },
+          "priority": {
+            "$ref": "#/components/schemas/RoutinePriority",
+            "description": "Which routines stop first as the owner's daily limit runs out."
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "Successful runs send no notification; failures always do."
+          }
+        }
+      },
+      "BotRoutinePriority": {
+        "type": "string",
+        "description": "Which of a bot's routines stop first as its owner's daily limit runs out.",
+        "enum": ["normal", "important"]
       },
       "CatalogEntry": {
         "type": "object",
@@ -4314,6 +5510,23 @@
           }
         ],
         "description": "Why an event-triggered run was skipped before it started."
+      },
+      "ConfirmSponsorshipRequest": {
+        "type": "object",
+        "description": "Request payload from the responsible user confirming payment sponsorship.",
+        "required": ["ceilingMicroUsd"],
+        "properties": {
+          "ceilingMicroUsd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Maximum spend authorized under these terms in micro-USD (must be > 0)."
+          },
+          "endsAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Optional expiration timestamp; must be in the future if present."
+          }
+        }
       },
       "CreatedItem": {
         "type": "object",
@@ -4792,6 +6005,32 @@
         "description": "Where a background draft is now; `removed` once cancelled or discarded.",
         "enum": ["drafting", "ready", "failed", "removed"]
       },
+      "DraftedAction": {
+        "type": "object",
+        "description": "Something a trial would have done outside Rox.",
+        "required": ["summary", "recipients"],
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "description": "The type of action, e.g. `send_email`; absent for one no type names,\nwhich the routine will ask about each time."
+          },
+          "content": {
+            "type": "object",
+            "description": "Exactly what it would have sent; absent when that is too large to keep."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Whom it would reach."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What it would do, in one line."
+          }
+        }
+      },
       "DraftedRoutine": {
         "type": "object",
         "description": "A drafted routine.",
@@ -4885,6 +6124,52 @@
           "step": {
             "$ref": "#/components/schemas/RoutineStep",
             "description": "The step, in the shape a routine's task holds it."
+          }
+        }
+      },
+      "DryRunView": {
+        "type": "object",
+        "description": "A routine's latest trial, for its owner.",
+        "required": [
+          "run_id",
+          "status",
+          "by_person",
+          "current",
+          "started_at",
+          "drafts"
+        ],
+        "properties": {
+          "by_person": {
+            "type": "boolean",
+            "description": "Whether the owner started it themselves."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Whether it tried out what the routine does now. An older one doesn't\nlet it be switched on."
+          },
+          "drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftedAction"
+            },
+            "description": "What it would have done outside Rox, in order."
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The run, which is also its agent session's id."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus",
+            "description": "Where it is, or how it ended."
           }
         }
       },
@@ -5353,6 +6638,27 @@
           }
         }
       },
+      "Initiative": {
+        "type": "object",
+        "description": "Whether a bot brings proposals, and what it did.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Its owner has it on."
+          },
+          "lastDay": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "The owner's day it last looked on."
+          },
+          "lastProposedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When it last posted proposals."
+          }
+        }
+      },
       "ItemKind": {
         "type": "string",
         "description": "A kind of item a request can name.",
@@ -5406,6 +6712,16 @@
             "description": "The name as the words use it."
           }
         }
+      },
+      "LimitLevel": {
+        "type": "string",
+        "description": "How far a user's limit is spent.",
+        "enum": ["open", "warned", "spent"]
+      },
+      "LimitSource": {
+        "type": "string",
+        "description": "Who set the limit that holds for a user.",
+        "enum": ["user", "team", "platform", "default"]
       },
       "ListedRoutineUsage": {
         "allOf": [
@@ -5480,6 +6796,56 @@
         "type": "string",
         "description": "What a text knob's value names: one of its owner's items, which a client\nmatches by name or lets them pick.",
         "enum": ["tag", "channel", "label"]
+      },
+      "NewPersonalBot": {
+        "type": "object",
+        "description": "A personal bot to create.",
+        "required": [
+          "name",
+          "handle",
+          "instructions",
+          "channels",
+          "mcp",
+          "is_coding"
+        ],
+        "properties": {
+          "auto_accept_permissions": {
+            "type": ["boolean", "null"],
+            "description": "Whether its sessions approve permission requests without asking."
+          },
+          "avatar_url": {
+            "type": ["string", "null"],
+            "description": "Avatar URL."
+          },
+          "channels": {
+            "$ref": "#/components/schemas/AgentChannelSelection",
+            "description": "Where the bot can be mentioned."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "Description."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Mention handle."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Instructions."
+          },
+          "is_coding": {
+            "type": "boolean",
+            "description": "Whether it works in a repository."
+          },
+          "mcp": {
+            "$ref": "#/components/schemas/AgentMcpServers",
+            "description": "Which connected apps its sessions get."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          }
+        }
       },
       "NewSuggestion": {
         "type": "object",
@@ -5665,6 +7031,122 @@
         },
         "additionalProperties": false
       },
+      "ProposalStatus": {
+        "type": "string",
+        "description": "What became of a proposal.",
+        "enum": ["pending", "applied", "rejected", "stale", "expired"]
+      },
+      "ProposedChange": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotEdit",
+                "description": "Change the bot's profile, instructions or settings."
+              },
+              {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["edit_bot"]
+                  }
+                }
+              }
+            ],
+            "description": "Change the bot's profile, instructions or settings."
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewPersonalBot",
+                "description": "Create another personal bot."
+              },
+              {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["create_bot"]
+                  }
+                }
+              }
+            ],
+            "description": "Create another personal bot."
+          },
+          {
+            "type": "object",
+            "description": "Add the bot to a channel.",
+            "required": ["channel_id", "kind"],
+            "properties": {
+              "channel_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The channel."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["join_channel"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turn a skill on for the bot.",
+            "required": ["skill_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_skill"]
+              },
+              "skill_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The skill."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turn one of the bot's routines on.",
+            "required": ["routine_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_routine"]
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Change which of the bot's routines stop first as the daily limit runs out.",
+            "required": ["routine_id", "priority", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["set_routine_priority"]
+              },
+              "priority": {
+                "$ref": "#/components/schemas/BotRoutinePriority",
+                "description": "Its new priority."
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          }
+        ],
+        "description": "A change to a personal bot waiting for its owner."
+      },
       "RegenerationCooldown": {
         "type": "object",
         "description": "Fresh suggestions weren't started: the person asked within the hour.",
@@ -5772,6 +7254,15 @@
           }
         ],
         "description": "One suggestion AI made for the person, as a routines session reviews it."
+      },
+      "RevokeSponsorshipRequest": {
+        "type": "object",
+        "description": "Optional reason metadata when revoking sponsorship consent.",
+        "properties": {
+          "reason": {
+            "type": ["string", "null"]
+          }
+        }
       },
       "RewriteSuggestion": {
         "type": "object",
@@ -6170,6 +7661,26 @@
       "RoutineModelId": {
         "type": "string",
         "description": "A nonblank model identifier. Runtime catalogs, not the scheduler, own availability."
+      },
+      "RoutinePreferences": {
+        "type": "object",
+        "description": "The preferences of a bot's routine an owner changes; absent ones stay.",
+        "properties": {
+          "priority": {
+            "$ref": "#/components/schemas/RoutinePriority",
+            "description": "Which routines stop first as the daily limit runs out."
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "Whether successful runs send no notification."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoutinePriority": {
+        "type": "string",
+        "description": "Which of a bot's routines stop first as the owner's daily limit runs out.",
+        "enum": ["normal", "important"]
       },
       "RoutineProgram": {
         "type": "object",
@@ -6755,6 +8266,39 @@
         },
         "additionalProperties": false
       },
+      "RunCosts": {
+        "type": "object",
+        "description": "What an automation's runs cost, for telling what the next may cost.",
+        "required": [
+          "samples",
+          "medianMicros",
+          "lowestMicros",
+          "highestMicros"
+        ],
+        "properties": {
+          "highestMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The dearest run's cost, in micro-dollars."
+          },
+          "lowestMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The cheapest run's cost, in micro-dollars."
+          },
+          "medianMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The middle run's cost, in micro-dollars."
+          },
+          "samples": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The runs these are from.",
+            "minimum": 0
+          }
+        }
+      },
       "RunInfo": {
         "type": "object",
         "description": "What the run page says about a run: what started it, when it counts as\nhappening, and since when.",
@@ -6776,10 +8320,18 @@
               }
             ]
           },
+          "dry_run": {
+            "type": "boolean",
+            "description": "It was a trial: what it would have sent was only drafted."
+          },
           "previous_at": {
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the routine's previous finished run started."
+          },
+          "sample_event": {
+            "type": "boolean",
+            "description": "It was a trial of a routine that waits for an event, and none had\nhappened: its agent worked on a made-up one."
           },
           "started_by": {
             "$ref": "#/components/schemas/RunStart",
@@ -6877,6 +8429,20 @@
           "cancelling",
           "finished",
           "failed",
+          "cancelled"
+        ]
+      },
+      "RunStatus": {
+        "type": "string",
+        "description": "Where a run is, or how it ended.",
+        "enum": [
+          "running",
+          "waiting_for_owner",
+          "completed",
+          "failed",
+          "skipped",
+          "expired",
+          "limit_reached",
           "cancelled"
         ]
       },
@@ -6998,6 +8564,17 @@
           "appearance": {
             "$ref": "#/components/schemas/EntityAppearance",
             "description": "Optional presentation overrides; absent values use routine defaults."
+          },
+          "bot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotRoutine",
+                "description": "Set on a routine that belongs to its owner's personal bot."
+              }
+            ]
           },
           "claimed": {
             "type": ["string", "null"],
@@ -7187,6 +8764,18 @@
         "type": "string",
         "description": "Identifies the SDK API code was type-checked against: its version and a\nhash of its declarations, e.g. `0.2.2+18cc1c19c35c`."
       },
+      "SetInitiative": {
+        "type": "object",
+        "description": "Turns a bot's initiative on or off.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the bot looks for things to propose."
+          }
+        },
+        "additionalProperties": false
+      },
       "SetScheduledActionEnabled": {
         "type": "object",
         "required": ["enabled"],
@@ -7257,6 +8846,207 @@
           }
         },
         "additionalProperties": false
+      },
+      "SponsorshipActionSummary": {
+        "type": "object",
+        "description": "Summary of one configured action step inside a sponsored job.",
+        "required": ["kind", "title", "paid"],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SponsorshipErrorBody": {
+        "type": "object",
+        "description": "Paid scheduled run or activation blocked due to missing, changed, or revoked sponsorship.",
+        "required": ["error", "reason"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Human-readable explanation."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SponsorshipPauseReason",
+            "description": "Structured reason paid execution is paused."
+          }
+        }
+      },
+      "SponsorshipPauseReason": {
+        "type": "string",
+        "description": "Why paid runs for a schedule are currently paused or blocked.",
+        "enum": [
+          "missing_consent",
+          "scope_changed",
+          "consent_revoked",
+          "consent_expired",
+          "membership_changed",
+          "payer_unavailable",
+          "ceiling_reached"
+        ]
+      },
+      "SponsorshipStatus": {
+        "type": "string",
+        "description": "Lifecycle state of a schedule's sponsorship consent.",
+        "enum": [
+          "not_required",
+          "unconfirmed",
+          "confirmed",
+          "paused",
+          "revoked",
+          "superseded"
+        ]
+      },
+      "SponsorshipTerm": {
+        "type": "object",
+        "description": "Validity interval of a confirmed sponsorship agreement.",
+        "required": ["startsAt"],
+        "properties": {
+          "endsAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SponsorshipTriggerSummary": {
+        "type": "object",
+        "description": "Summary of schedule/event trigger conditions shown at consent review.",
+        "required": ["kind", "description", "hasConditions"],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "hasConditions": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "SponsorshipView": {
+        "type": "object",
+        "description": "Complete view returned to the responsible user in their own session.",
+        "required": [
+          "jobId",
+          "jobName",
+          "configurationRevision",
+          "requiresPaidSponsorship",
+          "enabled",
+          "status",
+          "scopeDigest",
+          "termsDigest",
+          "payerUserId",
+          "membershipGeneration",
+          "actions",
+          "triggerConditions",
+          "term",
+          "ceilingMicroUsd"
+        ],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SponsorshipActionSummary"
+            }
+          },
+          "ceilingMicroUsd": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "configurationRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confirmedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "confirmedMembershipGeneration": {
+            "type": ["integer", "null"],
+            "format": "int64"
+          },
+          "confirmedTermsDigest": {
+            "type": ["string", "null"]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "membershipGeneration": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pauseReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SponsorshipPauseReason"
+              }
+            ]
+          },
+          "pauseReasonMessage": {
+            "type": ["string", "null"]
+          },
+          "payerAccountId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "payerUserId": {
+            "type": "string"
+          },
+          "requiresPaidSponsorship": {
+            "type": "boolean"
+          },
+          "revokedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "scopeDigest": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SponsorshipStatus"
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "term": {
+            "$ref": "#/components/schemas/SponsorshipTerm"
+          },
+          "termsDigest": {
+            "type": "string"
+          },
+          "termsVersion": {
+            "type": ["integer", "null"],
+            "format": "int64"
+          },
+          "triggerConditions": {
+            "$ref": "#/components/schemas/SponsorshipTriggerSummary"
+          }
+        }
       },
       "StartDraftJobRequest": {
         "type": "object",

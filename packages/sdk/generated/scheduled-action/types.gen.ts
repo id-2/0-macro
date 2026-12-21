@@ -108,6 +108,26 @@ export type ActionTrigger = {
 };
 
 /**
+ * Whether an agent is available everywhere or only in selected channels.
+ */
+export type AgentChannelScope = 'all' | 'selected';
+
+/**
+ * Where an agent can be mentioned: everywhere its owner can use it, or
+ * exactly the listed channels.
+ */
+export type AgentChannelSelection = {
+    /**
+     * Selected channels. Must be non-empty only for `selected` scope.
+     */
+    channel_ids?: Array<string>;
+    /**
+     * Whether the agent is global or channel-specific.
+     */
+    channel_scope: AgentChannelScope;
+};
+
+/**
  * One Pipedream app an agent lists under [`AgentMcpServers::Selected`].
  *
  * Only the catalog identity is stored. Whether a given person has connected
@@ -122,6 +142,23 @@ export type AgentMcpServer = {
      * Display name, e.g. `Linear`.
      */
     server_name: string;
+};
+
+/**
+ * Which Pipedream MCP servers an agent's sessions are handed.
+ *
+ * One value for the whole choice, so a selection can never travel without
+ * its scope or a scope without its selection. Serialized with a `scope` tag,
+ * which the generated TypeScript sees as a discriminated union.
+ */
+export type AgentMcpServers = {
+    scope: 'owner_connections';
+} | {
+    scope: 'selected';
+    /**
+     * The apps, in the order the agent's author picked them.
+     */
+    servers: Array<AgentMcpServer>;
 };
 
 /**
@@ -225,6 +262,200 @@ export type AttachDraft = {
      */
     reason: string;
 };
+
+/**
+ * Why a bot's routine doesn't run although its owner has it on.
+ */
+export type BlockReason = 'bot_paused' | 'failures' | 'daily_limit' | 'bot_cap' | 'missing_connection' | 'needs_login' | 'plan_limit' | 'awaiting_dry_run';
+
+/**
+ * A change of a bot's caps: absent leaves a cap as it is, `null` removes it.
+ */
+export type BotCapsChange = {
+    /**
+     * The daily cap, in micro-dollars.
+     */
+    dailyCapMicros?: number | null;
+    /**
+     * The cap of one run, in micro-dollars.
+     */
+    runCapMicros?: number | null;
+};
+
+/**
+ * How a route answers a program that asked for a change only the bot's owner
+ * can make. Nothing changed; the change waits as a proposal.
+ */
+export type BotChangeProposed = {
+    /**
+     * What happened and what to do next.
+     */
+    message: string;
+    /**
+     * The proposal the owner can apply or reject.
+     */
+    proposal: BotProposal;
+};
+
+/**
+ * The parts of a personal bot a proposal changes; an absent one stays as it
+ * is. Its model and runtime are not among them: Rox chooses those.
+ */
+export type BotEdit = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL. Empty for none.
+     */
+    avatar_url?: string | null;
+    channels?: null | AgentChannelSelection;
+    /**
+     * Description. Empty for none.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle?: string | null;
+    /**
+     * Instructions, whole.
+     */
+    instructions?: string | null;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding?: boolean | null;
+    mcp?: null | AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name?: string | null;
+};
+
+export type BotId = string;
+
+/**
+ * A user's daily limit for their bots, and what is spent of it. Amounts are
+ * micro-dollars.
+ */
+export type BotLimit = {
+    /**
+     * Each of the user's bots.
+     */
+    bots: Array<BotLimitBot>;
+    /**
+     * What one run may spend when its bot has no cap for a run.
+     */
+    defaultRunCapMicros: number;
+    /**
+     * What is stopped now.
+     */
+    level: LimitLevel;
+    /**
+     * The day's limit.
+     */
+    limitMicros: number;
+    /**
+     * What is left today.
+     */
+    remainingMicros: number;
+    /**
+     * When the limit starts again: midnight UTC.
+     */
+    resetsAt: string;
+    /**
+     * Who set it.
+     */
+    source: LimitSource;
+    /**
+     * What the bots' background work spent today. Conversations don't count.
+     */
+    spentMicros: number;
+};
+
+/**
+ * One bot's part in its owner's limit.
+ */
+export type BotLimitBot = {
+    /**
+     * The bot.
+     */
+    botId: string;
+    /**
+     * Its own daily cap, when its owner set one.
+     */
+    dailyCapMicros?: number | null;
+    /**
+     * What one of its runs may spend, when its owner set that.
+     */
+    runCapMicros?: number | null;
+    /**
+     * What its background work spent today.
+     */
+    spentMicros: number;
+};
+
+/**
+ * A change waiting for, or answered by, the owner of the bot.
+ */
+export type BotProposal = {
+    bot_id?: null | BotId;
+    /**
+     * The change.
+     */
+    change: ProposedChange;
+    /**
+     * When it was proposed.
+     */
+    created_at: string;
+    /**
+     * When it can no longer be applied.
+     */
+    expires_at: string;
+    /**
+     * Proposal id.
+     */
+    id: string;
+    previous?: null | BotEdit;
+    proposed_by?: null | BotId;
+    /**
+     * What became of it.
+     */
+    status: ProposalStatus;
+    /**
+     * The name of the skill, routine or channel the change is about.
+     */
+    subject?: string | null;
+};
+
+/**
+ * How a routine belongs to its owner's personal bot.
+ */
+export type BotRoutine = {
+    /**
+     * What keeps it from running now; it runs only when this is empty.
+     */
+    block_reasons: Array<BlockReason>;
+    /**
+     * The bot. It runs the routine's only step.
+     */
+    bot_id: string;
+    /**
+     * Which routines stop first as the owner's daily limit runs out.
+     */
+    priority: RoutinePriority;
+    /**
+     * Successful runs send no notification; failures always do.
+     */
+    quiet: boolean;
+};
+
+/**
+ * Which of a bot's routines stop first as its owner's daily limit runs out.
+ */
+export type BotRoutinePriority = 'normal' | 'important';
 
 /**
  * One of Macro's routines, ready to start a new routine from.
@@ -446,6 +677,20 @@ export type ConditionResult = {
 };
 
 /**
+ * Request payload from the responsible user confirming payment sponsorship.
+ */
+export type ConfirmSponsorshipRequest = {
+    /**
+     * Maximum spend authorized under these terms in micro-USD (must be > 0).
+     */
+    ceilingMicroUsd: number;
+    /**
+     * Optional expiration timestamp; must be in the future if present.
+     */
+    endsAt?: string | null;
+};
+
+/**
  * Something a routine draft's session created for the routine to use, such
  * as the database it writes to: it exists whether or not the routine is
  * saved.
@@ -649,6 +894,31 @@ export type DraftUpdate = {
 export type DraftUpdateState = 'drafting' | 'ready' | 'failed' | 'removed';
 
 /**
+ * Something a trial would have done outside Rox.
+ */
+export type DraftedAction = {
+    /**
+     * The type of action, e.g. `send_email`; absent for one no type names,
+     * which the routine will ask about each time.
+     */
+    action_type?: string;
+    /**
+     * Exactly what it would have sent; absent when that is too large to keep.
+     */
+    content?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Whom it would reach.
+     */
+    recipients: Array<string>;
+    /**
+     * What it would do, in one line.
+     */
+    summary: string;
+};
+
+/**
  * A drafted routine.
  */
 export type DraftedRoutine = {
@@ -712,6 +982,35 @@ export type DraftedStep = {
      * The step, in the shape a routine's task holds it.
      */
     step: RoutineStep;
+};
+
+/**
+ * A routine's latest trial, for its owner.
+ */
+export type DryRunView = {
+    /**
+     * Whether the owner started it themselves.
+     */
+    by_person: boolean;
+    /**
+     * Whether it tried out what the routine does now. An older one doesn't
+     * let it be switched on.
+     */
+    current: boolean;
+    /**
+     * What it would have done outside Rox, in order.
+     */
+    drafts: Array<DraftedAction>;
+    finished_at?: string;
+    /**
+     * The run, which is also its agent session's id.
+     */
+    run_id: string;
+    started_at: string;
+    /**
+     * Where it is, or how it ended.
+     */
+    status: RunStatus;
 };
 
 /**
@@ -971,6 +1270,24 @@ export type InProgressExecution = {
 };
 
 /**
+ * Whether a bot brings proposals, and what it did.
+ */
+export type Initiative = {
+    /**
+     * Its owner has it on.
+     */
+    enabled: boolean;
+    /**
+     * The owner's day it last looked on.
+     */
+    lastDay?: string | null;
+    /**
+     * When it last posted proposals.
+     */
+    lastProposedAt?: string | null;
+};
+
+/**
  * A kind of item a request can name.
  */
 export type ItemKind = 'channel' | 'person' | 'project' | 'initiative' | 'document' | 'task' | 'database' | 'agent' | 'label' | 'tag' | 'channel_label';
@@ -1000,6 +1317,16 @@ export type LeftName = {
      */
     name: string;
 };
+
+/**
+ * How far a user's limit is spent.
+ */
+export type LimitLevel = 'open' | 'warned' | 'spent';
+
+/**
+ * Who set the limit that holds for a user.
+ */
+export type LimitSource = 'user' | 'team' | 'platform' | 'default';
 
 /**
  * One routine's spend in the routines list, the routines it created
@@ -1043,6 +1370,48 @@ export type NameTopic = {
  * matches by name or lets them pick.
  */
 export type NamedItemKind = 'tag' | 'channel' | 'label';
+
+/**
+ * A personal bot to create.
+ */
+export type NewPersonalBot = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL.
+     */
+    avatar_url?: string | null;
+    /**
+     * Where the bot can be mentioned.
+     */
+    channels: AgentChannelSelection;
+    /**
+     * Description.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle: string;
+    /**
+     * Instructions.
+     */
+    instructions: string;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding: boolean;
+    /**
+     * Which connected apps its sessions get.
+     */
+    mcp: AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name: string;
+};
 
 /**
  * A new suggestion, or a new version of one with the same `dedupKey`, as a
@@ -1157,6 +1526,48 @@ export type PropertySelector = {
 };
 
 /**
+ * What became of a proposal.
+ */
+export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'stale' | 'expired';
+
+/**
+ * A change to a personal bot waiting for its owner.
+ */
+export type ProposedChange = (BotEdit & {
+    kind: 'edit_bot';
+}) | (NewPersonalBot & {
+    kind: 'create_bot';
+}) | {
+    /**
+     * The channel.
+     */
+    channel_id: string;
+    kind: 'join_channel';
+} | {
+    kind: 'enable_skill';
+    /**
+     * The skill.
+     */
+    skill_id: string;
+} | {
+    kind: 'enable_routine';
+    /**
+     * The routine.
+     */
+    routine_id: string;
+} | {
+    kind: 'set_routine_priority';
+    /**
+     * Its new priority.
+     */
+    priority: BotRoutinePriority;
+    /**
+     * The routine.
+     */
+    routine_id: string;
+};
+
+/**
  * Fresh suggestions weren't started: the person asked within the hour.
  */
 export type RegenerationCooldown = {
@@ -1223,6 +1634,13 @@ export type ReviewedSuggestion = SuggestedPick & {
     reason: string;
     state: ReviewedState;
     surfaces: Array<Surface>;
+};
+
+/**
+ * Optional reason metadata when revoking sponsorship consent.
+ */
+export type RevokeSponsorshipRequest = {
+    reason?: string | null;
 };
 
 /**
@@ -1512,6 +1930,25 @@ export type RoutineLimitErrorBody = {
  * A nonblank model identifier. Runtime catalogs, not the scheduler, own availability.
  */
 export type RoutineModelId = string;
+
+/**
+ * The preferences of a bot's routine an owner changes; absent ones stay.
+ */
+export type RoutinePreferences = {
+    /**
+     * Which routines stop first as the daily limit runs out.
+     */
+    priority?: RoutinePriority;
+    /**
+     * Whether successful runs send no notification.
+     */
+    quiet?: boolean;
+};
+
+/**
+ * Which of a bot's routines stop first as the owner's daily limit runs out.
+ */
+export type RoutinePriority = 'normal' | 'important';
 
 /**
  * What a routine does each time it runs.
@@ -1870,6 +2307,28 @@ export type RoutinesUsageRequest = {
 };
 
 /**
+ * What an automation's runs cost, for telling what the next may cost.
+ */
+export type RunCosts = {
+    /**
+     * The dearest run's cost, in micro-dollars.
+     */
+    highestMicros: number;
+    /**
+     * The cheapest run's cost, in micro-dollars.
+     */
+    lowestMicros: number;
+    /**
+     * The middle run's cost, in micro-dollars.
+     */
+    medianMicros: number;
+    /**
+     * The runs these are from.
+     */
+    samples: number;
+};
+
+/**
  * What the run page says about a run: what started it, when it counts as
  * happening, and since when.
  */
@@ -1880,9 +2339,18 @@ export type RunInfo = {
     at: string;
     code_acts_as?: null | CodeIdentity;
     /**
+     * It was a trial: what it would have sent was only drafted.
+     */
+    dry_run?: boolean;
+    /**
      * When the routine's previous finished run started.
      */
     previous_at?: string | null;
+    /**
+     * It was a trial of a routine that waits for an event, and none had
+     * happened: its agent worked on a made-up one.
+     */
+    sample_event?: boolean;
     /**
      * What started it.
      */
@@ -1946,6 +2414,11 @@ export type RunStart = {
  * A run's state without its data: how it is stored and served.
  */
 export type RunStateName = 'starting' | 'running' | 'waiting' | 'stopping' | 'cancelling' | 'finished' | 'failed' | 'cancelled';
+
+/**
+ * Where a run is, or how it ended.
+ */
+export type RunStatus = 'running' | 'waiting_for_owner' | 'completed' | 'failed' | 'skipped' | 'expired' | 'limit_reached' | 'cancelled';
 
 /**
  * One of the routine's own runs in the window.
@@ -2018,6 +2491,7 @@ export type ScheduledAction = {
      * Optional presentation overrides; absent values use routine defaults.
      */
     appearance?: EntityAppearance;
+    bot?: null | BotRoutine;
     claimed?: string | null;
     /**
      * Independent of execution bookkeeping in `updated_at`.
@@ -2120,6 +2594,16 @@ export type ScheduledActionUpdate = {
  */
 export type SdkFingerprint = string;
 
+/**
+ * Turns a bot's initiative on or off.
+ */
+export type SetInitiative = {
+    /**
+     * Whether the bot looks for things to propose.
+     */
+    enabled: boolean;
+};
+
 export type SetScheduledActionEnabled = {
     enabled: boolean;
 };
@@ -2170,6 +2654,86 @@ export type SpawnSubRoutine = {
      */
     subRoutine: string;
     trigger?: null | ActionTrigger;
+};
+
+/**
+ * Summary of one configured action step inside a sponsored job.
+ */
+export type SponsorshipActionSummary = {
+    kind: string;
+    paid: boolean;
+    target?: string | null;
+    title: string;
+};
+
+/**
+ * Paid scheduled run or activation blocked due to missing, changed, or revoked sponsorship.
+ */
+export type SponsorshipErrorBody = {
+    /**
+     * Human-readable explanation.
+     */
+    error: string;
+    /**
+     * Structured reason paid execution is paused.
+     */
+    reason: SponsorshipPauseReason;
+};
+
+/**
+ * Why paid runs for a schedule are currently paused or blocked.
+ */
+export type SponsorshipPauseReason = 'missing_consent' | 'scope_changed' | 'consent_revoked' | 'consent_expired' | 'membership_changed' | 'payer_unavailable' | 'ceiling_reached';
+
+/**
+ * Lifecycle state of a schedule's sponsorship consent.
+ */
+export type SponsorshipStatus = 'not_required' | 'unconfirmed' | 'confirmed' | 'paused' | 'revoked' | 'superseded';
+
+/**
+ * Validity interval of a confirmed sponsorship agreement.
+ */
+export type SponsorshipTerm = {
+    endsAt?: string | null;
+    startsAt: string;
+};
+
+/**
+ * Summary of schedule/event trigger conditions shown at consent review.
+ */
+export type SponsorshipTriggerSummary = {
+    description: string;
+    hasConditions: boolean;
+    kind: string;
+};
+
+/**
+ * Complete view returned to the responsible user in their own session.
+ */
+export type SponsorshipView = {
+    actions: Array<SponsorshipActionSummary>;
+    ceilingMicroUsd: number;
+    configurationRevision: number;
+    confirmedAt?: string | null;
+    confirmedMembershipGeneration?: number | null;
+    confirmedTermsDigest?: string | null;
+    enabled: boolean;
+    jobId: string;
+    jobName: string;
+    membershipGeneration: number;
+    pauseReason?: null | SponsorshipPauseReason;
+    pauseReasonMessage?: string | null;
+    payerAccountId?: string | null;
+    payerUserId: string;
+    requiresPaidSponsorship: boolean;
+    revokedAt?: string | null;
+    scopeDigest: string;
+    status: SponsorshipStatus;
+    teamId?: string | null;
+    term: SponsorshipTerm;
+    termsDigest: string;
+    termsVersion?: number | null;
+    triggerConditions: SponsorshipTriggerSummary;
 };
 
 /**
@@ -2873,6 +3437,66 @@ export type CreateScheduledActionResponses = {
 
 export type CreateScheduledActionResponse = CreateScheduledActionResponses[keyof CreateScheduledActionResponses];
 
+export type GetBotLimitData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/scheduled-actions/bot-limit';
+};
+
+export type GetBotLimitErrors = {
+    401: string;
+    /**
+     * The limit can't be read now
+     */
+    503: string;
+};
+
+export type GetBotLimitError = GetBotLimitErrors[keyof GetBotLimitErrors];
+
+export type GetBotLimitResponses = {
+    200: BotLimit;
+};
+
+export type GetBotLimitResponse = GetBotLimitResponses[keyof GetBotLimitResponses];
+
+export type SetBotCapsData = {
+    body: BotCapsChange;
+    path: {
+        /**
+         * ID of one of the user's personal bots
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/bot-limit/bots/{bot_id}';
+};
+
+export type SetBotCapsErrors = {
+    400: string;
+    401: string;
+    /**
+     * A program asked; only the owner may
+     */
+    403: string;
+    /**
+     * No such bot
+     */
+    404: string;
+    /**
+     * The limit can't be read now
+     */
+    503: string;
+};
+
+export type SetBotCapsError = SetBotCapsErrors[keyof SetBotCapsErrors];
+
+export type SetBotCapsResponses = {
+    200: BotLimit;
+};
+
+export type SetBotCapsResponse = SetBotCapsResponses[keyof SetBotCapsResponses];
+
 export type RoutineCatalogData = {
     body?: never;
     path?: never;
@@ -3081,6 +3705,67 @@ export type DraftRoutineResponses = {
 };
 
 export type DraftRoutineResponse = DraftRoutineResponses[keyof DraftRoutineResponses];
+
+export type GetBotInitiativeData = {
+    body?: never;
+    path: {
+        /**
+         * ID of one of the user's personal bots
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/initiative/bots/{bot_id}';
+};
+
+export type GetBotInitiativeErrors = {
+    401: string;
+    /**
+     * No such bot
+     */
+    404: string;
+};
+
+export type GetBotInitiativeError = GetBotInitiativeErrors[keyof GetBotInitiativeErrors];
+
+export type GetBotInitiativeResponses = {
+    200: Initiative;
+};
+
+export type GetBotInitiativeResponse = GetBotInitiativeResponses[keyof GetBotInitiativeResponses];
+
+export type SetBotInitiativeData = {
+    body: SetInitiative;
+    path: {
+        /**
+         * ID of one of the user's personal bots
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/initiative/bots/{bot_id}';
+};
+
+export type SetBotInitiativeErrors = {
+    400: string;
+    401: string;
+    /**
+     * A program asked to turn it on; only the owner may
+     */
+    403: string;
+    /**
+     * No such bot
+     */
+    404: string;
+};
+
+export type SetBotInitiativeError = SetBotInitiativeErrors[keyof SetBotInitiativeErrors];
+
+export type SetBotInitiativeResponses = {
+    200: Initiative;
+};
+
+export type SetBotInitiativeResponse = SetBotInitiativeResponses[keyof SetBotInitiativeResponses];
 
 export type SpawnSubRoutineData = {
     body: SpawnSubRoutine;
@@ -3469,6 +4154,81 @@ export type DetachScheduledActionResponses = {
 
 export type DetachScheduledActionResponse = DetachScheduledActionResponses[keyof DetachScheduledActionResponses];
 
+export type GetScheduledActionDryRunData = {
+    body?: never;
+    path: {
+        /**
+         * ID of the scheduled action
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/dry-run';
+};
+
+export type GetScheduledActionDryRunErrors = {
+    401: string;
+    404: string;
+    500: string;
+};
+
+export type GetScheduledActionDryRunError = GetScheduledActionDryRunErrors[keyof GetScheduledActionDryRunErrors];
+
+export type GetScheduledActionDryRunResponses = {
+    /**
+     * The routine's latest trial, in progress or over, with what it drafted; null when it has none
+     */
+    200: null | DryRunView;
+};
+
+export type GetScheduledActionDryRunResponse = GetScheduledActionDryRunResponses[keyof GetScheduledActionDryRunResponses];
+
+export type StartScheduledActionDryRunData = {
+    body?: never;
+    path: {
+        /**
+         * ID of a personal bot's routine
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/dry-run';
+};
+
+export type StartScheduledActionDryRunErrors = {
+    /**
+     * Not a personal bot's routine
+     */
+    400: string;
+    401: string;
+    /**
+     * The daily limit for the owner's bots is used up
+     */
+    402: AiAdmissionErrorBody;
+    404: string;
+    /**
+     * It is already running, or something other than not being tried out stops it
+     */
+    409: string;
+    /**
+     * The routine's apps aren't all connected
+     */
+    422: RoutineAppsErrorBody;
+    500: string;
+    /**
+     * The daily limit can't be read; retry later
+     */
+    503: AiAdmissionErrorBody;
+};
+
+export type StartScheduledActionDryRunError = StartScheduledActionDryRunErrors[keyof StartScheduledActionDryRunErrors];
+
+export type StartScheduledActionDryRunResponses = {
+    200: InProgressExecution;
+};
+
+export type StartScheduledActionDryRunResponse = StartScheduledActionDryRunResponses[keyof StartScheduledActionDryRunResponses];
+
 export type SetScheduledActionEnabledData = {
     body: SetScheduledActionEnabled;
     path: {
@@ -3488,6 +4248,10 @@ export type SetScheduledActionEnabledErrors = {
      * The owner's plan allows no more active routines
      */
     402: RoutineLimitErrorBody;
+    /**
+     * A program asked to switch a personal bot's routine on: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
     404: string;
     /**
      * Configuration changed or execution is active
@@ -3520,12 +4284,12 @@ export type ExecuteScheduledActionNowErrors = {
     400: string;
     401: string;
     /**
-     * AI allowance exhausted
+     * AI allowance exhausted, or the daily limit for the owner's bots
      */
     402: AiAdmissionErrorBody;
     404: string;
     /**
-     * Action is already running
+     * Action is already running, or something blocks it
      */
     409: string;
     /**
@@ -3573,6 +4337,71 @@ export type ListScheduledActionHistoryResponses = {
 
 export type ListScheduledActionHistoryResponse = ListScheduledActionHistoryResponses[keyof ListScheduledActionHistoryResponses];
 
+export type SetScheduledActionPreferencesData = {
+    body: RoutinePreferences;
+    path: {
+        /**
+         * ID of the scheduled action
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/preferences';
+};
+
+export type SetScheduledActionPreferencesErrors = {
+    /**
+     * Not a personal bot's routine
+     */
+    400: string;
+    401: string;
+    /**
+     * A program asked for another priority: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
+    404: string;
+    500: string;
+};
+
+export type SetScheduledActionPreferencesError = SetScheduledActionPreferencesErrors[keyof SetScheduledActionPreferencesErrors];
+
+export type SetScheduledActionPreferencesResponses = {
+    200: ScheduledActionResponse;
+};
+
+export type SetScheduledActionPreferencesResponse = SetScheduledActionPreferencesResponses[keyof SetScheduledActionPreferencesResponses];
+
+export type GetScheduledActionRunCostsData = {
+    body?: never;
+    path: {
+        /**
+         * ID of an automation of one of the user's bots
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/run-costs';
+};
+
+export type GetScheduledActionRunCostsErrors = {
+    401: string;
+    /**
+     * Spend can't be read now
+     */
+    503: string;
+};
+
+export type GetScheduledActionRunCostsError = GetScheduledActionRunCostsErrors[keyof GetScheduledActionRunCostsErrors];
+
+export type GetScheduledActionRunCostsResponses = {
+    /**
+     * What its latest completed runs cost; null without any, or when it isn't an automation of the user's bot
+     */
+    200: null | RunCosts;
+};
+
+export type GetScheduledActionRunCostsResponse = GetScheduledActionRunCostsResponses[keyof GetScheduledActionRunCostsResponses];
+
 export type GetScheduledActionRunUsageData = {
     body: RunUsageRequest;
     path: {
@@ -3608,6 +4437,105 @@ export type GetScheduledActionRunUsageResponses = {
 };
 
 export type GetScheduledActionRunUsageResponse = GetScheduledActionRunUsageResponses[keyof GetScheduledActionRunUsageResponses];
+
+export type GetScheduledActionSponsorshipData = {
+    body?: never;
+    path: {
+        /**
+         * ID of the scheduled action
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/sponsorship';
+};
+
+export type GetScheduledActionSponsorshipErrors = {
+    401: string;
+    /**
+     * Only the responsible owner in their own session may view payment sponsorship
+     */
+    403: string;
+    404: string;
+    500: string;
+};
+
+export type GetScheduledActionSponsorshipError = GetScheduledActionSponsorshipErrors[keyof GetScheduledActionSponsorshipErrors];
+
+export type GetScheduledActionSponsorshipResponses = {
+    200: SponsorshipView;
+};
+
+export type GetScheduledActionSponsorshipResponse = GetScheduledActionSponsorshipResponses[keyof GetScheduledActionSponsorshipResponses];
+
+export type ConfirmScheduledActionSponsorshipData = {
+    body: ConfirmSponsorshipRequest;
+    path: {
+        /**
+         * ID of the scheduled action
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/sponsorship/confirm';
+};
+
+export type ConfirmScheduledActionSponsorshipErrors = {
+    /**
+     * Invalid ceiling or term
+     */
+    400: string;
+    401: string;
+    /**
+     * Responsible payer is unavailable
+     */
+    402: SponsorshipErrorBody;
+    /**
+     * Only the responsible owner in their own session may confirm payment sponsorship
+     */
+    403: string;
+    404: string;
+    500: string;
+};
+
+export type ConfirmScheduledActionSponsorshipError = ConfirmScheduledActionSponsorshipErrors[keyof ConfirmScheduledActionSponsorshipErrors];
+
+export type ConfirmScheduledActionSponsorshipResponses = {
+    200: SponsorshipView;
+};
+
+export type ConfirmScheduledActionSponsorshipResponse = ConfirmScheduledActionSponsorshipResponses[keyof ConfirmScheduledActionSponsorshipResponses];
+
+export type RevokeScheduledActionSponsorshipData = {
+    body?: null | RevokeSponsorshipRequest;
+    path: {
+        /**
+         * ID of the scheduled action
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/sponsorship/revoke';
+};
+
+export type RevokeScheduledActionSponsorshipErrors = {
+    400: string;
+    401: string;
+    /**
+     * Only the responsible owner in their own session may revoke payment sponsorship
+     */
+    403: string;
+    404: string;
+    500: string;
+};
+
+export type RevokeScheduledActionSponsorshipError = RevokeScheduledActionSponsorshipErrors[keyof RevokeScheduledActionSponsorshipErrors];
+
+export type RevokeScheduledActionSponsorshipResponses = {
+    200: SponsorshipView;
+};
+
+export type RevokeScheduledActionSponsorshipResponse = RevokeScheduledActionSponsorshipResponses[keyof RevokeScheduledActionSponsorshipResponses];
 
 export type StopScheduledActionRunData = {
     body?: never;

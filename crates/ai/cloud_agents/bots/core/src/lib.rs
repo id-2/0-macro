@@ -17,6 +17,8 @@ pub mod events;
 pub mod lifecycle;
 /// Bot domain models.
 pub mod models;
+/// What a personal bot's profile shows beside the agent itself.
+pub mod personal_settings;
 /// Bot ports.
 pub mod ports;
 /// Pushes changed bot profiles to the people who see them.

@@ -38,8 +38,12 @@ the next turn after it is turned off. When the set cannot be read, the bot gets
 no skills. The bot is the session's own (`ToolServiceContext::with_actor`) or
 the one the caller's credential is signed for, never a request argument.
 
-The set covers the skill tools, not document access: a skill is a document,
-and an agent that has its id can still open it as one.
+A skill is a document, so a personal bot could also open one by its id. Its
+owner's action modes refuse that (`ActionModes::with_turned_off_skills`): a read
+that names a skill turned off for the bot, by a tool of its session or a request
+of its code to document storage, answers `skill_turned_off`. Search results and
+listings may still show such a document. Other agents' document access does not
+go by their set.
 
 - `GET /bots/{bot_id}/skills` lists what the owner turned on or off.
 - `PUT /bots/{bot_id}/skills/{skill_id}` with `{"enabled": bool}` changes one.

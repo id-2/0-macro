@@ -10,7 +10,10 @@ use super::{
     list_agents::ListAgents,
     manage_bot_channel_access::{BotChannelAccessAction, ManageBotChannelAccess},
 };
-use ai_toolset::{AsyncTool, RequestContext, ServiceContext};
+use ai_toolset::{
+    AsyncTool, RequestContext, ServiceContext,
+    action_policy::{ActionMode, ActionType},
+};
 use bot_id::BotId;
 use bots_core::models::{
     Agent, AgentChannelScope, AgentChannelSelection, AgentHarnessSelection, AgentMcpServer,
@@ -20,7 +23,10 @@ use bots_core::models::{
     HarnessId, PatchAgentRequest, PatchBotRequest, UpdateAgentRequest,
 };
 use bots_core::{
+    action_modes::models::ActionModeSetting,
+    lifecycle::{BotPause, BotPausedBy},
     models::{Bot, BotKind, BotOwner},
+    personal_settings::{PersonalBotSettings, PersonalBotSettingsReader, SkillSwitch},
     ports::{BotError, BotService},
     proposals::{
         BotCaller, BotChangeGate, BotProposal, PROPOSED_NOT_APPLIED, ProposalStatus,
@@ -102,8 +108,24 @@ fn sample_agent(handle: &str) -> Agent {
     }
 }
 
+/// For tests that list no personal bot.
+struct NoSettings;
+
+#[async_trait::async_trait]
+impl PersonalBotSettingsReader for NoSettings {
+    async fn settings(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+    ) -> Result<PersonalBotSettings, anyhow::Error> {
+        unreachable!("no personal bot is listed")
+    }
+}
+
 #[derive(Clone, Default)]
 struct ToolTestBotService {
+    /// A personal bot listed after the coding agent.
+    personal: Option<Agent>,
     channels: Vec<BotChannel>,
     remove_calls: Arc<AtomicUsize>,
     created: Arc<Mutex<Option<CreateBotRequest>>>,
@@ -195,7 +217,9 @@ impl BotService for ToolTestBotService {
     }
 
     async fn list_agents(&self, _caller: RoxUserIdStr<'static>) -> Result<Vec<Agent>, BotError> {
-        Ok(vec![sample_agent("bug-fixer")])
+        let mut agents = vec![sample_agent("bug-fixer")];
+        agents.extend(self.personal.clone());
+        Ok(agents)
     }
 
     async fn create_bot(
@@ -544,6 +568,7 @@ async fn create_bot_without_channel_does_not_mint_a_credential() {
     let context = BotToolContext::new(
         service,
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -573,6 +598,7 @@ async fn create_bot_rejects_credential_fields_without_channel() {
     let context = BotToolContext::new(
         ToolTestBotService::default(),
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -603,7 +629,12 @@ async fn create_bot_for_channel_returns_webhook_and_credential_proposal() {
     let added = service.added.clone();
     let access = AllowingEntityAccessService::default();
     let access_calls = access.calls.clone();
-    let context = BotToolContext::new(service, access, "https://storage.example.com/".to_string());
+    let context = BotToolContext::new(
+        service,
+        access,
+        Arc::new(NoSettings),
+        "https://storage.example.com/".to_string(),
+    );
 
     let response = CreateBot {
         team_id: None,
@@ -641,6 +672,7 @@ async fn issue_bot_credential_returns_proposal_without_minting() {
     let context = BotToolContext::new(
         service,
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -663,6 +695,7 @@ async fn create_bot_for_channel_requires_membership() {
     let context = BotToolContext::new(
         ToolTestBotService::default(),
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -695,6 +728,7 @@ async fn create_bot_for_channel_deletes_bot_when_grant_fails() {
     let context = BotToolContext::new(
         service,
         AllowingEntityAccessService::default(),
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -725,6 +759,7 @@ async fn revoke_does_not_require_current_channel_membership() {
     let context = BotToolContext::new(
         service,
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -756,6 +791,7 @@ async fn webhook_response_uses_preferred_bot_authentication_headers() {
     let context = BotToolContext::new(
         service,
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com/".to_string(),
     );
 
@@ -780,6 +816,7 @@ async fn list_agents_returns_instructions_and_settings() {
     let context = BotToolContext::new(
         ToolTestBotService::default(),
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -799,6 +836,91 @@ async fn list_agents_returns_instructions_and_settings() {
     assert!(agent.mcp_servers.is_empty());
     assert_eq!(agent.auto_accept_permissions, None);
     assert!(agent.is_coding);
+    assert_eq!(agent.personal_settings, None);
+}
+
+struct SettingsOf(BotId, PersonalBotSettings);
+
+#[async_trait::async_trait]
+impl PersonalBotSettingsReader for SettingsOf {
+    async fn settings(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+    ) -> Result<PersonalBotSettings, anyhow::Error> {
+        assert_eq!((owner, bot), (&user_id(), self.0));
+        Ok(self.1.clone())
+    }
+}
+
+#[tokio::test]
+async fn list_agents_shows_a_personal_bot_as_its_profile_does_without_its_model() {
+    let at = Utc::now();
+    let bot = Agent {
+        personal: true,
+        harness: "in-memory".to_string(),
+        default_model: None,
+        paused: Some(BotPause {
+            at,
+            by: BotPausedBy::Owner,
+        }),
+        ..sample_agent("post")
+    };
+    let bot_id = bot.bot.id;
+    let (skill_id, proposal_id) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    let settings = PersonalBotSettings {
+        modes: vec![ActionModeSetting {
+            action_type: ActionType::SendEmail,
+            mode: ActionMode::HandOver,
+        }],
+        skills: vec![SkillSwitch {
+            skill_id,
+            enabled: false,
+        }],
+        proposals: vec![BotProposal {
+            id: proposal_id,
+            bot_id: Some(bot_id),
+            proposed_by: Some(bot_id),
+            change: ProposedChange::EnableSkill { skill_id },
+            previous: None,
+            subject: Some("Weekly report".to_string()),
+            status: ProposalStatus::Pending,
+            created_at: at,
+            expires_at: at,
+        }],
+    };
+    let context = BotToolContext::new(
+        ToolTestBotService {
+            personal: Some(bot),
+            ..ToolTestBotService::default()
+        },
+        NoOpEntityAccessService,
+        Arc::new(SettingsOf(bot_id, settings)),
+        "https://storage.example.com".to_string(),
+    );
+
+    let response = ListAgents {}
+        .call(ServiceContext(context), RequestContext::new(user_id()))
+        .await
+        .unwrap();
+
+    let shown = serde_json::to_value(&response.agents[1]).unwrap();
+    assert_eq!(shown["defaultModel"], serde_json::Value::Null);
+    assert_eq!(
+        shown["personalSettings"],
+        serde_json::json!({
+            "paused": {"at": at, "byOwner": true},
+            "actionModes": [{"actionType": "send_email", "mode": "hand_over"}],
+            "skills": [{"skillId": skill_id, "enabled": false}],
+            "proposals": [{
+                "proposalId": proposal_id,
+                "change": {"kind": "enable_skill", "skill_id": skill_id},
+                "subject": "Weekly report",
+                "createdAt": at,
+                "expiresAt": at,
+            }],
+        })
+    );
 }
 
 #[tokio::test]
@@ -808,6 +930,7 @@ async fn configure_agent_patches_only_named_fields() {
     let context = BotToolContext::new(
         service,
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
     let bot_id = Uuid::new_v4();
@@ -859,6 +982,7 @@ async fn configure_agent_translates_scoped_selections() {
     let context = BotToolContext::new(
         service,
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
     let channel_id = Uuid::new_v4();
@@ -967,6 +1091,7 @@ async fn configure_agent_rejects_incoherent_arguments() {
         let context = BotToolContext::new(
             service,
             NoOpEntityAccessService,
+            Arc::new(NoSettings),
             "https://storage.example.com".to_string(),
         );
         let error = call
@@ -990,6 +1115,7 @@ async fn configure_agent_surfaces_domain_rejections() {
             ..ToolTestBotService::default()
         },
         NoOpEntityAccessService,
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     );
 
@@ -1021,6 +1147,7 @@ async fn a_change_held_for_the_owner_is_reported_and_not_made() {
     let context = BotToolContext::new(
         service.clone(),
         AllowingEntityAccessService::default(),
+        Arc::new(NoSettings),
         "https://storage.example.com".to_string(),
     )
     .with_actor(actor);

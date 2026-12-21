@@ -2135,6 +2135,11 @@ async fn run_server() -> anyhow::Result<()> {
         bot_changes.lifecycle.clone(),
         consumer_cancellation_token.clone(),
     ));
+    let bot_browsers = crate::bot_browsers::compose(
+        &db,
+        rox_kms::AwsKms::new(&aws_config),
+        config.bot_browser_login_kms_key_id.value(),
+    )?;
     let rox_agent_tools = agent_tools::tools_for(agent_tools::AiHost::ChannelBot);
     let conversation_access = Arc::new(
         channel_bots_outbound::conversation::EntityAccessConversation(
@@ -3675,6 +3680,10 @@ async fn run_server() -> anyhow::Result<()> {
         bot_changes_state: bots_inbound::axum_router::BotChangesRouterState::new(
             bot_changes.proposals,
             bot_changes.lifecycle,
+            authorization_state.clone(),
+        ),
+        bot_browser_access_state: bots_inbound::browser_access::BrowserAccessRouterState::new(
+            bot_browsers.access,
             authorization_state.clone(),
         ),
         harnesses_state: harnesses_inbound::axum_router::HarnessesRouterState::new(

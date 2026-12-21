@@ -69,6 +69,12 @@ Sessions and channel triggers live in `crates/ai/sessions/agent_session` and
   is for one digest, one time, 24 hours. `Permit`s must pass `begin`, which
   records the action first.
 - Only a person's own session widens a mode, revokes a grant or approves.
+- What the profile shows its owner, the bot can read: a new setting goes into
+  `ListAgents` (`core/src/personal_settings.rs`) or gets an SDK method. The
+  model never does.
+- No browser runtime is connected. The browser tools of `rox.agent-browser` stay
+  unlisted until one is attached to the platform's `ToolDispatcher`, and logins
+  are stored only when document storage has `BOT_BROWSER_LOGIN_KMS_KEY_ID`.
 - Soft-deleting a harness unbinds its agents; a Macro computer's release deletes
   them through the trusted `HarnessAgentDeletion::delete_harness_agents`, which
   has no caller check and must never become a route.

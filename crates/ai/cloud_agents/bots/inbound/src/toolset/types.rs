@@ -1,7 +1,12 @@
 //! Shared bot tool response types.
 
 use ai_toolset::ToolCallError;
-use bots_core::models::{Agent, AgentChannelScope, AgentMcpServers, Bot, BotOwner};
+use bots_core::{
+    lifecycle::{BotPause, BotPausedBy},
+    models::{Agent, AgentChannelScope, AgentMcpServers, Bot, BotOwner},
+    personal_settings::PersonalBotSettings,
+    proposals::BotProposal,
+};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -162,6 +167,118 @@ pub struct AgentSummary {
     /// Whether the agent is a coding agent (works in a repository and answers
     /// mentions with a live session) or a chat agent (replies in the thread).
     pub is_coding: bool,
+    /// What the owner chose for a personal bot, as its profile shows it. Only
+    /// ListAgents fills it, and only for a personal bot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub personal_settings: Option<PersonalBotSummary>,
+}
+
+/// What the owner of a personal bot chose for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonalBotSummary {
+    /// Since when and by whom the bot is paused; absent while it works. A
+    /// paused bot still answers in its chats. It may pause itself, and only its
+    /// owner resumes it.
+    pub paused: Option<BotPauseSummary>,
+    /// What the bot does about each type of action. It may make a mode
+    /// stricter; only its owner makes one freer.
+    pub action_modes: Vec<ActionModeSummary>,
+    /// Skills turned on or off for the bot. A skill that is not here is on.
+    pub skills: Vec<BotSkillSummary>,
+    /// Changes waiting for the owner to apply or reject in the bot's chat.
+    pub proposals: Vec<BotProposalSummary>,
+}
+
+impl PersonalBotSummary {
+    /// The settings of a bot paused as `paused` says.
+    pub(super) fn new(paused: Option<BotPause>, settings: PersonalBotSettings) -> Self {
+        Self {
+            paused: paused.map(|pause| BotPauseSummary {
+                at: pause.at,
+                by_owner: pause.by == BotPausedBy::Owner,
+            }),
+            action_modes: settings
+                .modes
+                .iter()
+                .map(|setting| ActionModeSummary {
+                    action_type: setting.action_type.as_str().to_owned(),
+                    mode: setting.mode.as_str().to_owned(),
+                })
+                .collect(),
+            skills: settings
+                .skills
+                .iter()
+                .map(|skill| BotSkillSummary {
+                    skill_id: skill.skill_id,
+                    enabled: skill.enabled,
+                })
+                .collect(),
+            proposals: settings
+                .proposals
+                .into_iter()
+                .map(BotProposalSummary::from)
+                .collect(),
+        }
+    }
+}
+
+/// A personal bot's pause.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BotPauseSummary {
+    /// When it was paused.
+    pub at: DateTime<Utc>,
+    /// Whether its owner paused it in person, rather than a program.
+    pub by_owner: bool,
+}
+
+/// The mode of one type of action.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionModeSummary {
+    /// The type of action, such as `send_email`.
+    pub action_type: String,
+    /// `do_it`, `do_if_asked`, `ask_first` or `hand_over`.
+    pub mode: String,
+}
+
+/// A skill turned on or off for a bot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BotSkillSummary {
+    /// The skill's id, as ListSkills returns it.
+    pub skill_id: Uuid,
+    /// Whether the bot may use it.
+    pub enabled: bool,
+}
+
+/// A change waiting for a personal bot's owner.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BotProposalSummary {
+    /// Proposal id.
+    pub proposal_id: Uuid,
+    /// The change, with its `kind`.
+    pub change: serde_json::Value,
+    /// The name of the skill, routine or channel it is about.
+    pub subject: Option<String>,
+    /// When it was proposed.
+    pub created_at: DateTime<Utc>,
+    /// When it can no longer be applied.
+    pub expires_at: DateTime<Utc>,
+}
+
+impl From<BotProposal> for BotProposalSummary {
+    fn from(proposal: BotProposal) -> Self {
+        Self {
+            proposal_id: proposal.id,
+            change: serde_json::json!(proposal.change),
+            subject: proposal.subject,
+            created_at: proposal.created_at,
+            expires_at: proposal.expires_at,
+        }
+    }
 }
 
 impl TryFrom<Agent> for AgentSummary {
@@ -196,6 +313,7 @@ impl TryFrom<Agent> for AgentSummary {
             mcp_servers,
             auto_accept_permissions: agent.auto_accept_permissions,
             is_coding: agent.is_coding,
+            personal_settings: None,
         })
     }
 }

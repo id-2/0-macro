@@ -9,9 +9,13 @@ pub mod action_modes;
 pub mod approved_changes;
 /// Postgres store of the sites and logins of bots' browsers.
 pub mod browser_access;
+/// Encryption of the logins of bots' browsers.
+pub mod browser_access_kms;
 #[cfg(feature = "realtime")]
 /// Connection-gateway publisher for changed bot profiles.
 pub mod connection_gateway_profiles;
+/// What a personal bot's profile shows, for the tools that read it.
+pub mod personal_settings;
 /// Postgres bot repository.
 pub mod pg_bots_repo;
 /// Holding and deleting the routines of paused and deleted bots.

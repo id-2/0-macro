@@ -1712,13 +1712,6 @@ export type Language = 'en' | 'de' | 'fr' | 'es' | 'it' | 'nl' | 'pt-PT' | 'sv' 
  */
 export type LinkShare = 'PUBLIC' | 'TEAM';
 
-export type RoxApiTokenResponse = {
-    /**
-     * The newly created rox_api_token
-     */
-    rox_api_token: string;
-};
-
 /**
  * A request to merge one pull request on the user's behalf.
  */
@@ -2240,6 +2233,13 @@ export type ResolvedTimeZone = {
      * The IANA zone.
      */
     timeZone: string;
+};
+
+export type RoxApiTokenResponse = {
+    /**
+     * The newly created rox_api_token
+     */
+    rox_api_token: string;
 };
 
 /**
@@ -4508,31 +4508,6 @@ export type HealthHandlerResponses = {
 
 export type HealthHandlerResponse = HealthHandlerResponses[keyof HealthHandlerResponses];
 
-export type RoxApiTokenData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * The email to generate the macro-api-token for. If not provided, we use your default profile.
-         */
-        email: string;
-    };
-    url: '/jwt/rox_api_token';
-};
-
-export type RoxApiTokenErrors = {
-    401: string;
-    500: string;
-};
-
-export type RoxApiTokenError = RoxApiTokenErrors[keyof RoxApiTokenErrors];
-
-export type RoxApiTokenResponses = {
-    200: RoxApiTokenResponse;
-};
-
-export type RoxApiTokenResponse2 = RoxApiTokenResponses[keyof RoxApiTokenResponses];
-
 export type RefreshData = {
     body?: never;
     path?: never;
@@ -4557,6 +4532,31 @@ export type RefreshResponses = {
 };
 
 export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type RoxApiTokenData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The email to generate the macro-api-token for. If not provided, we use your default profile.
+         */
+        email: string;
+    };
+    url: '/jwt/rox_api_token';
+};
+
+export type RoxApiTokenErrors = {
+    401: string;
+    500: string;
+};
+
+export type RoxApiTokenError = RoxApiTokenErrors[keyof RoxApiTokenErrors];
+
+export type RoxApiTokenResponses = {
+    200: RoxApiTokenResponse;
+};
+
+export type RoxApiTokenResponse2 = RoxApiTokenResponses[keyof RoxApiTokenResponses];
 
 export type CreateInProgressLinkData = {
     body?: never;

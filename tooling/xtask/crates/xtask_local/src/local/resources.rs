@@ -57,6 +57,9 @@ pub const MCP_OAUTH_KMS_ALIAS: &str = "alias/macro-local-mcp-oauth";
 /// credentials with, directly rather than through a data key.
 pub const AGENT_BROWSER_PROXY_KMS_ALIAS: &str = "alias/macro-local-agent-browser-proxy";
 
+/// Key document storage seals the logins of bots' browsers with.
+pub const BOT_BROWSER_LOGIN_KMS_ALIAS: &str = "alias/macro-local-bot-browser-login";
+
 /// Local key for link-bound IMAP/SMTP mailbox credentials.
 pub const IMAP_CREDENTIAL_KMS_ALIAS: &str = "alias/macro-local-imap-credentials";
 

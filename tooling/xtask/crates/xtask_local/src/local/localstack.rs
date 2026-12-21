@@ -236,6 +236,10 @@ async fn create_kms_keys(kms: &aws_sdk_kms::Client) -> Result<()> {
             "Agent browser residential proxy credential encryption key (local)",
         ),
         (
+            resources::BOT_BROWSER_LOGIN_KMS_ALIAS,
+            "Bots' browser login envelope encryption key (local)",
+        ),
+        (
             resources::IMAP_CREDENTIAL_KMS_ALIAS,
             "IMAP/SMTP link credential encryption key (local)",
         ),

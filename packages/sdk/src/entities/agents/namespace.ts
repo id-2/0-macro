@@ -6,6 +6,7 @@ import {
   readConversationDefaults,
   writeConversationDefaults,
 } from './conversation-defaults';
+import type { BotDailyLimit } from './personal-bot';
 
 /**
  * A coding agent the caller can start a session as right now: a built-in
@@ -30,7 +31,7 @@ export type CodingAgent = {
 /**
  * Agent personas: the built-in ones Macro ships and the agents the user configures.
  *
- * @routing Use when the user wants to pick, read or change one of their Macro agent personas: its instructions, model, runtime, channels, apps or hosts; not any request the user asks you, the agent, to carry out.
+ * @routing Use when the user wants to pick, read or change one of their Macro agent personas: its instructions, model, runtime, channels, apps or hosts, or one of their own bots: its pause, permissions, skills, memory or limits; not any request the user asks you, the agent, to carry out.
  */
 export class AgentNamespace {
   constructor(private readonly client: RoxClient) {}
@@ -50,13 +51,42 @@ export class AgentNamespace {
    * settings. Built-in personas such as Cursor are not here; list those with
    * {@link AgentNamespace.coding}. Pass one as `agent` to
    * {@link AgentSessionNamespace.createManaged} to start a session as it.
+   * The user's own bots are the ones with `personal`: each comes with its
+   * pause and, under `settings`, its action modes, skills and the changes that
+   * wait for its owner. Their model is not shown.
    *
    * @readonly
    */
   async list(): Promise<Agent[]> {
-    return unwrap(await this.client.storage.listAgents()).map((a) =>
-      Agent.from(this.client, a),
+    return Promise.all(
+      unwrap(await this.client.storage.listAgents()).map(async (record) => {
+        const agent = Agent.from(this.client, record);
+        if (record.personal) await agent.settings();
+        return agent;
+      }),
     );
+  }
+
+  /**
+   * The daily limit all of the user's own bots share for what they do on their
+   * own, what is spent of it today, and each bot's part and caps. Amounts are
+   * micro-dollars. Talking to a bot does not count.
+   *
+   * @readonly
+   */
+  async dailyLimit(): Promise<BotDailyLimit> {
+    const { bots, ...limit } = unwrap(
+      await this.client.scheduledAction.getBotLimit(),
+    );
+    return {
+      ...limit,
+      bots: bots.map((bot) => ({
+        bot: Agent.byId(this.client, bot.botId),
+        spentMicros: bot.spentMicros,
+        dailyCapMicros: bot.dailyCapMicros ?? undefined,
+        runCapMicros: bot.runCapMicros ?? undefined,
+      })),
+    };
   }
 
   /**

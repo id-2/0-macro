@@ -15,8 +15,10 @@ pub const PACKAGE_ID: &str = "rox.agent-browser";
 pub const VERSION: &str = "0.1.1";
 pub const HANDLERS: &[&str] = &[
     "toolBrowserOpen",
+    "toolBrowserRead",
     "toolBrowserRun",
     "toolBrowserPreview",
+    "toolBrowserRequestTakeover",
     "toolBrowserClose",
     "browserAdapter",
     "reconcileSessions",

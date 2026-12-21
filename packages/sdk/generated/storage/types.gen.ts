@@ -387,9 +387,10 @@ export type Agent = {
      */
     channel_scope: AgentChannelScope;
     /**
-     * Model selected specifically for this agent.
+     * Model selected specifically for this agent. None for a personal bot:
+     * Rox chooses its model and does not say which.
      */
-    default_model: string;
+    default_model?: string | null;
     /**
      * Harness used to run the agent.
      */
@@ -407,9 +408,19 @@ export type Agent = {
      */
     is_coding: boolean;
     /**
+     * Whether this is the personal bot its owner was given to start with.
+     */
+    is_default?: boolean;
+    /**
      * Which MCP servers sessions of this agent are handed.
      */
     mcp: AgentMcpServers;
+    paused?: null | BotPause;
+    /**
+     * Whether this is its owner's personal bot, which counts toward their
+     * limit and whose model and runtime Rox chooses.
+     */
+    personal?: boolean;
     stopped_reason?: null | AgentStoppedReason;
 };
 
@@ -2125,6 +2136,21 @@ export type Bot = {
 };
 
 /**
+ * How a route answers a program that asked for a change only the bot's owner
+ * can make. Nothing changed; the change waits as a proposal.
+ */
+export type BotChangeProposed = {
+    /**
+     * What happened and what to do next.
+     */
+    message: string;
+    /**
+     * The proposal the owner can apply or reject.
+     */
+    proposal: BotProposal;
+};
+
+/**
  * Channel containing a bot.
  */
 export type BotChannel = {
@@ -2204,6 +2230,43 @@ export type BotDeleted = {
 };
 
 /**
+ * The parts of a personal bot a proposal changes; an absent one stays as it
+ * is. Its model and runtime are not among them: Rox chooses those.
+ */
+export type BotEdit = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL. Empty for none.
+     */
+    avatar_url?: string | null;
+    channels?: null | AgentChannelSelection;
+    /**
+     * Description. Empty for none.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle?: string | null;
+    /**
+     * Instructions, whole.
+     */
+    instructions?: string | null;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding?: boolean | null;
+    mcp?: null | AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name?: string | null;
+};
+
+/**
  * A bot field an update changed.
  */
 export type BotField = 'name' | 'handle' | 'description' | 'avatar_url';
@@ -2214,6 +2277,24 @@ export type BotId = string;
  * Bot kind.
  */
 export type BotKind = 'owned' | 'system';
+
+/**
+ * A site a bot is signed in to, without the login itself.
+ */
+export type BotLogin = {
+    /**
+     * When the bot stops using it.
+     */
+    expiresAt: string;
+    /**
+     * When the owner last signed in.
+     */
+    savedAt: string;
+    /**
+     * The site.
+     */
+    site: Site;
+};
 
 /**
  * Bot owner.
@@ -2259,6 +2340,74 @@ export type BotOwnerProfile = {
 };
 
 /**
+ * A bot's pause.
+ */
+export type BotPause = {
+    /**
+     * When it was paused.
+     */
+    at: string;
+    /**
+     * Who paused it.
+     */
+    by: BotPausedBy;
+};
+
+/**
+ * Who paused a bot.
+ */
+export type BotPausedBy = {
+    type: 'owner';
+} | {
+    bot_id?: null | BotId;
+    type: 'program';
+};
+
+/**
+ * A change waiting for, or answered by, the owner of the bot.
+ */
+export type BotProposal = {
+    bot_id?: null | BotId;
+    /**
+     * The change.
+     */
+    change: ProposedChange;
+    /**
+     * When it was proposed.
+     */
+    created_at: string;
+    /**
+     * When it can no longer be applied.
+     */
+    expires_at: string;
+    /**
+     * Proposal id.
+     */
+    id: string;
+    previous?: null | BotEdit;
+    proposed_by?: null | BotId;
+    /**
+     * What became of it.
+     */
+    status: ProposalStatus;
+    /**
+     * The name of the skill, routine or channel the change is about.
+     */
+    subject?: string | null;
+};
+
+/**
+ * A proposal could not be answered.
+ */
+export type BotProposalRefused = {
+    current?: null | BotEdit;
+    /**
+     * Why.
+     */
+    message: string;
+};
+
+/**
  * The public projection of [`BotTopicEvent`], delivered to the bot's owning
  * user or team. Thin: ids, kind, owner, names and who acted; never the
  * description, avatar or tokens.
@@ -2284,6 +2433,11 @@ export type BotPublicEvent = {
 };
 
 /**
+ * Which of a bot's routines stop first as its owner's daily limit runs out.
+ */
+export type BotRoutinePriority = 'normal' | 'important';
+
+/**
  * Public bot profile attached to bot-authored messages.
  */
 export type BotSenderProfile = {
@@ -2295,6 +2449,20 @@ export type BotSenderProfile = {
      * Bot display name.
      */
     name: string;
+};
+
+/**
+ * A site a bot may visit.
+ */
+export type BotSite = {
+    /**
+     * When the owner added it.
+     */
+    addedAt: string;
+    /**
+     * The site.
+     */
+    site: Site;
 };
 
 /**
@@ -6032,7 +6200,7 @@ export type CreateAgentRequest = {
      */
     channel_scope: AgentChannelScope;
     /**
-     * Model selected specifically for this agent.
+     * Model selected specifically for this agent. Ignored for a personal bot.
      */
     default_model: string;
     /**
@@ -8200,6 +8368,22 @@ export type DateRange = {
  * test's date-time, so a range from 1 PM to 5 PM contains its day.
  */
 export type DateRangeOperator = 'contains' | 'doesNotContain' | 'endsBefore' | 'endsOnOrAfter' | 'startsAfter' | 'startsOnOrBefore';
+
+/**
+ * How far a user's default bot has come.
+ */
+export type DefaultBotState = 'creating' | 'ready';
+
+/**
+ * A user's default bot, as the request that ensures it answers.
+ */
+export type DefaultBotStatus = {
+    bot_id?: null | BotId;
+    /**
+     * How far the bot has come.
+     */
+    state: DefaultBotState;
+};
 
 /**
  * Response body for `DELETE /channels/mentions/{mention_id}`.
@@ -12612,6 +12796,10 @@ export type ExtensionApplyOutcome = {
      */
     application: ExtensionApplication;
     /**
+     * The bot the operation created.
+     */
+    botId?: string | null;
+    /**
      * False when the state already equalled the request.
      */
     changed: boolean;
@@ -12734,9 +12922,119 @@ export type ExtensionBlocker = {
 };
 
 /**
+ * One automation on the screen a person confirms.
+ */
+export type ExtensionBotAutomationPreview = {
+    /**
+     * Its id in the template.
+     */
+    id: string;
+    /**
+     * Services it needs that the person has not connected.
+     */
+    missingConnections: Array<string>;
+    /**
+     * Name in the person's language.
+     */
+    name: string;
+};
+
+/**
+ * One service on the screen a person confirms.
+ */
+export type ExtensionBotConnectionPreview = {
+    /**
+     * App slug.
+     */
+    app: string;
+    /**
+     * Whether the person has connected it.
+     */
+    connected: boolean;
+};
+
+/**
+ * What the interface tells about the person who installs a template.
+ */
+export type ExtensionBotInstall = {
+    /**
+     * Language of the interface; names come from the template in it.
+     */
+    locale: ExtensionBotLocale;
+    /**
+     * IANA time zone the automations' schedules run in.
+     */
+    timezone: string;
+};
+
+/**
+ * A language a template is written in.
+ */
+export type ExtensionBotLocale = 'en' | 'ru';
+
+/**
+ * The bot a plan creates. The plan digest covers it, so a consent binds to what was shown.
+ */
+export type ExtensionBotPreview = {
+    /**
+     * Automations the bot starts with, all off until the person tries each one.
+     */
+    automations: Array<ExtensionBotAutomationPreview>;
+    /**
+     * Services the bot uses.
+     */
+    connections: Array<ExtensionBotConnectionPreview>;
+    /**
+     * Description in the person's language.
+     */
+    description: string;
+    /**
+     * Handle the bot asks for; it gets a suffix when the handle is taken.
+     */
+    handle: string;
+    /**
+     * Name in the person's language.
+     */
+    name: string;
+};
+
+/**
+ * What the card of a bot template shows.
+ */
+export type ExtensionBotTemplateCard = {
+    /**
+     * Avatar as a data URL.
+     */
+    avatar: string;
+    /**
+     * Description per language.
+     */
+    description: ExtensionBotTemplateText;
+    /**
+     * Name per language.
+     */
+    name: ExtensionBotTemplateText;
+};
+
+/**
+ * A text of a bot template in both of its languages.
+ */
+export type ExtensionBotTemplateText = {
+    /**
+     * English.
+     */
+    en: string;
+    /**
+     * Russian.
+     */
+    ru: string;
+};
+
+/**
  * One catalog row.
  */
 export type ExtensionCatalogItem = {
+    bot?: null | ExtensionBotTemplateCard;
     /**
      * Category ids.
      */
@@ -12805,6 +13103,7 @@ export type ExtensionCatalogPage = {
  * One requested change of a plan.
  */
 export type ExtensionChange = {
+    bot?: null | ExtensionBotInstall;
     /**
      * Capabilities for `grant`.
      */
@@ -12827,6 +13126,10 @@ export type ExtensionChange = {
     settings?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * Seconds an `enable` lasts before it turns back, at most 3600.
+     */
+    ttl?: number | null;
     /**
      * Target release for `install` and `update`; absent means the newest allowed one.
      */
@@ -12904,6 +13207,14 @@ export type ExtensionEffectiveIdentity = {
  */
 export type ExtensionEffectivePackage = {
     /**
+     * Whether an agent turned it on for a time.
+     */
+    enabledByAgent?: boolean;
+    /**
+     * End of a temporary enable; absent when the package stays on.
+     */
+    expiresAt?: string | null;
+    /**
      * Live granted capabilities admitted by team policy.
      */
     grantedCapabilities: Array<string>;
@@ -12938,13 +13249,21 @@ export type ExtensionEffectiveSet = {
      * Enabled, policy-admitted packages sorted by package id.
      */
     packages: Array<ExtensionEffectivePackage>;
+    safeMode?: null | ExtensionSafeMode;
+    /**
+     * Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>/<contribution id>`.
+     * The service picks it; a place without an entry shows its built-in view.
+     */
+    slotHolders?: {
+        [key: string]: string;
+    };
 };
 
 /**
  * Closed management error vocabulary; a subset of contract 6.6 with identical snake-case names.
  * Manifest and set codes that only block a plan travel inside `Plan.effect.blockedBy` instead.
  */
-export type ExtensionErrorCode = 'not_found' | 'forbidden' | 'policy_denied' | 'program_cannot_consent' | 'consent_missing' | 'catalog_stale' | 'catalog_untrusted' | 'unknown_package' | 'release_unknown' | 'release_revoked' | 'release_not_bundled' | 'integrity_failed' | 'plan_stale' | 'plan_expired' | 'idempotency_key_reused' | 'operation_in_progress' | 'too_late' | 'has_dependents' | 'not_installed' | 'no_previous_version' | 'dependency_missing' | 'dependency_version_out_of_range' | 'dependency_cycle' | 'conflict_declared' | 'capability_unknown' | 'capability_unavailable' | 'sdk_too_old' | 'sdk_too_new' | 'rox_too_old' | 'rox_too_new' | 'platform_unsupported' | 'invalid_input' | 'cancelled' | 'host_unavailable';
+export type ExtensionErrorCode = 'not_found' | 'forbidden' | 'policy_denied' | 'program_cannot_consent' | 'consent_missing' | 'catalog_stale' | 'catalog_untrusted' | 'unknown_package' | 'release_unknown' | 'release_revoked' | 'release_not_bundled' | 'integrity_failed' | 'plan_stale' | 'plan_expired' | 'idempotency_key_reused' | 'operation_in_progress' | 'too_late' | 'has_dependents' | 'not_installed' | 'no_previous_version' | 'dependency_missing' | 'dependency_version_out_of_range' | 'dependency_cycle' | 'conflict_declared' | 'capability_unknown' | 'capability_unavailable' | 'sdk_too_old' | 'sdk_too_new' | 'rox_too_old' | 'rox_too_new' | 'platform_unsupported' | 'bot_limit_reached' | 'invalid_input' | 'cancelled' | 'host_unavailable';
 
 /**
  * Sanitized failure body. Never contains request values, ids or message text.
@@ -13246,6 +13565,7 @@ export type ExtensionPlanEffect = {
      * Reasons the plan cannot apply; empty when it can.
      */
     blockedBy: Array<ExtensionBlocker>;
+    bot?: null | ExtensionBotPreview;
     /**
      * Installed packages that depend on a changed one.
      */
@@ -13442,6 +13762,58 @@ export type ExtensionRevokeRequest = {
      * Caller-minted idempotency key; the same id with another body gives `idempotency_key_reused`.
      */
     operationId: string;
+};
+
+/**
+ * An active safe mode record.
+ */
+export type ExtensionSafeMode = {
+    /**
+     * Device that reported a launch flag or a crash loop.
+     */
+    deviceId?: string | null;
+    /**
+     * When it started.
+     */
+    enteredAt: string;
+    /**
+     * Why it is on.
+     */
+    reason: ExtensionSafeModeReason;
+    /**
+     * Package ids whose load was cut.
+     */
+    suspects?: Array<string>;
+};
+
+/**
+ * Body of `POST /safe-mode`.
+ */
+export type ExtensionSafeModeEnter = {
+    /**
+     * Reporting device.
+     */
+    deviceId?: string | null;
+    /**
+     * Why. `agent` is reserved for program callers and answers `invalid_input` here.
+     */
+    reason: ExtensionSafeModeReason;
+    /**
+     * Package ids whose load was cut, for `crash_loop`.
+     */
+    suspects?: Array<string>;
+};
+
+/**
+ * Why safe mode is on.
+ */
+export type ExtensionSafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agent';
+
+/**
+ * Answer of the safe mode endpoints.
+ */
+export type ExtensionSafeModeState = {
+    safeMode?: null | ExtensionSafeMode;
 };
 
 /**
@@ -19781,6 +20153,48 @@ export type NewOption = {
 };
 
 /**
+ * A personal bot to create.
+ */
+export type NewPersonalBot = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL.
+     */
+    avatar_url?: string | null;
+    /**
+     * Where the bot can be mentioned.
+     */
+    channels: AgentChannelSelection;
+    /**
+     * Description.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle: string;
+    /**
+     * Instructions.
+     */
+    instructions: string;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding: boolean;
+    /**
+     * Which connected apps its sessions get.
+     */
+    mcp: AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name: string;
+};
+
+/**
  * What to add with [`EditOp::AddShape`](super::EditOp::AddShape).
  */
 export type NewShape = {
@@ -21741,7 +22155,7 @@ export type PatchAgentRequest = {
     auto_accept_permissions?: boolean | null;
     channels?: null | AgentChannelSelection;
     /**
-     * Replacement model.
+     * Replacement model. Refused for a personal bot.
      */
     default_model?: string | null;
     harness?: null | AgentHarnessSelection;
@@ -23460,6 +23874,75 @@ export type PropertyValue = {
      * Multi-select: {"type": "Link", "value": ["https://example.com", "https://other.com"]} (length 0+)
      */
     value: Array<string>;
+};
+
+/**
+ * What became of a proposal.
+ */
+export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'stale' | 'expired';
+
+/**
+ * A request to propose something a bot may only be given by its owner.
+ */
+export type ProposeBotChangeRequest = {
+    kind: 'enable_skill';
+    /**
+     * The skill.
+     */
+    skill_id: string;
+} | {
+    kind: 'enable_routine';
+    /**
+     * The routine.
+     */
+    routine_id: string;
+} | {
+    kind: 'set_routine_priority';
+    /**
+     * Its new priority.
+     */
+    priority: BotRoutinePriority;
+    /**
+     * The routine.
+     */
+    routine_id: string;
+};
+
+/**
+ * A change to a personal bot waiting for its owner.
+ */
+export type ProposedChange = (BotEdit & {
+    kind: 'edit_bot';
+}) | (NewPersonalBot & {
+    kind: 'create_bot';
+}) | {
+    /**
+     * The channel.
+     */
+    channel_id: string;
+    kind: 'join_channel';
+} | {
+    kind: 'enable_skill';
+    /**
+     * The skill.
+     */
+    skill_id: string;
+} | {
+    kind: 'enable_routine';
+    /**
+     * The routine.
+     */
+    routine_id: string;
+} | {
+    kind: 'set_routine_priority';
+    /**
+     * Its new priority.
+     */
+    priority: BotRoutinePriority;
+    /**
+     * The routine.
+     */
+    routine_id: string;
 };
 
 /**
@@ -25915,6 +26398,12 @@ export type SimpleMention = {
      */
     entity_type: string;
 };
+
+/**
+ * A website: a domain name in lowercase ASCII, standing for itself and
+ * everything under it. Never an address, a port or a single label.
+ */
+export type Site = string;
 
 /**
  * A skill's routing description.
@@ -30878,7 +31367,7 @@ export type UpdateAgentRequest = {
      */
     channel_scope: AgentChannelScope;
     /**
-     * Model selected specifically for this agent.
+     * Model selected specifically for this agent. Ignored for a personal bot.
      */
     default_model: string;
     /**
@@ -30890,7 +31379,7 @@ export type UpdateAgentRequest = {
      */
     handle: string;
     /**
-     * Harness used to run the agent.
+     * Harness used to run the agent. Ignored for a personal bot.
      */
     harness: string;
     harness_id?: null | HarnessId;
@@ -32828,6 +33317,14 @@ export type CreateAgentData = {
 export type CreateAgentErrors = {
     400: ErrorResponse;
     401: ErrorResponse;
+    /**
+     * A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
+    /**
+     * The caller has no room for another personal bot, or its handle is taken
+     */
+    409: ErrorResponse;
     500: ErrorResponse;
 };
 
@@ -32854,7 +33351,15 @@ export type PatchAgentData = {
 export type PatchAgentErrors = {
     400: ErrorResponse;
     401: ErrorResponse;
+    /**
+     * A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
     404: ErrorResponse;
+    /**
+     * A personal bot rule refuses the change: the limit, or a handle that is taken
+     */
+    409: ErrorResponse;
     500: ErrorResponse;
 };
 
@@ -32881,7 +33386,15 @@ export type UpdateAgentData = {
 export type UpdateAgentErrors = {
     400: ErrorResponse;
     401: ErrorResponse;
+    /**
+     * A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
     404: ErrorResponse;
+    /**
+     * A personal bot rule refuses the change: the limit, or a handle that is taken
+     */
+    409: ErrorResponse;
     500: ErrorResponse;
 };
 
@@ -33017,6 +33530,10 @@ export type CreateBotData = {
 export type CreateBotErrors = {
     400: ErrorResponse;
     401: ErrorResponse;
+    /**
+     * A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
     500: ErrorResponse;
 };
 
@@ -33027,6 +33544,30 @@ export type CreateBotResponses = {
 };
 
 export type CreateBotResponse = CreateBotResponses[keyof CreateBotResponses];
+
+export type EnsureDefaultBotData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/bots/default';
+};
+
+export type EnsureDefaultBotErrors = {
+    401: ErrorResponse;
+    /**
+     * A program cannot create the default bot
+     */
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type EnsureDefaultBotError = EnsureDefaultBotErrors[keyof EnsureDefaultBotErrors];
+
+export type EnsureDefaultBotResponses = {
+    200: DefaultBotStatus;
+};
+
+export type EnsureDefaultBotResponse = EnsureDefaultBotResponses[keyof EnsureDefaultBotResponses];
 
 export type GetSelfBotData = {
     body?: never;
@@ -33076,6 +33617,102 @@ export type GetBotOwnerProfilesResponses = {
 
 export type GetBotOwnerProfilesResponse = GetBotOwnerProfilesResponses[keyof GetBotOwnerProfilesResponses];
 
+export type ListBotProposalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only what waits in this bot's chat: changes to it, changes its own
+         * programs asked for, and new bots asked for outside any bot's chat.
+         */
+        bot_id?: BotId;
+    };
+    url: '/bots/proposals';
+};
+
+export type ListBotProposalsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ListBotProposalsError = ListBotProposalsErrors[keyof ListBotProposalsErrors];
+
+export type ListBotProposalsResponses = {
+    200: Array<BotProposal>;
+};
+
+export type ListBotProposalsResponse = ListBotProposalsResponses[keyof ListBotProposalsResponses];
+
+export type ApplyBotProposalData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal ID
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/bots/proposals/{proposal_id}/apply';
+};
+
+export type ApplyBotProposalErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    /**
+     * A program cannot answer a proposal
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The bot changed since, the proposal was answered or ran out, the owner has no room for another bot, or the handle is taken
+     */
+    409: BotProposalRefused;
+    500: ErrorResponse;
+    503: ErrorResponse;
+};
+
+export type ApplyBotProposalError = ApplyBotProposalErrors[keyof ApplyBotProposalErrors];
+
+export type ApplyBotProposalResponses = {
+    200: BotProposal;
+};
+
+export type ApplyBotProposalResponse = ApplyBotProposalResponses[keyof ApplyBotProposalResponses];
+
+export type RejectBotProposalData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal ID
+         */
+        proposal_id: string;
+    };
+    query?: never;
+    url: '/bots/proposals/{proposal_id}/reject';
+};
+
+export type RejectBotProposalErrors = {
+    401: ErrorResponse;
+    /**
+     * A program cannot answer a proposal
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The proposal was applied already
+     */
+    409: BotProposalRefused;
+    500: ErrorResponse;
+};
+
+export type RejectBotProposalError = RejectBotProposalErrors[keyof RejectBotProposalErrors];
+
+export type RejectBotProposalResponses = {
+    200: BotProposal;
+};
+
+export type RejectBotProposalResponse = RejectBotProposalResponses[keyof RejectBotProposalResponses];
+
 export type DeleteBotData = {
     body?: never;
     path: {
@@ -33090,8 +33727,16 @@ export type DeleteBotData = {
 
 export type DeleteBotErrors = {
     401: ErrorResponse;
+    /**
+     * A program cannot delete a personal bot
+     */
+    403: ErrorResponse;
     404: ErrorResponse;
     500: ErrorResponse;
+    /**
+     * Deleted, but some of its data is still being removed; delete it again to finish
+     */
+    503: ErrorResponse;
 };
 
 export type DeleteBotError = DeleteBotErrors[keyof DeleteBotErrors];
@@ -33143,7 +33788,15 @@ export type PatchBotData = {
 export type PatchBotErrors = {
     400: ErrorResponse;
     401: ErrorResponse;
+    /**
+     * A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
     404: ErrorResponse;
+    /**
+     * A personal bot rule refuses the change: the limit, or a handle that is taken
+     */
+    409: ErrorResponse;
     500: ErrorResponse;
 };
 
@@ -33154,6 +33807,180 @@ export type PatchBotResponses = {
 };
 
 export type PatchBotResponse = PatchBotResponses[keyof PatchBotResponses];
+
+export type ListBotBrowserLoginsData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/logins';
+};
+
+export type ListBotBrowserLoginsErrors = {
+    404: ErrorResponse;
+};
+
+export type ListBotBrowserLoginsError = ListBotBrowserLoginsErrors[keyof ListBotBrowserLoginsErrors];
+
+export type ListBotBrowserLoginsResponses = {
+    200: Array<BotLogin>;
+};
+
+export type ListBotBrowserLoginsResponse = ListBotBrowserLoginsResponses[keyof ListBotBrowserLoginsResponses];
+
+export type RevokeBotBrowserLoginData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The site
+         */
+        site: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/logins/{site}';
+};
+
+export type RevokeBotBrowserLoginErrors = {
+    400: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type RevokeBotBrowserLoginError = RevokeBotBrowserLoginErrors[keyof RevokeBotBrowserLoginErrors];
+
+export type RevokeBotBrowserLoginResponses = {
+    204: void;
+};
+
+export type RevokeBotBrowserLoginResponse = RevokeBotBrowserLoginResponses[keyof RevokeBotBrowserLoginResponses];
+
+export type RecordBotBrowserPresenceData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The browser on the screen
+         */
+        browser_session_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sessions/{browser_session_id}/presence';
+};
+
+export type RecordBotBrowserPresenceErrors = {
+    /**
+     * Not the person in their own session
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type RecordBotBrowserPresenceError = RecordBotBrowserPresenceErrors[keyof RecordBotBrowserPresenceErrors];
+
+export type RecordBotBrowserPresenceResponses = {
+    204: void;
+};
+
+export type RecordBotBrowserPresenceResponse = RecordBotBrowserPresenceResponses[keyof RecordBotBrowserPresenceResponses];
+
+export type ListBotBrowserSitesData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sites';
+};
+
+export type ListBotBrowserSitesErrors = {
+    404: ErrorResponse;
+};
+
+export type ListBotBrowserSitesError = ListBotBrowserSitesErrors[keyof ListBotBrowserSitesErrors];
+
+export type ListBotBrowserSitesResponses = {
+    200: Array<BotSite>;
+};
+
+export type ListBotBrowserSitesResponse = ListBotBrowserSitesResponses[keyof ListBotBrowserSitesResponses];
+
+export type RemoveBotBrowserSiteData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The site
+         */
+        site: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sites/{site}';
+};
+
+export type RemoveBotBrowserSiteErrors = {
+    400: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type RemoveBotBrowserSiteError = RemoveBotBrowserSiteErrors[keyof RemoveBotBrowserSiteErrors];
+
+export type RemoveBotBrowserSiteResponses = {
+    204: void;
+};
+
+export type RemoveBotBrowserSiteResponse = RemoveBotBrowserSiteResponses[keyof RemoveBotBrowserSiteResponses];
+
+export type AddBotBrowserSiteData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The site's domain name, in its ASCII form
+         */
+        site: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sites/{site}';
+};
+
+export type AddBotBrowserSiteErrors = {
+    /**
+     * Not a website, Rox itself, or one too many
+     */
+    400: ErrorResponse;
+    /**
+     * Not the person in their own session
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type AddBotBrowserSiteError = AddBotBrowserSiteErrors[keyof AddBotBrowserSiteErrors];
+
+export type AddBotBrowserSiteResponses = {
+    200: BotSite;
+};
+
+export type AddBotBrowserSiteResponse = AddBotBrowserSiteResponses[keyof AddBotBrowserSiteResponses];
 
 export type ListBotChannelsData = {
     body?: never;
@@ -33210,6 +34037,106 @@ export type RemoveBotFromChannelByBotResponses = {
 };
 
 export type RemoveBotFromChannelByBotResponse = RemoveBotFromChannelByBotResponses[keyof RemoveBotFromChannelByBotResponses];
+
+export type PauseBotData = {
+    body?: never;
+    path: {
+        /**
+         * Bot ID
+         */
+        bot_id: BotId;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/pause';
+};
+
+export type PauseBotErrors = {
+    /**
+     * Not a personal bot
+     */
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+    /**
+     * Paused, but some of its work may still be stopping; pause it again
+     */
+    503: ErrorResponse;
+};
+
+export type PauseBotError = PauseBotErrors[keyof PauseBotErrors];
+
+export type PauseBotResponses = {
+    200: BotPause;
+};
+
+export type PauseBotResponse = PauseBotResponses[keyof PauseBotResponses];
+
+export type ProposeBotChangeData = {
+    body: ProposeBotChangeRequest;
+    path: {
+        /**
+         * Bot ID
+         */
+        bot_id: BotId;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/proposals';
+};
+
+export type ProposeBotChangeErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+    503: ErrorResponse;
+};
+
+export type ProposeBotChangeError = ProposeBotChangeErrors[keyof ProposeBotChangeErrors];
+
+export type ProposeBotChangeResponses = {
+    201: BotProposal;
+};
+
+export type ProposeBotChangeResponse = ProposeBotChangeResponses[keyof ProposeBotChangeResponses];
+
+export type ResumeBotData = {
+    body?: never;
+    path: {
+        /**
+         * Bot ID
+         */
+        bot_id: BotId;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/resume';
+};
+
+export type ResumeBotErrors = {
+    /**
+     * Not a personal bot
+     */
+    400: ErrorResponse;
+    401: ErrorResponse;
+    /**
+     * A program cannot resume a bot
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+    /**
+     * Resumed, but its routines are still on hold; resume it again
+     */
+    503: ErrorResponse;
+};
+
+export type ResumeBotError = ResumeBotErrors[keyof ResumeBotErrors];
+
+export type ResumeBotResponses = {
+    204: void;
+};
+
+export type ResumeBotResponse = ResumeBotResponses[keyof ResumeBotResponses];
 
 export type ListBotTokensData = {
     body?: never;
@@ -35745,6 +36672,10 @@ export type AddChannelBotData = {
 export type AddChannelBotErrors = {
     400: ErrorResponse;
     401: ErrorResponse;
+    /**
+     * A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
     404: ErrorResponse;
     500: ErrorResponse;
 };
@@ -42208,6 +43139,67 @@ export type ExtensionsConsentResponses = {
 };
 
 export type ExtensionsConsentResponse = ExtensionsConsentResponses[keyof ExtensionsConsentResponses];
+
+export type ExtensionsSafeModeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode';
+};
+
+export type ExtensionsSafeModeErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeError = ExtensionsSafeModeErrors[keyof ExtensionsSafeModeErrors];
+
+export type ExtensionsSafeModeResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeResponse = ExtensionsSafeModeResponses[keyof ExtensionsSafeModeResponses];
+
+export type ExtensionsSafeModeEnterData = {
+    body: ExtensionSafeModeEnter;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode';
+};
+
+export type ExtensionsSafeModeEnterErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeEnterError = ExtensionsSafeModeEnterErrors[keyof ExtensionsSafeModeEnterErrors];
+
+export type ExtensionsSafeModeEnterResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeEnterResponse = ExtensionsSafeModeEnterResponses[keyof ExtensionsSafeModeEnterResponses];
+
+export type ExtensionsSafeModeExitData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/safe-mode/exit';
+};
+
+export type ExtensionsSafeModeExitErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsSafeModeExitError = ExtensionsSafeModeExitErrors[keyof ExtensionsSafeModeExitErrors];
+
+export type ExtensionsSafeModeExitResponses = {
+    200: ExtensionSafeModeState;
+};
+
+export type ExtensionsSafeModeExitResponse = ExtensionsSafeModeExitResponses[keyof ExtensionsSafeModeExitResponses];
 
 export type ExternalChatsData = {
     body?: never;

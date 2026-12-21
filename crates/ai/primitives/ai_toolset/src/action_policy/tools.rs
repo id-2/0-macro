@@ -167,6 +167,10 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
         ],
     ),
     (
+        ActionClass::Typed(ActionType::ActOnWebsite),
+        &["ext__rox_agent_browser__browser_run"],
+    ),
+    (
         ActionClass::Typed(ActionType::ChangeSettings),
         &[
             "ConnectMcpServer",
@@ -199,7 +203,8 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
 ];
 
 /// Work the session does for itself: running code, whose requests are checked
-/// one by one, finding tools, and showing or asking the owner something.
+/// one by one, finding tools, showing or asking the owner something, and
+/// handing them its browser or closing it.
 const SESSION: &[&str] = &[
     "AskUser",
     "DescribeCodeTools",
@@ -211,6 +216,8 @@ const SESSION: &[&str] = &[
     "ReadCodeDocs",
     "ReadToolResult",
     "SearchTools",
+    "ext__rox_agent_browser__browser_close",
+    "ext__rox_agent_browser__browser_request_takeover",
 ];
 
 const READ: &[&str] = &[
@@ -294,6 +301,9 @@ const READ: &[&str] = &[
     "SelfKnowledge",
     "WebFetch",
     "WebSearch",
+    "ext__rox_agent_browser__browser_open",
+    "ext__rox_agent_browser__browser_preview",
+    "ext__rox_agent_browser__browser_read",
     "kb_get",
     "kb_search",
     "task_pull_requests",

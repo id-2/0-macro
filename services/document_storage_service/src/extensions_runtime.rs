@@ -2020,10 +2020,6 @@ impl AgentTracesHost for PgTracesHost {
 
 /// The hosts a bot's browser never visits: Rox's web app, sign-in and APIs in
 /// this environment. A session of the owner there would act as the person.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no browser runtime is connected yet")
-)]
 pub(crate) fn rox_hosts() -> anyhow::Result<RoxHosts> {
     let urls = [
         service_urls::AppServiceUrl::new()?.to_string(),
