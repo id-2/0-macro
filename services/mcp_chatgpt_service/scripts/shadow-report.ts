@@ -71,18 +71,27 @@ function dig(value: unknown, path: string): unknown {
 export function shadowCall(span: unknown): ShadowCall | undefined {
   const custom = dig(span, 'custom');
   const decision = dig(custom, 'mcp.policy.decision');
-  const start = Date.parse(String(dig(span, 'start_timestamp')));
+  const timestamp = dig(span, 'start_timestamp');
+  const start = typeof timestamp === 'string' ? Date.parse(timestamp) : Number.NaN;
   if (!DECISIONS.includes(decision as Decision) || Number.isNaN(start))
     return undefined;
   const operation = dig(custom, 'mcp.operation') ?? dig(custom, 'mcp.tool');
-  const outcome = dig(custom, 'mcp.outcome') ?? 'unknown';
-  if (outcome !== 'unknown' && !OUTCOMES.has(String(outcome))) return undefined;
+  // Only an absent label is unknown; any value the Worker never writes,
+  // including a non-string, makes the span unreadable.
+  const outcome = dig(custom, 'mcp.outcome');
+  const profiles = dig(custom, 'mcp.policy.profiles');
+  if (
+    (outcome !== undefined &&
+      (typeof outcome !== 'string' || !OUTCOMES.has(outcome))) ||
+    (profiles !== undefined && typeof profiles !== 'string')
+  )
+    return undefined;
   return {
     start,
     operation: typeof operation === 'string' ? operation : 'unknown',
     decision: decision as Decision,
-    outcome: String(outcome),
-    profiles: String(dig(custom, 'mcp.policy.profiles') ?? 'none'),
+    outcome: outcome ?? 'unknown',
+    profiles: profiles ?? 'none',
   };
 }
 

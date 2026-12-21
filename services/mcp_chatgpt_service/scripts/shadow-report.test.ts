@@ -56,13 +56,13 @@ describe('shadowCall', () => {
     ).toMatchObject({ operation: 'people_read', outcome: 'unknown', profiles: 'none' });
   });
 
-  test('an outcome the Worker never writes makes the span unreadable', () => {
-    expect(
-      shadowCall({
-        start_timestamp: '2026-12-01T00:00:00Z',
-        custom: { mcp: { outcome: '__proto__', policy: { decision: 'allow' } } },
-      })
-    ).toBeUndefined();
+  test('a label value the Worker never writes makes the span unreadable', () => {
+    const span = (mcp: object, start: unknown = '2026-12-01T00:00:00Z') =>
+      shadowCall({ start_timestamp: start, custom: { mcp } });
+    for (const outcome of ['__proto__', 'unknown', ['ok'], null])
+      expect(span({ outcome, policy: { decision: 'allow' } })).toBeUndefined();
+    expect(span({ outcome: 'ok', policy: { decision: 'allow', profiles: ['x'] } })).toBeUndefined();
+    expect(span({ outcome: 'ok', policy: { decision: 'allow' } }, ['2026-12-01T00:00:00Z'])).toBeUndefined();
   });
 
   test('a span without a decision or a start is not a shadow call', () => {
