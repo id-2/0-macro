@@ -27,9 +27,12 @@ types, clippy, ast-grep rules, the Python repository checks in `checks/`
 code, migrations and schemas. Of the
 web app's Vitest suite it runs only the files a change can break: those it
 changes and those importing what it changes (`Test (changed files)`, `vitest
---changed` against `main`). It runs none of the workspace Rust, functional or
-browser suites, nor the whole Vitest suite; [Main tests](#main-tests) run them
-after the merge. Typecheck still runs a
+--changed` against `main`). It runs none of the functional or browser suites,
+nor the whole Vitest suite; [Main tests](#main-tests) run them after the
+merge. Of the workspace Rust suite it runs only `Mail tests`: when the PR
+changes `services/email_service/**` or `crates/email/**`, the nextest suite
+against Postgres (`cloud_storage_tests.yml`) runs on the packages the changes
+since the PR's base affect, and the gate waits for it. Typecheck still runs a
 few small package tests beside their type checks (such as the SDK docs and
 the Lexical Service endpoints) and the CAPTCHA vision lab's `check:gate`.
 Run the tests your change affects before you ask for CI.

@@ -148,7 +148,7 @@ const FILTER_CACHE_DIR: RuntimePath<'static> =
 /// filter. Deliberately light: no Nix, and a cached release binary for the filter.
 /// The sccache step supplies only that cache's credentials; nothing compiles through
 /// it here.
-fn path_check() -> Job {
+pub(crate) fn path_check() -> Job {
     path_check_against(None)
 }
 
@@ -366,8 +366,9 @@ fn graphql_schema_compat() -> Job {
 /// cargo nextest against postgres + redis service containers. Skipped when
 /// the path filter selected no Rust packages (Nix-only / unmapped files) or
 /// when `skip_tests` is set (`.sqlx`-only diffs still clippy the snapshot).
-/// Only `Main Tests` runs it. On `main` its volume, remote sccache and
-/// code-mode assets are ones no pull request job writes, and it skips the Nix
+/// `Main Tests` runs it, and `Mail Tests` on a PR. On `main` its volume,
+/// remote sccache and code-mode assets are ones no pull request job writes,
+/// and it skips the Nix
 /// seed they write, so a pull request cannot shape `main`'s verdict through a
 /// cache.
 pub(crate) fn test() -> Job {
