@@ -2687,6 +2687,7 @@ impl ToolServiceContext {
         self.databases_sql_tool_context = self.databases_sql_tool_context.with_actor(actor);
         self.coding_agent_tool_context = self.coding_agent_tool_context.with_actor(actor);
         self.skill_tool_context = self.skill_tool_context.with_actor(actor);
+        self.schedule_tool_context = self.schedule_tool_context.with_actor(actor.as_uuid());
         self
     }
 
