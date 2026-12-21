@@ -15,16 +15,17 @@ import {
   useOwnerQuery,
 } from './OwnerAdmin';
 
+const DIRECT_PROVIDER = 'Прямое подключение в шлюзе Rox';
 const PROVIDERS = [
+  ['custom_openai', DIRECT_PROVIDER, 'api_key'],
   ['openai_api', 'OpenAI API', 'api_key'],
   ['anthropic_api', 'Anthropic API', 'api_key'],
   ['gemini_api', 'Google Gemini API', 'api_key'],
-  ['custom_openai', 'Совместимый с OpenAI API', 'api_key'],
   ['claude_max', 'Claude Max', 'subscription'],
   ['chatgpt_pro_200', 'ChatGPT Pro $200', 'subscription'],
   ['google_ultra', 'Google AI Ultra', 'subscription'],
   ['opencode_go', 'OpenCode Go', 'subscription'],
-  ['openrouter_free', 'OpenRouter :free', 'free_upstream'],
+  ['custom_openai', DIRECT_PROVIDER, 'free_upstream'],
   ['gemini_free', 'Gemini Free Tier', 'free_upstream'],
 ] as const;
 const SOURCE_STATUS = {
@@ -641,7 +642,7 @@ function SourceForm(props: {
       !integerIn(maxSpend(), 1, Number.MAX_SAFE_INTEGER)
     )
       return 'Для платного маршрута укажите положительный целый предел на запрос в микро-USD.';
-    if (!options.some((opt) => opt[0] === provider()))
+    if (!props.source && !options.some((opt) => opt[0] === provider()))
       return 'Выберите провайдера подходящего типа.';
     const capAmount = Number(cap());
     if (!cap().trim() || !Number.isFinite(capAmount) || capAmount < 0)
@@ -666,7 +667,7 @@ function SourceForm(props: {
       }
     }
     if (route && props.pool.unit === 'rpm' && !Number.isSafeInteger(capAmount))
-      return 'Ёмкость бесплатного источника — целое число запросов в минуту.';
+      return 'Укажите целое число запросов в окне пула.';
     if (!integerIn(concurrency(), 1, 200))
       return 'Макс. параллельность — целое число от 1 до 200.';
     if (rpm().trim() && !integerIn(rpm(), 1, 1_000_000))
@@ -674,11 +675,6 @@ function SourceForm(props: {
     if (!integerIn(priority(), 0, 1_000_000))
       return 'Приоритет — целое число от 0 до 1 000 000.';
     if (!models().length) return 'Укажите хотя бы один идентификатор модели.';
-    if (
-      provider() === 'openrouter_free' &&
-      models().some((m) => !m.endsWith(':free') && m !== 'openrouter/free')
-    )
-      return 'Для OpenRouter используйте идентификаторы с суффиксом :free или openrouter/free.';
     return undefined;
   });
   const draft = createMemo(
@@ -747,6 +743,11 @@ function SourceForm(props: {
             <For each={options}>
               {([id, label]) => <option value={id}>{label}</option>}
             </For>
+            <Show
+              when={props.source && !options.some(([id]) => id === provider())}
+            >
+              <option value={provider()}>{provider()}</option>
+            </Show>
           </select>
         </label>
         <label>
@@ -773,8 +774,8 @@ function SourceForm(props: {
             onInput={(e) => setRouteProvider(e.currentTarget.value)}
           />
           <small id="owner-source-route-help">
-            Точное имя готового подключения, не название модели. Привязку
-            проверяет шлюз.
+            Точное имя готового подключения в шлюзе Rox, не название модели и не
+            адрес <code>api.rox.one</code>.
           </small>
         </label>
         <Show when={props.pool.unit === 'usd'}>
