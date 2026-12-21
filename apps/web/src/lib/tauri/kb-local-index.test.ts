@@ -127,7 +127,10 @@ describe('kb-local-index desktop bridge', () => {
     };
 
     const summary = await syncKbLocalFolderDeltas(
-      [delta('added', 'same.md', 'sha-same'), delta('modified', 'gone.md', 'sha-new')],
+      [
+        delta('added', 'same.md', 'sha-same'),
+        delta('modified', 'gone.md', 'sha-new'),
+      ],
       records,
       kb.deps
     );
@@ -160,7 +163,10 @@ describe('kb-local-index desktop bridge', () => {
           fileCount: 2,
           scannedAtMs: 0,
         },
-        deltas: [delta('added', 'kept.md', 'sha-kept'), delta('added', 'new.md', 'sha-new')],
+        deltas: [
+          delta('added', 'kept.md', 'sha-kept'),
+          delta('added', 'new.md', 'sha-new'),
+        ],
       },
       records,
       kb.deps

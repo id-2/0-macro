@@ -91,7 +91,10 @@ export type KbLocalFolderRecords = Record<string, KbLocalIndexedRecord>;
 export interface KbLocalFolderSyncDeps {
   createRecord: (command: CreateKbRecordCommand) => Promise<{ id: string }>;
   /** Replace a record's text; resolves `false` when the record no longer exists. */
-  updateRecordContent: (documentId: string, content: string) => Promise<boolean>;
+  updateRecordContent: (
+    documentId: string,
+    content: string
+  ) => Promise<boolean>;
   deleteRecord: (documentId: string) => Promise<void>;
   databaseId?: string;
   groupId?: string;
@@ -130,7 +133,10 @@ export async function syncKbLocalFolderDeltas(
     });
     if (
       existing &&
-      (await deps.updateRecordContent(existing.documentId, command.content ?? ''))
+      (await deps.updateRecordContent(
+        existing.documentId,
+        command.content ?? ''
+      ))
     ) {
       existing.contentSha256 = file.contentSha256;
       modified += 1;

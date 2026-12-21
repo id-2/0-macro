@@ -10,9 +10,9 @@ describe('detectCaptureSourceKind', () => {
     expect(detectCaptureSourceKind('https://x.com/rox/status/1')).toBe(
       'x_post'
     );
-    expect(detectCaptureSourceKind('https://mobile.twitter.com/a/status/2')).toBe(
-      'x_post'
-    );
+    expect(
+      detectCaptureSourceKind('https://mobile.twitter.com/a/status/2')
+    ).toBe('x_post');
     expect(detectCaptureSourceKind('https://arxiv.org/abs/2401.00001')).toBe(
       'arxiv'
     );
@@ -22,7 +22,9 @@ describe('detectCaptureSourceKind', () => {
   });
 
   it('reads feed-looking paths as feeds and everything else as web pages', () => {
-    expect(detectCaptureSourceKind('https://blog.example.com/feed')).toBe('feed');
+    expect(detectCaptureSourceKind('https://blog.example.com/feed')).toBe(
+      'feed'
+    );
     expect(detectCaptureSourceKind('https://example.com/rss.xml')).toBe('feed');
     expect(detectCaptureSourceKind('https://example.com/posts/atom/')).toBe(
       'feed'

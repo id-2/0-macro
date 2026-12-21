@@ -53,7 +53,10 @@ function fakeDeps() {
   const created: { databaseId?: string; groupId?: string }[] = [];
   const deps: KbLocalFolderSyncDeps = {
     createRecord: vi.fn(async (command) => {
-      created.push({ databaseId: command.databaseId, groupId: command.groupId });
+      created.push({
+        databaseId: command.databaseId,
+        groupId: command.groupId,
+      });
       // Yield so overlapping syncs would interleave without the queue.
       await Promise.resolve();
       next += 1;

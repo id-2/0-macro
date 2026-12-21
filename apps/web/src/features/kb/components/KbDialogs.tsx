@@ -163,7 +163,10 @@ export function KbDialogs() {
     const tags = parseCommaList(capTags());
     if (format === 'telegram') {
       if (!body.trim()) return;
-      await submitSourceCapture({ kind: 'telegram_export', payload: body }, tags);
+      await submitSourceCapture(
+        { kind: 'telegram_export', payload: body },
+        tags
+      );
       return;
     }
     if (url && !body.trim()) {

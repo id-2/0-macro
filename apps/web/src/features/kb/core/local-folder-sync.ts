@@ -1,10 +1,10 @@
 import {
+  clearKbLocalFolderRecords,
   type KbLocalFolderRecords,
   type KbLocalFolderScanResult,
   type KbLocalFolderSummary,
   type KbLocalFolderSyncDeps,
   type KbLocalFolderSyncSummary,
-  clearKbLocalFolderRecords,
   listenKbLocalIndexChanges,
   listKbLocalFolderFiles,
   listKbLocalFolders,
@@ -69,7 +69,7 @@ export function createKbLocalFolderSync(
   let queue: Promise<unknown> = Promise.resolve();
   let pending = 0;
   let users = 0;
-  let unlisten: (() => void) | undefined;
+  let listening: Promise<() => void> | undefined;
 
   function enqueue<T>(task: () => Promise<T>): Promise<T> {
     pending += 1;
@@ -149,24 +149,29 @@ export function createKbLocalFolderSync(
   /** Subscribe to watcher reports and reconcile edits made while unmounted. */
   async function start(): Promise<() => void> {
     users += 1;
-    if (users === 1) {
-      const stop = await listenKbLocalIndexChanges((result) => {
+    if (!listening) {
+      listening = listenKbLocalIndexChanges((result) => {
         void applyChange(result).catch((error: unknown) => {
           console.error('kb local folder sync failed', error);
         });
       });
-      if (users === 0) stop();
-      else unlisten = stop;
-      if (users > 0) await reconcileAll();
+      try {
+        await listening;
+      } catch (error) {
+        listening = undefined;
+        users -= 1;
+        throw error;
+      }
+      await reconcileAll();
     }
     let stopped = false;
     return () => {
       if (stopped) return;
       stopped = true;
       users -= 1;
-      if (users === 0) {
-        unlisten?.();
-        unlisten = undefined;
+      if (users === 0 && listening) {
+        void listening.then((stop) => stop());
+        listening = undefined;
       }
     };
   }
