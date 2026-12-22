@@ -92,16 +92,16 @@ function BlockUnknownContent() {
           </Show>
         </div>
         <div class="w-full grow relative overflow-hidden">
-          <Show
-            when={spreadsheet()}
-            fallback={
-              <DocumentProviderHost
-                documentId={blockId}
-                name={fileName() ?? ''}
-                fileType={blockMetadataSignal.get()?.fileType ?? undefined}
-                canEdit={canEdit()}
-                file={file}
-                builtin={() => (
+          <DocumentProviderHost
+            documentId={blockId}
+            name={fileName() ?? ''}
+            fileType={blockMetadataSignal.get()?.fileType ?? undefined}
+            canEdit={canEdit()}
+            file={file}
+            builtin={() => (
+              <Show
+                when={spreadsheet()}
+                fallback={
                   <UnknownFilePreview
                     file={blockMetadataSignal.get()}
                     fileName={fileName()}
@@ -111,14 +111,14 @@ function BlockUnknownContent() {
                       fireAndForget(downloadDocument(), 'unknown-file')
                     }
                   />
-                )}
-              />
-            }
-          >
-            <Suspense fallback={<SpreadsheetSkeleton />}>
-              <UploadedWorkbook />
-            </Suspense>
-          </Show>
+                }
+              >
+                <Suspense fallback={<SpreadsheetSkeleton />}>
+                  <UploadedWorkbook />
+                </Suspense>
+              </Show>
+            )}
+          />
         </div>
       </div>
     </SidePanel.Layout>
