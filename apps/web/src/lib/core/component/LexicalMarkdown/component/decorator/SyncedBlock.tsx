@@ -11,6 +11,7 @@ import {
 import type { CollabMarkdownSession } from '@core/collab-surface/types';
 import { fireAndForget } from '@core/util/fireAndForget';
 import Trash from '@icon/system/regular/x.svg';
+import { fetchSyncDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
 import { createLoroManager } from '@rox-one/collaboration/collab/manager';
 import {
   type SyncedBlockDecoratorProps,
@@ -80,7 +81,17 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
   // block still renders its other blocks hidden, and its embeds must not open
   // their own sources.
   const [visible, setVisible] = createSignal(false);
-  const observeVisibility = (element: HTMLElement) => {
+  const mount = (element: HTMLElement) => {
+    // Files are not dropped into an embed: the source editor would place
+    // them beside the block, out of view, and the host must not take them.
+    element.addEventListener(
+      'drop',
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      { capture: true }
+    );
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       setVisible(true);
@@ -111,15 +122,10 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
 
   return (
     <div
-      ref={observeVisibility}
+      ref={mount}
       class="relative my-2 rounded-md border border-edge border-l-2 border-l-accent bg-panel/40"
       contentEditable={false}
       data-synced-block-embed
-      // A file dropped on a read-only embed must not reach the host editor.
-      on:drop={(event: DragEvent) => {
-        event.preventDefault();
-        event.stopPropagation();
-      }}
     >
       <div class="flex items-center gap-2 px-3 pt-1.5 text-xs text-ink-muted select-none">
         <span class="font-medium">{t('syncedBlock.label')}</span>
@@ -200,21 +206,43 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
   const reader = {};
   let disposed = false;
   let loaded: MarkdownDocumentData | null = null;
+  const forget = () => {
+    loaded?.source.cleanup();
+    loaded = null;
+    setSyncedBlockContent(props.object.objectId, reader, undefined);
+  };
   onCleanup(() => {
     disposed = true;
-    loaded?.source.cleanup();
-    setSyncedBlockContent(props.object.objectId, reader, undefined);
+    forget();
   });
 
+  // Each connection carries the access it was opened with, so a changed
+  // access level or a failed first sync opens a new connection.
+  const [connection, setConnection] = createSignal(0);
+  const [syncFailed, setSyncFailed] = createSignal(false);
   const [document] = createResource(
-    () => props.object.documentId,
-    async (documentId) => {
+    () => [props.object.documentId, connection()] as const,
+    async ([documentId]) => {
+      forget();
+      setSyncFailed(false);
       const data = await loadSource(documentId);
       if (disposed) data?.source.cleanup();
       else loaded = data;
       return data;
     }
   );
+  const recheck = setInterval(async () => {
+    if (window.document.visibilityState !== 'visible' || document.loading) {
+      return;
+    }
+    const context = await fetchSyncDocumentOpenContext(props.object.documentId);
+    if (disposed) return;
+    const level = context.isOk() ? context.value.userAccessLevel : undefined;
+    if (syncFailed() || level !== loaded?.userAccessLevel) {
+      setConnection((count) => count + 1);
+    }
+  }, ACCESS_RECHECK_MS);
+  onCleanup(() => clearInterval(recheck));
 
   return (
     <Switch
@@ -231,12 +259,17 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
           objectId={props.object.objectId}
         />
       </Match>
-      <Match when={document.latest}>
+      <Match when={document.latest} keyed>
         {(data) => (
           <SourceBlockEditor
             object={props.object}
-            data={data()}
+            data={data}
             reader={reader}
+            syncFailed={syncFailed()}
+            onSyncFailed={() => {
+              forget();
+              setSyncFailed(true);
+            }}
           />
         )}
       </Match>
@@ -248,9 +281,10 @@ function SourceBlockEditor(props: {
   object: DocumentObject;
   data: MarkdownDocumentData;
   reader: object;
+  syncFailed: boolean;
+  onSyncFailed: () => void;
 }) {
   const { object, data, reader } = props;
-  const [syncFailed, setSyncFailed] = createSignal(false);
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId: object.documentId,
   });
@@ -263,7 +297,7 @@ function SourceBlockEditor(props: {
     (async () => {
       const sync = await data.doInitialSync();
       if (sync.isErr()) {
-        setSyncFailed(true);
+        props.onSyncFailed();
         return;
       }
       await loroManager.ingest({
@@ -288,7 +322,7 @@ function SourceBlockEditor(props: {
 
   return (
     <Show
-      when={!syncFailed()}
+      when={!props.syncFailed}
       fallback={
         <Placeholder
           message={t('syncedBlock.noAccess')}

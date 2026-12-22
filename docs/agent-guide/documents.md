@@ -3316,12 +3316,15 @@ the block) and, when the host is editable, a remove button.
 
 Inside the embed, Enter adds a line break, Backspace or Delete at the edge of
 the block does not merge it with its hidden neighbours, select-all selects the
-block, and pasted text stays in the block as plain text.
+block, and pasted text stays in the block as plain text. Files cannot be
+dropped on an embed.
 
 Access always follows the source. A viewer who cannot read the source document
 sees `You don't have access to this synced block.` with the object id only;
 host access never grants source access, and the host API returns no source
-content. Only people who can edit the source can edit the embed. A source block
+content. Only people who can edit the source can edit the embed. A visible
+embed rechecks access every 30 seconds and reconnects when the viewer's access
+level changed or its first sync failed. A source block
 that was deleted or moved out of its document reads as unavailable. Downloading
 or copying the host as Markdown exports the source content the viewer could
 read, and the placeholder `> Synced block unavailable (<id>)` otherwise.
