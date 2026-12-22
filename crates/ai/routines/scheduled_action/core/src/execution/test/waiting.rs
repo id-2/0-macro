@@ -193,6 +193,10 @@ async fn an_answered_run_goes_on_in_its_session_and_completes() {
     for (answer, says) in [
         (OwnerAnswer::Approved, "approved. It is not done yet"),
         (OwnerAnswer::Declined, "declined. Do not do it another way"),
+        (
+            OwnerAnswer::Done,
+            "the browser is yours again. Read the page anew",
+        ),
     ] {
         let (waits, log) = (
             Arc::new(Waits::default()),
@@ -248,6 +252,40 @@ async fn a_run_nobody_answers_expires_without_being_a_failure() {
     assert_eq!(log.finished.lock().unwrap()[0].1, RunStatus::Expired);
     assert!(executor.repo.claim.lock().unwrap().is_none());
     assert!(!executor.repo.records.lock().unwrap()[0].is_success);
+}
+
+/// The owner was told when the bot asked, so the wait tells them nothing more.
+/// When they don't come, the run ends as needing a sign-in and isn't a failure.
+#[tokio::test]
+async fn a_run_whose_owner_never_came_to_its_browser_ends_as_needing_a_sign_in() {
+    let (waits, log) = (
+        Arc::new(Waits::default()),
+        Log::answering(BeginRun::Started, false),
+    );
+    let action = bots_action();
+    let executor = asking(&waits, &log, &action);
+    start_waiting(&executor, &action, &waits).await;
+    let told = waits.observed.lock().unwrap().len();
+
+    *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::AtBrowser)];
+    take_up(&executor, &waits).await;
+    assert_eq!(waits.waiting.lock().unwrap().len(), 1);
+    assert_eq!(waits.observed.lock().unwrap().len(), told);
+
+    *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::NeverCame)];
+    take_up(&executor, &waits).await;
+    assert!(waits.told.lock().unwrap().is_empty());
+    assert_eq!(log.finished.lock().unwrap()[0].1, RunStatus::Expired);
+    let records = executor.repo.records.lock().unwrap();
+    assert!(!records[0].is_success);
+    let ended = waits.ended.lock().unwrap();
+    assert!(
+        ended[0]
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("Sign-in needed")
+    );
 }
 
 #[tokio::test]
@@ -411,7 +449,7 @@ async fn the_steps_after_an_approved_action_run_once_on_what_came_before() {
 
     *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
     let until = Utc::now() + chrono::Duration::hours(24);
-    let asks_again = WaitsForOwner { until }.into();
+    let asks_again = WaitsForOwner::until(until).into();
     waits.turn_ends.lock().unwrap().push(asks_again);
     take_up(&executor, &waits).await;
     assert_eq!(waits.waiting.lock().unwrap().len(), 1);
@@ -485,7 +523,7 @@ async fn no_step_runs_after_the_agent_of_a_routine_edited_meanwhile() {
         }
         // Waiting once more doesn't make it the routine it began with.
         let until = Utc::now() + chrono::Duration::hours(24);
-        let asks_again = WaitsForOwner { until }.into();
+        let asks_again = WaitsForOwner::until(until).into();
         waits.turn_ends.lock().unwrap().push(asks_again);
         *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
         take_up(&executor, &waits).await;
@@ -766,7 +804,7 @@ async fn a_trial_that_waited_is_a_trial_to_its_end() {
         // It asks once more, and is still a trial after that.
         let until = Utc::now() + chrono::Duration::hours(24);
         *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
-        let asks_again = WaitsForOwner { until }.into();
+        let asks_again = WaitsForOwner::until(until).into();
         waits.turn_ends.lock().unwrap().push(asks_again);
         take_up(&executor, &waits).await;
         assert!(waits.ended.lock().unwrap().is_empty());

@@ -1,22 +1,29 @@
 use super::*;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::future::Future;
+use std::future::{Future, poll_fn};
+use std::pin::Pin;
 use std::sync::{Mutex, MutexGuard};
 use std::task::{Context, Poll, Waker};
+use std::time::Duration;
+
+mod takeover;
 
 const AGENT: &str = "agent-sess-1";
 const RUNTIME: &str = "rt-local";
 const FORM: &str = "http://127.0.0.1:8080/test-form";
 const LINK: &str = "https://screen.example/live?token=bearer-secret";
 
-/// The fake never waits, so its futures are ready at once.
+fn poll_once<F: Future>(future: Pin<&mut F>) -> Poll<F::Output> {
+    future.poll(&mut Context::from_waker(Waker::noop()))
+}
+
+/// The fake waits only in [`BrowserHost::pause`], so everything else is ready
+/// at once.
 fn block_on<F: Future>(future: F) -> F::Output {
-    let mut context = Context::from_waker(Waker::noop());
-    let mut future = std::pin::pin!(future);
-    match future.as_mut().poll(&mut context) {
+    match poll_once(std::pin::pin!(future)) {
         Poll::Ready(output) => output,
-        Poll::Pending => panic!("the fake host never waits"),
+        Poll::Pending => panic!("only a wait for the owner pauses"),
     }
 }
 
@@ -39,10 +46,13 @@ struct World {
     closed_by_runtime: bool,
     /// The owner takes over while the next step runs.
     owner_steps_in: bool,
-    takeover: TakeoverOutcome,
-    /// What the agent got when it acted while the owner had the browser.
-    refused_meanwhile: Vec<&'static str>,
+    /// The owner takes over while the next step waits for its turn.
+    owner_is_first: bool,
+    /// The page can't answer how long ago it was used.
+    page_hangs: bool,
     kept_alive: usize,
+    /// How long ago the owner used the page.
+    owner_idle: u64,
     exported: LoginState,
 }
 
@@ -73,9 +83,10 @@ impl FakeBrowserHost {
             redirect: None,
             closed_by_runtime: false,
             owner_steps_in: false,
-            takeover: TakeoverOutcome::Done,
-            refused_meanwhile: Vec::new(),
+            owner_is_first: false,
+            page_hangs: false,
             kept_alive: 0,
+            owner_idle: 0,
             exported: LoginState::default(),
         }))
     }
@@ -110,6 +121,22 @@ impl BrowserHost for FakeBrowserHost {
     fn now_secs(&self) -> u64 {
         self.world().now
     }
+    /// Time passes, and whoever polls may do something meanwhile.
+    async fn pause(&self, time: Duration) {
+        self.world().now += time.as_secs();
+        let mut paused = false;
+        poll_fn(|_| {
+            if std::mem::replace(&mut paused, true) {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        })
+        .await;
+    }
+}
+
+impl BrowserStorage for FakeBrowserHost {
     fn has_permission(&self, capability: &str) -> bool {
         self.world().permissions.contains(capability)
     }
@@ -146,6 +173,9 @@ impl BrowserHost for FakeBrowserHost {
             .cloned()
             .collect())
     }
+}
+
+impl BrowserRuntime for FakeBrowserHost {
     async fn open_session(&self, request: OpenSession<'_>) -> Result<OpenedSession, PackageError> {
         let id = {
             let mut world = self.world();
@@ -160,6 +190,7 @@ impl BrowserHost for FakeBrowserHost {
         Ok(OpenedSession {
             capture_dir: format!("/tmp/rox-browser-captures/{id}"),
             id,
+            output_text: "the first page's text".to_owned(),
             frame: self.frame(),
         })
     }
@@ -167,7 +198,12 @@ impl BrowserHost for FakeBrowserHost {
         &self,
         id: &str,
         request: &BrowserActionRequest,
+        may_act: impl Future<Output = Result<(), PackageError>> + Send,
     ) -> Result<BrowserActionOutcome, PackageError> {
+        if std::mem::take(&mut self.world().owner_is_first) {
+            AgentBrowser::take_over(self, id).await?;
+        }
+        may_act.await?;
         {
             let mut world = self.world();
             if world.closed_by_runtime {
@@ -205,27 +241,21 @@ impl BrowserHost for FakeBrowserHost {
         }
         Ok(world.page.clone())
     }
+    async fn tab_mark(&self, id: &str) -> Result<String, PackageError> {
+        if self.world().page_hangs {
+            return Err(PackageError::new("page_timeout", "slow"));
+        }
+        Ok(format!("tab-of-{id}"))
+    }
     async fn capture_preview(&self, _: &str) -> Result<PreviewFrame, PackageError> {
         Ok(self.frame())
     }
-    async fn request_takeover(
-        &self,
-        id: &str,
-        request: &TakeoverRequest,
-    ) -> Result<TakeoverOutcome, PackageError> {
-        assert!(!request.instructions.is_empty());
-        let access = ListedHosts(vec!["example.com".to_owned()]);
-        let step = block_on(AgentBrowser::run(self, &access, AGENT, id, &click())).unwrap_err();
-        let picture = block_on(AgentBrowser::preview(self, &access, AGENT, id)).unwrap_err();
-        // Waiting for a person takes longer than a session may idle.
-        self.world().now += request.timeout_secs - 1;
-        assert_eq!(block_on(AgentBrowser::reconcile(self)), Ok(0));
-        let mut world = self.world();
-        world.refused_meanwhile = vec![step.code, picture.code];
-        if let Some(landed) = world.redirect.take() {
-            world.page = landed;
+    async fn owner_idle_secs(&self, _: &str) -> Result<u64, PackageError> {
+        let world = self.world();
+        if world.page_hangs {
+            return Err(PackageError::new("page_timeout", "slow"));
         }
-        Ok(world.takeover.clone())
+        Ok(world.owner_idle)
     }
     async fn live_screen(&self, _: &str, _: ScreenMode) -> Result<LiveScreenLink, PackageError> {
         Ok(LiveScreenLink::new(LINK.to_owned()))
@@ -234,11 +264,12 @@ impl BrowserHost for FakeBrowserHost {
         Ok(self.world().exported.clone())
     }
     async fn keep_alive(&self, _: &str) -> Result<(), PackageError> {
-        self.world().kept_alive += 1;
+        let mut world = self.world();
+        if world.closed_by_runtime {
+            return Err(PackageError::new(SESSION_CLOSED, "idle"));
+        }
+        world.kept_alive += 1;
         Ok(())
-    }
-    async fn billed_secs(&self, _: &str) -> Result<u64, PackageError> {
-        Ok(42)
     }
     async fn close_session(&self, id: &str, capture_dir: &str) -> Result<(), PackageError> {
         self.world()
@@ -259,6 +290,8 @@ struct Rules {
     owner_watches: bool,
     services: Vec<String>,
     calls: Vec<String>,
+    /// The requests to take over: what for, and whether it was a reminder.
+    asks: Vec<(String, bool)>,
     logins: BTreeMap<String, Vec<u8>>,
 }
 
@@ -320,6 +353,12 @@ impl BrowserAccess for BotRules {
         self.rules().calls.push(visit.host.to_owned());
         Ok(())
     }
+    async fn ask_owner(&self, _: Visit<'_>, ask: OwnerAsk<'_>) -> Result<(), PackageError> {
+        self.rules()
+            .asks
+            .push((ask.reason.to_owned(), ask.reminder));
+        Ok(())
+    }
     fn allows_scripts(&self) -> bool {
         false
     }
@@ -332,9 +371,7 @@ fn local() -> ListedHosts {
 fn request(action: BrowserAction) -> BrowserActionRequest {
     BrowserActionRequest {
         action,
-        selector: None,
-        value: None,
-        url: None,
+        ..BrowserActionRequest::default()
     }
 }
 
@@ -357,7 +394,7 @@ fn open<A: BrowserAccess>(
     access: &A,
     url: &str,
 ) -> Result<BrowserSessionRecord, PackageError> {
-    block_on(AgentBrowser::open(host, access, AGENT, RUNTIME, url))
+    block_on(AgentBrowser::open(host, access, AGENT, RUNTIME, url)).map(|opened| opened.session)
 }
 
 fn run<A: BrowserAccess>(
@@ -439,6 +476,7 @@ fn negative_revoked_control_refuses_next_action_with_zero_cdp_commands() {
 fn cleanup_disable_and_delete_data_and_previous_compat() {
     let host = FakeBrowserHost::new();
     let opened = open(&host, &local(), FORM).expect("open");
+    host.world().now += 42;
 
     // Previous version 0.1.0 can read preview from the same storage schema
     let prev_out = block_on(previous::dispatch_tool(
@@ -476,12 +514,42 @@ fn a_record_of_the_release_before_is_readable() {
     let host = FakeBrowserHost::new();
     let opened = open(&host, &local(), FORM).unwrap();
     let key = format!("sessions/{}", opened.id);
-    for field in ["accessRevision", "waitingForOwner", "billedSecs"] {
+    for field in [
+        "accessRevision",
+        "waitingForOwner",
+        "billedSecs",
+        "chargedSecs",
+        "takeover",
+    ] {
         let mut world = host.world();
         let record = world.storage.get_mut(&key).unwrap();
         record.value.as_object_mut().unwrap().remove(field).unwrap();
     }
     run(&host, &local(), &opened.id, &click()).unwrap();
+}
+
+/// A newer release may have written the record, and reads it again later.
+#[test]
+fn what_a_newer_release_stored_is_kept() {
+    let host = FakeBrowserHost::new();
+    let bot = BotRules::default();
+    let id = open(&host, &bot, "https://example.com/").unwrap().id;
+    block_on(AgentBrowser::take_over(&host, &id)).unwrap();
+    let key = format!("sessions/{id}");
+    {
+        let mut world = host.world();
+        let value = &mut world.storage.get_mut(&key).unwrap().value;
+        value["recording"] = json!({"on": true});
+        value["takeover"]["device"] = json!("phone");
+    }
+
+    block_on(AgentBrowser::hand_back(&host, &bot, &id, HandBackAs::Done)).unwrap();
+    run(&host, &bot, &id, &click()).unwrap();
+    block_on(AgentBrowser::close(&host, None, &id)).unwrap();
+    let stored = host.world().storage[&key].value.clone();
+    assert_eq!(stored["recording"], json!({"on": true}));
+    assert_eq!(stored["takeover"]["device"], json!("phone"));
+    assert_eq!(stored["state"], json!("closed"));
 }
 
 #[test]
@@ -569,105 +637,12 @@ fn a_browser_that_reaches_rox_is_closed() {
     // The same when the owner signed in to Rox and hands that page back.
     let host = FakeBrowserHost::new();
     let id = open(&host, &bot, "https://example.com/").unwrap().id;
-    host.world().redirect = Some("https://rox.example/app".to_owned());
-    let handed_back = block_on(AgentBrowser::request_takeover(
-        &host, &bot, AGENT, &id, "Sign in",
-    ));
+    host.world().page = "https://rox.example/app".to_owned();
+    block_on(AgentBrowser::take_over(&host, &id)).unwrap();
+    let handed_back = block_on(AgentBrowser::hand_back(&host, &bot, &id, HandBackAs::Done));
     assert_eq!(code(handed_back), ROX_HOST);
     assert_eq!(host.record(&id).state, SessionState::Closed);
     assert!(bot.rules().logins.is_empty());
-}
-
-#[test]
-fn the_owner_signs_in_and_the_next_browser_is_signed_in_too() {
-    let host = FakeBrowserHost::new();
-    let bot = BotRules::default();
-    let id = open(&host, &bot, "https://example.com/login").unwrap().id;
-    host.world().redirect = Some("https://app.example.com/home?code=one-time#token".to_owned());
-    host.world().exported = LoginState {
-        cookies: vec![
-            cookie(".example.com", "ours"),
-            cookie("evil.net", "somebody-elses"),
-        ],
-        storage: vec![
-            OriginStorage {
-                origin: "https://app.example.com".to_owned(),
-                items: [("jwt".to_owned(), "stored".to_owned())].into(),
-            },
-            OriginStorage {
-                origin: "https://evil.net".to_owned(),
-                items: BTreeMap::new(),
-            },
-        ],
-    };
-
-    let answer = block_on(AgentBrowser::dispatch_tool(
-        &host,
-        &bot,
-        "browser-request-takeover",
-        AGENT,
-        &json!({"browserSessionId": id, "instructions": "Sign in to the shop"}),
-    ))
-    .unwrap();
-    // The agent learns where it is, and nothing the owner typed or was given.
-    assert_eq!(
-        answer,
-        json!({"url": "https://app.example.com/home", "loginSaved": true})
-    );
-    assert_eq!(
-        host.world().refused_meanwhile,
-        ["control_revoked", "control_revoked"]
-    );
-    run(&host, &bot, &id, &click()).unwrap();
-
-    block_on(AgentBrowser::close(&host, Some(AGENT), &id)).unwrap();
-    open(&host, &bot, "https://example.com/").unwrap();
-    let world = host.world();
-    let [login] = world.opened_logins.last().unwrap().as_slice() else {
-        panic!("expected one login");
-    };
-    assert_eq!(login.cookies.len(), 1);
-    assert!(login.cookies[0].http_only);
-    assert_eq!(login.cookies[0].value, "ours");
-    assert_eq!(login.storage.len(), 1);
-
-    let printed = format!("{login:?}");
-    assert!(!printed.contains("ours") && !printed.contains("stored"));
-    let stored = serde_json::to_string(
-        &world
-            .storage
-            .values()
-            .map(|stored| &stored.value)
-            .collect::<Vec<_>>(),
-    )
-    .unwrap();
-    for secret in ["ours", "one-time", "token"] {
-        assert!(!stored.contains(secret), "{secret}");
-    }
-}
-
-#[test]
-fn a_takeover_nobody_finishes_closes_the_browser() {
-    for (outcome, expected) in [
-        (TakeoverOutcome::TimedOut, "takeover_timed_out"),
-        (
-            TakeoverOutcome::Failed {
-                reason: "declined".to_owned(),
-            },
-            "takeover_failed",
-        ),
-    ] {
-        let host = FakeBrowserHost::new();
-        let bot = BotRules::default();
-        let id = open(&host, &bot, "https://example.com/").unwrap().id;
-        host.world().takeover = outcome;
-        let ended = block_on(AgentBrowser::request_takeover(
-            &host, &bot, AGENT, &id, "Sign in",
-        ));
-        assert_eq!(code(ended), expected);
-        assert_eq!(host.record(&id).state, SessionState::Closed);
-        assert!(bot.rules().logins.is_empty());
-    }
 }
 
 #[test]
@@ -676,8 +651,45 @@ fn a_step_does_not_take_the_browser_back_from_the_owner() {
     let bot = BotRules::default();
     let id = open(&host, &bot, "https://example.com/").unwrap().id;
     host.world().owner_steps_in = true;
+    let before = host.record(&id).last_frame;
     assert_eq!(code(run(&host, &bot, &id, &click())), "control_revoked");
-    assert_eq!(host.record(&id).control, ControlState::User);
+    let record = host.record(&id);
+    assert_eq!(record.control, ControlState::User);
+    // The picture of what is theirs now is not stored either.
+    assert_eq!(record.last_frame, before);
+}
+
+/// The step had been let through when it began to wait for its turn.
+#[test]
+fn a_step_that_waited_while_the_owner_took_over_is_not_taken() {
+    let host = FakeBrowserHost::new();
+    let bot = BotRules::default();
+    let id = open(&host, &bot, "https://example.com/").unwrap().id;
+    host.world().owner_is_first = true;
+    assert_eq!(code(run(&host, &bot, &id, &click())), "control_revoked");
+    assert!(host.world().acts.is_empty());
+}
+
+/// A step says where and on what it is taken, which is what its owner approved.
+#[test]
+fn a_step_by_ref_is_taken_only_on_the_host_it_names() {
+    let host = FakeBrowserHost::new();
+    let bot = BotRules::default();
+    let id = open(&host, &bot, "https://shop.example.com/").unwrap().id;
+    let step = |on: Option<&str>| BrowserActionRequest {
+        element_ref: Some("a1-1".to_owned()),
+        host: on.map(str::to_owned),
+        role: Some("button".to_owned()),
+        name: Some("Next".to_owned()),
+        ..request(BrowserAction::Click)
+    };
+    assert_eq!(code(run(&host, &bot, &id, &step(None))), "invalid_input");
+    let elsewhere = step(Some("example.com"));
+    assert_eq!(code(run(&host, &bot, &id, &elsewhere)), PAGE_MOVED);
+    assert!(host.world().acts.is_empty());
+    let there = step(Some("shop.example.com"));
+    run(&host, &bot, &id, &there).unwrap();
+    assert_eq!(host.world().acts, [there]);
 }
 
 #[test]
@@ -785,6 +797,34 @@ fn a_connected_service_is_used_instead_of_its_website() {
     let refused = open(&host, &bot, "https://shop.example.com/");
     assert_eq!(code(refused), "service_connected");
     assert_eq!(host.world().sessions, 0);
+}
+
+#[test]
+fn browser_time_is_charged_once_and_not_past_the_idle_close() {
+    let host = FakeBrowserHost::new();
+    let bot = BotRules::default();
+    let id = open(&host, &bot, "https://example.com/").unwrap().id;
+    let charge = || {
+        let usage = block_on(AgentBrowser::usage_to_charge(&host)).unwrap();
+        for part in &usage {
+            block_on(AgentBrowser::mark_charged(&host, part)).unwrap();
+        }
+        usage
+            .iter()
+            .map(|part| (part.from_secs, part.to_secs, part.closed))
+            .collect::<Vec<_>>()
+    };
+
+    host.world().now += 100;
+    assert_eq!(charge(), [(0, 100, false)]);
+    assert!(charge().is_empty());
+
+    // Nobody used it or closed it: the runtime did, once it was idle.
+    host.world().now += 5 * IDLE_LIMIT_SECS;
+    block_on(AgentBrowser::supervise(&host, &bot)).unwrap();
+    assert_eq!(host.record(&id).billed_secs, Some(IDLE_LIMIT_SECS));
+    assert_eq!(charge(), [(100, IDLE_LIMIT_SECS, true)]);
+    assert!(charge().is_empty());
 }
 
 /// The permission check goes by the tool's name.

@@ -77,6 +77,11 @@ maybe_env_vars! {
     /// ARN of the KMS key that seals the logins of bots' browsers; local stacks
     /// may name it by alias. Not a secret. Without it no login is stored.
     pub struct BotBrowserLoginKmsKeyId;
+    /// The Cloudflare account whose Browser Run gives bots their browsers.
+    /// Goes together with the token; without both, bots have no browsers.
+    pub struct BotBrowserCloudflareAccountId;
+    /// API token of that account with "Browser Run - Edit". A secret.
+    pub struct BotBrowserCloudflareApiToken;
     /// Rollout gate for entities owned by bots or teams.
     pub struct EnableNonUserOwners;
     /// Optional name of the LiveKit agent to dispatch for call transcription.
@@ -112,6 +117,15 @@ pub struct Config {
     pub passwords_jwt_issuer: PasswordsJwtIssuer,
     pub passwords_jwt_kms_key_id: PasswordsJwtKmsKeyId,
     pub bot_browser_login_kms_key_id: BotBrowserLoginKmsKeyId,
+    pub bot_browser_cloudflare_account_id: BotBrowserCloudflareAccountId,
+    pub bot_browser_cloudflare_api_token: BotBrowserCloudflareApiToken,
+    /// What an hour in a bot's browser takes from its owner's daily limit for
+    /// bots, in micro-dollars. The default is Cloudflare's own price past the
+    /// hours a plan includes, $0.09 (read on 2026-12-21 at
+    /// <https://developers.cloudflare.com/browser-run/pricing/>). It leaves out
+    /// what Cloudflare adds for more than ten browsers at once.
+    #[rox_config_default(90_000)]
+    pub bot_browser_price_per_hour_micros: u32,
     /// Required PostHog project key for backend feature flags.
     pub posthog_api_key: PosthogApiKey,
     /// PostHog host (optional)

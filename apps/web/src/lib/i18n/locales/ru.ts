@@ -19,6 +19,7 @@ import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
 import bookingPage from './ru/booking-page';
+import botBrowser from './ru/bot-browser';
 import botProfile from './ru/bot-profile';
 import botProposals from './ru/bot-proposals';
 import botScenarios from './ru/bot-scenarios';
@@ -140,6 +141,7 @@ export default {
   appearance,
   bookingPage,
   botProposals,
+  botBrowser,
   botProfile,
   botScenarios,
   botSchedule,

@@ -135,4 +135,43 @@ pub trait BrowserNotices: Send + Sync + 'static {
         site: &Site,
         browser_session: &str,
     ) -> Result<(), Report>;
+
+    /// `bot` asks `owner` to take its browser over on `site`.
+    async fn takeover_wanted(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        site: &Site,
+        ask: TakeoverAsk<'_>,
+    ) -> Result<(), Report>;
+
+    /// `owner` didn't come in time, so `bot` can't work on `site` by itself
+    /// until they sign in.
+    async fn sign_in_needed(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        site: &Site,
+        browser_session: &str,
+    ) -> Result<(), Report>;
+}
+
+/// What a bot asks its owner to do in its browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TakeoverAsk<'a> {
+    /// The browser.
+    pub browser_session: &'a str,
+    /// Names the request; the same in its reminder.
+    pub request_id: &'a str,
+    /// What to do, in the bot's words.
+    pub reason: &'a str,
+    /// Whether they were asked before and have not come.
+    pub reminder: bool,
+}
+
+/// The browsers bots have open. Object-safe: services hold it erased.
+#[async_trait]
+pub trait OpenBrowsers: Send + Sync + 'static {
+    /// Close every browser of `bot`. Safe to repeat.
+    async fn close_all(&self, bot: BotId) -> Result<(), Report>;
 }

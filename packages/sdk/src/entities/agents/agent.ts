@@ -23,7 +23,9 @@ import {
   type BotActionMode,
   type BotActionRequest,
   type BotActionType,
+  type BotBrowser,
   BotBrowserLogin,
+  BotBrowserSession,
   BotBrowserSite,
   type BotCaps,
   type BotExternalAction,
@@ -453,6 +455,24 @@ export class Agent extends RoxEntity<AgentRecord> {
    */
   async memory(): Promise<MemoryEntry[]> {
     return (await readMemoryEntries(this.client, this)) ?? [];
+  }
+
+  /**
+   * Whether a personal bot can have a browser, and the one it has open: the page
+   * it is on and whether the bot waits for its owner there.
+   *
+   * @readonly
+   */
+  async browser(): Promise<BotBrowser> {
+    const { available, session } = unwrap(
+      await this.client.storage.getBotBrowser({ path: { bot_id: this.id } }),
+    );
+    return {
+      available,
+      session: session
+        ? new BotBrowserSession(this.client, this, session)
+        : undefined,
+    };
   }
 
   /**

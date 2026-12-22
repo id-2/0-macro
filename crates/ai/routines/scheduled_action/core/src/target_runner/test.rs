@@ -624,7 +624,7 @@ async fn a_turn_that_asked_the_owner_ends_as_a_wait_and_goes_on_in_the_same_sess
     let (handle, result) = run_once(&runner).await;
     assert_eq!(
         result.unwrap_err().downcast_ref(),
-        Some(&WaitsForOwner { until })
+        Some(&WaitsForOwner::until(until))
     );
 
     let replies = Arc::new(Replies::default());

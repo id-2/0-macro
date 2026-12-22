@@ -395,6 +395,9 @@ fn api_router(state: ApiContext) -> Router {
         .merge(bots_inbound::browser_access::browser_access_router(
             state.bot_browser_access_state.clone(),
         ))
+        .merge(bots_inbound::browser_screens::browser_screens_router(
+            state.bot_browser_screens_state.clone(),
+        ))
         .merge(harnesses_inbound::axum_router::harnesses_router(
             state.harnesses_state.clone(),
         ))

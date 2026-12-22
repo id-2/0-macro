@@ -3076,6 +3076,86 @@ export const patchBotResponse = zod
   .describe('Bot row.\n\nClients deserialize this, so both derives are used.');
 
 /**
+ * @summary Whether a personal bot can have a browser, and the one it has open.
+ */
+export const getBotBrowserParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+});
+
+export const getBotBrowserResponse = zod
+  .object({
+    available: zod
+      .boolean()
+      .describe('Whether bots here can open browsers at all.'),
+    session: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            host: zod
+              .string()
+              .nullish()
+              .describe(
+                'The host of the page it is on; absent on a blank one.'
+              ),
+            id: zod.string().describe('Its id.'),
+            openedAt: zod.iso.datetime({}).describe('When it was opened.'),
+            request: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    createdAt: zod.iso
+                      .datetime({})
+                      .describe('When the bot asked.'),
+                    expiresAt: zod.iso
+                      .datetime({})
+                      .describe(
+                        "When the wait, or the owner's time in the browser, is up."
+                      ),
+                    id: zod.string().describe('Its id.'),
+                    reason: zod
+                      .string()
+                      .describe(
+                        "What the owner is asked to do, in the bot's words."
+                      ),
+                    status: zod
+                      .enum([
+                        'waiting',
+                        'taken',
+                        'completed',
+                        'cancelled',
+                        'expired',
+                        'interrupted',
+                      ])
+                      .describe('Where a request stands.'),
+                  })
+                  .describe(
+                    "A bot's request that its owner takes its browser over."
+                  ),
+              ])
+              .optional(),
+            state: zod
+              .enum(['working', 'waiting', 'taken'])
+              .describe("Whose turn it is in a bot's browser."),
+            tab: zod
+              .string()
+              .nullish()
+              .describe(
+                "Changes when another tab comes on screen, as when a sign-in opens in a\nwindow of its own: a screen's link shows one tab, so ask for a new one\nthen. Absent while it isn't known. It names and opens nothing."
+              ),
+            url: zod
+              .string()
+              .nullish()
+              .describe("The page's address, without what follows its path."),
+          })
+          .describe('An open browser of a bot.'),
+      ])
+      .optional(),
+  })
+  .describe('Whether a bot can have a browser, and the one it has open.');
+
+/**
  * @summary The sites a personal bot is signed in to, and until when.
  */
 export const listBotBrowserLoginsParams = zod.object({
@@ -3098,14 +3178,40 @@ export const listBotBrowserLoginsResponse = zod.array(
 );
 
 /**
- * @summary Forget a personal bot's login for a site. A browser the bot has open stops
-before its next step. The site itself is not told, so signing out of every
-device there also ends what it remembers.
+ * @summary Forget a personal bot's login for a site. Browsers the bot has open are
+closed. The site itself is not told, so signing out of every device there
+also ends what it remembers.
  */
 export const revokeBotBrowserLoginParams = zod.object({
   bot_id: zod.uuid().describe('The personal bot'),
   site: zod.string().describe('The site'),
 });
+
+/**
+ * @summary Close a personal bot's browser. Safe to repeat.
+ */
+export const closeBotBrowserParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  browser_session_id: zod.string().describe('The browser'),
+});
+
+/**
+ * @summary Give a personal bot its browser back. `done` works on a page of a listed
+site only, and keeps the login there; `cancelled` says the owner won't do
+what was asked.
+ */
+export const handBackBotBrowserParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  browser_session_id: zod.string().describe('The browser'),
+});
+
+export const handBackBotBrowserBody = zod
+  .object({
+    outcome: zod
+      .enum(['done', 'cancelled'])
+      .describe('How the owner gives the browser back.'),
+  })
+  .describe('How the owner gives a browser back.');
 
 /**
  * @summary Say that the owner has the screen of a bot's browser open. The app repeats
@@ -3115,6 +3221,40 @@ watching.
 export const recordBotBrowserPresenceParams = zod.object({
   bot_id: zod.uuid().describe('The personal bot'),
   browser_session_id: zod.string().describe('The browser on the screen'),
+});
+
+/**
+ * @summary Make a new link to the live screen of a personal bot's browser. Using the
+screen takes a takeover first.
+ */
+export const openBotBrowserScreenParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  browser_session_id: zod.string().describe('The browser'),
+});
+
+export const openBotBrowserScreenBody = zod
+  .object({
+    mode: zod
+      .enum(['view', 'control'])
+      .describe('Whether the owner only looks at the screen or also uses it.'),
+  })
+  .describe("How to open a browser's screen.");
+
+export const openBotBrowserScreenResponse = zod
+  .object({
+    url: zod.string().describe('Where the screen is, for a frame.'),
+  })
+  .describe(
+    "A link to a browser's live screen. A secret: don't store or log it."
+  );
+
+/**
+ * @summary Take a personal bot's browser over. The bot's steps are refused until the
+owner hands it back. Safe to repeat.
+ */
+export const takeOverBotBrowserParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  browser_session_id: zod.string().describe('The browser'),
 });
 
 /**
@@ -3159,8 +3299,8 @@ export const addBotBrowserSiteResponse = zod
   .describe('A site a bot may visit.');
 
 /**
- * @summary Take a site off a personal bot's list and forget its login there. A browser
-the bot has open stops before its next step.
+ * @summary Take a site off a personal bot's list and forget its login there. Browsers
+the bot has open are closed.
  */
 export const removeBotBrowserSiteParams = zod.object({
   bot_id: zod.uuid().describe('The personal bot'),

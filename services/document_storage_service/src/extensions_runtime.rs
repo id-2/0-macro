@@ -22,7 +22,7 @@ use bot_id::BotId;
 use bots_core::browser_access::{
     self, BrowserAccessError, BrowserLogins, RoxHosts,
     models::LoginSecret,
-    ports::{BrowserAccessRepo, BrowserNotices},
+    ports::{BrowserAccessRepo, BrowserNotices, TakeoverAsk},
 };
 use chrono::{DateTime, Utc};
 use extension_packages::activity_board::{
@@ -30,7 +30,7 @@ use extension_packages::activity_board::{
     SessionActivity,
 };
 use extension_packages::agent_browser::{
-    self, ACCESS_CHANGED, LoginState, OWNER_AWAY, ROX_HOST, SessionAccess, Visit,
+    self, ACCESS_CHANGED, LoginState, OWNER_AWAY, OwnerAsk, ROX_HOST, SessionAccess, Visit,
 };
 use extension_packages::agent_graph::{
     AgentGraph, EventDelivery as GraphEventDelivery, Host as AgentGraphHost,
@@ -2059,10 +2059,6 @@ pub(crate) fn rox_hosts() -> anyhow::Result<RoxHosts> {
 
 /// One personal bot's rules for the browser package: the sites and logins its
 /// owner keeps with the bot. The package's own settings are not read.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no browser runtime is connected yet")
-)]
 pub(crate) struct BotBrowser<Repo> {
     pub(crate) bot: BotId,
     pub(crate) access: std::sync::Arc<browser_access::BrowserAccess<Repo>>,
@@ -2074,10 +2070,6 @@ pub(crate) struct BotBrowser<Repo> {
 
 type BrowserPackageError = agent_browser::PackageError;
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no browser runtime is connected yet")
-)]
 fn browser_refusal(error: BrowserAccessError) -> BrowserPackageError {
     let code = match &error {
         BrowserAccessError::RoxSite => ROX_HOST,
@@ -2097,10 +2089,6 @@ fn browser_refusal(error: BrowserAccessError) -> BrowserPackageError {
     BrowserPackageError::new(code, error.to_string())
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no browser runtime is connected yet")
-)]
 fn bot_visit(visit: Visit<'_>) -> browser_access::Visit<'_> {
     browser_access::Visit {
         host: visit.host,
@@ -2182,6 +2170,26 @@ impl<Repo: BrowserAccessRepo> agent_browser::BrowserAccess for BotBrowser<Repo> 
         };
         self.access
             .call_owner(self.notices.as_ref(), self.bot, visit.host, browser_session)
+            .await
+            .map_err(browser_refusal)
+    }
+
+    async fn ask_owner(
+        &self,
+        visit: Visit<'_>,
+        ask: OwnerAsk<'_>,
+    ) -> Result<(), BrowserPackageError> {
+        let Some(browser_session) = visit.browser_session_id else {
+            return Ok(());
+        };
+        let ask = TakeoverAsk {
+            browser_session,
+            request_id: ask.request_id,
+            reason: ask.reason,
+            reminder: ask.reminder,
+        };
+        self.access
+            .ask_owner(self.notices.as_ref(), self.bot, visit.host, ask)
             .await
             .map_err(browser_refusal)
     }

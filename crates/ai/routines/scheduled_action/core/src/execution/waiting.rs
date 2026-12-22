@@ -78,6 +78,9 @@ where
         tokio::time::timeout(BOOKKEEPING_TIMEOUT, waiting.runs.wait(run))
             .await
             .context("recording a wait timed out")??;
+        if wait.owner_told {
+            return Ok(());
+        }
         self.observer.run_waits(WaitingRoutineRun {
             owner: action.owner_user()?.clone(),
             routine_id,
@@ -199,9 +202,10 @@ where
 
             let asked = answers.of_run(run_id, turn_started_at).await?;
             let any = |answer| asked.iter().any(|asked| asked.answer == answer);
-            if !any(OwnerAnswer::Approved) && !any(OwnerAnswer::Declined) {
+            if !asked.iter().any(|asked| asked.answer.is_given()) {
                 return Err(match WaitsForOwner::of(&asked) {
                     Some(still) => still.into(),
+                    None if any(OwnerAnswer::NeverCame) => RunHalted::NeedsLogin.into(),
                     None if any(OwnerAnswer::Expired) => RunHalted::ApprovalExpired.into(),
                     // What it asked was withdrawn, as when its bot is paused.
                     None => RunStopped.into(),
