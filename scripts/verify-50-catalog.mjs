@@ -232,12 +232,14 @@ function indexSignatureProblem(repoDir, indexBytes, index, envelope) {
   if (signatures.length === 0 || signatures.length > 4) {
     return 'Signature envelope must hold 1 to 4 signatures';
   }
+  if (signatures.some((entry) => entry.algorithm !== 'ed25519')) {
+    return 'Every signature must use algorithm ed25519';
+  }
   const now = Date.now();
   for (const entry of signatures) {
-    if (entry.algorithm !== 'ed25519') continue;
     for (const key of keys) {
       const notBefore = Date.parse(key.notBefore);
-      const notAfter = key.notAfter === undefined ? Infinity : Date.parse(key.notAfter);
+      const notAfter = key.notAfter == null ? Infinity : Date.parse(key.notAfter);
       // A malformed date parses to NaN and fails both comparisons: the key is unusable.
       if (
         key.keyId !== entry.keyId ||
@@ -468,8 +470,8 @@ export async function verifyCatalog(options) {
           `release.json mismatch in ${relPath}: id=${rel.id}, version=${rel.version}`
         );
       }
-      const indexedHash = indexedHashes.get(entry.roxId)?.get(ver);
-      if (indexedHash !== undefined && indexedHash !== rel.contentHash) {
+      const indexed = indexedHashes.get(entry.roxId);
+      if (indexed?.has(ver) && indexed.get(ver) !== rel.contentHash) {
         fail(
           'CONTENT_HASH_MISMATCH',
           entry.roxId,
@@ -588,6 +590,9 @@ export async function verifyCatalog(options) {
 
       const releases = Array.isArray(pkg.releases) ? pkg.releases : [];
       const versions = new Set(releases.map((r) => r.version));
+      if (versions.size !== releases.length) {
+        fail('INDEX_DUPLICATE_VERSION', pkg.id, `Duplicate release version for ${pkg.id} in index.json`);
+      }
       // The update/rollback pair is a rule of the curated 50 only.
       const requiredVersions = EXPECTED_ROX_IDS.has(pkg.id) ? REQUIRED_VERSIONS : [];
       for (const reqVer of requiredVersions) {
