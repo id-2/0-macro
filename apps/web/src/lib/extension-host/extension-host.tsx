@@ -19,6 +19,7 @@ import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
+import { uploadFile } from '@core/util/upload';
 import type { NotificationSource } from '@notifications';
 import {
   subscribeAgentSessionRenamed,
@@ -376,6 +377,28 @@ export function launchPackageFirstRun(
   return false;
 }
 
+/**
+ * `Host.documents.create`: the app's upload path with a `name.fileType` file,
+ * which keeps a file type only a provider knows (documents service).
+ */
+async function createProviderDocument(request: {
+  name: string;
+  fileType: string;
+  bytes: Uint8Array;
+}): Promise<ObjectRef<'document'>> {
+  const file = new File(
+    [request.bytes as Uint8Array<ArrayBuffer>],
+    `${request.name}.${request.fileType}`
+  );
+  const result = await uploadFile(file, 'dss', {
+    hideProgressIndicator: true,
+  });
+  if (result.failed || result.type !== 'document') {
+    throw new HostCallError('host_unavailable');
+  }
+  return { type: 'document', id: result.documentId, title: result.name };
+}
+
 async function openObjectBeside(
   host: ExtensionHost,
   target: ObjectRef,
@@ -456,6 +479,7 @@ export function ExtensionHostProvider(
     openPanel: openExtensionPanel,
     openBeside: (target, beside, signal) =>
       openObjectBeside(host, target, beside, signal),
+    createDocument: createProviderDocument,
     protectedSurface: isProtectedSurface,
     toast: (text) => {
       toast.alert(text);

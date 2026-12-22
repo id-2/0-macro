@@ -17,7 +17,10 @@ import type {
   RuntimeExtensionEntry,
 } from '../core/types';
 import type { BrokerTransport, PackagePolicy } from '../primitives/broker';
-import type { SplitOpener } from '../primitives/package-host';
+import type {
+  DocumentCreator,
+  SplitOpener,
+} from '../primitives/package-host';
 import type { StyleTargetSurface } from '../primitives/style-slots';
 
 /**
@@ -127,6 +130,8 @@ export type ExtensionHostServices = {
   openPanel?: PanelOpener;
   /** `Host.ui.openBeside`, checked against `ui.split` before it runs. */
   openBeside?: SplitOpener;
+  /** `Host.documents.create`, for file types a provider declares with `create`. */
+  createDocument?: DocumentCreator;
   /**
    * True while the visible surface is one where package input is never
    * accepted: Passwords, sign-in, the app's own consent prompts. Card answers
