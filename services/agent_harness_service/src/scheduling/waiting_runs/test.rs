@@ -92,6 +92,31 @@ impl AgentSessionNotificationRecipient for Controls {
     }
 }
 
+/// The bot is told where and how it ended, never what its owner typed or where
+/// their screen is.
+#[test]
+fn a_conversation_is_told_how_the_owners_turn_in_the_browser_ended() {
+    let told_of = |id: &str, end| {
+        browser_prompt(&EndedRequest {
+            id: id.to_owned(),
+            owner: RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap(),
+            bot: BotId::TEST_A,
+            agent_session: uuid::Uuid::nil(),
+            site: "example.com".to_owned(),
+            end,
+        })
+    };
+    let told = |end| told_of("request-1", end);
+    let watched = told_of("watch-1", RequestEnd::Completed);
+    assert!(watched.contains("watches your browser on example.com now"));
+    let unwatched = told_of("watch-1", RequestEnd::Interrupted);
+    assert!(unwatched.contains("closed before the owner came to watch"));
+    let done = told(RequestEnd::Completed);
+    assert!(done.contains("example.com") && done.contains("the browser is yours again"));
+    assert!(told(RequestEnd::Cancelled).contains("won't do it"));
+    assert!(told(RequestEnd::Interrupted).contains("closed before they were done"));
+}
+
 /// A queued prompt loses its binding, so a sponsored one is taken back; any
 /// other may wait its turn.
 #[tokio::test]

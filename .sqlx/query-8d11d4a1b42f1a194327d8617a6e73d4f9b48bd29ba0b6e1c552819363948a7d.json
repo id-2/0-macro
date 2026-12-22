@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT s.source, t.tools AS \"tools?\"\n            FROM agent_session s\n            LEFT JOIN routine_session_extension_tools t ON t.session_id = s.id\n            WHERE s.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "tools?",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8d11d4a1b42f1a194327d8617a6e73d4f9b48bd29ba0b6e1c552819363948a7d"
+}

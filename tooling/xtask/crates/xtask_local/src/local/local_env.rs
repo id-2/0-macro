@@ -42,6 +42,9 @@ const OWNER_SECRET_KEYS: &[&str] = &[
     "GROQ_API_BASE",
     "LIVEKIT_TRANSCRIPTION_AGENT_NAME",
     "INTERNAL_CALL_SECRET",
+    // Browsers of personal bots; without both, local bots have none.
+    "BOT_BROWSER_CLOUDFLARE_ACCOUNT_ID",
+    "BOT_BROWSER_CLOUDFLARE_API_TOKEN",
 ];
 
 fn owner_secrets_path() -> Option<std::path::PathBuf> {

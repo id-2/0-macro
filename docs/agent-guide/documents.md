@@ -3309,6 +3309,31 @@ When verifying, check a canvas embed, a metadata-only
 reference, and an editable task, including resize, menu actions, and keyboard
 access to the title and property controls.
 
+## Synced blocks
+
+Paste a block's permanent link (`/app/block/<id>`, from **Copy permanent link**)
+on an empty selection in a document to embed that block as a synced block. The
+host document stores only the block's object id, never a copy: the embed reads
+the source block live and edits it in place through the source document's
+sync, so a change in either place shows everywhere. The embed has an accent
+border, a `Synced block` label, **Open source** (opens the source document at
+the block) and, when the host is editable, a remove button.
+
+Inside the embed, Enter adds a line break, Backspace or Delete at the edge of
+the block does not merge it with its hidden neighbours, select-all selects the
+block, and pasted text stays in the block as plain text. Files cannot be
+dropped on an embed.
+
+Access always follows the source. A viewer who cannot read the source document
+sees `You don't have access to this synced block.` with the object id only;
+host access never grants source access, and the host API returns no source
+content. Only people who can edit the source can edit the embed. A visible
+embed rechecks access every 30 seconds and reconnects when the viewer's access
+level changed or its first sync failed. A source block
+that was deleted or moved out of its document reads as unavailable. Downloading
+or copying the host as Markdown exports the source content the viewer could
+read, and the placeholder `> Synced block unavailable (<id>)` otherwise.
+
 ## AI edit
 
 1. Select text in the document, then click `AI edit` in the selection toolbar (on touch,

@@ -19,6 +19,7 @@ import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
 import bookingPage from './ru/booking-page';
+import botBrowser from './ru/bot-browser';
 import botProfile from './ru/bot-profile';
 import botProposals from './ru/bot-proposals';
 import botScenarios from './ru/bot-scenarios';
@@ -99,6 +100,7 @@ import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
+import syncedBlock from './ru/synced-block';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
 import teamAgents from './ru/team-agents';
@@ -140,6 +142,7 @@ export default {
   appearance,
   bookingPage,
   botProposals,
+  botBrowser,
   botProfile,
   botScenarios,
   botSchedule,
@@ -182,6 +185,7 @@ export default {
   mobile,
   myBots,
   nav,
+  syncedBlock,
   notificationsInbox,
   passwords,
   planRaise,

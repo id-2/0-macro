@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT browser.user_id, browser.bot_id, browser.reserved_micros,\n                   (\n                       SELECT COALESCE(\n                           SUM(GREATEST(other.reserved_micros - other.charged_micros, 0)), 0\n                       )::bigint\n                       FROM bot_browser_sessions AS other\n                       WHERE other.run_id = browser.run_id AND other.user_id = browser.user_id\n                         AND other.id <> browser.id AND other.finished_at IS NULL\n                   ) AS \"run_browsers_micros!\"\n            FROM bot_browser_sessions AS browser\n            JOIN bots AS bot\n                ON bot.id = browser.bot_id AND bot.owner_user_id = browser.user_id\n                AND bot.personal AND bot.deleted_at IS NULL\n            WHERE browser.id = $1 AND browser.finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "reserved_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "run_browsers_micros!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "33f39b31c5e016f113f49dfe7bd362709c2448a7ac0ecd5c8c2c42a018077fe5"
+}

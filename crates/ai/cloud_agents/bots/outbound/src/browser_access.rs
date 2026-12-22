@@ -11,7 +11,7 @@ use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgConnection, PgPool};
 
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 /// How long a presence signal is kept. It counts for far less.
 const PRESENCE_KEPT: TimeDelta = TimeDelta::days(1);

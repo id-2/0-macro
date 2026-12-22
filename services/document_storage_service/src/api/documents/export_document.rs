@@ -69,18 +69,13 @@ pub async fn handler(
     document_context: Extension<DocumentBasic>,
 ) -> Result<Response, Response> {
     tracing::info!("export document");
-    if let Some(file_type) = document_context.file_type.as_deref() {
-        let file_type = FileType::from_str(file_type).map_err(|e| {
-            tracing::error!(error=?e, "unable to convert file type");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    message: "unable to convert file type".into(),
-                }),
-            )
-                .into_response()
-        })?;
-
+    // A file type only an extension knows has no export here, like a document
+    // without a type: the extension exports it.
+    if let Some(file_type) = document_context
+        .file_type
+        .as_deref()
+        .and_then(|file_type| FileType::from_str(file_type).ok())
+    {
         let presigned_url = match file_type {
             FileType::Docx => match export_docx(&state, &state, access.entity_access_receipt).await
             {

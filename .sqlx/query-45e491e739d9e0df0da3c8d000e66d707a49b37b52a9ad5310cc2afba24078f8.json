@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_browser_sessions\n            SET browser_session_id = $2, record = $3, revision = revision + 1\n            WHERE id = $1 AND browser_session_id IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "45e491e739d9e0df0da3c8d000e66d707a49b37b52a9ad5310cc2afba24078f8"
+}

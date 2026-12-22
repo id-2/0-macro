@@ -254,6 +254,13 @@ fn a_run_that_sends_nothing_reaches_nobody() {
         ("DELETE", "/bots/01a1/tokens/02b2"),
         // Credentials, also refused to any credential that signs a scope.
         ("POST", "/bots/01a1/tokens"),
+        // A bot's browser: its screen and control are its owner's, and closing
+        // it stops the bot's work.
+        ("POST", "/dss/bots/01a1/browser/sessions/b1/screen"),
+        ("POST", "/dss/bots/01a1/browser/sessions/b1/takeover"),
+        ("POST", "/dss/bots/01a1/browser/sessions/b1/handback"),
+        ("PUT", "/dss/bots/01a1/browser/sessions/b1/presence"),
+        ("DELETE", "/dss/bots/01a1/browser/sessions/b1"),
         ("POST", "/harness-pairings/ABCD-1234/approve"),
         // The computers agents run on.
         ("PATCH", "/harnesses/01a1"),
@@ -387,21 +394,25 @@ fn a_dry_run_reads_and_writes_nothing() {
     assert!(!scope.allows_sharing());
 }
 
-/// A screen ticket lets a person watch or drive a computer in their
-/// browser; no scoped run gets one.
+/// A screen ticket lets a person watch or drive a computer in their browser,
+/// and a bot's screen link its browser; no scoped run gets one, the bot's own
+/// code included.
 #[test]
-fn no_scope_gets_a_screen_ticket() {
+fn no_scope_gets_a_screen() {
     for scope in [
         SessionScope::NoSend,
         SessionScope::DryRun,
         SessionScope::Generation,
         SessionScope::ArtifactView,
         SessionScope::ArtifactUse,
+        SessionScope::PersonalBot,
     ] {
-        assert!(!scope.allows(
-            "POST",
-            "/agent-harness/computers/0193a3c2-0000-7000-8000-000000000001/screen/tickets"
-        ));
+        for path in [
+            "/agent-harness/computers/0193a3c2-0000-7000-8000-000000000001/screen/tickets",
+            "/dss/bots/0193a3c2-0000-7000-8000-000000000001/browser/sessions/b1/screen",
+        ] {
+            assert!(!scope.allows("POST", path), "{scope:?} {path}");
+        }
     }
 }
 

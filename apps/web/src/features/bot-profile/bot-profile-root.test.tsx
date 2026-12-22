@@ -30,6 +30,8 @@ import {
 } from 'vitest';
 import type { ActionRequest } from './core/activity';
 import type { Automation, AutomationTrigger } from './schedule/automations';
+import { createFakeBrowser, SESSION } from './tests/fake-browser';
+import { stubNoAnimations } from './tests/no-animations';
 import {
   BOT,
   createFakeService,
@@ -41,6 +43,7 @@ beforeAll(() => {
   setInterfaceLanguage('en');
   // A closing dialog restores the scroll position, which jsdom can't do.
   vi.stubGlobal('scrollTo', () => undefined);
+  stubNoAnimations();
 });
 afterEach(cleanup);
 afterAll(() => {
@@ -648,6 +651,101 @@ describe('connections', () => {
         servers: [{ app_slug: 'linear', server_name: 'Linear' }],
       })
     );
+  });
+
+  const browsing = () => createFakeBrowser({ available: true, session: null });
+  const LOGIN = {
+    savedAt: '2026-12-01T00:00:00Z',
+    expiresAt: '2999-01-15T12:00:00Z',
+  };
+
+  it('has no sites where Rox opens no browsers', () => {
+    const service = createFakeService({ sites: [{ site: 'a.com' }] });
+    renderProfile(service, 'connections');
+    expect(screen.queryByText('Sites and logins')).toBeNull();
+    expect(screen.queryByText('a.com')).toBeNull();
+  });
+
+  it('adds a site from a pasted address, and says why one was not added', async () => {
+    const service = createFakeService({}, browsing());
+    renderProfile(service, 'connections');
+    expect(screen.getByText('No sites yet.')).toBeTruthy();
+    const form = screen.getByRole('form', { name: 'Add site' });
+    const field = within(form).getByLabelText<HTMLInputElement>('Website');
+    const add = (value: string) => {
+      fireEvent.input(field, { target: { value } });
+      fireEvent.submit(form);
+    };
+
+    add('my shop');
+    expect(within(form).getByRole('alert').textContent).toContain(
+      'such as example.com'
+    );
+    service.refuseNext(400);
+    add('rox.one');
+    await waitFor(() =>
+      expect(within(form).getByRole('alert').textContent).toContain(
+        "This site can't be added."
+      )
+    );
+    expect(field.value).toBe('rox.one');
+
+    add('https://Shop.example.com/cart');
+    expect(await screen.findByText('shop.example.com')).toBeTruthy();
+    expect(service.stored().sites).toEqual([{ site: 'shop.example.com' }]);
+    await waitFor(() => expect(field.value).toBe(''));
+  });
+
+  it('shows until when each login lasts, revokes it and removes a site', async () => {
+    const service = createFakeService(
+      {
+        sites: [
+          { site: 'a.com', login: LOGIN },
+          {
+            site: 'b.com',
+            login: { ...LOGIN, expiresAt: '2020-01-15T12:00:00Z' },
+          },
+          { site: 'c.com' },
+        ],
+      },
+      browsing()
+    );
+    renderProfile(service, 'connections');
+    expect(screen.getByText(/^Signed in until .*2999/)).toBeTruthy();
+    expect(screen.getByText(/^Login expired on .*2020/)).toBeTruthy();
+    expect(screen.getByText('Not signed in')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign out of c.com' })).toBe(
+      null
+    );
+
+    fireEvent.click(button('Sign out of a.com'));
+    let dialog = await screen.findByRole('dialog');
+    service.refuseNext(500);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() =>
+      expect(service.stored().sites[0]).toEqual({ site: 'a.com' })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(button('Remove b.com'));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+      expect(service.stored().sites.map(({ site }) => site)).toEqual([
+        'a.com',
+        'c.com',
+      ])
+    );
+  });
+
+  it('leads to an open browser from every tab', () => {
+    const browser = createFakeBrowser({ available: true, session: SESSION });
+    renderProfile(createFakeService({}, browser), 'memory');
+    expect(button('Open browser')).toBeTruthy();
+    browser.setSession(null);
+    expect(screen.queryByRole('button', { name: 'Open browser' })).toBeNull();
   });
 });
 

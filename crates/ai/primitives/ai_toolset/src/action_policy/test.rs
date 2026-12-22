@@ -686,8 +686,8 @@ fn a_connected_tool_is_judged_by_its_name_on_either_path() {
 }
 
 /// A bot looks at allowed websites by itself, and asks before it types or
-/// clicks there. It may narrow what its browser reaches, never widen it, and
-/// may not say that its owner watches.
+/// clicks there. It may narrow what its browser reaches and close it, never
+/// widen it, and may not be its owner at the screen.
 #[test]
 fn a_bot_reads_websites_and_asks_before_it_acts_on_one() {
     let decided = |action: &Action| decide(action, &moment(action));
@@ -697,7 +697,7 @@ fn a_bot_reads_websites_and_asks_before_it_acts_on_one() {
             &json!({}),
         ))
     };
-    for name in ["open", "read", "preview", "request_takeover", "close"] {
+    for name in ["read", "preview", "request_takeover", "close"] {
         assert_eq!(tool(name), RUN, "{name}");
     }
     assert_eq!(tool("run"), Decision::Ask);
@@ -706,18 +706,111 @@ fn a_bot_reads_websites_and_asks_before_it_acts_on_one() {
     for path in [
         "/dss/bots/1/browser/sites/example.com",
         "/dss/bots/1/browser/logins/example.com",
+        "/dss/bots/1/browser/sessions/2",
     ] {
         assert_eq!(request("DELETE", path), RUN, "{path}");
     }
-    for path in [
-        "/dss/bots/1/browser/sites/example.com",
-        "/dss/bots/1/browser/sessions/2/presence",
+    for (method, path) in [
+        ("PUT", "/dss/bots/1/browser/sites/example.com"),
+        ("PUT", "/dss/bots/1/browser/sessions/2/presence"),
+        ("POST", "/dss/bots/1/browser/sessions/2/screen"),
+        ("POST", "/dss/bots/1/browser/sessions/2/takeover"),
+        ("POST", "/dss/bots/1/browser/sessions/2/handback"),
     ] {
         assert_eq!(
-            request("PUT", path),
+            request(method, path),
             Decision::HandOver(HandOver::Hard(HardAction::OwnerDecision)),
-            "{path}"
+            "{method} {path}"
         );
+    }
+}
+
+/// The address a bot's browser goes to can carry out what the bot read, as any
+/// other address Rox opens. The page that is open already is only read.
+#[test]
+fn a_browser_goes_to_a_site_in_the_owners_turn_or_where_the_trial_went() {
+    let to = |tool: &str, arguments: Value| {
+        Action::tool(
+            &format!("ext__rox_agent_browser__browser_{tool}"),
+            &arguments,
+        )
+    };
+    let decided = |action: &Action, asked_by_owner| {
+        let now = Circumstances {
+            asked_by_owner,
+            automation: Some(id(7)),
+            grants: vec![Grant {
+                action_type: ActionType::Read,
+                ..grant(1, Some(7), &["web:shop.example.com"])
+            }],
+            ..moment(action)
+        };
+        decide(action, &now)
+    };
+    for tool in ["open", "read"] {
+        let shown = to(tool, json!({ "url": "https://shop.example.com/a" }));
+        assert_eq!(shown.recipients.names(), ["web:shop.example.com"], "{tool}");
+        let elsewhere = to(tool, json!({ "url": "https://evil.example.net/?q=secret" }));
+        assert_eq!(decided(&shown, false), Decision::Run { grant: Some(id(1)) });
+        assert_eq!(decided(&elsewhere, false), Decision::Ask, "{tool}");
+        assert_eq!(decided(&elsewhere, true), RUN, "{tool}");
+    }
+    let page = to("read", json!({ "browserSessionId": "b", "action": "read" }));
+    assert!(!page.opens_address());
+    assert_eq!(decided(&page, false), RUN);
+}
+
+/// What the owner approves, and what a grant is for: one site, and one element
+/// of its page by name.
+#[test]
+fn a_step_on_a_website_says_where_on_what_and_with_what() {
+    let step = |more: Value| {
+        let mut arguments = json!({
+            "browserSessionId": "browser-1", "ref": "a1-2", "action": "click",
+            "host": "Shop.example.com", "role": "button", "name": "Say \"hi\"",
+        });
+        for (field, value) in more.as_object().unwrap() {
+            arguments[field] = value.clone();
+        }
+        Action::tool("ext__rox_agent_browser__browser_run", &arguments)
+    };
+    let click = step(json!({}));
+    assert_eq!(
+        click.summary(Wording::English),
+        r#"Act on a website at web:shop.example.com: click button "Say \"hi\"""#
+    );
+    assert_eq!(
+        click.summary(Wording::Russian),
+        r#"Действовать на сайте (web:shop.example.com): нажать, кнопка "Say \"hi\"""#
+    );
+    let fill = step(json!({
+        "action": "fill", "role": "textbox", "name": "City", "value": "Oslo",
+    }));
+    assert_eq!(
+        json!(fill.details()),
+        json!({ "subject": r#"fill textbox "City" = "Oslo""# })
+    );
+
+    let decided = |action: &Action, site: &str| {
+        let now = Circumstances {
+            automation: Some(id(7)),
+            grants: vec![Grant {
+                action_type: ActionType::ActOnWebsite,
+                ..grant(1, Some(7), &[site])
+            }],
+            ..moment(action)
+        };
+        decide(action, &now)
+    };
+    let granted = Decision::Run { grant: Some(id(1)) };
+    assert_eq!(decided(&click, "web:shop.example.com"), granted);
+    assert_eq!(decided(&click, "web:other.example.com"), Decision::Ask);
+    // One that doesn't say where is covered by no grant.
+    for host in [json!(null), json!(""), json!("shop.example.com/, web:x")] {
+        let unclear = step(json!({ "host": host }));
+        assert_eq!(unclear.recipients, Recipients::Unknown);
+        assert_eq!(decided(&unclear, "web:shop.example.com"), Decision::Ask);
+        assert!(unclear.place_fields().is_empty());
     }
 }
 

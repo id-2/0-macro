@@ -25,7 +25,7 @@
       "id": "deck",
       "titleKey": "provider_deck",
       "formats": [{ "fileType": "oddeck", "version": 1 }],
-      "capabilities": ["preview", "edit", "export"],
+      "capabilities": ["preview", "edit", "export", "templates"],
       "handler": "deckEditor"
     }
   ],

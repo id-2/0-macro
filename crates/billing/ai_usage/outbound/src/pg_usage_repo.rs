@@ -9,7 +9,7 @@ use ai_usage_core::{
     UsageError, UsageRepo, normalize_model_id,
 };
 use rox_user_id::user_id::RoxUserIdStr;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 /// Postgres-backed [`UsageRepo`].
 #[derive(Clone)]
@@ -22,10 +22,15 @@ impl PgUsageRepo {
     pub fn new(inner: PgPool) -> Self {
         PgUsageRepo { inner }
     }
-}
 
-impl UsageRepo for PgUsageRepo {
-    async fn insert_usage(&self, usage: &CompletionUsage, count_usage: bool) -> Result<()> {
+    /// Persist a completion row through `db`, such as a transaction that also
+    /// records that it was charged. Unlike [`UsageRepo::insert_usage`] it
+    /// announces nothing, so it is for usage that counts toward no quota.
+    pub async fn insert_usage_in(
+        db: impl PgExecutor<'_>,
+        usage: &CompletionUsage,
+        count_usage: bool,
+    ) -> Result<()> {
         let id = rox_uuid::generate_uuid_v7();
         let (
             input_tokens,
@@ -160,9 +165,17 @@ impl UsageRepo for PgUsageRepo {
             usage.sponsorship_hold_id,
             usage.bot_id,
         )
-        .execute(&self.inner)
+        .execute(db)
         .await
         .map_err(db_error)?;
+
+        Ok(())
+    }
+}
+
+impl UsageRepo for PgUsageRepo {
+    async fn insert_usage(&self, usage: &CompletionUsage, count_usage: bool) -> Result<()> {
+        Self::insert_usage_in(&self.inner, usage, count_usage).await?;
 
         if count_usage {
             // The row committed. The announcement never fails or delays the

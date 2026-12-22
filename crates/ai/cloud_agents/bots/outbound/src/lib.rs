@@ -11,6 +11,8 @@ pub mod approved_changes;
 pub mod browser_access;
 /// Encryption of the logins of bots' browsers.
 pub mod browser_access_kms;
+/// Postgres store of the browsers bots have open and what they ask in them.
+pub mod browser_sessions;
 #[cfg(feature = "realtime")]
 /// Connection-gateway publisher for changed bot profiles.
 pub mod connection_gateway_profiles;

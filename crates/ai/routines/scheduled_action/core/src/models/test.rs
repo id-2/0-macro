@@ -228,6 +228,7 @@ fn supplied_model_must_be_nonblank_for_both_target_forms() {
                 model: Some(model.to_owned()),
                 agent: serde_json::from_value(agent).unwrap(),
                 instructions: "user".to_owned(),
+                tools: Vec::new(),
             };
             assert_eq!(
                 ResolvedTaskTarget::of(&step),

@@ -8,6 +8,7 @@ fn agent(agent_id: Uuid) -> Vec<Step> {
         model: None,
         agent: Some(AgentSelection { bot_id: agent_id }),
         instructions: "Summarize blockers".into(),
+        tools: Vec::new(),
     })]
 }
 

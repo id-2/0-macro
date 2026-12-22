@@ -256,6 +256,62 @@ async fn an_admitted_run_goes_on_to_its_own_cap_whatever_the_limit_does() {
     ));
 }
 
+/// A browser and the runs of one owner share the day: what is set aside for
+/// one is out of the other's reach.
+#[tokio::test]
+async fn a_browser_counts_toward_the_day_and_a_runs_browser_toward_its_run() {
+    let world = Arc::new(World::default());
+    let bot = world.bot();
+    let routine = world.routine("Digest", bot, RoutinePriority::Normal);
+    let keeper = world.keeper();
+    world.sizes.lock().unwrap().user = Some(DOLLAR);
+    let hour = DOLLAR / 10;
+
+    let talk = world.browser(bot);
+    assert_eq!(keeper.admit_browser(talk, None, hour).await.unwrap(), hour);
+    let run = world.start(routine);
+    keeper.admit(routine).await.unwrap();
+    assert_eq!(world.reserved_for(run), Some(DOLLAR - hour));
+
+    let refused = world.browser(bot);
+    let error = keeper.admit_browser(refused, None, hour).await.unwrap_err();
+    assert_eq!(reached(&error), Some(BotLimitReached::Reserved));
+
+    // The run's own browser takes from what is the run's already, less what
+    // the run's other browser may still use.
+    let own = world.browser(bot);
+    world.spend_in_run(bot, run, DOLLAR - hour - 12);
+    let other_may_use = |micros| {
+        let mut browsers = world.browsers.lock().unwrap();
+        let asking = browsers.iter_mut().find(|browser| browser.run_id == own);
+        asking.unwrap().run_browsers_micros = micros;
+    };
+    other_may_use(12);
+    let error = keeper
+        .admit_browser(own, Some(run), hour)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error.downcast_ref(),
+        Some(RunHalted::SpendCapReached)
+    ));
+    other_may_use(7);
+    assert_eq!(keeper.admit_browser(own, Some(run), hour).await.unwrap(), 5);
+    world.spend_in_run(bot, run, 5);
+    let error = keeper
+        .admit_browser(own, Some(run), hour)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error.downcast_ref(),
+        Some(RunHalted::SpendCapReached)
+    ));
+
+    world.unreadable.store(true, Ordering::SeqCst);
+    let error = keeper.admit_browser(refused, None, hour).await.unwrap_err();
+    assert!(is_unavailable(&error));
+}
+
 #[tokio::test]
 async fn ordinary_automations_stop_at_the_warning_and_all_at_the_limit() {
     let world = Arc::new(World::default());

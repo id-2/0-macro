@@ -265,6 +265,50 @@ async fn a_wait_is_over_when_time_runs_out_or_the_owner_ends_it(pool: PgPool) {
     assert!(taken.stop_requested);
 }
 
+/// A run that asked for help in its browser goes on when its owner is done
+/// there, and hears of it once.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_run_waits_for_its_owner_at_its_browser(pool: PgPool) {
+    let f = fixture(pool).await;
+    let run = f.start(Duration::minutes(1)).await;
+    let browser = generate_uuid_v7();
+    sqlx::query!(
+        r#"INSERT INTO bot_browser_sessions
+               (id, bot_id, user_id, agent_session_id, price_per_hour_micros)
+           VALUES ($1, $2, $3, $4, 90000)"#,
+        browser,
+        f.bot,
+        USER_A,
+        run,
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    sqlx::query!(
+        r#"INSERT INTO bot_browser_requests (id, browser_id, agent_session_id, site)
+           VALUES ('request-1', $1, $2, 'example.com')"#,
+        browser,
+        run,
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    f.wait(run, Utc::now() + Duration::minutes(95)).await;
+    assert!(f.due().await.is_empty());
+
+    sqlx::query!("UPDATE bot_browser_requests SET status = 'completed', ended_at = now()")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    assert_eq!(f.due().await, [run]);
+
+    // It asked for something else to approve since: the browser is old news.
+    f.runs.take(run, Utc::now()).await.unwrap().unwrap();
+    f.asked(run, "pending").await;
+    f.wait(run, Utc::now() + Duration::hours(24)).await;
+    assert!(f.due().await.is_empty());
+}
+
 /// What the bot does after a long wait is still its automation's: the grant
 /// from its card applies and the daily limit pays.
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
