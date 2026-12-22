@@ -1610,9 +1610,7 @@ where
             // longer run is refused rather than delivered, and the next
             // entry dispatches in its place. Refusing is safe to repeat, so a
             // failure puts the entry back for the next attempt.
-            let refusal = self
-                .runtime_refusal(session_id, &entry.action, entry.actor.as_ref())
-                .await;
+            let refusal = self.dispatch_refusal(session_id, &entry).await;
             let refused = match refusal {
                 Ok(None) => Ok(false),
                 Ok(Some(reason)) => self
