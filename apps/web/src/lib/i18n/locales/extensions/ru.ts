@@ -1474,6 +1474,8 @@ export const ruExtensionNamespaces = {
     perm_ui_split_reason: 'Открыть созданную презентацию рядом с чатом.',
     tool_choose_template_title: 'Выбор шаблона презентации',
     tool_create_deck_title: 'Создание презентации',
+    tool_read_deck_title: 'Чтение презентации',
+    tool_edit_deck_title: 'Правка текста презентации',
     card_pick_prompt: 'Выберите шаблон для «{{topic}}».',
     card_picked: 'Выбран шаблон: {{name}}',
     card_pick_closed: 'Выбор шаблона закрыт.',
