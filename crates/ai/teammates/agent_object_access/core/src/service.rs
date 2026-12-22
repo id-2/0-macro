@@ -10,7 +10,7 @@ use crate::{
         Grant, MAX_OBJECT_ID, MAX_REASON, Need, ObjectRef, RequestStatus,
     },
     policy::decide,
-    ports::{AccessError, AccessRepository},
+    ports::{AccessError, AccessRepository, Holdings},
 };
 
 /// An unanswered request lapses this long after it is made.
@@ -54,6 +54,13 @@ fn check_object(object: &ObjectRef) -> Result<(), AccessError> {
     Ok(())
 }
 
+fn future(expires_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Result<(), AccessError> {
+    match expires_at {
+        Some(expires_at) if expires_at <= now => Err(invalid("a grant must expire in the future")),
+        _ => Ok(()),
+    }
+}
+
 fn check_fragment(
     object: &ObjectRef,
     level: AccessLevel,
@@ -76,8 +83,9 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
     }
 
     /// May `agent`, working on `task`, do `need` with `owner`'s `object`
-    /// now? A refusal is logged without content; when it cannot be, or
-    /// storage fails, the error must be treated as a refusal.
+    /// now? `task` must come from the agent's verified session, never from
+    /// what the agent sent. A refusal is logged without content; when it
+    /// cannot be, or storage fails, the error must be treated as a refusal.
     pub async fn check(
         &self,
         agent: &RoxUserIdStr<'static>,
@@ -86,24 +94,19 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         task: Option<Uuid>,
         need: &Need,
     ) -> Result<Decision, AccessError> {
-        self.check_at(agent, owner, object, task, need, Utc::now())
-            .await
-    }
-
-    async fn check_at(
-        &self,
-        agent: &RoxUserIdStr<'static>,
-        owner: &RoxUserIdStr<'static>,
-        object: &ObjectRef,
-        task: Option<Uuid>,
-        need: &Need,
-        now: DateTime<Utc>,
-    ) -> Result<Decision, AccessError> {
-        let default = self
-            .repository
-            .default_for(agent, owner, object.kind)
-            .await?;
-        let grants = self.repository.grants_on(agent, object).await?;
+        check_object(object)?;
+        let selector = match need {
+            Need::ReadFragment(fragment) | Need::ExternalModel(Some(fragment)) => Some(fragment),
+            _ => None,
+        };
+        if let Some(fragment) = selector {
+            fragment
+                .validate(object.kind)
+                .map_err(|error| AccessError::Invalid(error.to_string()))?;
+        }
+        let Holdings { default, grants } = self.repository.holdings(agent, owner, object).await?;
+        // After the read, so no grant counts past its expiry.
+        let now = Utc::now();
         let decision = decide(default.as_ref(), &grants, task, need, now);
         if let Decision::Deny(reason) = decision {
             tracing::info!(
@@ -153,6 +156,7 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         check_object(&object)?;
         check_fragment(&object, level, fragment.as_ref())?;
         let now = Utc::now();
+        future(expires_at, now)?;
         let grant = Grant {
             id: Uuid::now_v7(),
             agent,
@@ -171,11 +175,7 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
     }
 
     /// Revoke one of the person's grants; whether it was live.
-    pub async fn revoke(
-        &self,
-        owner: &RoxUserIdStr<'_>,
-        grant: Uuid,
-    ) -> Result<bool, AccessError> {
+    pub async fn revoke(&self, owner: &RoxUserIdStr<'_>, grant: Uuid) -> Result<bool, AccessError> {
         self.repository.revoke(owner, grant, Utc::now()).await
     }
 
@@ -237,37 +237,10 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         answer: Answer,
     ) -> Result<AccessRequest, AccessError> {
         let now = Utc::now();
-        if let Answer::Approve {
-            expires_at: Some(expires_at),
-        } = answer
-            && expires_at <= now
-        {
-            return Err(invalid("a grant must expire in the future"));
+        if let Answer::Approve { expires_at } = answer {
+            future(expires_at, now)?;
         }
-        self.repository
-            .answer(
-                owner,
-                request,
-                answer,
-                |asked| match answer {
-                    Answer::Approve { expires_at } => Some(Grant {
-                        id: Uuid::now_v7(),
-                        agent: asked.agent.clone(),
-                        owner: asked.owner.clone(),
-                        object: asked.object.clone(),
-                        level: asked.level,
-                        fragment: asked.fragment.clone(),
-                        external_model: asked.external_model,
-                        task: Some(asked.task),
-                        request: Some(asked.id),
-                        created_at: now,
-                        expires_at,
-                    }),
-                    Answer::Deny => None,
-                },
-                now,
-            )
-            .await
+        self.repository.answer(owner, request, answer, now).await
     }
 
     /// The person's logged refusals, newest first.

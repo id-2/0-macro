@@ -53,12 +53,27 @@ fn selectors_must_fit_their_kind() {
         range: CharRange { start, end },
     };
     assert_eq!(body.validate(ObjectKind::EmailMessage), Ok(()));
-    assert_eq!(body.validate(ObjectKind::Document), Err(SelectorError::WrongKind));
+    assert_eq!(
+        body.validate(ObjectKind::Document),
+        Err(SelectorError::WrongKind)
+    );
     assert_eq!(range(0, 1).validate(ObjectKind::Document), Ok(()));
-    assert_eq!(range(0, 1).validate(ObjectKind::EmailMessage), Err(SelectorError::WrongKind));
-    assert_eq!(range(5, 5).validate(ObjectKind::Document), Err(SelectorError::Range));
-    assert_eq!(range(9, 5).validate(ObjectKind::Document), Err(SelectorError::Range));
-    assert_eq!(range(0, 100_001).validate(ObjectKind::Document), Err(SelectorError::Range));
+    assert_eq!(
+        range(0, 1).validate(ObjectKind::EmailMessage),
+        Err(SelectorError::WrongKind)
+    );
+    assert_eq!(
+        range(5, 5).validate(ObjectKind::Document),
+        Err(SelectorError::Range)
+    );
+    assert_eq!(
+        range(9, 5).validate(ObjectKind::Document),
+        Err(SelectorError::Range)
+    );
+    assert_eq!(
+        range(0, 100_001).validate(ObjectKind::Document),
+        Err(SelectorError::Range)
+    );
     for (part, attachment_id) in [
         (EmailPart::Attachment, None),
         (EmailPart::Attachment, Some(String::new())),

@@ -78,7 +78,11 @@ fn no_default_keeps_current_behaviour() {
         Need::ReadContent,
         Need::ExternalModel(None),
     ] {
-        assert_eq!(decide(None, &[], None, &need, now), Decision::Allow, "{need:?}");
+        assert_eq!(
+            decide(None, &[], None, &need, now),
+            Decision::Allow,
+            "{need:?}"
+        );
     }
     assert_eq!(
         decide(None, &[], None, &Need::Modify, now),
@@ -127,8 +131,15 @@ fn each_default_level_allows_exactly_its_needs() {
 fn discover_sees_existence_only() {
     let now = Utc::now();
     let default = default(AccessLevel::Discover, true);
-    assert_eq!(decide(Some(&default), &[], None, &Need::Discover, now), Decision::Allow);
-    for need in [Need::ReadMetadata, Need::ReadFragment(attachment("a")), Need::ReadContent] {
+    assert_eq!(
+        decide(Some(&default), &[], None, &Need::Discover, now),
+        Decision::Allow
+    );
+    for need in [
+        Need::ReadMetadata,
+        Need::ReadFragment(attachment("a")),
+        Need::ReadContent,
+    ] {
         assert_eq!(
             decide(Some(&default), &[], None, &need, now),
             Decision::Deny(DenyReason::BelowLevel)
@@ -141,20 +152,34 @@ fn fragment_grant_reads_only_its_fragment_within_its_task() {
     let now = Utc::now();
     let task = Uuid::now_v7();
     let default = default(AccessLevel::Discover, false);
-    let grants = [grant(AccessLevel::ReadFragment, Some(body()), Some(task), false)];
+    let grants = [grant(
+        AccessLevel::ReadFragment,
+        Some(body()),
+        Some(task),
+        false,
+    )];
 
     let read = |task, need| decide(Some(&default), &grants, task, &need, now);
-    assert_eq!(read(Some(task), Need::ReadFragment(body())), Decision::Allow);
+    assert_eq!(
+        read(Some(task), Need::ReadFragment(body())),
+        Decision::Allow
+    );
     assert_eq!(
         read(Some(task), Need::ReadFragment(attachment("a"))),
         Decision::Deny(DenyReason::BelowLevel)
     );
-    assert_eq!(read(Some(task), Need::ReadContent), Decision::Deny(DenyReason::BelowLevel));
+    assert_eq!(
+        read(Some(task), Need::ReadContent),
+        Decision::Deny(DenyReason::BelowLevel)
+    );
     assert_eq!(
         read(Some(Uuid::now_v7()), Need::ReadFragment(body())),
         Decision::Deny(DenyReason::OutsideTask)
     );
-    assert_eq!(read(None, Need::ReadFragment(body())), Decision::Deny(DenyReason::OutsideTask));
+    assert_eq!(
+        read(None, Need::ReadFragment(body())),
+        Decision::Deny(DenyReason::OutsideTask)
+    );
 }
 
 #[test]
@@ -164,9 +189,22 @@ fn document_range_covers_ranges_inside_it() {
     let range = |start, end| FragmentSelector::Document {
         range: CharRange { start, end },
     };
-    let grants = [grant(AccessLevel::ReadFragment, Some(range(10, 20)), Some(task), false)];
+    let grants = [grant(
+        AccessLevel::ReadFragment,
+        Some(range(10, 20)),
+        Some(task),
+        false,
+    )];
     let hidden = default(AccessLevel::Hidden, false);
-    let read = |selector| decide(Some(&hidden), &grants, Some(task), &Need::ReadFragment(selector), now);
+    let read = |selector| {
+        decide(
+            Some(&hidden),
+            &grants,
+            Some(task),
+            &Need::ReadFragment(selector),
+            now,
+        )
+    };
     assert_eq!(read(range(10, 20)), Decision::Allow);
     assert_eq!(read(range(12, 15)), Decision::Allow);
     assert_eq!(read(range(5, 15)), Decision::Deny(DenyReason::BelowLevel));
@@ -179,22 +217,43 @@ fn external_model_is_a_separate_grant() {
     let task = Uuid::now_v7();
     let low = default(AccessLevel::Discover, false);
     let without = [grant(AccessLevel::ReadContent, None, Some(task), false)];
-    assert_eq!(decide(Some(&low), &without, Some(task), &Need::ReadContent, now), Decision::Allow);
     assert_eq!(
-        decide(Some(&low), &without, Some(task), &Need::ExternalModel(None), now),
+        decide(Some(&low), &without, Some(task), &Need::ReadContent, now),
+        Decision::Allow
+    );
+    assert_eq!(
+        decide(
+            Some(&low),
+            &without,
+            Some(task),
+            &Need::ExternalModel(None),
+            now
+        ),
         Decision::Deny(DenyReason::ExternalModel)
     );
 
     let with = [grant(AccessLevel::ReadContent, None, Some(task), true)];
     assert_eq!(
-        decide(Some(&low), &with, Some(task), &Need::ExternalModel(None), now),
+        decide(
+            Some(&low),
+            &with,
+            Some(task),
+            &Need::ExternalModel(None),
+            now
+        ),
         Decision::Allow
     );
 
     // Content-level default without the flag reads but never exports.
     let reads = default(AccessLevel::ReadContent, false);
     assert_eq!(
-        decide(Some(&reads), &[], None, &Need::ExternalModel(Some(body())), now),
+        decide(
+            Some(&reads),
+            &[],
+            None,
+            &Need::ExternalModel(Some(body())),
+            now
+        ),
         Decision::Deny(DenyReason::ExternalModel)
     );
     // The flag alone exports nothing the agent cannot read.
@@ -215,7 +274,10 @@ fn standing_grant_replaces_the_default_for_its_object() {
     );
     let raised = [grant(AccessLevel::ReadContent, None, None, false)];
     let hidden = default(AccessLevel::Hidden, true);
-    assert_eq!(decide(Some(&hidden), &raised, None, &Need::ReadContent, now), Decision::Allow);
+    assert_eq!(
+        decide(Some(&hidden), &raised, None, &Need::ReadContent, now),
+        Decision::Allow
+    );
 }
 
 #[test]

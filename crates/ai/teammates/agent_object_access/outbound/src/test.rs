@@ -105,7 +105,10 @@ async fn existing_agents_keep_their_access_until_lowered(pool: PgPool) {
         id: Uuid::now_v7().to_string(),
     };
     for object in [&message, &document] {
-        assert_eq!(fixture.check(object, None, Need::ReadContent).await, Decision::Allow);
+        assert_eq!(
+            fixture.check(object, None, Need::ReadContent).await,
+            Decision::Allow
+        );
         assert_eq!(
             fixture.check(object, None, Need::ExternalModel(None)).await,
             Decision::Allow
@@ -115,15 +118,25 @@ async fn existing_agents_keep_their_access_until_lowered(pool: PgPool) {
     fixture
         .lower(ObjectKind::EmailMessage, AccessLevel::Discover, false)
         .await;
-    assert_eq!(fixture.check(&message, None, Need::Discover).await, Decision::Allow);
-    for need in [Need::ReadMetadata, Need::ReadFragment(body()), Need::ReadContent] {
+    assert_eq!(
+        fixture.check(&message, None, Need::Discover).await,
+        Decision::Allow
+    );
+    for need in [
+        Need::ReadMetadata,
+        Need::ReadFragment(body()),
+        Need::ReadContent,
+    ] {
         assert_eq!(
             fixture.check(&message, None, need).await,
             Decision::Deny(DenyReason::BelowLevel)
         );
     }
     // Lowering email leaves documents alone.
-    assert_eq!(fixture.check(&document, None, Need::ReadContent).await, Decision::Allow);
+    assert_eq!(
+        fixture.check(&document, None, Need::ReadContent).await,
+        Decision::Allow
+    );
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
@@ -160,7 +173,9 @@ async fn approved_fragment_reads_only_within_its_task(pool: PgPool) {
     assert_eq!(open[0].fragment, Some(body()));
     // Nothing is granted before the answer.
     assert_eq!(
-        fixture.check(&message, Some(task), Need::ReadFragment(body())).await,
+        fixture
+            .check(&message, Some(task), Need::ReadFragment(body()))
+            .await,
         Decision::Deny(DenyReason::BelowLevel)
     );
 
@@ -168,14 +183,22 @@ async fn approved_fragment_reads_only_within_its_task(pool: PgPool) {
     assert_eq!(
         fixture
             .access
-            .answer(&fixture.agent, request.id, Answer::Approve { expires_at: None })
+            .answer(
+                &fixture.agent,
+                request.id,
+                Answer::Approve { expires_at: None }
+            )
             .await
             .unwrap_err(),
         AccessError::NotFound
     );
     let answered = fixture
         .access
-        .answer(&fixture.owner, request.id, Answer::Approve { expires_at: None })
+        .answer(
+            &fixture.owner,
+            request.id,
+            Answer::Approve { expires_at: None },
+        )
         .await
         .expect("approve");
     assert_eq!(answered.status, RequestStatus::Approved);
@@ -189,7 +212,9 @@ async fn approved_fragment_reads_only_within_its_task(pool: PgPool) {
     );
 
     assert_eq!(
-        fixture.check(&message, Some(task), Need::ReadFragment(body())).await,
+        fixture
+            .check(&message, Some(task), Need::ReadFragment(body()))
+            .await,
         Decision::Allow
     );
     assert_eq!(
@@ -225,10 +250,15 @@ async fn denials_are_logged_without_content(pool: PgPool) {
         range: CharRange { start: 0, end: 40 },
     };
     assert_eq!(
-        fixture.check(&document, Some(task), Need::ReadFragment(range)).await,
+        fixture
+            .check(&document, Some(task), Need::ReadFragment(range))
+            .await,
         Decision::Deny(DenyReason::BelowLevel)
     );
-    assert_eq!(fixture.check(&document, None, Need::ReadMetadata).await, Decision::Allow);
+    assert_eq!(
+        fixture.check(&document, None, Need::ReadMetadata).await,
+        Decision::Allow
+    );
 
     let denials = fixture
         .access
@@ -279,7 +309,10 @@ async fn standing_level_replaces_the_default_and_revokes(pool: PgPool) {
         )
         .await
         .expect("standing");
-    assert_eq!(fixture.check(&message, None, Need::ReadMetadata).await, Decision::Allow);
+    assert_eq!(
+        fixture.check(&message, None, Need::ReadMetadata).await,
+        Decision::Allow
+    );
     assert!(
         !fixture
             .access
@@ -295,5 +328,91 @@ async fn standing_level_replaces_the_default_and_revokes(pool: PgPool) {
             .expect("revoke")
     );
     // Back to the agent's default: unchanged behaviour.
-    assert_eq!(fixture.check(&message, None, Need::ReadContent).await, Decision::Allow);
+    assert_eq!(
+        fixture.check(&message, None, Need::ReadContent).await,
+        Decision::Allow
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn another_persons_grant_on_the_same_id_counts_for_nothing(pool: PgPool) {
+    let stranger = person(&pool, "stranger@example.test").await;
+    let fixture = fixture(pool).await;
+    fixture
+        .lower(ObjectKind::EmailMessage, AccessLevel::Hidden, false)
+        .await;
+    let message = email();
+    fixture
+        .access
+        .set_standing(
+            fixture.agent.clone(),
+            stranger,
+            message.clone(),
+            AccessLevel::ReadContent,
+            None,
+            true,
+            None,
+        )
+        .await
+        .expect("standing");
+    assert_eq!(
+        fixture.check(&message, None, Need::Discover).await,
+        Decision::Deny(DenyReason::BelowLevel)
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn rejected_changes_keep_the_restriction(pool: PgPool) {
+    let fixture = fixture(pool).await;
+    let message = email();
+    fixture
+        .access
+        .set_standing(
+            fixture.agent.clone(),
+            fixture.owner.clone(),
+            message.clone(),
+            AccessLevel::Hidden,
+            None,
+            false,
+            None,
+        )
+        .await
+        .expect("standing");
+    let past = Utc::now() - chrono::TimeDelta::minutes(1);
+    assert!(matches!(
+        fixture
+            .access
+            .set_standing(
+                fixture.agent.clone(),
+                fixture.owner.clone(),
+                message.clone(),
+                AccessLevel::ReadContent,
+                None,
+                true,
+                Some(past),
+            )
+            .await,
+        Err(AccessError::Invalid(_))
+    ));
+    assert_eq!(
+        fixture.check(&message, None, Need::ReadContent).await,
+        Decision::Deny(DenyReason::BelowLevel)
+    );
+    // A selector that does not fit the object is refused, not decided.
+    let range = FragmentSelector::Document {
+        range: CharRange { start: 5, end: 1 },
+    };
+    assert!(matches!(
+        fixture
+            .access
+            .check(
+                &fixture.agent,
+                &fixture.owner,
+                &message,
+                None,
+                &Need::ReadFragment(range),
+            )
+            .await,
+        Err(AccessError::Invalid(_))
+    ));
 }

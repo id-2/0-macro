@@ -1895,7 +1895,6 @@ dependencies = [
  "rox_db_migrator",
  "rox_user_id",
  "sqlx",
- "tokio",
  "tracing",
  "uuid",
  "workspace-hack",

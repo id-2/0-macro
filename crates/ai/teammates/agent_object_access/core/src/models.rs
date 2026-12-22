@@ -255,6 +255,28 @@ pub struct Grant {
 }
 
 impl Grant {
+    /// What approving `request` grants: exactly what was asked, for its task
+    /// only.
+    pub fn for_request(
+        request: &AccessRequest,
+        created_at: DateTime<Utc>,
+        expires_at: Option<DateTime<Utc>>,
+    ) -> Self {
+        Self {
+            id: Uuid::now_v7(),
+            agent: request.agent.clone(),
+            owner: request.owner.clone(),
+            object: request.object.clone(),
+            level: request.level,
+            fragment: request.fragment.clone(),
+            external_model: request.external_model,
+            task: Some(request.task),
+            request: Some(request.id),
+            created_at,
+            expires_at,
+        }
+    }
+
     /// Whether it still counts at `now`.
     pub fn is_live(&self, now: DateTime<Utc>) -> bool {
         self.expires_at.is_none_or(|expires| now < expires)

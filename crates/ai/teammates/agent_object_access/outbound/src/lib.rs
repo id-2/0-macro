@@ -5,7 +5,7 @@ use agent_object_access_core::{
         AccessLevel, AccessRequest, AgentDefault, Answer, Denial, DenyReason, FragmentSelector,
         Grant, ObjectKind, ObjectRef, RequestStatus,
     },
-    ports::{AccessError, AccessRepository},
+    ports::{AccessError, AccessRepository, Holdings},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -42,9 +42,29 @@ impl PgAccessRepository {
     }
 }
 
+/// Logs the error's SQLSTATE only: a database message can quote row values.
 fn database_error(error: sqlx::Error) -> AccessError {
-    tracing::warn!(error = %error, "agent object access database error");
+    let code = error
+        .as_database_error()
+        .and_then(|error| error.code())
+        .map(|code| code.into_owned());
+    tracing::warn!(
+        code = code.as_deref().unwrap_or("none"),
+        "agent object access database error"
+    );
     AccessError::Unavailable
+}
+
+/// A unique index refused the write: a concurrent change won.
+fn conflict_or_database_error(error: sqlx::Error) -> AccessError {
+    if error
+        .as_database_error()
+        .is_some_and(|error| error.is_unique_violation())
+    {
+        AccessError::Conflict
+    } else {
+        database_error(error)
+    }
 }
 
 fn corrupt(what: &str) -> AccessError {
@@ -153,7 +173,7 @@ impl TryFrom<RequestRow> for AccessRequest {
 async fn insert_grant(
     transaction: &mut Transaction<'static, Postgres>,
     grant: &Grant,
-) -> Result<(), AccessError> {
+) -> Result<(), sqlx::Error> {
     sqlx::query!(
         r#"
         INSERT INTO agent_object_access_grants (
@@ -176,20 +196,30 @@ async fn insert_grant(
         grant.expires_at,
     )
     .execute(&mut **transaction)
-    .await
-    .map_err(database_error)?;
+    .await?;
     Ok(())
 }
 
 #[async_trait]
 impl AccessRepository for PgAccessRepository {
-    async fn default_for(
+    async fn holdings(
         &self,
         agent: &RoxUserIdStr<'_>,
         owner: &RoxUserIdStr<'_>,
-        kind: ObjectKind,
-    ) -> Result<Option<AgentDefault>, AccessError> {
-        let row = sqlx::query!(
+        object: &ObjectRef,
+    ) -> Result<Holdings, AccessError> {
+        // One snapshot: a default and a grant changed between two reads must
+        // never combine into access neither state allowed.
+        let mut transaction = self.pool.begin().await.map_err(database_error)?;
+        sqlx::query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .execute(&mut *transaction)
+            .await
+            .map_err(database_error)?;
+        sqlx::query!("SET LOCAL statement_timeout = '5s'")
+            .execute(&mut *transaction)
+            .await
+            .map_err(database_error)?;
+        let default = sqlx::query!(
             r#"
             SELECT level, external_model
             FROM agent_object_access_defaults
@@ -197,21 +227,48 @@ impl AccessRepository for PgAccessRepository {
             "#,
             agent.as_ref(),
             owner.as_ref(),
-            kind.as_str(),
+            object.kind.as_str(),
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
-        .map_err(database_error)?;
-        row.map(|row| {
+        .map_err(database_error)?
+        .map(|row| {
             Ok(AgentDefault {
                 agent: agent.clone().into_owned(),
                 owner: owner.clone().into_owned(),
-                kind,
+                kind: object.kind,
                 level: level(&row.level)?,
                 external_model: row.external_model,
             })
         })
-        .transpose()
+        .transpose()?;
+        // The standing grant sorts first, so the cap never drops it.
+        let grants = sqlx::query_as!(
+            GrantRow,
+            r#"
+            SELECT id, agent_user_id, user_id, object_kind, object_id, level,
+                   fragment AS "fragment: Json<FragmentSelector>",
+                   external_model, task_id, request_id, created_at, expires_at
+            FROM agent_object_access_grants
+            WHERE agent_user_id = $1 AND user_id = $2 AND object_kind = $3 AND object_id = $4
+              AND revoked_at IS NULL
+              AND (expires_at IS NULL OR expires_at > now())
+            ORDER BY task_id IS NULL DESC, id DESC
+            LIMIT 500
+            "#,
+            agent.as_ref(),
+            owner.as_ref(),
+            object.kind.as_str(),
+            object.id,
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(database_error)?
+        .into_iter()
+        .map(Grant::try_from)
+        .collect::<Result<Vec<_>, _>>()?;
+        transaction.commit().await.map_err(database_error)?;
+        Ok(Holdings { default, grants })
     }
 
     async fn set_default(&self, default: &AgentDefault) -> Result<(), AccessError> {
@@ -238,45 +295,17 @@ impl AccessRepository for PgAccessRepository {
         Ok(())
     }
 
-    async fn grants_on(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-        object: &ObjectRef,
-    ) -> Result<Vec<Grant>, AccessError> {
-        sqlx::query_as!(
-            GrantRow,
-            r#"
-            SELECT id, agent_user_id, user_id, object_kind, object_id, level,
-                   fragment AS "fragment: Json<FragmentSelector>",
-                   external_model, task_id, request_id, created_at, expires_at
-            FROM agent_object_access_grants
-            WHERE agent_user_id = $1 AND object_kind = $2 AND object_id = $3
-              AND revoked_at IS NULL
-            ORDER BY id
-            LIMIT 500
-            "#,
-            agent.as_ref(),
-            object.kind.as_str(),
-            object.id,
-        )
-        .fetch_all(&self.pool)
-        .await
-        .map_err(database_error)?
-        .into_iter()
-        .map(Grant::try_from)
-        .collect()
-    }
-
     async fn set_standing(&self, grant: &Grant, now: DateTime<Utc>) -> Result<(), AccessError> {
         let mut transaction = self.bounded_transaction().await?;
         sqlx::query!(
             r#"
             UPDATE agent_object_access_grants
-            SET revoked_at = $4
-            WHERE agent_user_id = $1 AND object_kind = $2 AND object_id = $3
+            SET revoked_at = $5
+            WHERE agent_user_id = $1 AND user_id = $2 AND object_kind = $3 AND object_id = $4
               AND task_id IS NULL AND revoked_at IS NULL
             "#,
             grant.agent.as_ref(),
+            grant.owner.as_ref(),
             grant.object.kind.as_str(),
             grant.object.id,
             now,
@@ -284,7 +313,9 @@ impl AccessRepository for PgAccessRepository {
         .execute(&mut *transaction)
         .await
         .map_err(database_error)?;
-        insert_grant(&mut transaction, grant).await?;
+        insert_grant(&mut transaction, grant)
+            .await
+            .map_err(conflict_or_database_error)?;
         transaction.commit().await.map_err(database_error)
     }
 
@@ -321,7 +352,7 @@ impl AccessRepository for PgAccessRepository {
             r#"
             UPDATE agent_object_access_requests
             SET status = 'expired'
-            WHERE agent_user_id = $1 AND object_kind = $2 AND object_id = $3
+            WHERE agent_user_id = $1 AND user_id = $7 AND object_kind = $2 AND object_id = $3
               AND level = $4 AND task_id = $5 AND status = 'open' AND expires_at <= $6
             "#,
             request.agent.as_ref(),
@@ -330,6 +361,7 @@ impl AccessRepository for PgAccessRepository {
             request.level.as_str(),
             request.task,
             now,
+            request.owner.as_ref(),
         )
         .execute(&mut *transaction)
         .await
@@ -341,7 +373,7 @@ impl AccessRepository for PgAccessRepository {
                 external_model, task_id, reason, status, created_at, expires_at
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open', $11, $12)
-            ON CONFLICT (agent_user_id, object_kind, object_id, level, task_id)
+            ON CONFLICT (agent_user_id, user_id, object_kind, object_id, level, task_id)
                 WHERE status = 'open'
             DO NOTHING
             "#,
@@ -401,7 +433,6 @@ impl AccessRepository for PgAccessRepository {
         owner: &RoxUserIdStr<'_>,
         request: Uuid,
         answer: Answer,
-        grant: impl for<'r> FnOnce(&'r AccessRequest) -> Option<Grant> + Send,
         now: DateTime<Utc>,
     ) -> Result<AccessRequest, AccessError> {
         let mut transaction = self.bounded_transaction().await?;
@@ -423,6 +454,8 @@ impl AccessRepository for PgAccessRepository {
         .map_err(database_error)?
         .ok_or(AccessError::NotFound)?;
         let mut asked = AccessRequest::try_from(row)?;
+        // Judge expiry once the row is locked, not when the call began.
+        let now = now.max(Utc::now());
         if asked.status_at(now) != RequestStatus::Open {
             return Err(AccessError::Conflict);
         }
@@ -445,8 +478,13 @@ impl AccessRepository for PgAccessRepository {
         .map_err(database_error)?;
         asked.status = status;
         asked.answered_at = Some(now);
-        if let Some(grant) = grant(&asked) {
-            insert_grant(&mut transaction, &grant).await?;
+        if let Answer::Approve { expires_at } = answer {
+            insert_grant(
+                &mut transaction,
+                &Grant::for_request(&asked, now, expires_at),
+            )
+            .await
+            .map_err(database_error)?;
         }
         transaction.commit().await.map_err(database_error)?;
         Ok(asked)

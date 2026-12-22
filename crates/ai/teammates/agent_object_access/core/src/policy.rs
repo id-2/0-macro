@@ -2,7 +2,9 @@
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use crate::models::{AccessLevel, AgentDefault, Decision, DenyReason, FragmentSelector, Grant, Need};
+use crate::models::{
+    AccessLevel, AgentDefault, Decision, DenyReason, FragmentSelector, Grant, Need,
+};
 
 #[cfg(test)]
 mod test;

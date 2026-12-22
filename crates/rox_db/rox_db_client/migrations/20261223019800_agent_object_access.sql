@@ -48,17 +48,19 @@ CREATE TABLE agent_object_access_requests (
     CHECK ((level = 'read_fragment') = (fragment IS NOT NULL)),
     CHECK ((answered_at IS NOT NULL) = (status IN ('approved','denied')))
 );
--- One open ask per agent, object, level and task.
+-- One open ask per agent, person, object, level and task.
 CREATE UNIQUE INDEX agent_object_access_requests_open
-    ON agent_object_access_requests(agent_user_id, object_kind, object_id, level, task_id)
+    ON agent_object_access_requests(agent_user_id, user_id, object_kind, object_id, level, task_id)
     WHERE status = 'open';
+-- Agent deletion cascades through this key.
+CREATE INDEX agent_object_access_requests_agent ON agent_object_access_requests(agent_user_id);
 -- The person's open asks, newest first; account deletion cascades through it.
 CREATE INDEX agent_object_access_requests_user
     ON agent_object_access_requests(user_id, created_at DESC);
 
 -- A level a person granted an agent on one of their objects. Without a task
 -- it is the object's standing level and replaces the kind's default (at most
--- one live per agent and object); with a task, from an approved request, it
+-- one unrevoked per agent, person and object); with a task, from an approved request, it
 -- adds to that level only while the agent works on that task.
 CREATE TABLE agent_object_access_grants (
     id UUID PRIMARY KEY,
@@ -79,11 +81,12 @@ CREATE TABLE agent_object_access_grants (
     CHECK ((level = 'read_fragment') = (fragment IS NOT NULL)),
     CHECK (task_id IS NOT NULL OR request_id IS NULL)
 );
+-- What an agent holds on one of a person's objects; agent deletion cascades
+-- through it.
 CREATE INDEX agent_object_access_grants_object
-    ON agent_object_access_grants(agent_user_id, object_kind, object_id)
-    WHERE revoked_at IS NULL;
+    ON agent_object_access_grants(agent_user_id, user_id, object_kind, object_id);
 CREATE UNIQUE INDEX agent_object_access_grants_standing
-    ON agent_object_access_grants(agent_user_id, object_kind, object_id)
+    ON agent_object_access_grants(agent_user_id, user_id, object_kind, object_id)
     WHERE task_id IS NULL AND revoked_at IS NULL;
 -- Account deletion cascades through this key.
 CREATE INDEX agent_object_access_grants_user ON agent_object_access_grants(user_id);
