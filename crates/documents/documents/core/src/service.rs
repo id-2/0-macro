@@ -1131,7 +1131,10 @@ impl<
                 presigned_url,
             },
             content_type: mime_type,
-            file_type: file_type.map(|f| f.to_string()),
+            // Also a type only an extension knows, as stored.
+            file_type: file_type
+                .map(|f| f.to_string())
+                .or_else(|| document_metadata.file_type.clone()),
         })
     }
 

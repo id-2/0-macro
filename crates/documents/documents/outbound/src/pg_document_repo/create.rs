@@ -555,7 +555,7 @@ pub async fn insert_new_document<B: BotFacts>(
             })?;
     }
 
-    Ok(DocumentMetadata::new_document(
+    let mut metadata = DocumentMetadata::new_document(
         &document_id.to_string(),
         document_version.id,
         owner,
@@ -570,5 +570,10 @@ pub async fn insert_new_document<B: BotFacts>(
         document_version.created_at,
         document_version.updated_at,
         sub_type,
-    ))
+    );
+    // The stored type, also when only an extension knows it.
+    if metadata.file_type.is_none() {
+        metadata.file_type = extension_file_type;
+    }
+    Ok(metadata)
 }
