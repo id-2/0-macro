@@ -14,8 +14,35 @@ export type BlockViewRow = OutlineBlock & {
   source?: { documentId: string; documentName: string };
 };
 
+/**
+ * Every layout a view can show its rows in, in the order they are offered.
+ * `board` is the spatial whiteboard; `kanban` is the board of columns. Saved
+ * views store the id, so ids never change meaning.
+ */
+export const BLOCK_LAYOUTS = [
+  'table',
+  'gallery',
+  'kanban',
+  'outline',
+  'calendar',
+  'timeline',
+  'board',
+  'lanes',
+  'mindmap',
+] as const;
+export type BlockLayout = (typeof BLOCK_LAYOUTS)[number];
+
+/** Layouts whose arrangement is the document's own order and nesting, or
+ * saved card positions, so they neither sort nor group. */
+export const SOURCE_ORDER_LAYOUTS: ReadonlySet<BlockLayout> = new Set([
+  'outline',
+  'board',
+  'lanes',
+  'mindmap',
+]);
+
 export type BlockViewConfig = {
-  layout: 'table' | 'gallery' | 'board';
+  layout: BlockLayout;
   /** `workspace` reads blocks from every document the reader can open. */
   scope?: 'workspace';
   query: string;
@@ -24,6 +51,10 @@ export type BlockViewConfig = {
   sort: string;
   descending: boolean;
   rules?: BlockRules;
+  /** The date property calendar and timeline place blocks by. */
+  date?: string;
+  /** The date property a timeline bar ends on. */
+  end?: string;
 };
 
 export function defaultBlockViewConfig(): BlockViewConfig {
@@ -68,8 +99,7 @@ export function projectBlocks(
   }
 
   const groups = new Map<string, BlockViewRow[]>();
-  // Only the source order and saved card positions define spatial layout.
-  if (config.layout === 'board') return { visible, groups };
+  if (SOURCE_ORDER_LAYOUTS.has(config.layout)) return { visible, groups };
   if (config.sort) {
     const collator = new Intl.Collator(locale, {
       numeric: true,

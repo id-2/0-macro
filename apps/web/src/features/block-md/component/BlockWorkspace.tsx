@@ -19,6 +19,7 @@ import {
   useContext,
 } from 'solid-js';
 import { URL_PARAMS } from '../constants';
+import type { OutlineEdit } from './BlockLayouts';
 import { BlockProperties, type PropertyDraft } from './BlockProperties';
 import { BlockReferences } from './BlockReferences';
 import { BlockViews } from './BlockViews';
@@ -43,6 +44,7 @@ import {
   type CardPosition,
   defaultBlockViewConfig,
 } from './block-views';
+import { $outlineOptions, applyOutlineChange } from './outline-edit';
 import { WorkspacePresence } from './WorkspacePresence';
 
 const EditContext = createContext<(row: OutlineBlock) => void>();
@@ -193,6 +195,41 @@ function WorkspacePanel(props: WorkspaceProps) {
       target?.focus({ preventScroll: true });
     });
   }
+  /** Sets one property, keeping its type; a property the block lacks is
+   * added as text. */
+  function setField(row: BlockViewRow, name: string, value: string) {
+    const before = editor.getEditorState().read(() => $readProperties(row));
+    if (!before) {
+      setWarning('markdownEditor.wsChanged');
+      return;
+    }
+    const fields = before.fields.some((f) => f.name === name)
+      ? before.fields.map((f) => (f.name === name ? { ...f, value } : f))
+      : [...before.fields, { name, type: 'text' as const, value }];
+    if (
+      !editBlockData(editor, canEdit, {
+        kind: 'properties',
+        row,
+        before,
+        value: { ...before, fields },
+      })
+    )
+      setWarning('markdownEditor.wsChanged');
+  }
+  const outline: OutlineEdit = {
+    // Generation marks the editor read-only for a while; offer no moves then.
+    options: (row) =>
+      canEdit() &&
+      editor.getRootElement()?.getAttribute('aria-readonly') !== 'true'
+        ? editor.getEditorState().read(() => $outlineOptions(row))
+        : undefined,
+    move: (row, direction) => {
+      if (
+        !applyOutlineChange(editor, canEdit, { type: 'move', row, direction })
+      )
+        setWarning('markdownEditor.wsChanged');
+    },
+  };
   function move(row: BlockViewRow, value: CardPosition) {
     if (!editBlockData(editor, canEdit, { kind: 'move', row, value }))
       setWarning('markdownEditor.wsChanged');
@@ -460,6 +497,8 @@ function WorkspacePanel(props: WorkspaceProps) {
               onOpen={open}
               onEdit={props.canEdit && !across() ? edit : undefined}
               onMove={props.canEdit && !across() ? move : undefined}
+              onField={props.canEdit && !across() ? setField : undefined}
+              outline={props.canEdit && !across() ? outline : undefined}
             />
           )}
         </Show>
