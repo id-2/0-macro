@@ -83,6 +83,16 @@ export function toSearchText(raw: SerializedEditorState) {
 
 const PROPERTY_RECORD = /^block(Tag|Field)-/;
 
+/** A block's text without nested lists, whose items are blocks of their own. */
+function $ownText(node: LexicalNode): string {
+  if (!$isElementNode(node)) return node.getTextContent();
+  return node
+    .getChildren()
+    .filter((child) => child.getType() !== 'list')
+    .map((child) => child.getTextContent())
+    .join('');
+}
+
 /** The blocks under `node`, itself included, that carry tags or fields. */
 function $propertyBlocks(node: LexicalNode): SearchableBlock[] {
   const blocks: SearchableBlock[] = [];
@@ -99,7 +109,7 @@ function $propertyBlocks(node: LexicalNode): SearchableBlock[] {
     blocks.push({
       nodeId,
       type: current.getType(),
-      text: current.getTextContent(),
+      text: $ownText(current),
       records,
     });
   }

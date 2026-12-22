@@ -65,6 +65,7 @@ fn a_malformed_record_drops_the_block_like_the_editor_does() {
         record(0, serde_json::json!({ "name": "Due", "type": "colour", "value": "red" })),
         record(0, serde_json::json!({ "name": "Due", "type": "date" })),
         record(1 << 60, serde_json::json!({ "name": "Due", "type": "date", "value": "" })),
+        record(i64::MIN, serde_json::json!({ "name": "Due", "type": "date", "value": "" })),
         "not json".to_owned(),
     ] {
         let tagged = block(

@@ -79,8 +79,12 @@ impl OpensearchClient {
         })
         .await?;
         // A rebuild into another documents index leaves the live blocks be.
-        if index_override.is_none() {
-            self.delete_document_blocks(document_id).await?;
+        // Block queries recheck access to each block's document, so a block
+        // left behind is never shown; it must not fail the document delete.
+        if index_override.is_none()
+            && let Err(error) = self.delete_document_blocks(document_id).await
+        {
+            tracing::warn!(%error, "failed to delete the document's blocks");
         }
         Ok(())
     }
@@ -141,6 +145,9 @@ impl OpensearchClient {
             delete::document::delete_document_by_owner_id(&self.inner, owner_id)
         })
         .await?;
-        self.delete_blocks_by_owner_id(owner_id).await
+        if let Err(error) = self.delete_blocks_by_owner_id(owner_id).await {
+            tracing::warn!(%error, "failed to delete the owner's blocks");
+        }
+        Ok(())
     }
 }

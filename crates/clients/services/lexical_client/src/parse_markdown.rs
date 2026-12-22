@@ -18,7 +18,7 @@ struct LexicalResponseItem {
     content: String,
     raw_content: String,
     #[serde(default)]
-    blocks: Vec<PropertyBlock>,
+    blocks: Option<Vec<PropertyBlock>>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

@@ -885,19 +885,26 @@ pub async fn update_search_with_sync_document(
     };
 
     // Blocks come only from the live copy, and a rebuild of the documents
-    // index leaves the live block index be.
-    let blocks = search_extractor_message.index_override.is_none().then(|| {
-        let blocks: Vec<IndexedBlock> = result
-            .iter()
-            .flat_map(|node| &node.blocks)
-            .filter_map(index_block)
-            .collect();
-        (
-            blocks,
-            document_info.owner.to_string(),
-            document_info.document_name.clone(),
-        )
-    });
+    // index leaves the live block index be. A lexical service that does not
+    // list blocks yet says nothing about them, so the indexed ones stay.
+    let listed = result
+        .iter()
+        .map(|node| node.blocks.as_deref())
+        .collect::<Option<Vec<_>>>();
+    let blocks = listed
+        .filter(|_| search_extractor_message.index_override.is_none())
+        .map(|listed| {
+            let blocks: Vec<IndexedBlock> = listed
+                .into_iter()
+                .flatten()
+                .filter_map(index_block)
+                .collect();
+            (
+                blocks,
+                document_info.owner.to_string(),
+                document_info.document_name.clone(),
+            )
+        });
     let sub_type = document_info.sub_type.as_ref().map(|st| st.to_string());
     let mut upserts = generate_upserts(document_info, result, is_email_attachment)
         .context("unable to generate upserts")?;

@@ -137,9 +137,12 @@ pub(crate) fn bulk_body(document: BlockDocument<'_>, blocks: &[IndexedBlock]) ->
     let mut body = Vec::with_capacity(blocks.len() * 2);
     for block in blocks {
         body.push(
+            // Write only through the provisioned alias: an automatically
+            // created `blocks` index would map `fields` as an object.
             serde_json::json!({ "index": {
                 "_id": block_id(document.document_id, &block.node_id),
                 "routing": document.document_id,
+                "require_alias": true,
             } })
             .to_string(),
         );

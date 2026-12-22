@@ -51,8 +51,9 @@ pub struct MarkdownParseResult {
     pub content: String,
     /// The node's serialized Lexical JSON
     pub raw_content: String,
-    /// The node's blocks, itself included, that carry tags or fields
-    pub blocks: Vec<PropertyBlock>,
+    /// The node's blocks, itself included, that carry tags or fields;
+    /// `None` when the lexical service does not list them.
+    pub blocks: Option<Vec<PropertyBlock>>,
 }
 
 /// A block of a document with its tag and field records as the editor

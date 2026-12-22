@@ -52,7 +52,26 @@ const document = {
             },
             type: 'listitem',
             value: 1,
-            children: [text('text-1', 'Write the report')],
+            children: [
+              text('text-1', 'Write the report'),
+              {
+                ...element,
+                $: { id: 'list-2' },
+                type: 'list',
+                listType: 'bullet',
+                start: 1,
+                tag: 'ul',
+                children: [
+                  {
+                    ...element,
+                    $: { id: 'item-3' },
+                    type: 'listitem',
+                    value: 1,
+                    children: [text('text-4', 'child keyword')],
+                  },
+                ],
+              },
+            ],
           },
           {
             ...element,

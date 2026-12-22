@@ -65,7 +65,9 @@ fn records(block: &PropertyBlock, group: &str) -> Option<Vec<Value>> {
         if pair.len() != 2 {
             return None;
         }
-        let position = pair[0].as_i64().filter(|position| position.abs() <= MAX_SAFE_POSITION)?;
+        let position = pair[0]
+            .as_i64()
+            .filter(|position| (-MAX_SAFE_POSITION..=MAX_SAFE_POSITION).contains(position))?;
         items.push((position, key, pair.pop()?));
     }
     items.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
