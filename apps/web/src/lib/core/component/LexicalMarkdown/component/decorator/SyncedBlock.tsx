@@ -1,0 +1,280 @@
+import { URL_PARAMS } from '@app/features/block-md/constants';
+import {
+  loadMarkdownDocument,
+  type MarkdownDocumentData,
+} from '@app/features/block-md/queries/markdown-document';
+import { t } from '@app/lib/i18n';
+import {
+  type CollabMarkdownControls,
+  CollabMarkdownEditor,
+} from '@core/collab-surface/CollabMarkdownEditor';
+import type { CollabMarkdownSession } from '@core/collab-surface/types';
+import { fireAndForget } from '@core/util/fireAndForget';
+import Trash from '@icon/system/regular/x.svg';
+import { createLoroManager } from '@rox-one/collaboration/collab/manager';
+import {
+  type SyncedBlockDecoratorProps,
+  setSyncedBlockContent,
+} from '@rox-one/lexical-core';
+import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
+import {
+  type DocumentObject,
+  storageServiceClient,
+} from '@service-storage/client';
+import { Button } from '@ui';
+import {
+  createContext,
+  createResource,
+  createSignal,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+  useContext,
+} from 'solid-js';
+import { LexicalWrapperContext } from '../../context/LexicalWrapperContext';
+import { removeNodeAndRestoreSelection } from '../../plugins/shared/removeNodeAndRestoreSelection';
+import {
+  registerSyncedBlockScope,
+  type SyncedBlockScopeState,
+} from '../../plugins/synced-block/syncedBlockScope';
+import { BlockLink } from '../core/BlockLink';
+
+/** Objects of the synced blocks this one is rendered inside, to stop loops. */
+const SyncedBlockAncestors = createContext<readonly string[]>([]);
+
+function Placeholder(props: { message: string; objectId: string }) {
+  return (
+    <div class="px-3 py-2 text-sm text-ink-muted">
+      <p>{props.message}</p>
+      <p class="text-xs text-ink-placeholder">{props.objectId}</p>
+    </div>
+  );
+}
+
+/**
+ * The embed of a registered block from another document. It reads the source
+ * block live and edits it in place through the source document's own sync, so
+ * the host keeps only the object's id. Everything follows the source's access:
+ * a viewer who cannot read the source sees a placeholder naming only the
+ * object, and only people who can edit the source can edit the embed.
+ */
+export function SyncedBlock(props: SyncedBlockDecoratorProps) {
+  const host = useContext(LexicalWrapperContext);
+  const ancestors = useContext(SyncedBlockAncestors);
+  const [hostEditable, setHostEditable] = createSignal(
+    host?.editor.isEditable() ?? false
+  );
+  if (host) onCleanup(host.editor.registerEditableListener(setHostEditable));
+
+  const [object] = createResource(
+    () => (ancestors.includes(props.objectId) ? undefined : props.objectId),
+    async (objectId) => {
+      const result = await storageServiceClient.getDocumentObject({
+        objectId,
+      });
+      return result.isOk() ? result.value : null;
+    }
+  );
+
+  return (
+    <div
+      class="relative my-2 rounded-md border border-edge border-l-2 border-l-accent bg-panel/40"
+      contentEditable={false}
+      data-synced-block-embed
+    >
+      <div class="flex items-center gap-2 px-3 pt-1.5 text-xs text-ink-muted select-none">
+        <span class="font-medium">{t('syncedBlock.label')}</span>
+        <Show when={object()}>
+          {(found) => (
+            <BlockLink
+              blockOrFileName="md"
+              id={found().documentId}
+              params={{ [URL_PARAMS.nodeId]: found().nodeId }}
+            >
+              <span class="cursor-pointer underline hover:text-ink">
+                {t('syncedBlock.openSource')}
+              </span>
+            </BlockLink>
+          )}
+        </Show>
+        <Show when={hostEditable() && host}>
+          {(wrapper) => (
+            <Button
+              variant="ghost"
+              class="ml-auto size-6 p-0 border-0 bg-transparent hover:bg-hover"
+              tooltip={t('syncedBlock.remove')}
+              on:mousedown={(event: MouseEvent) => {
+                event.preventDefault();
+                event.stopPropagation();
+                removeNodeAndRestoreSelection(wrapper().editor, props.key);
+              }}
+            >
+              <Trash class="size-3.5" />
+            </Button>
+          )}
+        </Show>
+      </div>
+      <Switch
+        fallback={
+          <Placeholder
+            message={t('syncedBlock.loading')}
+            objectId={props.objectId}
+          />
+        }
+      >
+        <Match when={ancestors.includes(props.objectId)}>
+          <Placeholder
+            message={t('syncedBlock.loop')}
+            objectId={props.objectId}
+          />
+        </Match>
+        <Match when={object.error || object() === null}>
+          <Placeholder
+            message={t('syncedBlock.noAccess')}
+            objectId={props.objectId}
+          />
+        </Match>
+        <Match when={object()}>
+          {(found) => (
+            <SyncedBlockAncestors.Provider
+              value={[...ancestors, props.objectId]}
+            >
+              <SyncedBlockSource object={found()} />
+            </SyncedBlockAncestors.Provider>
+          )}
+        </Match>
+      </Switch>
+    </div>
+  );
+}
+
+/** Load the source document; `null` when this viewer cannot open it. */
+async function loadSource(documentId: string) {
+  try {
+    return await loadMarkdownDocument(documentId);
+  } catch {
+    return null;
+  }
+}
+
+function SyncedBlockSource(props: { object: DocumentObject }) {
+  let disposed = false;
+  let loaded: MarkdownDocumentData | null = null;
+  onCleanup(() => {
+    disposed = true;
+    loaded?.source.cleanup();
+    setSyncedBlockContent(props.object.objectId, undefined);
+  });
+
+  const [document] = createResource(
+    () => props.object.documentId,
+    async (documentId) => {
+      const data = await loadSource(documentId);
+      if (disposed) data?.source.cleanup();
+      else loaded = data;
+      return data;
+    }
+  );
+
+  return (
+    <Switch
+      fallback={
+        <Placeholder
+          message={t('syncedBlock.loading')}
+          objectId={props.object.objectId}
+        />
+      }
+    >
+      <Match when={document.error || document() === null}>
+        <Placeholder
+          message={t('syncedBlock.noAccess')}
+          objectId={props.object.objectId}
+        />
+      </Match>
+      <Match when={document()}>
+        {(data) => <SourceBlockEditor object={props.object} data={data()} />}
+      </Match>
+    </Switch>
+  );
+}
+
+function SourceBlockEditor(props: {
+  object: DocumentObject;
+  data: MarkdownDocumentData;
+}) {
+  const { object, data } = props;
+  const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
+    documentId: object.documentId,
+  });
+  const session: CollabMarkdownSession = {
+    loroManager,
+    syncSource: () => data.source,
+    connectionError: () => undefined,
+  };
+  fireAndForget(
+    (async () => {
+      const sync = await data.doInitialSync();
+      if (sync.isOk()) {
+        await loroManager.ingest({
+          kind: 'dss',
+          snapshot: sync.value.snapshot,
+        });
+      }
+    })(),
+    'synced-block-initial-sync'
+  );
+
+  const [state, setState] = createSignal<SyncedBlockScopeState>();
+  const onScope = (next: SyncedBlockScopeState) => {
+    setState(next);
+    setSyncedBlockContent(
+      object.objectId,
+      next.status === 'ready' ? next.markdown : undefined
+    );
+  };
+
+  let controls!: CollabMarkdownControls;
+
+  return (
+    <>
+      <Show when={state()?.status === 'missing'}>
+        <Placeholder
+          message={t('syncedBlock.deleted')}
+          objectId={object.objectId}
+        />
+      </Show>
+      <div
+        class="px-3 pb-2"
+        classList={{ hidden: state()?.status !== 'ready' }}
+      >
+        <CollabMarkdownEditor
+          sourceId={object.documentId}
+          sourceBlockName="md"
+          session={session}
+          canEdit={() => data.permissions.canEdit}
+          namespace="synced-block"
+          label={t('syncedBlock.editorLabel')}
+          onControls={(next) => {
+            controls = next;
+          }}
+          onReady={() => {
+            onCleanup(
+              registerSyncedBlockScope(controls.getLexical(), {
+                nodeId: object.nodeId,
+                nodeKeyForId: controls.nodeKeyForId,
+                onChange: onScope,
+              })
+            );
+          }}
+        />
+      </div>
+      <Show when={!state()}>
+        <Placeholder
+          message={t('syncedBlock.loading')}
+          objectId={object.objectId}
+        />
+      </Show>
+    </>
+  );
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  parseBlockObjectUrl,
   parseMacroAppUrl,
   parsePastedGithubPrUrl,
   resolvePastedMacroAppUrl,
@@ -54,6 +55,24 @@ describe('parseMacroAppUrl', () => {
     `https://dev.rox.one/app/unknown-route/${sessionId}`,
   ])('does not convert invalid or foreign links: %s', (url) => {
     expect(parseMacroAppUrl(url).isValid).toBe(false);
+  });
+});
+
+describe('parseBlockObjectUrl', () => {
+  it('reads the object of a block permanent link', () => {
+    expect(
+      parseBlockObjectUrl(` https://dev.rox.one/app/block/${sessionId}\n`)
+    ).toBe(sessionId);
+  });
+
+  it.each([
+    `https://example.com/app/block/${sessionId}`,
+    'https://dev.rox.one/app/block/not-an-id',
+    `https://dev.rox.one/app/md/${sessionId}`,
+    `https://dev.rox.one/app/block/${sessionId}/more`,
+    `see https://dev.rox.one/app/block/${sessionId}`,
+  ])('ignores other text: %s', (text) => {
+    expect(parseBlockObjectUrl(text)).toBeUndefined();
   });
 });
 
