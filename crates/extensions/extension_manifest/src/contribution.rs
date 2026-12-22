@@ -1,4 +1,5 @@
-//! Extension point kinds (9 v0.1 + 5 v0.2 + 3 agent context = 17). A contribution is data;
+//! Extension point kinds (9 v0.1 + 5 v0.2 + 3 agent context + document
+//! provider = 18). A contribution is data;
 //! its code loads on activation, and the host registers it from this
 //! declaration alone.
 //!
@@ -7,7 +8,10 @@
 //! tagged one.
 
 use crate::capability::Capability;
-use crate::ids::{CssTokenName, EventName, HandlerName, IconName, LocalId, MessageKey, PackageId};
+use crate::ids::{
+    CssTokenName, DocumentFileType, EventName, HandlerName, IconName, LocalId, MessageKey,
+    PackageId,
+};
 use crate::manifest::Platform;
 use crate::surface::{SlotId, SlotMode, TransformOp, TransformTarget, read_capability};
 use dynamic_ui::View;
@@ -397,6 +401,85 @@ pub enum Contribution {
         #[specta(optional)]
         when: AgentWhen,
     },
+    /// The editor or viewer of documents of the declared file types (host
+    /// feature `documentProvider`). The host opens such a document in the
+    /// `handler` component: in `edit` mode when the person may edit it and
+    /// the package holds `documents.write`, otherwise in `preview` mode.
+    #[serde(rename_all = "camelCase")]
+    DocumentProvider {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        title_key: MessageKey,
+        /// The formats it opens. A profile holds one provider per file type.
+        formats: Vec<DocumentFormat>,
+        /// The operations it supports: at least one of `preview` and `edit`.
+        capabilities: Vec<DocumentCapability>,
+        /// The `agentTool`s of this package that act on its documents.
+        /// Required with the `agentTools` capability, and only with it.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        agent_tools: Vec<LocalId>,
+        /// The component that shows, and in `edit` mode edits, a document.
+        handler: HandlerName,
+    },
+}
+
+/// One document format a `documentProvider` opens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct DocumentFormat {
+    /// The file type of the document as Rox stores it, such as `html`.
+    pub file_type: DocumentFileType,
+    /// The version of the content format the provider reads and writes,
+    /// from 1. The host hands it to the handler; it is not the SDK version.
+    pub version: u32,
+}
+
+/// An operation a `documentProvider` supports.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    Type,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentCapability {
+    /// Show a document.
+    Preview,
+    /// Edit a document in place.
+    Edit,
+    /// Create a new document.
+    Create,
+    /// Turn an uploaded file into a document.
+    Import,
+    /// Export a document to another format.
+    Export,
+    /// Offer templates to start a document from.
+    Templates,
+    /// Act on documents through the listed `agentTools`.
+    AgentTools,
+}
+
+impl DocumentCapability {
+    /// Whether the operation writes documents, so the package must declare
+    /// `documents.write`. A person may leave that grant off: the provider
+    /// then only shows documents.
+    pub fn writes(self) -> bool {
+        matches!(self, Self::Edit | Self::Create | Self::Import)
+    }
 }
 
 /// Where an agent contribution applies. An empty list does not narrow.
@@ -509,6 +592,7 @@ pub enum ContributionKind {
     AgentSkill,
     AgentInstructions,
     McpServer,
+    DocumentProvider,
 }
 
 /// Target surface for a reversible `styleSlot` contribution.
@@ -695,7 +779,8 @@ impl Contribution {
             | Self::ComposerSource { id, .. }
             | Self::AgentSkill { id, .. }
             | Self::AgentInstructions { id, .. }
-            | Self::McpServer { id, .. } => id,
+            | Self::McpServer { id, .. }
+            | Self::DocumentProvider { id, .. } => id,
         }
     }
 
@@ -719,7 +804,8 @@ impl Contribution {
             | Self::ComposerSource { part, .. }
             | Self::AgentSkill { part, .. }
             | Self::AgentInstructions { part, .. }
-            | Self::McpServer { part, .. } => part.as_ref(),
+            | Self::McpServer { part, .. }
+            | Self::DocumentProvider { part, .. } => part.as_ref(),
         }
     }
 
@@ -743,7 +829,8 @@ impl Contribution {
             | Self::ComposerSource { platforms, .. }
             | Self::AgentSkill { platforms, .. }
             | Self::AgentInstructions { platforms, .. }
-            | Self::McpServer { platforms, .. } => platforms,
+            | Self::McpServer { platforms, .. }
+            | Self::DocumentProvider { platforms, .. } => platforms,
         }
     }
 
@@ -768,6 +855,7 @@ impl Contribution {
             Self::AgentSkill { .. } => ContributionKind::AgentSkill,
             Self::AgentInstructions { .. } => ContributionKind::AgentInstructions,
             Self::McpServer { .. } => ContributionKind::McpServer,
+            Self::DocumentProvider { .. } => ContributionKind::DocumentProvider,
         }
     }
 
@@ -791,7 +879,8 @@ impl Contribution {
             | Self::ExecutorAdapter { handler, .. }
             | Self::BeforeToolCallAdvisor { handler, .. }
             | Self::SidebarGroup { handler, .. }
-            | Self::ComposerSource { handler, .. } => Some(handler),
+            | Self::ComposerSource { handler, .. }
+            | Self::DocumentProvider { handler, .. } => Some(handler),
         }
     }
 
@@ -832,6 +921,9 @@ impl Contribution {
                 .collect(),
             Self::ContentTransform { target, .. } => target.required_capabilities().to_vec(),
             Self::ComposerSource { role, .. } => role.required_capabilities().to_vec(),
+            // It reads the documents it opens. Writing is checked apart:
+            // `documents.write` may be optional (see `DocumentCapability::writes`).
+            Self::DocumentProvider { .. } => vec![Capability::DocumentsRead],
             _ => Vec::new(),
         };
         needs.sort_unstable();
@@ -886,7 +978,8 @@ impl Contribution {
             | Self::ComposerSource { title_key, .. }
             | Self::AgentSkill { title_key, .. }
             | Self::AgentInstructions { title_key, .. }
-            | Self::McpServer { title_key, .. } => vec![title_key],
+            | Self::McpServer { title_key, .. }
+            | Self::DocumentProvider { title_key, .. } => vec![title_key],
             Self::ContentTransform { title_key, ops, .. } => std::iter::once(title_key)
                 .chain(ops.iter().filter_map(TransformOp::label_key))
                 .collect(),

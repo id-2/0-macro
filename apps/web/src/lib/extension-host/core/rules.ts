@@ -34,6 +34,7 @@ export const CODE_KINDS = new Set<Contribution['kind']>([
   'styleSlot',
   'sidebarGroup',
   'slot',
+  'documentProvider',
 ]);
 
 /** Handler name the web module must export for this contribution, if any. */
@@ -56,7 +57,10 @@ export function webHandlerName(contribution: Contribution): string | undefined {
       },
       (c) => c.handler
     )
-    .with({ kind: P.union('styleSlot', 'slot') }, (c) => c.handler)
+    .with(
+      { kind: P.union('styleSlot', 'slot', 'documentProvider') },
+      (c) => c.handler
+    )
     .with(
       {
         kind: P.union(

@@ -42,6 +42,7 @@ import {
   THROWING_ID,
   THROWING_MANIFEST,
 } from '../tests/control-package';
+import { DocumentProviderHost } from '../views/document-provider';
 import { ExtensionChatCard } from '../views/extension-chat-card';
 import { RenderedContribution } from '../views/rendered-contribution';
 import type { BrokerRequest, BrokerResponse, BrokerTransport } from './broker';
@@ -1284,6 +1285,87 @@ describe('composer sources', () => {
         query: '',
       })
     ).resolves.toEqual({ ok: false });
+  });
+});
+
+describe('document providers', () => {
+  const file = {
+    read: async () => ({ bytes: new ArrayBuffer(0), version: 1 }),
+    write: async () => ({ saved: 2 }),
+  };
+  const open = (
+    host: ExtensionHost,
+    canEdit: boolean,
+    fileType = 'od-design'
+  ) =>
+    render(() => (
+      <ExtensionHostContextProvider host={host}>
+        <DocumentProviderHost
+          documentId="d1"
+          name="Design"
+          fileType={fileType}
+          canEdit={canEdit}
+          file={file}
+          builtin={() => <p data-testid="builtin-preview">builtin</p>}
+        />
+      </ExtensionHostContextProvider>
+    ));
+
+  it('opens a declared file type in edit mode only with edit rights and documents.write', async () => {
+    const writer = {
+      ...CONTROL_ENABLED,
+      grantedCapabilities: [
+        'tasks.read',
+        'documents.read',
+        'documents.write',
+      ] as const,
+    };
+    const { host } = createHarness(profileSet('profile-a', [writer]), {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.documentProviderFor('od-design')).toMatchObject({
+      row: { key: `${CONTROL_ID}/control-documents` },
+      format: { fileType: 'od-design', version: 1 },
+      canWrite: true,
+    });
+    expect(host.documentProviderFor('docx')).toBeUndefined();
+
+    open(host, true);
+    expect((await screen.findByTestId('control-document')).textContent).toBe(
+      'edit'
+    );
+    cleanup();
+    open(host, false);
+    expect((await screen.findByTestId('control-document')).textContent).toBe(
+      'preview'
+    );
+    cleanup();
+    open(host, true, 'zip');
+    expect(screen.getByTestId('builtin-preview')).toBeTruthy();
+  });
+
+  it('previews without documents.write and leaves the built-in view while surfaces are off', async () => {
+    const reader = {
+      ...CONTROL_ENABLED,
+      grantedCapabilities: ['tasks.read', 'documents.read'] as const,
+    };
+    const { host } = createHarness(profileSet('profile-a', [reader]), {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.documentProviderFor('od-design')?.canWrite).toBe(false);
+    open(host, true);
+    expect((await screen.findByTestId('control-document')).textContent).toBe(
+      'preview'
+    );
+    cleanup();
+
+    const { host: gated } = createHarness(profileSet('profile-a', [reader]));
+    await settled(gated, CONTROL_ID, 'enabled');
+    expect(gated.documentProviderFor('od-design')).toBeUndefined();
+    open(gated, true);
+    expect(screen.getByTestId('builtin-preview')).toBeTruthy();
   });
 });
 

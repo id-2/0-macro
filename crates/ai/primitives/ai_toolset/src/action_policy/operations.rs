@@ -227,6 +227,7 @@ const EDIT_WORKSPACE: Operations = &[
     ("POST", "/documents/{document_id}/canvas/ai-edit"),
     ("POST", "/documents/{document_id}/canvas/edits"),
     ("POST", "/documents/{document_id}/copy"),
+    ("PUT", "/documents/{document_id}/file"),
     ("PUT", "/documents/{document_id}/markdown"),
     ("POST", "/documents/{document_id}/presentation/copy"),
     ("POST", "/documents/{document_id}/presentation/edits"),
