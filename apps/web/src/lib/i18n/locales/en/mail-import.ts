@@ -96,4 +96,31 @@ export default {
     'The request could not be confirmed. Refresh the saved import before continuing; a message may already have been stored.',
   filesMissing:
     'Select the remaining EML files. Their sizes and contents must match the saved plan.',
+  sourceProvider: 'Move from another mailbox',
+  sourceDescription:
+    'Your computer reads the old mailbox without changing it and uploads the mail here. Gmail messages arrive once with all their labels; folders keep their tree. Drafts are filed under Drafts and never sent.',
+  sourceGmail: 'Gmail or Google Workspace',
+  sourceOutlook: 'Outlook or Microsoft 365',
+  sourceImap: 'Another IMAP server',
+  sourceServer: 'Server: {{server}}',
+  sourceHost: 'IMAP server',
+  sourcePort: 'Port',
+  sourceUsername: 'Mailbox address',
+  sourceLabels: 'Labels (empty: all mail)',
+  sourceFolders: 'Folders (empty: all folders)',
+  sourceScopeHint: 'One name per line or separated by commas',
+  sourceInvalidHost: 'Enter the IMAP server name.',
+  sourceInvalidPort: 'Enter a port from 1 to 65535.',
+  sourceInvalidUsername: 'Enter the mailbox address.',
+  sourceInvalidScope:
+    'A folder or label name is too long or contains control characters.',
+  sourceStepCredentials:
+    '1. Run mkdir -m 700 -p ~/rox-mail-import. Create an app password at the old provider and save this as ~/rox-mail-import/source-credentials.json with it, then run chmod 600 on the file:',
+  sourceStepToken:
+    '1. Run mkdir -m 700 -p ~/rox-mail-import. Microsoft accepts only sign-in tokens for IMAP: save this as ~/rox-mail-import/source-credentials.json with an OAuth access token for IMAP, then run chmod 600 on the file:',
+  sourceStepSession:
+    '2. Save {"bearer":"<your session token>"} as ~/rox-mail-import/session.json, also with chmod 600.',
+  sourceStepRun: '3. Run these commands from a copy of the Rox repository:',
+  sourceStepResult:
+    'The import appears in the history below. One run imports at most 1,000 messages; choose folders or labels to split a larger mailbox. Rerun the same commands after an interruption; nothing is imported twice.',
 };
