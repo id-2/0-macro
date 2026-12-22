@@ -23,6 +23,7 @@ import type { UnifiedModelSelectorState } from '../../agents-view/components/uni
 import { compileRequestOptions } from '../../request-builder/request-options';
 import type { SelectSessionConfigOption } from '../state/session-config';
 import type { AgentInputProps } from '../ui/AgentInput';
+import type { ProcessingPlacementProps } from '../ui/ProcessingPlacement';
 import type { QueuedPromptsProps } from '../ui/QueuedPrompts';
 import { AgentComposer } from './AgentComposer';
 
@@ -66,6 +67,7 @@ const mocks = vi.hoisted(() => ({
     | undefined,
   capabilities: () => ({ configOptions: [] as SelectSessionConfigOption[] }),
   queued: undefined as QueuedPromptsProps | undefined,
+  placement: undefined as ProcessingPlacementProps | undefined,
   queueEntries: (): { actionId: string; kind: string; prompt?: string }[] => [
     { actionId: 'queued-1', kind: 'prompt', prompt: 'Queued request' },
   ],
@@ -138,6 +140,10 @@ vi.mock('../ui', () => ({
     return null;
   },
   ComposerNotice: () => null,
+  ProcessingPlacement: (props: ProcessingPlacementProps) => {
+    mocks.placement = props;
+    return null;
+  },
 }));
 vi.mock('@app/features/agents-view/model-selector', async (importOriginal) => {
   const actual =
@@ -178,6 +184,7 @@ beforeEach(() => {
   mocks.personalBot = false;
   mocks.ownerOnly = false;
   mocks.input = undefined;
+  mocks.placement = undefined;
   mocks.queueEntries = () => [
     { actionId: 'queued-1', kind: 'prompt', prompt: 'Queued request' },
   ];
@@ -718,5 +725,63 @@ describe('a message configured in the Options panel', () => {
     render(() => <AgentComposer onOpenAgentSettings={openSettings} />);
     mocks.input?.onOpenAgentSettings?.();
     expect(openSettings).toHaveBeenCalledOnce();
+  });
+});
+
+describe('where the conversation is processed', () => {
+  const processingOption = (currentValue: string) => ({
+    id: 'processing',
+    name: 'Processing',
+    category: null,
+    description: `Runs in Rox cloud on Kimi K3 (${currentValue}).`,
+    type: 'select',
+    currentValue,
+    options: ['helpers', 'pinned'].map((value) => ({
+      value,
+      name: value,
+      group: null,
+      description: null,
+    })),
+  });
+
+  it('shows the placement and pins once the runtime confirms it', async () => {
+    mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
+    mocks.metadata = () => ({
+      model: 'fireworks/kimi-k3',
+      configOptions: [processingOption('helpers')],
+    });
+    render(() => <AgentComposer />);
+    expect(mocks.placement?.description).toBe(
+      'Runs in Rox cloud on Kimi K3 (helpers).'
+    );
+    expect(mocks.placement?.pinned).toBe(false);
+    mocks.selectModel.mockResolvedValue(undefined);
+    mocks.placement?.onToggle();
+    await vi.waitFor(() =>
+      expect(mocks.selectModel).toHaveBeenCalledExactlyOnceWith(
+        'fireworks/kimi-k3',
+        { configId: 'processing', value: 'pinned' }
+      )
+    );
+  });
+
+  it('keeps a pinned session on its model', async () => {
+    mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
+    mocks.metadata = () => ({
+      model: 'fireworks/kimi-k3',
+      configOptions: [processingOption('pinned')],
+    });
+    render(() => <AgentComposer />);
+    expect(mocks.placement?.pinned).toBe(true);
+    expect(await mocks.model?.onModel('openai/gpt-5.6')).toBe(false);
+    expect(mocks.selectModel).not.toHaveBeenCalled();
+    expect(toast.failure).toHaveBeenCalledOnce();
+  });
+
+  it('shows nothing for a runtime that does not report processing', () => {
+    mocks.session = () => ({ canEdit: true, harness: 'cursor' });
+    mocks.metadata = () => ({ model: 'cursor-model', configOptions: [] });
+    render(() => <AgentComposer />);
+    expect(mocks.placement).toBeUndefined();
   });
 });

@@ -122,6 +122,8 @@ export type StartPendingSessionOptions = {
   effortOverride?: { configId: string; value: string };
   /** Inference speed confirmed before the first prompt. */
   speedOverride?: { configId: string; value: string };
+  /** Where the conversation is processed, confirmed before the first prompt. */
+  processingOverride?: { configId: string; value: string };
   /** Release the submitting composer's attachments after the first prompt is accepted. */
   onDelivered?: () => void;
   /** Restore the submitting draft when creation, configuration, or first delivery fails. */
@@ -187,7 +189,8 @@ export function startPendingSession(
     !options.botId &&
     !options.modelOverride &&
     !options.effortOverride &&
-    !options.speedOverride
+    !options.speedOverride &&
+    !options.processingOverride
       ? uuidv7()
       : undefined;
   // The tab the prompt was typed in, sent with a prompt on the create as a
@@ -308,6 +311,7 @@ export function startPendingSession(
               options.modelOverride ||
               options.effortOverride ||
               options.speedOverride ||
+              options.processingOverride ||
               firstPrompt
             ) {
               const session = AgentSession.acquire(created);
@@ -315,7 +319,8 @@ export function startPendingSession(
                 if (
                   options.modelOverride ||
                   options.effortOverride ||
-                  options.speedOverride
+                  options.speedOverride ||
+                  options.processingOverride
                 ) {
                   await session.load();
                   trace?.stage('loaded');
@@ -325,12 +330,16 @@ export function startPendingSession(
                     options.modelOverride,
                     options.effortOverride
                   );
-                  if (options.speedOverride) {
-                    await configureSessionModel(
-                      session,
-                      options.modelOverride,
-                      options.speedOverride
-                    );
+                  for (const setting of [
+                    options.speedOverride,
+                    options.processingOverride,
+                  ]) {
+                    if (setting)
+                      await configureSessionModel(
+                        session,
+                        options.modelOverride,
+                        setting
+                      );
                   }
                   trace?.stage('configured');
                 }
