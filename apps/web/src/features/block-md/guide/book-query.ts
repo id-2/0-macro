@@ -1,0 +1,171 @@
+import { QUERY_FILTERS_BASE } from '@app/features/next-soup/filters/query-filters';
+import { throwOnErr } from '@core/util/result';
+import { searchClient } from '@service-search/client';
+import { storageServiceClient } from '@service-storage/client';
+import { queryOptions } from '@tanstack/solid-query';
+import { type Book, type BookEntry, buildBook } from './book';
+
+/** Folders read per book; deeper or wider trees are cut off, not paged. */
+const MAX_SECTIONS = 200;
+/** Documents whose access is checked in one preview request. */
+const PREVIEW_BATCH = 100;
+
+export const bookKeys = {
+  all: ['markdown-book'] as const,
+  book: (folderId: string) => ['markdown-book', 'tree', folderId] as const,
+  search: (folderId: string, query: string, ids: readonly string[]) =>
+    ['markdown-book', 'search', folderId, query, ids] as const,
+};
+
+/**
+ * Reads `folderId` and its subfolders breadth first and keeps the plain
+ * Markdown documents the reader can open right now. The folder listing
+ * reports access inherited from the folder, so every chapter's own access is
+ * confirmed through the document previews: a page whose sharing was revoked
+ * reports no access there and is left out of the book.
+ */
+export async function fetchBook(folderId: string): Promise<Book> {
+  const folder = await throwOnErr(() =>
+    storageServiceClient.projects.getProject({ id: folderId })
+  );
+
+  const entries: BookEntry[] = [];
+  const queue = [folderId];
+  const seen = new Set(queue);
+  while (queue.length > 0 && seen.size <= MAX_SECTIONS) {
+    const parentId = queue.shift()!;
+    const content = await storageServiceClient.projects.getContent({
+      id: parentId,
+    });
+    // A subfolder the reader cannot list contributes nothing; the root
+    // failing is reported by the folder read above.
+    if (content.isErr()) continue;
+    for (const { item } of content.value.data) {
+      if (item.type === 'project') {
+        if (item.deletedAt || seen.has(item.id)) continue;
+        seen.add(item.id);
+        queue.push(item.id);
+        entries.push({
+          kind: 'section',
+          id: item.id,
+          name: item.name,
+          parentId,
+        });
+      } else if (
+        item.type === 'document' &&
+        item.fileType === 'md' &&
+        !item.subType &&
+        !item.deletedAt
+      ) {
+        entries.push({
+          kind: 'chapter',
+          id: item.id,
+          name: item.name,
+          parentId,
+        });
+      }
+    }
+  }
+
+  const chapterIds = entries.flatMap((entry) =>
+    entry.kind === 'chapter' ? [entry.id] : []
+  );
+  const readable = new Set<string>();
+  for (let start = 0; start < chapterIds.length; start += PREVIEW_BATCH) {
+    const { previews } = await throwOnErr(() =>
+      storageServiceClient.getBatchDocumentPreviews({
+        document_ids: chapterIds.slice(start, start + PREVIEW_BATCH),
+      })
+    );
+    for (const preview of previews)
+      if (preview.type === 'access') readable.add(preview.document_id);
+  }
+
+  return buildBook(
+    { id: folderId, name: folder.projectMetadata.name },
+    entries,
+    (id) => readable.has(id)
+  );
+}
+
+/**
+ * The book of a folder. Every chapter mounts its own document, so reading the
+ * book again on each mount keeps revoked pages out of the tree as the reader
+ * moves through it.
+ */
+export function bookQueryOptions(folderId: string) {
+  return queryOptions({
+    queryKey: bookKeys.book(folderId),
+    queryFn: () => fetchBook(folderId),
+    enabled: !!folderId,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+}
+
+export type BookSearchHit = {
+  chapterId: string;
+  name: string;
+  /** Highlighted text of the best content match, when the match was in it. */
+  snippet?: string;
+};
+
+const SEARCH_PAGE_SIZE = 50;
+
+/**
+ * Full-text search over the book's chapters. The search service applies the
+ * reader's access itself, and the request names only chapters the book holds,
+ * so a hit never points outside the book.
+ */
+export async function searchBook(
+  query: string,
+  chapterIds: readonly string[],
+  signal?: AbortSignal
+): Promise<BookSearchHit[]> {
+  if (!query.trim() || chapterIds.length === 0) return [];
+  const page = await throwOnErr(() =>
+    searchClient.search(
+      {
+        params: { page_size: SEARCH_PAGE_SIZE },
+        request: {
+          query,
+          match_type: 'partial',
+          search_on: 'name_content',
+          filters: {
+            ...QUERY_FILTERS_BASE,
+            document_filters: { document_ids: [...chapterIds] },
+          },
+        },
+      },
+      { signal }
+    )
+  );
+  const allowed = new Set(chapterIds);
+  return page.results.flatMap((result): BookSearchHit[] => {
+    if (result.type !== 'document' || !('document_id' in result)) return [];
+    if (!allowed.has(result.document_id)) return [];
+    const snippet = result.document_search_results
+      .flatMap((match) => match.highlight.content ?? [])
+      .at(0);
+    return [
+      {
+        chapterId: result.document_id,
+        name: result.document_name,
+        ...(snippet ? { snippet } : {}),
+      },
+    ];
+  });
+}
+
+export function bookSearchQueryOptions(
+  folderId: string,
+  query: string,
+  chapterIds: readonly string[]
+) {
+  return queryOptions({
+    queryKey: bookKeys.search(folderId, query, chapterIds),
+    queryFn: ({ signal }) => searchBook(query, chapterIds, signal),
+    enabled: !!query.trim() && chapterIds.length > 0,
+    staleTime: 30 * 1000,
+  });
+}

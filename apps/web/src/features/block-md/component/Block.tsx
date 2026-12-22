@@ -1,6 +1,6 @@
 import { markdownEntityFromMetadata } from '@app/features/entity-appearance/queries/document-appearance';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
-import { useSplitRouter } from '@app/lib/split-router';
+import { createSearchParams, useSplitRouter } from '@app/lib/split-router';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { SidePanel } from '@components/app/side-panel';
 import {
@@ -37,6 +37,7 @@ import { AssigneeEditorProvider } from '@property/agent-assignee/assignee-editor
 import { Show, Suspense } from 'solid-js';
 import { createMarkdownDocumentState } from '../context/markdown-document-state';
 import type { MarkdownData } from '../definition';
+import { markdownBookSearch } from '../guide/book-route';
 import { leaveDeletedMarkdownBlock } from '../leave-deleted-markdown-block';
 import { createMarkdownRouteNavigation } from '../primitives/create-markdown-route-navigation';
 import { loadMarkdownCachedSnapshot } from '../queries/markdown-document-operations';
@@ -87,11 +88,17 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
   const persistedName = useBlockDocumentName('');
   const fallbackName = useBlockDocumentName();
   const markdownState = createMarkdownDocumentState();
-  if (!useIsNestedBlock())
+  const isNested = useIsNestedBlock();
+  if (!isNested)
     createMarkdownRouteNavigation(
       () => documentId,
       markdownState.params.navigate
     );
+  // An embedded document is never a book chapter; only a pane's own document
+  // reads the book it was opened from.
+  const [bookSearch] = isNested
+    ? [undefined]
+    : createSearchParams(markdownBookSearch);
   createMethodRegistration(blockHandleSignal.get, {
     goToLocationFromParams: markdownState.params.navigate,
   });
@@ -211,6 +218,7 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
                     loadMarkdownCachedSnapshot(documentId)
                   }
                   onDataReady={() => setLoadError(null)}
+                  bookFolderId={bookSearch?.folderId}
                 />
               </div>
             </SidePanel.Layout>
