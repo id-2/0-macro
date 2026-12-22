@@ -13339,15 +13339,15 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "handler": "deckEditor",
         "agentTools": [
-          "choose_template",
-          "create_deck"
+          "choose-template",
+          "create-deck"
         ]
       },
       {
         "kind": "agentTool",
-        "id": "choose_template",
-        "titleKey": "tool_choose_template_title",
-        "description": "Show the person a gallery of Open Design presentation templates in the chat when they ask for a new presentation (slides, deck) and have not named a template or asked you to pick one yourself. The person picks one; the pick arrives once as the next input of this session with the template id and the topic. Then call create_deck with that template id. Do not call it to change an existing deck.",
+        "id": "choose-template",
+        "titleKey": "tool_choose-template_title",
+        "description": "Show the person a gallery of Open Design presentation templates in the chat when they ask for a new presentation (slides, deck) and have not named a template or asked you to pick one yourself. The person picks one; the pick arrives once as the next input of this session with the template id and the topic. Then call create-deck with that template id. Do not call it to change an existing deck.",
         "hint": "readonly",
         "idempotent": true,
         "alwaysListed": true,
@@ -13376,7 +13376,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       {
         "kind": "chatCard",
         "id": "template-picker",
-        "tool": "choose_template",
+        "tool": "choose-template",
         "render": "component",
         "handler": "templatePickerCard",
         "answerSchema": {
@@ -13434,8 +13434,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       },
       {
         "kind": "agentTool",
-        "id": "create_deck",
-        "titleKey": "tool_create_deck_title",
+        "id": "create-deck",
+        "titleKey": "tool_create-deck_title",
         "description": "Create a new Open Design presentation (an .oddeck document) from a template and open it in the editor beside this chat. Use the template id the person picked in the gallery, or one you chose when they asked you to pick. The deck starts as the template's example slides. The result holds the document id.",
         "hint": "write",
         "inputSchema": {
@@ -13503,7 +13503,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       {
         "kind": "chatCard",
         "id": "deck-card",
-        "tool": "create_deck",
+        "tool": "create-deck",
         "render": "component",
         "handler": "deckCard"
       }

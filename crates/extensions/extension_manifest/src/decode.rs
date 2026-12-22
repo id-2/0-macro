@@ -6,8 +6,7 @@ use crate::bot_template;
 use crate::capability::{Capability, ScopeBound};
 use crate::contribution::{
     AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, DocumentCapability, EVENTS,
-    HandlerSide,
-    MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
+    HandlerSide, MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
     MAX_AGENT_SKILL_DESCRIPTION_BYTES, MAX_AGENT_SKILL_NAME_BYTES, MAX_ALWAYS_LISTED,
     MAX_TOOL_NAME_LEN, PanelPlacement, RunsOn, model_tool_name,
 };

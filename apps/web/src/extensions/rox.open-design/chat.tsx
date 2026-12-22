@@ -1,5 +1,5 @@
 // Chat side of `rox.open-design`: the agent shows the template gallery
-// (`choose_template`), creates a deck from the pick (`create_deck`), and the
+// (`choose-template`), creates a deck from the pick (`create-deck`), and the
 // deck card opens the editor beside the chat once, then on request.
 
 import type {
