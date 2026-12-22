@@ -119,6 +119,10 @@ export function ExtensionChatCard(
   props: ExtensionChatCardInput & { toolName: string; fallback: JSX.Element }
 ) {
   const host = useOptionalExtensionHost();
+  const taskKey = () =>
+    props.sessionId === undefined
+      ? props.callId
+      : `${props.sessionId}/${props.callId}`;
   const row = () => {
     if (props.running || props.error != null) return undefined;
     return host?.chatCardFor(props.toolName);
@@ -134,6 +138,7 @@ export function ExtensionChatCard(
                 contributionKey={found.key}
                 props={{
                   callId: props.callId,
+                  taskKey: taskKey(),
                   result: props.output,
                   ...(found.contribution.answerSchema !== undefined &&
                   props.sessionId !== undefined
@@ -153,7 +158,7 @@ export function ExtensionChatCard(
               <TaskRunStatus
                 host={host}
                 packageId={found.packageId}
-                runKey={props.callId}
+                runKey={taskKey()}
               />
             </Match>
             <Match

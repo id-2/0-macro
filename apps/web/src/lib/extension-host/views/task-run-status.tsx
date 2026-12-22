@@ -45,8 +45,7 @@ export function TaskRunStatus(props: {
                   <span class="min-w-0 truncate">{label()}</span>
                   {/* Without a reported fraction the bar is indeterminate. */}
                   <Show
-                    when={progress()}
-                    keyed
+                    when={progress() !== undefined}
                     fallback={
                       <progress
                         class="h-1 w-24 shrink-0"
@@ -54,14 +53,12 @@ export function TaskRunStatus(props: {
                       />
                     }
                   >
-                    {(value) => (
-                      <progress
-                        class="h-1 w-24 shrink-0"
-                        max={1}
-                        value={value}
-                        aria-label={label()}
-                      />
-                    )}
+                    <progress
+                      class="h-1 w-24 shrink-0"
+                      max={1}
+                      value={progress()}
+                      aria-label={label()}
+                    />
                   </Show>
                   <button
                     type="button"

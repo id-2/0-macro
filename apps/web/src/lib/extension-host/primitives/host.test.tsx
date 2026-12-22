@@ -1485,6 +1485,19 @@ describe('on-demand task runs', () => {
     expect(() => tasks.start('control-task', 'call-5')).toThrow();
   });
 
+  it('drops the watchers of an activation when the package turns off', async () => {
+    const { host, tasks, runs, enablement } = await startable();
+    const stale = vi.fn();
+    tasks.watch('call-7', stale);
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    enablement.setEffectiveSet(profileSet('profile-a', [CONTROL_ENABLED]));
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(await host.ensureActive(CONTROL_ID, 'onEnabled')).toBe(true);
+    host.packageHost(CONTROL_ID)!.tasks!.start('control-task', 'call-7');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(stale).not.toHaveBeenCalled();
+  });
+
   it('shows the result in the chat card that started the run, also after it was closed and opened again', async () => {
     const { host, runs } = await startable();
     const card = () =>

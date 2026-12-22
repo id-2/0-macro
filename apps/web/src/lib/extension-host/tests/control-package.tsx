@@ -276,14 +276,14 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       controlCommand: spies.command,
       controlSettings: () => <p data-testid="control-settings">settings</p>,
       // With `{ task: true }` as its result, the card starts `control-task`
-      // under its callId and shows the run's result once it is done.
+      // under its taskKey and shows the run's result once it is done.
       controlCard: (props: ChatCardProps) => {
         const tasks = props.host.tasks;
         const asked = (props.result as { task?: boolean } | undefined)?.task;
         const [run, setRun] = createSignal<TaskRun | undefined>();
         if (tasks && asked) {
-          onCleanup(tasks.watch(props.callId, setRun));
-          setRun(tasks.start('control-task', props.callId, props.result));
+          onCleanup(tasks.watch(props.taskKey, setRun));
+          setRun(tasks.start('control-task', props.taskKey, props.result));
         }
         return (
           <p data-testid="control-card">

@@ -578,8 +578,8 @@ export function createExtensionHost(
         !isContributionEnabled(contribution, record.enabled, services.platform)
       )
         return { ok: false, reason: 'not_found' };
-      const granted = record.enabled.grantedCapabilities;
-      if (!contribution.requires.every((c) => granted.includes(c)))
+      // The grant and the local package policy, as for any host call.
+      if (!contribution.requires.every((c) => active.host.permissions.has(c)))
         return { ok: false, reason: 'forbidden' };
       const handler = active.module.handlers[contribution.handler];
       if (typeof handler !== 'function')

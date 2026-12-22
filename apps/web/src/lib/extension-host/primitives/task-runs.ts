@@ -29,7 +29,8 @@ export type TaskExecutor = (
   }
 ) => Promise<TaskOutcome>;
 
-type Entry = { run: TaskRun; controller: AbortController };
+/** `owner` is the activation signal of the `Host.tasks` that started it. */
+type Entry = { run: TaskRun; controller: AbortController; owner: AbortSignal };
 
 export type TaskRuns = {
   /** The `Host.tasks` of one activation; `signal` aborting cancels its running runs. */
@@ -57,14 +58,30 @@ export function createTaskRuns(): TaskRuns {
   const listeners = new Map<string, Set<(run: TaskRun) => void>>();
   const id = (packageId: string, key: string) => `${packageId}\n${key}`;
 
+  // Updates go out in order: a listener that starts a run again while one is
+  // delivered queues the new run's updates behind it.
+  const pending: (() => void)[] = [];
+  let delivering = false;
+  const deliver = (runKey: string, run: TaskRun) => {
+    for (const listener of [...(listeners.get(runKey) ?? [])])
+      pending.push(() => listener(run));
+    if (delivering) return;
+    delivering = true;
+    try {
+      for (let next = pending.shift(); next; next = pending.shift()) {
+        // A throwing listener (package code) must not stop the bookkeeping.
+        try {
+          next();
+        } catch {}
+      }
+    } finally {
+      delivering = false;
+    }
+  };
+
   const set = (runKey: string, entry: Entry, state: TaskRunState) => {
     entry.run = { ...entry.run, state };
-    for (const listener of [...(listeners.get(runKey) ?? [])]) {
-      // A throwing listener (package code) must not stop the run's bookkeeping.
-      try {
-        listener(entry.run);
-      } catch {}
-    }
+    deliver(runKey, entry.run);
     if (state.status === 'running' || entries.get(runKey) !== entry) return;
     // The newest finished run is kept last, so trimming drops the oldest.
     entries.delete(runKey);
@@ -107,15 +124,19 @@ export function createTaskRuns(): TaskRuns {
           cancel(packageId, entry.run.key);
     },
     forPackage(packageId, execute, signal) {
-      const own = new Set<string>();
-      // Turning the package off (also on a profile switch) cancels its runs and
-      // forgets their results: a later activation never sees them.
+      const stops = new Set<() => void>();
+      // Turning the package off (also on a profile switch) cancels its runs,
+      // forgets their results and drops its watchers: a later activation
+      // neither sees them nor reports to them.
       signal.addEventListener(
         'abort',
         () => {
-          for (const key of own) {
-            cancel(packageId, key);
-            entries.delete(id(packageId, key));
+          for (const stop of stops) stop();
+          stops.clear();
+          for (const [runKey, entry] of [...entries]) {
+            if (entry.owner !== signal) continue;
+            cancel(packageId, entry.run.key);
+            entries.delete(runKey);
           }
         },
         { once: true }
@@ -136,9 +157,9 @@ export function createTaskRuns(): TaskRuns {
               state: { status: 'running' },
             },
             controller: new AbortController(),
+            owner: signal,
           };
           entries.set(runKey, entry);
-          own.add(key);
           set(runKey, entry, entry.run.state);
           // A listener may have cancelled it already.
           if (!running(runKey, entry)) return entry.run;
@@ -174,8 +195,16 @@ export function createTaskRuns(): TaskRuns {
         // A kept `Host.tasks` of an earlier activation sees nothing.
         get: (key) =>
           signal.aborted ? undefined : entries.get(id(packageId, key))?.run,
-        watch: (key, listener) =>
-          signal.aborted ? () => {} : watch(packageId, key, listener),
+        watch: (key, listener) => {
+          if (signal.aborted) return () => {};
+          const unwatch = watch(packageId, key, listener);
+          const stop = () => {
+            unwatch();
+            stops.delete(stop);
+          };
+          stops.add(stop);
+          return stop;
+        },
         cancel: (key) => {
           if (!signal.aborted) cancel(packageId, key);
         },
