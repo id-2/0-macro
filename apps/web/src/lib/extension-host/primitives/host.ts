@@ -155,8 +155,8 @@ export type ExtensionHost = {
   slots: SlotRuntime;
   /**
    * The live `documentProvider` declaring `fileType`, the format it matched
-   * and whether its package holds `documents.write`. Undefined while the
-   * surfaces flag is off: the built-in view shows.
+   * and whether its package holds `documents.write`. Independent of the
+   * surfaces flag: an enabled provider opens its documents with the flag off.
    */
   documentProviderFor(fileType: string): DocumentProviderMatch | undefined;
   /** Live `composerSource` rows of one menu, in key order; empty while the surfaces flag is off. */
@@ -901,7 +901,7 @@ export function createExtensionHost(
           agentToolName(row.packageId, row.contribution.tool) === toolName
       ),
     documentProviderFor: (fileType) => {
-      if (!surfacesEnabled()) return undefined;
+      // Not behind `surfacesEnabled`: a document provider is a stable surface.
       // The manifest check keeps one provider per file type in a profile.
       for (const row of sortedRows('documentProvider')) {
         const format = row.contribution.formats.find(

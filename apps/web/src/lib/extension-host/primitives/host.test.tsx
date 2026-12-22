@@ -1345,7 +1345,7 @@ describe('document providers', () => {
     expect(screen.getByTestId('builtin-preview')).toBeTruthy();
   });
 
-  it('previews without documents.write and leaves the built-in view while surfaces are off', async () => {
+  it('previews without documents.write, with the surfaces flag on or off', async () => {
     const reader = {
       ...CONTROL_ENABLED,
       grantedCapabilities: ['tasks.read', 'documents.read'] as const,
@@ -1361,11 +1361,16 @@ describe('document providers', () => {
     );
     cleanup();
 
-    const { host: gated } = createHarness(profileSet('profile-a', [reader]));
-    await settled(gated, CONTROL_ID, 'enabled');
-    expect(gated.documentProviderFor('od-design')).toBeUndefined();
-    open(gated, true);
-    expect(screen.getByTestId('builtin-preview')).toBeTruthy();
+    const { host: flagOff } = createHarness(profileSet('profile-a', [reader]), {
+      surfacesEnabled: () => false,
+    });
+    await settled(flagOff, CONTROL_ID, 'enabled');
+    expect(flagOff.documentProviderFor('od-design')?.canWrite).toBe(false);
+    open(flagOff, true);
+    expect((await screen.findByTestId('control-document')).textContent).toBe(
+      'preview'
+    );
+    expect(screen.queryByTestId('builtin-preview')).toBeNull();
   });
 });
 
