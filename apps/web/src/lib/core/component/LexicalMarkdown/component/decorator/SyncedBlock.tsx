@@ -12,7 +12,8 @@ import {
 import type { CollabMarkdownSession } from '@core/collab-surface/types';
 import { fireAndForget } from '@core/util/fireAndForget';
 import Trash from '@icon/system/regular/x.svg';
-import { fetchSyncDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
+import { queryClient } from '@queries/client';
+import { documentLoadKeys } from '@queries/storage/documentLoad/keys';
 import { createLoroManager } from '@rox-one/collaboration/collab/manager';
 import {
   $isSyncedBlockNode,
@@ -29,6 +30,7 @@ import { Button } from '@ui';
 import { $getNodeByKey } from 'lexical';
 import {
   createContext,
+  createMemo,
   createResource,
   createSignal,
   Match,
@@ -48,6 +50,12 @@ import { SyncedBlockPicker } from './SyncedBlockPicker';
 
 /** How often a mounted embed rechecks that its viewer can still read it. */
 const ACCESS_RECHECK_MS = 30_000;
+/**
+ * Errors meaning this viewer can no longer open the source document. An
+ * UNAUTHORIZED session refresh failure can also appear offline, so it is not
+ * one.
+ */
+const ACCESS_DENIED: readonly string[] = ['FORBIDDEN', 'NOT_FOUND'];
 
 /** Objects of the synced blocks this one is rendered inside, to stop loops. */
 const SyncedBlockAncestors = createContext<readonly string[]>([]);
@@ -113,11 +121,16 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
       visible() && !isDraft() && !ancestors.includes(props.objectId)
         ? props.objectId
         : undefined,
-    async (objectId) => {
+    async (objectId, { value }) => {
       const result = await storageServiceClient.getDocumentObject({
         objectId,
       });
-      return result.isOk() ? result.value : null;
+      if (result.isOk()) return result.value;
+      // A network failure while rechecking keeps what this viewer already had.
+      const denied = result.error.some((error) =>
+        ACCESS_DENIED.includes(error.code)
+      );
+      return denied ? null : (value ?? null);
     }
   );
   // Recheck access while mounted, so a revoked viewer loses the content (and
@@ -247,26 +260,60 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
   // access level or a failed first sync opens a new connection.
   const [connection, setConnection] = createSignal(0);
   const [syncFailed, setSyncFailed] = createSignal(false);
+  let generation = 0;
+  // Each access recheck refetches the object; only its document matters here.
+  const documentId = createMemo(() => props.object.documentId);
   const [document] = createResource(
-    () => [props.object.documentId, connection()] as const,
-    async ([documentId]) => {
+    () => [documentId(), connection()] as const,
+    async ([id]) => {
+      const current = ++generation;
       forget();
       setSyncFailed(false);
-      const data = await loadSource(documentId);
-      if (disposed) data?.source.cleanup();
-      else loaded = data;
+      const data = await loadSource(id);
+      // A newer load superseded this one; only the newest owns a connection.
+      if (disposed || current !== generation) {
+        data?.source.cleanup();
+        return null;
+      }
+      loaded = data;
       return data;
     }
   );
+  let checking = false;
   const recheck = setInterval(async () => {
-    if (window.document.visibilityState !== 'visible' || document.loading) {
+    if (
+      checking ||
+      window.document.visibilityState !== 'visible' ||
+      document.loading
+    ) {
       return;
     }
-    const context = await fetchSyncDocumentOpenContext(props.object.documentId);
-    if (disposed) return;
-    const level = context.isOk() ? context.value.userAccessLevel : undefined;
-    if (syncFailed() || level !== loaded?.userAccessLevel) {
-      setConnection((count) => count + 1);
+    checking = true;
+    try {
+      const id = documentId();
+      // Ask the server: cached open contexts can still carry revoked access.
+      const metadata = await storageServiceClient.getDocumentMetadata({
+        documentId: id,
+      });
+      if (disposed) return;
+      if (
+        metadata.isErr() &&
+        !metadata.error.some((error) => ACCESS_DENIED.includes(error.code))
+      ) {
+        // A network failure says nothing about access; keep the connection.
+        return;
+      }
+      const level = metadata.isOk() ? metadata.value.userAccessLevel : null;
+      if (syncFailed() || level !== loaded?.userAccessLevel) {
+        // The reopened connection must not reuse a token issued for the old
+        // access level.
+        queryClient.removeQueries({
+          queryKey: documentLoadKeys.bundle(id).queryKey,
+        });
+        setConnection((count) => count + 1);
+      }
+    } finally {
+      checking = false;
     }
   }, ACCESS_RECHECK_MS);
   onCleanup(() => clearInterval(recheck));
@@ -280,6 +327,12 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
         />
       }
     >
+      <Match when={document.loading}>
+        <Placeholder
+          message={t('syncedBlock.loading')}
+          objectId={props.object.objectId}
+        />
+      </Match>
       <Match when={document.error || document.latest === null}>
         <Placeholder
           message={t('syncedBlock.noAccess')}
