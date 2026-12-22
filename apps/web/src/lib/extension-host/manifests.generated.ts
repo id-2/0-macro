@@ -13610,7 +13610,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           "documents.write"
         ],
         "limits": {
-          "timeoutMs": 15000,
+          "timeoutMs": 30000,
           "maxResultBytes": 4096
         },
         "handler": "toolEditDeck"

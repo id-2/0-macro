@@ -10,7 +10,7 @@
  *
  *   ROX_E2E_OPEN_DESIGN=true bunx playwright test -c tests/rox-ext/playwright.config.ts open-design
  *
- * `ROX_AGENT_CHAT_PATH` is the app path of a new agent chat (default `/agent`).
+ * `ROX_AGENT_CHAT_PATH` is the app path of a new agent chat (default `/agents`).
  */
 import { expect, type Page, test } from '@playwright/test';
 import {
@@ -20,7 +20,7 @@ import {
 } from './helpers/rox-ext-harness';
 
 const env = loadStackEnv();
-const chatPath = process.env.ROX_AGENT_CHAT_PATH ?? '/agent';
+const chatPath = process.env.ROX_AGENT_CHAT_PATH ?? '/agents';
 const NEW_TITLE = 'Итоги квартала E2E';
 
 async function sendToAgent(page: Page, text: string): Promise<void> {
