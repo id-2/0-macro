@@ -3311,8 +3311,13 @@ access to the title and property controls.
 
 ## Synced blocks
 
-Paste a block's permanent link (`/app/block/<id>`, from **Copy permanent link**)
-on an empty selection in a document to embed that block as a synced block. The
+Type `/Synced block` to insert an empty synced block with a picker: search
+documents, choose one, then search its blocks (headings, paragraphs, quotes,
+tables, list items and tasks) and pick one. Picking registers the block as an
+object, which needs edit access to its document; otherwise the picker says so.
+Viewers of the host see `No block chosen for this synced block yet.` until a
+block is picked. Pasting a block's permanent link (`/app/block/<id>`, from
+**Copy permanent link**) on an empty selection also embeds that block. The
 host document stores only the block's object id, never a copy: the embed reads
 the source block live and edits it in place through the source document's
 sync, so a change in either place shows everywhere. The embed has an accent
