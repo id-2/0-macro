@@ -1,11 +1,16 @@
 import { t } from '@app/lib/i18n';
 import Down from '@icon/system/regular/arrow-down.svg';
 import Up from '@icon/system/regular/arrow-up.svg';
+import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg';
 import Link from '@icon/system/regular/link-simple.svg';
+import Permalink from '@icon/system/regular/link.svg';
 import Pencil from '@icon/system/regular/pencil-simple.svg';
 import Plus from '@icon/system/regular/plus.svg';
 import Indent from '@icon/system/regular/text-indent.svg';
 import Outdent from '@icon/system/regular/text-outdent.svg';
+import { getWebOrigin } from '@core/util/webOrigin';
+import { storageServiceClient } from '@service-storage/client';
+import { useNavigate } from '@solidjs/router';
 import { Button, Input } from '@ui';
 import type { LexicalEditor } from 'lexical';
 import { createMemo, createSignal, onMount, Show } from 'solid-js';
@@ -15,6 +20,7 @@ import { BlockPropertiesButton } from './BlockWorkspace';
 import type { OutlineBlock } from './block-outline';
 import {
   $outlineLink,
+  $outlineObject,
   $outlineOptions,
   applyOutlineChange,
   type OutlineMove,
@@ -86,7 +92,14 @@ export function OutlineActions(props: {
     row: OutlineBlock;
     before?: string;
   }>();
-  const [copy, setCopy] = createSignal<'copied' | { url: string }>();
+  const [copy, setCopy] = createSignal<
+    'copied' | 'failed' | { url: string }
+  >();
+  const navigate = useNavigate();
+  const object = createMemo(() => {
+    const row = props.row;
+    return props.editor.getEditorState().read(() => $outlineObject(row));
+  });
   let editButton: HTMLButtonElement | undefined;
   let insertButton: HTMLButtonElement | undefined;
   const options = createMemo(() => {
@@ -111,6 +124,35 @@ export function OutlineActions(props: {
       })
     )
       props.onMissing();
+  }
+  /** The block's object id, registering the block on first use. */
+  async function objectId() {
+    const target = object();
+    if (!target) {
+      props.onMissing();
+      return;
+    }
+    const result = await storageServiceClient.registerDocumentObject({
+      documentId: props.documentId,
+      ...target,
+    });
+    if (result.isOk()) return result.value.objectId;
+    setCopy('failed');
+  }
+  async function copyPermalink() {
+    const id = await objectId();
+    if (!id) return;
+    const url = `${getWebOrigin()}/app/block/${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopy('copied');
+    } catch {
+      setCopy({ url });
+    }
+  }
+  async function openAsPage() {
+    const id = await objectId();
+    if (id) navigate(`/block/${id}`);
   }
   async function copyLink() {
     if (!props.allowLinks) return;
@@ -222,14 +264,39 @@ export function OutlineActions(props: {
               >
                 <Link />
               </Button>
+              <Show when={props.canEdit && object()}>
+                <Button
+                  size="icon-md"
+                  variant="ghost"
+                  aria-label={t('markdownEditor.outlinePermalink')}
+                  tooltip={t('markdownEditor.outlinePermalink')}
+                  onClick={copyPermalink}
+                >
+                  <Permalink />
+                </Button>
+                <Button
+                  size="icon-md"
+                  variant="ghost"
+                  aria-label={t('markdownEditor.outlineOpenAsPage')}
+                  tooltip={t('markdownEditor.outlineOpenAsPage')}
+                  onClick={openAsPage}
+                >
+                  <ArrowSquareOut />
+                </Button>
+              </Show>
               <Show when={copy() === 'copied'}>
                 <span class="text-xs text-ink-muted" role="status">
                   {t('common.copied')}
                 </span>
               </Show>
+              <Show when={copy() === 'failed'}>
+                <span class="text-xs text-failure-ink" role="alert">
+                  {t('markdownEditor.outlinePermalinkFailed')}
+                </span>
+              </Show>
               <Show when={copy()} keyed>
                 {(status) =>
-                  status !== 'copied' && (
+                  typeof status === 'object' && (
                     <Input
                       readOnly
                       aria-label={t('markdownEditor.outlineManualCopy')}

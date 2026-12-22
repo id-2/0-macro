@@ -5,7 +5,12 @@ import {
   ListItemNode,
   ListNode,
 } from '@lexical/list';
-import { $createHeadingNode, HeadingNode } from '@lexical/rich-text';
+import {
+  $createHeadingNode,
+  $createQuoteNode,
+  HeadingNode,
+  QuoteNode,
+} from '@lexical/rich-text';
 import {
   $createTableNodeWithDimensions,
   TableCellNode,
@@ -36,6 +41,7 @@ import {
 } from './MarkdownOutline';
 import {
   $outlineLink,
+  $outlineObject,
   $outlineOptions,
   applyOutlineChange,
 } from './outline-edit';
@@ -1704,4 +1710,61 @@ describe('outline and workspace review regressions', () => {
       expect(editor.getEditorState().read($readWorkspace)).toEqual(initial);
     }
   );
+});
+
+describe('$outlineObject', () => {
+  it('names each block with the object kind the server registers', () => {
+    const editor = createEditor({
+      nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode],
+    });
+    editor.update(
+      () => {
+        const blocks = [
+          $createHeadingNode('h1').append($createTextNode('Title')),
+          $createParagraphNode().append($createTextNode('Text')),
+          $createQuoteNode().append($createTextNode('Said')),
+        ];
+        blocks.forEach((block, index) => $setId(block, `b${index}`));
+        const item = $createListItemNode().append($createTextNode('Item'));
+        const todo = $createListItemNode(false).append($createTextNode('Do'));
+        $setId(item, 'item');
+        $setId(todo, 'todo');
+        $getRoot().append(
+          ...blocks,
+          $createListNode('bullet').append(item),
+          $createListNode('check').append(todo)
+        );
+      },
+      { discrete: true }
+    );
+    const state = editor.getEditorState();
+    const objects = state
+      .read($readBlockOutline)
+      .map((row) => state.read(() => $outlineObject(row)))
+      .filter(Boolean);
+    expect(objects).toEqual([
+      { nodeId: 'b0', kind: 'heading' },
+      { nodeId: 'b1', kind: 'paragraph' },
+      { nodeId: 'b2', kind: 'quote' },
+      { nodeId: 'item', kind: 'list_item' },
+      { nodeId: 'todo', kind: 'task' },
+    ]);
+  });
+
+  it('names no block whose id is shared, since a link could not find it', () => {
+    const editor = createEditor();
+    editor.update(
+      () => {
+        const first = $createParagraphNode().append($createTextNode('One'));
+        const second = $createParagraphNode().append($createTextNode('Two'));
+        $setId(first, 'same');
+        $setId(second, 'same');
+        $getRoot().append(first, second);
+      },
+      { discrete: true }
+    );
+    const state = editor.getEditorState();
+    const [row] = state.read($readBlockOutline);
+    expect(state.read(() => $outlineObject(row))).toBeUndefined();
+  });
 });

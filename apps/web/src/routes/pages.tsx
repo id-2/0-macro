@@ -25,7 +25,9 @@ import {
   publicBookingRoute,
   publicCalendarRoute,
   taskSlugRoute,
+  blockObjectRoute,
 } from './routes';
+import { BlockObjectRoute } from './BlockObjectRoute';
 import { TaskRoute } from './TaskRoute';
 
 export const { EmailCallback, EmailLinkCallback } = makeEmailAuthComponents({
@@ -135,6 +137,11 @@ export function ConnectorCallbackRoutePage() {
 export function TaskSlugPage() {
   const params = useRouteParams(taskSlugRoute);
   return <TaskRoute taskSlug={params.taskSlug} />;
+}
+
+export function BlockObjectPage() {
+  const params = useRouteParams(blockObjectRoute);
+  return <BlockObjectRoute objectId={params.objectId} />;
 }
 
 export function PublicBookingRoutePage() {

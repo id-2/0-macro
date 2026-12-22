@@ -126,6 +126,7 @@ import {
   PublicCalendarRoutePage,
   SignupPage,
   TaskSlugPage,
+  BlockObjectPage,
   WelcomePage,
 } from './pages';
 import {
@@ -235,6 +236,7 @@ import {
   skillsRoute,
   taskDetailRoute,
   taskSlugRoute,
+  blockObjectRoute,
   tasksProjectsRoute,
   tasksSplitRoute,
   tasksTimeRoute,
@@ -322,6 +324,7 @@ export function appRouteElements(): JSX.Element {
       />
       <Route definition={authRoute} component={AuthShell}>
         <Route definition={taskSlugRoute} component={TaskSlugPage} />
+        <Route definition={blockObjectRoute} component={BlockObjectPage} />
         <Route definition={signupRoute} component={SignupPage} />
         <Route definition={agentSignupRoute} component={AgentSignup} />
         <Route
