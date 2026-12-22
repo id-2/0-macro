@@ -28,6 +28,7 @@ import {
   createEditor,
   type LexicalEditor,
   type LexicalNode,
+  type ParagraphNode,
 } from 'lexical';
 import { okAsync } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
@@ -120,14 +121,15 @@ async function append(snapshot: Uint8Array, taken: TakenBlock, acked = true) {
   const merged: LoroManager = new LoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId: 'target',
   });
-  await merged.initializeFromSnapshot(doc.export({ mode: 'snapshot' }));
+  const after = doc.export({ mode: 'snapshot' });
+  await merged.initializeFromSnapshot(after);
   doc.free();
   const editor = markdownEditor();
   editor.setEditorState(
     editor.parseEditorState(JSON.stringify(merged.state!.state))
   );
   merged.dispose();
-  return { placed, blocks: blocksOf(editor), pushUpdate };
+  return { placed, blocks: blocksOf(editor), pushUpdate, after };
 }
 
 /** Each top-level block: a list's item ids, or a block's id and text. */
@@ -214,6 +216,45 @@ describe('$takeBlock and $restoreBlock', () => {
   });
 });
 
+describe('$takeBlock after nested items', () => {
+  it('leaves the previous item its own nested items', () => {
+    const source = sourceWith(() =>
+      $createListNode('bullet').append(
+        item('first', 'First'),
+        $createListItemNode().append(
+          $createListNode('bullet').append(item('under', 'Under first'))
+        ),
+        item('moved', 'Moved'),
+        $createListItemNode().append(
+          $createListNode('bullet').append(item('child', 'Child'))
+        )
+      )
+    );
+
+    take(
+      source,
+      () => ($getRoot().getFirstChildOrThrow() as ListNode).getChildren()[2]!
+    );
+
+    expect(blocksOf(source)).toEqual([['first', 'under']]);
+  });
+
+  it('splits a list that merged where the block was, to put it back', () => {
+    const source = sourceWith(
+      () => $createListNode('bullet').append(item('a', 'A')),
+      paragraph('p', 'Between'),
+      () => $createListNode('bullet').append(item('b', 'B'))
+    );
+    const taken = take(source, () => $getRoot().getChildAtIndex(1)!);
+    // Lists of one type that end up side by side merge.
+    expect(blocksOf(source)).toEqual([['a', 'b']]);
+
+    source.update(() => $restoreBlock(taken), { discrete: true });
+
+    expect(blocksOf(source)).toEqual([['a'], ['p', 'Between'], ['b']]);
+  });
+});
+
 describe('appendBlockToDocument', () => {
   it('appends a list item with its nested items, keeping their ids', async () => {
     const taken = take(sourceWith(nestedList), secondItem);
@@ -247,14 +288,40 @@ describe('appendBlockToDocument', () => {
       $getRoot().getFirstChildOrThrow()
     );
 
-    const { placed, blocks, pushUpdate } = await append(
-      await targetSnapshot('p2', 'Moved'),
-      taken
-    );
+    // The first attempt lands, but its acknowledgement is lost.
+    const first = await append(await targetSnapshot('p1'), taken, false);
+    expect(first.placed).toBeUndefined();
+
+    const { placed, blocks, pushUpdate } = await append(first.after, taken);
 
     expect(placed?.nodeId).toBe('p2');
     expect(pushUpdate).not.toHaveBeenCalled();
     expect(blocks.filter(([id]) => id === 'p2')).toHaveLength(1);
+  });
+
+  it('places a block again when the copy there differs from it', async () => {
+    const source = sourceWith(paragraph('p2', 'Moved'));
+    const taken = take(source, () => $getRoot().getFirstChildOrThrow());
+    const first = await append(await targetSnapshot('p1'), taken, false);
+    // Edited after the lost attempt came back.
+    source.update(
+      () => {
+        $restoreBlock(taken);
+        $getRoot()
+          .getFirstChildOrThrow<ParagraphNode>()
+          .append($createTextNode('!'));
+      },
+      { discrete: true }
+    );
+    const edited = take(source, () => $getRoot().getFirstChildOrThrow());
+
+    const { placed, blocks } = await append(first.after, edited);
+
+    expect(placed?.nodeId).not.toBe('p2');
+    expect(blocks.slice(-2)).toEqual([
+      ['p2', 'Moved'],
+      [placed?.nodeId, 'Moved!'],
+    ]);
   });
 
   it('appends to a document that has no blocks yet', async () => {
