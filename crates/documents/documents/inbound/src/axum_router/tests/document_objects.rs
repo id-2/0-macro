@@ -50,6 +50,7 @@ impl DocumentObjectRegistry for FakeDocumentObjects {
         from_document_id: &str,
         node_id: &NodeId,
         to_document_id: &str,
+        to_node_id: &NodeId,
     ) -> Result<Option<DocumentObject>, DocumentError> {
         let mut objects = self.0.lock().unwrap();
         let Some(id) = objects
@@ -60,10 +61,11 @@ impl DocumentObjectRegistry for FakeDocumentObjects {
             return Ok(None);
         };
         objects.retain(|other, object| {
-            *other == id || object.document_id != to_document_id || &object.node_id != node_id
+            *other == id || object.document_id != to_document_id || &object.node_id != to_node_id
         });
         let object = objects.get_mut(&id).unwrap();
         object.document_id = to_document_id.to_owned();
+        object.node_id = to_node_id.clone();
         Ok(Some(object.clone()))
     }
 }
@@ -188,7 +190,9 @@ fn move_request(document_id: &str, node_id: &str, to: &str) -> Request<Body> {
         "/{document_id}/objects/{node_id}/move"
     )))
     .header("content-type", "application/json")
-    .body(Body::from(json!({ "toDocumentId": to }).to_string()))
+    .body(Body::from(
+        json!({ "toDocumentId": to, "toNodeId": node_id }).to_string(),
+    ))
     .unwrap()
 }
 
@@ -247,4 +251,24 @@ async fn a_block_moves_only_into_a_document_the_caller_can_edit() {
     )
     .await;
     assert_eq!(resolved["documentId"], "doc-1");
+}
+
+#[tokio::test]
+async fn a_block_that_took_a_new_id_in_its_new_document_keeps_its_object() {
+    let (router, _, _) = objects_router();
+    let (_, object) = send(&router, register_request("doc-1", "block1", "paragraph")).await;
+    let request = with_jwt(Request::post("/doc-1/objects/block1/move"))
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({ "toDocumentId": "doc-2", "toNodeId": "block2" }).to_string(),
+        ))
+        .unwrap();
+
+    let (status, moved) = send(&router, request).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(moved["object"]["objectId"], object["objectId"]);
+    assert_eq!(moved["object"]["nodeId"], "block2");
+    let (_, again) = send(&router, register_request("doc-2", "block2", "paragraph")).await;
+    assert_eq!(again["objectId"], object["objectId"]);
 }

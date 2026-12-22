@@ -99,6 +99,7 @@ impl DocumentObjectRegistry for PgDocumentObjects {
         from_document_id: &str,
         node_id: &NodeId,
         to_document_id: &str,
+        to_node_id: &NodeId,
     ) -> Result<Option<DocumentObject>, DocumentError> {
         let mut tx = self.pool.begin().await.context("begin relocate")?;
         // Lock the moving object first, so two moves of one block serialize.
@@ -118,35 +119,42 @@ impl DocumentObjectRegistry for PgDocumentObjects {
         let Some(id) = moving else {
             return Ok(None);
         };
-        if from_document_id != to_document_id {
-            // The moved block holds this node id in the new document now, so
-            // an object registered there under it named a deleted block.
-            sqlx::query!(
-                r#"
-                DELETE FROM document_object
-                WHERE document_id = $1 AND node_id = $2
-                "#,
-                to_document_id,
-                node_id.as_str(),
-            )
-            .execute(&mut *tx)
-            .await
-            .context("remove the stale document object")?;
-        }
+        // The moved block holds this node id in the new document now, so
+        // another object registered there under it named a deleted block.
+        sqlx::query!(
+            r#"
+            DELETE FROM document_object
+            WHERE document_id = $1 AND node_id = $2 AND id <> $3
+            "#,
+            to_document_id,
+            to_node_id.as_str(),
+            id,
+        )
+        .execute(&mut *tx)
+        .await
+        .context("remove the stale document object")?;
         let row = sqlx::query_as!(
             Row,
             r#"
             UPDATE document_object
-            SET document_id = $2, updated_at = now()
+            SET document_id = $2, node_id = $3, updated_at = now()
             WHERE id = $1
             RETURNING id, document_id, node_id, kind
             "#,
             id,
             to_document_id,
+            to_node_id.as_str(),
         )
         .fetch_one(&mut *tx)
         .await
-        .context("relocate document object")?;
+        .map_err(|error| match &error {
+            // The block was registered in the new document between the two
+            // statements; the caller retries.
+            sqlx::Error::Database(db) if db.is_unique_violation() => {
+                DocumentError::Conflict("the block was registered meanwhile".to_owned())
+            }
+            _ => DocumentError::from(anyhow::Error::new(error).context("relocate document object")),
+        })?;
         tx.commit().await.context("commit relocate")?;
         row.try_into().map(Some)
     }

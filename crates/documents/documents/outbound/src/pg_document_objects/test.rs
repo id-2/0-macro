@@ -97,7 +97,7 @@ async fn a_moved_block_keeps_its_object_and_replaces_a_deleted_blocks_object(
         .await?;
 
     let moved = registry
-        .relocate(DOCUMENT, &node("block1"), OTHER_DOCUMENT)
+        .relocate(DOCUMENT, &node("block1"), OTHER_DOCUMENT, &node("block1"))
         .await?
         .expect("the block was registered");
 
@@ -124,7 +124,7 @@ async fn moving_an_unregistered_block_changes_nothing(pool: Pool<Postgres>) -> a
 
     assert_eq!(
         registry
-            .relocate(DOCUMENT, &node("block1"), OTHER_DOCUMENT)
+            .relocate(DOCUMENT, &node("block1"), OTHER_DOCUMENT, &node("block1"))
             .await?,
         None
     );

@@ -73,8 +73,11 @@ pub struct DocumentNodePath {
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MoveDocumentObjectRequest {
-    /// The document the block now lives in, under the same node id.
+    /// The document the block now lives in.
     pub to_document_id: String,
+    /// The block's id in that document, as it committed there: the same id
+    /// unless the document already held a block with it.
+    pub to_node_id: String,
 }
 
 /// What a move did to the block's object.
@@ -146,7 +149,7 @@ pub async fn register_document_object_handler<
     operation_id = "move_document_object",
     params(
         ("document_id" = String, Path, description = "The document the block left"),
-        ("node_id" = String, Path, description = "The block's id, the same in both documents")
+        ("node_id" = String, Path, description = "The block's id in the document it left")
     ),
     request_body = MoveDocumentObjectRequest,
     responses(
@@ -154,6 +157,7 @@ pub async fn register_document_object_handler<
         (status = 400, body = model_error_response::ErrorResponse),
         (status = 401, body = model_error_response::ErrorResponse),
         (status = 404, description = "Either document is missing or the caller cannot edit it", body = model_error_response::ErrorResponse),
+        (status = 409, description = "The block was registered in the new document meanwhile; retry", body = model_error_response::ErrorResponse),
         (status = 500, body = model_error_response::ErrorResponse),
     )
 )]
@@ -172,6 +176,7 @@ pub async fn move_document_object_handler<
 ) -> Result<Json<MoveDocumentObjectResponse>, DocumentRejection<DocumentError>> {
     let result: Result<_, DocumentError> = async move {
         let node_id = NodeId::parse(&node_id)?;
+        let to_node_id = NodeId::parse(&request.to_node_id)?;
         let from = &access.entity_access_receipt.entity().entity_id;
         let to = request.to_document_id;
         // A destination the caller cannot edit answers like a missing one.
@@ -186,7 +191,10 @@ pub async fn move_document_object_handler<
             tracing::info!(error = ?error, "block move destination denied");
             DocumentError::NotFound(to.clone())
         })?;
-        let object = state.document_objects.relocate(from, &node_id, &to).await?;
+        let object = state
+            .document_objects
+            .relocate(from, &node_id, &to, &to_node_id)
+            .await?;
         Ok(Json(MoveDocumentObjectResponse {
             object: object.map(Into::into),
         }))

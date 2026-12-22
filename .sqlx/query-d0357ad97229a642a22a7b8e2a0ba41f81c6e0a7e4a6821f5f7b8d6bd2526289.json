@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            UPDATE document_object\n            SET document_id = $2, updated_at = now()\n            WHERE id = $1\n            RETURNING id, document_id, node_id, kind\n            ",
+  "query": "\n            UPDATE document_object\n            SET document_id = $2, node_id = $3, updated_at = now()\n            WHERE id = $1\n            RETURNING id, document_id, node_id, kind\n            ",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,7 @@
     "parameters": {
       "Left": [
         "Uuid",
+        "Text",
         "Text"
       ]
     },
@@ -37,5 +38,5 @@
       false
     ]
   },
-  "hash": "eeff84463eed4ad9b76cafa16a621cd89392f7a964bda1af9fb5c30a2ee6ecba"
+  "hash": "d0357ad97229a642a22a7b8e2a0ba41f81c6e0a7e4a6821f5f7b8d6bd2526289"
 }
