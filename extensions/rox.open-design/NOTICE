@@ -12,7 +12,10 @@ License, Version 2.0. Upstream ships no NOTICE file.
 | `apps/web/src/extensions/rox.open-design/vendor/open-design/types.ts` | `apps/web/src/edit-mode/types.ts` | unchanged |
 | `apps/web/src/extensions/rox.open-design/deck-source.ts` | `apps/web/src/runtime/srcdoc.ts` (source-path annotation) | adapted |
 
-The full licence text is in
+The deck templates under `vendor/open-design/design-templates/` are MIT,
+by Zara Zhang; see `extensions/rox.open-design/ATTRIBUTION`.
+
+The full Apache licence text is in
 `apps/web/src/extensions/rox.open-design/vendor/open-design/LICENSE`.
 
 ## Apache License 2.0 (nexu-io/open-design)

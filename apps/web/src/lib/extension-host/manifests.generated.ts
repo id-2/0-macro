@@ -13331,7 +13331,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "capabilities": [
           "preview",
           "edit",
-          "export"
+          "export",
+          "templates"
         ],
         "handler": "deckEditor"
       }

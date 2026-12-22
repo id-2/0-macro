@@ -17,3 +17,12 @@ and the source patcher (`applyManualEditPatch`).
 
 To update: copy the same files from a newer tag, update tag and commit above,
 and rerun the `rox.open-design` tests.
+
+## Deck templates
+
+`design-templates/html-ppt-zhangzara-*/` (32 templates: `LICENSE`,
+`template.json`, `example.html`) are copied unchanged from upstream
+`design-templates/` at the same commit. Each is MIT, by Zara Zhang; the list
+and licence text are in `extensions/rox.open-design/ATTRIBUTION`. `SKILL.md`
+files are left out. `../../templates.ts` reads `template.json` with the
+package and loads each `example.html` only when it is previewed or used.

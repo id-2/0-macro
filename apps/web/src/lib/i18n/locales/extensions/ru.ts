@@ -1471,6 +1471,11 @@ export const ruExtensionNamespaces = {
     status_error: 'Не удалось сохранить презентацию.',
     status_conflict:
       'Презентацию сохранили в другом месте. Загрузите последнюю версию и повторите правку.',
+    gallery_title: 'Шаблоны презентаций',
+    gallery_choose: 'Выберите шаблон, чтобы посмотреть его.',
+    gallery_use: 'Использовать шаблон',
+    gallery_slides: 'Слайдов: {{count}}',
+    gallery_attribution: '{{name}}, лицензия {{license}}',
   },
   extProjectMemory: {
     card_name: 'Память проекта',
