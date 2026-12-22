@@ -105,12 +105,13 @@ export function fragmentLabel(fragment: ObjectFragment): FragmentLabel {
       key: 'fragmentAttachment',
       values: { id: f.attachmentId },
     }))
-    .otherwise((f) =>
-      'range' in f
-        ? {
-            key: 'fragmentRange',
-            values: { start: f.range.start, end: f.range.end },
-          }
-        : { key: 'fragmentBody', values: {} }
+    .otherwise(
+      (f): FragmentLabel =>
+        'range' in f
+          ? {
+              key: 'fragmentRange',
+              values: { start: f.range.start, end: f.range.end },
+            }
+          : { key: 'fragmentBody', values: {} }
     );
 }

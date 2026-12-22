@@ -1,6 +1,6 @@
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
-import { throwOnErr } from '@core/util/result';
+import { type ObjectLike, throwOnErr } from '@core/util/result';
 import { createQueryKeys } from '@lukemorales/query-key-factory';
 import { queryClient } from '@queries/client';
 import { useMutation, useQuery } from '@tanstack/solid-query';
@@ -24,7 +24,7 @@ export function useObjectAccessRequests(viewer: Accessor<string>) {
     queryFn: async ({ signal }) =>
       decodeObjectAccessRequests(
         await throwOnErr(() =>
-          fetchWithToken<unknown>(ROOT, { method: 'GET', signal })
+          fetchWithToken<unknown[]>(ROOT, { method: 'GET', signal })
         )
       ),
   }));
@@ -38,7 +38,7 @@ export function useAnswerObjectAccessRequest(viewer: Accessor<string>) {
   return useMutation(() => ({
     mutationFn: (answer: { id: string; approve: boolean }) =>
       throwOnErr(() =>
-        fetchWithToken<unknown>(
+        fetchWithToken<ObjectLike>(
           `${ROOT}/${encodeURIComponent(answer.id)}/${answer.approve ? 'approve' : 'deny'}`,
           {
             method: 'POST',
