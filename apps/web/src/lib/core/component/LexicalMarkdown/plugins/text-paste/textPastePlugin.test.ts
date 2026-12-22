@@ -144,9 +144,7 @@ describe('route-aware paste resolver', () => {
 
   it('leaves unknown links unconverted without an app resolver', () => {
     expect(
-      resolvePastedMacroAppUrl(
-        `https://dev.rox.one/app/drive/md/${sessionId}`
-      )
+      resolvePastedMacroAppUrl(`https://dev.rox.one/app/drive/md/${sessionId}`)
     ).toBeUndefined();
   });
 });

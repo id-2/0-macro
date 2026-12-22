@@ -9,7 +9,10 @@ import {
   $isTextNode,
   createEditor,
   DELETE_CHARACTER_COMMAND,
+  DELETE_LINE_COMMAND,
+  DELETE_WORD_COMMAND,
   INSERT_PARAGRAPH_COMMAND,
+  KEY_ENTER_COMMAND,
   type LexicalEditor,
 } from 'lexical';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -69,7 +72,8 @@ function paragraphs(editor: LexicalEditor) {
 function selectShared(editor: LexicalEditor, offset: number) {
   editor.update(
     () => {
-      const text = $getRoot().getChildAtIndex(1)?.getFirstChild();
+      const shared = $getRoot().getChildAtIndex(1);
+      const text = $isParagraphNode(shared) ? shared.getFirstChild() : null;
       if ($isTextNode(text)) text.select(offset, offset);
     },
     { discrete: true }
@@ -105,23 +109,47 @@ describe('registerSyncedBlockScope', () => {
     ]);
   });
 
-  it('does not merge the block into a hidden neighbour', () => {
+  it('keeps the Enter key inside the block at its start', () => {
     const { editor } = setup();
     selectShared(editor, 0);
 
     editor.update(
       () => {
-        editor.dispatchCommand(DELETE_CHARACTER_COMMAND, true);
+        editor.dispatchCommand(
+          KEY_ENTER_COMMAND,
+          new KeyboardEvent('keydown', { key: 'Enter' })
+        );
       },
       { discrete: true }
     );
 
-    expect(paragraphs(editor)).toEqual([
-      { id: 'before', text: 'before text' },
-      { id: 'shared', text: 'shared text' },
-      { id: 'after', text: 'after text' },
+    expect(paragraphs(editor).map(({ id }) => id)).toEqual([
+      'before',
+      'shared',
+      'after',
     ]);
   });
+
+  it.each([DELETE_CHARACTER_COMMAND, DELETE_WORD_COMMAND, DELETE_LINE_COMMAND])(
+    'does not merge the block into a hidden neighbour (%#)',
+    (command) => {
+      const { editor } = setup();
+      selectShared(editor, 0);
+
+      editor.update(
+        () => {
+          editor.dispatchCommand(command, true);
+        },
+        { discrete: true }
+      );
+
+      expect(paragraphs(editor)).toEqual([
+        { id: 'before', text: 'before text' },
+        { id: 'shared', text: 'shared text' },
+        { id: 'after', text: 'after text' },
+      ]);
+    }
+  );
 
   it('reports a deleted source block as missing and restores the view on cleanup', () => {
     const { editor, root, states } = setup();

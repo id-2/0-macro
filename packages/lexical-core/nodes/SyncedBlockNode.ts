@@ -130,20 +130,27 @@ export function $isSyncedBlockNode(
 /**
  * Source content this viewer has already read for each embedded object, as
  * Markdown. Export reads it, so an export carries only content the exporting
- * person was allowed to see; anything else exports as a placeholder.
+ * person was allowed to see; anything else exports as a placeholder. Each
+ * mounted embed (`reader`) keeps its own entry, so one embed losing access or
+ * unmounting does not affect another embed of the same object.
  */
-const readableContent = new Map<string, string>();
+const readableContent = new Map<string, Map<object, string>>();
 
-/** Record the Markdown this viewer read from an object, or forget it. */
+/** Record the Markdown `reader` read from an object, or forget it. */
 export function setSyncedBlockContent(
   objectId: string,
+  reader: object,
   markdown: string | undefined
 ) {
-  if (markdown === undefined) readableContent.delete(objectId);
-  else readableContent.set(objectId, markdown);
+  const readers = readableContent.get(objectId) ?? new Map<object, string>();
+  if (markdown === undefined) readers.delete(reader);
+  else readers.set(reader, markdown);
+  if (readers.size === 0) readableContent.delete(objectId);
+  else readableContent.set(objectId, readers);
 }
 
 /** The Markdown this viewer read from an object, if any. */
 export function getSyncedBlockContent(objectId: string): string | undefined {
-  return readableContent.get(objectId);
+  const readers = readableContent.get(objectId);
+  return readers ? Array.from(readers.values()).at(-1) : undefined;
 }

@@ -13,10 +13,13 @@ import {
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   DELETE_CHARACTER_COMMAND,
+  DELETE_LINE_COMMAND,
+  DELETE_WORD_COMMAND,
   INSERT_LINE_BREAK_COMMAND,
   INSERT_PARAGRAPH_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
+  KEY_ENTER_COMMAND,
   type LexicalEditor,
   type LexicalNode,
   type NodeKey,
@@ -35,6 +38,8 @@ export type SyncedBlockScopeOptions = {
   nodeId: string;
   /** Fast lookup of the block's current node key, when the editor keeps one. */
   nodeKeyForId?: (nodeId: string) => NodeKey | undefined;
+  /** Whether an inline menu (mentions, emoji) owns Enter right now. */
+  isInlineMenuOpen?: () => boolean;
   /** Called after every change with what the embed shows. */
   onChange: (state: SyncedBlockScopeState) => void;
 };
@@ -215,9 +220,23 @@ export function registerSyncedBlockScope(
       guardDelete(false),
       COMMAND_PRIORITY_CRITICAL
     ),
+    ...[DELETE_CHARACTER_COMMAND, DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map(
+      (command) =>
+        editor.registerCommand(
+          command,
+          (backward) => $deleteLeaves(backward),
+          COMMAND_PRIORITY_CRITICAL
+        )
+    ),
+    // Enter would split off a new block beside this one, out of view: it
+    // breaks the line instead. Inline menus registered earlier still take it.
     editor.registerCommand(
-      DELETE_CHARACTER_COMMAND,
-      (backward) => $deleteLeaves(backward),
+      KEY_ENTER_COMMAND,
+      (event) => {
+        if (options.isInlineMenuOpen?.() || !$selectedBlock()) return false;
+        event?.preventDefault();
+        return editor.dispatchCommand(INSERT_LINE_BREAK_COMMAND, false);
+      },
       COMMAND_PRIORITY_CRITICAL
     ),
     editor.registerCommand(

@@ -27,7 +27,8 @@ function exportExternally(source: string) {
   return state.read(() => $convertToMarkdownString(EXTERNAL_TRANSFORMERS));
 }
 
-afterEach(() => setSyncedBlockContent(objectId, undefined));
+const reader = {};
+afterEach(() => setSyncedBlockContent(objectId, reader, undefined));
 
 function blockMarkdown(source: string, pick: 'first' | 'second-item') {
   const editor = createHeadlessEditor({
@@ -69,7 +70,7 @@ describe('SyncedBlockNode', () => {
   });
 
   it('keeps the host text free of the source content', () => {
-    setSyncedBlockContent(objectId, 'Secret source paragraph');
+    setSyncedBlockContent(objectId, reader, 'Secret source paragraph');
 
     expect(markdownToPlainText(markdown)).not.toContain('Secret');
   });
@@ -89,10 +90,19 @@ describe('SyncedBlockNode', () => {
   });
 
   it('exports the source content the viewer has read', () => {
-    setSyncedBlockContent(objectId, 'Shared paragraph');
+    setSyncedBlockContent(objectId, reader, 'Shared paragraph');
 
     expect(exportExternally(`Before\n\n${markdown}\n\nAfter`)).toBe(
       'Before\n\nShared paragraph\n\nAfter'
     );
+  });
+
+  it('keeps exporting while another embed of the object still reads it', () => {
+    const other = {};
+    setSyncedBlockContent(objectId, reader, 'Shared paragraph');
+    setSyncedBlockContent(objectId, other, 'Shared paragraph');
+    setSyncedBlockContent(objectId, other, undefined);
+
+    expect(exportExternally(markdown)).toBe('Shared paragraph');
   });
 });

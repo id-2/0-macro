@@ -40,6 +40,9 @@ import {
 } from '../../plugins/synced-block/syncedBlockScope';
 import { BlockLink } from '../core/BlockLink';
 
+/** How often a mounted embed rechecks that its viewer can still read it. */
+const ACCESS_RECHECK_MS = 30_000;
+
 /** Objects of the synced blocks this one is rendered inside, to stop loops. */
 const SyncedBlockAncestors = createContext<readonly string[]>([]);
 
@@ -65,10 +68,33 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
   const [hostEditable, setHostEditable] = createSignal(
     host?.editor.isEditable() ?? false
   );
-  if (host) onCleanup(host.editor.registerEditableListener(setHostEditable));
+  if (host) {
+    onCleanup(
+      host.editor.registerEditableListener((editable) => {
+        setHostEditable(editable);
+      })
+    );
+  }
 
-  const [object] = createResource(
-    () => (ancestors.includes(props.objectId) ? undefined : props.objectId),
+  // Load only once the embed is on screen: a source document scoped to one
+  // block still renders its other blocks hidden, and its embeds must not open
+  // their own sources.
+  const [visible, setVisible] = createSignal(false);
+  const observeVisibility = (element: HTMLElement) => {
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      setVisible(true);
+      observer.disconnect();
+    });
+    observer.observe(element);
+    onCleanup(() => observer.disconnect());
+  };
+
+  const [object, { refetch }] = createResource(
+    () =>
+      visible() && !ancestors.includes(props.objectId)
+        ? props.objectId
+        : undefined,
     async (objectId) => {
       const result = await storageServiceClient.getDocumentObject({
         objectId,
@@ -76,16 +102,28 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
       return result.isOk() ? result.value : null;
     }
   );
+  // Recheck access while mounted, so a revoked viewer loses the content (and
+  // its export) without reopening the host.
+  const recheck = setInterval(() => {
+    if (document.visibilityState === 'visible') refetch();
+  }, ACCESS_RECHECK_MS);
+  onCleanup(() => clearInterval(recheck));
 
   return (
     <div
+      ref={observeVisibility}
       class="relative my-2 rounded-md border border-edge border-l-2 border-l-accent bg-panel/40"
       contentEditable={false}
       data-synced-block-embed
+      // A file dropped on a read-only embed must not reach the host editor.
+      on:drop={(event: DragEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
     >
       <div class="flex items-center gap-2 px-3 pt-1.5 text-xs text-ink-muted select-none">
         <span class="font-medium">{t('syncedBlock.label')}</span>
-        <Show when={object()}>
+        <Show when={object.latest}>
           {(found) => (
             <BlockLink
               blockOrFileName="md"
@@ -129,13 +167,13 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
             objectId={props.objectId}
           />
         </Match>
-        <Match when={object.error || object() === null}>
+        <Match when={object.error || object.latest === null}>
           <Placeholder
             message={t('syncedBlock.noAccess')}
             objectId={props.objectId}
           />
         </Match>
-        <Match when={object()}>
+        <Match when={object.latest}>
           {(found) => (
             <SyncedBlockAncestors.Provider
               value={[...ancestors, props.objectId]}
@@ -159,12 +197,13 @@ async function loadSource(documentId: string) {
 }
 
 function SyncedBlockSource(props: { object: DocumentObject }) {
+  const reader = {};
   let disposed = false;
   let loaded: MarkdownDocumentData | null = null;
   onCleanup(() => {
     disposed = true;
     loaded?.source.cleanup();
-    setSyncedBlockContent(props.object.objectId, undefined);
+    setSyncedBlockContent(props.object.objectId, reader, undefined);
   });
 
   const [document] = createResource(
@@ -186,14 +225,20 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
         />
       }
     >
-      <Match when={document.error || document() === null}>
+      <Match when={document.error || document.latest === null}>
         <Placeholder
           message={t('syncedBlock.noAccess')}
           objectId={props.object.objectId}
         />
       </Match>
-      <Match when={document()}>
-        {(data) => <SourceBlockEditor object={props.object} data={data()} />}
+      <Match when={document.latest}>
+        {(data) => (
+          <SourceBlockEditor
+            object={props.object}
+            data={data()}
+            reader={reader}
+          />
+        )}
       </Match>
     </Switch>
   );
@@ -202,8 +247,10 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
 function SourceBlockEditor(props: {
   object: DocumentObject;
   data: MarkdownDocumentData;
+  reader: object;
 }) {
-  const { object, data } = props;
+  const { object, data, reader } = props;
+  const [syncFailed, setSyncFailed] = createSignal(false);
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId: object.documentId,
   });
@@ -215,12 +262,14 @@ function SourceBlockEditor(props: {
   fireAndForget(
     (async () => {
       const sync = await data.doInitialSync();
-      if (sync.isOk()) {
-        await loroManager.ingest({
-          kind: 'dss',
-          snapshot: sync.value.snapshot,
-        });
+      if (sync.isErr()) {
+        setSyncFailed(true);
+        return;
       }
+      await loroManager.ingest({
+        kind: 'dss',
+        snapshot: sync.value.snapshot,
+      });
     })(),
     'synced-block-initial-sync'
   );
@@ -230,6 +279,7 @@ function SourceBlockEditor(props: {
     setState(next);
     setSyncedBlockContent(
       object.objectId,
+      reader,
       next.status === 'ready' ? next.markdown : undefined
     );
   };
@@ -237,7 +287,15 @@ function SourceBlockEditor(props: {
   let controls!: CollabMarkdownControls;
 
   return (
-    <>
+    <Show
+      when={!syncFailed()}
+      fallback={
+        <Placeholder
+          message={t('syncedBlock.noAccess')}
+          objectId={object.objectId}
+        />
+      }
+    >
       <Show when={state()?.status === 'missing'}>
         <Placeholder
           message={t('syncedBlock.deleted')}
@@ -263,6 +321,7 @@ function SourceBlockEditor(props: {
               registerSyncedBlockScope(controls.getLexical(), {
                 nodeId: object.nodeId,
                 nodeKeyForId: controls.nodeKeyForId,
+                isInlineMenuOpen: controls.isInlineMenuOpen,
                 onChange: onScope,
               })
             );
@@ -275,6 +334,6 @@ function SourceBlockEditor(props: {
           objectId={object.objectId}
         />
       </Show>
-    </>
+    </Show>
   );
 }
