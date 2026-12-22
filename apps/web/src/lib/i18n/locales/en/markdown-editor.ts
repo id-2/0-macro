@@ -129,6 +129,12 @@ export default {
   wsDraft: 'Unsaved changes to view',
   wsReset: 'Restore saved view',
   viewLayout: 'View layout',
+  viewScope: 'Block source',
+  viewScopeDocument: 'This document',
+  viewScopeWorkspace: 'All documents',
+  viewScopeFailed: 'Could not load blocks from other documents',
+  viewScopeTruncated:
+    'Only the {{count}} most recently edited matching blocks were read. Narrow the view with a tag or a field that must equal a value.',
   viewPreviousFields: 'Previous fields',
   viewNextFields: 'Next fields',
   viewFieldPage: 'Fields {{start}}–{{end}} of {{total}}',

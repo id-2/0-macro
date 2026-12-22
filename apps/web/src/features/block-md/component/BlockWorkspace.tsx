@@ -1,4 +1,9 @@
 import { t } from '@app/lib/i18n';
+import { openDocument } from '@core/component/LexicalMarkdown/component/core/BlockLink';
+import { openInNewSplitForMention } from '@core/util/openInNewSplit';
+import { throwOnErr } from '@core/util/result';
+import { searchClient } from '@service-search/client';
+import { useQuery } from '@tanstack/solid-query';
 import { Button, Input, Tabs } from '@ui';
 import type { LexicalEditor } from 'lexical';
 import {
@@ -7,10 +12,13 @@ import {
   createMemo,
   createSignal,
   For,
+  getOwner,
   type ParentProps,
+  runWithOwner,
   Show,
   useContext,
 } from 'solid-js';
+import { URL_PARAMS } from '../constants';
 import { BlockProperties, type PropertyDraft } from './BlockProperties';
 import { BlockReferences } from './BlockReferences';
 import { BlockViews } from './BlockViews';
@@ -24,6 +32,11 @@ import {
   validateWorkspace,
 } from './block-data';
 import type { OutlineBlock } from './block-outline';
+import {
+  blockQueryRequest,
+  blockQueryRows,
+  WORKSPACE_ROW_LIMIT,
+} from './block-query';
 import {
   type BlockViewConfig,
   type BlockViewRow,
@@ -94,11 +107,45 @@ function WorkspacePanel(props: WorkspaceProps) {
     return editor.getEditorState().read($readWorkspace);
   });
   const showingViews = createMemo(() => !!config());
-  const rows = createMemo(() => {
+  const across = () => config()?.scope === 'workspace';
+  const request = createMemo(() => {
+    const current = config();
+    return current?.scope === 'workspace'
+      ? blockQueryRequest(current)
+      : undefined;
+  });
+  const remote = useQuery(() => ({
+    queryKey: ['block-md', 'block-query', request()],
+    queryFn: async () =>
+      await throwOnErr(
+        async () => await searchClient.searchBlocks(request() ?? {})
+      ),
+    enabled: !!request(),
+    // Access can be revoked at any time; the service checks it on each read.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  }));
+  const rows = createMemo((): BlockViewRow[] => {
     const current = props.rows;
     if (!showingViews()) return [];
+    if (across())
+      return remote.isSuccess ? blockQueryRows(remote.data.items) : [];
     return editor.getEditorState().read(() => current.map($projectRow));
   });
+  // Opening reads the panel this view sits in from the component's context.
+  const owner = getOwner();
+  function open(row: BlockViewRow) {
+    const { source, id } = row;
+    if (!source || !id) return props.onOpen(row);
+    runWithOwner(owner, () =>
+      openDocument(
+        'md',
+        source.documentId,
+        { [URL_PARAMS.nodeId]: id },
+        openInNewSplitForMention(false, true)
+      )
+    );
+  }
   const canEdit = () =>
     props.canEdit && props.allowLinks && editor.isEditable();
   const changed = () =>
@@ -363,6 +410,24 @@ function WorkspacePanel(props: WorkspaceProps) {
               </Show>
             </div>
           </Show>
+          <Show when={across() && remote.isError}>
+            <p role="alert" class="text-xs text-failure-ink">
+              {t('markdownEditor.viewScopeFailed')}
+            </p>
+          </Show>
+          <Show
+            when={
+              across() &&
+              remote.isSuccess &&
+              remote.data.items.length >= WORKSPACE_ROW_LIMIT
+            }
+          >
+            <p class="text-xs text-ink-muted">
+              {t('markdownEditor.viewScopeTruncated', {
+                count: WORKSPACE_ROW_LIMIT,
+              })}
+            </p>
+          </Show>
           <Show when={warning()}>
             {(message) => (
               <p role="alert" class="text-xs text-failure-ink">
@@ -392,9 +457,9 @@ function WorkspacePanel(props: WorkspaceProps) {
                 setConfig(next);
                 setDeleting(false);
               }}
-              onOpen={props.onOpen}
-              onEdit={props.canEdit ? edit : undefined}
-              onMove={props.canEdit ? move : undefined}
+              onOpen={open}
+              onEdit={props.canEdit && !across() ? edit : undefined}
+              onMove={props.canEdit && !across() ? move : undefined}
             />
           )}
         </Show>
