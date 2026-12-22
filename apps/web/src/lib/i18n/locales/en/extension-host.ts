@@ -7,6 +7,12 @@ export default {
   // Toggle for the plain-text Markdown fallback of a `render: view` chat card.
   textVersionShow: 'Show text version',
   textVersionHide: 'Hide text version',
+  // Under a chat card while the long operation it started runs in the
+  // background; the chat may be closed meanwhile. Cancel stops it.
+  taskRunning: 'Working…',
+  taskCancel: 'Cancel',
+  taskFailed: 'The operation failed',
+  taskCancelled: 'The operation was cancelled',
   // A list an extension shortened with its contentTransform: how many items
   // it hid and which package.
   transformHidden: 'Hidden {{count}}, {{name}}',
