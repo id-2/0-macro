@@ -1449,6 +1449,29 @@ export const ruExtensionNamespaces = {
     diag_no_read_permission:
       'Не выдано ни одного разрешения на чтение (documents.read / files.read).',
   },
+  extOpenDesign: {
+    card_name: 'Презентации Open Design',
+    card_summary:
+      'Открывает, редактирует и экспортирует HTML-презентации Open Design.',
+    card_description:
+      'Открывает HTML-презентации Open Design рядом с чатом. Нажмите на текст, чтобы изменить его, сохраните в тот же документ с проверкой версии и выгрузите презентацию в HTML. Содержимое презентации работает в песочнице без доступа к вашей сессии Rox.',
+    help_overview:
+      'Сохранение никогда не затирает более новую версию: если презентацию сохранили в другом месте, загрузите её заново и повторите правку.',
+    provider_deck: 'Презентация Open Design',
+    perm_documents_read_reason: 'Читать открытую презентацию.',
+    perm_documents_write_reason: 'Сохранять ваши правки в презентацию.',
+    action_save: 'Сохранить',
+    action_reload: 'Загрузить последнюю версию',
+    action_export_html: 'Выгрузить HTML',
+    status_loading: 'Загружаем презентацию…',
+    status_load_error: 'Не удалось загрузить презентацию.',
+    status_saving: 'Сохраняем…',
+    status_saved: 'Сохранено',
+    status_unsaved: 'Есть несохранённые правки',
+    status_error: 'Не удалось сохранить презентацию.',
+    status_conflict:
+      'Презентацию сохранили в другом месте. Загрузите последнюю версию и повторите правку.',
+  },
   extProjectMemory: {
     card_name: 'Память проекта',
     card_summary:
@@ -2542,6 +2565,10 @@ export const ruExtensionNamespaces = {
     failed: 'Сбой расширения',
     textVersionShow: 'Показать текстовую версию',
     textVersionHide: 'Скрыть текстовую версию',
+    taskRunning: 'Выполняется…',
+    taskCancel: 'Отменить',
+    taskFailed: 'Операция не удалась',
+    taskCancelled: 'Операция отменена',
     transformHidden: 'Скрыто: {{count}} ({{name}})',
     transformShow: 'Показать',
     inspectorSection: 'Расширения',

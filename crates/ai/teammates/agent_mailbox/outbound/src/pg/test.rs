@@ -442,7 +442,7 @@ async fn a_send_waits_until_both_the_hourly_and_the_daily_cap_fit(pool: PgPool) 
     );
 }
 
-fn queue_entry(send_key: u128, send_at: &str) -> QueueEntry {
+pub(super) fn queue_entry(send_key: u128, send_at: &str) -> QueueEntry {
     let send_key = Uuid::from_u128(send_key);
     QueueEntry {
         message: IndexedMessage {
@@ -508,10 +508,14 @@ async fn a_queued_send_is_one_row_per_key_and_the_queue_is_capped(pool: PgPool) 
         id: QueueEntry::queued_id(Uuid::from_u128(1)),
         send_at: "2026-12-01T10:00:00Z".parse().unwrap(),
     }));
-    assert_eq!(queued, Some(expected.clone()));
-    assert_eq!(retried, Some(expected.clone()));
+    assert_eq!(queued, QueueSend::Recorded(expected.clone()));
+    assert_eq!(retried, QueueSend::Recorded(expected.clone()));
     assert_eq!(found, Some(expected));
-    assert_eq!(full, None, "a third queued send is past the cap of two");
+    assert_eq!(
+        full,
+        QueueSend::Full,
+        "a third queued send is past the cap of two"
+    );
     assert_eq!(listed.len(), 2);
     // Queued at the same time: newest id first.
     assert_eq!(
@@ -798,6 +802,7 @@ async fn a_ready_mailbox_is_walked_by_one_claim_at_a_time_until_it_is_recorded_w
         Some(MailboxWalk {
             agent: ada(),
             mailbox: provisioned().id,
+            revoked_at: None,
         })
     );
     assert_eq!(held, None, "a claimed walk is held from other walkers");
