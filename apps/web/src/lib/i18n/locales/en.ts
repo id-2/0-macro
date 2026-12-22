@@ -87,6 +87,7 @@ import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
+import extOpenDesign from './en/extOpenDesign';
 import extProjectMemory from './en/extProjectMemory';
 import extProviderLimits from './en/extProviderLimits';
 import extRalphLoops from './en/extRalphLoops';
@@ -254,6 +255,7 @@ export default {
   extMachineFiles,
   extNotion,
   extOfficeReadonly,
+  extOpenDesign,
   extProjectMemory,
   extProviderLimits,
   extRalphLoops,

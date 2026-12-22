@@ -4,6 +4,7 @@
 mod addresses;
 mod arrivals;
 mod expectations;
+mod revocation;
 mod snapshots;
 #[cfg(test)]
 mod test;
@@ -16,11 +17,11 @@ use uuid::Uuid;
 
 use agent_mailbox_core::expectations::MailExpectation;
 use agent_mailbox_core::models::{
-    AgentMailbox, CancelQueued, CapUse, DueSend, IndexCursor, IndexedMessage, MailboxWalk,
-    MessageDirection, OutgoingMessage, ProviderMailboxId, ProviderMessageId, ProvisionAttempt,
-    ProvisionFailure, ProvisionedMailbox, QueueEntry, QueueUse, QueuedMessage, QueuedSend,
-    ReplyMessage, SendCaps, SendFailure, SendLimits, SendOutcome, SendRecord, SendReservation,
-    SendState, SentMessage, WakeArrival,
+    AddressDependents, AgentMailbox, CancelQueued, CapUse, DueSend, IndexCursor, IndexedMessage,
+    MailboxWalk, MessageDirection, OutgoingMessage, ProviderMailboxId, ProviderMessageId,
+    ProvisionAttempt, ProvisionFailure, ProvisionedMailbox, QueueEntry, QueueSend, QueueUse,
+    QueuedMessage, QueuedSend, ReplyMessage, RevokedAddress, SendCaps, SendFailure, SendLimits,
+    SendOutcome, SendRecord, SendReservation, SendState, SentMessage, WakeArrival,
 };
 use agent_mailbox_core::ports::{AgentDirectory, AgentMailboxRepository};
 
@@ -78,6 +79,7 @@ struct MailboxRow {
     provider_mailbox_id: Option<String>,
     address: Option<String>,
     ready: bool,
+    revoked_at: Option<DateTime<Utc>>,
 }
 
 impl TryFrom<MailboxRow> for AgentMailbox {
@@ -99,6 +101,7 @@ impl TryFrom<MailboxRow> for AgentMailbox {
             create_key: row.create_key,
             provider,
             ready: row.ready,
+            revoked_at: row.revoked_at,
         })
     }
 }
@@ -332,7 +335,7 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
         let row = sqlx::query_as!(
             MailboxRow,
             r#"
-            SELECT user_id, create_key, provider_mailbox_id, address, ready
+            SELECT user_id, create_key, provider_mailbox_id, address, ready, revoked_at
             FROM agent_mailboxes
             WHERE user_id = $1
             "#,
@@ -391,7 +394,7 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
         let row = sqlx::query_as!(
             MailboxRow,
             r#"
-            SELECT user_id, create_key, provider_mailbox_id, address, ready
+            SELECT user_id, create_key, provider_mailbox_id, address, ready, revoked_at
             FROM agent_mailboxes
             WHERE user_id = $1
             "#,
@@ -446,7 +449,8 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
                 FOR UPDATE SKIP LOCKED
             ) AS due
             WHERE mailbox.user_id = due.user_id
-            RETURNING mailbox.user_id, mailbox.provider_mailbox_id AS "provider_mailbox_id!"
+            RETURNING mailbox.user_id, mailbox.provider_mailbox_id AS "provider_mailbox_id!",
+                mailbox.revoked_at
             "#,
             lease,
         )
@@ -458,6 +462,7 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
                     .map_err(|_| PgAgentMailboxError::CorruptUserId)?
                     .into_owned(),
                 mailbox: ProviderMailboxId(row.provider_mailbox_id),
+                revoked_at: row.revoked_at,
             })
         })
         .transpose()
@@ -588,6 +593,9 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
                         injection_risk, send_state, send_at
                     FROM agent_mailbox_messages
                     WHERE user_id = $1
+                      AND NOT (direction = 'inbound' AND at > COALESCE(
+                          (SELECT revoked_at FROM agent_mailboxes WHERE user_id = $1),
+                          'infinity'))
                     ORDER BY at DESC, message_id DESC
                     LIMIT $2
                     "#,
@@ -606,6 +614,9 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
                         injection_risk, send_state, send_at
                     FROM agent_mailbox_messages
                     WHERE user_id = $1 AND (at, message_id) < ($2, $3)
+                      AND NOT (direction = 'inbound' AND at > COALESCE(
+                          (SELECT revoked_at FROM agent_mailboxes WHERE user_id = $1),
+                          'infinity'))
                     ORDER BY at DESC, message_id DESC
                     LIMIT $4
                     "#,
@@ -639,6 +650,9 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
                 )
               AND message_id = $2
               AND user_id = $1
+              AND NOT (direction = 'inbound' AND at > COALESCE(
+                  (SELECT revoked_at FROM agent_mailboxes WHERE user_id = $1),
+                  'infinity'))
             "#,
             agent.as_ref(),
             message.0,
@@ -821,12 +835,16 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
         now: DateTime<Utc>,
     ) -> Result<SendReservation, Self::Err> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query!(
-            "SELECT user_id FROM agent_mailboxes WHERE user_id = $1 FOR UPDATE",
+        let mailbox = sqlx::query!(
+            "SELECT revoked_at FROM agent_mailboxes WHERE user_id = $1 FOR UPDATE",
             agent.as_ref()
         )
         .fetch_one(&mut *transaction)
         .await?;
+        if mailbox.revoked_at.is_some() {
+            tracing::Span::current().record("outcome", "revoked");
+            return Ok(SendReservation::Revoked);
+        }
 
         let counted_at = sqlx::query_scalar!(
             r#"
@@ -908,10 +926,10 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
         mailbox: &ProviderMailboxId,
         entry: &QueueEntry,
         queue_limit: u32,
-    ) -> Result<Option<SendRecord>, Self::Err> {
+    ) -> Result<QueueSend, Self::Err> {
         let mut transaction = self.pool.begin().await?;
-        sqlx::query!(
-            "SELECT user_id FROM agent_mailboxes WHERE user_id = $1 FOR UPDATE",
+        let locked = sqlx::query!(
+            "SELECT revoked_at FROM agent_mailboxes WHERE user_id = $1 FOR UPDATE",
             agent.as_ref()
         )
         .fetch_one(&mut *transaction)
@@ -919,7 +937,11 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
 
         if let Some(existing) = send_row(&mut transaction, agent, entry.send_key).await? {
             tracing::Span::current().record("outcome", "retry");
-            return Ok(Some(existing));
+            return Ok(QueueSend::Recorded(existing));
+        }
+        if locked.revoked_at.is_some() {
+            tracing::Span::current().record("outcome", "revoked");
+            return Ok(QueueSend::Revoked);
         }
 
         let queued = sqlx::query_scalar!(
@@ -933,7 +955,7 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
         .await?;
         if queued >= i64::from(queue_limit) {
             tracing::Span::current().record("outcome", "full");
-            return Ok(None);
+            return Ok(QueueSend::Full);
         }
 
         let message = &entry.message;
@@ -971,7 +993,7 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
         transaction.commit().await?;
 
         tracing::Span::current().record("outcome", "queued");
-        SendRecord::try_from(row).map(Some)
+        SendRecord::try_from(row).map(QueueSend::Recorded)
     }
 
     /// Claims by marking each `sending` and pushing `send_at` past the lease
@@ -1080,16 +1102,26 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
         send_at: DateTime<Utc>,
         attempts: u32,
     ) -> Result<(), Self::Err> {
+        // A revoke leaves `sending` rows to the relay: one put back after
+        // the revoke fails instead. One put back as the revoke runs is
+        // failed by the relay when it next comes due.
         sqlx::query!(
             r#"
-            UPDATE agent_mailbox_messages
-            SET send_state = 'queued', send_at = $3, send_attempts = $4
-            WHERE provider_mailbox_id = $1 AND message_id = $2 AND send_state = 'sending'
+            UPDATE agent_mailbox_messages AS message
+            SET send_state = CASE WHEN mailbox.revoked_at IS NULL THEN 'queued' ELSE 'failed' END,
+                send_at = CASE WHEN mailbox.revoked_at IS NULL THEN $3::timestamptz END,
+                send_attempts = $4,
+                send_error = CASE WHEN mailbox.revoked_at IS NULL THEN NULL ELSE $5 END
+            FROM agent_mailboxes AS mailbox
+            WHERE mailbox.user_id = message.user_id
+              AND message.provider_mailbox_id = $1 AND message.message_id = $2
+              AND message.send_state = 'sending'
             "#,
             due.mailbox.0,
             due.id.0,
             send_at,
             i32::try_from(attempts).unwrap_or(i32::MAX),
+            SendFailure::AddressRevoked.as_ref(),
         )
         .execute(&self.pool)
         .await?;
@@ -1192,6 +1224,24 @@ impl AgentMailboxRepository for PgAgentMailboxRepository {
                 limit: queue_limit,
             },
         })
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+        now: DateTime<Utc>,
+    ) -> Result<Option<RevokedAddress>, Self::Err> {
+        self.revoke_address(agent, revoked_by, now).await
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn address_dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<AddressDependents, Self::Err> {
+        self.dependents(agent).await
     }
 }
 

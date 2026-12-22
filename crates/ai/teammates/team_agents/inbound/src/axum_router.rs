@@ -110,7 +110,8 @@ impl IntoResponse for TeamAgentApiError {
             | TeamAgentError::InvalidMailPage => StatusCode::BAD_REQUEST,
             TeamAgentError::NotFound
             | TeamAgentError::NoVoice
-            | TeamAgentError::MessageNotFound => StatusCode::NOT_FOUND,
+            | TeamAgentError::MessageNotFound
+            | TeamAgentError::NoMailAddress => StatusCode::NOT_FOUND,
             TeamAgentError::NotEnabled | TeamAgentError::Forbidden(_) => StatusCode::FORBIDDEN,
             TeamAgentError::ComputerUnavailable(_)
             | TeamAgentError::NoRoom

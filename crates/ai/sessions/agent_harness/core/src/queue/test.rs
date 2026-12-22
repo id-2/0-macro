@@ -1,4 +1,6 @@
-use agent_runtime_protocol_core::action::{AgentAction, AgentActionId};
+use agent_runtime_protocol_core::action::{
+    AgentAction, AgentActionId, PromptReasoningEffort, PromptTurnOptions,
+};
 use agent_session_core::model::AgentSessionId;
 
 use super::*;
@@ -359,6 +361,72 @@ fn a_snapshot_round_trips_through_the_durable_shape() {
         prompt_text(&other.claim_next(session).unwrap().action),
         "keep me"
     );
+}
+
+/// The stored queue is JSON. A one-turn option written with its prompt comes
+/// back on that prompt only, and the entry beside it, from another tab, never
+/// picks it up.
+#[test]
+fn a_one_turn_option_round_trips_through_the_stored_queue_on_its_own_prompt() {
+    let session = AgentSessionId::TEST_A;
+    let tab = |n| Some(UiClientId::from_uuid(Uuid::from_u128(n)));
+    let mut careful = prompt_entry("careful");
+    careful.action = serde_json::from_value(serde_json::json!({
+        "type": "prompt", "prompt": "careful", "turnOptions": {"reasoningEffort": "high"},
+    }))
+    .unwrap();
+    careful.client = tab(1);
+    let mut plain = prompt_entry("plain");
+    plain.client = tab(2);
+    let queues = SessionQueues::new();
+    queues.enqueue(session, careful).unwrap();
+    queues.enqueue(session, plain).unwrap();
+
+    let restored = queues
+        .snapshot(session)
+        .iter()
+        .map(|entry| {
+            let json = serde_json::to_value(entry.to_stored().unwrap()).unwrap();
+            QueuedEntry::from_stored(serde_json::from_value(json).unwrap()).unwrap()
+        })
+        .collect();
+    let other = SessionQueues::new();
+    other.replace(session, restored);
+
+    let claimed = std::iter::from_fn(|| other.claim_next(session))
+        .map(|entry| match entry.action {
+            AgentAction::Prompt(prompt) => (prompt.prompt, prompt.turn_options, entry.client),
+            action => panic!("expected a prompt, got {action:?}"),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        claimed,
+        [
+            (
+                "careful".to_owned(),
+                Some(PromptTurnOptions {
+                    reasoning_effort: PromptReasoningEffort::High,
+                }),
+                tab(1)
+            ),
+            ("plain".to_owned(), None, tab(2)),
+        ]
+    );
+}
+
+/// A stored row is read with the same allowlist as a new prompt: an option
+/// value or field the harness does not support does not load.
+#[test]
+fn a_stored_prompt_with_an_unsupported_option_does_not_load() {
+    let stored = serde_json::to_value(prompt_entry("careful").to_stored().unwrap()).unwrap();
+    for options in [
+        serde_json::json!({"reasoningEffort": "max"}),
+        serde_json::json!({"reasoningEffort": "high", "model": "another-model"}),
+    ] {
+        let mut row = stored.clone();
+        row["action"]["turnOptions"] = options;
+        assert!(serde_json::from_value::<StoredQueuedAction>(row).is_err());
+    }
 }
 
 #[test]

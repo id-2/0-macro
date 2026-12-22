@@ -101,6 +101,8 @@ struct FakeOutbox {
     recorded: Mutex<Vec<ReceivedMail>>,
     relayed: Mutex<Vec<String>>,
     deferred: Mutex<Vec<String>>,
+    /// When Ada's address was revoked.
+    revoked_at: Mutex<Option<chrono::DateTime<chrono::Utc>>>,
 }
 
 impl ArrivalOutbox for FakeOutbox {
@@ -118,6 +120,7 @@ impl ArrivalOutbox for FakeOutbox {
                 address: "ada@example.net".to_owned(),
             }),
             ready: true,
+            revoked_at: *self.revoked_at.lock().unwrap(),
         }))
     }
 
@@ -403,6 +406,21 @@ async fn a_delivery_for_nothing_real_wakes_nobody() {
             .contains(&ProviderMailboxId("inbox-nobody".to_owned())),
         "a mailbox this environment does not have is never read"
     );
+}
+
+#[tokio::test]
+async fn mail_to_a_revoked_address_is_never_read_recorded_or_woken_on() {
+    let (arrivals, calls) = arrivals();
+    hold(&arrivals, inbound("msg-1", "person@example.com"));
+    *arrivals.outbox.revoked_at.lock().unwrap() = Some(chrono::Utc::now());
+
+    let outcome = arrivals.mail_arrived(notice("msg-1"), None).await.unwrap();
+    arrivals.relay().await.unwrap();
+
+    assert_eq!(outcome, Arrival::RevokedAddress);
+    assert!(arrivals.outbox.recorded.lock().unwrap().is_empty());
+    assert!(calls.log.lock().unwrap().is_empty());
+    assert!(arrivals.provider.reads.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

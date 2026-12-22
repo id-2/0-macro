@@ -1,5 +1,6 @@
 //! Request and response bodies of the agent mailbox routes.
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -31,6 +32,9 @@ pub enum AgentMailboxErrorCode {
     /// The agent holds as many open mail expectations as it may: wait for
     /// one to close. `429`.
     TooManyExpectations,
+    /// The mailbox's address is revoked: it keeps its mail but sends nothing
+    /// and takes no new mail. `409`.
+    AddressRevoked,
     /// A malformed request. `400`.
     Invalid,
     /// The provider refused the request. `502`.
@@ -52,6 +56,7 @@ impl AgentMailboxErrorCode {
             AgentMailboxError::QueueFull => Self::SendQueueFull,
             AgentMailboxError::SendInProgress => Self::SendInProgress,
             AgentMailboxError::TooManyExpectations => Self::TooManyExpectations,
+            AgentMailboxError::AddressRevoked => Self::AddressRevoked,
             AgentMailboxError::Invalid(_) => Self::Invalid,
             AgentMailboxError::Rejected => Self::ProviderRejected,
             AgentMailboxError::Unavailable | AgentMailboxError::MailboxLimit => {
@@ -83,6 +88,10 @@ pub struct AgentMailboxResponse {
     /// `"fake vendor, not live"` when a fake provider serves this deployment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice: Option<String>,
+    /// When the address was revoked: its mail stays readable, but it sends
+    /// nothing and takes no new mail. Absent while it is active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoked_at: Option<DateTime<Utc>>,
 }
 
 impl From<MailboxAddress> for AgentMailboxResponse {
@@ -95,6 +104,7 @@ impl From<MailboxAddress> for AgentMailboxResponse {
             address: mailbox.address,
             vendor_mode: mailbox.vendor_mode,
             notice,
+            revoked_at: mailbox.revoked_at,
         }
     }
 }
@@ -110,6 +120,9 @@ pub struct ExistingAgentMailboxResponse {
     /// Where making the mailbox stands: `ready`, `pending` (being made), or
     /// `failed` with the reason and when it is tried again.
     pub setup: MailboxSetup,
+    /// When the address was revoked; null while it is active.
+    #[serde(default)]
+    pub revoked_at: Option<DateTime<Utc>>,
 }
 
 impl ExistingAgentMailboxResponse {
@@ -123,12 +136,14 @@ impl ExistingAgentMailboxResponse {
                     address: Some(mailbox.address),
                     notice: mailbox.notice,
                     setup,
+                    revoked_at: mailbox.revoked_at,
                 }
             }
             None => Self {
                 address: None,
                 notice: None,
                 setup,
+                revoked_at: None,
             },
         }
     }
@@ -190,4 +205,12 @@ pub struct CreateMailSnapshotRequest {
 pub struct MailSnapshotCreated {
     /// Its id.
     pub snapshot_id: MailSnapshotId,
+}
+
+/// Revoke an agent's address, for one of its team admins.
+#[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RevokeAgentMailboxRequest {
+    /// The team admin revoking it, whom team_agents checked.
+    pub revoked_by: String,
 }
