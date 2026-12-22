@@ -1131,6 +1131,11 @@ async fn drive_turn(
         }
         None => usage_ctx,
     };
+    // A pinned turn runs on its model as named or fails: no gateway or
+    // default model stands in for it.
+    if !processing.allows_helpers() {
+        agent_loop = agent_loop.with_exact_model()?;
+    }
     let mut reviewed_tools = Vec::new();
     if let Some(reviewer) = reviewer.filter(|_| !summarizing) {
         reviewed_tools = toolset.user_tools.keys().cloned().collect();

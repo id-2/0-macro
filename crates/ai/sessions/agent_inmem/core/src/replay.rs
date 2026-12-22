@@ -32,6 +32,7 @@ use std::collections::{HashMap, HashSet};
 use crate::agent::{META_NAMESPACE, TURN_FAILED_REPLY, close_dangling_tool_calls};
 use crate::model_options::REASONING_EFFORT_CONFIG_ID;
 use crate::session::{HistoryEntry, UserPrompt, end_of_turn, splice_summary};
+use agent_runtime_protocol_core::action::MODEL_CONFIG_ID;
 use agent_runtime_protocol_core::context::ContextSummaryNotification;
 
 #[cfg(test)]
@@ -234,21 +235,26 @@ pub fn replay_speed(frames: &[Message]) -> agent_loop::ModelSpeed {
 }
 
 /// Restore the last confirmed processing after a runtime restart, so a pinned
-/// session stays pinned.
-pub fn replay_processing(frames: &[Message]) -> crate::processing::Processing {
+/// session stays pinned, with the model the same confirmed reply named (none
+/// for a session whose model is fixed). A pinned session resumes on that
+/// model rather than on one recorded apart from the log.
+pub fn replay_processing(frames: &[Message]) -> (crate::processing::Processing, Option<String>) {
     replay_config(frames, |options| {
-        options
-            .iter()
-            .find_map(|option| {
-                if option.id.to_string() != crate::processing::PROCESSING_CONFIG_ID {
+        let select = |id: &str| {
+            options.iter().find_map(|option| {
+                if option.id.to_string() != id {
                     return None;
                 }
                 let SessionConfigKind::Select(select) = &option.kind else {
                     return None;
                 };
-                crate::processing::Processing::parse(&select.current_value.to_string())
+                Some(select.current_value.to_string())
             })
-            .unwrap_or_default()
+        };
+        let processing = select(crate::processing::PROCESSING_CONFIG_ID)
+            .and_then(|value| crate::processing::Processing::parse(&value))
+            .unwrap_or_default();
+        (processing, select(MODEL_CONFIG_ID))
     })
 }
 

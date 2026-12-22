@@ -152,7 +152,9 @@ impl Placement {
             .into_iter()
             .chain(auxiliary.iter().map(|auxiliary| auxiliary.model))
         {
-            let recipient = routed.split_once('/').map_or(routed, |(provider, _)| provider);
+            let recipient = routed
+                .split_once('/')
+                .map_or(routed, |(provider, _)| provider);
             if !external_recipients.iter().any(|known| known == recipient) {
                 external_recipients.push(recipient.to_owned());
             }
@@ -182,10 +184,7 @@ impl Placement {
                     role => format!("{} ({role})", display_name(auxiliary.model)),
                 })
                 .collect();
-            text.push_str(&format!(
-                ". Also read by {}.",
-                helpers.join(", ")
-            ));
+            text.push_str(&format!(". Also read by {}.", helpers.join(", ")));
         }
         text.push_str(&format!(
             " Sent to: {}. History is kept in the Rox session log.",
@@ -206,7 +205,9 @@ pub fn processing_config_option(
     let placement = Placement::of(current, model, own_key);
     let choices = [Processing::Helpers, Processing::Pinned]
         .into_iter()
-        .filter(|choice| *choice == current || choice.allows_helpers() || Processing::can_pin(model))
+        .filter(|choice| {
+            *choice == current || choice.allows_helpers() || Processing::can_pin(model)
+        })
         .map(|choice| {
             SessionConfigSelectOption::new(
                 SessionConfigValueId::new(choice.as_str()),
@@ -222,7 +223,9 @@ pub fn processing_config_option(
         choices,
     )
     .description(placement.describe())
-    .meta(serde_json::to_value(&placement).ok().map(|placement| {
-        serde_json::Map::from_iter([("macro.placement".to_owned(), placement)])
-    }))
+    .meta(
+        serde_json::to_value(&placement).ok().map(|placement| {
+            serde_json::Map::from_iter([("macro.placement".to_owned(), placement)])
+        }),
+    )
 }

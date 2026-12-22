@@ -18,9 +18,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_inmem_core::processing::OPENER_MODEL;
 use agent_loop::types::{AssistantMessagePart, ChatMessage, ChatMessageContent, Role};
 use agent_loop::{AgentError, AgentLoop, Message, ReasoningEffort, StreamPart};
-use agent_inmem_core::processing::OPENER_MODEL;
 use ai_toolset::AsyncToolCollection;
 use futures::{Stream, StreamExt as _};
 use tokio::sync::mpsc;

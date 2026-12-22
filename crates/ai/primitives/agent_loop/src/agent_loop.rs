@@ -58,6 +58,8 @@ pub struct AgentLoop {
     gemini_replay: Option<crate::GeminiReplaySession>,
     /// See [`Self::without_model_name`].
     hides_model: bool,
+    /// See [`Self::with_exact_model`].
+    exact_model: bool,
 }
 
 impl AgentLoop {
@@ -86,7 +88,24 @@ impl AgentLoop {
             router: None,
             gemini_replay: None,
             hides_model: false,
+            exact_model: false,
         }
+    }
+
+    /// Serve the session on the selected model and nothing else: no shared
+    /// Rox gateway standing in for its provider, and no default model when it
+    /// cannot be routed. Call after [`Self::with_model`] and any keyed or
+    /// replay router. Fails when the model cannot be served as named.
+    pub fn with_exact_model(mut self) -> Result<Self, AgentError> {
+        let router = match self.router.take() {
+            Some(router) => router,
+            None => ModelRouter::shared()?.clone(),
+        }
+        .without_shared_fallback();
+        router.route(&self.model)?;
+        self.router = Some(router);
+        self.exact_model = true;
+        Ok(self)
     }
 
     /// Leave the model's name out of the system prompt, for an agent whose
@@ -292,7 +311,12 @@ impl AgentLoop {
                     Some(router) => router,
                     None => ModelRouter::shared().expect("failed to initialize model router"),
                 };
-                let Ok(routed) = router.route_or_default(&self.model) else {
+                let routed = if self.exact_model {
+                    router.route(&self.model)
+                } else {
+                    router.route_or_default(&self.model)
+                };
+                let Ok(routed) = routed else {
                     return ProviderAgent::Unavailable;
                 };
                 telemetry.set_model(routed.provider(), routed.model_name());

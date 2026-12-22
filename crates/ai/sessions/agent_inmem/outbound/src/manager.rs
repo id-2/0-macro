@@ -26,9 +26,10 @@ use agent_inmem_core::agent::{AgentState, serve};
 use agent_inmem_core::engine::{AgentIdentity, ReplyDelivery, TurnEngine};
 use agent_inmem_core::gemini_replay::GeminiReplayStore;
 use agent_inmem_core::mcp::DynMcpToolConnector;
+use agent_inmem_core::processing::Processing;
 use agent_inmem_core::replay::{
-    FrameSource, replay_history_with_gemini, replay_reasoning_effort, replay_request_ids,
-    replay_processing, replay_speed,
+    FrameSource, replay_history_with_gemini, replay_processing, replay_reasoning_effort,
+    replay_request_ids, replay_speed,
 };
 use agent_inmem_core::session::{HistoryEntry, SessionState, SessionStore, Summarizing};
 
@@ -307,6 +308,7 @@ impl InMemAgentManager {
             && live.model == rebuilt.model
             && live.reasoning_effort == rebuilt.reasoning_effort
             && live.speed == rebuilt.speed
+            && live.processing == rebuilt.processing
             && live.identity == rebuilt.identity
             && live.instructions == rebuilt.instructions
             && model_history(&live.history) == model_history(&rebuilt.history))
@@ -334,8 +336,14 @@ fn rebuilt_state(
         agent_loop::GeminiReplay,
     >,
 ) -> SessionState {
+    // A pinned session resumes on the model its confirmed pin named, even
+    // when the session row was not updated after it.
+    let (processing, pinned_model) = replay_processing(&frames);
     // The session resumes on this model, so its settings carry over to it.
-    let stored = facts.fixed_model.unwrap_or(&facts.model);
+    let stored = match (processing, pinned_model.as_deref(), facts.fixed_model) {
+        (Processing::Pinned, Some(model), None) => model,
+        _ => facts.fixed_model.unwrap_or(&facts.model),
+    };
     let model = current_model(stored, CHAT_MODELS);
     let restored_effort = replay_reasoning_effort(&frames);
     let reasoning_effort =
@@ -356,7 +364,7 @@ fn rebuilt_state(
         fixed_model: facts.fixed_model,
         reasoning_effort,
         speed,
-        processing: replay_processing(&frames),
+        processing,
         identity: facts.identity.clone(),
         instructions: facts.instructions.clone(),
         history: replay_history_with_gemini(frames, replays),

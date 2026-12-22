@@ -96,14 +96,18 @@ async fn unpinning_lets_the_model_change_again() {
 #[tokio::test]
 async fn auto_cannot_be_pinned() {
     let engine = Arc::new(ScriptedEngine::new(vec![]));
-    let (_, _, refused) = with_admission(Arc::clone(&engine), Arc::new(DisabledAiAdmissionService), async |connection, session, state| {
-        use_model(&state, crate::models::AUTO_MODEL);
-        let refused = connection
-            .send_request(set_processing(&session, Processing::Pinned))
-            .block_task()
-            .await;
-        (refused.is_err(), state.processing())
-    })
+    let (_, _, refused) = with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            use_model(&state, crate::models::AUTO_MODEL);
+            let refused = connection
+                .send_request(set_processing(&session, Processing::Pinned))
+                .block_task()
+                .await;
+            (refused.is_err(), state.processing())
+        },
+    )
     .await;
 
     assert_eq!(refused, (true, Processing::Helpers));

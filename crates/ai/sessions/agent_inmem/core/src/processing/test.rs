@@ -45,7 +45,12 @@ fn auto_names_every_model_it_may_choose() {
         .map(|aux| aux.model)
         .collect();
     assert_eq!(auto, [resolve(AUTO_MODEL), MID_MODEL, HIGH_MODEL]);
-    assert!(!placement.external_recipients.iter().any(|r| r == AUTO_MODEL));
+    assert!(
+        !placement
+            .external_recipients
+            .iter()
+            .any(|r| r == AUTO_MODEL)
+    );
 }
 
 #[test]
@@ -57,7 +62,10 @@ fn auto_cannot_be_pinned() {
     let SessionConfigSelectOptions::Ungrouped(choices) = select.options else {
         panic!("processing choices are ungrouped");
     };
-    let values: Vec<_> = choices.iter().map(|choice| choice.value.to_string()).collect();
+    let values: Vec<_> = choices
+        .iter()
+        .map(|choice| choice.value.to_string())
+        .collect();
     assert_eq!(values, [Processing::Helpers.as_str()]);
     assert!(!Processing::can_pin(AUTO_MODEL));
 }

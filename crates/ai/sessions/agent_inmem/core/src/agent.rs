@@ -1001,14 +1001,14 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                         );
                     };
                     match request.config_id.to_string().as_str() {
+                        MODEL_CONFIG_ID if state.processing() == Processing::Pinned => {
+                            return responder.respond_with_error(processing_pinned_error());
+                        }
                         MODEL_CONFIG_ID if state.fixed_model().is_some() => {
                             return responder.respond_with_error(
                                 AcpError::invalid_params()
                                     .data("Rox chooses this bot's model; it can't be changed."),
                             );
-                        }
-                        MODEL_CONFIG_ID if state.processing() == Processing::Pinned => {
-                            return responder.respond_with_error(processing_pinned_error());
                         }
                         MODEL_CONFIG_ID => {
                             // A composer opened before a model retired still names it.
@@ -1078,10 +1078,10 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                                 && (!Processing::can_pin(&session.model)
                                     || !access.allows(&session.model))
                             {
-                                return responder.respond_with_error(
-                                    AcpError::invalid_params()
-                                        .data("Choose a specific model before pinning processing."),
-                                );
+                                return responder
+                                    .respond_with_error(AcpError::invalid_params().data(
+                                        "Choose a specific model before pinning processing.",
+                                    ));
                             }
                             session.processing = processing;
                         }
