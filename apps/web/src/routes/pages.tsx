@@ -16,7 +16,9 @@ import { isTauri } from '@core/util/platform';
 import { useNavigate } from '@solidjs/router';
 import { Button } from '@ui';
 import { onCleanup, onMount } from 'solid-js';
+import { BlockObjectRoute } from './BlockObjectRoute';
 import {
+  blockObjectRoute,
   bookingReceiptRoute,
   calendarShareAcceptRoute,
   EMAIL_SIGNUP_CALLBACK_PATH,
@@ -25,9 +27,7 @@ import {
   publicBookingRoute,
   publicCalendarRoute,
   taskSlugRoute,
-  blockObjectRoute,
 } from './routes';
-import { BlockObjectRoute } from './BlockObjectRoute';
 import { TaskRoute } from './TaskRoute';
 
 export const { EmailCallback, EmailLinkCallback } = makeEmailAuthComponents({

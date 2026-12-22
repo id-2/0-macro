@@ -19,8 +19,8 @@ import {
 } from '@lexical/rich-text';
 import { $isTableNode } from '@lexical/table';
 import { $dfsIterator } from '@lexical/utils';
-import type { DocumentObjectKind } from '@service-storage/client';
 import { $getId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
+import type { DocumentObjectKind } from '@service-storage/client';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -75,7 +75,7 @@ export function $outlineObject(row: OutlineBlock) {
 }
 
 export function $outlineLink(row: OutlineBlock, documentId: string) {
-  if (!documentId || !$uniqueTarget(row)) return;
+  if (!row.id || !documentId || !$uniqueTarget(row)) return;
   return buildSimpleEntityUrl(
     { type: 'md', id: documentId },
     { [URL_PARAMS.nodeId]: row.id }

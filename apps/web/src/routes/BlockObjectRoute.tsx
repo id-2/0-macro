@@ -6,13 +6,7 @@ import { storageServiceClient } from '@service-storage/client';
 import { Navigate, useNavigate } from '@solidjs/router';
 import { Button } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
-import {
-  createEffect,
-  createResource,
-  Match,
-  on,
-  Switch,
-} from 'solid-js';
+import { createEffect, createResource, Match, on, Switch } from 'solid-js';
 
 /** Where a block's permanent link opens: its document, at the block. */
 export function blockObjectHref(object: {

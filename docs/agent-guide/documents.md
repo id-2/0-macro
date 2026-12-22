@@ -382,6 +382,11 @@ children or change its indent. A heading moves with its section among peers
 of the same level. Edit mixed formatting and embedded content in the source.
 **Copy block link** uses the unique stored block ID. Opening a copied link
 still requires document access.
+**Copy permanent link** and **Open as page** (editors only; paragraphs,
+headings, list items, checklist items, quotes and tables) register the block
+as an object and use `/app/block/{objectId}`. The link opens whichever
+document holds the block, at the block; anyone who cannot view that document
+sees "Block not found".
 
 ## Block properties and views
 

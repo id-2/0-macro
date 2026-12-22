@@ -111,6 +111,7 @@ import {
   TasksTimeTaskRouteView,
 } from './lazy-route-views';
 import {
+  BlockObjectPage,
   BookingReceiptRoutePage,
   CalendarShareAcceptRoutePage,
   ConnectorCallbackRoutePage,
@@ -126,7 +127,6 @@ import {
   PublicCalendarRoutePage,
   SignupPage,
   TaskSlugPage,
-  BlockObjectPage,
   WelcomePage,
 } from './pages';
 import {
@@ -140,11 +140,11 @@ import {
   agentSignupRoute,
   agentsArchiveRoute,
   agentsRoute,
-  importedArchiveRoute,
   agentsViewRoute,
   appRoute,
   authRoute,
   baseRoute,
+  blockObjectRoute,
   bookingLinksRoute,
   bookingReceiptRoute,
   botProfileRoute,
@@ -201,6 +201,7 @@ import {
   homeDocumentRoute,
   homePreviewRoute,
   homeSplitRoute,
+  importedArchiveRoute,
   inboxLinkCallbackRoute,
   internalInviteLinksRoute,
   internalSystemStatusRoute,
@@ -236,7 +237,6 @@ import {
   skillsRoute,
   taskDetailRoute,
   taskSlugRoute,
-  blockObjectRoute,
   tasksProjectsRoute,
   tasksSplitRoute,
   tasksTimeRoute,

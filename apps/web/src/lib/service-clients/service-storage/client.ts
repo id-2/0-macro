@@ -1997,9 +1997,7 @@ export const storageServiceClient = {
     documentId: string;
     nodeId: string;
     kind: DocumentObjectKind;
-  }): Promise<
-    Result<DocumentObject, ResultError<FetchWithTokenErrorCode>[]>
-  > {
+  }): Promise<Result<DocumentObject, ResultError<FetchWithTokenErrorCode>[]>> {
     return await dssFetch<DocumentObject>(
       `/documents/${documentId}/objects/${encodeURIComponent(nodeId)}`,
       { method: 'PUT', body: JSON.stringify({ kind }) }
@@ -2012,9 +2010,7 @@ export const storageServiceClient = {
     objectId,
   }: {
     objectId: string;
-  }): Promise<
-    Result<DocumentObject, ResultError<FetchWithTokenErrorCode>[]>
-  > {
+  }): Promise<Result<DocumentObject, ResultError<FetchWithTokenErrorCode>[]>> {
     return await dssFetch<DocumentObject>(
       `/documents/objects/${encodeURIComponent(objectId)}`,
       { method: 'GET' }

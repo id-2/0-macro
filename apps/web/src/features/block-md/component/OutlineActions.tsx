@@ -1,14 +1,14 @@
 import { t } from '@app/lib/i18n';
+import { getWebOrigin } from '@core/util/webOrigin';
 import Down from '@icon/system/regular/arrow-down.svg';
-import Up from '@icon/system/regular/arrow-up.svg';
 import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg';
-import Link from '@icon/system/regular/link-simple.svg';
+import Up from '@icon/system/regular/arrow-up.svg';
 import Permalink from '@icon/system/regular/link.svg';
+import Link from '@icon/system/regular/link-simple.svg';
 import Pencil from '@icon/system/regular/pencil-simple.svg';
 import Plus from '@icon/system/regular/plus.svg';
 import Indent from '@icon/system/regular/text-indent.svg';
 import Outdent from '@icon/system/regular/text-outdent.svg';
-import { getWebOrigin } from '@core/util/webOrigin';
 import { storageServiceClient } from '@service-storage/client';
 import { useNavigate } from '@solidjs/router';
 import { Button, Input } from '@ui';
@@ -92,9 +92,7 @@ export function OutlineActions(props: {
     row: OutlineBlock;
     before?: string;
   }>();
-  const [copy, setCopy] = createSignal<
-    'copied' | 'failed' | { url: string }
-  >();
+  const [copy, setCopy] = createSignal<'copied' | 'failed' | { url: string }>();
   const navigate = useNavigate();
   const object = createMemo(() => {
     const row = props.row;
