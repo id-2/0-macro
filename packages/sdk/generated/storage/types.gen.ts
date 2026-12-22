@@ -42223,7 +42223,7 @@ export type SaveDocumentFileData = {
     /**
      * The whole file, at most 100 MiB.
      */
-    body: Array<number>;
+    body: Blob | File;
     path: {
         /**
          * Document ID

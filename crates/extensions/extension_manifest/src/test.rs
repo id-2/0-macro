@@ -652,7 +652,8 @@ fn set_rules_over_the_profile() {
 fn with_provider(value: &mut Value) {
     at(value, "/compatibility")["requires"] = json!(["documentProvider"]);
     let permissions = value["permissions"].as_array_mut().unwrap();
-    permissions.push(json!({ "capability": "documents.read", "reasonKey": "perm_tasks_read_reason" }));
+    permissions
+        .push(json!({ "capability": "documents.read", "reasonKey": "perm_tasks_read_reason" }));
     permissions.push(json!({ "capability": "documents.write", "reasonKey": "perm_tasks_read_reason", "optional": true }));
     value["contributions"].as_array_mut().unwrap().push(json!({
         "kind": "documentProvider",
@@ -678,10 +679,18 @@ const PROVIDER: &str = "/contributions/12";
 fn a_document_provider_validates_with_its_feature() {
     let mut value = fixture(TEAM_TASKS);
     with_provider(&mut value);
-    assert_eq!(*at(&mut value, &format!("{PROVIDER}/kind")), "documentProvider");
+    assert_eq!(
+        *at(&mut value, &format!("{PROVIDER}/kind")),
+        "documentProvider"
+    );
     assert_eq!(codes_with(&value, &[]), vec![]);
     let manifest = decode_manifest(&value).unwrap();
-    assert!(manifest.handlers_on(RunsOn::Web).iter().any(|name| name.as_str() == "deckEditor"));
+    assert!(
+        manifest
+            .handlers_on(RunsOn::Web)
+            .iter()
+            .any(|name| name.as_str() == "deckEditor")
+    );
 
     // Without the feature an older host could not tell why it fails to decode.
     let mut without = value.clone();
@@ -702,18 +711,31 @@ fn document_provider_shape_rules() {
         *at(value, &format!("{PROVIDER}/formats")) =
             json!([{ "fileType": "html", "version": 1 }, { "fileType": "html", "version": 2 }]);
     });
-    shape(|value| *at(value, &format!("{PROVIDER}/capabilities")) = json!(["export", "agentTools"]));
-    shape(|value| *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "preview", "agentTools"]));
-    shape(|value| *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "print", "agentTools"]));
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) = json!(["export", "agentTools"])
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) =
+            json!(["preview", "preview", "agentTools"])
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "print", "agentTools"])
+    });
     // `agentTools` lists tools exactly when the capability is declared, and
     // only tools of this package.
     shape(|value| *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "edit"]));
     shape(|value| {
-        at(value, PROVIDER).as_object_mut().unwrap().remove("agentTools");
+        at(value, PROVIDER)
+            .as_object_mut()
+            .unwrap()
+            .remove("agentTools");
     });
     shape(|value| *at(value, &format!("{PROVIDER}/agentTools")) = json!(["nope"]));
     shape(|value| {
-        at(value, PROVIDER).as_object_mut().unwrap().remove("handler");
+        at(value, PROVIDER)
+            .as_object_mut()
+            .unwrap()
+            .remove("handler");
     });
 }
 
@@ -726,14 +748,16 @@ fn without(value: &mut Value, capability: &str) {
 
 #[test]
 fn document_provider_permissions() {
-    let undeclared = |change: fn(&mut Value)| {
-        provider_fails_with(ProblemCode::ToolRequiresUndeclared, change)
-    };
+    let undeclared =
+        |change: fn(&mut Value)| provider_fails_with(ProblemCode::ToolRequiresUndeclared, change);
     // Every provider reads the documents it opens: a required permission.
     undeclared(|value| without(value, "documents.read"));
     undeclared(|value| {
         let permissions = value["permissions"].as_array_mut().unwrap();
-        let read = permissions.iter_mut().find(|p| p["capability"] == "documents.read").unwrap();
+        let read = permissions
+            .iter_mut()
+            .find(|p| p["capability"] == "documents.read")
+            .unwrap();
         read["optional"] = json!(true);
     });
     // Editing, creating or importing writes: the permission must be declared,
@@ -743,8 +767,13 @@ fn document_provider_permissions() {
         let mut value = fixture(TEAM_TASKS);
         with_provider(&mut value);
         without(&mut value, "documents.write");
-        *at(&mut value, &format!("{PROVIDER}/capabilities")) = json!(["preview", writes, "agentTools"]);
-        assert_eq!(codes_with(&value, &[]), vec![ProblemCode::ToolRequiresUndeclared], "{writes}");
+        *at(&mut value, &format!("{PROVIDER}/capabilities")) =
+            json!(["preview", writes, "agentTools"]);
+        assert_eq!(
+            codes_with(&value, &[]),
+            vec![ProblemCode::ToolRequiresUndeclared],
+            "{writes}"
+        );
     }
     let mut viewer = fixture(TEAM_TASKS);
     with_provider(&mut viewer);
@@ -767,7 +796,10 @@ fn one_provider_opens_each_file_type() {
         let contribution = provider(file_type);
         other("rox.helper", move |value| {
             at(value, "/compatibility")["requires"] = json!(["documentProvider"]);
-            value["contributions"].as_array_mut().unwrap().push(contribution);
+            value["contributions"]
+                .as_array_mut()
+                .unwrap()
+                .push(contribution);
         })
     };
     let mut value = fixture(TEAM_TASKS);
@@ -788,6 +820,15 @@ fn one_provider_opens_each_file_type() {
     assert_eq!(problems[0].code, ProblemCode::RegistrationSlotTaken);
     assert_eq!(problems[0].place, "contributions[12].formats[0].fileType");
     assert_eq!(codes_with(&value, &[holder("md")]), vec![]);
+    // Two providers of one package may not share a type either.
+    value["contributions"]
+        .as_array_mut()
+        .unwrap()
+        .push(provider("html"));
+    assert_eq!(
+        codes_with(&value, &[]),
+        vec![ProblemCode::RegistrationSlotTaken]
+    );
 }
 
 #[test]

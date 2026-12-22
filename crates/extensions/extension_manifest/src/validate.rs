@@ -593,15 +593,27 @@ pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -
         .iter()
         .flat_map(|other| file_types(other).map(move |file_type| (file_type, &other.id)))
         .collect();
+    // The candidate's own providers count too: two of them may not share a type.
+    let mut own: BTreeMap<&str, usize> = BTreeMap::new();
     for (index, contribution) in candidate.contributions.iter().enumerate() {
         if let Contribution::DocumentProvider { formats, .. } = contribution {
             for (format_index, format) in formats.iter().enumerate() {
-                if let Some(holder) = provided.get(format.file_type.as_str()) {
+                let file_type = format.file_type.as_str();
+                let at = format!("contributions[{index}].formats[{format_index}].fileType");
+                if let Some(holder) = provided.get(file_type) {
                     problems.push(Problem::new(
                         ProblemCode::RegistrationSlotTaken,
-                        format!("contributions[{index}].formats[{format_index}].fileType"),
-                        format!("{} documents are opened by {holder}", format.file_type),
+                        at,
+                        format!("{file_type} documents are opened by {holder}"),
                     ));
+                } else if let Some(first) = own.get(file_type).filter(|first| **first != index) {
+                    problems.push(Problem::new(
+                        ProblemCode::RegistrationSlotTaken,
+                        at,
+                        format!("{file_type} documents are opened by contributions[{first}]"),
+                    ));
+                } else {
+                    own.insert(file_type, index);
                 }
             }
         }

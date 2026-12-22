@@ -90,8 +90,20 @@ function ProviderContribution(
       capabilities: props.found.row.contribution.capabilities,
     } as const;
     // A preview handle has no `write`, so a provider cannot save by accident.
+    // Every write rechecks the live grant, so a revoked documents.write stops it.
+    const file: WritableDocumentFile = {
+      read: () => props.file.read(),
+      write: (bytes, expectedVersion) => {
+        if (
+          props.fileType === undefined ||
+          !props.host.documentProviderFor(props.fileType)?.canWrite
+        )
+          return Promise.reject(new Error('documents.write is not granted'));
+        return props.file.write(bytes, expectedVersion);
+      },
+    };
     return props.found.mode === 'edit'
-      ? { ...base, mode: 'edit', file: props.file }
+      ? { ...base, mode: 'edit', file }
       : { ...base, mode: 'preview', file: { read: () => props.file.read() } };
   };
   return (

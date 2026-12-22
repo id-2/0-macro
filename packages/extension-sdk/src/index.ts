@@ -678,10 +678,7 @@ export interface WritableDocumentFile extends DocumentFile {
    * is still at `expectedVersion`. Otherwise nothing is written and the
    * result names the latest version: read it, bring the changes in, write again.
    */
-  write(
-    bytes: Uint8Array,
-    expectedVersion: number
-  ): Promise<DocumentFileWrite>;
+  write(bytes: Uint8Array, expectedVersion: number): Promise<DocumentFileWrite>;
 }
 
 /**

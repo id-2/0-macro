@@ -16,6 +16,7 @@ use axum::{
 };
 use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
 use permissions_types::share_permission::access_level::EditAccessLevel;
+use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOrInternal};
 use rox_db_client::document::ConditionalSave;
 use s3_key::build_cloud_storage_bucket_document_key;
 use shared_types::{
@@ -73,7 +74,7 @@ fn refuse(status: StatusCode, message: &str) -> Response {
         ("document_id" = String, Path, description = "Document ID"),
         SaveFileQuery
     ),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream", description = "The whole file, at most 100 MiB."),
+    request_body(content = inline(documents_inbound::axum_router::upload_file::FileBytes), content_type = "application/octet-stream", description = "The whole file, at most 100 MiB."),
     responses(
         (status = 200, body = FileSaved),
         (status = 400, description = "A file type saved another way, or an empty body", body = GenericErrorResponse),
@@ -85,11 +86,13 @@ fn refuse(status: StatusCode, message: &str) -> Response {
     )
 )]
 #[tracing::instrument(
-    skip(_access, state, document, body),
+    skip(_access, _caller, state, document, body),
     fields(document_id = %document.document_id, expected_version = query.expected_version, bytes = body.len())
 )]
 pub async fn handler(
     _access: DocumentAccessExtractor<EditAccessLevel, EntityAccessService, AuthorizationService>,
+    // Edit access alone also admits a public edit link; a save needs a caller.
+    _caller: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     State(state): State<ApiContext>,
     // Request-local metadata from ensure_document_exists, not a shared service.
     // ast-grep-ignore: rust-no-axum-extension-param
@@ -108,10 +111,7 @@ pub async fn handler(
         return refuse(StatusCode::BAD_REQUEST, &refusal.to_string());
     }
     if body.is_empty() {
-        return refuse(
-            StatusCode::BAD_REQUEST,
-            "send the file as the request body",
-        );
+        return refuse(StatusCode::BAD_REQUEST, "send the file as the request body");
     }
 
     let saved = match rox_db_client::document::save_document_if_latest(
@@ -147,9 +147,17 @@ pub async fn handler(
     if let Err(error) = state.s3_client.upload_document(&key, body.to_vec()).await {
         tracing::error!(error = ?error, "unable to upload document");
         // Never leave a version that has no file behind.
-        utils::cleanup_document_version_on_error(&state.db, &document.document_id, version, file_type)
-            .await;
-        return refuse(StatusCode::INTERNAL_SERVER_ERROR, "unable to upload document");
+        utils::cleanup_document_version_on_error(
+            &state.db,
+            &document.document_id,
+            version,
+            file_type,
+        )
+        .await;
+        return refuse(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "unable to upload document",
+        );
     }
     (StatusCode::OK, Json(FileSaved { version })).into_response()
 }
