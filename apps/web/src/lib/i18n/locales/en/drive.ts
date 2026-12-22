@@ -211,6 +211,7 @@ export default {
   openInNewSplit: 'Open in split',
   openFolder: 'Open folder',
   openInProjects: 'Open in Projects',
+  readAsBook: 'Read as a book',
   openInDrive: 'Open in Drive',
   projectModeLabel: 'Project view',
   projectModeFiles: 'Files',
