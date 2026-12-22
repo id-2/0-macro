@@ -157,6 +157,7 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 | [`teammates/agent_approvals/outbound`](teammates/agent_approvals/outbound/) |  |
 | [`teammates/agent_object_access`](teammates/agent_object_access/AGENTS.md) | Part of agents: graded agent access to a person's objects, task-scoped grants and the denial log. |
 | [`teammates/agent_object_access/core`](teammates/agent_object_access/core/) (package `agent_object_access_core`) | Part of `agent_object_access`: levels, selectors, the decision and its service. No I/O. |
+| [`teammates/agent_object_access/inbound`](teammates/agent_object_access/inbound/) (package `agent_object_access_inbound`) | Part of `agent_object_access`: agent request and owner answer routes. |
 | [`teammates/agent_object_access/outbound`](teammates/agent_object_access/outbound/) (package `agent_object_access_outbound`) | Part of `agent_object_access`: Postgres storage. |
 | [`teammates/agent_credentials`](teammates/agent_credentials/AGENTS.md) | Validated bootstrap credentials shared by agent git, team-agent provisioning and the standalone brain gateway, and the agent teammates rollout for agent accounts. |
 | [`teammates/agent_egress`](teammates/agent_egress/AGENTS.md) | Part of agent sessions: the security boundary for sandboxed coding agents. |

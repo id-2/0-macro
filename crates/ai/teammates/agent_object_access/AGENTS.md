@@ -11,7 +11,10 @@ Design: [`docs/design/agent-object-access.md`](../../../../docs/design/agent-obj
 `core/src/policy.rs` (`decide`) is the only decision; `core/src/service.rs`
 loads what the agent holds, decides, logs refusals, and validates and answers
 requests. `outbound/src/lib.rs` stores it; an answer and its grant commit
-together.
+together. `inbound/src/router.rs`, hosted by document_storage_service:
+`/agent-object-access/agent/requests` (agent's own user API key; asks its
+responsible human) and `/agent-requests/object-access/{requests,defaults,denials}`
+(the person's session; their own requests and objects only).
 
 ## Gotchas
 
@@ -23,5 +26,5 @@ together.
 
 ## Checks
 
-- `cargo test -p agent_object_access_core -p agent_object_access_outbound`
+- `cargo test -p agent_object_access_core -p agent_object_access_inbound -p agent_object_access_outbound`
   (`SQLX_OFFLINE` unset).
