@@ -13,8 +13,12 @@ import {
 import {
   $createParagraphNode,
   $createTextNode,
+  $getNodeByKeyOrThrow,
   $getRoot,
+  $getState,
+  $setState,
   createEditor,
+  createState,
   type LexicalEditor,
   type LexicalNode,
   ParagraphNode,
@@ -113,6 +117,57 @@ describe('convertBlockToTask', () => {
       ['check', ['b:Second']],
       ['bullet', ['c:Third']],
     ]);
+  });
+
+  it('keeps the items nested under a list item with it, and the numbering after it', () => {
+    const editor = editorWith(() =>
+      $createListNode('number').append(
+        item('a', 'First'),
+        item('b', 'Second'),
+        $createListItemNode().append(
+          $createListNode('number').append(item('b1', 'Under second'))
+        ),
+        item('c', 'Third')
+      )
+    );
+
+    expect(convertBlockToTask(editor, keyOf(editor, 'b'))).toBe('b');
+    editor.getEditorState().read(() => {
+      const [before, checklist, after] = $getRoot().getChildren() as ListNode[];
+      expect(before.getChildren().map((node) => $getId(node))).toEqual(['a']);
+      expect(checklist.getListType()).toBe('check');
+      expect(checklist.getTextContent()).toContain('Under second');
+      expect(after.getListType()).toBe('number');
+      expect(after.getStart()).toBe(3);
+      expect(after.getChildren().map((node) => $getId(node))).toEqual(['c']);
+    });
+  });
+
+  it("keeps a paragraph's properties on the task", () => {
+    const tags = createState('tags', {
+      parse: (value) => (Array.isArray(value) ? (value as string[]) : []),
+    });
+    const editor = editorWith(() => {
+      const node = paragraph('para1', 'Call back')();
+      $setState(node, tags, ['sales']);
+      return node;
+    });
+
+    convertBlockToTask(editor, keyOf(editor, 'para1'));
+    const task = keyOf(editor, 'para1');
+    expect(
+      editor
+        .getEditorState()
+        .read(() => $getState($getNodeByKeyOrThrow(task), tags))
+    ).toEqual(['sales']);
+  });
+
+  it('does not convert a read-only editor', () => {
+    const editor = editorWith(paragraph('para1', 'Call back'));
+    editor.setEditable(false);
+
+    expect(convertBlockToTask(editor, keyOf(editor, 'para1'))).toBeUndefined();
+    expect(lists(editor)).toEqual([['paragraph', 'para1:Call back']]);
   });
 
   it('leaves a task as it is', () => {

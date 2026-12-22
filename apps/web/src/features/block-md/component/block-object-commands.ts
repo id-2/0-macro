@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { $collectNestedGroup } from '@core/component/LexicalMarkdown/plugins/draggable-block/draggableBlockPlugin';
 import { toast } from '@core/component/Toast/Toast';
 import { createHotkeyGroup, registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
@@ -12,9 +13,10 @@ import {
   $isListItemNode,
   $isListNode,
   type ListItemNode,
+  type ListNode,
 } from '@lexical/list';
 import { $findMatchingParent } from '@lexical/utils';
-import { $getId, $setId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
+import { $getId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
 import {
   type DocumentObjectKind,
   storageServiceClient,
@@ -25,6 +27,7 @@ import {
   $isParagraphNode,
   $isRangeSelection,
   $isRootNode,
+  HISTORY_PUSH_TAG,
   type LexicalEditor,
   type LexicalNode,
   type NodeKey,
@@ -44,49 +47,82 @@ export function $selectedBlock(): LexicalNode | undefined {
   );
 }
 
-/** Move a top-level list item into a checklist of its own, between the items
- * before and after it, so its siblings keep their list type and identity. */
+/** Whether a block converts to a task: a top-level paragraph, or an item of a
+ * top-level list that is not one already. */
+export function $canConvertToTask(node: LexicalNode) {
+  if ($isParagraphNode(node)) return $isRootNode(node.getParent());
+  if (!$isListItemNode(node) || $blockObjectKind(node) !== 'list_item') {
+    return false;
+  }
+  const list = node.getParent();
+  return (
+    $isListNode(list) &&
+    $isRootNode(list.getParent()) &&
+    node.getIndent() === 0 &&
+    !node.getChildren().every($isListNode)
+  );
+}
+
+/** Move a top-level list item, with the items nested under it, into a
+ * checklist of its own between the items before and after it, so its
+ * siblings keep their list type, numbering and identity. */
 function $moveIntoChecklist(item: ListItemNode) {
-  const list = item.getParent();
-  if (!$isListNode(list) || !$isRootNode(list.getParent())) return false;
-  const after = item.getNextSiblings();
+  const list = item.getParentOrThrow<ListNode>();
+  const group = $collectNestedGroup(item);
+  const after = group[group.length - 1].getNextSiblings();
   const checklist = $createListNode('check');
   list.insertAfter(checklist);
-  checklist.append(item);
+  checklist.append(...group);
   if (after.length > 0) {
-    checklist.insertAfter($createListNode(list.getListType()).append(...after));
+    const first = after[0];
+    const start = $isListItemNode(first) ? first.getValue() : 1;
+    checklist.insertAfter(
+      $createListNode(list.getListType(), start).append(...after)
+    );
   }
   if (list.getChildrenSize() === 0) list.remove();
   item.setChecked(false);
-  return true;
 }
 
 /**
- * Turn one block into a checklist item that keeps its block id, so its
- * object, permanent link, references and discussions stay with it. Only a
- * top-level paragraph or list item converts; a task stays as it is. Returns
- * the task's id, or undefined when the block cannot convert.
+ * Turn one block into a checklist item that keeps its block id and its
+ * properties, so its object, permanent link, references and discussions stay
+ * with it. See `$canConvertToTask` for which blocks convert; a task stays as
+ * it is. Returns the task's id, or undefined when the block cannot convert or
+ * the editor is read-only.
  */
 export function convertBlockToTask(editor: LexicalEditor, key: NodeKey) {
   let itemKey: NodeKey | undefined;
   let nodeId: string | undefined;
   editor.update(
     () => {
+      // AI generation marks the editor read-only without disabling it.
+      if (
+        !editor.isEditable() ||
+        editor.getRootElement()?.getAttribute('aria-readonly') === 'true'
+      ) {
+        return;
+      }
       const node = $getNodeByKey(key);
       const id = node && $getId(node);
       if (!node || !id) return;
       if ($blockObjectKind(node) === 'task') {
         nodeId = id;
+      } else if (!$canConvertToTask(node)) {
+        return;
       } else if ($isListItemNode(node)) {
-        if ($moveIntoChecklist(node)) nodeId = id;
-      } else if ($isParagraphNode(node) && $isRootNode(node.getParent())) {
-        const item = $createListItemNode(false).append(...node.getChildren());
+        $moveIntoChecklist(node);
+        nodeId = id;
+      } else if ($isParagraphNode(node)) {
+        const item = $createListItemNode(false);
+        // Tags, fields, board position and the id live in the node's state.
+        item.updateFromJSON({ ...item.exportJSON(), $: node.exportJSON().$ });
+        item.append(...node.getChildren());
         node.replace($createListNode('check').append(item));
-        $setId(item, id);
         itemKey = item.getKey();
       }
     },
-    { discrete: true }
+    { discrete: true, tag: HISTORY_PUSH_TAG }
   );
   if (!itemKey) return nodeId;
   // Report the id the item committed with, which the id plugin may change.
@@ -99,10 +135,31 @@ export function convertBlockToTask(editor: LexicalEditor, key: NodeKey) {
   );
 }
 
+const registrations = new Map<string, Promise<unknown>>();
+
+/**
+ * Register a block as an object, or record its current kind. Requests for
+ * one block go out one after another, so a link copied just before the block
+ * converted cannot land last and put back its old kind.
+ */
+export function registerBlockObject(
+  documentId: string,
+  target: { nodeId: string; kind: DocumentObjectKind }
+) {
+  const key = `${documentId}\n${target.nodeId}`;
+  const request = (registrations.get(key) ?? Promise.resolve()).then(() =>
+    storageServiceClient.registerDocumentObject({ documentId, ...target })
+  );
+  registrations.set(key, request);
+  void request.finally(() => {
+    if (registrations.get(key) === request) registrations.delete(key);
+  });
+  return request;
+}
+
 /** Record a converted block's new kind; say so when that fails. */
 export async function registerTask(documentId: string, nodeId: string) {
-  const result = await storageServiceClient.registerDocumentObject({
-    documentId,
+  const result = await registerBlockObject(documentId, {
     nodeId,
     kind: 'task',
   });
@@ -115,10 +172,7 @@ export async function copyBlockPermalink(
   documentId: string,
   target: { nodeId: string; kind: DocumentObjectKind }
 ) {
-  const result = await storageServiceClient.registerDocumentObject({
-    documentId,
-    ...target,
-  });
+  const result = await registerBlockObject(documentId, target);
   if (result.isErr()) {
     toast.failure(t('markdownEditor.outlinePermalinkFailed'));
     return;
