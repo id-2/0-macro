@@ -2656,6 +2656,7 @@ fn new_document(file_type: FileType) -> NewDocument {
         sha: "sha".to_string(),
         document_name: "doc".to_string(),
         file_type: Some(file_type),
+        extension_file_type: None,
         project_id: None,
         team_id: None,
         share_with_team: false,
@@ -4025,6 +4026,37 @@ async fn native_spreadsheet_location_uses_sync_without_an_object_url() {
         result,
         LocationResponseV3::SyncServiceContent { .. }
     ));
+}
+
+#[tokio::test]
+async fn extension_file_type_location_serves_the_requested_or_latest_version() {
+    // The test signer has no usable key, so the URL itself errors: the repo
+    // calls show which version was chosen.
+    for (requested, latest_lookups) in [(None, 1), (Some(4), 0)] {
+        let mut repo = make_mock_repo();
+        repo.expect_get_persisted_document_content()
+            .returning(|_| Box::pin(std::future::ready(Ok(Some(DocumentContent::pending())))));
+        // The first-version lookup of a typeless document must not be used.
+        repo.expect_get_document_version_id().never();
+        repo.expect_get_latest_document_version_id()
+            .times(latest_lookups)
+            .returning(|_| Box::pin(std::future::ready(Ok((9, true)))));
+        let service =
+            spreadsheet_test_service(repo, crate::ports::sync::MockDocumentSyncPort::new());
+        let mut context = task_document_context("doc-1");
+        context.file_type = Some("oddeck".to_string());
+        context.sub_type = None;
+        let _ = service
+            .get_document_location(
+                &context,
+                authenticated_receipt("doc-1"),
+                LocationQueryParams {
+                    document_version_id: requested,
+                    get_converted_docx_url: None,
+                },
+            )
+            .await;
+    }
 }
 
 #[test]

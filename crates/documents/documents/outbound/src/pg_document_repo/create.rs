@@ -24,7 +24,7 @@ pub async fn insert_document_row(
     document_id: Option<&uuid::Uuid>,
     owner: &Owner,
     document_name: &str,
-    file_type: Option<FileType>,
+    file_type: Option<&str>,
     project_id: Option<&uuid::Uuid>,
     created_at: &chrono::DateTime<chrono::Utc>,
     updated_at: &chrono::DateTime<chrono::Utc>,
@@ -42,7 +42,7 @@ pub async fn insert_document_row(
                 &document_id.to_string(),
                 owner.principal_id(),
                 document_name,
-                file_type.map(|ft| ft.as_str().to_string()),
+                file_type,
                 project_id.map(|s| s.to_string()),
                 created_at.naive_utc(),
                 updated_at.naive_utc()
@@ -454,6 +454,7 @@ pub async fn insert_new_document<B: BotFacts>(
         sha,
         document_name,
         file_type,
+        extension_file_type,
         project_id,
         team_id,
         share_with_team,
@@ -485,7 +486,9 @@ pub async fn insert_new_document<B: BotFacts>(
         id.as_ref(),
         &owner,
         &document_name,
-        file_type,
+        file_type
+            .map(|file_type| file_type.as_str())
+            .or(extension_file_type.as_deref()),
         project_id.as_ref(),
         created_at,
         updated_at,
@@ -552,7 +555,7 @@ pub async fn insert_new_document<B: BotFacts>(
             })?;
     }
 
-    Ok(DocumentMetadata::new_document(
+    let mut metadata = DocumentMetadata::new_document(
         &document_id.to_string(),
         document_version.id,
         owner,
@@ -567,5 +570,10 @@ pub async fn insert_new_document<B: BotFacts>(
         document_version.created_at,
         document_version.updated_at,
         sub_type,
-    ))
+    );
+    // The stored type, also when only an extension knows it.
+    if metadata.file_type.is_none() {
+        metadata.file_type = extension_file_type;
+    }
+    Ok(metadata)
 }
