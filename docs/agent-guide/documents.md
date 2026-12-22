@@ -387,6 +387,10 @@ headings, list items, checklist items, quotes and tables) register the block
 as an object and use `/app/block/{objectId}`. The link opens whichever
 document holds the block, at the block; anyone who cannot view that document
 sees "Block not found".
+**Convert block to task** (block actions, or `Option+Cmd+T` at the caret) turns
+the block into a checklist item that keeps its block ID, so its permanent
+link, references and discussions stay attached; `Option+Cmd+L` copies the
+permanent link of the block at the caret.
 
 ## Block properties and views
 

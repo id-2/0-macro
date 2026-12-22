@@ -1,10 +1,12 @@
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { getWebOrigin } from '@core/util/webOrigin';
 import Down from '@icon/system/regular/arrow-down.svg';
 import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg';
 import Up from '@icon/system/regular/arrow-up.svg';
 import Permalink from '@icon/system/regular/link.svg';
 import Link from '@icon/system/regular/link-simple.svg';
+import ListChecks from '@icon/system/regular/list-checks.svg';
 import Pencil from '@icon/system/regular/pencil-simple.svg';
 import Plus from '@icon/system/regular/plus.svg';
 import Indent from '@icon/system/regular/text-indent.svg';
@@ -12,11 +14,12 @@ import Outdent from '@icon/system/regular/text-outdent.svg';
 import { storageServiceClient } from '@service-storage/client';
 import { useNavigate } from '@solidjs/router';
 import { Button, Input } from '@ui';
-import type { LexicalEditor } from 'lexical';
+import { $getNodeByKey, type LexicalEditor } from 'lexical';
 import { createMemo, createSignal, onMount, Show } from 'solid-js';
 import { BlockNoteEditor } from './BlockNotes';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockPropertiesButton } from './BlockWorkspace';
+import { convertSelectedBlockToTask } from './block-object-commands';
 import type { OutlineBlock } from './block-outline';
 import {
   $outlineLink,
@@ -148,6 +151,20 @@ export function OutlineActions(props: {
       setCopy({ url });
     }
   }
+  function convertToTask() {
+    props.editor.update(() => $getNodeByKey(props.row.key)?.selectStart(), {
+      discrete: true,
+    });
+    const task = convertSelectedBlockToTask(props.editor);
+    if (!task) return props.onMissing();
+    fireAndForget(
+      storageServiceClient.registerDocumentObject({
+        documentId: props.documentId,
+        ...task,
+      }),
+      'block-object-convert'
+    );
+  }
   async function openAsPage() {
     const id = await objectId();
     if (id) navigate(`/block/${id}`);
@@ -272,6 +289,17 @@ export function OutlineActions(props: {
                 >
                   <Permalink />
                 </Button>
+                <Show when={object()?.kind !== 'task'}>
+                  <Button
+                    size="icon-md"
+                    variant="ghost"
+                    aria-label={t('markdownEditor.convertToTask')}
+                    tooltip={t('markdownEditor.convertToTask')}
+                    onClick={convertToTask}
+                  >
+                    <ListChecks />
+                  </Button>
+                </Show>
                 <Button
                   size="icon-md"
                   variant="ghost"

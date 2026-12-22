@@ -163,6 +163,7 @@ export default {
   outlineCopy: 'Copy block link',
   outlinePermalink: 'Copy permanent link',
   outlineOpenAsPage: 'Open as page',
+  convertToTask: 'Convert block to task',
   outlinePermalinkFailed: 'Could not create a permanent link. Try again.',
   blockLinkMissing: 'Block not found',
   blockLinkMissingDetail:
