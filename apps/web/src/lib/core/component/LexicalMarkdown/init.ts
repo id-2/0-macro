@@ -25,6 +25,7 @@ import {
   PullRequestMentionNode,
   ReplyTargetNode,
   SnapshotNode,
+  SyncedBlockNode,
   TagMentionNode,
   ThemeMentionNode,
   UnknownMentionNode,
@@ -63,6 +64,7 @@ import { PasteNode } from './component/decorator/PasteNode';
 import { PullRequestMention } from './component/decorator/PullRequestMention';
 import { ReplyTarget } from './component/decorator/ReplyTarget';
 import { Snapshot } from './component/decorator/Snapshot';
+import { SyncedBlock } from './component/decorator/SyncedBlock';
 import { TagMention } from './component/decorator/TagMention';
 import { ThemeMention } from './component/decorator/ThemeMention';
 import { UnknownMention } from './component/decorator/UnknownMention';
@@ -103,6 +105,7 @@ export function initializeLexical() {
   setDecorator(GroupMentionNode, GroupMention);
   setDecorator(DocumentMentionNode, DocumentMention);
   setDecorator(DocumentCardNode, DocumentCard);
+  setDecorator(SyncedBlockNode, SyncedBlock);
   setDecorator(PasteNodeClass, PasteNode);
   setDecorator(PullRequestMentionNode, PullRequestMention);
   setDecorator(BookingLinkMentionNode, BookingLinkMention);
