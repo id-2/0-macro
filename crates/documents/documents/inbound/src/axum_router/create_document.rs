@@ -199,3 +199,48 @@ fn new_document(req: CreateDocumentRequest) -> NewDocument {
         initial_link_share: InitialLinkShare::EntityDefault,
     }
 }
+
+#[cfg(test)]
+mod test {
+    use super::new_document;
+    use shared_types::document::FileType;
+
+    fn create(document_name: &str, file_type: Option<&str>) -> super::NewDocument {
+        new_document(
+            serde_json::from_value(serde_json::json!({
+                "sha": "sha",
+                "documentName": document_name,
+                "fileType": file_type,
+            }))
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn keeps_file_types_only_an_extension_knows() {
+        for (name, file_type, expected_name, expected_known, expected_extension) in [
+            ("Pitch.oddeck", None, "Pitch", None, Some("oddeck")),
+            ("Pitch", Some("oddeck"), "Pitch", None, Some("oddeck")),
+            (
+                "Pitch.ODDECK",
+                Some(".oddeck"),
+                "Pitch",
+                None,
+                Some("oddeck"),
+            ),
+            ("notes.md", None, "notes", Some(FileType::Md), None),
+            ("Plan", Some("md"), "Plan", Some(FileType::Md), None),
+            ("README", None, "README", None, None),
+            ("a.b c", None, "a.b c", None, None),
+        ] {
+            let document = create(name, file_type);
+            assert_eq!(document.document_name, expected_name, "{name}");
+            assert_eq!(document.file_type, expected_known, "{name}");
+            assert_eq!(
+                document.extension_file_type.as_deref(),
+                expected_extension,
+                "{name}"
+            );
+        }
+    }
+}

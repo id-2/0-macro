@@ -86,7 +86,7 @@ where
                     FileType::from_str(extension).ok(),
                     None,
                 ),
-                None => match super::extension_file_type(file_name) {
+                None => match super::extension_file_type(&file_name) {
                     Some((name, extension)) => (name, None, Some(extension)),
                     None => (file_name.as_str(), None, None),
                 },
