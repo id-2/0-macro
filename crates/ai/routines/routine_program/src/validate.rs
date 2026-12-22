@@ -17,6 +17,8 @@ pub mod limits {
     pub const MAX_STEPS: usize = 40;
     /// Characters in an agent step's instructions.
     pub const MAX_INSTRUCTION_CHARS: usize = 20_000;
+    /// Extension tools one agent step may name.
+    pub const MAX_STEP_TOOLS: usize = 16;
     /// Characters in a code step's title.
     pub const MAX_TITLE_CHARS: usize = 80;
     /// Characters in a code step's summary.
@@ -75,6 +77,14 @@ pub enum ProgramError {
     /// An agent step with neither a model nor an agent.
     #[error("agent steps need a model or an agent")]
     MissingTarget,
+    /// An agent step names more extension tools than allowed.
+    #[error("an agent step can name at most {MAX_STEP_TOOLS} extension tools")]
+    TooManyTools,
+    /// A step tool that is not an extension tool name, or is named twice.
+    #[error(
+        "`{0}` is not an extension tool name (`ext__<package>__<tool>`), or the step names it twice"
+    )]
+    InvalidTool(String),
     /// A blank model id.
     #[error("agent steps need a nonblank model id")]
     BlankModel,
@@ -460,6 +470,26 @@ fn sentence(code: &CodeStep) -> Result<(), ProgramError> {
     Ok(())
 }
 
+/// `ext__<package>__<tool>` as the extension platform names agent tools:
+/// lowercase letters, digits and `_`, two nonempty segments, at most 64
+/// characters.
+fn is_extension_tool_name(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("ext__") else {
+        return false;
+    };
+    let Some((package, tool)) = rest.split_once("__") else {
+        return false;
+    };
+    let segment = |segment: &str| {
+        !segment.is_empty()
+            && !segment.contains("__")
+            && segment
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    };
+    name.len() <= 64 && segment(package) && segment(tool)
+}
+
 /// An old single-agent task keeps the rules it was saved under: its target
 /// must resolve, but its instructions may be blank or long.
 fn agent_step(agent: &AgentStep, single_agent_task: bool) -> Result<(), ProgramError> {
@@ -468,6 +498,14 @@ fn agent_step(agent: &AgentStep, single_agent_task: bool) -> Result<(), ProgramE
     }
     if !single_agent_task && agent.instructions.chars().count() > MAX_INSTRUCTION_CHARS {
         return Err(ProgramError::InstructionsTooLong);
+    }
+    if agent.tools.len() > MAX_STEP_TOOLS {
+        return Err(ProgramError::TooManyTools);
+    }
+    for (index, tool) in agent.tools.iter().enumerate() {
+        if !is_extension_tool_name(tool) || agent.tools[..index].contains(tool) {
+            return Err(ProgramError::InvalidTool(tool.clone()));
+        }
     }
     match (&agent.agent, &agent.model) {
         (_, Some(model)) if model.trim().is_empty() => Err(ProgramError::BlankModel),

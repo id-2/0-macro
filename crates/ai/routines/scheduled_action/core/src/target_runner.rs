@@ -25,9 +25,9 @@ use super::{
     execution::ExecutionHandle,
     models::{
         ExecutionResource, ExecutionResourceType, MAX_ACTION_TIME, ResolvedTaskTarget,
-        RoutineAppsError, ScheduledAction,
+        RoutineAppsError, RoutineToolsUnavailable, ScheduledAction,
     },
-    ports::{RoutineAgents, RoutineSkills},
+    ports::{RoutineAgents, RoutineExtensionTools, RoutineSkills},
     run_lifecycle::{NoRunLog, RunHalted, RunLog},
     sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
     waiting_runs::{OwnerAnswers, RunContinuations, SessionReplies, WaitsForOwner},
@@ -48,6 +48,7 @@ pub struct TargetRunner<Sessions> {
     limits: Option<Arc<BotLimitKeeper>>,
     answers: Option<Arc<dyn OwnerAnswers>>,
     skills: Option<Arc<dyn RoutineSkills>>,
+    tools: Option<Arc<dyn RoutineExtensionTools>>,
 }
 
 /// Where a sponsored step's run is recorded as open, and what signs the
@@ -68,7 +69,17 @@ impl<Sessions> TargetRunner<Sessions> {
             limits: None,
             answers: None,
             skills: None,
+            tools: None,
         }
+    }
+
+    /// Let agent steps call the extension tools they name, checked against
+    /// what `tools` lists for the owner before each step's session opens.
+    /// Without it a step that names a tool fails.
+    #[must_use]
+    pub fn with_extension_tools(mut self, tools: Arc<dyn RoutineExtensionTools>) -> Self {
+        self.tools = Some(tools);
+        self
     }
 
     /// Say in `runs` when a run waits for its owner's answer.
@@ -127,6 +138,8 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
     ) -> Result<()> {
         let owner = action.owner_user()?;
         let (bot_id, model) = ResolvedTaskTarget::of(step)?.session_target();
+        // Before any session: a tool the owner no longer has fails the step.
+        self.require_tools(owner, step).await?;
         // Recorded before any await, so cleanup reaches a partially prepared session.
         handle.agent = Some(bot_id);
         let identity = session_action(owner, handle, bot_id);
@@ -162,6 +175,15 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         match prepared {
             Ok(prepared) if prepared.session_id == identity.session_id => {
                 retain_resource(handle);
+                // A routine session is offered only the extension tools bound
+                // here; with none bound it gets none. A failed bind leaves the
+                // session to the executor's cleanup.
+                if let Some(tools) = self.tools.as_ref().filter(|_| !step.tools.is_empty()) {
+                    tools
+                        .bind(identity.session_id.as_uuid(), &step.tools)
+                        .await
+                        .context("could not bind the step's extension tools")?;
+                }
                 Ok(())
             }
             Ok(_) => Err(RoutineSessionError::SessionMismatch.into()),
@@ -244,6 +266,35 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         self.close_sponsored_run(handle).await;
         stopped?;
         Ok(())
+    }
+}
+
+impl<Sessions> TargetRunner<Sessions> {
+    /// Every extension tool `step` names must be listed for `owner` now:
+    /// installed, enabled and granted. Otherwise the step fails with the
+    /// missing ones named. Each call is checked again when it runs.
+    async fn require_tools(&self, owner: &RoxUserIdStr<'static>, step: &AgentStep) -> Result<()> {
+        if step.tools.is_empty() {
+            return Ok(());
+        }
+        let available = match &self.tools {
+            Some(tools) => tools
+                .available(owner, &step.tools)
+                .await
+                .context("could not list the owner's extension tools")?,
+            None => Vec::new(),
+        };
+        let missing: Vec<String> = step
+            .tools
+            .iter()
+            .filter(|tool| !available.contains(tool))
+            .cloned()
+            .collect();
+        if missing.is_empty() {
+            Ok(())
+        } else {
+            Err(RoutineToolsUnavailable(missing).into())
+        }
     }
 }
 
