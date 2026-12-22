@@ -133,43 +133,44 @@ async fn first_hundred_unfinished_tasks_of_100k_readable_blocks_within_300ms_p95
     };
     // Everything that writes runs inside the cleanup's scope.
     let result = async {
-    let seeded = Instant::now();
-    for n in 0..READABLE_DOCUMENTS + HIDDEN_DOCUMENTS {
-        let id = document_id(n);
-        let owner = if n < READABLE_DOCUMENTS / 2 {
-            VIEWER
-        } else {
-            OTHER
-        };
-        let name = format!("Plan {n}");
-        let document = BlockDocument {
-            document_id: &id,
-            owner_id: owner,
-            document_name: &name,
-            updated_at_millis: 1_763_000_000_000 + i64::try_from(n)?,
-        };
-        client.replace_document_blocks(document, &blocks(n)).await?;
-    }
-    let refreshed = raw
-        .indices()
-        .refresh(IndicesRefreshParts::Index(&["blocks"]))
-        .send()
-        .await?;
-    // Read the body even on success so the connection is reusable.
-    let status = refreshed.status_code();
-    let body = refreshed.text().await?;
-    ensure!(
-        status.is_success(),
-        "refreshing the blocks index failed: {body}"
-    );
-    eprintln!(
-        "seeded {} blocks in {:.1?}",
-        (READABLE_DOCUMENTS + HIDDEN_DOCUMENTS) * BLOCKS_PER_DOCUMENT,
-        seeded.elapsed()
-    );
+        let seeded = Instant::now();
+        for n in 0..READABLE_DOCUMENTS + HIDDEN_DOCUMENTS {
+            let id = document_id(n);
+            let owner = if n < READABLE_DOCUMENTS / 2 {
+                VIEWER
+            } else {
+                OTHER
+            };
+            let name = format!("Plan {n}");
+            let document = BlockDocument {
+                document_id: &id,
+                owner_id: owner,
+                document_name: &name,
+                updated_at_millis: 1_763_000_000_000 + i64::try_from(n)?,
+            };
+            client.replace_document_blocks(document, &blocks(n)).await?;
+        }
+        let refreshed = raw
+            .indices()
+            .refresh(IndicesRefreshParts::Index(&["blocks"]))
+            .send()
+            .await?;
+        // Read the body even on success so the connection is reusable.
+        let status = refreshed.status_code();
+        let body = refreshed.text().await?;
+        ensure!(
+            status.is_success(),
+            "refreshing the blocks index failed: {body}"
+        );
+        eprintln!(
+            "seeded {} blocks in {:.1?}",
+            (READABLE_DOCUMENTS + HIDDEN_DOCUMENTS) * BLOCKS_PER_DOCUMENT,
+            seeded.elapsed()
+        );
 
         let first = client.search_blocks(&args).await?;
-        let readable_open = READABLE_DOCUMENTS * (BLOCKS_PER_DOCUMENT - BLOCKS_PER_DOCUMENT.div_ceil(3));
+        let open_per_document = BLOCKS_PER_DOCUMENT - BLOCKS_PER_DOCUMENT.div_ceil(3);
+        let readable_open = READABLE_DOCUMENTS * open_per_document;
         ensure!(
             first.total == u64::try_from(readable_open)?,
             "expected {readable_open} readable unfinished tasks, got {}",
