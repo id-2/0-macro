@@ -98,7 +98,8 @@ and hostnames, including `localhost`. Implicit TLS remains the normal mode.
 | Any other flag or custom keyword | Explicit `--keyword-map` or `unmapped_source_flags`; original flag retained |
 | Host, account, mailbox, UIDVALIDITY and UID | Stable opaque occurrence identity |
 
-The root mapping is a version 1 object containing `source_kind: "imap"`,
+The root mapping is a version 1 object containing `source_kind` (`"imap"`, or
+`"gmail"` for the Gmail mode below),
 `source_tag`, `complete`, `source_errors`, `warnings` and `entries`. Entry keys
 are `archive.key(source_tag, "eml", relative_filename)`. Each entry carries
 `mailboxes`, `keywords`, `receivedAt`, `sha256`, `size`, `source_flags` and an
@@ -120,11 +121,17 @@ each message appears once, and fetches `X-GM-MSGID` and `X-GM-LABELS` with the
 usual metadata. One message with labels A and B becomes one entry whose
 `mailboxes` are `A` and `B`; `gmail_msgid` and the source `gmail_labels` stay in
 the entry as provenance. Nested labels keep Gmail's `/` hierarchy. System labels
-map to fixed folders: `\Inbox` to `Inbox`, `\Sent` to `Sent` and `\Draft` to
-`Drafts`; `\Starred` is already the `\Flagged` keyword and `\Important` has no
-folder. A message without any foldered label is in `Archive`. A repeated
-`X-GM-MSGID` inside one snapshot is reported, never imported twice.
-Trash and Spam are outside All Mail and are not imported.
+map to fixed folders: `\Inbox` to `Inbox`, `\Sent` to `Sent` and `\Draft` or
+`\Drafts` to `Drafts`; `\Starred` is already the `\Flagged` keyword and
+`\Important` has no folder. A message without any foldered label is in
+`Archive`. Trash and Spam are outside All Mail and are not imported.
+
+The snapshot freezes each UID's `X-GM-MSGID` with one `UID FETCH 1:*
+(UID X-GM-MSGID)`. The opaque occurrence identity is the origin plus that ID,
+not the folder UID, so later snapshots of the same account with the same
+source tag name a message identically. A repeated ID inside one snapshot, or a
+message whose ID differs from the frozen one, fails the snapshot instead of
+importing a duplicate. Label names sent as IMAP literals are accepted.
 
 `--all-labels` imports all of All Mail. Repeating `--label NAME` imports only
 messages that carry at least one of these labels (`\Inbox` and other system
@@ -399,6 +406,8 @@ folder_mapping_required
 ...             wanted = args[2].strip('"').encode()
 ...             return 'OK', [b' '.join(b'%d' % uid for uid, m in self.messages.items() if wanted in m[1])]
 ...         assert command == 'FETCH'
+...         if args == ('1:*', '(UID X-GM-MSGID)'):
+...             return 'OK', [b'%d (X-GM-MSGID %s UID %d)' % (n, m[0], uid) for n, (uid, m) in enumerate(self.messages.items(), 1)]
 ...         uid, query = int(args[0]), args[1]
 ...         msgid, labels, flags, raw = self.messages[uid]
 ...         if query == '(UID FLAGS INTERNALDATE RFC822.SIZE X-GM-MSGID X-GM-LABELS)':
@@ -418,6 +427,8 @@ folder_mapping_required
 >>> gmail_manifest = json.loads((base / 'gmail' / '.source.json').read_text())
 >>> gmail_manifest['source_kind']
 'gmail'
+>>> sorted(e['source_ref'] for e in gmail_manifest['entries'].values()) == sorted(key('opaque-gmail', 'gmail', m[0].decode()) for m in Gmail.messages.values())
+True
 >>> sorted((e['mailboxes'], sorted(e['keywords'])) for e in gmail_manifest['entries'].values())
 [(['Archive'], ['$seen']), (['Drafts'], ['$draft']), (['Inbox', 'Project/Alpha', 'Work'], ['$seen'])]
 >>> again = capture(gmail, base / 'gmail', 'gmail-source', 'opaque-gmail', [(all_mail, None)], gmail={'labels': None})
@@ -433,6 +444,12 @@ folder_mapping_required
 snapshot_configuration_changed
 >>> gmail_labels(b'1 (X-GM-LABELS (\\Important "UID 5 (x)" &BB8EQAQ+BDUEOgRC-) UID 7)')
 (['\\Important', 'UID 5 (x)', 'Проект'], b'1 ( UID 7)')
+>>> from tooling.mail_archive.imap_source import fetch_gmail_metadata
+>>> class LiteralLabel:
+...     def uid(self, command, uid, query):
+...         return 'OK', [(b'1 (X-GM-MSGID 9 X-GM-LABELS (\\Inbox {10}', b'Say "hi" \\'), b') UID 7 FLAGS () INTERNALDATE " 2-Jan-2024 03:04:05 +0300" RFC822.SIZE 3)']
+>>> fetch_gmail_metadata(LiteralLabel(), 7)
+(3, [], '2024-01-02T00:04:05Z', '9', ['\\Inbox', 'Say "hi" \\'])
 >>> gmail.capabilities = b'IMAP4rev1 AUTH=PLAIN'
 >>> try:
 ...     require_gmail_extension(gmail)

@@ -51,6 +51,7 @@ GMAIL_SYSTEM_LABELS = {
     "\\inbox": "Inbox",
     "\\sent": "Sent",
     "\\draft": "Drafts",
+    "\\drafts": "Drafts",
     "\\important": None,
     "\\starred": None,
 }
@@ -411,6 +412,60 @@ def gmail_labels(row):
             n = token.end()
 
 
+def join_literals(rows):
+    """Rejoin imaplib's (prefix, literal) tuples into one quoted response row.
+
+    The element after a literal continues the same response. A literal becomes
+    an escaped quoted string so label parsing sees one bounded token.
+    """
+    joined, current = [], None
+    for row in rows:
+        if isinstance(row, tuple):
+            if len(row) != 2 or not all(isinstance(part, bytes) for part in row):
+                raise SourceError("invalid_fetch_metadata")
+            head, literal = row
+            marker = re.search(rb"\{(\d+)\}$", head)
+            if marker is None or int(marker[1]) != len(literal):
+                raise SourceError("invalid_fetch_metadata")
+            if any(byte < 32 or byte == 127 for byte in literal):
+                raise SourceError("unsupported_gmail_labels")
+            quoted = b'"' + literal.replace(b"\\", b"\\\\").replace(b'"', b'\\"') + b'"'
+            current = (current or b"") + head[: marker.start()] + quoted
+        elif isinstance(row, bytes) and current is not None:
+            joined.append(current + row)
+            current = None
+        else:
+            joined.append(row)
+    if current is not None:
+        joined.append(current)
+    return joined
+
+
+def fetch_gmail_ids(client, uids):
+    """Freeze X-GM-MSGID for a UID snapshot in one read-only FETCH."""
+    if not uids:
+        return {}
+    status, rows = client.uid("FETCH", "1:*", "(UID X-GM-MSGID)")
+    if status != "OK" or not isinstance(rows, list):
+        raise SourceError("metadata_fetch_failed")
+    wanted, found = set(uids), {}
+    for row in rows:
+        if not isinstance(row, bytes):
+            continue
+        uid = re.findall(rb"\bUID (\d+)\b", row, re.IGNORECASE)
+        msgid = re.findall(rb"\bX-GM-MSGID (\d+)\b", row, re.IGNORECASE)
+        if len(uid) != 1 or int(uid[0]) not in wanted:
+            continue
+        if len(msgid) != 1 or not 0 < int(msgid[0]) < 2**64 or int(uid[0]) in found:
+            raise SourceError("gmail_metadata_missing")
+        found[int(uid[0])] = msgid[0].decode("ascii")
+    if set(found) != wanted:
+        raise SourceError("gmail_metadata_missing")
+    if len(set(found.values())) != len(found):
+        raise SourceError("duplicate_gmail_message")
+    return {str(uid): found[uid] for uid in uids}
+
+
 def gmail_label_name(raw):
     try:
         return decode_mailbox(raw)
@@ -437,6 +492,13 @@ def gmail_destinations(labels, label_map):
             validate_destination_path(name)
             targets.add(name)
     return sorted(targets) or [GMAIL_ARCHIVE]
+
+
+def occurrence_ref(origin, name, saved, uid, gmail):
+    """Opaque occurrence identity: X-GM-MSGID for Gmail, else folder and UID."""
+    if gmail is not None:
+        return archive.key(origin, "gmail", saved["gmail_ids"][str(uid)])
+    return archive.key(origin, name, saved["uidvalidity"], uid)
 
 
 def gmail_progress_mailboxes(entry, gmail):
@@ -670,7 +732,7 @@ def _fetch_metadata(client, uid, query, gmail):
         raise SourceError("metadata_fetch_failed")
     uid_bytes = str(uid).encode()
     matches = []
-    for row in rows:
+    for row in join_literals(rows) if gmail else rows:
         if not isinstance(row, bytes):
             continue
         # Quoted label names may contain any text; remove them before matching.
@@ -985,8 +1047,17 @@ def _capture(
             type(uid) is not int or not 0 < uid < 2**32 for uid in saved["uids"]
         ) or saved["uids"] != sorted(set(saved["uids"])):
             raise SourceError("invalid_checkpoint")
+        if gmail is not None:
+            ids = saved.get("gmail_ids")
+            if (
+                type(ids) is not dict
+                or list(ids) != [str(uid) for uid in saved["uids"]]
+                or any(type(v) is not str or not v.isdigit() for v in ids.values())
+                or len(set(ids.values())) != len(ids)
+            ):
+                raise SourceError("invalid_checkpoint")
         for uid in saved["uids"]:
-            ref = archive.key(origin, name, saved["uidvalidity"], uid)
+            ref = occurrence_ref(origin, name, saved, uid, gmail)
             expected[ref + ".eml"] = targets
     if set(snapshots) - {name for name, _ in folders}:
         raise SourceError("invalid_checkpoint")
@@ -1012,6 +1083,10 @@ def _capture(
                 or k != archive.key(source, "eml", name)
                 or entry.get("mailboxes")
                 != (expected[name] or gmail_progress_mailboxes(entry, gmail))
+                or (
+                    gmail is not None
+                    and entry["source_ref"] != archive.key(origin, "gmail", entry["gmail_msgid"])
+                )
             ):
                 raise SourceError("invalid_progress_record")
             if type(entry.get("source_flags")) is not list or any(
@@ -1032,14 +1107,6 @@ def _capture(
             # The immutable source flags are authoritative. An explicit new map
             # can resolve an earlier omission without another body download.
             entry["keywords"] = keyword_mapping(entry["source_flags"], keyword_map)[0]
-        # Gmail exposes one message in many label views; X-GM-MSGID is its
-        # identity. All Mail lists it once, and a repeat is never imported twice.
-        gmail_ids = {}
-        for k, entry in entries.items():
-            if gmail is not None:
-                if entry["gmail_msgid"] in gmail_ids:
-                    raise SourceError("invalid_progress_record")
-                gmail_ids[entry["gmail_msgid"]] = k
         manifest = {
             "version": 1,
             "source_kind": source_kind,
@@ -1080,6 +1147,10 @@ def _capture(
                     ):
                         raise SourceError("message_limit_exceeded")
                     saved = {"uidvalidity": validity, "uids": current_uids}
+                    if gmail is not None:
+                        # X-GM-MSGID, not the folder UID, names each occurrence,
+                        # so later snapshots of one account share its identity.
+                        saved["gmail_ids"] = fetch_gmail_ids(client, current_uids)
                     snapshots[name] = saved
                     atomic_json(checkpoint_path, checkpoint)
                 elif saved["uidvalidity"] != validity:
@@ -1094,7 +1165,7 @@ def _capture(
                         }
                     )
                 for uid in saved["uids"]:
-                    ref = archive.key(origin, name, validity, uid)
+                    ref = occurrence_ref(origin, name, saved, uid, gmail)
                     filename = ref + ".eml"
                     k = archive.key(source, "eml", filename)
                     destination = corpus / filename
@@ -1115,8 +1186,8 @@ def _capture(
                                 size, source_flags, received, msgid, labels = (
                                     fetch_gmail_metadata(client, uid)
                                 )
-                                if msgid in gmail_ids:
-                                    raise SourceError("duplicate_gmail_message")
+                                if msgid != saved["gmail_ids"][str(uid)]:
+                                    raise SourceError("gmail_identity_changed")
                                 mailboxes = gmail_destinations(labels, gmail["label_map"])
                                 extension = {"gmail_msgid": msgid, "gmail_labels": labels}
                             if not 0 < size <= archive.LIMIT:
@@ -1154,8 +1225,6 @@ def _capture(
                                     ),
                                 )
                             entries[k] = entry
-                            if gmail is not None:
-                                gmail_ids[entry["gmail_msgid"]] = k
                             copied += 1
                         if keyword_mapping(entry["source_flags"], keyword_map)[1]:
                             errors.append(
