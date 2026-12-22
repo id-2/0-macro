@@ -18,7 +18,11 @@ import { $applyNote, type NoteChange } from './block-notes';
 import { $isOutlineTarget, type OutlineBlock } from './block-outline';
 import { $changeReference, type ReferenceChange } from './block-references';
 import { rulesSchema } from './block-rules';
-import type { BlockViewRow, CardPosition } from './block-views';
+import {
+  BLOCK_LAYOUTS,
+  type BlockViewRow,
+  type CardPosition,
+} from './block-views';
 
 export const MAX_BLOCK_FIELDS = 64;
 export const MAX_BLOCK_TAGS = 32;
@@ -40,7 +44,7 @@ const metadata = z.strictObject({
 const saved = z.strictObject({
   name,
   config: z.strictObject({
-    layout: z.enum(['table', 'gallery', 'board']),
+    layout: z.enum(BLOCK_LAYOUTS),
     scope: z.literal('workspace').optional(),
     query: z.string().max(1024),
     tag: z.string().max(80),
@@ -48,6 +52,8 @@ const saved = z.strictObject({
     sort: z.string().max(96),
     descending: z.boolean(),
     rules: rulesSchema.optional(),
+    date: z.string().max(80).optional(),
+    end: z.string().max(80).optional(),
   }),
 });
 // Independent additions can cross the authoring limit after synchronization.

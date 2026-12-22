@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import { validateWorkspace, type Workspace } from './block-data';
+import {
+  calendarMonth,
+  dateFields,
+  dayNumber,
+  kanbanField,
+  timelineBars,
+  viewDateField,
+} from './block-layouts';
+import {
+  BLOCK_LAYOUTS,
+  type BlockViewConfig,
+  type BlockViewRow,
+  defaultBlockViewConfig,
+  projectBlocks,
+} from './block-views';
+
+function row(
+  key: string,
+  fields: Record<string, string> = {},
+  types: Record<string, 'text' | 'date'> = {}
+): BlockViewRow {
+  return {
+    key,
+    id: key,
+    depth: 0,
+    text: `Block ${key}`,
+    heading: false,
+    hasChildren: false,
+    tags: [],
+    fields,
+    fieldTypes: types,
+  };
+}
+
+describe('layout registry', () => {
+  it('keeps the ids saved views already store', () => {
+    expect(BLOCK_LAYOUTS).toEqual(
+      expect.arrayContaining(['table', 'gallery', 'board'])
+    );
+    expect(new Set(BLOCK_LAYOUTS).size).toBe(BLOCK_LAYOUTS.length);
+  });
+
+  it('reads views saved before the new layouts unchanged', () => {
+    const before: Workspace = {
+      views: (['table', 'gallery', 'board'] as const).map((layout) => ({
+        name: layout,
+        config: {
+          layout,
+          query: 'release',
+          tag: 'todo',
+          group: 'field:Status',
+          sort: 'field:Due',
+          descending: true,
+        },
+      })),
+      templates: [],
+    };
+    expect(validateWorkspace(before)).toEqual(before);
+  });
+
+  it('saves a calendar and a timeline with their date properties', () => {
+    const value: Workspace = {
+      views: [
+        {
+          name: 'Plan',
+          config: {
+            ...defaultBlockViewConfig(),
+            layout: 'timeline',
+            date: 'Start',
+            end: 'Due',
+          },
+        },
+      ],
+      templates: [],
+    };
+    expect(validateWorkspace(value)).toEqual(value);
+    const unknown = JSON.parse(
+      JSON.stringify(value).replace('"timeline"', '"spiral"')
+    );
+    expect(validateWorkspace(unknown)).toBeUndefined();
+  });
+});
+
+describe('date layouts', () => {
+  it('reads only real calendar dates', () => {
+    expect(dayNumber('1970-01-02')).toBe(1);
+    expect(dayNumber('2026-02-30')).toBeUndefined();
+    expect(dayNumber('2026-2-3')).toBeUndefined();
+    expect(dayNumber(undefined)).toBeUndefined();
+  });
+
+  it('uses the saved date property, else the first one blocks have', () => {
+    const rows = [
+      row('a', { Note: 'x' }, { Note: 'text' }),
+      row('b', { Due: '2026-01-01' }, { Due: 'date' }),
+      row('c', { Start: '2026-01-01' }, { Start: 'date' }),
+    ];
+    const fields = dateFields(rows);
+    expect(fields).toEqual(['Due', 'Start']);
+    expect(viewDateField({}, fields)).toBe('Due');
+    expect(viewDateField({ date: 'Start' }, fields)).toBe('Start');
+    expect(viewDateField({}, [])).toBe('');
+  });
+
+  it('lays a month out in whole weeks from Monday with each day’s blocks', () => {
+    const rows = [
+      row('a', { Due: '2026-12-22' }),
+      row('b', { Due: '2026-12-22' }),
+      row('c', { Due: '2026-11-30' }),
+      row('d', { Due: '2027-03-01' }),
+      row('e', {}),
+    ];
+    const { days, undated } = calendarMonth(rows, 'Due', 2026, 11);
+    expect(days.length % 7).toBe(0);
+    // 2026-11-30 is a Monday; December 2026 starts on Tuesday.
+    expect(days[0].value).toBe('2026-11-30');
+    expect(days[0].inMonth).toBe(false);
+    expect(days[0].rows.map((r) => r.key)).toEqual(['c']);
+    expect(days.at(-1)?.value).toBe('2027-01-03');
+    const day = days.find((d) => d.value === '2026-12-22');
+    expect(day?.inMonth).toBe(true);
+    expect(day?.rows.map((r) => r.key)).toEqual(['a', 'b']);
+    expect(days.flatMap((d) => d.rows).map((r) => r.key)).not.toContain('d');
+    expect(undated).toBe(1);
+  });
+
+  it('places timeline bars on one axis ordered by start', () => {
+    const rows = [
+      row('late', { Start: '2026-01-05', End: '2026-01-10' }),
+      row('first', { Start: '2026-01-01' }),
+      row('backwards', { Start: '2026-01-03', End: '2026-01-02' }),
+      row('none', {}),
+    ];
+    const { bars, days, undated } = timelineBars(rows, 'Start', 'End');
+    expect(days).toBe(10);
+    expect(undated).toBe(1);
+    expect(bars.map((b) => b.row.key)).toEqual(['first', 'backwards', 'late']);
+    expect(bars[0]).toMatchObject({ left: 0, width: 0.1 });
+    expect(bars[1]).toMatchObject({ left: 0.2, width: 0.1 });
+    expect(bars[2]).toMatchObject({ left: 0.4, width: 0.6 });
+  });
+});
+
+describe('kanban', () => {
+  it('groups cards by the column property and moves only property values', () => {
+    const rows = [
+      row('a', { Status: 'Open' }),
+      row('b', { Status: 'Done' }),
+      row('c', {}),
+      row('d', { Status: 'Open' }),
+    ];
+    const { groups } = projectBlocks(
+      rows,
+      { ...defaultBlockViewConfig(), layout: 'kanban', group: 'field:Status' },
+      'en'
+    );
+    expect([...groups].map(([k, v]) => [k, v.map((r) => r.key)])).toEqual([
+      ['Open', ['a', 'd']],
+      ['Done', ['b']],
+      ['', ['c']],
+    ]);
+    expect(kanbanField('field:Status')).toBe('Status');
+    expect(kanbanField('tag')).toBeUndefined();
+    expect(kanbanField('calc:Total')).toBeUndefined();
+  });
+});
+
+describe('switching layouts', () => {
+  it('reprojects loaded rows within 150 ms at the 95th percentile', () => {
+    const rows = Array.from({ length: 5000 }, (_, i) =>
+      row(
+        String(i),
+        {
+          Status: ['Open', 'Doing', 'Done'][i % 3],
+          Start: `2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,
+        },
+        { Status: 'text', Start: 'date' }
+      )
+    );
+    const base: BlockViewConfig = {
+      ...defaultBlockViewConfig(),
+      group: 'field:Status',
+      sort: 'field:Start',
+      date: 'Start',
+    };
+    const times: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      for (const layout of BLOCK_LAYOUTS) {
+        const started = performance.now();
+        const { visible } = projectBlocks(rows, { ...base, layout }, 'en');
+        if (layout === 'calendar') calendarMonth(visible, 'Start', 2026, 5);
+        if (layout === 'timeline') timelineBars(visible, 'Start');
+        times.push(performance.now() - started);
+      }
+    }
+    times.sort((a, b) => a - b);
+    expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(150);
+  }, 30_000);
+});

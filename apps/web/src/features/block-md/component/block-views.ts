@@ -14,8 +14,23 @@ export type BlockViewRow = OutlineBlock & {
   source?: { documentId: string; documentName: string };
 };
 
+/**
+ * Every layout a view can show its rows in, in the order they are offered.
+ * `board` is the spatial whiteboard; `kanban` is the board of columns. Saved
+ * views store the id, so ids never change meaning.
+ */
+export const BLOCK_LAYOUTS = [
+  'table',
+  'gallery',
+  'kanban',
+  'calendar',
+  'timeline',
+  'board',
+] as const;
+export type BlockLayout = (typeof BLOCK_LAYOUTS)[number];
+
 export type BlockViewConfig = {
-  layout: 'table' | 'gallery' | 'board';
+  layout: BlockLayout;
   /** `workspace` reads blocks from every document the reader can open. */
   scope?: 'workspace';
   query: string;
@@ -24,6 +39,10 @@ export type BlockViewConfig = {
   sort: string;
   descending: boolean;
   rules?: BlockRules;
+  /** The date property calendar and timeline place blocks by. */
+  date?: string;
+  /** The date property a timeline bar ends on. */
+  end?: string;
 };
 
 export function defaultBlockViewConfig(): BlockViewConfig {

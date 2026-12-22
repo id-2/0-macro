@@ -193,6 +193,27 @@ function WorkspacePanel(props: WorkspaceProps) {
       target?.focus({ preventScroll: true });
     });
   }
+  /** Sets one property, keeping its type; a property the block lacks is
+   * added as text. */
+  function setField(row: BlockViewRow, name: string, value: string) {
+    const before = editor.getEditorState().read(() => $readProperties(row));
+    if (!before) {
+      setWarning('markdownEditor.wsChanged');
+      return;
+    }
+    const fields = before.fields.some((f) => f.name === name)
+      ? before.fields.map((f) => (f.name === name ? { ...f, value } : f))
+      : [...before.fields, { name, type: 'text' as const, value }];
+    if (
+      !editBlockData(editor, canEdit, {
+        kind: 'properties',
+        row,
+        before,
+        value: { ...before, fields },
+      })
+    )
+      setWarning('markdownEditor.wsChanged');
+  }
   function move(row: BlockViewRow, value: CardPosition) {
     if (!editBlockData(editor, canEdit, { kind: 'move', row, value }))
       setWarning('markdownEditor.wsChanged');
@@ -460,6 +481,7 @@ function WorkspacePanel(props: WorkspaceProps) {
               onOpen={open}
               onEdit={props.canEdit && !across() ? edit : undefined}
               onMove={props.canEdit && !across() ? move : undefined}
+              onField={props.canEdit && !across() ? setField : undefined}
             />
           )}
         </Show>

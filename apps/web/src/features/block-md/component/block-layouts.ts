@@ -1,0 +1,141 @@
+import type { BlockViewConfig, BlockViewRow } from './block-views';
+
+const DAY = 86_400_000;
+
+/** Days since 1970-01-01 for a `YYYY-MM-DD` value, or undefined. */
+export function dayNumber(value: string | undefined) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+  const time = Date.UTC(
+    Number(value.slice(0, 4)),
+    Number(value.slice(5, 7)) - 1,
+    Number(value.slice(8, 10))
+  );
+  if (!Number.isFinite(time)) return;
+  const day = time / DAY;
+  return dayValue(day) === value ? day : undefined;
+}
+
+export function dayValue(day: number) {
+  return new Date(day * DAY).toISOString().slice(0, 10);
+}
+
+/** The properties any row stores as a date, in first-seen order. */
+export function dateFields(rows: readonly BlockViewRow[]) {
+  const names = new Set<string>();
+  for (const row of rows) {
+    for (const [name, type] of Object.entries(row.fieldTypes ?? {}))
+      if (type === 'date') names.add(name);
+  }
+  return [...names];
+}
+
+/** The date property a calendar or timeline uses: the saved one, else the
+ * first date property the rows have. */
+export function viewDateField(
+  config: Pick<BlockViewConfig, 'date'>,
+  fields: readonly string[]
+) {
+  return config.date || fields[0] || '';
+}
+
+export type CalendarDay = {
+  day: number;
+  value: string;
+  inMonth: boolean;
+  rows: BlockViewRow[];
+};
+
+/**
+ * The weeks of a month, Monday first, each day with the rows dated on it in
+ * their projected order. `month` is 0-based.
+ */
+export function calendarMonth(
+  rows: readonly BlockViewRow[],
+  field: string,
+  year: number,
+  month: number
+) {
+  const first = Date.UTC(year, month, 1) / DAY;
+  const last = Date.UTC(year, month + 1, 0) / DAY;
+  // 1970-01-01 was a Thursday; shift so Monday is 0.
+  const weekday = (day: number) => (((day + 3) % 7) + 7) % 7;
+  const start = first - weekday(first);
+  const end = last + 6 - weekday(last);
+  const byDay = new Map<number, BlockViewRow[]>();
+  let undated = 0;
+  for (const row of rows) {
+    const day = dayNumber(row.fields[field]);
+    if (day === undefined) {
+      undated++;
+      continue;
+    }
+    if (day < start || day > end) continue;
+    const existing = byDay.get(day);
+    if (existing) existing.push(row);
+    else byDay.set(day, [row]);
+  }
+  const days: CalendarDay[] = [];
+  for (let day = start; day <= end; day++) {
+    days.push({
+      day,
+      value: dayValue(day),
+      inMonth: day >= first && day <= last,
+      rows: byDay.get(day) ?? [],
+    });
+  }
+  return { days, undated };
+}
+
+export type TimelineBar = {
+  row: BlockViewRow;
+  start: number;
+  end: number;
+  /** Offset and length as fractions of the whole range. */
+  left: number;
+  width: number;
+};
+
+/**
+ * Bars for every row with a start date, ordered by start. A row without an
+ * end, or whose end precedes its start, lasts one day.
+ */
+export function timelineBars(
+  rows: readonly BlockViewRow[],
+  field: string,
+  endField?: string
+) {
+  const dated: Omit<TimelineBar, 'left' | 'width'>[] = [];
+  let undated = 0;
+  let from = Infinity;
+  let to = -Infinity;
+  for (const row of rows) {
+    const start = dayNumber(row.fields[field]);
+    if (start === undefined) {
+      undated++;
+      continue;
+    }
+    const finish = endField ? dayNumber(row.fields[endField]) : undefined;
+    const end = finish !== undefined && finish >= start ? finish : start;
+    dated.push({ row, start, end });
+    from = Math.min(from, start);
+    to = Math.max(to, end);
+  }
+  // Keep the projected order between bars that start on the same day.
+  const order = new Map(dated.map((bar, index) => [bar, index]));
+  dated.sort(
+    (a, b) => a.start - b.start || (order.get(a) ?? 0) - (order.get(b) ?? 0)
+  );
+  const days = dated.length ? to - from + 1 : 0;
+  const bars: TimelineBar[] = dated.map((bar) => ({
+    ...bar,
+    left: (bar.start - from) / days,
+    width: (bar.end - bar.start + 1) / days,
+  }));
+  return { bars, from, to, days, undated };
+}
+
+/** The property a kanban moves cards between, when its columns are a
+ * property's values rather than tags or calculations. */
+export function kanbanField(group: string) {
+  return group.startsWith('field:') ? group.slice(6) : undefined;
+}

@@ -1,7 +1,11 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import CalendarIcon from '@icon/system/regular/calendar-dots.svg';
+import Timeline from '@icon/system/regular/chart-gantt.svg';
 import Check from '@icon/system/regular/check.svg';
+import EndIcon from '@icon/system/regular/flag.svg';
 import Board from '@icon/system/regular/frame-corners.svg';
 import Funnel from '@icon/system/regular/funnel.svg';
+import Kanban from '@icon/system/regular/kanban.svg';
 import Adjust from '@icon/system/regular/sliders-horizontal.svg';
 import Ascending from '@icon/system/regular/sort-ascending.svg';
 import Descending from '@icon/system/regular/sort-descending.svg';
@@ -29,10 +33,19 @@ import {
   EditBlock,
   OpenBlock,
 } from './BlockCard';
+import {
+  BlockCalendar,
+  BlockKanban,
+  BlockTimeline,
+  type LayoutProps,
+} from './BlockLayouts';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockRuleEditor } from './BlockRuleEditor';
 import { BlockWhiteboard } from './BlockWhiteboard';
+import { dateFields, viewDateField } from './block-layouts';
 import {
+  BLOCK_LAYOUTS,
+  type BlockLayout,
   type BlockViewConfig,
   type BlockViewRow,
   type CardPosition,
@@ -45,14 +58,28 @@ export {
   defaultBlockViewConfig,
 } from './block-views';
 
-type ViewProps = {
+type ViewProps = LayoutProps & {
   rows: readonly BlockViewRow[];
   config: BlockViewConfig;
   onConfig: (next: BlockViewConfig) => void;
   onEditingRules?: (editing: boolean) => void;
-  onOpen: (row: BlockViewRow) => void;
-  onEdit?: (row: BlockViewRow) => void;
   onMove?: (row: BlockViewRow, point: CardPosition) => void;
+};
+
+/** How each layout is offered, in registry order. */
+const LAYOUTS: Record<
+  BlockLayout,
+  { label: () => string; icon: (props: { class?: string }) => JSX.Element }
+> = {
+  table: { label: () => t('markdownEditor.viewTable'), icon: Table },
+  gallery: { label: () => t('markdownEditor.viewGallery'), icon: Gallery },
+  kanban: { label: () => t('markdownEditor.viewKanban'), icon: Kanban },
+  calendar: {
+    label: () => t('markdownEditor.viewCalendar'),
+    icon: CalendarIcon,
+  },
+  timeline: { label: () => t('markdownEditor.viewTimeline'), icon: Timeline },
+  board: { label: () => t('markdownEditor.viewBoard'), icon: Board },
 };
 
 type Choice = { id: string; label: string };
@@ -102,10 +129,13 @@ function Options(props: {
 function Toolbar(
   props: Pick<ViewProps, 'config' | 'onConfig'> & {
     fields: string[];
+    dates: string[];
     tags: string[];
     onRules: () => void;
   }
 ) {
+  const layout = () => props.config.layout;
+  const dated = () => layout() === 'calendar' || layout() === 'timeline';
   let toolbar!: HTMLDivElement;
   const size = createElementSize(() => toolbar);
   const update = (change: Partial<BlockViewConfig>) =>
@@ -123,20 +153,16 @@ function Toolbar(
       ref={toolbar}
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2"
     >
-      <Tabs<BlockViewConfig['layout']>
+      <Tabs<BlockLayout>
         size="sm"
         touch="grouped"
-        iconOnly={(size.width ?? 0) < 670}
+        iconOnly={(size.width ?? 0) < 1100}
         aria-label={t('markdownEditor.viewLayout')}
-        options={[
-          { value: 'table', label: t('markdownEditor.viewTable'), icon: Table },
-          {
-            value: 'gallery',
-            label: t('markdownEditor.viewGallery'),
-            icon: Gallery,
-          },
-          { value: 'board', label: t('markdownEditor.viewBoard'), icon: Board },
-        ]}
+        options={BLOCK_LAYOUTS.map((value) => ({
+          value,
+          label: LAYOUTS[value].label(),
+          icon: LAYOUTS[value].icon,
+        }))}
         value={props.config.layout}
         onChange={(layout) => update({ layout })}
       />
@@ -186,9 +212,40 @@ function Toolbar(
           value={props.config.tag}
           onChange={(tag) => update({ tag })}
         />
-        <Show when={props.config.layout !== 'board'}>
+        <Show when={dated()}>
           <Options
-            label={t('markdownEditor.viewGroup')}
+            label={t('markdownEditor.viewDateField')}
+            icon={<CalendarIcon class="size-4 touch:size-5" />}
+            choices={props.dates.map((name) => ({ id: name, label: name }))}
+            value={viewDateField(props.config, props.dates)}
+            onChange={(date) => update({ date })}
+          />
+        </Show>
+        <Show when={layout() === 'timeline'}>
+          <Options
+            label={t('markdownEditor.viewEndField')}
+            icon={<EndIcon class="size-4 touch:size-5" />}
+            choices={[
+              { id: '', label: t('markdownEditor.viewNoEnd') },
+              ...props.dates.map((name) => ({ id: name, label: name })),
+            ]}
+            value={props.config.end ?? ''}
+            onChange={(end) => update({ end: end || undefined })}
+          />
+        </Show>
+        <Show
+          when={
+            layout() === 'table' ||
+            layout() === 'gallery' ||
+            layout() === 'kanban'
+          }
+        >
+          <Options
+            label={
+              layout() === 'kanban'
+                ? t('markdownEditor.viewColumns')
+                : t('markdownEditor.viewGroup')
+            }
             icon={<Stack class="size-4 touch:size-5" />}
             choices={[
               { id: '', label: t('markdownEditor.viewNoGroup') },
@@ -197,6 +254,8 @@ function Toolbar(
             value={props.config.group}
             onChange={(group) => update({ group })}
           />
+        </Show>
+        <Show when={layout() !== 'board' && layout() !== 'timeline'}>
           <Options
             label={t('markdownEditor.viewSort')}
             icon={
@@ -408,6 +467,7 @@ export function BlockViews(props: ViewProps) {
     }
     return groups;
   });
+  const dateNames = createMemo(() => dateFields(props.rows));
   const fields = createMemo(() =>
     Array.from(new Set(props.rows.flatMap((row) => Object.keys(row.fields))))
   );
@@ -483,6 +543,7 @@ export function BlockViews(props: ViewProps) {
           config={props.config}
           onConfig={props.onConfig}
           fields={fields()}
+          dates={dateNames()}
           tags={tags()}
         />
         <Show
@@ -587,6 +648,33 @@ export function BlockViews(props: ViewProps) {
               onOpen={props.onOpen}
               onEdit={props.onEdit}
               onMove={props.onMove}
+            />
+          </Match>
+          <Match when={props.config.layout === 'kanban'}>
+            <BlockKanban
+              group={props.config.group}
+              groups={projection().groups}
+              onOpen={props.onOpen}
+              onEdit={props.onEdit}
+              onField={props.onField}
+            />
+          </Match>
+          <Match when={props.config.layout === 'calendar'}>
+            <BlockCalendar
+              rows={projection().visible}
+              field={viewDateField(props.config, dateNames())}
+              onOpen={props.onOpen}
+              onEdit={props.onEdit}
+              onField={props.onField}
+            />
+          </Match>
+          <Match when={props.config.layout === 'timeline'}>
+            <BlockTimeline
+              rows={projection().visible}
+              field={viewDateField(props.config, dateNames())}
+              end={props.config.end}
+              onOpen={props.onOpen}
+              onEdit={props.onEdit}
             />
           </Match>
           <Match when={true}>
