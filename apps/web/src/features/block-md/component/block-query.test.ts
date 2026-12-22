@@ -19,15 +19,40 @@ const item = (over: Partial<BlockQueryItem>): BlockQueryItem => ({
 });
 
 describe('views across documents', () => {
-  it('narrows the index query by tag only and keeps text and rules on the client', () => {
+  it('narrows the index query by tag and by fields every row must equal', () => {
+    const condition = (column: string, op: 'equals' | 'contains') => ({
+      column,
+      op,
+      value: 'Open',
+    });
+    const rules = {
+      match: 'all' as const,
+      formulas: [],
+      conditions: [
+        condition('field:State', 'equals'),
+        condition('field:Owner', 'contains'),
+        condition('text', 'contains'),
+      ],
+    };
     expect(
       blockQueryRequest({
         ...defaultBlockViewConfig(),
         tag: ' todo ',
         query: 'release',
+        rules,
       })
-    ).toEqual({ tags: ['todo'], limit: WORKSPACE_ROW_LIMIT });
-    expect(blockQueryRequest(defaultBlockViewConfig()).tags).toEqual([]);
+    ).toEqual({
+      tags: ['todo'],
+      fields: [{ name: 'State', op: 'any_of', values: ['Open'] }],
+      limit: WORKSPACE_ROW_LIMIT,
+    });
+    // Either of several conditions can admit a row the index would drop.
+    expect(
+      blockQueryRequest({
+        ...defaultBlockViewConfig(),
+        rules: { ...rules, match: 'any' },
+      })
+    ).toEqual({ tags: [], fields: [], limit: WORKSPACE_ROW_LIMIT });
   });
 
   it('keeps blocks with the same id in different documents apart and types known fields', () => {

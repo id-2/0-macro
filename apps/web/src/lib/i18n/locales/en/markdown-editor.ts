@@ -131,7 +131,7 @@ export default {
   viewScopeWorkspace: 'All documents',
   viewScopeFailed: 'Could not load blocks from other documents',
   viewScopeTruncated:
-    'Showing the first {{count}} matching blocks. Choose a tag to narrow the list.',
+    'Only the {{count}} most recently edited matching blocks were read. Narrow the view with a tag or a field that must equal a value.',
   viewPreviousFields: 'Previous fields',
   viewNextFields: 'Next fields',
   viewFieldPage: 'Fields {{start}}–{{end}} of {{total}}',

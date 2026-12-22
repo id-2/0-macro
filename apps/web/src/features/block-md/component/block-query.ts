@@ -17,13 +17,32 @@ function fieldType(type: string): type is Field['type'] {
 }
 
 /**
- * What a view across documents asks the search service for. Only the tag
- * narrows the index query: text and rule conditions compare case-blind and
- * by substring, which the index does not, so they run on the rows returned.
+ * What a view across documents asks the search service for. The service
+ * returns only its first blocks, so every condition it can apply narrows the
+ * index query: the tag, and a field equal to a value when all conditions must
+ * hold. The index compares values exactly, so across documents such a
+ * condition also matches case exactly. The text search and other conditions
+ * compare by substring or order, which the index does not; they run on the
+ * rows returned.
  */
 export function blockQueryRequest(config: BlockViewConfig): BlockQueryRequest {
   const tag = config.tag.trim();
-  return { tags: tag ? [tag] : [], limit: WORKSPACE_ROW_LIMIT };
+  const rules = config.rules;
+  const fields =
+    rules?.match === 'all' || rules?.conditions.length === 1
+      ? rules.conditions.flatMap(({ column, op, value }) =>
+          op === 'equals' && column.startsWith('field:')
+            ? [
+                {
+                  name: column.slice(6),
+                  op: 'any_of' as const,
+                  values: [value],
+                },
+              ]
+            : []
+        )
+      : [];
+  return { tags: tag ? [tag] : [], fields, limit: WORKSPACE_ROW_LIMIT };
 }
 
 /** Rows of a view across documents, one per block the service returned. */

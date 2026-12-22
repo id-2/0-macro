@@ -1,8 +1,8 @@
 import { t } from '@app/lib/i18n';
+import { openDocument } from '@core/component/LexicalMarkdown/component/core/BlockLink';
+import { openInNewSplitForMention } from '@core/util/openInNewSplit';
 import { throwOnErr } from '@core/util/result';
-import { buildSimpleEntityUrl } from '@core/util/url';
 import { searchClient } from '@service-search/client';
-import { useNavigate } from '@solidjs/router';
 import { useQuery } from '@tanstack/solid-query';
 import { Button, Input, Tabs } from '@ui';
 import type { LexicalEditor } from 'lexical';
@@ -12,7 +12,9 @@ import {
   createMemo,
   createSignal,
   For,
+  getOwner,
   type ParentProps,
+  runWithOwner,
   Show,
   useContext,
 } from 'solid-js';
@@ -106,7 +108,6 @@ function WorkspacePanel(props: WorkspaceProps) {
   });
   const showingViews = createMemo(() => !!config());
   const across = () => config()?.scope === 'workspace';
-  const navigate = useNavigate();
   const request = createMemo(() => {
     const current = config();
     return current?.scope === 'workspace'
@@ -120,7 +121,9 @@ function WorkspacePanel(props: WorkspaceProps) {
         async () => await searchClient.searchBlocks(request() ?? {})
       ),
     enabled: !!request(),
-    staleTime: 5_000,
+    // Access can be revoked at any time; the service checks it on each read.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   }));
   const rows = createMemo((): BlockViewRow[] => {
     const current = props.rows;
@@ -129,12 +132,17 @@ function WorkspacePanel(props: WorkspaceProps) {
       return remote.isSuccess ? blockQueryRows(remote.data.items) : [];
     return editor.getEditorState().read(() => current.map($projectRow));
   });
+  // Opening reads the panel this view sits in from the component's context.
+  const owner = getOwner();
   function open(row: BlockViewRow) {
-    if (!row.source) return props.onOpen(row);
-    navigate(
-      buildSimpleEntityUrl(
-        { type: 'md', id: row.source.documentId },
-        { [URL_PARAMS.nodeId]: row.id ?? '' }
+    const { source, id } = row;
+    if (!source || !id) return props.onOpen(row);
+    runWithOwner(owner, () =>
+      openDocument(
+        'md',
+        source.documentId,
+        { [URL_PARAMS.nodeId]: id },
+        openInNewSplitForMention(false, true)
       )
     );
   }

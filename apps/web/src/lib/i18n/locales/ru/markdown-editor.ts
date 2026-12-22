@@ -132,7 +132,7 @@ export default {
   viewScopeWorkspace: 'Все документы',
   viewScopeFailed: 'Не удалось загрузить блоки из других документов',
   viewScopeTruncated:
-    'Показаны первые {{count}} подходящих блоков. Выберите тег, чтобы сузить список.',
+    'Прочитаны только {{count}} последних изменённых подходящих блоков. Сузьте вид тегом или полем, равным значению.',
   viewPreviousFields: 'Предыдущие поля',
   viewNextFields: 'Следующие поля',
   viewFieldPage: 'Поля {{start}}–{{end}} из {{total}}',

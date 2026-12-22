@@ -3,8 +3,10 @@
 //! Seeds 1,000 readable documents (half owned by the viewer, half shared
 //! with them by id) with 100 tagged blocks each, plus 200 documents of
 //! another owner the viewer cannot read, then times the query a saved
-//! "unfinished tasks" view runs: one tag, one field excluded, the first 100
-//! results. It fails when the 95th percentile exceeds 300 ms.
+//! "unfinished tasks" view runs: one tag, one field equal to a value, the first
+//! 100 results. It fails when the 95th percentile exceeds 300 ms. It times the
+//! index query only: `POST /search/blocks` also reads the caller's shared
+//! documents and rechecks the returned ones, as a document search does.
 //!
 //! Needs an OpenSearch with the `blocks` alias of
 //! `infra/stacks/opensearch/helpers/scripts/create_indices.ts` holding no
@@ -113,6 +115,24 @@ async fn first_hundred_unfinished_tasks_of_100k_readable_blocks_within_300ms_p95
     );
     remove_seeded(&raw).await?;
 
+    // The query a saved view of unfinished tasks sends: the tag and a field
+    // that must equal a value (`blockQueryRequest` in the web app).
+    let args = BlockSearchArgs {
+        user_id: VIEWER.to_owned(),
+        document_ids: (READABLE_DOCUMENTS / 2..READABLE_DOCUMENTS)
+            .map(document_id)
+            .collect(),
+        ids_only: false,
+        tags: vec!["Задача".to_owned()],
+        fields: vec![BlockFieldFilter {
+            name: "Состояние".to_owned(),
+            matches: BlockFieldMatch::AnyOf(vec!["В работе".to_owned()]),
+        }],
+        text: None,
+        size: MAX_BLOCK_RESULTS,
+    };
+    // Everything that writes runs inside the cleanup's scope.
+    let result = async {
     let seeded = Instant::now();
     for n in 0..READABLE_DOCUMENTS + HIDDEN_DOCUMENTS {
         let id = document_id(n);
@@ -148,21 +168,6 @@ async fn first_hundred_unfinished_tasks_of_100k_readable_blocks_within_300ms_p95
         seeded.elapsed()
     );
 
-    let args = BlockSearchArgs {
-        user_id: VIEWER.to_owned(),
-        document_ids: (READABLE_DOCUMENTS / 2..READABLE_DOCUMENTS)
-            .map(document_id)
-            .collect(),
-        ids_only: false,
-        tags: vec!["Задача".to_owned()],
-        fields: vec![BlockFieldFilter {
-            name: "Состояние".to_owned(),
-            matches: BlockFieldMatch::NoneOf(vec!["Готово".to_owned()]),
-        }],
-        text: None,
-        size: MAX_BLOCK_RESULTS,
-    };
-    let result = async {
         let first = client.search_blocks(&args).await?;
         let readable_open = READABLE_DOCUMENTS * (BLOCKS_PER_DOCUMENT - BLOCKS_PER_DOCUMENT.div_ceil(3));
         ensure!(
