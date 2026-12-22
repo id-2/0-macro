@@ -168,6 +168,8 @@ export default {
   blockLinkMissingDetail:
     'This block does not exist or you do not have access to its document.',
   blockLinkHome: 'Go home',
+  blockLinkFailed: 'Unable to open block',
+  blockLinkRetry: 'Try again',
   outlineChanged:
     'The block changed. Copy your draft and reopen the block to compare.',
   outlineManualCopy: 'Select and copy the link.',
