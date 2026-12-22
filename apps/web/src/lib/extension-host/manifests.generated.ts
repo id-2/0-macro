@@ -13299,11 +13299,12 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.2.2",
+        "min": "0.2.4",
         "below": "0.3.0"
       },
       "requires": [
-        "documentProvider"
+        "documentProvider",
+        "documentCreate"
       ]
     },
     "platforms": [
@@ -13331,10 +13332,178 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "capabilities": [
           "preview",
           "edit",
+          "create",
           "export",
-          "templates"
+          "templates",
+          "agentTools"
         ],
-        "handler": "deckEditor"
+        "handler": "deckEditor",
+        "agentTools": [
+          "choose-template",
+          "create-deck"
+        ]
+      },
+      {
+        "kind": "agentTool",
+        "id": "choose-template",
+        "titleKey": "tool_choose_template_title",
+        "description": "Show the person a gallery of Open Design presentation templates in the chat when they ask for a new presentation (slides, deck) and have not named a template or asked you to pick one yourself. The person picks one; the pick arrives once as the next input of this session with the template id and the topic. Then call create-deck with that template id. Do not call it to change an existing deck.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "What the presentation is about, in the person's words."
+            }
+          },
+          "required": [
+            "topic"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [],
+        "limits": {
+          "timeoutMs": 2000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolChooseTemplate"
+      },
+      {
+        "kind": "chatCard",
+        "id": "template-picker",
+        "tool": "choose-template",
+        "render": "component",
+        "handler": "templatePickerCard",
+        "answerSchema": {
+          "type": "object",
+          "properties": {
+            "templateId": {
+              "type": "string",
+              "enum": [
+                "zhangzara-8-bit-orbit",
+                "zhangzara-biennale-yellow",
+                "zhangzara-block-frame",
+                "zhangzara-blue-professional",
+                "zhangzara-bold-poster",
+                "zhangzara-broadside",
+                "zhangzara-capsule",
+                "zhangzara-cartesian",
+                "zhangzara-cobalt-grid",
+                "zhangzara-coral",
+                "zhangzara-creative-mode",
+                "zhangzara-daisy-days",
+                "zhangzara-editorial-tri-tone",
+                "zhangzara-grove",
+                "zhangzara-long-table",
+                "zhangzara-mat",
+                "zhangzara-monochrome",
+                "zhangzara-neo-grid-bold",
+                "zhangzara-peoples-platform",
+                "zhangzara-pin-and-paper",
+                "zhangzara-pink-script",
+                "zhangzara-playful",
+                "zhangzara-raw-grid",
+                "zhangzara-retro-windows",
+                "zhangzara-retro-zine",
+                "zhangzara-sakura-chroma",
+                "zhangzara-scatterbrain",
+                "zhangzara-signal",
+                "zhangzara-soft-editorial",
+                "zhangzara-stencil-tablet",
+                "zhangzara-studio",
+                "zhangzara-vellum"
+              ]
+            },
+            "topic": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "templateId",
+            "topic"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "kind": "agentTool",
+        "id": "create-deck",
+        "titleKey": "tool_create_deck_title",
+        "description": "Create a new Open Design presentation (an .oddeck document) from a template and open it in the editor beside this chat. Use the template id the person picked in the gallery, or one you chose when they asked you to pick. The deck starts as the template's example slides. The result holds the document id.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "templateId": {
+              "type": "string",
+              "enum": [
+                "zhangzara-8-bit-orbit",
+                "zhangzara-biennale-yellow",
+                "zhangzara-block-frame",
+                "zhangzara-blue-professional",
+                "zhangzara-bold-poster",
+                "zhangzara-broadside",
+                "zhangzara-capsule",
+                "zhangzara-cartesian",
+                "zhangzara-cobalt-grid",
+                "zhangzara-coral",
+                "zhangzara-creative-mode",
+                "zhangzara-daisy-days",
+                "zhangzara-editorial-tri-tone",
+                "zhangzara-grove",
+                "zhangzara-long-table",
+                "zhangzara-mat",
+                "zhangzara-monochrome",
+                "zhangzara-neo-grid-bold",
+                "zhangzara-peoples-platform",
+                "zhangzara-pin-and-paper",
+                "zhangzara-pink-script",
+                "zhangzara-playful",
+                "zhangzara-raw-grid",
+                "zhangzara-retro-windows",
+                "zhangzara-retro-zine",
+                "zhangzara-sakura-chroma",
+                "zhangzara-scatterbrain",
+                "zhangzara-signal",
+                "zhangzara-soft-editorial",
+                "zhangzara-stencil-tablet",
+                "zhangzara-studio",
+                "zhangzara-vellum"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The presentation title, used as the document name."
+            }
+          },
+          "required": [
+            "templateId",
+            "title"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [],
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 4096
+        },
+        "handler": "toolCreateDeck"
+      },
+      {
+        "kind": "chatCard",
+        "id": "deck-card",
+        "tool": "create-deck",
+        "render": "component",
+        "handler": "deckCard"
       }
     ],
     "permissions": [
@@ -13359,6 +13528,11 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
             "document"
           ]
         }
+      },
+      {
+        "capability": "ui.split",
+        "reasonKey": "perm_ui_split_reason",
+        "optional": false
       }
     ],
     "license": "Apache-2.0",

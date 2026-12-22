@@ -428,6 +428,133 @@ mod historical_import {
         message
     }
 
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
+    async fn historical_import_reconstructs_source_folders_as_labels(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let existing = Uuid::now_v7();
+        sqlx::query!(
+            "INSERT INTO email_labels (id,link_id,provider_label_id,name,type) VALUES ($1,$2,'Work','Work','User')",
+            existing,
+            target
+        )
+        .execute(&pool)
+        .await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        let mut input = manifest(target);
+        // One source message with several labels, and one source draft.
+        input.entries[0].folders = vec![
+            "Inbox".into(),
+            "Work".into(),
+            "Clients/Alpha".into(),
+            "Archive".into(),
+        ];
+        input.entries[1].folders = vec!["Drafts".into()];
+        ImportRepository::create(&repo, &owner, &input).await?;
+        repo.control(&owner, input.id, ImportAction::Start).await?;
+        let mut messages = Vec::new();
+        for entry in &input.entries {
+            let references = blobs(&input, entry);
+            repo.stage(&owner, input.id, &entry.key, &references, ImportReceiptKind::Item)
+                .await?;
+            let ImportUploadReceipt::Item(receipt) = repo
+                .commit(
+                    &owner,
+                    input.id,
+                    &entry.key,
+                    message(&input, entry),
+                    &references,
+                    ImportReceiptKind::Item,
+                )
+                .await?
+            else {
+                anyhow::bail!("expected an item receipt");
+            };
+            messages.push(receipt.item.message_id.unwrap());
+        }
+        // A repeated upload after a lost reply reuses the committed message.
+        let entry = &input.entries[0];
+        let references = blobs(&input, entry);
+        let ImportUploadReceipt::Item(repeat) = repo
+            .commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message(&input, entry),
+                &references,
+                ImportReceiptKind::Item,
+            )
+            .await?
+        else {
+            anyhow::bail!("expected an item receipt");
+        };
+        assert_eq!(repeat.item.message_id, Some(messages[0]));
+        let message_count = sqlx::query_scalar!(
+            "SELECT count(*) FROM email_messages WHERE link_id = $1",
+            target
+        )
+        .fetch_one(&pool)
+        .await?;
+        assert_eq!(message_count, Some(2));
+
+        let labelled = sqlx::query!(
+            r#"SELECT l.id, l.provider_label_id, l.type::text AS "kind!"
+            FROM email_message_labels ml JOIN email_labels l ON l.id = ml.label_id
+            WHERE ml.message_id = $1 ORDER BY l.provider_label_id"#,
+            messages[0]
+        )
+        .fetch_all(&pool)
+        .await?;
+        assert_eq!(
+            labelled
+                .iter()
+                .map(|row| (row.provider_label_id.as_str(), row.kind.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("Clients/Alpha", "User"),
+                ("INBOX", "System"),
+                ("Work", "User")
+            ]
+        );
+        assert_eq!(labelled[2].id, existing, "an existing label is reused");
+        let work_labels = sqlx::query_scalar!(
+            "SELECT count(*) FROM email_labels WHERE link_id = $1 AND provider_label_id = 'Work'",
+            target
+        )
+        .fetch_one(&pool)
+        .await?;
+        assert_eq!(work_labels, Some(1));
+
+        let views = sqlx::query!(
+            r#"SELECT m.id, m.is_draft, m.is_sent, t.inbox_visible,
+                ARRAY(SELECT l.provider_label_id FROM email_message_labels ml
+                    JOIN email_labels l ON l.id = ml.label_id WHERE ml.message_id = m.id) AS "labels!"
+            FROM email_messages m JOIN email_threads t ON t.id = m.thread_id
+            WHERE m.id = ANY($1) ORDER BY m.id = $2 DESC"#,
+            &messages,
+            messages[0]
+        )
+        .fetch_all(&pool)
+        .await?;
+        assert!(views[0].inbox_visible, "an Inbox source message is in the inbox");
+        assert_eq!(views[1].labels, ["DRAFT"]);
+        // A source draft is filed under Drafts but never becomes sendable.
+        assert!(!views[1].is_draft && !views[1].is_sent && !views[1].inbox_visible);
+        Ok(())
+    }
+
     struct ImportCheckpoint {
         name: &'static str,
         reached: tokio::sync::watch::Sender<usize>,

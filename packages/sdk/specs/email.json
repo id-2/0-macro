@@ -8800,7 +8800,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Original source paths, retained as provenance. They do not create inbox\narrivals or alter existing destination folders."
+            "description": "Destination folders: `Inbox`, `Sent`, `Drafts` and `Archive` name system\nfolders; other `/`-separated paths become labels created on commit."
           },
           "is_read": {
             "type": "boolean"

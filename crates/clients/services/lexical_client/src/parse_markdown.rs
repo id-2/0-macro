@@ -6,7 +6,7 @@ use crate::types::{CognitionResponseData, CognitionV2ResponseData};
 use message_parent::MessageParent;
 use trigger_context::TriggerContext;
 
-use crate::types::MarkdownParseResult;
+use crate::types::{MarkdownParseResult, PropertyBlock};
 use agent_fold_core::model::MessageId;
 use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
@@ -17,6 +17,8 @@ struct LexicalResponseItem {
     node_id: String,
     content: String,
     raw_content: String,
+    #[serde(default)]
+    blocks: Option<Vec<PropertyBlock>>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -489,6 +491,7 @@ impl From<LexicalResponseItem> for MarkdownParseResult {
             node_id: result.node_id,
             content: result.content,
             raw_content: result.raw_content,
+            blocks: result.blocks,
         }
     }
 }

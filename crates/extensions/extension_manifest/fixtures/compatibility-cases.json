@@ -1,6 +1,6 @@
 {
   "description": "Cases of the extension-API compatibility rule. check_api_fit (Rust, extension_manifest) and checkCompatibility (TypeScript, @rox-one/extension-sdk) both run every case and must report exactly these problems, in this order. thisHost is what both builds declare: SDK_VERSION, MANIFEST_FORMAT and HOST_FEATURES.",
-  "thisHost": { "sdk": "0.2.3", "manifestFormat": 1, "features": ["documentProvider", "taskRuns"] },
+  "thisHost": { "sdk": "0.2.4", "manifestFormat": 1, "features": ["documentProvider", "taskRuns", "documentCreate"] },
   "malformedVersions": ["0.2", "0.2.0.1", "0.x.0", "^0.3.0", "0.3.0+build", "1.0.0-01", "1.0.0-a..b", "", "18446744073709551616.0.0"],
   "cases": [
     {

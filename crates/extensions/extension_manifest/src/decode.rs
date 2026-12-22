@@ -6,8 +6,7 @@ use crate::bot_template;
 use crate::capability::{Capability, ScopeBound};
 use crate::contribution::{
     AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, DocumentCapability, EVENTS,
-    HandlerSide,
-    MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
+    HandlerSide, MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
     MAX_AGENT_SKILL_DESCRIPTION_BYTES, MAX_AGENT_SKILL_NAME_BYTES, MAX_ALWAYS_LISTED,
     MAX_TOOL_NAME_LEN, PanelPlacement, RunsOn, model_tool_name,
 };
@@ -15,7 +14,7 @@ use crate::manifest::{Execution, ExtensionManifest, Limits, Setting, SourceKind,
 use crate::problem::{Problem, ProblemCode};
 use crate::surface::MAX_TRANSFORM_OPS;
 use crate::validate::check_manifest_format;
-use crate::version::{DOCUMENT_PROVIDER_FEATURE, TASK_RUNS_FEATURE};
+use crate::version::{DOCUMENT_CREATE_FEATURE, DOCUMENT_PROVIDER_FEATURE, TASK_RUNS_FEATURE};
 use lazy_regex::regex_captures;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -669,6 +668,19 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
         found.schema(
             "compatibility.requires",
             "should include documentProvider: a contribution is a documentProvider",
+        );
+    }
+    let creates_documents = manifest.contributions.iter().any(|contribution| {
+        matches!(
+            contribution,
+            Contribution::DocumentProvider { capabilities, .. }
+                if capabilities.contains(&DocumentCapability::Create)
+        )
+    });
+    if creates_documents && !requires_feature(DOCUMENT_CREATE_FEATURE) {
+        found.schema(
+            "compatibility.requires",
+            "should include documentCreate: a documentProvider declares create",
         );
     }
     let runs_web_tasks = manifest.contributions.iter().any(|contribution| {
