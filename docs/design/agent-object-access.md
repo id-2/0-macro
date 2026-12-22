@@ -48,7 +48,10 @@ placeholders below `read_content`.
 | `document` | `{"range": {"start": 0, "end": 120}}`, character offsets, end exclusive, at most 100,000 characters |
 
 A granted document range covers every range inside it; an email selector
-covers exactly itself.
+covers exactly itself. Offsets name characters of the document as it is
+when read; the enforcement slice for documents must bind a range grant to
+the revision the person approved, so an edit cannot move other text under
+it.
 
 ## What the agent holds on an object
 

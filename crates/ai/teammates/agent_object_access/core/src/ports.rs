@@ -39,12 +39,13 @@ pub trait AccessRepository: Send + Sync + 'static {
     /// What the agent holds on the person's object, read in one snapshot:
     /// the person's default for the kind, if set, and the unrevoked grants
     /// that have not expired by the database's clock, the standing one
-    /// first.
+    /// first, then `task`'s.
     async fn holdings(
         &self,
         agent: &RoxUserIdStr<'_>,
         owner: &RoxUserIdStr<'_>,
         object: &ObjectRef,
+        task: Option<Uuid>,
     ) -> Result<Holdings, AccessError>;
 
     /// Set or replace the person's default for the agent and kind.
@@ -52,7 +53,9 @@ pub trait AccessRepository: Send + Sync + 'static {
 
     /// Make `grant` (no task) the object's standing level for its agent and
     /// person, revoking the one before it, at `now`; [`AccessError::Conflict`]
-    /// when a concurrent replacement won.
+    /// when a concurrent replacement won. A grant with a task or request,
+    /// or one that has expired by the time the old level is locked, is
+    /// [`AccessError::Invalid`] and changes nothing.
     async fn set_standing(&self, grant: &Grant, now: DateTime<Utc>) -> Result<(), AccessError>;
 
     /// Revoke the person's grant; whether it was live.

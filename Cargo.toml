@@ -1036,7 +1036,6 @@ agent_approvals_core = { path = "crates/ai/teammates/agent_approvals/core" }
 agent_approvals_inbound = { path = "crates/ai/teammates/agent_approvals/inbound" }
 agent_approvals_outbound = { path = "crates/ai/teammates/agent_approvals/outbound" }
 agent_object_access_core = { path = "crates/ai/teammates/agent_object_access/core" }
-agent_object_access_outbound = { path = "crates/ai/teammates/agent_object_access/outbound" }
 agent_attribution = { path = "crates/types/models/agent_attribution" }
 agent_changes_core = { path = "crates/ai/sessions/agent_changes/core", default-features = false }
 agent_changes_inbound = { path = "crates/ai/sessions/agent_changes/inbound", default-features = false }

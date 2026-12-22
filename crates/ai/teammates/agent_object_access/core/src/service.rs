@@ -104,7 +104,8 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
                 .validate(object.kind)
                 .map_err(|error| AccessError::Invalid(error.to_string()))?;
         }
-        let Holdings { default, grants } = self.repository.holdings(agent, owner, object).await?;
+        let Holdings { default, grants } =
+            self.repository.holdings(agent, owner, object, task).await?;
         // After the read, so no grant counts past its expiry.
         let now = Utc::now();
         let decision = decide(default.as_ref(), &grants, task, need, now);

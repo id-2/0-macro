@@ -207,6 +207,7 @@ impl AccessRepository for PgAccessRepository {
         agent: &RoxUserIdStr<'_>,
         owner: &RoxUserIdStr<'_>,
         object: &ObjectRef,
+        task: Option<Uuid>,
     ) -> Result<Holdings, AccessError> {
         // One snapshot: a default and a grant changed between two reads must
         // never combine into access neither state allowed.
@@ -242,7 +243,8 @@ impl AccessRepository for PgAccessRepository {
             })
         })
         .transpose()?;
-        // The standing grant sorts first, so the cap never drops it.
+        // The standing grant, then the task's, sort first, so the cap never
+        // drops them; other tasks' grants only explain a refusal.
         let grants = sqlx::query_as!(
             GrantRow,
             r#"
@@ -253,13 +255,14 @@ impl AccessRepository for PgAccessRepository {
             WHERE agent_user_id = $1 AND user_id = $2 AND object_kind = $3 AND object_id = $4
               AND revoked_at IS NULL
               AND (expires_at IS NULL OR expires_at > now())
-            ORDER BY task_id IS NULL DESC, id DESC
+            ORDER BY task_id IS NULL DESC, task_id = $5 DESC NULLS LAST, id DESC
             LIMIT 500
             "#,
             agent.as_ref(),
             owner.as_ref(),
             object.kind.as_str(),
             object.id,
+            task,
         )
         .fetch_all(&mut *transaction)
         .await
@@ -296,6 +299,11 @@ impl AccessRepository for PgAccessRepository {
     }
 
     async fn set_standing(&self, grant: &Grant, now: DateTime<Utc>) -> Result<(), AccessError> {
+        if grant.task.is_some() || grant.request.is_some() {
+            return Err(AccessError::Invalid(
+                "a standing level has no task or request".to_owned(),
+            ));
+        }
         let mut transaction = self.bounded_transaction().await?;
         sqlx::query!(
             r#"
@@ -313,6 +321,16 @@ impl AccessRepository for PgAccessRepository {
         .execute(&mut *transaction)
         .await
         .map_err(database_error)?;
+        // Judged after the lock wait: an already expired replacement must not
+        // revoke the level it replaces. Dropping the transaction rolls back.
+        if grant
+            .expires_at
+            .is_some_and(|expires| expires <= Utc::now())
+        {
+            return Err(AccessError::Invalid(
+                "a grant must expire in the future".to_owned(),
+            ));
+        }
         insert_grant(&mut transaction, grant)
             .await
             .map_err(conflict_or_database_error)?;
@@ -458,6 +476,15 @@ impl AccessRepository for PgAccessRepository {
         let now = now.max(Utc::now());
         if asked.status_at(now) != RequestStatus::Open {
             return Err(AccessError::Conflict);
+        }
+        if let Answer::Approve {
+            expires_at: Some(expires),
+        } = answer
+            && expires <= now
+        {
+            return Err(AccessError::Invalid(
+                "a grant must expire in the future".to_owned(),
+            ));
         }
         let status = match answer {
             Answer::Approve { .. } => RequestStatus::Approved,
