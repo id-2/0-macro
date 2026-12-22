@@ -1,6 +1,10 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import Down from '@icon/system/regular/arrow-down.svg';
+import Up from '@icon/system/regular/arrow-up.svg';
 import CaretLeft from '@icon/system/regular/caret-left.svg';
 import CaretRight from '@icon/system/regular/caret-right.svg';
+import Indent from '@icon/system/regular/text-indent.svg';
+import Outdent from '@icon/system/regular/text-outdent.svg';
 import { Key } from '@solid-primitives/keyed';
 import { Button, Scroll } from '@ui';
 import {
@@ -17,15 +21,28 @@ import {
   calendarMonth,
   dayValue,
   kanbanField,
+  type OutlineNode,
+  outlineLanes,
+  outlineTree,
   timelineBars,
 } from './block-layouts';
 import type { BlockViewRow } from './block-views';
+import type { OutlineMove } from './outline-edit';
+
+/** Restructures the document's outline from a view. */
+export type OutlineEdit = {
+  options: (
+    row: BlockViewRow
+  ) => Partial<Record<OutlineMove, boolean>> | undefined;
+  move: (row: BlockViewRow, direction: OutlineMove) => void;
+};
 
 export type LayoutProps = {
   onOpen: (row: BlockViewRow) => void;
   onEdit?: (row: BlockViewRow) => void;
   /** Sets a property of a block in this document. */
   onField?: (row: BlockViewRow, name: string, value: string) => void;
+  outline?: OutlineEdit;
 };
 
 const COLUMN_PAGE = 90;
@@ -370,5 +387,213 @@ export function BlockTimeline(
         </ol>
       </Scroll>
     </DateNotice>
+  );
+}
+
+function shallowest(rows: readonly BlockViewRow[]) {
+  let top = Infinity;
+  for (const row of rows) top = Math.min(top, row.depth);
+  return top;
+}
+
+/** The blocks in document order, indented by nesting. */
+export function BlockOutlineList(
+  props: LayoutProps & { rows: readonly BlockViewRow[] }
+) {
+  const top = createMemo(() => shallowest(props.rows));
+  return (
+    <Scroll orientation="both">
+      <ol class="flex flex-col gap-0.5 p-3">
+        <Key each={props.rows} by="key">
+          {(row) => (
+            <li style={{ 'padding-inline-start': `${row().depth - top()}rem` }}>
+              <CompactBlock
+                row={row()}
+                onOpen={props.onOpen}
+                onEdit={props.onEdit}
+              />
+            </li>
+          )}
+        </Key>
+      </ol>
+    </Scroll>
+  );
+}
+
+/** Each top-level section in its own column. */
+export function BlockLanes(
+  props: LayoutProps & { rows: readonly BlockViewRow[] }
+) {
+  const data = createMemo(() => outlineLanes(props.rows));
+  return (
+    <Scroll orientation="both">
+      <div class="flex min-h-full items-start gap-3 p-4">
+        <Key each={data().lanes} by={(lane) => lane.head.key}>
+          {(lane) => (
+            <section
+              aria-label={lane().head.text || t('markdownEditor.emptyBlock')}
+              class="flex w-72 shrink-0 flex-col gap-1 rounded-lg bg-inset p-2"
+            >
+              <div class="flex items-center gap-2 font-medium">
+                <div class="min-w-0 grow">
+                  <CompactBlock
+                    row={lane().head}
+                    onOpen={props.onOpen}
+                    onEdit={props.onEdit}
+                  />
+                </div>
+                <Count value={lane().rows.length} />
+              </div>
+              <Key each={lane().rows} by="key">
+                {(row) => (
+                  <div
+                    style={{
+                      'padding-inline-start': `${row().depth - data().top - 1}rem`,
+                    }}
+                  >
+                    <CompactBlock
+                      row={row()}
+                      onOpen={props.onOpen}
+                      onEdit={props.onEdit}
+                    />
+                  </div>
+                )}
+              </Key>
+            </section>
+          )}
+        </Key>
+      </div>
+    </Scroll>
+  );
+}
+
+const MIND_KEYS: Record<string, OutlineMove> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowRight: 'indent',
+  ArrowLeft: 'outdent',
+};
+
+/**
+ * The outline as a tree of branches. Moving the selected branch up, down,
+ * in or out moves it, with its children, in the document's outline.
+ */
+export function BlockMindMap(
+  props: LayoutProps & { rows: readonly BlockViewRow[] }
+) {
+  let map!: HTMLDivElement;
+  const tree = createMemo(() => outlineTree(props.rows));
+  const [selected, setSelected] = createSignal<string>();
+  const current = createMemo(() =>
+    props.rows.find((row) => row.key === selected())
+  );
+  const options = createMemo(() => {
+    const row = current();
+    return row && props.outline?.options(row);
+  });
+  function move(direction: OutlineMove) {
+    const row = current();
+    if (!row || !options()?.[direction]) return;
+    props.outline?.move(row, direction);
+    // Keep focus on the branch where it lands.
+    queueMicrotask(() => {
+      for (const node of map.querySelectorAll<HTMLElement>('[data-mind-node]'))
+        if (node.dataset.mindNode === row.key) node.focus();
+    });
+  }
+  const action = (direction: OutlineMove, label: string, icon: JSX.Element) => (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      disabled={!options()?.[direction]}
+      aria-label={label}
+      tooltip={`${label} (Alt+${{ up: '↑', down: '↓', indent: '→', outdent: '←' }[direction]})`}
+      onClick={() => move(direction)}
+    >
+      {icon}
+    </Button>
+  );
+  function Branch(branch: { node: OutlineNode }) {
+    const row = () => branch.node.row;
+    return (
+      <li class="flex items-center gap-6">
+        <button
+          type="button"
+          data-mind-node={row().key}
+          aria-pressed={selected() === row().key}
+          class="max-w-56 shrink-0 rounded-lg border border-edge-muted bg-surface px-3 py-1.5 text-start text-sm wrap-anywhere not-touch:hover:border-edge-focus focus-visible:outline-2 focus-visible:outline-edge-focus"
+          classList={{
+            'border-edge-focus bg-inset': selected() === row().key,
+            'font-semibold': row().heading,
+          }}
+          onClick={() => setSelected(row().key)}
+          onDblClick={() => props.onOpen(row())}
+          onKeyDown={(event) => {
+            const direction = MIND_KEYS[event.key];
+            if (!event.altKey || !direction) return;
+            event.preventDefault();
+            setSelected(row().key);
+            move(direction);
+          }}
+        >
+          <span dir="auto" class="line-clamp-3">
+            {row().text || t('markdownEditor.emptyBlock')}
+          </span>
+        </button>
+        <Show when={branch.node.children.length}>
+          <ul class="flex flex-col gap-2 border-s border-edge-muted ps-6">
+            <Key each={branch.node.children} by={(child) => child.row.key}>
+              {(child) => <Branch node={child()} />}
+            </Key>
+          </ul>
+        </Show>
+      </li>
+    );
+  }
+  return (
+    <>
+      <div class="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-edge-muted px-3 py-1">
+        <Show
+          when={current()}
+          fallback={
+            <span class="text-xs text-ink-muted">
+              {t('markdownEditor.viewMindMapHint')}
+            </span>
+          }
+        >
+          {(row) => (
+            <>
+              <div class="min-w-0 max-w-80 grow">
+                <OpenBlock row={row()} onOpen={props.onOpen} />
+              </div>
+              <EditBlock row={row()} onEdit={props.onEdit} />
+              <Show when={props.outline && options()}>
+                {action('up', t('markdownEditor.outlineUp'), <Up />)}
+                {action('down', t('markdownEditor.outlineDown'), <Down />)}
+                {action(
+                  'outdent',
+                  t('markdownEditor.outlineOutdent'),
+                  <Outdent />
+                )}
+                {action(
+                  'indent',
+                  t('markdownEditor.outlineIndent'),
+                  <Indent />
+                )}
+              </Show>
+            </>
+          )}
+        </Show>
+      </div>
+      <Scroll orientation="both">
+        <div ref={map} class="p-6">
+          <ul class="flex flex-col gap-2">
+            <Key each={tree()} by={(node) => node.row.key}>
+              {(node) => <Branch node={node()} />}
+            </Key>
+          </ul>
+        </div>
+      </Scroll>
+    </>
   );
 }

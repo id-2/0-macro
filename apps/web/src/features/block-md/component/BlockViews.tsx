@@ -2,16 +2,19 @@ import { formatLocale, t } from '@app/lib/i18n';
 import CalendarIcon from '@icon/system/regular/calendar-dots.svg';
 import Timeline from '@icon/system/regular/chart-gantt.svg';
 import Check from '@icon/system/regular/check.svg';
+import Lanes from '@icon/system/regular/columns.svg';
 import EndIcon from '@icon/system/regular/flag.svg';
 import Board from '@icon/system/regular/frame-corners.svg';
 import Funnel from '@icon/system/regular/funnel.svg';
 import Kanban from '@icon/system/regular/kanban.svg';
+import OutlineIcon from '@icon/system/regular/list-bullets.svg';
 import Adjust from '@icon/system/regular/sliders-horizontal.svg';
 import Ascending from '@icon/system/regular/sort-ascending.svg';
 import Descending from '@icon/system/regular/sort-descending.svg';
 import Gallery from '@icon/system/regular/squares-four.svg';
 import Stack from '@icon/system/regular/stack.svg';
 import Table from '@icon/system/regular/table.svg';
+import MindMap from '@icon/system/regular/tree-structure.svg';
 import { Key } from '@solid-primitives/keyed';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button, Dropdown, Input, Scroll, Tabs } from '@ui';
@@ -36,6 +39,9 @@ import {
 import {
   BlockCalendar,
   BlockKanban,
+  BlockLanes,
+  BlockMindMap,
+  BlockOutlineList,
   BlockTimeline,
   type LayoutProps,
 } from './BlockLayouts';
@@ -50,6 +56,7 @@ import {
   type BlockViewRow,
   type CardPosition,
   projectBlocks,
+  SOURCE_ORDER_LAYOUTS,
 } from './block-views';
 
 export {
@@ -74,12 +81,15 @@ const LAYOUTS: Record<
   table: { label: () => t('markdownEditor.viewTable'), icon: Table },
   gallery: { label: () => t('markdownEditor.viewGallery'), icon: Gallery },
   kanban: { label: () => t('markdownEditor.viewKanban'), icon: Kanban },
+  outline: { label: () => t('markdownEditor.viewOutline'), icon: OutlineIcon },
   calendar: {
     label: () => t('markdownEditor.viewCalendar'),
     icon: CalendarIcon,
   },
   timeline: { label: () => t('markdownEditor.viewTimeline'), icon: Timeline },
   board: { label: () => t('markdownEditor.viewBoard'), icon: Board },
+  lanes: { label: () => t('markdownEditor.viewLanes'), icon: Lanes },
+  mindmap: { label: () => t('markdownEditor.viewMindMap'), icon: MindMap },
 };
 
 type Choice = { id: string; label: string };
@@ -255,7 +265,9 @@ function Toolbar(
             onChange={(group) => update({ group })}
           />
         </Show>
-        <Show when={layout() !== 'board' && layout() !== 'timeline'}>
+        <Show
+          when={!SOURCE_ORDER_LAYOUTS.has(layout()) && layout() !== 'timeline'}
+        >
           <Options
             label={t('markdownEditor.viewSort')}
             icon={
@@ -648,6 +660,28 @@ export function BlockViews(props: ViewProps) {
               onOpen={props.onOpen}
               onEdit={props.onEdit}
               onMove={props.onMove}
+            />
+          </Match>
+          <Match when={props.config.layout === 'outline'}>
+            <BlockOutlineList
+              rows={projection().visible}
+              onOpen={props.onOpen}
+              onEdit={props.onEdit}
+            />
+          </Match>
+          <Match when={props.config.layout === 'lanes'}>
+            <BlockLanes
+              rows={projection().visible}
+              onOpen={props.onOpen}
+              onEdit={props.onEdit}
+            />
+          </Match>
+          <Match when={props.config.layout === 'mindmap'}>
+            <BlockMindMap
+              rows={projection().visible}
+              onOpen={props.onOpen}
+              onEdit={props.onEdit}
+              outline={props.outline}
             />
           </Match>
           <Match when={props.config.layout === 'kanban'}>

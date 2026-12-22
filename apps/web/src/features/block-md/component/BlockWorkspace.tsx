@@ -19,6 +19,7 @@ import {
   useContext,
 } from 'solid-js';
 import { URL_PARAMS } from '../constants';
+import type { OutlineEdit } from './BlockLayouts';
 import { BlockProperties, type PropertyDraft } from './BlockProperties';
 import { BlockReferences } from './BlockReferences';
 import { BlockViews } from './BlockViews';
@@ -43,6 +44,7 @@ import {
   type CardPosition,
   defaultBlockViewConfig,
 } from './block-views';
+import { $outlineOptions, applyOutlineChange } from './outline-edit';
 import { WorkspacePresence } from './WorkspacePresence';
 
 const EditContext = createContext<(row: OutlineBlock) => void>();
@@ -214,6 +216,15 @@ function WorkspacePanel(props: WorkspaceProps) {
     )
       setWarning('markdownEditor.wsChanged');
   }
+  const outline: OutlineEdit = {
+    options: (row) => editor.getEditorState().read(() => $outlineOptions(row)),
+    move: (row, direction) => {
+      if (
+        !applyOutlineChange(editor, canEdit, { type: 'move', row, direction })
+      )
+        setWarning('markdownEditor.wsChanged');
+    },
+  };
   function move(row: BlockViewRow, value: CardPosition) {
     if (!editBlockData(editor, canEdit, { kind: 'move', row, value }))
       setWarning('markdownEditor.wsChanged');
@@ -482,6 +493,7 @@ function WorkspacePanel(props: WorkspaceProps) {
               onEdit={props.canEdit && !across() ? edit : undefined}
               onMove={props.canEdit && !across() ? move : undefined}
               onField={props.canEdit && !across() ? setField : undefined}
+              outline={props.canEdit && !across() ? outline : undefined}
             />
           )}
         </Show>

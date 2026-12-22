@@ -5,6 +5,8 @@ import {
   dateFields,
   dayNumber,
   kanbanField,
+  outlineLanes,
+  outlineTree,
   timelineBars,
   viewDateField,
 } from './block-layouts';
@@ -140,6 +142,60 @@ describe('date layouts', () => {
     expect(bars[0]).toMatchObject({ left: 0, width: 0.1 });
     expect(bars[1]).toMatchObject({ left: 0.2, width: 0.1 });
     expect(bars[2]).toMatchObject({ left: 0.4, width: 0.6 });
+  });
+});
+
+describe('outline layouts', () => {
+  const at = (key: string, depth: number) => ({ ...row(key), depth });
+
+  it('nests each branch under the nearest shallower block above it', () => {
+    const tree = outlineTree([
+      at('a', 0),
+      at('a1', 1),
+      at('a1x', 3),
+      at('a2', 1),
+      at('b', 0),
+    ]);
+    const shape = (nodes: ReturnType<typeof outlineTree>): unknown =>
+      nodes.map((n) => [n.row.key, shape(n.children)]);
+    expect(shape(tree)).toEqual([
+      [
+        'a',
+        [
+          ['a1', [['a1x', []]]],
+          ['a2', []],
+        ],
+      ],
+      ['b', []],
+    ]);
+  });
+
+  it('opens one lane per top-level section', () => {
+    const { lanes, top } = outlineLanes([
+      at('intro', 2),
+      at('s1', 1),
+      at('s1a', 2),
+      at('s1b', 3),
+      at('s2', 1),
+    ]);
+    expect(top).toBe(1);
+    expect(lanes.map((l) => [l.head.key, l.rows.map((r) => r.key)])).toEqual([
+      ['intro', []],
+      ['s1', ['s1a', 's1b']],
+      ['s2', []],
+    ]);
+  });
+
+  it('keeps document order whatever the saved sort', () => {
+    const rows = [row('b'), row('a')];
+    for (const layout of ['outline', 'lanes', 'mindmap'] as const) {
+      const { visible } = projectBlocks(
+        rows,
+        { ...defaultBlockViewConfig(), layout, sort: 'text' },
+        'en'
+      );
+      expect(visible.map((r) => r.key)).toEqual(['b', 'a']);
+    }
   });
 });
 

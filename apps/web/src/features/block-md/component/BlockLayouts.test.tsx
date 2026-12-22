@@ -1,6 +1,6 @@
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BlockCalendar, BlockKanban } from './BlockLayouts';
+import { BlockCalendar, BlockKanban, BlockMindMap } from './BlockLayouts';
 import type { BlockViewRow } from './block-views';
 
 function row(key: string, fields: Record<string, string>): BlockViewRow {
@@ -121,10 +121,54 @@ describe('layouts that move blocks', () => {
     const days = document.querySelectorAll('section');
     const card = document.querySelector('[draggable="true"]');
     const from = card?.closest('section');
-    const index = [...days].findIndex((day) => day === from);
+    const index = from ? [...days].indexOf(from) : -1;
     expect(index).toBeGreaterThanOrEqual(0);
     if (!card) return;
     drag(card, days[index + 1]);
     expect(onField).toHaveBeenCalledWith(block, 'Due', second);
+  });
+
+  it('moves the selected branch in the outline from the mind map', () => {
+    const parent = row('a', {});
+    const child = { ...row('b', {}), depth: 1 };
+    const move = vi.fn();
+    dispose = render(
+      () => (
+        <BlockMindMap
+          rows={[parent, child]}
+          onOpen={() => {}}
+          outline={{
+            options: (r) => ({
+              up: false,
+              down: false,
+              indent: false,
+              outdent: r === child,
+            }),
+            move,
+          }}
+        />
+      ),
+      document.body
+    );
+    const node = document.querySelector<HTMLElement>('[data-mind-node="b"]');
+    expect(
+      node?.closest('ul')?.closest('li')?.querySelector('[data-mind-node]')
+    ).toBe(document.querySelector('[data-mind-node="a"]'));
+    node?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        altKey: true,
+        bubbles: true,
+      })
+    );
+    expect(move).not.toHaveBeenCalled();
+    node?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        altKey: true,
+        bubbles: true,
+      })
+    );
+    expect(move).toHaveBeenCalledWith(child, 'outdent');
   });
 });

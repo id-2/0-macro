@@ -412,10 +412,10 @@ further growth. Applying a template that would exceed the permitted size
 leaves the draft intact and explains the limit. Template names and field
 names must remain unique after trimming.
 
-Open **Views** for a table, gallery, kanban, calendar, timeline or whiteboard
-of the same document. Every layout shows the same filtered blocks; switching
-layouts never changes the text, and a property changed in one layout shows in
-every other. Search includes the entire block text, tags, field names and
+Open **Views** for a table, gallery, kanban, outline, calendar, timeline,
+whiteboard, lanes or mind map of the same document. Every layout shows the
+same filtered blocks; switching layouts never changes the text, and a
+property changed in one layout shows in every other. Search includes the entire block text, tags, field names and
 values. Filter by tag or sort and group a table, gallery or kanban.
 
 **Kanban** shows one column per value of the **Columns by** property. When
@@ -428,6 +428,13 @@ to another day sets that date. **Timeline** draws a bar from each block's
 date to its **End date property**, or one day when it has none. Both count
 blocks without a date instead of showing them. Edit a property with **Edit
 tags and properties** to change it from the keyboard.
+
+**Outline**, **Lanes** and **Mind map** keep the document's order and
+nesting, so they neither sort nor group. Lanes put each top-level section in
+its own column with the blocks under it. In the mind map, select a branch
+and move it up, down, in or out (or press Alt with an arrow key): the block
+moves with its children in the document itself, the same as the outline's
+move actions, and every other view shows the new order.
 
 On the whiteboard, drag a card by its handle or
 focus the handle and use arrow keys. Zoom and filtering are local. The card

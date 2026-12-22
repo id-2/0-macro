@@ -134,6 +134,36 @@ export function timelineBars(
   return { bars, from, to, days, undated };
 }
 
+export type OutlineNode = { row: BlockViewRow; children: OutlineNode[] };
+
+/** The rows as a tree by depth, in source order. A row deeper than the one
+ * before it belongs to the nearest shallower row above it. */
+export function outlineTree(rows: readonly BlockViewRow[]) {
+  const roots: OutlineNode[] = [];
+  const path: OutlineNode[] = [];
+  for (const row of rows) {
+    const node: OutlineNode = { row, children: [] };
+    while (path.length && (path.at(-1)?.row.depth ?? 0) >= row.depth)
+      path.pop();
+    (path.at(-1)?.children ?? roots).push(node);
+    path.push(node);
+  }
+  return roots;
+}
+
+/** One lane per shallowest row, holding the rows below it until the next. */
+export function outlineLanes(rows: readonly BlockViewRow[]) {
+  let top = Infinity;
+  for (const row of rows) top = Math.min(top, row.depth);
+  const lanes: { head: BlockViewRow; rows: BlockViewRow[] }[] = [];
+  for (const row of rows) {
+    const lane = lanes.at(-1);
+    if (row.depth === top || !lane) lanes.push({ head: row, rows: [] });
+    else lane.rows.push(row);
+  }
+  return { lanes, top };
+}
+
 /** The property a kanban moves cards between, when its columns are a
  * property's values rather than tags or calculations. */
 export function kanbanField(group: string) {
