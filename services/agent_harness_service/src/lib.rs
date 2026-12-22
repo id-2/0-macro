@@ -791,6 +791,7 @@ pub async fn run() -> anyhow::Result<()> {
     // checked against the owner's before its session opens.
     let routine_extension_tools = Arc::new(routine_extension_tools::RoutineExtensionTools::new(
         extension_link.clone(),
+        extension_link.clone(),
         pool.clone(),
     ));
     let cognition_runtime = agent_harness_service::cognition::build(

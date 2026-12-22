@@ -493,7 +493,9 @@ impl PackageToolSource {
                     return None;
                 }
             },
-            _ => SessionToolScope::All,
+            // Scoped, but no session to scope: offer nothing.
+            (Some(_), None) => return None,
+            (None, _) => SessionToolScope::All,
         };
         let mut tools = match ExtensionToolSet::for_caller(
             Arc::clone(&self.management),
