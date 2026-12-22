@@ -279,7 +279,7 @@ impl<Sessions> TargetRunner<Sessions> {
         }
         let available = match &self.tools {
             Some(tools) => tools
-                .available(owner)
+                .available(owner, &step.tools)
                 .await
                 .context("could not list the owner's extension tools")?,
             None => Vec::new(),

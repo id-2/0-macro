@@ -102,10 +102,14 @@ pub trait RoutineSkills: Send + Sync + 'static {
 /// `Arc<dyn RoutineExtensionTools>`.
 #[async_trait::async_trait]
 pub trait RoutineExtensionTools: Send + Sync + 'static {
-    /// The agent tool names (`ext__<package>__<tool>`) of the tools of
-    /// `owner`'s installed and enabled extensions whose permissions are
-    /// granted, as listed for them now.
-    async fn available(&self, owner: &RoxUserIdStr<'static>) -> Result<Vec<String>>;
+    /// Those of `wanted` (agent tool names, `ext__<package>__<tool>`) that
+    /// are tools of `owner`'s installed and enabled extensions whose
+    /// permissions are granted now, so a call would run without approval.
+    async fn available(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        wanted: &[String],
+    ) -> Result<Vec<String>>;
 
     /// Bind the prepared agent session `session` to `tools`: its turns are
     /// offered these extension tools and no other.

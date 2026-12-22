@@ -286,9 +286,17 @@ struct Tools {
 
 #[async_trait::async_trait]
 impl RoutineExtensionTools for Tools {
-    async fn available(&self, user: &RoxUserIdStr<'static>) -> Result<Vec<String>> {
+    async fn available(
+        &self,
+        user: &RoxUserIdStr<'static>,
+        wanted: &[String],
+    ) -> Result<Vec<String>> {
         assert_eq!(user, &owner());
-        Ok(self.available.clone())
+        Ok(wanted
+            .iter()
+            .filter(|tool| self.available.contains(tool))
+            .cloned()
+            .collect())
     }
 
     async fn bind(&self, session: Uuid, tools: &[String]) -> Result<()> {

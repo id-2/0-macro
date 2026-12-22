@@ -3,6 +3,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
+use agent_session_core::model::SessionSource;
 use anyhow::{Context as _, Result};
 use extensions::inbound::agent_tools::{
     Caller, ExtensionManagement, HostToolDecision, SessionToolScope, SessionToolScopes,
@@ -12,9 +13,6 @@ use extensions::inbound::agent_tools::{
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
-
-/// What a session opened by a routine is recorded as.
-const ROUTINE_SOURCE: &str = "routine";
 
 /// The owner's package tools through the extension platform, and the
 /// bindings in Postgres.
@@ -42,10 +40,14 @@ impl RoutineExtensionTools {
 #[async_trait::async_trait]
 impl scheduled_action_core::ports::RoutineExtensionTools for RoutineExtensionTools {
     /// Listed as a turn lists them for the owner (installed, enabled
-    /// packages), each then put to the host decision a call meets, so a tool
-    /// whose permission was revoked is not available. One held for approval
-    /// is: its call waits for the owner as any other.
-    async fn available(&self, owner: &RoxUserIdStr<'static>) -> Result<Vec<String>> {
+    /// packages); each wanted one is then put to the host decision a call
+    /// meets, so one whose permission was revoked, or that would wait for
+    /// approval no unattended run can give, is not available.
+    async fn available(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        wanted: &[String],
+    ) -> Result<Vec<String>> {
         let registrations = self
             .management
             .package_tools(&Caller::program(owner.clone(), None))
@@ -60,6 +62,9 @@ impl scheduled_action_core::ports::RoutineExtensionTools for RoutineExtensionToo
             else {
                 continue;
             };
+            if !wanted.contains(&name) {
+                continue;
+            }
             let facts = PackageToolFacts {
                 session_id: None,
                 user_id: owner.clone(),
@@ -72,10 +77,7 @@ impl scheduled_action_core::ports::RoutineExtensionTools for RoutineExtensionToo
                 class: registration.hint.into(),
                 tool_call_id: Uuid::now_v7(),
             };
-            if !matches!(
-                self.decision.decide(&facts).await,
-                ToolDecision::Refuse { .. }
-            ) {
+            if self.decision.decide(&facts).await == ToolDecision::Run {
                 available.push(name);
             }
         }
@@ -124,13 +126,16 @@ impl SessionToolScopes for RoutineExtensionTools {
             )
         })?;
         Ok(match row {
-            Some(row) if row.source == ROUTINE_SOURCE => SessionToolScope::Only(
-                row.tools
-                    .unwrap_or_default()
-                    .into_iter()
-                    .collect::<BTreeSet<_>>(),
-            ),
-            Some(_) => SessionToolScope::All,
+            Some(row) => match row.source.parse::<SessionSource>() {
+                Ok(SessionSource::Routine) => SessionToolScope::Only(
+                    row.tools
+                        .unwrap_or_default()
+                        .into_iter()
+                        .collect::<BTreeSet<_>>(),
+                ),
+                Ok(_) => SessionToolScope::All,
+                Err(_) => SessionToolScope::Only(BTreeSet::new()),
+            },
             None => SessionToolScope::Only(BTreeSet::new()),
         })
     }
