@@ -352,6 +352,8 @@ export function createExtensionHost(
     setHealth(record.manifest.id, record.manifest.version, {
       state: 'deactivating',
     });
+    // Runs stop first: one that ends during `deactivate` must not count as done.
+    taskRuns.cancelPackage(record.manifest.id);
     const deactivate = active.module.deactivate;
     if (deactivate) {
       const result = await settle(
@@ -572,6 +574,7 @@ export function createExtensionHost(
         !record ||
         !active ||
         contribution?.kind !== 'backgroundTask' ||
+        contribution.runsOn !== 'web' ||
         !isContributionEnabled(contribution, record.enabled, services.platform)
       )
         return { ok: false, reason: 'not_found' };

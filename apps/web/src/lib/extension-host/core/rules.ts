@@ -50,6 +50,7 @@ export function webHandlerName(contribution: Contribution): string | undefined {
     .with({ kind: 'chatCard' }, () => undefined)
     .with({ kind: 'eventHandler', runsOn: 'web' }, (c) => c.handler)
     .with({ kind: 'eventHandler' }, () => undefined)
+    .with({ kind: 'backgroundTask', runsOn: 'web' }, (c) => c.handler)
     .with(
       {
         kind: P.union(

@@ -24,6 +24,7 @@ import {
   HOST_EVENT_TOPICS,
   type HostManifest,
 } from '../core/types';
+import { agentToolName } from '../core/rules';
 import { CARD_ANSWER_NAMESPACE, uuidV5 } from '../core/uuid-v5';
 import { HOTKEY_COMMAND_SINK } from '../hotkey-command-sink';
 import { bindBuiltInWorkerEntry } from '../sandbox/built-in-worker';
@@ -1474,13 +1475,48 @@ describe('on-demand task runs', () => {
 
     tasks.start('control-task', 'call-4');
     await vi.waitFor(() => expect(runs).toHaveLength(1));
+    const seen: string[] = [];
+    host.watchTaskRun(CONTROL_ID, 'call-4', (run) =>
+      seen.push(run.state.status)
+    );
     enablement.setEffectiveSet(profileSet('profile-a', []));
+    await vi.waitFor(() => expect(seen).toEqual(['cancelled']));
+    expect(runs[0]!.run.signal.aborted).toBe(true);
+    // The results of an activation are forgotten with it.
+    expect(host.taskRun(CONTROL_ID, 'call-4')).toBeUndefined();
+    expect(() => tasks.start('control-task', 'call-5')).toThrow();
+  });
+
+  it('shows the result in the chat card that started the run, also after it was closed and opened again', async () => {
+    const { host, runs } = await startable();
+    const card = () =>
+      render(() => (
+        <ExtensionHostContextProvider host={host}>
+          <ExtensionChatCard
+            toolName={agentToolName(CONTROL_ID, 'control-tool')}
+            callId="call-6"
+            input={{}}
+            output={{ task: true }}
+            running={false}
+            fallback={<p>fallback</p>}
+          />
+        </ExtensionHostContextProvider>
+      ));
+    card();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(screen.getByRole('status')).toBeTruthy();
+    // The chat is closed while the operation runs, then opened again.
+    cleanup();
+    card();
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(runs).toHaveLength(1);
+    runs[0]!.resolve('deck ready');
     await vi.waitFor(() =>
       expect(host.taskRun(CONTROL_ID, 'call-4')?.state.status).toBe(
         'cancelled'
-      )
+      expect(screen.getByTestId('control-card').textContent).toBe('deck ready')
     );
-    expect(runs[0]!.run.signal.aborted).toBe(true);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
 

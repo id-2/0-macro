@@ -184,9 +184,9 @@ export function isWebContribution(contribution: Contribution): boolean {
     case 'documentProvider':
       return true;
     case 'eventHandler':
+    case 'backgroundTask':
       return contribution.runsOn === 'web';
     case 'agentTool':
-    case 'backgroundTask':
     case 'executorAdapter':
     case 'beforeToolCallAdvisor':
     case 'agentSkill':

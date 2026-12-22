@@ -18,6 +18,10 @@ export function TaskRunStatus(props: {
   const [run, setRun] = createSignal<TaskRun | undefined>(
     props.host.taskRun(props.packageId, props.runKey)
   );
+  const runningState = () => {
+    const state = run()?.state;
+    return state?.status === 'running' ? state : undefined;
+  };
   onCleanup(
     props.host.watchTaskRun(props.packageId, props.runKey, (next) =>
       setRun(next)
@@ -27,13 +31,11 @@ export function TaskRunStatus(props: {
     <Show when={run()?.state}>
       {(state) => (
         <Switch>
-          <Match when={state().status === 'running' && state()}>
+          <Match when={runningState()}>
             {(running) => {
-              const progress = () =>
-                'progress' in running() ? running().progress : undefined;
+              const progress = () => running().progress;
               const label = () =>
-                ('label' in running() ? running().label : undefined) ??
-                t('extensionHost.taskRunning');
+                running().label ?? t('extensionHost.taskRunning');
               return (
                 <div
                   class="flex items-center gap-2 text-xs text-ink-muted"

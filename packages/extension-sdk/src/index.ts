@@ -533,12 +533,18 @@ export interface TaskRun {
  * in the app, not in the view that started it: a chat card that unmounts and
  * mounts again with the same key finds its run, still running or finished.
  * A run is limited by `limits.backgroundTaskTimeoutMs` (at most 120 s), not by
- * the tool-call limit, and is cancelled when the package turns off.
+ * the tool-call limit. Only a task declared with `runsOn: "web"` (and the
+ * `taskRuns` host feature) starts; its handler is in the web module. Any other
+ * task fails with `not_found`.
+ * Turning the package off cancels its runs and forgets their results. Runs are
+ * kept in the open tab only: a reload loses them. Cancel aborts `signal`; host
+ * calls already sent are not recalled, so a handler checks `signal` between steps.
  */
 export interface HostTasks {
   /**
    * Starts `taskId` with `input` once per `key`. While a run of `key` is
    * running or done, returns it instead; a failed or cancelled one starts again.
+   * Throws `deactivated` once the package is off.
    */
   start(taskId: string, key: string, input?: unknown): TaskRun;
   get(key: string): TaskRun | undefined;
@@ -878,12 +884,13 @@ type WebContributionOf<C> = C extends
   | { kind: 'composerSource' }
   | { kind: 'documentProvider' }
   | { kind: 'eventHandler'; runsOn: 'web' }
+  | { kind: 'backgroundTask'; runsOn: 'web' }
   ? C
   : never;
 
 type ServerContributionOf<C> = C extends
   | { kind: 'agentTool' }
-  | { kind: 'backgroundTask' }
+  | { kind: 'backgroundTask'; runsOn?: 'server' }
   | { kind: 'executorAdapter' }
   | { kind: 'beforeToolCallAdvisor' }
   | { kind: 'eventHandler'; runsOn: 'server' | 'executor' }

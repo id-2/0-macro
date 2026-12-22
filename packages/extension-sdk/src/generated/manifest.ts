@@ -735,7 +735,10 @@ export type Contribution_Deserialize =
       id: LocalId;
       part?: LocalId;
       platforms?: Platform[];
-      everySeconds: number;
+      /**  `server` when left out. */
+      runsOn?: HandlerSide;
+      /**  Required on the server, left out on the web. */
+      everySeconds?: number;
       requires: Capability[];
       handler: HandlerName;
     } & {
@@ -766,7 +769,6 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       role?: never;
-      runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
@@ -1807,7 +1809,10 @@ export type Contribution_Serialize =
       id: LocalId;
       part?: LocalId;
       platforms?: Platform[];
-      everySeconds: number;
+      /**  `server` when left out. */
+      runsOn?: HandlerSide;
+      /**  Required on the server, left out on the web. */
+      everySeconds?: number;
       requires: Capability[];
       handler: HandlerName;
     } & {
@@ -1838,7 +1843,6 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       role?: never;
-      runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;

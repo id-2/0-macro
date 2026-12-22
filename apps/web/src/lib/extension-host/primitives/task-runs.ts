@@ -5,6 +5,7 @@
  */
 
 import { fireAndForget } from '@core/util/fireAndForget';
+import { HostCallError } from './host-call-error';
 import type {
   HostTasks,
   TaskRun,
@@ -44,7 +45,12 @@ export type TaskRuns = {
     listener: (run: TaskRun) => void
   ): () => void;
   cancel(packageId: string, key: string): void;
+  /** Cancels every running run of the package, before its `deactivate` runs. */
+  cancelPackage(packageId: string): void;
 };
+
+/** Finished runs kept for reconnecting cards; older ones are dropped first. */
+const MAX_FINISHED_RUNS = 100;
 
 export function createTaskRuns(): TaskRuns {
   const entries = new Map<string, Entry>();
@@ -53,8 +59,21 @@ export function createTaskRuns(): TaskRuns {
 
   const set = (runKey: string, entry: Entry, state: TaskRunState) => {
     entry.run = { ...entry.run, state };
-    for (const listener of [...(listeners.get(runKey) ?? [])])
-      listener(entry.run);
+    for (const listener of [...(listeners.get(runKey) ?? [])]) {
+      // A throwing listener (package code) must not stop the run's bookkeeping.
+      try {
+        listener(entry.run);
+      } catch {}
+    }
+    if (state.status === 'running' || entries.get(runKey) !== entry) return;
+    // The newest finished run is kept last, so trimming drops the oldest.
+    entries.delete(runKey);
+    entries.set(runKey, entry);
+    const finished = [...entries].filter(
+      ([, e]) => e.run.state.status !== 'running'
+    );
+    for (const [key] of finished.slice(0, -MAX_FINISHED_RUNS))
+      entries.delete(key);
   };
   const running = (runKey: string, entry: Entry) =>
     entries.get(runKey) === entry && entry.run.state.status === 'running';
@@ -69,8 +88,8 @@ export function createTaskRuns(): TaskRuns {
 
   const watch: TaskRuns['watch'] = (packageId, key, listener) => {
     const runKey = id(packageId, key);
-    let bucket = listeners.get(runKey);
-    if (!bucket) listeners.set(runKey, (bucket = new Set()));
+    const bucket = listeners.get(runKey) ?? new Set();
+    listeners.set(runKey, bucket);
     bucket.add(listener);
     return () => {
       bucket.delete(listener);
@@ -82,17 +101,28 @@ export function createTaskRuns(): TaskRuns {
     get: (packageId, key) => entries.get(id(packageId, key))?.run,
     watch,
     cancel,
+    cancelPackage(packageId) {
+      for (const [runKey, entry] of [...entries])
+        if (runKey.startsWith(`${packageId}\n`) && running(runKey, entry))
+          cancel(packageId, entry.run.key);
+    },
     forPackage(packageId, execute, signal) {
       const own = new Set<string>();
+      // Turning the package off (also on a profile switch) cancels its runs and
+      // forgets their results: a later activation never sees them.
       signal.addEventListener(
         'abort',
         () => {
-          for (const key of own) cancel(packageId, key);
+          for (const key of own) {
+            cancel(packageId, key);
+            entries.delete(id(packageId, key));
+          }
         },
         { once: true }
       );
       return {
         start(taskId, key, input) {
+          if (signal.aborted) throw new HostCallError('deactivated');
           const runKey = id(packageId, key);
           const existing = entries.get(runKey);
           const status = existing?.run.state.status;
@@ -110,23 +140,23 @@ export function createTaskRuns(): TaskRuns {
           entries.set(runKey, entry);
           own.add(key);
           set(runKey, entry, entry.run.state);
-          if (signal.aborted) {
-            cancel(packageId, key);
-            return entry.run;
-          }
-          const outcome = execute(taskId, {
-            runId: entry.run.runId,
-            input,
-            signal: entry.controller.signal,
-            progress: (fraction, label) => {
-              if (!running(runKey, entry) || !Number.isFinite(fraction)) return;
-              set(runKey, entry, {
-                status: 'running',
-                progress: Math.min(1, Math.max(0, fraction)),
-                ...(label === undefined ? {} : { label: String(label) }),
-              });
-            },
-          }).then((ended) => {
+          // A listener may have cancelled it already.
+          if (!running(runKey, entry)) return entry.run;
+          const settleRun = async () => {
+            const ended = await execute(taskId, {
+              runId: entry.run.runId,
+              input,
+              signal: entry.controller.signal,
+              progress: (fraction, label) => {
+                if (!running(runKey, entry) || !Number.isFinite(fraction))
+                  return;
+                set(runKey, entry, {
+                  status: 'running',
+                  progress: Math.min(1, Math.max(0, fraction)),
+                  ...(label === undefined ? {} : { label: String(label) }),
+                });
+              },
+            });
             if (!running(runKey, entry)) return;
             set(
               runKey,
@@ -137,13 +167,18 @@ export function createTaskRuns(): TaskRuns {
             );
             // A run that timed out or threw may still hold work: stop it.
             if (!ended.ok) entry.controller.abort();
-          });
-          fireAndForget(outcome, 'extension-host');
+          };
+          fireAndForget(settleRun(), 'extension-host');
           return entry.run;
         },
-        get: (key) => entries.get(id(packageId, key))?.run,
-        watch: (key, listener) => watch(packageId, key, listener),
-        cancel: (key) => cancel(packageId, key),
+        // A kept `Host.tasks` of an earlier activation sees nothing.
+        get: (key) =>
+          signal.aborted ? undefined : entries.get(id(packageId, key))?.run,
+        watch: (key, listener) =>
+          signal.aborted ? () => {} : watch(packageId, key, listener),
+        cancel: (key) => {
+          if (!signal.aborted) cancel(packageId, key);
+        },
       };
     },
   };
