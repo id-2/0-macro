@@ -1480,6 +1480,7 @@ export const ruExtensionNamespaces = {
     card_pick_failed: 'Не удалось отправить выбор.',
     card_open_editor: 'Открыть редактор',
     card_open_failed: 'Не удалось открыть редактор.',
+    card_create_failed: 'Не удалось создать презентацию.',
     gallery_title: 'Шаблоны презентаций',
     gallery_choose: 'Выберите шаблон, чтобы посмотреть его.',
     gallery_use: 'Использовать шаблон',

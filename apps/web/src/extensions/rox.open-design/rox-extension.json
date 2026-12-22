@@ -45,7 +45,7 @@
   "execution": {
     "kind": "bundled",
     "web": true,
-    "server": false
+    "server": true
   },
   "contributions": [
     {

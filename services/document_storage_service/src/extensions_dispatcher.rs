@@ -17,6 +17,7 @@ use extension_packages::agent_session_inspector::{
     ToolCall as InspectorToolCall,
 };
 use extension_packages::agent_traces::{AgentTraces, ToolCall as TracesToolCall, scrub_text};
+use extension_packages::open_design;
 use extension_packages::russian_glossary::{LocalGlossaryStore, RussianGlossary, SourceKind};
 use extensions::compose::BuiltinCatalog;
 use extensions::compose::dispatch::{HandlerCall, PackageToolHandler, ToolDispatcher};
@@ -384,6 +385,16 @@ const LIVE_SERVER_TOOLS: &[(&str, &str, &str)] = &[
         "inspect-session",
         "toolInspectSession",
     ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_CHOOSE_TEMPLATE,
+        open_design::HANDLER_CHOOSE_TEMPLATE,
+    ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_CREATE_DECK,
+        open_design::HANDLER_CREATE_DECK,
+    ),
 ];
 
 /// Build the `ToolDispatcher` from the verified catalog and `extension_packages::SERVER_ENTRIES`.
@@ -424,7 +435,38 @@ pub fn build_tool_dispatcher(pool: PgPool, catalog: &BuiltinCatalog) -> Arc<Tool
         "inspect-session",
         Arc::new(SessionInspectorToolHandler { pool }),
     );
+    for tool in [OpenDesignTool::ChooseTemplate, OpenDesignTool::CreateDeck] {
+        dispatcher.attach(open_design::PACKAGE_ID, tool.id(), Arc::new(tool));
+    }
     Arc::new(dispatcher)
+}
+
+/// The pure `rox.open-design` tools: no host data in or out.
+#[derive(Clone, Copy)]
+enum OpenDesignTool {
+    ChooseTemplate,
+    CreateDeck,
+}
+
+impl OpenDesignTool {
+    fn id(self) -> &'static str {
+        match self {
+            Self::ChooseTemplate => open_design::TOOL_CHOOSE_TEMPLATE,
+            Self::CreateDeck => open_design::TOOL_CREATE_DECK,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl PackageToolHandler for OpenDesignTool {
+    async fn call(&self, call: HandlerCall<'_>) -> Result<PackageToolResult, ErrorCode> {
+        let output = match self {
+            Self::ChooseTemplate => open_design::choose_template(call.input),
+            Self::CreateDeck => open_design::create_deck(call.input),
+        }
+        .map_err(|_| ErrorCode::InvalidInput)?;
+        Ok(tool_result(output.text, output.data))
+    }
 }
 
 fn caller(user_id: &str) -> Result<RoxUserIdStr<'static>, RuntimeError> {

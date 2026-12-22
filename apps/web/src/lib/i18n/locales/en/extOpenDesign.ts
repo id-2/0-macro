@@ -29,6 +29,7 @@ export default {
   card_pick_failed: 'The choice could not be sent.',
   card_open_editor: 'Open editor',
   card_open_failed: 'The editor could not be opened.',
+  card_create_failed: 'The presentation could not be created.',
   gallery_title: 'Deck templates',
   gallery_choose: 'Choose a template to preview it.',
   gallery_use: 'Use template',

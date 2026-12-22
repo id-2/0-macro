@@ -1,82 +1,41 @@
-// Chat side of `rox.open-design`: the agent shows the template gallery
-// (`choose-template`), creates a deck from the pick (`create-deck`), and the
-// deck card opens the editor beside the chat once, then on request.
+// Chat side of `rox.open-design`. The agent tools run on the server
+// (crates/extensions/extension_packages/src/open_design) and only check their
+// input: `choose-template` shows the gallery card, whose pick reaches the
+// agent once as the next input; `create-deck` shows the deck card, which
+// creates the deck document once per call and opens it beside the chat.
 
-import type {
-  AgentToolHandler,
-  ChatCardProps,
-  Host,
-  ObjectRef,
-} from '@rox-one/extension-sdk';
-import { createSignal, onMount, Show } from 'solid-js';
+import type { ChatCardProps, Host, ObjectRef } from '@rox-one/extension-sdk';
+import { createResource, createSignal, Show } from 'solid-js';
 import { type TemplatePick, TemplateGallery } from './template-gallery';
-import { DECK_TEMPLATES, loadTemplateDeck } from './templates';
+import { loadTemplateDeck } from './templates';
 
 export const DECK_FILE_TYPE = 'oddeck';
 
-type ChooseInput = { topic: string };
-export type ChooseResult = {
-  topic: string;
-  templates: { id: string; name: string; tagline: string }[];
-};
+export type ChooseResult = { topic: string };
 export type TemplateAnswer = { templateId: string; topic: string };
+export type CreateResult = { templateId: string; title: string };
 
-type CreateInput = { templateId: string; title: string };
-export type DeckResult = { documentId: string; name: string; templateId: string };
-
-export const toolChooseTemplate: AgentToolHandler<
-  ChooseInput,
-  ChooseResult
-> = async (_host, { input }) => ({
-  topic: input.topic,
-  templates: DECK_TEMPLATES.map(({ id, name, tagline }) => ({
-    id,
-    name,
-    tagline,
-  })),
-});
-
-/** Repeating a call returns the deck it made instead of a second one. */
-export const toolCreateDeck: AgentToolHandler<
-  CreateInput,
-  DeckResult
-> = async (host, { callId, input }) => {
-  const key = `decks/${callId}`;
-  const made = (await host.storage.get(key)) as DeckResult | undefined;
-  if (made) return made;
-  if (!host.documents) throw new Error('documentCreate is not available');
-  const html = await loadTemplateDeck(input.templateId);
-  if (html === undefined) {
-    throw new Error(`unknown template ${input.templateId}`);
-  }
-  const ref = await host.documents.create({
-    name: input.title,
-    fileType: DECK_FILE_TYPE,
-    bytes: new TextEncoder().encode(html),
-  });
-  const deck = {
-    documentId: ref.id,
-    name: ref.title,
-    templateId: input.templateId,
-  };
-  await host.storage.set(key, deck);
-  return deck;
-};
+/** The card data of a tool result: the host may hand `{ text, data }` or the data. */
+export function cardData<T>(result: unknown): T {
+  return (
+    typeof result === 'object' && result !== null && 'data' in result
+      ? result.data
+      : result
+  ) as T;
+}
 
 export function TemplatePickerCard(
-  props: ChatCardProps<ChooseResult, TemplateAnswer>
+  props: ChatCardProps<unknown, TemplateAnswer>
 ) {
   const t = (key: string, values?: Record<string, string | number>) =>
     props.host.ui.t(key, values);
+  const topic = () => cardData<ChooseResult>(props.result).topic;
   const [picked, setPicked] = createSignal<string>();
   const [failed, setFailed] = createSignal(false);
   const pick = async (choice: TemplatePick) => {
     setPicked(choice.name);
     try {
-      await props.submit?.({
-        templateId: choice.templateId,
-        topic: props.result.topic,
-      });
+      await props.submit?.({ templateId: choice.templateId, topic: topic() });
     } catch {
       setFailed(true);
     }
@@ -95,7 +54,7 @@ export function TemplatePickerCard(
           </p>
         }
       >
-        <p>{t('card_pick_prompt', { topic: props.result.topic })}</p>
+        <p>{t('card_pick_prompt', { topic: topic() })}</p>
         <div class="h-96 border border-edge">
           <TemplateGallery t={t} onPick={(choice) => void pick(choice)} />
         </div>
@@ -104,64 +63,95 @@ export function TemplatePickerCard(
   );
 }
 
-function deckRef(result: DeckResult): ObjectRef<'document'> {
-  return { type: 'document', id: result.documentId, title: result.name };
-}
+type Deck = { ref: ObjectRef<'document'>; opened: boolean };
 
-/** Opens the deck beside the session; false when the host could not. */
-async function openDeck(
+/**
+ * The deck of one `create-deck` call, created on the first showing of its
+ * card and remembered by call id, so a reload or a second tab shows the same
+ * document instead of making another.
+ */
+async function deckOf(
   host: Host,
-  result: DeckResult,
-  beside: ObjectRef | undefined
-): Promise<boolean> {
-  if (!beside) return false;
-  try {
-    await host.ui.openBeside(deckRef(result), beside);
-    return true;
-  } catch {
-    return false;
-  }
+  callId: string,
+  request: CreateResult
+): Promise<Deck> {
+  const key = `decks/${callId}`;
+  const known = (await host.storage.get(key)) as Deck | undefined;
+  if (known) return known;
+  if (!host.documents) throw new Error('documentCreate is not available');
+  const html = await loadTemplateDeck(request.templateId);
+  if (html === undefined) throw new Error('unknown template');
+  const ref = await host.documents.create({
+    name: request.title,
+    fileType: DECK_FILE_TYPE,
+    bytes: new TextEncoder().encode(html),
+  });
+  const deck = { ref, opened: false };
+  await host.storage.set(key, deck);
+  return deck;
 }
 
 /**
- * The created deck. Rox opens it beside the chat the first time the card
- * shows; once that happened, closing the editor keeps it closed and the card
- * reopens the same document on request.
+ * The created deck. Rox opens it beside the chat the first time; once that
+ * happened, closing the editor keeps it closed, and the card reopens the
+ * same document on request.
  */
-export function DeckCard(props: ChatCardProps<DeckResult>) {
+export function DeckCard(props: ChatCardProps<unknown>) {
   const t = (key: string, values?: Record<string, string | number>) =>
     props.host.ui.t(key, values);
-  const [failed, setFailed] = createSignal(false);
-  const open = async () =>
-    setFailed(!(await openDeck(props.host, props.result, props.target)));
-  onMount(async () => {
-    const key = `opened/${props.result.documentId}`;
+  const request = () => cardData<CreateResult>(props.result);
+  const [openFailed, setOpenFailed] = createSignal(false);
+  const open = async (ref: ObjectRef<'document'>) => {
+    if (!props.target) return setOpenFailed(true);
     try {
-      if (await props.host.storage.get(key)) return;
-      await props.host.storage.set(key, true);
+      await props.host.ui.openBeside(ref, props.target);
+      setOpenFailed(false);
     } catch {
-      return;
+      setOpenFailed(true);
     }
-    await openDeck(props.host, props.result, props.target);
+  };
+  const [deck] = createResource(async () => {
+    try {
+      const made = await deckOf(props.host, props.callId, request());
+      if (!made.opened) {
+        await props.host.storage.set(`decks/${props.callId}`, {
+          ...made,
+          opened: true,
+        });
+        await open(made.ref);
+      }
+      return made;
+    } catch {
+      return null;
+    }
   });
   return (
     <div
       class="flex items-center gap-2 text-sm"
       data-testid="open-design-deck-card"
     >
-      <span class="truncate font-medium">{props.result.name}</span>
-      <Show when={failed()}>
+      <span class="truncate font-medium">{request().title}</span>
+      <Show when={deck.state === 'ready' && deck() === null}>
+        <span class="text-ink-muted" role="status">
+          {t('card_create_failed')}
+        </span>
+      </Show>
+      <Show when={openFailed()}>
         <span class="text-ink-muted" role="status">
           {t('card_open_failed')}
         </span>
       </Show>
-      <button
-        type="button"
-        class="ml-auto shrink-0 font-medium underline"
-        onClick={() => void open()}
-      >
-        {t('card_open_editor')}
-      </button>
+      <Show when={deck.state === 'ready' && deck()} keyed>
+        {(made) => (
+          <button
+            type="button"
+            class="ml-auto shrink-0 font-medium underline"
+            onClick={() => void open(made.ref)}
+          >
+            {t('card_open_editor')}
+          </button>
+        )}
+      </Show>
     </div>
   );
 }
