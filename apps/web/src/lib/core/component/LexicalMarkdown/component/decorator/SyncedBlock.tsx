@@ -399,14 +399,13 @@ function SourceBlockEditor(props: {
   fireAndForget(
     (async () => {
       const sync = await data.doInitialSync();
-      if (sync.isErr()) {
-        props.onSyncFailed();
-        return;
-      }
-      await loroManager.ingest({
-        kind: 'dss',
-        snapshot: sync.value.snapshot,
-      });
+      const ingested =
+        sync.isOk() &&
+        (await loroManager.ingest({
+          kind: 'dss',
+          snapshot: sync.value.snapshot,
+        }));
+      if (!ingested) props.onSyncFailed();
     })(),
     'synced-block-initial-sync'
   );
