@@ -17,7 +17,12 @@ use extension_packages::agent_session_inspector::{
     ToolCall as InspectorToolCall,
 };
 use extension_packages::agent_traces::{AgentTraces, ToolCall as TracesToolCall, scrub_text};
+use entity_access_core::models::{EditAccessLevel, EntityType, ViewAccessLevel};
+use entity_access_core::ports::EntityAccessService;
 use extension_packages::open_design;
+use model_owner::Owner;
+use rox_db_client::document::ConditionalSave;
+use s3_key::build_cloud_storage_bucket_document_key;
 use extension_packages::russian_glossary::{LocalGlossaryStore, RussianGlossary, SourceKind};
 use extensions::compose::BuiltinCatalog;
 use extensions::compose::dispatch::{HandlerCall, PackageToolHandler, ToolDispatcher};
@@ -29,6 +34,7 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::extensions_host_calls::{HostCallBackends, parse_task_status};
+use crate::service::s3::S3;
 use crate::extensions_runtime::{
     PgActivityBoardHost, PgTracesHost, RuntimeError, STORAGE_VALUE_MAX_BYTES, check_install_grant,
     compute_and_store_work_cost_report, has_session_access, load_projected_journal,
@@ -395,10 +401,28 @@ const LIVE_SERVER_TOOLS: &[(&str, &str, &str)] = &[
         open_design::TOOL_CREATE_DECK,
         open_design::HANDLER_CREATE_DECK,
     ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_READ_DECK,
+        open_design::HANDLER_READ_DECK,
+    ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_EDIT_DECK,
+        open_design::HANDLER_EDIT_DECK,
+    ),
 ];
 
 /// Build the `ToolDispatcher` from the verified catalog and `extension_packages::SERVER_ENTRIES`.
-pub fn build_tool_dispatcher(pool: PgPool, catalog: &BuiltinCatalog) -> Arc<ToolDispatcher> {
+pub fn build_tool_dispatcher<E>(
+    pool: PgPool,
+    catalog: &BuiltinCatalog,
+    s3: Arc<S3>,
+    access: Arc<E>,
+) -> Arc<ToolDispatcher>
+where
+    E: EntityAccessService + Send + Sync + 'static,
+{
     let entries = catalog.current_tool_entries();
     let mut allowed = Vec::new();
     for &(package_id, contribution_id, handler_name) in LIVE_SERVER_TOOLS {
@@ -438,7 +462,204 @@ pub fn build_tool_dispatcher(pool: PgPool, catalog: &BuiltinCatalog) -> Arc<Tool
     for tool in [OpenDesignTool::ChooseTemplate, OpenDesignTool::CreateDeck] {
         dispatcher.attach(open_design::PACKAGE_ID, tool.id(), Arc::new(tool));
     }
+    let deck_files = DeckFiles {
+        db: pool,
+        s3,
+        access,
+    };
+    dispatcher.attach(
+        open_design::PACKAGE_ID,
+        open_design::TOOL_READ_DECK,
+        Arc::new(DeckTool {
+            files: deck_files.clone(),
+            edit: false,
+        }),
+    );
+    dispatcher.attach(
+        open_design::PACKAGE_ID,
+        open_design::TOOL_EDIT_DECK,
+        Arc::new(DeckTool {
+            files: deck_files,
+            edit: true,
+        }),
+    );
     Arc::new(dispatcher)
+}
+
+/// The stored file of an Open Design deck, read and saved as the person, the
+/// way `PUT /documents/{id}/file` saves it: a new version only on top of the
+/// version that was read.
+struct DeckFiles<E> {
+    db: PgPool,
+    s3: Arc<S3>,
+    access: Arc<E>,
+}
+
+impl<E> Clone for DeckFiles<E> {
+    fn clone(&self) -> Self {
+        Self {
+            db: self.db.clone(),
+            s3: self.s3.clone(),
+            access: self.access.clone(),
+        }
+    }
+}
+
+/// The latest version of a deck document.
+struct DeckFile {
+    owner: Owner,
+    version: i64,
+    html: String,
+}
+
+fn deck_tool_error(message: impl Into<String>) -> PackageToolResult {
+    PackageToolResult {
+        text: message.into(),
+        data: None,
+    }
+}
+
+impl<E: EntityAccessService + Send + Sync + 'static> DeckFiles<E> {
+    /// The deck's latest version, when the person may view (or with `edit`,
+    /// edit) it and it is an Open Design deck. Any other document is
+    /// `not_found`, so a call learns nothing about it.
+    async fn read(
+        &self,
+        user: &RoxUserIdStr<'static>,
+        document_id: &str,
+        edit: bool,
+    ) -> Result<DeckFile, ErrorCode> {
+        let access = if edit {
+            self.access
+                .generate_entity_access_receipt::<EditAccessLevel>(
+                    &user.0,
+                    None,
+                    document_id,
+                    EntityType::Document,
+                )
+                .await
+                .map(drop)
+        } else {
+            self.access
+                .generate_entity_access_receipt::<ViewAccessLevel>(
+                    &user.0,
+                    None,
+                    document_id,
+                    EntityType::Document,
+                )
+                .await
+                .map(drop)
+        };
+        access.map_err(|_| ErrorCode::NotFound)?;
+        let row = sqlx::query(
+            r#"SELECT d.owner, (
+                   SELECT i.id FROM "DocumentInstance" i
+                   WHERE i."documentId" = d.id
+                   ORDER BY i."createdAt" DESC, i.id DESC LIMIT 1
+               ) AS version
+               FROM "Document" d
+               WHERE d.id = $1 AND d."deletedAt" IS NULL AND d."fileType" = $2"#,
+        )
+        .bind(document_id)
+        .bind(open_design::DECK_FILE_TYPE)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|_| ErrorCode::HostUnavailable)?
+        .ok_or(ErrorCode::NotFound)?;
+        let owner: String = row.try_get("owner").map_err(|_| ErrorCode::HostUnavailable)?;
+        let owner = Owner::from_principal_str(&owner).map_err(|_| ErrorCode::HostUnavailable)?;
+        let version: i64 = row
+            .try_get::<Option<i64>, _>("version")
+            .map_err(|_| ErrorCode::HostUnavailable)?
+            .ok_or(ErrorCode::NotFound)?;
+        let key = build_cloud_storage_bucket_document_key(&owner, document_id, version);
+        let bytes = self
+            .s3
+            .get_document(&key)
+            .await
+            .map_err(|_| ErrorCode::HostUnavailable)?;
+        let html = String::from_utf8(bytes).map_err(|_| ErrorCode::InvalidInput)?;
+        Ok(DeckFile {
+            owner,
+            version,
+            html,
+        })
+    }
+
+    /// Stores `html` as the version after `read`, or `Err(latest)` when the
+    /// deck was saved in between.
+    async fn save(
+        &self,
+        document_id: &str,
+        read: &DeckFile,
+        html: String,
+    ) -> Result<Result<i64, i64>, ErrorCode> {
+        let saved =
+            rox_db_client::document::save_document_if_latest(&self.db, document_id, read.version)
+                .await
+                .map_err(|_| ErrorCode::HostUnavailable)?;
+        let (version, owner) = match saved {
+            ConditionalSave::Saved {
+                document_version_id,
+                owner,
+            } => (document_version_id, owner),
+            ConditionalSave::Conflict { latest } => return Ok(Err(latest)),
+        };
+        let key = build_cloud_storage_bucket_document_key(&owner, document_id, version);
+        if let Err(error) = self.s3.upload_document(&key, html.into_bytes()).await {
+            tracing::error!(error = ?error, "unable to upload the edited deck");
+            // Never leave a version that has no file behind.
+            if let Err(error) = rox_db_client::document::delete_document_version(
+                &self.db,
+                document_id,
+                version,
+                open_design::DECK_FILE_TYPE,
+            )
+            .await
+            {
+                tracing::error!(error = ?error, "unable to delete the deck version without a file");
+            }
+            return Err(ErrorCode::HostUnavailable);
+        }
+        Ok(Ok(version))
+    }
+}
+
+/// `read-deck` and `edit-deck` of `rox.open-design`.
+struct DeckTool<E> {
+    files: DeckFiles<E>,
+    edit: bool,
+}
+
+#[async_trait::async_trait]
+impl<E: EntityAccessService + Send + Sync + 'static> PackageToolHandler for DeckTool<E> {
+    async fn call(&self, call: HandlerCall<'_>) -> Result<PackageToolResult, ErrorCode> {
+        let document_id =
+            open_design::deck_document_id(call.input).map_err(|_| ErrorCode::InvalidInput)?;
+        if !self.edit {
+            let deck = self.files.read(call.user_id, &document_id, false).await?;
+            let output = open_design::read_deck_output(&document_id, deck.version, &deck.html);
+            return Ok(tool_result(output.text, output.data));
+        }
+        let replacements =
+            open_design::deck_replacements(call.input).map_err(|_| ErrorCode::InvalidInput)?;
+        let deck = self.files.read(call.user_id, &document_id, true).await?;
+        let html = match open_design::replace_text(&deck.html, &replacements) {
+            Ok(html) => html,
+            // The model fixes its quote; nothing was saved.
+            Err(error) => return Ok(deck_tool_error(open_design::edit_error_text(&error))),
+        };
+        match self.files.save(&document_id, &deck, html).await? {
+            Ok(version) => {
+                let output =
+                    open_design::edit_deck_output(&document_id, version, replacements.len());
+                Ok(tool_result(output.text, output.data))
+            }
+            Err(latest) => Ok(deck_tool_error(format!(
+                "The deck was saved as version {latest} while this change was made; nothing was saved. Call read-deck and repeat the change."
+            ))),
+        }
+    }
 }
 
 /// The pure `rox.open-design` tools: no host data in or out.

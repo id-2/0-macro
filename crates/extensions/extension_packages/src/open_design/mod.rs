@@ -6,9 +6,11 @@
 //! it beside the chat. Neither tool reads or writes host data, so a repeated
 //! call has no second effect.
 
+mod deck_text;
 #[cfg(test)]
 mod test;
 
+pub use deck_text::{EditError, Replacement, deck_text, replace_text};
 use serde_json::{Value, json};
 
 /// Package id of the manifest.
@@ -19,6 +21,21 @@ pub const HANDLER_CHOOSE_TEMPLATE: &str = "toolChooseTemplate";
 /// Contribution id and handler of the deck tool.
 pub const TOOL_CREATE_DECK: &str = "create-deck";
 pub const HANDLER_CREATE_DECK: &str = "toolCreateDeck";
+/// Contribution id and handler of the deck reading tool.
+pub const TOOL_READ_DECK: &str = "read-deck";
+pub const HANDLER_READ_DECK: &str = "toolReadDeck";
+/// Contribution id and handler of the deck text editing tool.
+pub const TOOL_EDIT_DECK: &str = "edit-deck";
+pub const HANDLER_EDIT_DECK: &str = "toolEditDeck";
+
+/// The file type of an Open Design deck document.
+pub const DECK_FILE_TYPE: &str = "oddeck";
+/// Most deck text `read-deck` returns, in bytes.
+pub const MAX_DECK_TEXT_BYTES: usize = 12 * 1024;
+/// Most changes in one `edit-deck` call.
+pub const MAX_REPLACEMENTS: usize = 50;
+/// Longest `find` or `replace`, in characters.
+pub const MAX_REPLACEMENT_CHARS: usize = 2000;
 
 /// Longest topic, in characters, as the manifest's input schema.
 pub const MAX_TOPIC_CHARS: usize = 500;
@@ -119,4 +136,73 @@ pub fn create_deck(input: &Value) -> Result<ToolOutput, InvalidInput> {
         ),
         data: json!({ "templateId": template_id, "title": title }),
     })
+}
+
+/// The document id of a `read-deck` or `edit-deck` call.
+pub fn deck_document_id(input: &Value) -> Result<String, InvalidInput> {
+    input
+        .get("documentId")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty() && id.len() <= 64)
+        .map(str::to_owned)
+        .ok_or(InvalidInput("documentId"))
+}
+
+/// The changes of an `edit-deck` call.
+pub fn deck_replacements(input: &Value) -> Result<Vec<Replacement>, InvalidInput> {
+    let items = input
+        .get("replacements")
+        .and_then(Value::as_array)
+        .filter(|items| !items.is_empty() && items.len() <= MAX_REPLACEMENTS)
+        .ok_or(InvalidInput("replacements"))?;
+    items
+        .iter()
+        .map(|item| {
+            let field = |key: &'static str| {
+                item.get(key)
+                    .and_then(Value::as_str)
+                    .filter(|text| text.chars().count() <= MAX_REPLACEMENT_CHARS)
+                    .map(str::to_owned)
+                    .ok_or(InvalidInput("replacements"))
+            };
+            Ok(Replacement {
+                find: field("find")?,
+                replace: field("replace")?,
+            })
+        })
+        .collect()
+}
+
+/// `read-deck`: the deck's text for the model.
+pub fn read_deck_output(document_id: &str, version: i64, html: &str) -> ToolOutput {
+    let text = deck_text(html, MAX_DECK_TEXT_BYTES);
+    ToolOutput {
+        text: format!(
+            "Deck {document_id}, version {version}. Its visible text, one run per line; quote a run exactly in edit-deck:\n{text}"
+        ),
+        data: json!({ "documentId": document_id, "version": version }),
+    }
+}
+
+/// `edit-deck`: what the model and the card learn after a saved change.
+pub fn edit_deck_output(document_id: &str, version: i64, changes: usize) -> ToolOutput {
+    ToolOutput {
+        text: format!(
+            "Saved {changes} text change(s) to deck {document_id} as version {version}. An open editor shows the new version once it reloads."
+        ),
+        data: json!({ "documentId": document_id, "version": version }),
+    }
+}
+
+/// The model-facing reason an `edit-deck` change was refused.
+pub fn edit_error_text(error: &EditError) -> String {
+    match error {
+        EditError::Empty(index) => format!("replacement {index}: find is empty"),
+        EditError::NotFound(index) => format!(
+            "replacement {index}: find is not in the deck text as one run; call read-deck and quote a run exactly"
+        ),
+        EditError::Ambiguous(index) => {
+            format!("replacement {index}: find occurs more than once; quote more of the run")
+        }
+    }
 }

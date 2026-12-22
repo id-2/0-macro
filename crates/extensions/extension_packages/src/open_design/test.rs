@@ -51,3 +51,86 @@ fn choose_template_hands_the_topic_to_the_card() {
     assert!(output.text.contains("zhangzara-coral (Coral)"));
     assert_eq!(choose_template(&json!({})), Err(InvalidInput("topic")));
 }
+
+const DECK: &str = r#"<!doctype html><html><head><title>T</title><style>.a{content:"Old"}</style></head><body><!-- Old --><section data-x="Old"><h1>Old title</h1><p>Tom &amp; Jerry</p><p>Q3 &lt;draft&gt;</p></section><script>const s = "Old title";</script></body></html>"#;
+
+#[test]
+fn deck_text_is_only_visible_text() {
+    assert_eq!(
+        deck_text(DECK, 1024),
+        "Old title\nTom & Jerry\nQ3 <draft>\n"
+    );
+    assert_eq!(deck_text(DECK, 5), "Old t");
+}
+
+#[test]
+fn replace_text_changes_only_text_runs() {
+    let edited = replace_text(
+        DECK,
+        &[
+            Replacement {
+                find: "Old title".into(),
+                replace: "New <b>".into(),
+            },
+            Replacement {
+                find: "Tom & Jerry".into(),
+                replace: "A & B".into(),
+            },
+        ],
+    )
+    .unwrap();
+    assert!(edited.contains("<h1>New &lt;b&gt;</h1><p>A &amp; B</p>"));
+    // Markup, comments, styles and scripts keep their "Old".
+    assert!(edited.contains(r#"data-x="Old""#));
+    assert!(edited.contains("<!-- Old -->"));
+    assert!(edited.contains(r#"content:"Old""#));
+    assert!(edited.contains(r#"const s = "Old title";"#));
+}
+
+#[test]
+fn replace_text_refuses_missing_ambiguous_and_overlapping_finds() {
+    let one = |find: &str| Replacement {
+        find: find.into(),
+        replace: "x".into(),
+    };
+    assert_eq!(
+        replace_text(DECK, &[one("Nope")]),
+        Err(EditError::NotFound(0))
+    );
+    assert_eq!(
+        replace_text(DECK, &[one("data-x")]),
+        Err(EditError::NotFound(0))
+    );
+    assert_eq!(
+        replace_text(DECK, &[one("Old title Tom")]),
+        Err(EditError::NotFound(0))
+    );
+    assert_eq!(
+        replace_text(DECK, &[one("Q"), one("e")]),
+        Err(EditError::Ambiguous(1))
+    );
+    assert_eq!(
+        replace_text(DECK, &[one("Old"), one("Old title")]),
+        Err(EditError::Ambiguous(1))
+    );
+    assert_eq!(replace_text(DECK, &[one("")]), Err(EditError::Empty(0)));
+}
+
+#[test]
+fn edit_input_is_bounded() {
+    assert_eq!(
+        deck_replacements(&json!({ "replacements": [{ "find": "a", "replace": "b" }] })),
+        Ok(vec![Replacement {
+            find: "a".into(),
+            replace: "b".into()
+        }])
+    );
+    assert_eq!(
+        deck_replacements(&json!({ "replacements": [] })),
+        Err(InvalidInput("replacements"))
+    );
+    assert_eq!(
+        deck_document_id(&json!({})),
+        Err(InvalidInput("documentId"))
+    );
+}
