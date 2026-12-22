@@ -100,6 +100,11 @@ export function MailPane(props: { agent: TeamAgent }) {
   // The address and the first page of mail come in one read.
   const { query: mailbox } = useTeamAgentMailbox(() => props.agent.userId);
   const [openId, setOpenId] = createSignal<string>();
+  // The revoke's own answer, shown at once even if the reread fails.
+  const [revokedNow, setRevokedNow] = createSignal<{
+    agent: string;
+    at: string;
+  }>();
   const current = () => mailbox.data ?? undefined;
   const address = () => current()?.address ?? undefined;
   const failedSetup = () => {
@@ -173,21 +178,35 @@ export function MailPane(props: { agent: TeamAgent }) {
                 )}
               </Show>
               <Show
-                when={current()?.revokedAt}
+                when={
+                  current()?.revokedAt ??
+                  (revokedNow()?.agent === props.agent.userId
+                    ? revokedNow()?.at
+                    : undefined)
+                }
                 fallback={
                   <RevokeAddressButton
                     agentUserId={props.agent.userId}
                     name={props.agent.name}
-                    onRevoked={() =>
+                    onRevoked={(revokedAt) => {
+                      setRevokedNow({
+                        agent: props.agent.userId,
+                        at: revokedAt,
+                      });
                       fireAndForget(
                         mailbox.refetch({ requestPolicy: 'network-only' }),
                         'team-agent-mail-revoked'
-                      )
-                    }
+                      );
+                    }}
                   />
                 }
               >
-                {(revokedAt) => <RevokedNotice revokedAt={revokedAt()} />}
+                {(revokedAt) => (
+                  <RevokedNotice
+                    revokedAt={revokedAt()}
+                    focusOnMount={revokedNow()?.agent === props.agent.userId}
+                  />
+                )}
               </Show>
               {/* The address stays on top while a message is open. */}
               <Show

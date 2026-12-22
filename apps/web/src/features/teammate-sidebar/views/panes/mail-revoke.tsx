@@ -5,7 +5,15 @@ import { teamAgentKeys } from '@queries/team-agents/keys';
 import { teamAgentsClient } from '@service-auth/team-agents';
 import { useQuery } from '@tanstack/solid-query';
 import { ActionDialogShell, Button, Dialog } from '@ui';
-import { createSignal, For, Match, onCleanup, Show, Switch } from 'solid-js';
+import {
+  createSignal,
+  For,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from 'solid-js';
 
 function formatWhen(value: string | null | undefined): string {
   if (!value) return '';
@@ -17,10 +25,25 @@ function formatWhen(value: string | null | undefined): string {
   }).format(new Date(value));
 }
 
-/** Where a revoked address stands, under the address. */
-export function RevokedNotice(props: { revokedAt: string }) {
+/**
+ * Where a revoked address stands, under the address. Right after a revoke it
+ * takes the focus, since the revoke button and its dialog are gone.
+ */
+export function RevokedNotice(props: {
+  revokedAt: string;
+  focusOnMount?: boolean;
+}) {
+  let notice: HTMLParagraphElement | undefined;
+  onMount(() => {
+    if (props.focusOnMount) notice?.focus();
+  });
   return (
-    <p data-teammate-mail-revoked class="px-4 pb-3 text-xs text-ink-muted">
+    <p
+      ref={notice}
+      tabIndex={-1}
+      data-teammate-mail-revoked
+      class="px-4 pb-3 text-xs text-ink-muted outline-none"
+    >
       {t('teammateSidebar.mailRevoked', { date: formatWhen(props.revokedAt) })}
     </p>
   );
@@ -34,12 +57,14 @@ export function RevokedNotice(props: { revokedAt: string }) {
 export function RevokeAddressButton(props: {
   agentUserId: string;
   name: string;
-  onRevoked: () => void;
+  onRevoked: (revokedAt: string) => void;
 }) {
   const [open, setOpen] = createSignal(false);
+  let trigger: HTMLButtonElement | undefined;
   return (
     <>
       <Button
+        ref={trigger}
         data-teammate-mail-revoke
         size="sm"
         variant="ghost"
@@ -54,6 +79,13 @@ export function RevokeAddressButton(props: {
           name={props.name}
           onClose={() => setOpen(false)}
           onRevoked={props.onRevoked}
+          onCloseAutoFocus={(event) => {
+            // The trigger is gone once the address is revoked.
+            if (trigger?.isConnected) {
+              event.preventDefault();
+              trigger.focus();
+            }
+          }}
         />
       </Show>
     </>
@@ -64,14 +96,19 @@ function RevokeDialog(props: {
   agentUserId: string;
   name: string;
   onClose: () => void;
-  onRevoked: () => void;
+  onRevoked: (revokedAt: string) => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
+  // Never from a cache: the revoke is confirmed against what depends on the
+  // address now.
   const dependents = useQuery(() => ({
     queryKey: teamAgentKeys.mailboxDependents(props.agentUserId).queryKey,
     queryFn: () =>
       throwOnErr(() => teamAgentsClient.mailboxDependents(props.agentUserId)),
     staleTime: 0,
+    gcTime: 0,
   }));
+  const fresh = () => dependents.isSuccess && !dependents.isFetching;
   const [pending, setPending] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   let disposed = false;
@@ -93,9 +130,11 @@ function RevokeDialog(props: {
     setPending(true);
     setFailed(false);
     try {
-      await throwOnErr(() => teamAgentsClient.revokeMailbox(props.agentUserId));
+      const revoked = await throwOnErr(() =>
+        teamAgentsClient.revokeMailbox(props.agentUserId)
+      );
       if (disposed) return;
-      props.onRevoked();
+      props.onRevoked(revoked.revokedAt);
       props.onClose();
     } catch {
       if (!disposed) setFailed(true);
@@ -110,6 +149,7 @@ function RevokeDialog(props: {
       onOpenChange={(next) => {
         if (!next && !pending()) props.onClose();
       }}
+      onCloseAutoFocus={props.onCloseAutoFocus}
       position="center"
       class="w-110"
       visibleScrim
@@ -123,7 +163,7 @@ function RevokeDialog(props: {
           </ActionDialogShell.Header>
           <p class="text-sm">{t('teammateSidebar.mailRevokeBody')}</p>
           <Switch>
-            <Match when={dependents.isPending}>
+            <Match when={!fresh() && !dependents.isError}>
               <p class="text-sm text-ink-muted">
                 {t('teammateSidebar.mailRevokeChecking')}
               </p>
@@ -143,10 +183,25 @@ function RevokeDialog(props: {
                 <div data-teammate-mail-dependents class="flex flex-col gap-3">
                   <DependentList
                     title={t('teammateSidebar.mailRevokeQueued')}
-                    items={found().queuedSends.map(
-                      (send) =>
-                        `${send.subject} → ${send.recipients.join(', ')}`
-                    )}
+                    items={found()
+                      .queuedSends.filter((send) => send.sendState === 'queued')
+                      .map((send) =>
+                        t('teammateSidebar.mailRevokeSend', {
+                          subject: send.subject,
+                          recipients: send.recipients.join(', '),
+                        })
+                      )}
+                  />
+                  <DependentList
+                    title={t('teammateSidebar.mailRevokeSending')}
+                    items={found()
+                      .queuedSends.filter((send) => send.sendState !== 'queued')
+                      .map((send) =>
+                        t('teammateSidebar.mailRevokeSend', {
+                          subject: send.subject,
+                          recipients: send.recipients.join(', '),
+                        })
+                      )}
                   />
                   <DependentList
                     title={t('teammateSidebar.mailRevokeExpected')}
@@ -189,7 +244,7 @@ function RevokeDialog(props: {
           <Button
             type="button"
             variant="danger"
-            disabled={pending() || !dependents.isSuccess}
+            disabled={pending() || !fresh()}
             onClick={() =>
               fireAndForget(revoke(), 'teammate-sidebar.revoke-mail-address')
             }
@@ -211,7 +266,7 @@ function DependentList(props: { title: string; items: string[] }) {
         <h3 class="text-xs font-medium text-ink-muted">{props.title}</h3>
         <ul class="flex flex-col gap-0.5 text-sm">
           <For each={props.items}>
-            {(item) => <li class="truncate">{item}</li>}
+            {(item) => <li class="break-words">{item}</li>}
           </For>
         </ul>
       </section>

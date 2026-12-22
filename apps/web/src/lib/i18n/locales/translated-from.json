@@ -10845,6 +10845,8 @@
     "teammateSidebar.mailRevokeChecking": "0003fc872d",
     "teammateSidebar.mailRevokeCheckFailed": "d2f642ebaa",
     "teammateSidebar.mailRevokeNothing": "cd36871851",
+    "teammateSidebar.mailRevokeSending": "5fef2914ca",
+    "teammateSidebar.mailRevokeSend": "eae34384f7",
     "teammateSidebar.mailRevokeQueued": "c9584b618c",
     "teammateSidebar.mailRevokeExpected": "e56eab3785",
     "teammateSidebar.mailRevokeExpectation": "39f422e3ac",

@@ -88,6 +88,9 @@ export default {
   mailRevokeNothing: 'Nothing else uses this address.',
   /** Sends past a cap that the revoke fails. */
   mailRevokeQueued: 'Queued sends that will fail',
+  /** Sends handed to the mail provider already; the revoke can't stop them. */
+  mailRevokeSending: 'Being sent now; these may still go out',
+  mailRevokeSend: '{{subject}}, to {{recipients}}',
   /** Domains whose mail the agent is waiting for. */
   mailRevokeExpected: 'Mail it is waiting for',
   mailRevokeExpectation: '{{domain}}, until {{time}}',

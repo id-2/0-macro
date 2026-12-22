@@ -76,6 +76,8 @@ export default {
   mailRevokeCheckFailed: 'Не удалось проверить, что использует этот адрес.',
   mailRevokeNothing: 'Больше ничего не использует этот адрес.',
   mailRevokeQueued: 'Письма в очереди, которые не уйдут',
+  mailRevokeSending: 'Уже отправляются; эти письма могут уйти',
+  mailRevokeSend: '{{subject}}, кому: {{recipients}}',
   mailRevokeExpected: 'Ожидаемые письма',
   mailRevokeExpectation: '{{domain}}, до {{time}}',
   mailRevokeRoutines: 'Рутины, которые могут отправлять с него',
