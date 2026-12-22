@@ -375,6 +375,43 @@ archive, plan and credential arguments. Cancellation retains accepted mail;
 it never performs a destructive rollback. A completed occurrence that the user
 subsequently deleted is reported as `deleted_after_import`, never recreated.
 
+### Catch up and roll back
+
+A plan made from an IMAP snapshot's `.source.json` carries the snapshot's
+source key and, per source folder, its UIDVALIDITY and highest UID. Rox stores
+that cursor on the job. After switching, fetch the cursor that completed jobs
+of the same source reached and take a catch-up snapshot of only newer mail
+into a new output directory, with the same `--source` tag and account:
+
+```sh
+python3 tooling/mail_archive/rox_import.py cursor ./rox-plan.json \
+  --credentials ./session.json --output ./cursor.json
+python3 tooling/mail_archive/imap_source.py ... --since ./cursor.json --output ./catch-up
+```
+
+Then archive, plan and apply the catch-up as above. A folder whose UIDVALIDITY
+changed is read in full. Rox never imports an occurrence twice for one source
+and mailbox: an occurrence an earlier job imported is marked `duplicate` in the
+new job, is not uploaded and is reported as `already_imported`, including when
+the owner has since deleted that message. Cancelled and rolled-back jobs do not
+advance the cursor.
+
+`rollback` undoes one finished (completed or cancelled) job. `--preview`
+counts what it would do without changing anything:
+
+```sh
+python3 tooling/mail_archive/rox_import.py rollback ./rox-plan.json \
+  --credentials ./session.json --preview
+python3 tooling/mail_archive/rox_import.py rollback ./rox-plan.json \
+  --credentials ./session.json
+```
+
+It removes only messages this job created that are still as imported. A
+message the owner moved, labelled, starred or replied to is kept and listed in
+`kept`; occurrences another job created and messages already deleted are only
+counted. Labels the import created stay. A repeat returns the same report and
+removes nothing; a rolled-back occurrence can be imported again by a later job.
+
 The client opts in to a compact `ImportItemReceipt` on uploads with
 `PUT /email/imports/{job}/items/{key}?receipt=item`. On servers that support
 compact receipts, this PUT and `GET /email/imports/{job}/items/{key}` return
@@ -459,6 +496,27 @@ source_metadata invalid_plan
 >>> rejected = subprocess.run([sys.executable, "-B", rox_import.__file__, "apply", str(root / "unopened-archive.db"), str(root / "bad-keywords.json"), "--credentials", str(root / "unopened-credentials.json")], capture_output=True, text=True, check=False)
 >>> rejected.returncode, json.loads(rejected.stdout), rejected.stderr
 (1, {'ok': False, 'error': 'invalid_plan'}, '')
+>>> source = {"key": "a" * 64, "folders": [{"folder": "b" * 64, "uidvalidity": 7, "last_uid": 12}]}
+>>> sourced = rox_import.manifest_from_rows(saved["source_rows"], saved["manifest"]["target_link_id"], saved["manifest"]["id"], saved["manifest"]["fallback_received_at"], source)
+>>> sourced["source"] == source, {k: v for k, v in sourced.items() if k != "source"} == saved["manifest"]
+(True, True)
+>>> for bad in ({"key": "a/b", "folders": []}, {"key": "a", "folders": [{"folder": "b", "uidvalidity": 0, "last_uid": 1}]}, {"key": "a", "folders": [source["folders"][0]] * 2}):
+...     try:
+...         rox_import.source_cursor(bad)
+...     except TransferError as error:
+...         print(error)
+invalid_source_cursor
+invalid_source_cursor
+invalid_source_cursor
+>>> first_key = saved["manifest"]["entries"][0]["key"]
+>>> rolled = rox_import.rollback_report({"job_id": saved["manifest"]["id"], "state": "rolled_back", "preview": False, "removed": 1, "duplicates": 0, "already_deleted": 0, "kept": [{"key": first_key, "message_id": "00000000-0000-4000-8000-000000000002"}]}, saved["manifest"])
+>>> rolled["removed"], rolled["kept"] == [{"ref": first_key, "reason": "changed_since_import"}]
+(1, True)
+>>> try:
+...     rox_import.rollback_report({**rolled, "job_id": saved["manifest"]["id"], "kept": [{"key": "unknown", "message_id": "00000000-0000-4000-8000-000000000002"}]}, saved["manifest"])
+... except TransferError as error:
+...     print(error)
+invalid_receipt
 >>> from urllib.parse import urlsplit
 >>> class Target(rox_import.RoxClient):
 ...     item_get_error = None

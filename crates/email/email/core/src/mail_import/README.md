@@ -56,6 +56,25 @@ its report may contain both imported and failed occurrences. A corrected
 permanent failure needs a new manifest. Cancelling stops further commits and
 retains mail already imported.
 
+A manifest may name its `source`: an opaque account key and, per source folder,
+UIDVALIDITY and the highest UID read. Completed jobs' highest positions per
+folder and UIDVALIDITY form the catch-up cursor. Within one source and mailbox
+an occurrence key imports once: when a job is created, and again under the link
+lock before staging and commit, an occurrence an earlier job created becomes an
+imported `duplicate` item pointing at that message, so it is never uploaded or
+revived after deletion. A job whose every occurrence is a duplicate completes
+when started.
+
+Rollback (`rollback_state`, `rollback_outcome`) applies to a completed or
+cancelled job and holds the link and job locks, then the message rows. It
+removes a message the job created only when its labels (read state aside),
+star, thread and replies are as imported; otherwise the message is kept and
+reported. Duplicates and already deleted messages are counted, never touched.
+Outcomes are stored per item and the job becomes terminal `rolled_back`, so a
+repeat only re-reads the report. Deleting a message queues its imported objects
+for deferred cleanup through the existing source-blob trigger; labels and
+contacts the import created stay. A removed occurrence may be imported again.
+
 SHA-256 checks, MIME decoding and attachment hashing run on a blocking worker,
 outside the async request executor. Each service instance admits at most two
 uploads through parsing, object storage and commit; excess requests receive a

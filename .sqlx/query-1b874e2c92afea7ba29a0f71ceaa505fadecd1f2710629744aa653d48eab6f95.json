@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_import_jobs SET state = 'rolled_back', updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b874e2c92afea7ba29a0f71ceaa505fadecd1f2710629744aa653d48eab6f95"
+}

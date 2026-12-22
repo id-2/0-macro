@@ -340,6 +340,7 @@ mod historical_import {
                 Utc::now().timestamp_micros(),
             )
             .unwrap(),
+            source: None,
         }
     }
     fn message(manifest: &CreateImport, entry: &ImportEntry) -> Message {
@@ -1387,6 +1388,245 @@ mod historical_import {
             (1, 1, 0)
         );
         assert!(completed.entries[0].message_id.is_none());
+        Ok(())
+    }
+
+    fn keyed(target: Uuid, keys: &[&str], last_uid: u32) -> CreateImport {
+        let mut input = manifest(target);
+        let template = input.entries[0].clone();
+        input.entries = keys
+            .iter()
+            .map(|key| ImportEntry {
+                key: (*key).into(),
+                folders: vec!["Inbox".into()],
+                is_starred: false,
+                ..template.clone()
+            })
+            .collect();
+        input.source = Some(ImportSource {
+            key: "source-a".into(),
+            folders: vec![ImportSourceFolder {
+                folder: "inbox".into(),
+                uidvalidity: 7,
+                last_uid,
+            }],
+        });
+        input
+    }
+
+    async fn import_pending(
+        repo: &EmailPgRepo,
+        owner: &RoxUserIdStr<'static>,
+        input: &CreateImport,
+    ) -> anyhow::Result<ImportJob> {
+        let job = repo.control(owner, input.id, ImportAction::Start).await?;
+        for (entry, item) in input.entries.iter().zip(&job.entries) {
+            if item.state != ImportItemState::Pending {
+                continue;
+            }
+            let references = blobs(input, entry);
+            repo.stage(owner, input.id, &entry.key, &references, ImportReceiptKind::Item)
+                .await?;
+            let mut imported = message(input, entry);
+            imported.is_starred = entry.is_starred;
+            repo.commit(
+                owner,
+                input.id,
+                &entry.key,
+                imported,
+                &references,
+                ImportReceiptKind::Item,
+            )
+            .await?;
+        }
+        Ok(ImportRepository::get(repo, owner, input.id).await?)
+    }
+
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
+    async fn historical_import_catch_up_skips_imported_occurrences_and_rollback_keeps_changed_mail(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        let messages = || async {
+            sqlx::query_scalar!(
+                r#"SELECT count(*) AS "count!" FROM email_messages WHERE link_id = $1"#,
+                target
+            )
+            .fetch_one(&pool)
+            .await
+        };
+
+        let first = keyed(target, &["k1", "k2"], 2);
+        ImportRepository::create(&repo, &owner, &first).await?;
+        let first_job = import_pending(&repo, &owner, &first).await?;
+        assert_eq!(first_job.state, ImportState::Completed);
+        assert_eq!(messages().await?, 2);
+        let cursor = repo.source_cursor(&owner, target, "source-a").await?;
+        assert_eq!(cursor.folders, first.source.as_ref().unwrap().folders);
+
+        // A catch-up of the same source imports only the three new occurrences.
+        let catch_up = keyed(target, &["k1", "k2", "k3", "k4", "k5"], 5);
+        let planned = ImportRepository::create(&repo, &owner, &catch_up).await?;
+        assert_eq!((planned.counts.duplicates, planned.counts.pending), (2, 3));
+        let done = import_pending(&repo, &owner, &catch_up).await?;
+        assert_eq!(done.state, ImportState::Completed);
+        assert_eq!(messages().await?, 5);
+        assert_eq!(done.entries[0].message_id, first_job.entries[0].message_id);
+        assert_eq!(
+            repo.source_cursor(&owner, target, "source-a").await?.folders[0].last_uid,
+            5
+        );
+
+        // The owner labels one created message and stars another.
+        let k3 = done.entries[2].message_id.unwrap();
+        let k4 = done.entries[3].message_id.unwrap();
+        let k5 = done.entries[4].message_id.unwrap();
+        let work = Uuid::now_v7();
+        sqlx::query!(
+            "INSERT INTO email_labels (id,link_id,provider_label_id,name,type) VALUES ($1,$2,'Work','Work','User')",
+            work,
+            target
+        )
+        .execute(&pool)
+        .await?;
+        sqlx::query!(
+            "INSERT INTO email_message_labels (message_id,label_id) VALUES ($1,$2)",
+            k3,
+            work
+        )
+        .execute(&pool)
+        .await?;
+        sqlx::query!("UPDATE email_messages SET is_starred = true WHERE id = $1", k4)
+            .execute(&pool)
+            .await?;
+        // Reading is not a change.
+        sqlx::query!("UPDATE email_messages SET is_read = true WHERE id = $1", k5)
+            .execute(&pool)
+            .await?;
+
+        let stranger = RoxUserIdStr::try_from_email("stranger@example.invalid")?;
+        assert!(repo.rollback(&stranger, catch_up.id, false).await.is_err());
+        assert!(repo.rollback(&stranger, catch_up.id, true).await.is_err());
+        let unfinished = keyed(target, &["k9"], 9);
+        ImportRepository::create(&repo, &owner, &unfinished).await?;
+        assert!(matches!(
+            repo.rollback(&owner, unfinished.id, false).await,
+            Err(ImportError::Conflict(_))
+        ));
+
+        let kept = vec![
+            ImportRollbackKept {
+                key: "k3".into(),
+                message_id: k3,
+            },
+            ImportRollbackKept {
+                key: "k4".into(),
+                message_id: k4,
+            },
+        ];
+        let preview = repo.rollback(&owner, catch_up.id, true).await?;
+        assert!(preview.preview);
+        assert_eq!((preview.removed, preview.duplicates), (1, 2));
+        assert_eq!(preview.kept, kept);
+        assert_eq!(messages().await?, 5, "a preview removes nothing");
+
+        let report = repo.rollback(&owner, catch_up.id, false).await?;
+        assert_eq!(report.state, ImportState::RolledBack);
+        assert_eq!((report.removed, report.duplicates, report.already_deleted), (1, 2, 0));
+        assert_eq!(report.kept, kept);
+        assert_eq!(messages().await?, 4);
+        let remaining = sqlx::query_scalar!(
+            "SELECT id FROM email_messages WHERE link_id = $1 ORDER BY id",
+            target
+        )
+        .fetch_all(&pool)
+        .await?;
+        let mut expected = vec![
+            first_job.entries[0].message_id.unwrap(),
+            first_job.entries[1].message_id.unwrap(),
+            k3,
+            k4,
+        ];
+        expected.sort_unstable();
+        assert_eq!(remaining, expected, "pre-existing and changed mail stay");
+        let threads = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM email_threads WHERE id = $1"#,
+            done.entries[4].thread_id.unwrap()
+        )
+        .fetch_one(&pool)
+        .await?;
+        assert_eq!(threads, 0, "the removed message's thread is gone");
+        let queued = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM email_draft_object_cleanup WHERE object_key LIKE $1"#,
+            format!("mail-import/{}/k5/%", catch_up.id)
+        )
+        .fetch_one(&pool)
+        .await?;
+        assert_eq!(queued, 2, "the removed message's objects are queued for cleanup");
+
+        let repeat = repo.rollback(&owner, catch_up.id, false).await?;
+        assert_eq!(repeat, report, "a second rollback is a no-op");
+        assert_eq!(messages().await?, 4);
+        let rolled = ImportRepository::get(&repo, &owner, catch_up.id).await?;
+        assert_eq!(
+            rolled
+                .entries
+                .iter()
+                .map(|item| item.rollback)
+                .collect::<Vec<_>>(),
+            [
+                Some(ImportRollbackOutcome::KeptDuplicate),
+                Some(ImportRollbackOutcome::KeptDuplicate),
+                Some(ImportRollbackOutcome::KeptChanged),
+                Some(ImportRollbackOutcome::KeptChanged),
+                Some(ImportRollbackOutcome::Removed),
+            ]
+        );
+        assert!(matches!(
+            repo.control(&owner, catch_up.id, ImportAction::Start).await,
+            Err(ImportError::Conflict(_))
+        ));
+        assert_eq!(
+            repo.source_cursor(&owner, target, "source-a").await?.folders[0].last_uid,
+            2,
+            "a rolled-back range is read again"
+        );
+
+        // A removed occurrence is importable again; deleted mail is never revived.
+        let deleted = first_job.entries[1].message_id.unwrap();
+        sqlx::query!("DELETE FROM email_messages WHERE id = $1", deleted)
+            .execute(&pool)
+            .await?;
+        let again = keyed(target, &["k2", "k5"], 5);
+        let planned = ImportRepository::create(&repo, &owner, &again).await?;
+        assert_eq!((planned.counts.duplicates, planned.counts.pending), (1, 1));
+        assert!(planned.entries[0].deleted && planned.entries[0].duplicate);
+        let again = import_pending(&repo, &owner, &again).await?;
+        assert_eq!(again.state, ImportState::Completed);
+        assert_eq!(messages().await?, 4);
+
+        let all_known = keyed(target, &["k1"], 5);
+        ImportRepository::create(&repo, &owner, &all_known).await?;
+        let started = repo
+            .control(&owner, all_known.id, ImportAction::Start)
+            .await?;
+        assert_eq!(
+            started.state,
+            ImportState::Completed,
+            "a catch-up with nothing new completes when started"
+        );
         Ok(())
     }
 }

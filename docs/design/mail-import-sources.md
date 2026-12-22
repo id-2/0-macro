@@ -44,7 +44,25 @@ Credentials are read from a private `0600` file and used only for the IMAP
 login. They never appear in command arguments, snapshot state, manifests,
 import requests or reports, and the import service never receives them.
 
-## Later stages
+## Catch-up and rollback
 
-Delta catch-up and selective rollback build on the same per-source identity:
-IMAP `UIDVALIDITY` with UIDs per folder, and `X-GM-MSGID` for Gmail.
+The delta cursor lives on the Rox import job, because the source is pulled by
+the client. A snapshot's `.source.json` names an opaque source key (from the
+`--source` tag and account) and, per read folder, its UIDVALIDITY and highest
+UID; the plan freezes them in the manifest's `source`. Gmail uses the same
+position in All Mail, and its occurrences stay keyed by `X-GM-MSGID`.
+
+- `GET /email/imports/sources/{key}?target_link_id=` returns the highest UID
+  per folder and UIDVALIDITY over the owner's completed jobs of that source.
+  `imap_source.py --since` then reads only newer UIDs; a folder whose
+  UIDVALIDITY changed is read in full.
+- On create, and again under the mailbox lock before staging and commit, an
+  occurrence key an earlier job of the same source and mailbox imported
+  becomes a `duplicate` item that points at that message. It is not uploaded
+  and never revives a message the owner deleted.
+- `POST /email/imports/{id}/rollback` (preview with `GET`) acts on a completed
+  or cancelled job under the link and job locks. It deletes only messages the
+  job created whose labels (read state aside), star, thread and replies are
+  unchanged, records an outcome per item and moves the job to `rolled_back`.
+  Changed messages are kept and listed; duplicates and already deleted mail are
+  counted. A repeat is a no-op. Removed occurrences can be imported again.

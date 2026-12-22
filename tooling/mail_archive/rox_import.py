@@ -27,7 +27,8 @@ MANIFEST_LIMIT = 2 * 1024 * 1024
 # as a folder name would collide with the mailbox's own system labels.
 RESERVED_FOLDERS = {"TRASH", "SPAM", "UNREAD", "STARRED", "IMPORTANT"}
 LABEL_NAME_LIMIT = 255
-JOB_STATES = ("planned", "running", "paused", "completed", "cancelled")
+JOB_STATES = ("planned", "running", "paused", "completed", "cancelled", "rolled_back")
+REF = "[A-Za-z0-9._-]{1,128}"
 
 
 def job_uuid():
@@ -74,7 +75,34 @@ def endpoint(value):
     return value.rstrip("/")
 
 
-def manifest_from_rows(rows, target, job_id, fallback):
+def source_cursor(source):
+    """Validate the snapshot's source identity and per-folder UID positions."""
+    if (
+        type(source) is not dict
+        or set(source) != {"key", "folders"}
+        or not isinstance(source["key"], str)
+        or not re.fullmatch(REF, source["key"])
+        or type(source["folders"]) is not list
+        or len(source["folders"]) > 256
+    ):
+        raise TransferError("invalid_source_cursor")
+    for folder in source["folders"]:
+        if (
+            type(folder) is not dict
+            or set(folder) != {"folder", "uidvalidity", "last_uid"}
+            or not isinstance(folder["folder"], str)
+            or not re.fullmatch(REF, folder["folder"])
+            or type(folder["uidvalidity"]) is not int
+            or type(folder["last_uid"]) is not int
+            or not 0 < folder["uidvalidity"] < 2**32
+            or not 0 <= folder["last_uid"] < 2**32
+        ):
+            raise TransferError("invalid_source_cursor")
+    if len({folder["folder"] for folder in source["folders"]}) != len(source["folders"]):
+        raise TransferError("invalid_source_cursor")
+    return source
+
+def manifest_from_rows(rows, target, job_id, fallback, source=None):
     if not isinstance(rows, list):
         raise TransferError("invalid_plan")
     if not rows or len(rows) > 1000:
@@ -149,6 +177,10 @@ def manifest_from_rows(rows, target, job_id, fallback):
         "fallback_received_at": utc(fallback),
         "entries": entries,
     }
+    if source is not None:
+        # Rox skips occurrences an earlier job of this source imported and
+        # keeps the folder positions for the next catch-up.
+        manifest["source"] = source_cursor(source)
     if sum(row["size"] for row in entries) > 2 * 1024**3:
         raise TransferError("import_batch_limit")
     if len(json_bytes(manifest)) > MANIFEST_LIMIT:
@@ -203,8 +235,11 @@ def plan(db, output, api, target, mapping=None, fallback=None):
     rows = source_rows(db, mapping, fallback)
     if inventory(db) != before:
         raise TransferError("archive_changed")
+    source = private_json(mapping).get("source") if mapping else None
     created = dt.datetime.now(dt.UTC).isoformat()
-    manifest = manifest_from_rows(rows, target, job_uuid(), fallback or created)
+    manifest = manifest_from_rows(
+        rows, target, job_uuid(), fallback or created, source
+    )
     check_new_folders(manifest)
     value = {
         "version": 1,
@@ -241,7 +276,7 @@ def load_plan(path, db):
     ):
         raise TransferError("invalid_plan")
     manifest = value.get("manifest")
-    if not isinstance(manifest, dict) or set(manifest) != {
+    if not isinstance(manifest, dict) or set(manifest) - {"source"} != {
         "id",
         "target_link_id",
         "fallback_received_at",
@@ -254,6 +289,7 @@ def load_plan(path, db):
             manifest["target_link_id"],
             manifest["id"],
             manifest["fallback_received_at"],
+            manifest.get("source"),
         )
         != manifest
     ):
@@ -310,6 +346,71 @@ class RoxClient(HttpTransport):
             self.base + "/email/imports/" + manifest["id"] + "/control",
             json_bytes({"action": action}),
         )
+
+    def cursor(self, manifest):
+        return self.request(
+            "GET",
+            self.base
+            + "/email/imports/sources/"
+            + manifest["source"]["key"]
+            + "?target_link_id="
+            + manifest["target_link_id"],
+        )
+
+    def rollback(self, manifest, *, preview):
+        url = self.base + "/email/imports/" + manifest["id"] + "/rollback"
+        return self.request("GET", url) if preview else self.request("POST", url, b"")
+
+def rollback_report(report, manifest):
+    """Validate a rollback report; kept messages are named by occurrence key."""
+    keys = {entry["key"] for entry in manifest["entries"]}
+    if (
+        not isinstance(report, dict)
+        or report.get("job_id") != manifest["id"]
+        or report.get("state") not in JOB_STATES
+        or type(report.get("preview")) is not bool
+        or any(
+            type(report.get(field)) is not int or report[field] < 0
+            for field in ("removed", "duplicates", "already_deleted")
+        )
+        or not isinstance(report.get("kept"), list)
+    ):
+        raise TransferError("invalid_receipt")
+    for kept in report["kept"]:
+        if not isinstance(kept, dict) or kept.get("key") not in keys:
+            raise TransferError("invalid_receipt")
+        try:
+            identifier(kept.get("message_id"))
+        except TransferError:
+            raise TransferError("invalid_receipt") from None
+    return {
+        "job": manifest["id"],
+        "state": report["state"],
+        "preview": report["preview"],
+        "removed": report["removed"],
+        "duplicates": report["duplicates"],
+        "already_deleted": report["already_deleted"],
+        "kept": [{"ref": kept["key"], "reason": "changed_since_import"} for kept in report["kept"]],
+    }
+
+def load_saved_plan(path):
+    """Read a plan for job-level commands that never touch the archive."""
+    value = private_json(path)
+    manifest = value.get("manifest")
+    if (
+        type(value.get("version")) is not int
+        or value["version"] != 1
+        or value.get("kind") != "rox_historical_import"
+        or not isinstance(manifest, dict)
+        or not isinstance(manifest.get("entries"), list)
+    ):
+        raise TransferError("invalid_plan")
+    identifier(manifest.get("id"), version=7)
+    identifier(manifest.get("target_link_id"))
+    if "source" in manifest:
+        source_cursor(manifest["source"])
+    endpoint(value.get("api"))
+    return value
 
 
 def validate_item(item, expected):
@@ -431,6 +532,8 @@ def execute(db, value, client, *, verify_only=False, resume=False):
             raise TransferError("import_paused_use_resume")
         elif job["state"] == "cancelled":
             raise TransferError("import_cancelled")
+        elif job["state"] == "rolled_back":
+            raise TransferError("import_rolled_back")
     put_errors = {}
     if not verify_only and job["state"] == "running":
         attempted_upload = False
@@ -505,6 +608,9 @@ def execute(db, value, client, *, verify_only=False, resume=False):
         if status == "imported":
             if item["deleted"]:
                 status = "deleted_after_import"
+            elif item.get("duplicate") is True:
+                # An earlier job of this source holds the occurrence.
+                status = "already_imported"
             else:
                 try:
                     raw = client.request(
@@ -531,7 +637,9 @@ def execute(db, value, client, *, verify_only=False, resume=False):
         outcomes.append(outcome)
         counts[status] = counts.get(status, 0) + 1
     return {
-        "ok": all(item["status"] == "verified" for item in outcomes),
+        "ok": all(
+            item["status"] in ("verified", "already_imported") for item in outcomes
+        ),
         "job": manifest["id"],
         "mode": "verify" if verify_only else "apply",
         "state": job["state"],
@@ -557,9 +665,44 @@ def main():
         command.add_argument("plan")
         command.add_argument("--credentials", required=True)
         command.add_argument("--allow-loopback-http", action="store_true")
+    for name in ("cursor", "rollback"):
+        command = commands.add_parser(name)
+        command.add_argument("plan")
+        command.add_argument("--credentials", required=True)
+        command.add_argument("--allow-loopback-http", action="store_true")
+        if name == "cursor":
+            command.add_argument("--output", required=True)
+        else:
+            command.add_argument("--preview", action="store_true")
     args = parser.parse_args()
     try:
-        if args.command == "plan":
+        if args.command in ("cursor", "rollback"):
+            value = load_saved_plan(args.plan)
+            client = RoxClient(
+                value["api"],
+                args.credentials,
+                allow_loopback_http=args.allow_loopback_http,
+            )
+            manifest = value["manifest"]
+            if args.command == "rollback":
+                result = rollback_report(
+                    client.rollback(manifest, preview=args.preview), manifest
+                )
+            else:
+                if "source" not in manifest:
+                    raise TransferError("plan_has_no_source")
+                cursor = client.cursor(manifest)
+                if (
+                    not isinstance(cursor, dict)
+                    or cursor.get("source_key") != manifest["source"]["key"]
+                    or cursor.get("target_link_id") != manifest["target_link_id"]
+                ):
+                    raise TransferError("invalid_receipt")
+                source_cursor({"key": cursor["source_key"], "folders": cursor.get("folders")})
+                write_private(args.output, cursor)
+                result = {"source_folders": len(cursor["folders"])}
+            result.update(run=client.trace_id, phases=client.events)
+        elif args.command == "plan":
             result = plan(
                 args.archive,
                 args.plan,

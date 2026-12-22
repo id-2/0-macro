@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE email_import_items i SET rollback = o.outcome\n            FROM UNNEST($2::text[], $3::text[]) AS o(key, outcome)\n            WHERE i.job_id = $1 AND i.key = o.key\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "52f4e1f810d3d2a76eaf8fc623af74de09a21d1d431e8a48d56f1124949834b9"
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE email_import_items i SET state = 'imported', duplicate = true,\n            message_id = p.message_id, thread_id = p.thread_id, error = NULL\n        FROM (\n            SELECT DISTINCT ON (n.key) n.key, prior.message_id, prior.thread_id\n            FROM email_import_items n\n            JOIN email_import_jobs pj ON pj.target_link_id = $2 AND pj.source_key = $3\n                AND pj.owner_id = $4 AND pj.id <> $1\n            JOIN email_import_items prior ON prior.job_id = pj.id AND prior.key = n.key\n            WHERE n.job_id = $1 AND n.state = 'pending' AND ($5::text IS NULL OR n.key = $5)\n                AND prior.state = 'imported' AND NOT prior.duplicate\n                AND prior.rollback IS DISTINCT FROM 'removed'\n            ORDER BY n.key, pj.created_at, pj.id\n        ) p\n        WHERE i.job_id = $1 AND i.key = p.key AND i.state = 'pending'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "58828c069328faa735c67408698d5fce435e4b51935dcc37bb969e2be85c8b99"
+}

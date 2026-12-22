@@ -289,6 +289,29 @@ True
 (False, 'message_limit_exceeded', True)
 >>> capture(fake, base / 'spool', 'test-source', 'opaque-origin', folders, max_messages=2)['complete']
 True
+>>> from tooling.mail_archive.imap_source import source_key
+>>> cursor = json.loads((base / 'spool' / '.source.json').read_text())['source']
+>>> cursor['key'] == source_key('test-source', 'opaque-origin'), cursor['folders'][0]['uidvalidity'], cursor['folders'][0]['last_uid']
+(True, 17, 12)
+>>> since = {'source_key': cursor['key'], 'folders': [{**cursor['folders'][0], 'last_uid': 11}]}
+>>> calls = fake.body_calls
+>>> delta = capture(fake, base / 'catch-up', 'test-source', 'opaque-origin', folders, since=since)
+>>> delta['complete'], delta['copied'], delta['snapshot_messages'], fake.body_calls - calls
+(True, 1, 1, 1)
+>>> delta_entries = json.loads((base / 'catch-up' / '.source.json').read_text())['entries']
+>>> len(delta_entries), set(delta_entries) <= set(mapping['entries'])
+(1, True)
+>>> caught_up = capture(fake, base / 'caught-up', 'test-source', 'opaque-origin', folders, since={**since, 'folders': cursor['folders']})
+>>> caught_up['snapshot_messages'], json.loads((base / 'caught-up' / '.source.json').read_text())['source']['folders'][0]['last_uid']
+(0, 12)
+>>> reread = capture(fake, base / 'reread', 'test-source', 'opaque-origin', folders, since={**since, 'folders': [{**cursor['folders'][0], 'uidvalidity': 16}]})
+>>> reread['snapshot_messages']
+2
+>>> try:
+...     capture(fake, base / 'other', 'other-source', 'opaque-origin', folders, since=since)
+... except SourceError as error:
+...     print(error)
+invalid_source_cursor
 >>> reads = (fake.select_calls, fake.body_calls)
 >>> invalid_paths = ['A//B', '/leading', 'trailing/', 'A/./B', 'A/../B', 'x' * 201, 'я' * 101]
 >>> for number, destination in enumerate(invalid_paths):

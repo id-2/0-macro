@@ -919,6 +919,7 @@ def capture(
     keyword_map=None,
     folder_inventory=None,
     gmail=None,
+    since=None,
 ):
     """Authenticated connection seam, also used by deterministic local tests.
 
@@ -928,6 +929,7 @@ def capture(
     The caller owns login/logout. Nothing in this function mutates IMAP state.
     """
     keyword_map = validate_keyword_map(keyword_map)
+    since = validate_since(since, source_key(source, origin))
     if gmail is not None:
         gmail = validate_gmail_options(gmail)
         if len(folders) != 1 or folders[0][1] is not None:
@@ -987,7 +989,40 @@ def capture(
             keyword_map,
             folder_inventory,
             gmail,
+            since,
         )
+
+
+def source_key(source, origin):
+    """Opaque account identity shared by every snapshot with one source tag."""
+    return archive.key("rox-import-source-v1", source, origin)
+
+
+def validate_since(cursor, key):
+    """Return {folder ref: {UIDVALIDITY: last UID}} from a Rox source cursor."""
+    if cursor is None:
+        return None
+    if (
+        type(cursor) is not dict
+        or cursor.get("source_key") != key
+        or type(cursor.get("folders")) is not list
+    ):
+        raise SourceError("invalid_source_cursor")
+    positions = {}
+    for folder in cursor["folders"]:
+        if (
+            type(folder) is not dict
+            or not isinstance(folder.get("folder"), str)
+            or type(folder.get("uidvalidity")) is not int
+            or type(folder.get("last_uid")) is not int
+            or not 0 < folder["uidvalidity"] < 2**32
+            or not 0 <= folder["last_uid"] < 2**32
+        ):
+            raise SourceError("invalid_source_cursor")
+        positions.setdefault(folder["folder"], {})[str(folder["uidvalidity"])] = folder[
+            "last_uid"
+        ]
+    return positions
 
 
 def _capture(
@@ -1002,6 +1037,7 @@ def _capture(
     keyword_map,
     folder_inventory,
     gmail,
+    since,
 ):
     # Only tool-created temporary files in this owned directory are discarded.
     # They never appear in eml/, the progress database or an accepted manifest.
@@ -1018,6 +1054,9 @@ def _capture(
         "origin": origin,
         "folders": folders,
     }
+    if since is not None:
+        # A checkpoint never mixes a catch-up with a full or another catch-up.
+        config["since"] = since
     if gmail is not None:
         # Label folders may appear later without changing the All Mail scope.
         config["gmail"] = gmail
@@ -1156,7 +1195,12 @@ def _capture(
                         > max_messages
                     ):
                         raise SourceError("message_limit_exceeded")
-                    saved = {"uidvalidity": validity, "uids": current_uids}
+                    # A catch-up reads only UIDs after the folder's cursor. A
+                    # changed UIDVALIDITY rereads the folder; Rox skips every
+                    # occurrence an earlier job of this source imported.
+                    after = (since or {}).get(folder_ref, {}).get(str(validity), 0)
+                    current_uids = [uid for uid in current_uids if uid > after]
+                    saved = {"uidvalidity": validity, "uids": current_uids, "since": after}
                     if gmail is not None:
                         # X-GM-MSGID, not the folder UID, names each occurrence,
                         # so later snapshots of one account share its identity.
@@ -1265,6 +1309,22 @@ def _capture(
             errors.append(
                 {"ref": archive.key(origin), "reason": "spool_size_limit_exceeded"}
             )
+        # Every UID up to last_uid under UIDVALIDITY is in this or an earlier
+        # snapshot of the source; Rox stores it on the import job.
+        manifest["source"] = {
+            "key": source_key(source, origin),
+            "folders": [
+                {
+                    "folder": archive.key(origin, name),
+                    "uidvalidity": snapshots[name]["uidvalidity"],
+                    "last_uid": max(
+                        snapshots[name]["uids"], default=snapshots[name].get("since", 0)
+                    ),
+                }
+                for name, _ in folders
+                if name in snapshots
+            ],
+        }
         manifest.update(complete=not errors, source_errors=errors, warnings=warnings)
         atomic_json(output / ".source.json", manifest)
         report = {
@@ -1335,6 +1395,11 @@ def main(argv=None):
     )
     parser.add_argument("--max-bytes", type=int, default=2 * 1024**3)
     parser.add_argument("--max-messages", type=int, default=100000)
+    parser.add_argument(
+        "--since",
+        type=Path,
+        help="private Rox source cursor (rox_import.py cursor): read only newer UIDs",
+    )
     args = parser.parse_args(argv)
     gmail_mode = args.provider == "gmail"
     if gmail_mode != bool(args.label or args.all_labels):
@@ -1388,6 +1453,7 @@ def main(argv=None):
             keyword_map=keyword_map,
             folder_inventory=folder_inventory,
             gmail=gmail,
+            since=load_json(args.since) if args.since else None,
         )
         print(json.dumps(report, separators=(",", ":")))
         return 0 if report["ok"] else 2
