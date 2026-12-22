@@ -330,6 +330,8 @@ export function CollabProvider(props: CollabProviderProps) {
         const selection = $getSelection();
 
         if (!selection) {
+          // Stay listed, but stop showing a caret where the user no longer is.
+          awareness.clearLocalSelection();
           return;
         }
 
@@ -492,6 +494,8 @@ export function CollabProvider(props: CollabProviderProps) {
 
     // Only sync state if there are changes
     if (mutatedNodes && mutatedNodes.size > 0) {
+      // A local change counts as editing even while its write waits below.
+      if (!readOnly() && changedBlocks.size > 0) activity.edited();
       // Do not try to send any state to Loro until code highlight ids have resolved.
       if (codeNodeUpdateHandler(mutatedNodes)) {
         return false;
@@ -502,10 +506,7 @@ export function CollabProvider(props: CollabProviderProps) {
         const changed = changedBlocks;
         changedBlocks = new Set();
         await writeEditorState(state, changed);
-        if (changed.size > 0) {
-          props.onLocalEdit?.();
-          activity.edited();
-        }
+        if (changed.size > 0) props.onLocalEdit?.();
       }
     }
 

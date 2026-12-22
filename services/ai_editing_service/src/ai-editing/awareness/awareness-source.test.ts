@@ -1,4 +1,4 @@
-import { EphemeralStore } from 'loro-crdt';
+import { EphemeralStore, type Value } from 'loro-crdt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   aiLabel,
@@ -106,19 +106,40 @@ describe('realAwarenessSource (no live mirror)', () => {
     vi.useRealTimers();
   });
 
-  it('no-ops (no broadcast) when the node has no resolvable text container', () => {
-    const send = vi.fn();
+  type Seen = {
+    user: { userId: string };
+    selection: Value;
+    activity: string;
+  };
+  /** What a reader's client decodes from the latest broadcast. */
+  function readerSees(sent: Uint8Array[]) {
+    const reader = new EphemeralStore<Record<string, Seen>>(30_000);
+    reader.apply(sent.at(-1)!);
+    return Object.values(reader.getAllStates()).map((state) => ({
+      user: state?.user.userId,
+      caret: state?.selection != null,
+      activity: state?.activity,
+    }));
+  }
+
+  function writer(name = 'Sam (AI)') {
+    const sent: Uint8Array[] = [];
+    const { mirror, doc } = fakeLoro({ c1: mapC('t1', { text: textC() }) });
     const src = realAwarenessSource({
-      mirror: { getContainerIds: () => [] } as any,
-      doc: { getContainerById: () => null } as any,
-      send,
-      name: 'Sam (AI)',
+      mirror,
+      doc,
+      send: (bytes) => sent.push(bytes),
+      name,
       color: 'red',
     });
-    src.apply({ type: 'cursor', node: 'missing', at: 0 });
-    expect(send).not.toHaveBeenCalled();
-    src.clear(); // no peers → still no broadcast, and no throw
-    expect(send).not.toHaveBeenCalled();
+    return { sent, src };
+  }
+
+  it('lists the writer as thinking from the moment it is borrowed', () => {
+    const { sent } = writer();
+    expect(readerSees(sent)).toEqual([
+      { user: 'Sam (AI)', caret: false, activity: 'thinking' },
+    ]);
   });
 
   it('broadcasts the borrowed peer name as the cursor user readers see', async () => {
@@ -137,9 +158,7 @@ describe('realAwarenessSource (no live mirror)', () => {
     }
 
     // Decode what a reader's client would: two cursors, both labelled Macro.
-    const reader = new EphemeralStore<
-      Record<string, { user: { userId: string } }>
-    >(30_000);
+    const reader = new EphemeralStore<Record<string, Seen>>(30_000);
     for (const bytes of sent) reader.apply(bytes);
     const users = Object.values(reader.getAllStates()).map(
       (state) => state?.user.userId
@@ -147,87 +166,51 @@ describe('realAwarenessSource (no live mirror)', () => {
     expect(users).toEqual(['Macro (AI)', 'Macro (AI)']);
   });
 
-  it('keeps live awareness alive until clear removes it', () => {
-    const send = vi.fn();
-    const { mirror, doc } = fakeLoro({ c1: mapC('t1', { text: textC() }) });
-    const src = realAwarenessSource({
-      mirror,
-      doc,
-      send,
-      name: 'Sam (AI)',
-      color: 'red',
-    });
-
-    src.apply({ type: 'cursor', node: 't1', at: 3 });
-    expect(send).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(1_999);
-    expect(send).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(1);
-    expect(send).toHaveBeenCalledTimes(2);
-
-    src.clear();
-    vi.advanceTimersByTime(2_000);
-    expect(send).toHaveBeenCalledTimes(3);
-
-    vi.advanceTimersByTime(2_000);
-    expect(send).toHaveBeenCalledTimes(3);
-  });
-
   it('reports editing while steps arrive and thinking while the writer waits', () => {
-    const sent: Uint8Array[] = [];
-    const { mirror, doc } = fakeLoro({ c1: mapC('t1', { text: textC() }) });
-    const src = realAwarenessSource({
-      mirror,
-      doc,
-      send: (bytes) => sent.push(bytes),
-      name: 'Sam (AI)',
-      color: 'red',
-    });
-    const readerSees = () => {
-      const reader = new EphemeralStore<Record<string, { activity: string }>>(
-        30_000
-      );
-      reader.apply(sent.at(-1)!);
-      return Object.values(reader.getAllStates()).map(
-        (state) => state?.activity
-      );
-    };
+    const { sent, src } = writer();
 
     src.apply({ type: 'cursor', node: 't1', at: 1 });
-    expect(readerSees()).toEqual(['editing']);
+    expect(readerSees(sent)).toEqual([
+      { user: 'Sam (AI)', caret: true, activity: 'editing' },
+    ]);
 
     vi.advanceTimersByTime(1_000);
     src.apply({ type: 'cursor', node: 't1', at: 2 });
     vi.advanceTimersByTime(1_000);
-    expect(readerSees()).toEqual(['editing']);
+    expect(readerSees(sent)[0].activity).toBe('editing');
 
     vi.advanceTimersByTime(2_000);
-    expect(readerSees()).toEqual(['thinking']);
+    expect(readerSees(sent)).toEqual([
+      { user: 'Sam (AI)', caret: true, activity: 'thinking' },
+    ]);
 
-    src.apply({ type: 'cursor', node: 't1', at: 3 });
-    expect(readerSees()).toEqual(['editing']);
+    src.apply({ type: 'highlight', node: 't1', span: { start: 0, end: 4 } });
+    expect(readerSees(sent)[0].activity).toBe('editing');
   });
 
-  it('clears live awareness when the latest target no longer resolves', () => {
-    const send = vi.fn();
-    const { mirror, doc } = fakeLoro({ c1: mapC('t1', { text: textC() }) });
-    const src = realAwarenessSource({
-      mirror,
-      doc,
-      send,
-      name: 'Sam (AI)',
-      color: 'red',
-    });
-
+  it('keeps live awareness alive until clear removes it', () => {
+    const { sent, src } = writer();
     src.apply({ type: 'cursor', node: 't1', at: 3 });
-    expect(send).toHaveBeenCalledTimes(1);
-
-    src.apply({ type: 'cursor', node: 'missing', at: 0 });
-    expect(send).toHaveBeenCalledTimes(2);
+    const before = sent.length;
 
     vi.advanceTimersByTime(2_000);
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(sent).toHaveLength(before + 1);
+
+    src.clear();
+    vi.advanceTimersByTime(2_000);
+    expect(readerSees(sent)).toEqual([]);
+
+    const after = sent.length;
+    vi.advanceTimersByTime(4_000);
+    expect(sent).toHaveLength(after);
+  });
+
+  it('drops the caret but keeps the writer listed when its target no longer resolves', () => {
+    const { sent, src } = writer();
+    src.apply({ type: 'cursor', node: 't1', at: 3 });
+    src.apply({ type: 'cursor', node: 'missing', at: 0 });
+    expect(readerSees(sent)).toEqual([
+      { user: 'Sam (AI)', caret: false, activity: 'editing' },
+    ]);
   });
 });

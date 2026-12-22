@@ -421,7 +421,12 @@ Choose **Save view** to share a named layout, including its search and
 filters. Select the tab to return to it. Update the tab explicitly or save
 a new one. Removing a view leaves its blocks intact. Readers may explore
 and open blocks but cannot save shared changes. People and agent counts
-come from other active cursors. A participant without a cursor may be absent.
+include everyone else with the document open and visible, with or without a
+cursor; a hidden tab drops out within about five seconds. **Participants**
+lists each person as reading, editing (for five seconds after their last
+change) or commenting (while a comment or new comment is open), and each agent
+as editing or thinking (holding the document between edits). A person open in
+several tabs, or agents sharing a name, show once with the busiest activity.
 A document accepts at most 64 named views. At that limit, update an existing
 view or remove one before saving another.
 

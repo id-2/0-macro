@@ -102,6 +102,8 @@ export type ActivityAwareness<DecodedSelection> =
      * the peer present for others past the awareness timeout.
      */
     updateLocalActivity: (activity: PeerActivity) => void;
+    /** Drops the local selection while keeping the peer present. */
+    clearLocalSelection: () => void;
   };
 
 /** Creates a new awareness object
@@ -167,23 +169,37 @@ export function createAwareness<
     []
   );
 
+  // Peers republish unchanged state to stay present; skip decoding and
+  // notifying readers when nothing they would see has changed.
+  let shownRemote: [string, PeerAwarenessRaw<EncodedSelection>][] = [];
   const updateRemoteAwarenessSignal = () => {
-    const allStates = store.getAllStates();
-
-    const remoteAwareness: PeerAwareness<DecodedSelection>[] = Object.entries(
-      allStates
-    )
-      .filter(([id, awareness]) => {
+    const next = Object.entries(store.getAllStates()).filter(
+      (entry): entry is [string, PeerAwarenessRaw<EncodedSelection>] => {
+        const [id, awareness] = entry;
         return (
           peerId !== id && !!awareness && awareness?.selection !== undefined
         );
-      })
-      .map(([id, awareness]) => {
-        return [id, decodeAwareness(awareness, selectionCodec)];
-      })
-      .map(([_, awareness]) => awareness as PeerAwareness<DecodedSelection>);
+      }
+    );
+    if (
+      next.length === shownRemote.length &&
+      next.every(
+        ([id, awareness], i) =>
+          shownRemote[i][0] === id && sameValue(shownRemote[i][1], awareness)
+      )
+    )
+      return;
+    shownRemote = next;
 
-    setRemote(remoteAwareness);
+    setRemote(
+      next.map(
+        ([, awareness]) =>
+          decodeAwareness(
+            awareness,
+            selectionCodec
+          ) as PeerAwareness<DecodedSelection>
+      )
+    );
   };
 
   /** Update the local awareness signal with the vaue from the store */
@@ -228,6 +244,13 @@ export function createAwareness<
       selectionCodec
     );
     store.set(id, newAwareness);
+  };
+
+  const clearLocalSelection = () => {
+    if (disposed) return;
+    const current = store.get(peerId);
+    if (current?.selection == null) return;
+    store.set(peerId, { ...current, selection: undefined });
   };
 
   const updateLocalActivity = (next: PeerActivity) => {
@@ -283,7 +306,31 @@ export function createAwareness<
     importRemoteAwareness,
     getEncodedLocalAwareness,
     updateLocalActivity,
+    clearLocalSelection,
   };
+}
+
+/** Structural equality for awareness values: plain objects, arrays, bytes and scalars. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a instanceof Uint8Array || b instanceof Uint8Array)
+    return (
+      a instanceof Uint8Array &&
+      b instanceof Uint8Array &&
+      a.length === b.length &&
+      a.every((byte, i) => byte === b[i])
+    );
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) =>
+      sameValue(
+        (a as Record<string, unknown>)[key],
+        (b as Record<string, unknown>)[key]
+      )
+    )
+  );
 }
 
 /** Decodes an awareness object from a raw update */

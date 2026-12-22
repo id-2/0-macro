@@ -68,7 +68,8 @@ export function mockAwarenessSource(): AwarenessSource & { seen: Awareness[] } {
 type EncodedCursorPoint = { nodeId: string; cursor: Uint8Array };
 type AwarenessPayload = {
   user: { userId: string; color: string; peerId: string };
-  selection: { anchor: EncodedCursorPoint; focus: EncodedCursorPoint };
+  /** Null while the writer has no caret in the text, e.g. before its first step. */
+  selection: { anchor: EncodedCursorPoint; focus: EncodedCursorPoint } | null;
   /** Editing while steps arrive; thinking while it holds its place between them. */
   activity: Extract<PeerActivity, 'editing' | 'thinking'>;
 };
@@ -81,6 +82,11 @@ export type RealAwarenessOptions = {
   color: string;
 };
 
+/**
+ * Publishes the writer from the moment it is borrowed, so readers see the agent
+ * thinking before its first edit. A step that resolves shows a caret; one that
+ * does not leaves the agent listed without a caret until `clear`.
+ */
 export function realAwarenessSource(
   opts: RealAwarenessOptions
 ): AwarenessSource {
@@ -107,81 +113,53 @@ export function realAwarenessSource(
     lastAwareness = null;
   }
 
-  function startKeepalive(): void {
-    if (keepaliveTimer) return;
-    keepaliveTimer = setInterval(() => {
-      if (!lastAwareness || !shown) {
-        stopKeepalive();
-        return;
-      }
-      if (!publish(lastAwareness, false)) deletePresence();
-    }, KEEPALIVE_MS);
-  }
-
-  function setRange(
-    nodeId: string,
-    text: LoroText,
-    a: number,
-    b: number,
-    activity: AwarenessPayload['activity']
-  ): boolean {
-    if (lingerTimer) {
-      clearTimeout(lingerTimer);
-      lingerTimer = null;
-    }
-    const len = text.length;
-    const anchor = text.getCursor(Math.max(0, Math.min(a, len)));
-    const focus = text.getCursor(Math.max(0, Math.min(b, len)));
-    if (!anchor || !focus) return false;
-    store.set(peerKey, {
-      user: { userId: name, color, peerId: peerKey },
-      selection: {
-        anchor: { nodeId, cursor: anchor.encode() },
-        focus: { nodeId, cursor: focus.encode() },
-      },
-      activity,
-    });
-    shown = true;
-    send(store.encodeAll());
-    return true;
-  }
-
-  function publish(x: Awareness, keepalive: boolean): boolean {
+  /** Where the step's caret or highlight sits, or null when its text is gone. */
+  function selectionOf(x: Awareness): AwarenessPayload['selection'] {
     // Resolve to the node that actually OWNS the text (a block's text lives in a
     // child text-node container). The cursor blob must be tagged with that id, or
     // the receiver can't map the Loro cursor to a caret and it never walks.
     const owner = resolveTextOwner(mirror, doc, x.node);
-    if (!owner) return false;
-    const { text, nodeId: ownerNodeId } = owner;
-    // No step for a whole keepalive interval means the writer is waiting on
-    // its next edit, not typing.
-    const activity =
-      Date.now() - lastAppliedAt < KEEPALIVE_MS ? 'editing' : 'thinking';
-    const didPublish = match(x)
-      .with({ type: 'cursor' }, ({ at = 0 }) =>
-        setRange(ownerNodeId, text, at, at, activity)
-      )
-      .with({ type: 'highlight' }, ({ span }) =>
-        setRange(
-          ownerNodeId,
-          text,
-          span?.start ?? 0,
-          span?.end ?? text.length,
-          activity
-        )
-      )
+    if (!owner) return null;
+    const { text, nodeId } = owner;
+    const [a, b]: [number, number] = match(x)
+      .with({ type: 'cursor' }, ({ at = 0 }): [number, number] => [at, at])
+      .with({ type: 'highlight' }, ({ span }): [number, number] => [
+        span?.start ?? 0,
+        span?.end ?? text.length,
+      ])
       .exhaustive();
-    if (didPublish && keepalive) startKeepalive();
-    return didPublish;
+    const len = text.length;
+    const anchor = text.getCursor(Math.max(0, Math.min(a, len)));
+    const focus = text.getCursor(Math.max(0, Math.min(b, len)));
+    if (!anchor || !focus) return null;
+    return {
+      anchor: { nodeId, cursor: anchor.encode() },
+      focus: { nodeId, cursor: focus.encode() },
+    };
+  }
+
+  function publish(): void {
+    if (lingerTimer) {
+      clearTimeout(lingerTimer);
+      lingerTimer = null;
+    }
+    store.set(peerKey, {
+      user: { userId: name, color, peerId: peerKey },
+      selection: lastAwareness && selectionOf(lastAwareness),
+      // No step for a whole keepalive interval means the writer is waiting on
+      // its next edit, not typing.
+      activity:
+        Date.now() - lastAppliedAt < KEEPALIVE_MS ? 'editing' : 'thinking',
+    });
+    shown = true;
+    send(store.encodeAll());
+    keepaliveTimer ??= setInterval(publish, KEEPALIVE_MS);
   }
 
   function apply(x: Awareness): void {
     lastAwareness = x;
     lastAppliedAt = Date.now();
-    if (!publish(x, true)) {
-      if (shown) deletePresence();
-      lastAwareness = null;
-    }
+    publish();
   }
 
   function clear(): void {
@@ -194,6 +172,7 @@ export function realAwarenessSource(
     }, LINGER_MS);
   }
 
+  publish();
   return { apply, clear };
 }
 

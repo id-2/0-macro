@@ -86,6 +86,46 @@ describe('awareness activity', () => {
     expect(await present()).toBe(false);
   });
 
+  it('drops the caret but keeps the peer when its selection is cleared', async () => {
+    vi.useFakeTimers();
+    const alice = peer('1', 'alice');
+    const bob = peer('2', 'bob');
+    alice.updateLocalAwareness('caret');
+    alice.updateLocalActivity('commenting');
+    bob.importRemoteAwareness(alice.getEncodedLocalAwareness());
+
+    vi.advanceTimersByTime(10);
+    alice.clearLocalSelection();
+    bob.importRemoteAwareness(alice.getEncodedLocalAwareness());
+    await flush();
+    expect(bob.remote()).toEqual([
+      expect.objectContaining({ selection: undefined, activity: 'commenting' }),
+    ]);
+  });
+
+  it('does not notify readers when a peer republishes the same state', async () => {
+    vi.useFakeTimers();
+    const alice = peer('1', 'alice');
+    const bob = peer('2', 'bob');
+    alice.updateLocalAwareness('caret');
+    alice.updateLocalActivity('reading');
+    bob.importRemoteAwareness(alice.getEncodedLocalAwareness());
+    await flush();
+    const first = bob.remote();
+
+    vi.advanceTimersByTime(1_000);
+    alice.updateLocalActivity('reading');
+    bob.importRemoteAwareness(alice.getEncodedLocalAwareness());
+    await flush();
+    expect(bob.remote()).toBe(first);
+
+    vi.advanceTimersByTime(1_000);
+    alice.updateLocalActivity('editing');
+    bob.importRemoteAwareness(alice.getEncodedLocalAwareness());
+    await flush();
+    expect(bob.remote()[0]?.activity).toBe('editing');
+  });
+
   it('ignores an activity it does not know', async () => {
     const bob = peer('2', 'bob');
     // A newer or hostile client can put anything on the wire.
