@@ -217,7 +217,12 @@ function WorkspacePanel(props: WorkspaceProps) {
       setWarning('markdownEditor.wsChanged');
   }
   const outline: OutlineEdit = {
-    options: (row) => editor.getEditorState().read(() => $outlineOptions(row)),
+    // Generation marks the editor read-only for a while; offer no moves then.
+    options: (row) =>
+      canEdit() &&
+      editor.getRootElement()?.getAttribute('aria-readonly') !== 'true'
+        ? editor.getEditorState().read(() => $outlineOptions(row))
+        : undefined,
     move: (row, direction) => {
       if (
         !applyOutlineChange(editor, canEdit, { type: 'move', row, direction })
