@@ -41,6 +41,7 @@ const saved = z.strictObject({
   name,
   config: z.strictObject({
     layout: z.enum(['table', 'gallery', 'board']),
+    scope: z.literal('workspace').optional(),
     query: z.string().max(1024),
     tag: z.string().max(80),
     group: z.string().max(96),
