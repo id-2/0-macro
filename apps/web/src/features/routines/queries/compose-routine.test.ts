@@ -213,6 +213,21 @@ describe('a drafted routine in the editor', () => {
     expect(draft.created).toEqual(created);
   });
 
+  it('keeps the extension tools AI gave a lone Ask AI step through to the save', () => {
+    const step = {
+      type: 'agent',
+      model: 'claude',
+      instructions: 'Write the weekly report.',
+      tools: ['ext__acme__weekly_report'],
+    } as RoutineStep;
+    const draft = draftFromRoutine(routine({ steps: [step] }), 'claude');
+    if (typeof draft === 'string') throw new Error(draft);
+    expect(draft.steps?.[0]).toMatchObject({ tools: step.tools });
+    expect(draftToCreateBody(draft).task).toMatchObject({
+      steps: [{ type: 'agent', tools: ['ext__acme__weekly_report'] }],
+    });
+  });
+
   it('keeps the look AI picked, which creating the routine saves', () => {
     const appearance = {
       icon: { kind: 'macro', name: 'tag-simple' },

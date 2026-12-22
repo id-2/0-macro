@@ -176,9 +176,10 @@ export function draftFromRoutine(
   };
   const [only] = drafted;
   // A single agent step stays the simple form, edited like any agent routine;
-  // only a program can define sub-routines.
+  // only a program can define sub-routines or name a step's extension tools.
   return drafted.length === 1 &&
     only?.kind === 'agent' &&
+    !only.tools?.length &&
     !routine.subRoutines?.length
     ? { ...base, prompt: only.instructions, target: only.target }
     : { ...base, steps: drafted };

@@ -8,7 +8,6 @@ import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
 import {
   type Accessor,
-  type Component,
   createMemo,
   createSignal,
   For,
@@ -19,6 +18,7 @@ import {
   Switch,
 } from 'solid-js';
 import { outcomeLabel, RunDetail } from '../components/routine-run-detail';
+import type { ResultLinks } from '../context/routine-slots';
 import type {
   HistoryRecord,
   HistoryResource,
@@ -53,8 +53,8 @@ type RoutineHistoryProps = {
   describeStart?: (record: HistoryRecord) => string | undefined;
   /** Opens a routine the run created. */
   onOpenRoutine?: (id: string) => void;
-  /** A link to an item a run's code handed back. */
-  ResultLink?: Component<{ url: string }>;
+  /** Links to items a run's code handed back; none without it. */
+  createResultLinks?(): ResultLinks;
   /** Opens the item an event run was about. */
   onOpenItem?: (item: RunItem, newSplit: boolean) => void;
 };
@@ -421,6 +421,7 @@ function SkippedEntry(props: {
  * only ran an agent open its conversation instead.
  */
 export function RoutineHistory(props: RoutineHistoryProps): JSX.Element {
+  const results = props.createResultLinks?.();
   const [visibleCount, setVisibleCount] = createSignal(50);
   const visibleRecords = createMemo(() =>
     props.records.slice(0, visibleCount())
@@ -583,7 +584,7 @@ export function RoutineHistory(props: RoutineHistoryProps): JSX.Element {
                 startLine={props.describeStart?.(record())}
                 onOpenItem={openItem()}
                 onOpenRoutine={props.onOpenRoutine}
-                ResultLink={props.ResultLink}
+                results={results}
                 onOpenConversation={
                   resource()
                     ? () => {

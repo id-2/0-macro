@@ -5,16 +5,10 @@ import CheckIcon from '@icon/system/regular/check.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
-import {
-  type Component,
-  createSignal,
-  For,
-  Match,
-  Show,
-  Switch,
-} from 'solid-js';
+import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { match } from 'ts-pattern';
+import type { ResultLinks } from '../context/routine-slots';
 import type {
   CallStatus,
   CodeActsAs,
@@ -215,11 +209,14 @@ export function RunDetail(props: {
   onOpenConversation?: () => void;
   /** Opens a routine the run created. */
   onOpenRoutine?: (id: string) => void;
-  /** A link to an item the run's code handed back; a plain link without it. */
-  ResultLink?: Component<{ url: string }>;
+  /** Items the run's code handed back, which the app can open; none without it. */
+  results?: ResultLinks;
 }) {
   const steps = () => props.record.steps ?? [];
-  const results = () => runResultLinks(props.record);
+  const results = () => {
+    const links = props.results;
+    return links ? runResultLinks(props.record, links.isItem) : [];
+  };
   // A run can fail outside its steps, e.g. while preparing its agent.
   const unexplained = () =>
     props.record.success === false &&
@@ -322,24 +319,7 @@ export function RunDetail(props: {
             <For each={results()}>
               {(url) => (
                 <li class="min-w-0">
-                  <Show
-                    when={props.ResultLink}
-                    fallback={
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex max-w-full items-center gap-0.5 truncate text-sm text-ink underline-offset-2 hover:underline"
-                      >
-                        {url}
-                        <ArrowUpRightIcon class="size-3 shrink-0" />
-                      </a>
-                    }
-                  >
-                    {(ResultLink) => (
-                      <Dynamic component={ResultLink()} url={url} />
-                    )}
-                  </Show>
+                  <Dynamic component={props.results?.Link} url={url} />
                 </li>
               )}
             </For>

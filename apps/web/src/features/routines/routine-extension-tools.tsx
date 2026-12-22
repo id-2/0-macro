@@ -2,7 +2,7 @@ import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extens
 import { agentToolName } from '@app/lib/extension-host/core/rules';
 import { t } from '@app/lib/i18n';
 import { Checkbox } from '@ui';
-import { For, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
 import { StepNote } from './components/routine-code-step';
 import { Field } from './components/routine-steps';
 import { MAX_STEP_TOOLS } from './core/routine-steps';
@@ -38,40 +38,45 @@ export function RoutineExtensionTools(props: {
   tools: string[];
   onChange(tools: string[]): void;
 }) {
-  const choices = useExtensionToolChoices();
-  const rows = () => [
-    ...choices(),
-    ...props.tools
-      .filter((name) => !choices().some((choice) => choice.name === name))
-      .map((name) => ({ name, title: name, description: '' })),
-  ];
+  const listed = useExtensionToolChoices();
+  const choices = createMemo(
+    () => new Map(listed().map((choice) => [choice.name, choice]))
+  );
+  // Rows by name, so checking one keeps every row, and its focus, in place.
+  const names = createMemo(() => [
+    ...new Set([...choices().keys(), ...props.tools]),
+  ]);
   const toggle = (name: string, on: boolean) =>
     props.onChange(
       on ? [...props.tools, name] : props.tools.filter((tool) => tool !== name)
     );
   // Without any extension tool there is nothing to pick.
   return (
-    <Show when={rows().length > 0}>
+    <Show when={names().length > 0}>
       <Field label={t('routineMenu.stepTools')}>
         <div class="grid gap-0.5">
-          <For each={rows()}>
-            {(row) => (
+          <For each={names()}>
+            {(name) => (
               <Checkbox
                 class="flex min-h-8 items-start gap-2 rounded-md px-2 py-1 not-touch:hover:bg-hover touch:min-h-11"
-                checked={props.tools.includes(row.name)}
+                checked={props.tools.includes(name)}
                 disabled={
-                  !props.tools.includes(row.name) &&
+                  !props.tools.includes(name) &&
                   props.tools.length >= MAX_STEP_TOOLS
                 }
-                onChange={(on) => toggle(row.name, on)}
+                onChange={(on) => toggle(name, on)}
               >
                 <Checkbox.Control class="mt-0.5" />
                 <span class="grid min-w-0">
-                  <span class="truncate text-sm">{row.title}</span>
-                  <Show when={row.description}>
-                    <span class="text-xs text-ink-muted">
-                      {row.description}
-                    </span>
+                  <Checkbox.Label class="truncate text-sm">
+                    {choices().get(name)?.title ?? name}
+                  </Checkbox.Label>
+                  <Show when={choices().get(name)?.description}>
+                    {(description) => (
+                      <Checkbox.Description class="text-xs text-ink-muted">
+                        {description()}
+                      </Checkbox.Description>
+                    )}
                   </Show>
                 </span>
               </Checkbox>

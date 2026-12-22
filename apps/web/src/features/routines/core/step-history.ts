@@ -142,16 +142,19 @@ export function runDays(
 const MAX_RESULT_LINKS = 20;
 
 /**
- * Links to the Rox app in what a run's code steps returned, in order and
- * without repeats: a document, task or other item a step created and handed
- * back (the SDK writes an item's `url` when it serializes it).
+ * Links in what a run's code steps returned that `isItem` accepts, in order
+ * and without repeats: a document, task or other item a step created and
+ * handed back (the SDK writes an item's `url` when it serializes it).
  */
-export function runResultLinks(record: HistoryRecord): string[] {
+export function runResultLinks(
+  record: HistoryRecord,
+  isItem: (url: string) => boolean
+): string[] {
   const links = new Set<string>();
   const visit = (value: unknown): void => {
     if (links.size >= MAX_RESULT_LINKS) return;
     if (typeof value === 'string') {
-      if (/^https?:\/\/[^\s/]+\/app\/[^\s]+$/.test(value)) links.add(value);
+      if (/^https?:\/\//.test(value) && isItem(value)) links.add(value);
     } else if (Array.isArray(value)) {
       value.forEach(visit);
     } else if (value && typeof value === 'object') {

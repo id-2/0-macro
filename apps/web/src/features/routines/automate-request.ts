@@ -27,6 +27,12 @@ export function automationRequest(
 }
 
 /**
+ * The last request sent to be automated, from any chat: only it opens, so one
+ * answering late doesn't replace a newer draft.
+ */
+let latestAutomation = 0;
+
+/**
  * Turn a chat request into a new routine: AI drafts it from the request, and
  * the new routine's page opens with that draft for review. The existing
  * Routines creator, not a builder of its own.
@@ -39,10 +45,12 @@ export function useAutomateRequest(): (request: string) => Promise<void> {
     decisionsEnabled: () => true,
   });
   return async (request) => {
+    const id = ++latestAutomation;
     const draft = await toast.promise(composeRoutine(request, context()), {
       loading: t('routineMenu.automating'),
       error: t('routineMenu.automateFailed'),
     });
+    if (id !== latestAutomation) return;
     if (typeof draft === 'string') {
       toast.failure(draft);
       return;

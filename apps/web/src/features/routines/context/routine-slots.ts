@@ -96,6 +96,13 @@ export type RoutineDetailSlots = RoutineEditorSlots & {
   DraftLine: Component<{ draft: DraftedAction }>;
   createChatMetadata(id: string): Accessor<HistoryMetadata>;
   createAgentMetadata(id: string): Accessor<HistoryMetadata>;
-  /** A link to an item a run's code handed back, opening it in the app. */
-  ResultLink?: Component<{ url: string }>;
+  /** Links to items a run's code handed back, opening them in the app. */
+  createResultLinks?(): ResultLinks;
+};
+
+/** Links to items a run's code handed back, as the app opens them. */
+export type ResultLinks = {
+  /** Whether `url` is an item the app opens. */
+  isItem(url: string): boolean;
+  Link: Component<{ url: string }>;
 };

@@ -42,7 +42,7 @@ import {
 import { RoutineExecutionPicker } from './routine-execution-picker';
 import { RoutineExtensionTools } from './routine-extension-tools';
 import { RoutinePromptEditor } from './routine-prompt-editor';
-import { RoutineResultLink } from './routine-result-link';
+import { createRoutineResultLinks } from './routine-result-link';
 import { createRoutineStepAuthor } from './routine-step-author';
 import { useChangeSubRoutineIcon } from './routine-sub-routine-icon';
 import {
@@ -255,7 +255,7 @@ export function RoutineDetail(props: {
           },
           createChatMetadata: createChatHistoryMetadata,
           createAgentMetadata: createAgentHistoryMetadata,
-          ResultLink: RoutineResultLink,
+          createResultLinks: createRoutineResultLinks,
         }}
       />
     </Show>

@@ -1194,6 +1194,8 @@ fn extension_tools_section(tools: &[DraftExtensionTool]) -> Option<String> {
                 .collect::<Vec<_>>()
                 .join(" ")
                 .chars()
+                // It can't close the list it sits in.
+                .filter(|c| !matches!(c, '<' | '>'))
                 .take(MAX_BRIEF_TOOL_DESCRIPTION)
                 .collect();
             format!(

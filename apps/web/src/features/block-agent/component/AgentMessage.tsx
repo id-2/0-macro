@@ -402,8 +402,28 @@ function UserMessage(props: { message: FoldedMessage }) {
   const userId = useUserId();
   const authorName = () => promptAuthorName(props.message.author, userId());
   const automate = useAutomateRequest();
-  const automatable = createMemo(() =>
-    authorName() ? undefined : automationRequest(props.message.parts)
+  // Only a request the viewer is known to have sent is theirs to automate.
+  const automatable = createMemo(() => {
+    const author = props.message.author;
+    const own =
+      author.kind === 'user' &&
+      author.userId !== null &&
+      author.userId === userId();
+    return own ? automationRequest(props.message.parts) : undefined;
+  });
+  const bubble = () => (
+    <UserMessageBubble>
+      <For each={props.message.parts}>
+        {(part, index) => (
+          <AgentMessagePart
+            part={part}
+            message={props.message}
+            index={index()}
+            inFlight={false}
+          />
+        )}
+      </For>
+    </UserMessageBubble>
   );
   const openOrigin = useOpenPromptOrigin();
   // Memoized: reading the origin parses the context's XML.
@@ -435,29 +455,13 @@ function UserMessage(props: { message: FoldedMessage }) {
           </div>
         )}
       </Show>
-      {/* Only a person's own request is theirs to automate; any other keeps
-          the browser's own menu. */}
-      <ContextMenu>
-        <ContextMenuTrigger
-          as="div"
-          class="flex w-full justify-end"
-          disabled={!automatable()}
-        >
-          <UserMessageBubble>
-            <For each={props.message.parts}>
-              {(part, index) => (
-                <AgentMessagePart
-                  part={part}
-                  message={props.message}
-                  index={index()}
-                  inFlight={false}
-                />
-              )}
-            </For>
-          </UserMessageBubble>
-        </ContextMenuTrigger>
-        <Show when={automatable()}>
-          {(text) => (
+      {/* Any other request keeps the browser's own menu. */}
+      <Show when={automatable()} fallback={bubble()}>
+        {(text) => (
+          <ContextMenu>
+            <ContextMenuTrigger as="div" class="flex w-full justify-end">
+              {bubble()}
+            </ContextMenuTrigger>
             <ContextMenu.Portal>
               <ContextMenuContent>
                 <MenuItem
@@ -466,9 +470,9 @@ function UserMessage(props: { message: FoldedMessage }) {
                 />
               </ContextMenuContent>
             </ContextMenu.Portal>
-          )}
-        </Show>
-      </ContextMenu>
+          </ContextMenu>
+        )}
+      </Show>
       <Show when={origin() || props.message.postedAt}>
         <PromptFooter
           origin={origin()}
