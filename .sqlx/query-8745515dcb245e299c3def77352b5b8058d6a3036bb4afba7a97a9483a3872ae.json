@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT send_state, send_error FROM agent_mailbox_messages WHERE message_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "send_state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "send_error",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "8745515dcb245e299c3def77352b5b8058d6a3036bb4afba7a97a9483a3872ae"
+}

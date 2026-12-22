@@ -15,6 +15,7 @@ use crate::models::{
 use crate::ports::MailboxInventory;
 
 mod queued;
+mod revocation;
 
 /// A provider in memory: mailboxes by create key, addresses taken, and every
 /// call it got.
@@ -328,6 +329,7 @@ impl AgentMailboxRepository for FakeRepository {
                 create_key,
                 provider: None,
                 ready: false,
+                revoked_at: None,
             });
         Ok(mailbox.clone())
     }
@@ -405,6 +407,7 @@ impl AgentMailboxRepository for FakeRepository {
             Some(MailboxWalk {
                 agent: mailbox.agent.clone(),
                 mailbox: mailbox.provider.as_ref()?.id.clone(),
+                revoked_at: mailbox.revoked_at,
             })
         }))
     }
@@ -593,6 +596,13 @@ impl AgentMailboxRepository for FakeRepository {
         now: DateTime<Utc>,
     ) -> Result<SendReservation, Self::Err> {
         let mut state = self.state.lock().unwrap();
+        let revoked = state
+            .mailboxes
+            .get(agent.as_ref())
+            .is_some_and(|mailbox| mailbox.revoked_at.is_some());
+        if revoked {
+            return Ok(SendReservation::Revoked);
+        }
         let sends = state.sends.entry(agent.as_ref().to_owned()).or_default();
         if sends.iter().any(|(key, _)| *key == idempotency_key) {
             return Ok(SendReservation::Proceed);
@@ -631,7 +641,7 @@ impl AgentMailboxRepository for FakeRepository {
         mailbox: &ProviderMailboxId,
         entry: &QueueEntry,
         queue_limit: u32,
-    ) -> Result<Option<SendRecord>, Self::Err> {
+    ) -> Result<QueueSend, Self::Err> {
         let mut state = self.lock();
         let mine = |stored: &&Stored| stored.owner == agent.as_ref();
         if let Some(existing) = state
@@ -640,7 +650,14 @@ impl AgentMailboxRepository for FakeRepository {
             .filter(mine)
             .find(|stored| stored.send_key == Some(entry.send_key))
         {
-            return Ok(Some(record_of(existing)));
+            return Ok(QueueSend::Recorded(record_of(existing)));
+        }
+        let revoked = state
+            .mailboxes
+            .get(agent.as_ref())
+            .is_some_and(|mailbox| mailbox.revoked_at.is_some());
+        if revoked {
+            return Ok(QueueSend::Revoked);
         }
         let queued = state
             .indexed
@@ -654,7 +671,7 @@ impl AgentMailboxRepository for FakeRepository {
             })
             .count();
         if queued >= usize::try_from(queue_limit).unwrap() {
-            return Ok(None);
+            return Ok(QueueSend::Full);
         }
         let stored = Stored {
             owner: agent.as_ref().to_owned(),
@@ -667,7 +684,7 @@ impl AgentMailboxRepository for FakeRepository {
         };
         let record = record_of(&stored);
         state.indexed.push(stored);
-        Ok(Some(record))
+        Ok(QueueSend::Recorded(record))
     }
 
     async fn claim_due_sends(
@@ -859,6 +876,89 @@ impl AgentMailboxRepository for FakeRepository {
             },
         })
     }
+
+    async fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        _: &RoxUserIdStr<'_>,
+        now: DateTime<Utc>,
+    ) -> Result<Option<crate::models::RevokedAddress>, Self::Err> {
+        let mut state = self.lock();
+        let Some(mailbox) = state
+            .mailboxes
+            .get_mut(agent.as_ref())
+            .filter(|mailbox| mailbox.ready)
+        else {
+            return Ok(None);
+        };
+        if let Some(revoked_at) = mailbox.revoked_at {
+            return Ok(Some(crate::models::RevokedAddress {
+                revocation: AddressRevocation {
+                    revoked_at,
+                    failed_sends: 0,
+                },
+                failed: Vec::new(),
+            }));
+        }
+        mailbox.revoked_at = Some(now);
+        let mut failed = Vec::new();
+        for stored in &mut state.indexed {
+            if stored.owner == agent.as_ref() && stored.message.send_state == Some(SendState::Queued)
+            {
+                stored.message.send_state = Some(SendState::Failed);
+                stored.message.send_at = None;
+                stored.failure = Some(SendFailure::AddressRevoked);
+                failed.push(stored.message.message_id.clone());
+            }
+        }
+        Ok(Some(crate::models::RevokedAddress {
+            revocation: AddressRevocation {
+                revoked_at: now,
+                failed_sends: u32::try_from(failed.len()).unwrap(),
+            },
+            failed,
+        }))
+    }
+
+    async fn address_dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<AddressDependents, Self::Err> {
+        let state = self.lock();
+        let queued_sends = state
+            .indexed
+            .iter()
+            .filter(|stored| {
+                stored.owner == agent.as_ref()
+                    && matches!(
+                        stored.message.send_state,
+                        Some(SendState::Queued | SendState::Sending)
+                    )
+            })
+            .map(|stored| crate::models::DependentSend {
+                id: stored.message.message_id.clone(),
+                subject: stored.message.subject.clone(),
+                recipients: stored.message.to.clone(),
+                send_state: stored.message.send_state.unwrap(),
+                send_at: stored.message.send_at,
+            })
+            .collect();
+        let expectations = state
+            .expectations
+            .get(agent.as_ref())
+            .into_iter()
+            .flatten()
+            .map(|open| crate::models::DependentExpectation {
+                from_domain: open.from_domain.as_str().to_owned(),
+                until: open.until,
+            })
+            .collect();
+        Ok(AddressDependents {
+            queued_sends,
+            expectations,
+            routines: Vec::new(),
+        })
+    }
 }
 
 /// Agents by account id and name.
@@ -958,6 +1058,7 @@ async fn an_agent_gets_a_mailbox_named_after_it_on_first_use_and_keeps_it() {
         MailboxAddress {
             address: "ada-lovelace@example.net".to_owned(),
             vendor_mode: VendorMode::Fake,
+            revoked_at: None,
         }
     );
     assert_eq!(second, first);

@@ -6,12 +6,12 @@ use uuid::Uuid;
 
 use crate::expectations::MailExpectation;
 use crate::models::{
-    AgentMailbox, AgentMailboxError, CancelQueued, CreateMailbox, DueSend, IndexCursor,
-    IndexedMessage, MailMessage, MailboxAddress, MailboxWalk, MessageList, MessagePage,
-    OutgoingMessage, ProviderMailbox, ProviderMailboxId, ProviderMessageId, ProvisionAttempt,
-    ProvisionFailure, ProvisionedMailbox, QueueEntry, ReceivedMail, ReplyMessage, SendCaps,
-    SendFailure, SendLimits, SendRecord, SendReservation, SentMessage, UnpublishedMail,
-    WakeArrival,
+    AddressDependents, AgentMailbox, AgentMailboxError, CancelQueued,
+    CreateMailbox, DueSend, IndexCursor, IndexedMessage, MailMessage, MailboxAddress,
+    MailboxWalk, MessageList, MessagePage, OutgoingMessage, ProviderMailbox, ProviderMailboxId,
+    ProviderMessageId, ProvisionAttempt, ProvisionFailure, ProvisionedMailbox, QueueEntry,
+    QueueSend, ReceivedMail, ReplyMessage, SendCaps, SendFailure, SendLimits, SendRecord,
+    RevokedAddress, SendReservation, SentMessage, UnpublishedMail, WakeArrival,
 };
 use crate::snapshots::{MailSnapshot, MailSnapshotId, StoredSnapshot};
 
@@ -250,7 +250,9 @@ pub trait AgentMailboxRepository: Send + Sync + 'static {
 
     /// Count a send under its key against `limits` in the hour and the 24
     /// hours before `now`. A key counted within those 24 hours proceeds
-    /// without counting again; one counted before them has expired.
+    /// without counting again; one counted before them has expired. A
+    /// revoked mailbox counts nothing. Under the mailbox row's lock, so a
+    /// revoke and a send never pass each other.
     fn reserve_send(
         &self,
         agent: &RoxUserIdStr<'_>,
@@ -266,15 +268,16 @@ pub trait AgentMailboxRepository: Send + Sync + 'static {
         send_key: Uuid,
     ) -> impl Future<Output = Result<Option<SendRecord>, Self::Err>> + Send;
 
-    /// Queue a send, unless `queue_limit` sends are queued already (`None`).
-    /// A send already made under its key is returned as it stands.
+    /// Queue a send, unless `queue_limit` sends are queued already or the
+    /// mailbox is revoked. A send already made under its key is returned as
+    /// it stands. Under the mailbox row's lock, like [`Self::reserve_send`].
     fn queue_send(
         &self,
         agent: &RoxUserIdStr<'_>,
         mailbox: &ProviderMailboxId,
         entry: &QueueEntry,
         queue_limit: u32,
-    ) -> impl Future<Output = Result<Option<SendRecord>, Self::Err>> + Send;
+    ) -> impl Future<Output = Result<QueueSend, Self::Err>> + Send;
 
     /// Take up to `limit` queued sends that are due, and sends whose earlier
     /// claim's lease ran out, marking each `sending` and holding it for
@@ -339,6 +342,26 @@ pub trait AgentMailboxRepository: Send + Sync + 'static {
         queue_limit: u32,
         now: DateTime<Utc>,
     ) -> impl Future<Output = Result<SendCaps, Self::Err>> + Send;
+
+    /// Revoke the address of the agent's ready mailbox at `now`, by
+    /// `revoked_by`, and fail its `queued` sends, in one transaction under
+    /// the mailbox row's lock: the revocation and the ids of the sends it
+    /// failed. A mailbox revoked before is left as it is and answered with
+    /// its revocation and no failed sends. `None` when the agent has no
+    /// ready mailbox.
+    fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+        now: DateTime<Utc>,
+    ) -> impl Future<Output = Result<Option<RevokedAddress>, Self::Err>> + Send;
+
+    /// What depends on the agent's address: its unsent sends, its open mail
+    /// expectations and the routines it owns.
+    fn address_dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<AddressDependents, Self::Err>> + Send;
 }
 
 /// Whether agent teammates are on for an agent: `enable-agent-teammates` as
@@ -478,7 +501,8 @@ pub trait MailboxAddresses: Send + Sync + 'static {
     type Err: std::error::Error + Send + Sync + 'static;
 
     /// The address of each of `agents`' ready mailboxes. An agent whose
-    /// mailbox is not made yet, or not ready, is left out.
+    /// mailbox is not made yet, not ready, or whose address is revoked, is
+    /// left out.
     fn ready_addresses(
         &self,
         agents: &[RoxUserIdStr<'_>],

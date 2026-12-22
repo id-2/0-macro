@@ -146,6 +146,8 @@ import type {
   TeamAgentErrorBody,
   TeamAgentMail,
   TeamAgentMailbox,
+  TeamAgentMailboxDependents,
+  TeamAgentMailboxRevocation,
   TeamAgentMailPage,
   TeamAgentOwnCosts,
   TeamAgents,
@@ -8627,6 +8629,90 @@ export const getTeamAgentMailbox = async (
 };
 
 /**
+ * @summary What depends on the agent's address: its unsent sends, its open mail
+expectations and the routines it owns. Read before revoking the address.
+Requires a team admin or owner.
+ */
+export type getTeamAgentMailboxDependentsResponse200 = {
+  data: TeamAgentMailboxDependents;
+  status: 200;
+};
+
+export type getTeamAgentMailboxDependentsResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type getTeamAgentMailboxDependentsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getTeamAgentMailboxDependentsResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type getTeamAgentMailboxDependentsResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type getTeamAgentMailboxDependentsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getTeamAgentMailboxDependentsResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type getTeamAgentMailboxDependentsResponseSuccess =
+  getTeamAgentMailboxDependentsResponse200 & {
+    headers: Headers;
+  };
+export type getTeamAgentMailboxDependentsResponseError = (
+  | getTeamAgentMailboxDependentsResponse400
+  | getTeamAgentMailboxDependentsResponse401
+  | getTeamAgentMailboxDependentsResponse403
+  | getTeamAgentMailboxDependentsResponse404
+  | getTeamAgentMailboxDependentsResponse500
+  | getTeamAgentMailboxDependentsResponse502
+) & {
+  headers: Headers;
+};
+
+export type getTeamAgentMailboxDependentsResponse =
+  | getTeamAgentMailboxDependentsResponseSuccess
+  | getTeamAgentMailboxDependentsResponseError;
+
+export const getGetTeamAgentMailboxDependentsUrl = (agentUserId: string) => {
+  return `/team_agents/${agentUserId}/mailbox/dependents`;
+};
+
+export const getTeamAgentMailboxDependents = async (
+  agentUserId: string,
+  options?: RequestInit
+): Promise<getTeamAgentMailboxDependentsResponse> => {
+  const res = await fetch(getGetTeamAgentMailboxDependentsUrl(agentUserId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTeamAgentMailboxDependentsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getTeamAgentMailboxDependentsResponse;
+};
+
+/**
  * @summary A page of the agent's mail, newest first, with one-line previews; empty
 until the agent first uses email. Requires a team admin or owner.
  */
@@ -8810,6 +8896,92 @@ export const getTeamAgentMailMessage = async (
     status: res.status,
     headers: res.headers,
   } as getTeamAgentMailMessageResponse;
+};
+
+/**
+ * @summary Revoke the agent's address, in the caller's name: its mail stays
+readable, but it sends nothing and takes no new mail from now on, and its
+queued sends fail. Safe to repeat: a repeat answers the first revocation.
+There is no undo. Requires a team admin or owner; `404` when the agent
+has no address yet.
+ */
+export type revokeTeamAgentMailboxResponse200 = {
+  data: TeamAgentMailboxRevocation;
+  status: 200;
+};
+
+export type revokeTeamAgentMailboxResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type revokeTeamAgentMailboxResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type revokeTeamAgentMailboxResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type revokeTeamAgentMailboxResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type revokeTeamAgentMailboxResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type revokeTeamAgentMailboxResponse502 = {
+  data: ErrorResponse;
+  status: 502;
+};
+
+export type revokeTeamAgentMailboxResponseSuccess =
+  revokeTeamAgentMailboxResponse200 & {
+    headers: Headers;
+  };
+export type revokeTeamAgentMailboxResponseError = (
+  | revokeTeamAgentMailboxResponse400
+  | revokeTeamAgentMailboxResponse401
+  | revokeTeamAgentMailboxResponse403
+  | revokeTeamAgentMailboxResponse404
+  | revokeTeamAgentMailboxResponse500
+  | revokeTeamAgentMailboxResponse502
+) & {
+  headers: Headers;
+};
+
+export type revokeTeamAgentMailboxResponse =
+  | revokeTeamAgentMailboxResponseSuccess
+  | revokeTeamAgentMailboxResponseError;
+
+export const getRevokeTeamAgentMailboxUrl = (agentUserId: string) => {
+  return `/team_agents/${agentUserId}/mailbox/revoke`;
+};
+
+export const revokeTeamAgentMailbox = async (
+  agentUserId: string,
+  options?: RequestInit
+): Promise<revokeTeamAgentMailboxResponse> => {
+  const res = await fetch(getRevokeTeamAgentMailboxUrl(agentUserId), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: revokeTeamAgentMailboxResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as revokeTeamAgentMailboxResponse;
 };
 
 /**

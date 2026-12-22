@@ -1,14 +1,14 @@
 //! What team admins see of an agent beside its DM, nested at `/team_agents`
 //! in the auth service next to [`super::axum_router::team_agents_router`]:
-//! its email, read only, and its costs. Tested with the other routes in
-//! `axum_router/test.rs`.
+//! its email, read only, the revoke of its address, and its costs. Tested
+//! with the other routes in `axum_router/test.rs`.
 
 use std::sync::Arc;
 
 use axum::{
     Json, Router,
     extract::{FromRef, Path, Query, State},
-    routing::get,
+    routing::{get, post},
 };
 use model_error_response::ErrorResponse;
 use rox_user_id::cowlike::CowLike;
@@ -27,7 +27,7 @@ use super::axum_router::{AgentPath, TeamAgentApiError};
 use team_agents_core::models::TeamAgentError;
 use team_agents_core::oversight::{
     CostMonth, MailPageRequest, TeamAgentCosts, TeamAgentMail, TeamAgentMailPage, TeamAgentMailbox,
-    TeamAgentOversight,
+    TeamAgentMailboxDependents, TeamAgentMailboxRevocation, TeamAgentOversight,
 };
 
 /// Router state.
@@ -71,6 +71,10 @@ impl<Oversight, Eas, Auth> FromRef<TeamAgentOversightRouterState<Oversight, Eas,
 /// - `GET /{agent_user_id}/mailbox` — the agent's address, if it has one.
 /// - `GET /{agent_user_id}/mailbox/messages` — a page of its mail.
 /// - `GET /{agent_user_id}/mailbox/messages/{message_id}` — one message.
+/// - `GET /{agent_user_id}/mailbox/dependents` — what depends on its
+///   address, to confirm before revoking it.
+/// - `POST /{agent_user_id}/mailbox/revoke` — revoke its address, keeping
+///   its mail.
 /// - `GET /{agent_user_id}/costs` — what it cost in a month.
 pub fn team_agent_oversight_router<Oversight, Eas, Auth, T>(
     state: TeamAgentOversightRouterState<Oversight, Eas, Auth>,
@@ -93,6 +97,14 @@ where
         .route(
             "/{agent_user_id}/mailbox/messages/{message_id}",
             get(get_team_agent_mail_message_handler::<Oversight, Eas, Auth>),
+        )
+        .route(
+            "/{agent_user_id}/mailbox/dependents",
+            get(get_team_agent_mailbox_dependents_handler::<Oversight, Eas, Auth>),
+        )
+        .route(
+            "/{agent_user_id}/mailbox/revoke",
+            post(revoke_team_agent_mailbox_handler::<Oversight, Eas, Auth>),
         )
         .route(
             "/{agent_user_id}/costs",
@@ -242,6 +254,86 @@ where
         state
             .service
             .mail_message(access.entity_access_receipt, &agent, &path.message_id)
+            .await?,
+    ))
+}
+
+/// What depends on the agent's address: its unsent sends, its open mail
+/// expectations and the routines it owns. Read before revoking the address.
+/// Requires a team admin or owner.
+#[utoipa::path(
+    get,
+    tag = "team-agents",
+    operation_id = "get_team_agent_mailbox_dependents",
+    path = "/team_agents/{agent_user_id}/mailbox/dependents",
+    params(AgentPath),
+    responses(
+        (status = 200, body = TeamAgentMailboxDependents),
+        (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 403, body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 500, body = ErrorResponse),
+        (status = 502, body = ErrorResponse),
+    )
+)]
+#[tracing::instrument(err, skip_all)]
+pub async fn get_team_agent_mailbox_dependents_handler<Oversight, Eas, Auth>(
+    access: RoxUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
+    State(state): State<TeamAgentOversightRouterState<Oversight, Eas, Auth>>,
+    Path(path): Path<AgentPath>,
+) -> Result<Json<TeamAgentMailboxDependents>, TeamAgentApiError>
+where
+    Oversight: TeamAgentOversight,
+    Eas: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let agent = agent(&path.agent_user_id)?;
+    Ok(Json(
+        state
+            .service
+            .mailbox_dependents(access.entity_access_receipt, &agent)
+            .await?,
+    ))
+}
+
+/// Revoke the agent's address, in the caller's name: its mail stays
+/// readable, but it sends nothing and takes no new mail from now on, and its
+/// queued sends fail. Safe to repeat: a repeat answers the first revocation.
+/// There is no undo. Requires a team admin or owner; `404` when the agent
+/// has no address yet.
+#[utoipa::path(
+    post,
+    tag = "team-agents",
+    operation_id = "revoke_team_agent_mailbox",
+    path = "/team_agents/{agent_user_id}/mailbox/revoke",
+    params(AgentPath),
+    responses(
+        (status = 200, body = TeamAgentMailboxRevocation),
+        (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
+        (status = 403, body = ErrorResponse),
+        (status = 404, body = ErrorResponse),
+        (status = 500, body = ErrorResponse),
+        (status = 502, body = ErrorResponse),
+    )
+)]
+#[tracing::instrument(err, skip_all)]
+pub async fn revoke_team_agent_mailbox_handler<Oversight, Eas, Auth>(
+    access: RoxUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
+    State(state): State<TeamAgentOversightRouterState<Oversight, Eas, Auth>>,
+    Path(path): Path<AgentPath>,
+) -> Result<Json<TeamAgentMailboxRevocation>, TeamAgentApiError>
+where
+    Oversight: TeamAgentOversight,
+    Eas: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let agent = agent(&path.agent_user_id)?;
+    Ok(Json(
+        state
+            .service
+            .revoke_mailbox(access.entity_access_receipt, &agent)
             .await?,
     ))
 }

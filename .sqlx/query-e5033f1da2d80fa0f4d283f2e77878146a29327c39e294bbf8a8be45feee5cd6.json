@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                    SELECT message_id, thread_id, direction, from_address, to_addresses,\n                        cc_addresses, subject, preview, NULL::text AS text_body, at,\n                        injection_risk, send_state, send_at\n                    FROM agent_mailbox_messages\n                    WHERE user_id = $1 AND (at, message_id) < ($2, $3)\n                    ORDER BY at DESC, message_id DESC\n                    LIMIT $4\n                    ",
+  "query": "\n                    SELECT message_id, thread_id, direction, from_address, to_addresses,\n                        cc_addresses, subject, preview, NULL::text AS text_body, at,\n                        injection_risk, send_state, send_at\n                    FROM agent_mailbox_messages\n                    WHERE user_id = $1\n                      AND NOT (direction = 'inbound' AND at > COALESCE(\n                          (SELECT revoked_at FROM agent_mailboxes WHERE user_id = $1),\n                          'infinity'))\n                    ORDER BY at DESC, message_id DESC\n                    LIMIT $2\n                    ",
   "describe": {
     "columns": [
       {
@@ -72,8 +72,6 @@
     "parameters": {
       "Left": [
         "Text",
-        "Timestamptz",
-        "Text",
         "Int8"
       ]
     },
@@ -93,5 +91,5 @@
       true
     ]
   },
-  "hash": "1a100c41cb336882aab388b082d8b25a38229bd4466d39694c61b7b1cacf7c4b"
+  "hash": "e5033f1da2d80fa0f4d283f2e77878146a29327c39e294bbf8a8be45feee5cd6"
 }

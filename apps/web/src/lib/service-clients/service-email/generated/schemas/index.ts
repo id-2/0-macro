@@ -24,6 +24,7 @@ export * from './agentMailboxErrorBody';
 export * from './agentMailboxErrorCode';
 export * from './agentMailboxResponse';
 export * from './agentMailboxResponseNotice';
+export * from './agentMailboxResponseRevokedAt';
 export * from './apiAttachment';
 export * from './apiAttachmentContentId';
 export * from './apiAttachmentDraft';

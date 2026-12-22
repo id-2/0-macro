@@ -1,6 +1,8 @@
 //! The agent mailbox use cases: an agent teammate reads, sends and replies
 //! from its own mailbox, made the first time it asks; deleting the agent
-//! (or removing it from its team) deletes the mailbox.
+//! (or removing it from its team) deletes the mailbox. Its team admins may
+//! revoke its address instead: the mail stays, but nothing is sent from it
+//! and no new mail is taken in.
 //!
 //! The mailbox is always the one the caller's own account owns; no operation
 //! takes a mailbox id from the caller. The only other reader is the agent's
@@ -13,6 +15,7 @@
 mod expectations;
 mod provisioning;
 mod queued;
+mod revocation;
 /// Fakes shared with agent_mailbox_inbound's tests.
 #[cfg(any(test, feature = "test-utils"))]
 #[cfg_attr(not(test), allow(dead_code, unused_imports))]
@@ -26,12 +29,12 @@ use uuid::Uuid;
 
 use crate::expectations::MailExpectation;
 use crate::models::{
-    AgentMailbox, AgentMailboxError, CreateMailbox, IndexCursor, IndexPage, IndexedMessage,
-    InjectionRisk, LocalPart, MailMessage, MailboxSetup, MailboxWalk, MessageDirection,
-    MessageList, MessagePage, OutgoingMessage, OverseenMailMessage, ProviderMailboxId,
-    ProviderMessageId, ProvisionedMailbox, QueueEntry, ReplyMessage, SendCaps, SendLimits,
-    SendOutcome, SendRecord, SendReservation, SendState, SentMessage, VendorMode, WakeArrivals,
-    WalkOutcome, WalkRound, preview,
+    AddressDependents, AddressRevocation, AgentMailbox, AgentMailboxError, CreateMailbox,
+    IndexCursor, IndexPage, IndexedMessage, InjectionRisk, LocalPart, MailMessage, MailboxSetup,
+    MailboxWalk, MessageDirection, MessageList, MessagePage, OutgoingMessage,
+    OverseenMailMessage, ProviderMailboxId, ProviderMessageId, ProvisionedMailbox, QueueEntry,
+    QueueSend, ReplyMessage, SendCaps, SendLimits, SendOutcome, SendRecord, SendReservation,
+    SendState, SentMessage, VendorMode, WakeArrivals, WalkOutcome, WalkRound, preview,
 };
 use crate::ports::{
     AgentDirectory, AgentMailboxRepository, MailChanges, MailProvider, ProviderError,
@@ -110,6 +113,20 @@ pub struct MailboxAddress {
     pub address: String,
     /// Whether the provider behind it is real.
     pub vendor_mode: VendorMode,
+    /// When the address was revoked; `None` while it is active.
+    pub revoked_at: Option<DateTime<Utc>>,
+}
+
+/// Whether `message` came in after its mailbox's address was revoked at
+/// `revoked_at`: such mail is never shown or indexed. Received mail without
+/// a time can't be shown to predate it, so it is hidden too.
+fn arrived_after_revocation(message: &MailMessage, revoked_at: Option<DateTime<Utc>>) -> bool {
+    message.direction == MessageDirection::Inbound
+        && revoked_at.is_some_and(|revoked_at| {
+            message
+                .created_at
+                .is_none_or(|created_at| created_at > revoked_at)
+        })
 }
 
 fn internal<Error: std::error::Error + Send + Sync + 'static>(error: Error) -> AgentMailboxError {
@@ -129,10 +146,12 @@ fn provider_error(error: ProviderError) -> AgentMailboxError {
 }
 
 /// What a retry under a key answers: the send as it stands, or a refusal
-/// for one that failed for good.
-fn answered(record: SendRecord) -> Result<SendOutcome, AgentMailboxError> {
+/// for one that failed for good; once the address is revoked, a failed one
+/// answers that it is revoked, as the revoke may have failed it.
+fn answered(record: SendRecord, revoked: bool) -> Result<SendOutcome, AgentMailboxError> {
     match record {
         SendRecord::Outcome(outcome) => Ok(outcome),
+        SendRecord::Failed if revoked => Err(AgentMailboxError::AddressRevoked),
         SendRecord::Failed => Err(AgentMailboxError::Rejected),
     }
 }
@@ -310,10 +329,11 @@ where
         &self,
         agent: &RoxUserIdStr<'_>,
     ) -> Result<MailboxAddress, AgentMailboxError> {
-        let (_, provisioned) = self.ensure(agent).await?;
+        let (mailbox, provisioned) = self.ensure(agent).await?;
         Ok(MailboxAddress {
             address: provisioned.address,
             vendor_mode: self.vendor_mode,
+            revoked_at: mailbox.revoked_at,
         })
     }
 
@@ -325,20 +345,21 @@ where
         page: MessagePage,
     ) -> Result<MessageList, AgentMailboxError> {
         validate_page(&page)?;
-        let (_, provisioned) = self.ensure(agent).await?;
-        self.confined_list(&provisioned.id, &page).await
+        let (mailbox, provisioned) = self.ensure(agent).await?;
+        self.confined_list(&provisioned.id, mailbox.revoked_at, &page)
+            .await
     }
 
-    /// The agent's mailbox as it stands: never made here, so `None` until
-    /// the agent first uses it.
+    /// The agent's mailbox as it stands, with when its address was revoked:
+    /// never made here, so `None` until the agent first uses it.
     async fn existing(
         &self,
         agent: &RoxUserIdStr<'_>,
-    ) -> Result<Option<ProvisionedMailbox>, AgentMailboxError> {
+    ) -> Result<Option<(ProvisionedMailbox, Option<DateTime<Utc>>)>, AgentMailboxError> {
         let mailbox = self.repository.mailbox(agent).await.map_err(internal)?;
         Ok(mailbox
             .filter(|mailbox| mailbox.ready)
-            .and_then(|mailbox| mailbox.provider))
+            .and_then(|mailbox| Some((mailbox.provider?, mailbox.revoked_at))))
     }
 
     /// The agent's mailbox address, or `None` when it has none yet. Read
@@ -351,9 +372,10 @@ where
     ) -> Result<Option<MailboxAddress>, AgentMailboxError> {
         let existing = self.existing(agent).await?;
         tracing::Span::current().record("agent_mailbox.exists", existing.is_some());
-        Ok(existing.map(|provisioned| MailboxAddress {
+        Ok(existing.map(|(provisioned, revoked_at)| MailboxAddress {
             address: provisioned.address,
             vendor_mode: self.vendor_mode,
+            revoked_at,
         }))
     }
 
@@ -366,14 +388,14 @@ where
         page: MessagePage,
     ) -> Result<MessageList, AgentMailboxError> {
         validate_page(&page)?;
-        let Some(provisioned) = self.existing(agent).await? else {
+        let Some((provisioned, revoked_at)) = self.existing(agent).await? else {
             tracing::Span::current().record("agent_mailbox.message_count", 0);
             return Ok(MessageList {
                 messages: Vec::new(),
                 next_cursor: None,
             });
         };
-        self.confined_list(&provisioned.id, &page).await
+        self.confined_list(&provisioned.id, revoked_at, &page).await
     }
 
     /// One of the agent's messages; `NotFound` when it has no mailbox yet.
@@ -384,18 +406,22 @@ where
         agent: &RoxUserIdStr<'_>,
         message: &ProviderMessageId,
     ) -> Result<OverseenMailMessage, AgentMailboxError> {
-        let provisioned = self
+        let (provisioned, revoked_at) = self
             .existing(agent)
             .await?
             .ok_or(AgentMailboxError::NotFound)?;
-        let found = self.confined_message(&provisioned.id, message).await?;
+        let found = self
+            .confined_message(&provisioned.id, revoked_at, message)
+            .await?;
         Ok(OverseenMailMessage::from(found))
     }
 
-    /// A page of a mailbox, keeping only what the provider says is in it.
+    /// A page of a mailbox, keeping only what the provider says is in it
+    /// and leaving out mail received after its address was revoked.
     async fn confined_list(
         &self,
         mailbox: &ProviderMailboxId,
+        revoked_at: Option<DateTime<Utc>>,
         page: &MessagePage,
     ) -> Result<MessageList, AgentMailboxError> {
         let mut list = self
@@ -414,6 +440,8 @@ where
                 "provider listed messages from another mailbox"
             );
         }
+        list.messages
+            .retain(|message| !arrived_after_revocation(message, revoked_at));
         tracing::Span::current().record("agent_mailbox.message_count", list.messages.len());
         Ok(list)
     }
@@ -425,14 +453,17 @@ where
         agent: &RoxUserIdStr<'_>,
         message: &ProviderMessageId,
     ) -> Result<MailMessage, AgentMailboxError> {
-        let (_, provisioned) = self.ensure(agent).await?;
-        self.confined_message(&provisioned.id, message).await
+        let (mailbox, provisioned) = self.ensure(agent).await?;
+        self.confined_message(&provisioned.id, mailbox.revoked_at, message)
+            .await
     }
 
-    /// Read a message and check the provider says it is in this mailbox.
+    /// Read a message and check the provider says it is in this mailbox and
+    /// did not come in after its address was revoked.
     async fn confined_message(
         &self,
         mailbox: &ProviderMailboxId,
+        revoked_at: Option<DateTime<Utc>>,
         message: &ProviderMessageId,
     ) -> Result<MailMessage, AgentMailboxError> {
         let found = self
@@ -442,6 +473,9 @@ where
             .map_err(provider_error)?;
         if &found.mailbox != mailbox {
             tracing::error!("provider returned a message from another mailbox");
+            return Err(AgentMailboxError::NotFound);
+        }
+        if arrived_after_revocation(&found, revoked_at) {
             return Err(AgentMailboxError::NotFound);
         }
         Ok(found.readable())
@@ -466,7 +500,10 @@ where
             .await
             .map_err(internal)?
         {
-            return answered(record);
+            return answered(record, mailbox.revoked_at.is_some());
+        }
+        if mailbox.revoked_at.is_some() {
+            return Err(AgentMailboxError::AddressRevoked);
         }
 
         let indexed = IndexedMessage {
@@ -512,18 +549,33 @@ where
     ) -> Result<SendOutcome, AgentMailboxError> {
         validate_body(&reply.text_body)?;
         let (mailbox, provisioned) = self.ensure(agent).await?;
+        let send_key = provider_key(&mailbox, format!("reply {idempotency_key}").as_bytes());
+        // A revoked address answers a retry as it stands and refuses the
+        // rest before reading the provider.
+        if mailbox.revoked_at.is_some() {
+            return match self
+                .repository
+                .send_by_key(agent, send_key)
+                .await
+                .map_err(internal)?
+            {
+                Some(record) => answered(record, true),
+                None => Err(AgentMailboxError::AddressRevoked),
+            };
+        }
 
         // Confined before replying: an id from another mailbox is a
         // NotFound here, never a reply.
-        let original = self.confined_message(&provisioned.id, message).await?;
-        let send_key = provider_key(&mailbox, format!("reply {idempotency_key}").as_bytes());
+        let original = self
+            .confined_message(&provisioned.id, mailbox.revoked_at, message)
+            .await?;
         if let Some(record) = self
             .repository
             .send_by_key(agent, send_key)
             .await
             .map_err(internal)?
         {
-            return answered(record);
+            return answered(record, false);
         }
 
         let indexed = IndexedMessage {
@@ -626,15 +678,19 @@ where
             send_key,
             reply_to,
         };
-        let record = self
+        let record = match self
             .repository
             .queue_send(agent, mailbox, &entry, MAX_QUEUED_SENDS)
             .await
             .map_err(internal)?
-            .ok_or(AgentMailboxError::QueueFull)?;
+        {
+            QueueSend::Recorded(record) => record,
+            QueueSend::Full => return Err(AgentMailboxError::QueueFull),
+            QueueSend::Revoked => return Err(AgentMailboxError::AddressRevoked),
+        };
         self.changes
             .changed(agent, std::slice::from_ref(&entry.message.message_id));
-        answered(record)
+        answered(record, false)
     }
 
     /// When the provider's hourly cap fits a send again, as Macro counts the
@@ -709,7 +765,9 @@ where
             .map_err(internal)?
             .and_then(|mailbox| mailbox.provider)
             .ok_or(AgentMailboxError::NotFound)?;
-        let read = self.confined_message(&provisioned.id, message).await?;
+        // Only indexed mail is read here, and mail received after a revoke
+        // is never indexed.
+        let read = self.confined_message(&provisioned.id, None, message).await?;
         let body = read.text_body.unwrap_or_default();
         let filled = IndexedMessage {
             preview: preview(&body),
@@ -821,6 +879,9 @@ where
                 tracing::error!("provider listed a message from another mailbox");
                 continue;
             }
+            if arrived_after_revocation(message, walk.revoked_at) {
+                continue;
+            }
             let at = message.created_at.unwrap_or_else(|| {
                 tracing::warn!(
                     "provider listed a message with no creation time; indexing it as now"
@@ -864,6 +925,7 @@ where
                 "this idempotency key was first used over a day ago and may already have sent; check the sent mail before sending again with a new key"
                     .to_owned(),
             )),
+            SendReservation::Revoked => Err(AgentMailboxError::AddressRevoked),
         }
     }
 
@@ -1122,6 +1184,17 @@ pub trait AgentMailboxUseCases: Send + Sync + 'static {
         &self,
         agent: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<(), AgentMailboxError>> + Send;
+    /// See [`AgentMailboxService::revoke`].
+    fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<AddressRevocation, AgentMailboxError>> + Send;
+    /// See [`AgentMailboxService::address_dependents`].
+    fn address_dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<AddressDependents, AgentMailboxError>> + Send;
     /// See [`AgentMailboxService::wake_arrivals`].
     fn wake_arrivals(
         &self,
@@ -1259,6 +1332,21 @@ where
         agent: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<(), AgentMailboxError>> + Send {
         AgentMailboxService::release(self, agent)
+    }
+
+    fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<AddressRevocation, AgentMailboxError>> + Send {
+        AgentMailboxService::revoke(self, agent, revoked_by)
+    }
+
+    fn address_dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<AddressDependents, AgentMailboxError>> + Send {
+        AgentMailboxService::address_dependents(self, agent)
     }
 
     fn wake_arrivals(

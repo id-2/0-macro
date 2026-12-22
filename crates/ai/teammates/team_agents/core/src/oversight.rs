@@ -35,6 +35,72 @@ pub struct TeamAgentMailbox {
     pub notice: Option<String>,
     /// Where making it stands.
     pub setup: TeamAgentMailboxSetup,
+    /// When a team admin revoked its address: its mail stays readable, but
+    /// it sends nothing and takes no new mail. `null` while it is active.
+    pub revoked_at: Option<DateTime<Utc>>,
+}
+
+/// A revoke of an agent's address.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamAgentMailboxRevocation {
+    /// When it was revoked: the first revoke's time on a repeat.
+    pub revoked_at: DateTime<Utc>,
+    /// Queued sends the revoke failed; none on a repeat.
+    pub failed_sends: u32,
+}
+
+/// What depends on an agent's address, for its team admins to see before
+/// they revoke it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamAgentMailboxDependents {
+    /// Sends waiting past a cap, or being sent now, soonest first. A revoke
+    /// fails every one not yet handed to the provider.
+    pub queued_sends: Vec<TeamAgentDependentSend>,
+    /// Open mail expectations: domains whose automated mail would wake the
+    /// agent. A revoked address takes no new mail.
+    pub expectations: Vec<TeamAgentDependentExpectation>,
+    /// Routines the agent owns, which may send from the address.
+    pub routines: Vec<TeamAgentDependentRoutine>,
+}
+
+/// A send that has not gone out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamAgentDependentSend {
+    /// Its id (`queued-…`).
+    pub id: String,
+    /// Its subject line.
+    pub subject: String,
+    /// Its recipients, `to` then `cc`.
+    pub recipients: Vec<String>,
+    /// `queued`, or `sending` while it goes out.
+    pub send_state: TeamAgentMailSendState,
+    /// When it is due to go out.
+    pub send_at: Option<DateTime<Utc>>,
+}
+
+/// An open mail expectation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamAgentDependentExpectation {
+    /// The domain, subdomains included.
+    pub from_domain: String,
+    /// When it closes.
+    pub until: DateTime<Utc>,
+}
+
+/// A routine the agent owns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamAgentDependentRoutine {
+    /// Its id.
+    pub id: uuid::Uuid,
+    /// Its name.
+    pub name: String,
+    /// Whether it is on.
+    pub enabled: bool,
 }
 
 /// Where making the agent's mailbox stands.
@@ -163,7 +229,7 @@ pub struct MailPageRequest {
 }
 
 /// Where a message the agent sent stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TeamAgentMailSendState {
     /// Past a send cap; goes out at its `send_at`.
@@ -455,6 +521,20 @@ pub trait AgentMailboxReader: Send + Sync + 'static {
         agent: &RoxUserIdStr<'_>,
         message_id: &str,
     ) -> impl Future<Output = Result<Option<TeamAgentMailEntry>, TeamAgentError>> + Send;
+
+    /// What depends on its address; empty without a mailbox.
+    fn dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<TeamAgentMailboxDependents, TeamAgentError>> + Send;
+
+    /// Revoke its address for `revoked_by`, a team admin already checked.
+    /// Safe to repeat. `None` when the agent has no ready mailbox.
+    fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<Option<TeamAgentMailboxRevocation>, TeamAgentError>> + Send;
 }
 
 /// An agent's model cost per day, priced as AI billing prices usage.
@@ -516,6 +596,22 @@ pub trait TeamAgentOversight: Send + Sync + 'static {
         agent: &RoxUserIdStr<'_>,
         month: Option<CostMonth>,
     ) -> impl Future<Output = Result<TeamAgentCosts, TeamAgentError>> + Send;
+
+    /// What depends on the agent's address, to confirm before revoking it.
+    fn mailbox_dependents(
+        &self,
+        receipt: EntityAccessReceipt<AdminTeamRole>,
+        agent: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<TeamAgentMailboxDependents, TeamAgentError>> + Send;
+
+    /// Revoke the agent's address, keeping its mail: it sends nothing and
+    /// takes no new mail from now on, and its queued sends fail. Safe to
+    /// repeat; there is no undo.
+    fn revoke_mailbox(
+        &self,
+        receipt: EntityAccessReceipt<AdminTeamRole>,
+        agent: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<TeamAgentMailboxRevocation, TeamAgentError>> + Send;
 }
 
 /// [`TeamAgentOversight`] over its ports.
@@ -695,5 +791,42 @@ where
             .daily_model_cost(&record.user_id, start, end)
             .await?;
         Ok(TeamAgentCosts::for_month(month, &model))
+    }
+
+    #[tracing::instrument(
+        name = "team_agents.mailbox_dependents",
+        skip_all,
+        fields(team_id = %receipt.entity().entity_id, agent_user_id = %agent_credentials::telemetry_id(agent.as_ref())),
+        err
+    )]
+    async fn mailbox_dependents(
+        &self,
+        receipt: EntityAccessReceipt<AdminTeamRole>,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<TeamAgentMailboxDependents, TeamAgentError> {
+        let record = self.team_agent(&receipt, agent).await?;
+        self.mailboxes.dependents(&record.user_id).await
+    }
+
+    #[tracing::instrument(
+        name = "team_agents.revoke_mailbox",
+        skip_all,
+        fields(team_id = %receipt.entity().entity_id, agent_user_id = %agent_credentials::telemetry_id(agent.as_ref()), failed_sends = tracing::field::Empty),
+        err
+    )]
+    async fn revoke_mailbox(
+        &self,
+        receipt: EntityAccessReceipt<AdminTeamRole>,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<TeamAgentMailboxRevocation, TeamAgentError> {
+        let record = self.team_agent(&receipt, agent).await?;
+        let revoked_by = acting_user(&receipt)?;
+        let revocation = self
+            .mailboxes
+            .revoke(&record.user_id, &revoked_by)
+            .await?
+            .ok_or(TeamAgentError::NoMailAddress)?;
+        tracing::Span::current().record("failed_sends", revocation.failed_sends);
+        Ok(revocation)
     }
 }

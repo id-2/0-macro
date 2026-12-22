@@ -119,6 +119,11 @@ where
         else {
             return Ok(Arrival::UnknownMailbox);
         };
+        // A revoked address takes no new mail: never read, recorded or woken
+        // on. Its mailbox and earlier mail stay.
+        if mailbox.revoked_at.is_some() {
+            return Ok(Arrival::RevokedAddress);
+        }
 
         // Read back through the mailbox's own path: the delivery proves
         // nothing, the provider's answer does.

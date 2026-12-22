@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_mailboxes SET revoked_at = $2, revoked_by = $3\n            WHERE user_id = $1\n            RETURNING revoked_at AS \"revoked_at!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revoked_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "48cf01ea947c33c70a53118483cac963269010c76fd2e330db58bf6c6ec8e937"
+}

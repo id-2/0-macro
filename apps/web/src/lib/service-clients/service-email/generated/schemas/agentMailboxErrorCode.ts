@@ -19,6 +19,7 @@ export const AgentMailboxErrorCode = {
   send_queue_full: 'send_queue_full',
   send_in_progress: 'send_in_progress',
   too_many_expectations: 'too_many_expectations',
+  address_revoked: 'address_revoked',
   invalid: 'invalid',
   provider_rejected: 'provider_rejected',
   provider_unavailable: 'provider_unavailable',
