@@ -208,7 +208,11 @@ fn app() -> (Router, Memory) {
     };
     let app = Router::new()
         .nest("/agent-object-access/agent", agent_router(state.clone()))
-        .nest("/agent-requests/object-access", owner_router(state));
+        .nest("/agent-requests/object-access", owner_router(state.clone()))
+        .nest(
+            "/v{version}/agent-requests/object-access",
+            owner_router(state),
+        );
     (app, memory)
 }
 
@@ -397,6 +401,29 @@ async fn invalid_requests_and_fragment_defaults_are_refused() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = send(
+        &app,
+        "PUT",
+        "/agent-requests/object-access/defaults",
+        &owner,
+        Some(default("modify")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // Someone else's agent, or no agent at all: the same answer.
+    for (caller, agent) in [(STRANGER, AGENT), (OWNER, STRANGER)] {
+        let mut body = default("discover");
+        body["agentId"] = agent.into();
+        let (status, _) = send(
+            &app,
+            "PUT",
+            "/agent-requests/object-access/defaults",
+            &format!("session:{caller}"),
+            Some(body),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
     let defaults = memory.defaults.lock().unwrap().clone();
     assert_eq!(defaults.len(), 1);
     assert_eq!(defaults[0].owner.as_ref(), OWNER);

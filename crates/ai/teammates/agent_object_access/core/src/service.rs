@@ -48,7 +48,7 @@ fn invalid(text: &str) -> AccessError {
 
 fn check_object(object: &ObjectRef) -> Result<(), AccessError> {
     let length = object.id.chars().count();
-    if length == 0 || length > MAX_OBJECT_ID {
+    if length == 0 || length > MAX_OBJECT_ID || object.id.contains('\0') {
         return Err(invalid("object id must be 1 to 200 characters"));
     }
     Ok(())
@@ -138,6 +138,9 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         if default.level == AccessLevel::ReadFragment {
             return Err(invalid("read_fragment cannot be a default"));
         }
+        if default.level > AccessLevel::CURRENT_BEHAVIOUR {
+            return Err(invalid("a default can only lower what the agent had"));
+        }
         self.repository.set_default(default).await
     }
 
@@ -196,7 +199,10 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         }
         check_fragment(&new.object, new.level, new.fragment.as_ref())?;
         let reason_length = new.reason.trim().chars().count();
-        if reason_length == 0 || new.reason.chars().count() > MAX_REASON {
+        if reason_length == 0
+            || new.reason.chars().count() > MAX_REASON
+            || new.reason.contains('\0')
+        {
             return Err(invalid("reason must be 1 to 500 characters"));
         }
         let request = AccessRequest {

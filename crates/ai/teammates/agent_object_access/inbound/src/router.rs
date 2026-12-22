@@ -28,6 +28,13 @@ use uuid::Uuid;
 #[cfg(test)]
 mod test;
 
+/// The request a route names; other path parameters (the API version) are
+/// ignored.
+#[derive(Deserialize)]
+pub struct RequestPath {
+    request: Uuid,
+}
+
 /// Composition-owned service and authenticated transport state.
 pub struct AccessRouterState<A, R> {
     /// Graded access use cases.
@@ -113,11 +120,21 @@ pub struct Failure {
     pub code: FailureCode,
 }
 
-fn failure(status: StatusCode, code: FailureCode) -> Response {
-    (status, Json(Failure { code })).into_response()
+/// A failed call: its status and code.
+#[derive(Debug)]
+pub struct Failed(StatusCode, FailureCode);
+
+impl IntoResponse for Failed {
+    fn into_response(self) -> Response {
+        (self.0, Json(Failure { code: self.1 })).into_response()
+    }
 }
 
-fn error(error: AccessError) -> Response {
+fn failure(status: StatusCode, code: FailureCode) -> Failed {
+    Failed(status, code)
+}
+
+fn error(error: AccessError) -> Failed {
     match error {
         AccessError::NotFound => failure(StatusCode::NOT_FOUND, FailureCode::NotFound),
         AccessError::Conflict => failure(StatusCode::CONFLICT, FailureCode::Conflict),
@@ -131,14 +148,14 @@ fn error(error: AccessError) -> Response {
 fn caller<A: RoxAuthorizationService>(
     user: RoxAuthorizationExtractor<A, UserOnly>,
     origin: CredentialOrigin,
-) -> Result<RoxUserIdStr<'static>, Response> {
+) -> Result<RoxUserIdStr<'static>, Failed> {
     if user.authorization.origin != origin {
         return Err(failure(StatusCode::UNAUTHORIZED, FailureCode::Unauthorized));
     }
     Ok(user.authorization.rox_user_id)
 }
 
-fn body<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, Response> {
+fn body<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, Failed> {
     body.map(|Json(body)| body)
         .map_err(|_| failure(StatusCode::BAD_REQUEST, FailureCode::InvalidRequest))
 }
@@ -235,7 +252,7 @@ pub async fn request<A: RoxAuthorizationService, R: AccessRepository>(
     State(state): State<AccessRouterState<A, R>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
     payload: Result<Json<RequestBody>, JsonRejection>,
-) -> Result<Response, Response> {
+) -> Result<Response, Failed> {
     let agent = caller(user, CredentialOrigin::UserApiKey)?;
     let owner = state
         .owners
@@ -284,8 +301,8 @@ pub async fn request<A: RoxAuthorizationService, R: AccessRepository>(
 pub async fn agent_request<A: RoxAuthorizationService, R: AccessRepository>(
     State(state): State<AccessRouterState<A, R>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
-    Path(request): Path<Uuid>,
-) -> Result<Json<RequestView>, Response> {
+    Path(RequestPath { request }): Path<RequestPath>,
+) -> Result<Json<RequestView>, Failed> {
     let agent = caller(user, CredentialOrigin::UserApiKey)?;
     let found = state
         .service
@@ -309,7 +326,7 @@ pub async fn agent_request<A: RoxAuthorizationService, R: AccessRepository>(
 pub async fn open_requests<A: RoxAuthorizationService, R: AccessRepository>(
     State(state): State<AccessRouterState<A, R>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
-) -> Result<Json<Vec<RequestView>>, Response> {
+) -> Result<Json<Vec<RequestView>>, Failed> {
     let owner = caller(user, CredentialOrigin::Session)?;
     let now = Utc::now();
     let open = state
@@ -353,9 +370,9 @@ pub struct ApproveBody {
 pub async fn approve<A: RoxAuthorizationService, R: AccessRepository>(
     State(state): State<AccessRouterState<A, R>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
-    Path(request): Path<Uuid>,
+    Path(RequestPath { request }): Path<RequestPath>,
     payload: Result<Json<ApproveBody>, JsonRejection>,
-) -> Result<Json<RequestView>, Response> {
+) -> Result<Json<RequestView>, Failed> {
     let owner = caller(user, CredentialOrigin::Session)?;
     let ApproveBody { expires_at } = body(payload)?;
     answer(&state, &owner, request, Answer::Approve { expires_at }).await
@@ -378,8 +395,8 @@ pub async fn approve<A: RoxAuthorizationService, R: AccessRepository>(
 pub async fn deny<A: RoxAuthorizationService, R: AccessRepository>(
     State(state): State<AccessRouterState<A, R>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
-    Path(request): Path<Uuid>,
-) -> Result<Json<RequestView>, Response> {
+    Path(RequestPath { request }): Path<RequestPath>,
+) -> Result<Json<RequestView>, Failed> {
     let owner = caller(user, CredentialOrigin::Session)?;
     answer(&state, &owner, request, Answer::Deny).await
 }
@@ -389,7 +406,7 @@ async fn answer<A, R: AccessRepository>(
     owner: &RoxUserIdStr<'static>,
     request: Uuid,
     answer: Answer,
-) -> Result<Json<RequestView>, Response> {
+) -> Result<Json<RequestView>, Failed> {
     let answered = state
         .service
         .answer(owner, request, answer)
@@ -407,7 +424,8 @@ pub struct DefaultBody {
     pub agent_id: String,
     /// The kind of object.
     pub object_kind: ObjectKind,
-    /// Any level but `read_fragment`.
+    /// At most `read_content`, never `read_fragment`: a default only lowers
+    /// what the agent had.
     pub level: AccessLevel,
     /// Whether content may go to an external model.
     pub external_model: bool,
@@ -422,6 +440,7 @@ pub struct DefaultBody {
         (status = 204),
         (status = 400, body = Failure),
         (status = 401, body = Failure),
+        (status = 404, body = Failure, description = "Not one of the caller's agents"),
         (status = 503, body = Failure)
     ),
     tag = "agent_object_access"
@@ -430,12 +449,22 @@ pub async fn set_default<A: RoxAuthorizationService, R: AccessRepository>(
     State(state): State<AccessRouterState<A, R>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
     payload: Result<Json<DefaultBody>, JsonRejection>,
-) -> Result<StatusCode, Response> {
+) -> Result<StatusCode, Failed> {
     let owner = caller(user, CredentialOrigin::Session)?;
     let body = body(payload)?;
+    // Only for the caller's own agents, and the same answer for any other id.
+    let not_found = || failure(StatusCode::NOT_FOUND, FailureCode::NotFound);
     let agent = RoxUserIdStr::parse_from_str(&body.agent_id)
         .map(CowLike::into_owned)
-        .map_err(|_| failure(StatusCode::BAD_REQUEST, FailureCode::InvalidRequest))?;
+        .map_err(|_| not_found())?;
+    let responsible = state
+        .owners
+        .responsible_human(&agent)
+        .await
+        .map_err(error)?;
+    if responsible.as_ref() != Some(&owner) {
+        return Err(not_found());
+    }
     state
         .service
         .set_default(&AgentDefault {
@@ -511,7 +540,7 @@ pub async fn denials<A: RoxAuthorizationService, R: AccessRepository>(
     State(state): State<AccessRouterState<A, R>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
     Query(query): Query<DenialsQuery>,
-) -> Result<Json<Vec<DenialView>>, Response> {
+) -> Result<Json<Vec<DenialView>>, Failed> {
     let owner = caller(user, CredentialOrigin::Session)?;
     let logged = state
         .service

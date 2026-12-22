@@ -43,8 +43,11 @@ impl<Accounts: AgentAccounts, Computers: ComputerAgents, Creators: AgentCreators
 }
 
 #[async_trait::async_trait]
-impl<Accounts: AgentAccounts, Computers: ComputerAgents, Creators: AgentCreators> AgentOwners
-    for AdmittedApprovalAgents<Accounts, Computers, Creators>
+impl<
+    Accounts: AgentAccounts + 'static,
+    Computers: ComputerAgents + 'static,
+    Creators: AgentCreators + 'static,
+> AgentOwners for AdmittedApprovalAgents<Accounts, Computers, Creators>
 {
     #[tracing::instrument(name = "agent_object_access.admit", skip_all, err, fields(admitted = tracing::field::Empty))]
     async fn responsible_human(
