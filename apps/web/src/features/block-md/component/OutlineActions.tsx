@@ -14,12 +14,12 @@ import Outdent from '@icon/system/regular/text-outdent.svg';
 import { storageServiceClient } from '@service-storage/client';
 import { useNavigate } from '@solidjs/router';
 import { Button, Input } from '@ui';
-import { $getNodeByKey, type LexicalEditor } from 'lexical';
+import type { LexicalEditor } from 'lexical';
 import { createMemo, createSignal, onMount, Show } from 'solid-js';
 import { BlockNoteEditor } from './BlockNotes';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockPropertiesButton } from './BlockWorkspace';
-import { convertSelectedBlockToTask } from './block-object-commands';
+import { convertBlockToTask, registerTask } from './block-object-commands';
 import type { OutlineBlock } from './block-outline';
 import {
   $outlineLink,
@@ -152,16 +152,15 @@ export function OutlineActions(props: {
     }
   }
   function convertToTask() {
-    props.editor.update(() => $getNodeByKey(props.row.key)?.selectStart(), {
-      discrete: true,
-    });
-    const task = convertSelectedBlockToTask(props.editor);
-    if (!task) return props.onMissing();
+    const row = props.row;
+    // The row must still name its block; a stale row converts nothing.
+    const current = props.editor
+      .getEditorState()
+      .read(() => $outlineObject(row));
+    const nodeId = current && convertBlockToTask(props.editor, row.key);
+    if (!nodeId) return props.onMissing();
     fireAndForget(
-      storageServiceClient.registerDocumentObject({
-        documentId: props.documentId,
-        ...task,
-      }),
+      registerTask(props.documentId, nodeId),
       'block-object-convert'
     );
   }

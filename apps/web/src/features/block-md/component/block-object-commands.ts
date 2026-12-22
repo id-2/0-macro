@@ -1,12 +1,18 @@
 import { t } from '@app/lib/i18n';
-import { NODE_TRANSFORM } from '@core/component/LexicalMarkdown/plugins/node-transform/nodeTransformPlugin';
+import { toast } from '@core/component/Toast/Toast';
 import { createHotkeyGroup, registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getWebOrigin } from '@core/util/webOrigin';
 import Permalink from '@icon/system/regular/link.svg';
 import ListChecks from '@icon/system/regular/list-checks.svg';
-import { $isListItemNode, $isListNode } from '@lexical/list';
+import {
+  $createListItemNode,
+  $createListNode,
+  $isListItemNode,
+  $isListNode,
+  type ListItemNode,
+} from '@lexical/list';
 import { $findMatchingParent } from '@lexical/utils';
 import { $getId, $setId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
 import {
@@ -14,11 +20,14 @@ import {
   storageServiceClient,
 } from '@service-storage/client';
 import {
+  $getNodeByKey,
   $getSelection,
+  $isParagraphNode,
   $isRangeSelection,
   $isRootNode,
   type LexicalEditor,
   type LexicalNode,
+  type NodeKey,
 } from 'lexical';
 import { $blockObjectKind } from './outline-edit';
 
@@ -35,31 +44,92 @@ export function $selectedBlock(): LexicalNode | undefined {
   );
 }
 
+/** Move a top-level list item into a checklist of its own, between the items
+ * before and after it, so its siblings keep their list type and identity. */
+function $moveIntoChecklist(item: ListItemNode) {
+  const list = item.getParent();
+  if (!$isListNode(list) || !$isRootNode(list.getParent())) return false;
+  const after = item.getNextSiblings();
+  const checklist = $createListNode('check');
+  list.insertAfter(checklist);
+  checklist.append(item);
+  if (after.length > 0) {
+    checklist.insertAfter($createListNode(list.getListType()).append(...after));
+  }
+  if (list.getChildrenSize() === 0) list.remove();
+  item.setChecked(false);
+  return true;
+}
+
 /**
- * Turn the block at the caret into a checklist item, keeping its block id so
- * its permanent link, references and discussions stay with it. Returns the
- * task's id and kind, or undefined when there is no block to convert.
+ * Turn one block into a checklist item that keeps its block id, so its
+ * object, permanent link, references and discussions stay with it. Only a
+ * top-level paragraph or list item converts; a task stays as it is. Returns
+ * the task's id, or undefined when the block cannot convert.
  */
-export function convertSelectedBlockToTask(editor: LexicalEditor) {
-  const before = editor.getEditorState().read(() => {
-    const block = $selectedBlock();
-    return block && { id: $getId(block), task: $blockObjectKind(block) };
-  });
-  if (!before) return;
-  if (before.task !== 'task')
-    editor.dispatchCommand(NODE_TRANSFORM, 'list-check');
-  let converted: { nodeId: string; kind: DocumentObjectKind } | undefined;
+export function convertBlockToTask(editor: LexicalEditor, key: NodeKey) {
+  let itemKey: NodeKey | undefined;
+  let nodeId: string | undefined;
   editor.update(
     () => {
-      const block = $selectedBlock();
-      if (!$isListItemNode(block) || !$isListNode(block.getParent())) return;
-      if (before.id && $getId(block) !== before.id) $setId(block, before.id);
-      const id = $getId(block);
-      if (id) converted = { nodeId: id, kind: 'task' };
+      const node = $getNodeByKey(key);
+      const id = node && $getId(node);
+      if (!node || !id) return;
+      if ($blockObjectKind(node) === 'task') {
+        nodeId = id;
+      } else if ($isListItemNode(node)) {
+        if ($moveIntoChecklist(node)) nodeId = id;
+      } else if ($isParagraphNode(node) && $isRootNode(node.getParent())) {
+        const item = $createListItemNode(false).append(...node.getChildren());
+        node.replace($createListNode('check').append(item));
+        $setId(item, id);
+        itemKey = item.getKey();
+      }
     },
     { discrete: true }
   );
-  return converted;
+  if (!itemKey) return nodeId;
+  // Report the id the item committed with, which the id plugin may change.
+  const committed = itemKey;
+  return (
+    editor.getEditorState().read(() => {
+      const item = $getNodeByKey(committed);
+      return item ? $getId(item) : null;
+    }) ?? undefined
+  );
+}
+
+/** Record a converted block's new kind; say so when that fails. */
+export async function registerTask(documentId: string, nodeId: string) {
+  const result = await storageServiceClient.registerDocumentObject({
+    documentId,
+    nodeId,
+    kind: 'task',
+  });
+  if (result.isErr()) toast.failure(t('markdownEditor.convertToTaskFailed'));
+}
+
+/** Register a block as an object and copy its permanent link, saying when
+ * either fails. */
+export async function copyBlockPermalink(
+  documentId: string,
+  target: { nodeId: string; kind: DocumentObjectKind }
+) {
+  const result = await storageServiceClient.registerDocumentObject({
+    documentId,
+    ...target,
+  });
+  if (result.isErr()) {
+    toast.failure(t('markdownEditor.outlinePermalinkFailed'));
+    return;
+  }
+  const url = `${getWebOrigin()}/app/block/${result.value.objectId}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success(t('common.copied'));
+  } catch {
+    toast.failure(t('markdownEditor.outlinePermalinkCopyFailed'));
+  }
 }
 
 /**
@@ -88,15 +158,12 @@ export function registerBlockObjectCommands(
     icon: ListChecks,
     keyDownHandler: () => {
       const editor = getEditor();
-      const task = editor && convertSelectedBlockToTask(editor);
-      if (!task) return false;
-      fireAndForget(
-        storageServiceClient.registerDocumentObject({
-          documentId: documentId(),
-          ...task,
-        }),
-        'block-object-convert'
-      );
+      const key = editor
+        ?.getEditorState()
+        .read(() => $selectedBlock()?.getKey());
+      const nodeId = editor && key && convertBlockToTask(editor, key);
+      if (!nodeId) return false;
+      fireAndForget(registerTask(documentId(), nodeId), 'block-object-convert');
       return true;
     },
   }).withGroup(group);
@@ -107,37 +174,21 @@ export function registerBlockObjectCommands(
     description: () => t('markdownEditor.outlinePermalink'),
     icon: Permalink,
     keyDownHandler: () => {
-      const editor = getEditor();
-      if (!editor) return false;
+      const target = getEditor()
+        ?.getEditorState()
+        .read(() => {
+          const block = $selectedBlock();
+          const kind = block && $blockObjectKind(block);
+          const nodeId = block && $getId(block);
+          return kind && nodeId ? { nodeId, kind } : undefined;
+        });
+      if (!target) return false;
       fireAndForget(
-        copySelectedBlockPermalink(editor, documentId()),
+        copyBlockPermalink(documentId(), target),
         'block-object-permalink'
       );
       return true;
     },
   }).withGroup(group);
   return group;
-}
-
-/** Register the block at the caret as an object and copy its permanent link. */
-export async function copySelectedBlockPermalink(
-  editor: LexicalEditor,
-  documentId: string
-) {
-  const target = editor.getEditorState().read(() => {
-    const block = $selectedBlock();
-    const kind = block && $blockObjectKind(block);
-    const nodeId = block && $getId(block);
-    return kind && nodeId ? { nodeId, kind } : undefined;
-  });
-  if (!target) return false;
-  const result = await storageServiceClient.registerDocumentObject({
-    documentId,
-    ...target,
-  });
-  if (result.isErr()) return false;
-  await navigator.clipboard.writeText(
-    `${getWebOrigin()}/app/block/${result.value.objectId}`
-  );
-  return true;
 }
