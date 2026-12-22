@@ -187,21 +187,24 @@ function BlockList(props: {
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId: props.documentId,
   });
+  const [syncFailed, setSyncFailed] = createSignal(false);
   fireAndForget(
     (async () => {
       const sync = await props.data.doInitialSync();
-      if (sync.isOk()) {
-        await loroManager.ingest({
-          kind: 'dss',
-          snapshot: sync.value.snapshot,
-        });
+      if (sync.isErr()) {
+        setSyncFailed(true);
+        return;
       }
+      await loroManager.ingest({
+        kind: 'dss',
+        snapshot: sync.value.snapshot,
+      });
     })(),
     'synced-block-picker-sync'
   );
   const [query, setQuery] = createSignal('');
   const [blocks, setBlocks] = createSignal<PickableBlock[]>();
-  const [error, setError] = createSignal(false);
+  const [error, setError] = createSignal<'needsEdit' | 'pickFailed'>();
   let controls!: CollabMarkdownControls;
 
   const read = () => {
@@ -210,14 +213,20 @@ function BlockList(props: {
   };
 
   const pick = async (block: PickableBlock) => {
-    setError(false);
+    setError();
     const result = await storageServiceClient.registerDocumentObject({
       documentId: props.documentId,
       nodeId: block.nodeId,
       kind: block.kind,
     });
-    if (result.isOk()) props.onPick(result.value.objectId);
-    else setError(true);
+    if (result.isOk()) {
+      props.onPick(result.value.objectId);
+      return;
+    }
+    const denied = result.error.some((failure) =>
+      ['FORBIDDEN', 'UNAUTHORIZED'].includes(failure.code)
+    );
+    setError(denied ? 'needsEdit' : 'pickFailed');
   };
 
   return (
@@ -255,14 +264,24 @@ function BlockList(props: {
         autofocus
       />
       <Show when={error()}>
-        <p class="text-sm text-alert-ink">{t('syncedBlock.needsEdit')}</p>
+        {(message) => (
+          <p class="text-sm text-alert-ink">
+            {message() === 'needsEdit'
+              ? t('syncedBlock.needsEdit')
+              : t('syncedBlock.pickFailed')}
+          </p>
+        )}
       </Show>
       <ul class="flex max-h-64 flex-col overflow-y-auto">
         <For
           each={blocks()}
           fallback={
             <li class="px-2 py-1 text-sm text-ink-muted">
-              {blocks() ? t('syncedBlock.noBlocks') : t('syncedBlock.loading')}
+              {syncFailed()
+                ? t('syncedBlock.cannotOpen')
+                : blocks()
+                  ? t('syncedBlock.noBlocks')
+                  : t('syncedBlock.loading')}
             </li>
           }
         >

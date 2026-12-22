@@ -264,6 +264,18 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
   const [connection, setConnection] = createSignal(0);
   const [syncFailed, setSyncFailed] = createSignal(false);
   let generation = 0;
+  // The level the server last confirmed. A reopened connection can still be
+  // given a cached level (native offline contexts), so editing needs both.
+  const [confirmedLevel, setConfirmedLevel] = createSignal<
+    MarkdownDocumentData['userAccessLevel'] | null
+  >();
+  const canEdit = (data: MarkdownDocumentData) => {
+    const level = confirmedLevel();
+    return (
+      data.permissions.canEdit &&
+      (level === undefined || level === 'edit' || level === 'owner')
+    );
+  };
   // Each access recheck refetches the object; only its document matters here.
   const documentId = createMemo(() => props.object.documentId);
   const [document] = createResource(
@@ -307,6 +319,7 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
         return;
       }
       const level = metadata.isOk() ? metadata.value.userAccessLevel : null;
+      setConfirmedLevel(level);
       if (syncFailed() || level !== loaded?.userAccessLevel) {
         // The reopened connection must not reuse a token issued for the old
         // access level.
@@ -343,18 +356,24 @@ function SyncedBlockSource(props: { object: DocumentObject }) {
         />
       </Match>
       <Match when={document.latest} keyed>
-        {(data) => (
-          <SourceBlockEditor
-            object={props.object}
-            data={data}
-            reader={reader}
-            syncFailed={syncFailed()}
-            onSyncFailed={() => {
-              forget();
-              setSyncFailed(true);
-            }}
-          />
-        )}
+        {(data) => {
+          const current = generation;
+          return (
+            <SourceBlockEditor
+              object={props.object}
+              data={data}
+              reader={reader}
+              canEdit={() => canEdit(data)}
+              syncFailed={syncFailed()}
+              onSyncFailed={() => {
+                // A newer connection replaced this one; it is not failing.
+                if (current !== generation) return;
+                forget();
+                setSyncFailed(true);
+              }}
+            />
+          );
+        }}
       </Match>
     </Switch>
   );
@@ -364,6 +383,7 @@ function SourceBlockEditor(props: {
   object: DocumentObject;
   data: MarkdownDocumentData;
   reader: object;
+  canEdit: () => boolean;
   syncFailed: boolean;
   onSyncFailed: () => void;
 }) {
@@ -427,7 +447,7 @@ function SourceBlockEditor(props: {
           sourceId={object.documentId}
           sourceBlockName="md"
           session={session}
-          canEdit={() => data.permissions.canEdit}
+          canEdit={props.canEdit}
           namespace="synced-block"
           label={t('syncedBlock.editorLabel')}
           onControls={(next) => {

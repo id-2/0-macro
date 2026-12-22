@@ -16,4 +16,5 @@ export default {
   searchBlocks: 'Search blocks in this document',
   noBlocks: 'No blocks found',
   needsEdit: 'Only people who can edit this document can share its blocks.',
+  pickFailed: 'Couldn’t share this block. Try again.',
 };
