@@ -6,6 +6,12 @@
 //! database before it is returned: its document must still exist, not be in
 //! the trash, and be owned by or shared with the caller. A block the index
 //! still holds for a document the caller lost access to is never returned.
+//! The recheck reads the same replica and short-lived access cache document
+//! search reads, so a revoked share or a trashed document drops out within
+//! seconds, as it does from document search.
+//!
+//! A block is named by its document and node id, the natural key of the
+//! document object registry; a caller resolves a block's object from those.
 
 use std::collections::{HashMap, HashSet};
 
@@ -17,7 +23,7 @@ use item_filters::DocumentFilters;
 use opensearch_client::block::{
     BlockFieldFilter, BlockFieldMatch, BlockHit, BlockSearchArgs, MAX_BLOCK_RESULTS,
 };
-use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOrInternal};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOnly};
 use rox_db_client::document::get_document_history::DocumentHistoryInfo;
 use search_service_core::adapters::SearchAdapters;
 use shared_types::item::{ShareableItem, ShareableItemType};
@@ -33,6 +39,10 @@ mod test;
 const MAX_CONDITIONS: usize = 16;
 /// The most values one field condition takes.
 const MAX_VALUES: usize = 64;
+/// The most folders one query is narrowed to.
+const MAX_PROJECTS: usize = 32;
+/// The longest text condition, in characters.
+const MAX_TEXT_CHARS: usize = 256;
 
 /// How a field condition compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, utoipa::ToSchema)]
@@ -100,8 +110,6 @@ pub struct BlockQueryItem {
     pub project_id: Option<String>,
     /// The block's node id inside the document.
     pub node_id: String,
-    /// The block's permanent object id, when it is registered as an object.
-    pub object_id: Option<uuid::Uuid>,
     /// The editor node type of the block.
     pub kind: String,
     /// The block's text.
@@ -115,10 +123,9 @@ pub struct BlockQueryItem {
 /// The blocks a query matched.
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct BlockQueryResponse {
-    /// The first matching blocks, most recently indexed first.
+    /// The first matching blocks the caller can read, most recently indexed
+    /// first.
     pub items: Vec<BlockQueryItem>,
-    /// How many blocks the index matched in all, before the access recheck.
-    pub total: u64,
 }
 
 fn trimmed(values: &[String]) -> Vec<String> {
@@ -138,7 +145,15 @@ pub(super) fn search_args(request: &BlockQueryRequest) -> Result<BlockSearchArgs
     }
     if request.tags.len() > MAX_CONDITIONS
         || request.fields.len() > MAX_CONDITIONS
-        || request.fields.iter().any(|field| field.values.len() > MAX_VALUES)
+        || request.project_ids.len() > MAX_PROJECTS
+        || request
+            .text
+            .as_deref()
+            .is_some_and(|text| text.chars().count() > MAX_TEXT_CHARS)
+        || request
+            .fields
+            .iter()
+            .any(|field| field.values.len() > MAX_VALUES)
     {
         return Err(SearchError::TooManyTerms);
     }
@@ -173,7 +188,6 @@ pub(super) fn admit(
     user_id: &str,
     documents: &HashMap<String, DocumentHistoryInfo>,
     shared: &HashSet<String>,
-    objects: &HashMap<(String, String), uuid::Uuid>,
 ) -> Vec<BlockQueryItem> {
     hits.into_iter()
         .filter_map(|hit| {
@@ -183,15 +197,11 @@ pub(super) fn admit(
                 .filter(|document| {
                     document.owner == user_id || shared.contains(&hit.document_id)
                 })?;
-            let object_id = objects
-                .get(&(hit.document_id.clone(), hit.block.node_id.clone()))
-                .copied();
             Some(BlockQueryItem {
                 document_name: document.file_name.clone(),
                 project_id: document.project_id.clone(),
                 document_id: hit.document_id,
                 node_id: hit.block.node_id,
-                object_id,
                 kind: hit.block.kind,
                 text: hit.block.text,
                 tags: hit.block.tags,
@@ -208,33 +218,6 @@ pub(super) fn admit(
             })
         })
         .collect()
-}
-
-/// The registered object ids of the hits' blocks.
-async fn object_ids(
-    db: &sqlx::Pool<sqlx::Postgres>,
-    hits: &[BlockHit],
-) -> anyhow::Result<HashMap<(String, String), uuid::Uuid>> {
-    let (documents, nodes): (Vec<&str>, Vec<&str>) = hits
-        .iter()
-        .map(|hit| (hit.document_id.as_str(), hit.block.node_id.as_str()))
-        .unzip();
-    let rows: Vec<(uuid::Uuid, String, String)> = sqlx::query_as(
-        r#"
-        SELECT o.id, o.document_id, o.node_id
-        FROM document_object o
-        JOIN UNNEST($1::text[], $2::text[]) AS b(document_id, node_id)
-          ON o.document_id = b.document_id AND o.node_id = b.node_id
-        "#,
-    )
-    .bind(&documents)
-    .bind(&nodes)
-    .fetch_all(db)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, document_id, node_id)| ((document_id, node_id), id))
-        .collect())
 }
 
 /// Query the blocks with tags or fields across every document the caller can
@@ -255,10 +238,10 @@ async fn object_ids(
 #[tracing::instrument(skip_all, err)]
 pub async fn handler<Adapters: SearchAdapters>(
     State(ctx): State<SearchHandlerState<Adapters>>,
-    authorization: RoxAuthorizationExtractor<Adapters::Authorization, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Adapters::Authorization, UserOnly>,
     extract::Json(request): extract::Json<BlockQueryRequest>,
 ) -> Result<Json<BlockQueryResponse>, SearchError> {
-    let user_id = authorization.authorization.user.user_context.user_id.as_str();
+    let user_id = authorization.authorization.user_context.user_id.as_str();
     if user_id.is_empty() {
         return Err(SearchError::NoUserId);
     }
@@ -305,10 +288,7 @@ pub async fn handler<Adapters: SearchAdapters>(
     .into_iter()
     .map(|item| item.item_id)
     .collect();
-    let objects = object_ids(&ctx.db, &result.hits).await?;
-
     Ok(Json(BlockQueryResponse {
-        items: admit(result.hits, user_id, &documents, &shared, &objects),
-        total: result.total,
+        items: admit(result.hits, user_id, &documents, &shared),
     }))
 }

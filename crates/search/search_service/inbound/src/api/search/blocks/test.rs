@@ -56,7 +56,7 @@ fn only_live_documents_the_caller_owns_or_shares_are_returned() {
     let hits = ["own", "shared", "private", "trashed", "gone"]
         .map(|id| hit(id, "n1"))
         .to_vec();
-    let items = admit(hits, ALICE, &documents, &shared, &HashMap::new());
+    let items = admit(hits, ALICE, &documents, &shared);
     let ids: Vec<&str> = items.iter().map(|item| item.document_id.as_str()).collect();
     assert_eq!(ids, ["own", "shared"]);
 }
@@ -64,32 +64,17 @@ fn only_live_documents_the_caller_owns_or_shares_are_returned() {
 #[test]
 fn a_second_user_sees_none_of_the_first_users_private_blocks() {
     let documents: HashMap<_, _> = [document("own", ALICE, false)].into_iter().collect();
-    let items = admit(
-        vec![hit("own", "n1")],
-        BOB,
-        &documents,
-        &HashSet::new(),
-        &HashMap::new(),
-    );
+    let items = admit(vec![hit("own", "n1")], BOB, &documents, &HashSet::new());
     assert!(items.is_empty());
 }
 
 #[test]
-fn items_carry_the_current_name_folder_and_object_id() {
+fn items_carry_the_current_document_name_and_folder() {
     let documents: HashMap<_, _> = [document("own", ALICE, false)].into_iter().collect();
-    let object = uuid::Uuid::now_v7();
-    let objects = [(("own".to_owned(), "n1".to_owned()), object)].into();
-    let items = admit(
-        vec![hit("own", "n1"), hit("own", "n2")],
-        ALICE,
-        &documents,
-        &HashSet::new(),
-        &objects,
-    );
+    let items = admit(vec![hit("own", "n1")], ALICE, &documents, &HashSet::new());
     assert_eq!(items[0].document_name, "own name");
     assert_eq!(items[0].project_id.as_deref(), Some("folder"));
-    assert_eq!(items[0].object_id, Some(object));
-    assert_eq!(items[1].object_id, None);
+    assert_eq!(items[0].node_id, "n1");
     assert_eq!(items[0].fields[0].value, "open");
 }
 
@@ -114,6 +99,26 @@ fn unfinished_tasks_become_a_tag_and_a_none_of_condition() {
         }]
     );
     assert_eq!(args.size, 50);
+}
+
+#[test]
+fn oversized_queries_are_refused_before_any_read() {
+    let request = BlockQueryRequest {
+        project_ids: vec!["p".to_owned(); MAX_PROJECTS + 1],
+        ..Default::default()
+    };
+    assert!(matches!(
+        search_args(&request),
+        Err(SearchError::TooManyTerms)
+    ));
+    let request = BlockQueryRequest {
+        text: Some("x".repeat(MAX_TEXT_CHARS + 1)),
+        ..Default::default()
+    };
+    assert!(matches!(
+        search_args(&request),
+        Err(SearchError::TooManyTerms)
+    ));
 }
 
 #[test]
