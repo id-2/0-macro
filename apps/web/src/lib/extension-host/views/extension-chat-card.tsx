@@ -13,6 +13,7 @@ import { useOptionalExtensionHost } from '../context/extension-host-context';
 import type { ChatCardProps } from '../core/types';
 import type { ExtensionHost } from '../primitives/host';
 import { RenderedContribution } from './rendered-contribution';
+import { TaskRunStatus } from './task-run-status';
 
 /** What a tool call part gives the hook. */
 export type ExtensionChatCardInput = {
@@ -111,6 +112,8 @@ function ExtensionViewCardBody(props: {
  *
  * While the call runs, or when it failed, or when the package is disabled, the
  * caller's generic fallback renders so old transcripts remain readable.
+ * A component card may start a long operation with `host.tasks.start(…,
+ * callId, …)`; the host shows its progress and Cancel under the card.
  */
 export function ExtensionChatCard(
   props: ExtensionChatCardInput & { toolName: string; fallback: JSX.Element }
@@ -146,6 +149,11 @@ export function ExtensionChatCard(
                     : {}),
                 }}
                 fallback={props.fallback}
+              />
+              <TaskRunStatus
+                host={host}
+                packageId={found.packageId}
+                runKey={props.callId}
               />
             </Match>
             <Match

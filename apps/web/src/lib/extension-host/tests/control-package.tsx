@@ -255,6 +255,7 @@ export function createControlSpies() {
     action: vi.fn(),
     notification: vi.fn(),
     renderPanel: vi.fn(),
+    task: vi.fn(),
   };
 }
 
@@ -276,6 +277,7 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
       controlTaskCard: () => <p data-testid="control-task-card">card</p>,
+      controlTask: (host: unknown, run: unknown) => spies.task(host, run),
       controlDocument: (props: { mode: string }) => (
         <p data-testid="control-document">{props.mode}</p>
       ),

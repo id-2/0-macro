@@ -122,6 +122,7 @@ export type HostManifest = Pick<
   | 'settings'
   | 'license'
   | 'source'
+  | 'limits'
 >;
 
 /** Manifest field names `HostManifest` keeps. The entry generator copies exactly these. */
@@ -143,6 +144,7 @@ export const HOST_MANIFEST_FIELDS = [
   'settings',
   'license',
   'source',
+  'limits',
 ] as const satisfies readonly (keyof HostManifest)[];
 
 /** Default export of `apps/web/src/extensions/<id>/index.ts`, built by `defineExtension`. */

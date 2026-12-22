@@ -498,6 +498,54 @@ export interface Host {
   readonly permissions: Permissions;
   readonly settings: Settings;
   readonly log: Log;
+  /**
+   * Host feature `taskRuns`: runs of this package's `backgroundTask`s started
+   * on demand. Present in the app's in-process host; a Worker sandbox host and
+   * the test host leave it out.
+   */
+  readonly tasks?: HostTasks;
+}
+
+/** Where one on-demand `backgroundTask` run is. `progress` is 0 to 1. */
+export type TaskRunState =
+  | {
+      readonly status: 'running';
+      readonly progress?: number;
+      readonly label?: string;
+    }
+  | { readonly status: 'done'; readonly result: unknown }
+  | { readonly status: 'failed'; readonly reason: TaskRunFailure }
+  | { readonly status: 'cancelled' };
+
+/** Why a run failed: no such task or handler, a missing grant, its time limit, or a throw. */
+export type TaskRunFailure = 'not_found' | 'forbidden' | 'timeout' | 'threw';
+
+export interface TaskRun {
+  readonly runId: string;
+  /** The caller's key, such as a chat card's `callId`. */
+  readonly key: string;
+  readonly taskId: string;
+  readonly state: TaskRunState;
+}
+
+/**
+ * On-demand runs of the package's `backgroundTask` contributions. A run lives
+ * in the app, not in the view that started it: a chat card that unmounts and
+ * mounts again with the same key finds its run, still running or finished.
+ * A run is limited by `limits.backgroundTaskTimeoutMs` (at most 120 s), not by
+ * the tool-call limit, and is cancelled when the package turns off.
+ */
+export interface HostTasks {
+  /**
+   * Starts `taskId` with `input` once per `key`. While a run of `key` is
+   * running or done, returns it instead; a failed or cancelled one starts again.
+   */
+  start(taskId: string, key: string, input?: unknown): TaskRun;
+  get(key: string): TaskRun | undefined;
+  /** Called on every state change of `key`, including a later start. Returns the unsubscribe. */
+  watch(key: string, listener: (run: TaskRun) => void): () => void;
+  /** Aborts the run's `signal` and marks it cancelled. */
+  cancel(key: string): void;
 }
 
 /** Delivered at least once. `eventId` is stable across redelivery: a handler must be safe to repeat. */
@@ -724,10 +772,19 @@ export type AgentToolHandler<Input = unknown, Output = unknown> = (
   host: Host,
   call: { callId: string; input: Input; signal: AbortSignal }
 ) => Promise<Output>;
+/**
+ * A scheduled run has no `input`; an on-demand run (`Host.tasks.start`) has the
+ * caller's input and `progress`, and its resolved value is the run's result.
+ */
 export type BackgroundTaskHandler = (
   host: Host,
-  run: { runId: string; signal: AbortSignal }
-) => Promise<void>;
+  run: {
+    runId: string;
+    signal: AbortSignal;
+    input?: unknown;
+    progress?: (fraction: number, label?: string) => void;
+  }
+) => Promise<unknown>;
 export type MigrationHandler = (
   host: Host,
   step: { fromDataVersion: number; toDataVersion: number }

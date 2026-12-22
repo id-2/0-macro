@@ -8,6 +8,7 @@
  */
 import { fireAndForget } from '@core/util/fireAndForget';
 import type {
+  BackgroundTaskHandler,
   ComposerRole,
   ComposerSourceRequest,
   ComposerSourceRow,
@@ -15,6 +16,7 @@ import type {
   ObjectRef,
   SidebarGroupProjection,
   SidebarTarget,
+  TaskRun,
 } from '@rox-one/extension-sdk';
 import {
   type Component,
@@ -37,6 +39,7 @@ import {
   missingGrants,
   missingHandlers,
   sameEnabledParts,
+  TASK_RUN_CAP_MS,
 } from '../core/rules';
 import type {
   ContributionKind,
@@ -74,6 +77,7 @@ import {
   type RegistryRow,
 } from './registries';
 import { settle } from './settle';
+import { createTaskRuns, type TaskExecutor } from './task-runs';
 import { createSidebarGroupRegistry } from './sidebar-groups';
 import { createSlotRuntime, type SlotRuntime } from './slots';
 import { createStyleSlotManager } from './style-slots';
@@ -178,6 +182,14 @@ export type ExtensionHost = {
   registerRuntimeEntry(entry: RuntimeExtensionEntry): Promise<void>;
   /** Unregisters a runtime extension entry and hot-unloads it if currently enabled. */
   unregisterRuntimeEntry(id: PackageId, version?: string): Promise<void>;
+  /** The on-demand `backgroundTask` run a package started under `key`. */
+  taskRun(packageId: PackageId, key: string): TaskRun | undefined;
+  watchTaskRun(
+    packageId: PackageId,
+    key: string,
+    listener: (run: TaskRun) => void
+  ): () => void;
+  cancelTaskRun(packageId: PackageId, key: string): void;
   /** Test and diagnostics only: listeners on the in-tab bus. */
   busListeners(): number;
   dispose(): Promise<void>;
@@ -198,6 +210,7 @@ export function createExtensionHost(
   const healthState = health.state;
   const setHealth = health.set;
   const fail = health.fail;
+  const taskRuns = createTaskRuns();
   const styleSlots = services.styleSurface
     ? createStyleSlotManager(services.styleSurface)
     : undefined;
@@ -469,6 +482,7 @@ export function createExtensionHost(
         ? (key, value) => services.settings!.set!(id, key, value)
         : undefined,
       onDispose: (key, dispose) => scope.add(key, dispose),
+      tasks: taskRuns.forPackage(id, executeTask(id), scope.signal),
     });
 
     const activateFn = module.activate;
@@ -540,6 +554,56 @@ export function createExtensionHost(
     if (!limitReached) return;
     await disable(record.manifest.id, 'error-limit', 'suspended');
   };
+
+  /**
+   * Runs one on-demand `backgroundTask` of an active package. Not under
+   * `HOST_TIME_CAP_MS`: a run may take up to `TASK_RUN_CAP_MS`. A cancel is
+   * not a package error; a timeout or a throw counts like any handler's.
+   */
+  const executeTask =
+    (packageId: PackageId): TaskExecutor =>
+    async (taskId, run) => {
+      const record = records.get(packageId);
+      const active = record?.active;
+      const contribution = record?.manifest.contributions.find(
+        (c) => c.kind === 'backgroundTask' && c.id === taskId
+      );
+      if (
+        !record ||
+        !active ||
+        contribution?.kind !== 'backgroundTask' ||
+        !isContributionEnabled(contribution, record.enabled, services.platform)
+      )
+        return { ok: false, reason: 'not_found' };
+      const granted = record.enabled.grantedCapabilities;
+      if (!contribution.requires.every((c) => granted.includes(c)))
+        return { ok: false, reason: 'forbidden' };
+      const handler = active.module.handlers[contribution.handler];
+      if (typeof handler !== 'function')
+        return { ok: false, reason: 'not_found' };
+      const result = await settle(
+        () =>
+          (handler as unknown as BackgroundTaskHandler)(active.host, run),
+        Math.min(
+          record.manifest.limits?.backgroundTaskTimeoutMs ?? TASK_RUN_CAP_MS,
+          TASK_RUN_CAP_MS
+        )
+      );
+      if (result.ok) return { ok: true, result: result.value };
+      const reason = result.timeout ? 'timeout' : 'threw';
+      if (run.signal.aborted || record.active !== active)
+        return { ok: false, reason };
+      await suspendIfNeeded(
+        record,
+        fail(
+          record,
+          result.timeout ? 'HANDLER_TIMEOUT' : 'HANDLER_THREW',
+          result.error,
+          taskId
+        )
+      );
+      return { ok: false, reason };
+    };
 
   /** Runs one handler of an active package in isolation. */
   const runHandler = async <A extends unknown[]>(
@@ -1006,6 +1070,10 @@ export function createExtensionHost(
         await disable(id, 'disabled');
       });
     },
+    taskRun: (packageId, key) => taskRuns.get(packageId, key),
+    watchTaskRun: (packageId, key, listener) =>
+      taskRuns.watch(packageId, key, listener),
+    cancelTaskRun: (packageId, key) => taskRuns.cancel(packageId, key),
     busListeners: () => bus.listenerCount(),
     dispose: async () => {
       await applying;

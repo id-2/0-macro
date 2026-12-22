@@ -19,6 +19,11 @@ import { HOST_EVENT_TOPICS } from './types';
 
 /** Cap for `activate` and for every handler promise. */
 export const HOST_TIME_CAP_MS = 10_000;
+/**
+ * Cap for one on-demand `backgroundTask` run (host limit
+ * `BACKGROUND_TASK_TIMEOUT_MS`); `limits.backgroundTaskTimeoutMs` may lower it.
+ */
+export const TASK_RUN_CAP_MS = 120_000;
 /** This many errors inside the window suspend the package. */
 export const ERROR_LIMIT = 5;
 export const ERROR_WINDOW_MS = 60_000;

@@ -33,6 +33,7 @@ export const HOST_FIELDS = [
   'settings',
   'license',
   'source',
+  'limits',
 ] as const;
 
 const ID_PATTERN = /^[a-z][a-z0-9-]{0,30}[a-z0-9](\.[a-z][a-z0-9-]{0,30}[a-z0-9]){1,2}$/;
