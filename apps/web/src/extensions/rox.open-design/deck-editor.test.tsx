@@ -3,12 +3,7 @@ import type {
   DocumentProviderProps,
   Host,
 } from '@rox-one/extension-sdk';
-import {
-  fireEvent,
-  type RenderResult,
-  render,
-  waitFor,
-} from '@solidjs/testing-library';
+import { fireEvent, render, waitFor } from '@solidjs/testing-library';
 import { describe, expect, it, vi } from 'vitest';
 import { DeckEditor, exportFileName } from './deck-editor';
 import { annotateSourcePaths } from './deck-source';
@@ -42,7 +37,10 @@ function renderEditor(
   return render(() => <DeckEditor {...props} />);
 }
 
-async function fromFrame(view: RenderResult, data: unknown) {
+/** The part of a rendered view the frame helpers use. */
+type View = { findByTitle(title: string): Promise<HTMLElement> };
+
+async function fromFrame(view: View, data: unknown) {
   const frame = (await view.findByTitle('Pitch.oddeck')) as HTMLIFrameElement;
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
   window.dispatchEvent(
@@ -51,7 +49,7 @@ async function fromFrame(view: RenderResult, data: unknown) {
   return frame;
 }
 
-const commitText = (view: RenderResult, value: string) =>
+const commitText = (view: View, value: string) =>
   fromFrame(view, { type: 'od-edit-text-commit', id: h1Id, value });
 
 const decode = (call: unknown) =>
