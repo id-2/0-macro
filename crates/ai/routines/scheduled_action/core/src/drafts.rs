@@ -91,6 +91,7 @@ const NO_CODE: &str = "Code steps can’t be written here right now.";
 /// How a routine's draft may use apps outside Macro, with `{apps}`, the ones
 /// its owner connected.
 const APPS: &str = include_str!("drafts/apps.md");
+const EXTENSION_TOOLS: &str = include_str!("drafts/extension_tools.md");
 
 /// What to draft.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
@@ -153,10 +154,26 @@ pub struct DraftContext {
     /// must also be able to answer it.
     #[serde(default)]
     pub conditions: bool,
+    /// Tools of the person's enabled extensions an Ask AI step may name, as
+    /// their client lists them. The step's run checks each again, so a
+    /// listing that is wrong or stale only fails that step.
+    #[serde(default)]
+    pub extension_tools: Vec<DraftExtensionTool>,
     /// The workspace lists web clients from before lookups sent; ignored.
     #[serde(default, rename = "workspace")]
     #[schema(ignore)]
     pub ignored_workspace: serde::de::IgnoredAny,
+}
+
+/// A tool of the person's extensions an Ask AI step may call.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DraftExtensionTool {
+    /// Its agent tool name, `ext__<package>__<tool>`.
+    pub name: String,
+    /// What it does, as its extension describes it.
+    #[serde(default)]
+    pub description: String,
 }
 
 /// What AI drafted, or why it couldn't.
@@ -539,6 +556,11 @@ impl<Code: RoutineCode, Sessions: RoutineSessions> RoutineDrafts<Code, Sessions>
         {
             brief.prompt.push_str(&apps_section(&apps));
             brief.apps = Some(apps);
+        }
+        if !matches!(request, DraftRequest::ChangeStep { .. })
+            && let Some(section) = extension_tools_section(&context.extension_tools)
+        {
+            brief.prompt.push_str(&section);
         }
         Ok(Ok(brief))
     }
@@ -1150,6 +1172,45 @@ fn apps_section(connected: &[AgentMcpServer]) -> String {
             .join("\n")
     };
     format!("\n\n{}", APPS.trim().replace("{apps}", &listed))
+}
+
+/// Extension tools listed for longer than this are left out of the brief.
+const MAX_BRIEF_EXTENSION_TOOLS: usize = 40;
+/// Characters of a tool's description the brief keeps.
+const MAX_BRIEF_TOOL_DESCRIPTION: usize = 200;
+
+/// The extension tools an Ask AI step may name, or `None` when there are
+/// none. Names that aren't extension tool names are left out: the step's
+/// check would refuse them.
+fn extension_tools_section(tools: &[DraftExtensionTool]) -> Option<String> {
+    let listed = tools
+        .iter()
+        .filter(|tool| routine_program::is_extension_tool_name(&tool.name))
+        .take(MAX_BRIEF_EXTENSION_TOOLS)
+        .map(|tool| {
+            let description: String = tool
+                .description
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                // It can't close the list it sits in.
+                .filter(|c| !matches!(c, '<' | '>'))
+                .take(MAX_BRIEF_TOOL_DESCRIPTION)
+                .collect();
+            format!(
+                "{{ name: {}, description: {} }}",
+                Value::from(tool.name.as_str()),
+                Value::from(description)
+            )
+        })
+        .collect::<Vec<_>>();
+    (!listed.is_empty()).then(|| {
+        format!(
+            "\n\n{}",
+            EXTENSION_TOOLS.trim().replace("{tools}", &listed.join("\n"))
+        )
+    })
 }
 
 /// The draft's first prompt: what to draft, from what words, and how to hand

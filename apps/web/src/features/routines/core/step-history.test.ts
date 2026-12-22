@@ -4,6 +4,7 @@ import {
   describeHistoryStep,
   runDays,
   runOutcome,
+  runResultLinks,
   stepAtPath,
   stepsForRun,
   summarizeRun,
@@ -128,5 +129,54 @@ describe('routine run outcomes', () => {
       ['Yesterday', ['c']],
       [expect.stringMatching(/Oct 20/), ['d']],
     ]);
+  });
+});
+
+describe('run result links', () => {
+  // Stands in for the app's resolver: items on the app's own host.
+  const isItem = (url: string) => url.startsWith('https://rox.one/app/');
+
+  it('lists the item links code steps returned, once each, in order', () => {
+    const doc = 'https://rox.one/app/md/0b1c';
+    const task = 'https://rox.one/app/task/9f2e';
+    expect(
+      runResultLinks(
+        {
+          steps: [
+            { path: '0', kind: 'agent' },
+            {
+              path: '1',
+              kind: 'code',
+              calls: [],
+              callsTruncated: false,
+              output: {
+                report: { id: '0b1c', url: doc },
+                tasks: [{ url: task }],
+              },
+            },
+            {
+              path: '2',
+              kind: 'code',
+              calls: [],
+              callsTruncated: false,
+              output: [
+                doc,
+                'https://example.com/app/md/0b1c',
+                'javascript:alert(1)//https://rox.one/app/md/x',
+                'see https://rox.one/app/md/x',
+                3,
+              ],
+            },
+          ],
+        },
+        isItem
+      )
+    ).toEqual([doc, task]);
+  });
+
+  it('has none for a run without code output', () => {
+    expect(
+      runResultLinks({ steps: [{ path: '0', kind: 'agent' }] }, isItem)
+    ).toEqual([]);
   });
 });

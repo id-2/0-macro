@@ -39,6 +39,11 @@ export type RoutineEditorSlots = {
   }>;
   /** Connects an app the routine requires that the viewer hasn't. */
   ConnectApp: Component<{ app: RoutineApp }>;
+  /** The extension tools an Ask AI step may call; without it they stay as stored. */
+  ExtensionTools?: Component<{
+    tools: string[];
+    onChange(tools: string[]): void;
+  }>;
   /** The viewer's connected app slugs; undefined until they load. */
   createConnectedApps(): Accessor<ReadonlySet<string> | undefined>;
   /** AI that adds and changes steps; without it, steps are added by hand. */
@@ -91,4 +96,13 @@ export type RoutineDetailSlots = RoutineEditorSlots & {
   DraftLine: Component<{ draft: DraftedAction }>;
   createChatMetadata(id: string): Accessor<HistoryMetadata>;
   createAgentMetadata(id: string): Accessor<HistoryMetadata>;
+  /** Links to items a run's code handed back, opening them in the app. */
+  createResultLinks?(): ResultLinks;
+};
+
+/** Links to items a run's code handed back, as the app opens them. */
+export type ResultLinks = {
+  /** Whether `url` is an item the app opens. */
+  isItem(url: string): boolean;
+  Link: Component<{ url: string }>;
 };

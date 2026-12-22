@@ -53,6 +53,11 @@ export type RoutineStepSlots = {
     target: RoutineTarget;
     onChange(target: RoutineTarget): void;
   }>;
+  /** The extension tools an Ask AI step may call; without it they stay as stored. */
+  ExtensionTools?: Component<{
+    tools: string[];
+    onChange(tools: string[]): void;
+  }>;
   /** AI that adds and changes steps; without it, steps are added by hand. */
   createStepAuthor?(routine: Accessor<RoutineSoFar>): StepAuthor;
   /** Opens the icon picker for a sub-routine; without it its icon stays. */
@@ -567,6 +572,17 @@ function AgentBody(props: {
           earlier steps did.
         </StepNote>
       </Field>
+      <Show when={steps.slots.ExtensionTools}>
+        {(ExtensionTools) => (
+          <Dynamic
+            component={ExtensionTools()}
+            tools={props.step.tools ?? []}
+            onChange={(tools: string[]) =>
+              props.onChange({ ...props.step, tools })
+            }
+          />
+        )}
+      </Show>
     </div>
   );
 }

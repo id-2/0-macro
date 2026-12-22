@@ -36,7 +36,7 @@ pub use sub_routine::{
     InputKind, InvalidSubRoutineId, RoutineInput, SpawnError, SubRoutineDefinition, SubRoutineId,
     SubRoutineTrigger,
 };
-pub use validate::{ProgramError, limits};
+pub use validate::{ProgramError, is_extension_tool_name, limits};
 
 /// Names the agent an internal service writes a routine for, by bot id: the
 /// routine tools send it, and the scheduler takes it from no one else.
