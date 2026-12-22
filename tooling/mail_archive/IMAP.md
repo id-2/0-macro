@@ -18,8 +18,9 @@ mode `0600`, and give the command only its path. Supported credential objects ar
 `{"username":"source@example.invalid","password":"<app password>"}` and
 `{"username":"source@example.invalid","bearer":"<OAuth access token>"}`.
 OAuth uses XOAUTH2; obtaining or refreshing the token is outside this command.
-Provider OAuth app registration, Gmail consent and a migration setup wizard are
-not part of this CLI stage.
+Provider OAuth app registration and Gmail consent are not part of this CLI;
+the mail import wizard prepares this command, and its provider sign-in buttons
+stay hidden until a provider app is configured.
 Account secrets never appear in command arguments, state files or reports.
 LOGIN usernames are quoted as IMAP strings, including embedded spaces, quotes
 and backslashes. This quoting is separate from imaplib's password quoting.
@@ -39,6 +40,13 @@ Pass exactly the same source tag to both commands. Replace the `--folder`
 arguments with `--all-folders` to discover and snapshot every selectable folder
 returned by `LIST "" "*"`. The adapter excludes `\Noselect` containers and records
 the full discovery inventory, flags and hierarchy delimiters in the manifest.
+RFC 6154 `\All` and `\Flagged` folders are virtual views of mail stored in other
+folders, so discovery records them but does not select them unless the folder
+map names them. Folders marked `\Sent`, `\Drafts` and `\Archive` get the fixed
+destination names `Sent`, `Drafts` and `Archive`, which the import service maps
+to its own system folders; a localized name such as `Sent Items` still lands
+in Sent. Changing to this version changes discovered destinations, so an
+unfinished `--all-folders` snapshot from an earlier version needs a new output.
 It does not change subscriptions and does not infer that an IMAP account exposes
 mail withheld by its provider. `--folder` remains useful for a limited trial.
 Source names use IMAP modified UTF-7 on the wire; supply Unicode names normally
@@ -98,11 +106,43 @@ opaque `source_ref`. Top-level `keyword_map` records the explicit mapping.
 `.source.json` lives outside `eml/`, so `archive.py` sees
 only MIME files. Unknown flags are not silently discarded to make a job green.
 
-The adapter preserves individual folder occurrences. The same MIME bytes in
-two source folders produce two occurrence identities, even with an identical
-Message-ID. This first adapter does not merge Gmail label views into one message
-or fetch proprietary `X-GM-LABELS` metadata. Select the desired folder scope
-explicitly and review the plan before importing overlapping views.
+The generic adapter preserves individual folder occurrences. The same MIME
+bytes in two source folders produce two occurrence identities, even with an
+identical Message-ID. Select the desired folder scope explicitly and review the
+plan before importing overlapping views.
+
+## Gmail labels and Outlook
+
+`--provider gmail` defaults to `imap.gmail.com:993` and requires the server's
+`X-GM-EXT-1` capability. Gmail shows one message in every label folder, so the
+adapter never reads label folders. It snapshots the single `\All` folder, where
+each message appears once, and fetches `X-GM-MSGID` and `X-GM-LABELS` with the
+usual metadata. One message with labels A and B becomes one entry whose
+`mailboxes` are `A` and `B`; `gmail_msgid` and the source `gmail_labels` stay in
+the entry as provenance. Nested labels keep Gmail's `/` hierarchy. System labels
+map to fixed folders: `\Inbox` to `Inbox`, `\Sent` to `Sent` and `\Draft` to
+`Drafts`; `\Starred` is already the `\Flagged` keyword and `\Important` has no
+folder. A message without any foldered label is in `Archive`. A repeated
+`X-GM-MSGID` inside one snapshot is reported, never imported twice.
+Trash and Spam are outside All Mail and are not imported.
+
+`--all-labels` imports all of All Mail. Repeating `--label NAME` imports only
+messages that carry at least one of these labels (`\Inbox` and other system
+labels use their backslash names), and each still keeps all of its labels.
+`--folder-map` then maps Gmail user label names to destination paths. The
+label selection is part of the snapshot identity; a different selection needs
+a new output directory. New label folders created later do not invalidate a
+running snapshot.
+
+```sh
+python3 tooling/mail_archive/imap_source.py --provider gmail \
+  --credentials /private/gmail-credentials.json \
+  --source gmail-snapshot-1 --all-labels --output /private/gmail-snapshot
+```
+
+`--provider outlook` defaults to `outlook.office365.com:993` and uses the same
+folder snapshot as any IMAP server, with password or XOAUTH2 bearer credentials.
+Its special-use Sent, Drafts and Archive folders keep their roles.
 
 ## Retry, bounds and completion
 
@@ -319,6 +359,13 @@ True
 folder_mapping_required
 >>> discover_folders(Ambiguous(), {'literal/slash': ['Literal slash']})[0]
 [('literal/slash', ['Literal slash'])]
+>>> class Roles:
+...     def list(self, *args):
+...         return 'OK', [b'(\\HasNoChildren) "/" INBOX', b'(\\All) "/" "[Gmail]/All Mail"', b'(\\Flagged) "/" "Starred"', b'(\\Sent) "/" "Sent Items"', b'(\\Drafts) "/" "Entw&APw-rfe"', b'() "/" "Clients/Acme"']
+>>> discover_folders(Roles())[0]
+[('Clients/Acme', ['Clients/Acme']), ('Entwürfe', ['Drafts']), ('INBOX', ['INBOX']), ('Sent Items', ['Sent'])]
+>>> discover_folders(Roles(), {'[Gmail]/All Mail': ['Everything']})[0][0]
+('Clients/Acme', ['Clients/Acme'])
 >>> internal_date('01-Jan-2024 01:00:00 +0300')
 '2023-12-31T22:00:00Z'
 >>> auth = base / 'credentials.json'
@@ -326,6 +373,72 @@ folder_mapping_required
 >>> auth.chmod(0o600)
 >>> credentials(auth)['username']
 'synthetic'
+>>> from tooling.mail_archive.imap_source import gmail_all_mail, gmail_labels, require_gmail_extension
+>>> class Gmail:
+...     body_calls = 0
+...     capabilities = b'IMAP4rev1 X-GM-EXT-1 AUTH=XOAUTH2'
+...     messages = {
+...         21: (b'1278455344230334865', b'(\\Inbox Work "Project/Alpha")', b'\\Seen', b'Message-ID: <labels>\r\nSubject: Labels\r\n\r\nlabels'),
+...         22: (b'1278455344230334866', b'(\\Draft)', b'\\Draft', b'Message-ID: <draft>\r\nSubject: Draft\r\n\r\ndraft'),
+...         23: (b'1278455344230334867', b'()', b'\\Seen', b'Message-ID: <archived>\r\nSubject: Archived\r\n\r\narchived'),
+...     }
+...     def capability(self):
+...         return 'OK', [self.capabilities]
+...     def list(self, reference, pattern):
+...         return 'OK', [b'(\\HasNoChildren) "/" "INBOX"', b'(\\All \\HasNoChildren) "/" "[Gmail]/All Mail"', b'(\\Sent \\HasNoChildren) "/" "[Gmail]/Sent Mail"', b'(\\HasNoChildren) "/" "Work"']
+...     def select(self, mailbox, readonly=False):
+...         assert readonly and mailbox == '"[Gmail]/All Mail"', mailbox
+...         return 'OK', [b'3']
+...     def response(self, name):
+...         return name, [b'5']
+...     def uid(self, command, *args):
+...         if command == 'SEARCH':
+...             if args == (None, 'ALL'):
+...                 return 'OK', [b'21 22 23']
+...             assert args[:2] == (None, 'X-GM-LABELS'), args
+...             wanted = args[2].strip('"').encode()
+...             return 'OK', [b' '.join(b'%d' % uid for uid, m in self.messages.items() if wanted in m[1])]
+...         assert command == 'FETCH'
+...         uid, query = int(args[0]), args[1]
+...         msgid, labels, flags, raw = self.messages[uid]
+...         if query == '(UID FLAGS INTERNALDATE RFC822.SIZE X-GM-MSGID X-GM-LABELS)':
+...             return 'OK', [b'1 (X-GM-MSGID %s X-GM-LABELS %s UID %d FLAGS (%s) INTERNALDATE " 2-Jan-2024 03:04:05 +0300" RFC822.SIZE %d)' % (msgid, labels, uid, flags, len(raw))]
+...         offset, count = map(int, re.fullmatch(r'\(UID BODY\.PEEK\[\]<([0-9]+)\.([0-9]+)>\)', query).groups())
+...         chunk = raw[offset:offset+count]
+...         self.body_calls += 1
+...         return 'OK', [(b'1 (BODY[]<%d> {%d}' % (offset, len(chunk)), chunk), b' UID %d)' % uid]
+>>> gmail = Gmail()
+>>> require_gmail_extension(gmail)
+>>> all_mail = gmail_all_mail(discover_folders(gmail, inventory_only=True)[1])
+>>> all_mail
+'[Gmail]/All Mail'
+>>> report = capture(gmail, base / 'gmail', 'gmail-source', 'opaque-gmail', [(all_mail, None)], gmail={'labels': None})
+>>> report['complete'], report['copied'], gmail.body_calls
+(True, 3, 3)
+>>> gmail_manifest = json.loads((base / 'gmail' / '.source.json').read_text())
+>>> gmail_manifest['source_kind']
+'gmail'
+>>> sorted((e['mailboxes'], sorted(e['keywords'])) for e in gmail_manifest['entries'].values())
+[(['Archive'], ['$seen']), (['Drafts'], ['$draft']), (['Inbox', 'Project/Alpha', 'Work'], ['$seen'])]
+>>> again = capture(gmail, base / 'gmail', 'gmail-source', 'opaque-gmail', [(all_mail, None)], gmail={'labels': None})
+>>> again['complete'], again['copied'], again['repeated'], gmail.body_calls
+(True, 0, 3, 3)
+>>> selected = capture(gmail, base / 'gmail-work', 'gmail-work', 'opaque-gmail', [(all_mail, None)], gmail={'labels': ['Work', '\\Inbox'], 'label_map': {'Work': ['Projects/Work']}})
+>>> selected['copied'], [e['mailboxes'] for e in json.loads((base / 'gmail-work' / '.source.json').read_text())['entries'].values()]
+(1, [['Inbox', 'Project/Alpha', 'Projects/Work']])
+>>> try:
+...     capture(gmail, base / 'gmail-work', 'gmail-work', 'opaque-gmail', [(all_mail, None)], gmail={'labels': ['Work']})
+... except SourceError as error:
+...     print(error)
+snapshot_configuration_changed
+>>> gmail_labels(b'1 (X-GM-LABELS (\\Important "UID 5 (x)" &BB8EQAQ+BDUEOgRC-) UID 7)')
+(['\\Important', 'UID 5 (x)', 'Проект'], b'1 ( UID 7)')
+>>> gmail.capabilities = b'IMAP4rev1 AUTH=PLAIN'
+>>> try:
+...     require_gmail_extension(gmail)
+... except SourceError as error:
+...     print(error)
+gmail_extension_unavailable
 >>> auth.chmod(0o644)
 >>> try:
 ...     credentials(auth)
