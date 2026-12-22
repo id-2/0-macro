@@ -121,7 +121,10 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
       visible() && !isDraft() && !ancestors.includes(props.objectId)
         ? props.objectId
         : undefined,
-    async (objectId, { value }) => {
+    async (
+      objectId,
+      { value }: { value: DocumentObject | null | undefined }
+    ): Promise<DocumentObject | null> => {
       const result = await storageServiceClient.getDocumentObject({
         objectId,
       });
