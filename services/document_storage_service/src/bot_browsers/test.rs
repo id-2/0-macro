@@ -19,6 +19,8 @@ use uuid::Uuid;
 
 use super::*;
 
+mod sessions;
+
 const BOT: BotId = BotId::new_from_uuid(Uuid::from_u128(0xb001));
 const KEY: &str = "arn:aws:kms:us-east-1:000000000000:key/browser-logins";
 const BROWSER_PACKAGE: &str = "rox.agent-browser";
@@ -107,9 +109,9 @@ impl PackageToolHandler for Runtime {
     }
 }
 
-/// This service offers agents the platform's own `management()`. The owner has
-/// the browser extension on, and still no agent of theirs, a bot included, is
-/// given its tools: nothing here can open a browser yet.
+/// The browser extension's own tools need something that runs them. An owner
+/// who has the extension on gets none for any agent of theirs: a personal bot's
+/// browser is listed apart from it, and only where a runtime is configured.
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn no_browser_tool_is_offered_without_a_browser_runtime(pool: PgPool) {
     insert_owner_bot_and_browser_extension(&pool).await;

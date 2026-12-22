@@ -30,7 +30,8 @@ export function redactPrivatePageTokens(value: string): string {
  * (in the hash on native, which routes by hash). Those pages still report
  * events, such as the signup conversion, with the code removed. A teammate's
  * People read loses its agent id and person key, as the harness's own spans
- * do.
+ * do. A link to a bot's live screen (`*.browser.run`) loses all of its address:
+ * whoever has it sees the bot's browser.
  */
 export function redactLinkTokens(value: string): string {
   return redactPrivatePageTokens(value)
@@ -40,7 +41,11 @@ export function redactLinkTokens(value: string): string {
       (_match, key: string | undefined) =>
         `/teammates/:agent/people${key ? '/:person' : ''}`
     )
-    .replace(/((?:[?&]|%3F|%26)token(?:=|%3D))[^&%#\s"']+/gi, '$1:sessionCode');
+    .replace(/((?:[?&]|%3F|%26)token(?:=|%3D))[^&%#\s"']+/gi, '$1:sessionCode')
+    .replace(
+      /((?:https?|wss?):\/\/(?:[\w-]+\.)*browser\.run)[/?#][^\s"'<>]*/gi,
+      '$1/:screen'
+    );
 }
 
 /** Person-property updates can retain landing URLs after the page is closed. */

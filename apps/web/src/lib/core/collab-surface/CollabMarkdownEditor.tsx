@@ -24,7 +24,7 @@ import { fileFolderDrop } from '@core/directive/fileFolderDrop';
 import { onElementConnect } from '@core/util/onElementConnect';
 import { createPeerIdValidator } from '@rox-one/lexical-core';
 import { Skeleton } from '@ui/components/Skeleton';
-import type { LexicalEditor } from 'lexical';
+import type { LexicalEditor, NodeKey } from 'lexical';
 import {
   type Accessor,
   createEffect,
@@ -48,6 +48,8 @@ export type CollabMarkdownControls = {
   focus: () => void;
   /** The underlying Lexical editor, for registering commands (e.g. submit-on-enter). */
   getLexical: () => LexicalEditor;
+  /** The current node key of the block with this durable node id, if any. */
+  nodeKeyForId: (nodeId: string) => NodeKey | undefined;
   /**
    * Whether an inline menu (mentions, emoji, snippets) is open. Submit-on-enter
    * handlers must not fire while one is — Enter belongs to the menu.
@@ -171,6 +173,8 @@ export function CollabMarkdownEditor(props: CollabMarkdownEditorProps) {
     clear: () => initializeEditorEmpty(editor, peerId),
     focus: () => editor.focus(),
     getLexical: () => editor,
+    nodeKeyForId: (nodeId) =>
+      lexicalWrapper.mapping?.idToNodeKeyMap.get(nodeId),
     isInlineMenuOpen: editing.isInlineMenuOpen,
   });
 

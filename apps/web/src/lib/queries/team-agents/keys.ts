@@ -7,4 +7,5 @@ export const teamAgentKeys = createQueryKeys('team-agents', {
   voice: (teamId: string, userId: string) => [teamId, userId],
   costs: (userId: string, month: string) => [userId, month],
   browserNetwork: (userId: string) => [userId],
+  mailboxDependents: (userId: string) => [userId],
 });

@@ -1,6 +1,7 @@
 import { BotProposalList } from '@app/features/agents-view/views/bot-proposals';
 import type { TurnState } from '@service-agent-fold/generated/types';
 import { createEffect, createMemo, createSignal, on, Show } from 'solid-js';
+import { ChatBrowser } from '../browser/chat-browser';
 import { useActionRequests } from '../queries/activity';
 import { RequestList } from './request-list';
 
@@ -51,26 +52,31 @@ function Requests(props: {
 
 /**
  * What the bot of the conversation on screen waits for its owner to answer:
- * changes to the bot, and actions this conversation asked to take. Nothing for
- * an agent that isn't the viewer's personal bot.
+ * changes to the bot, actions this conversation asked to take, and its browser,
+ * which all of a bot's conversations share. Nothing for an agent that isn't the
+ * viewer's personal bot.
  */
 export function SessionBotRequests(props: {
   botId: string | undefined;
+  botName?: string;
   sessionId: string | undefined;
   turn: TurnState;
 }) {
   return (
     <Show when={props.botId}>
       {(botId) => (
-        <Show when={props.sessionId}>
-          {(sessionId) => (
-            <Requests
-              botId={botId()}
-              sessionId={sessionId()}
-              turn={props.turn}
-            />
-          )}
-        </Show>
+        <>
+          <Show when={props.sessionId}>
+            {(sessionId) => (
+              <Requests
+                botId={botId()}
+                sessionId={sessionId()}
+                turn={props.turn}
+              />
+            )}
+          </Show>
+          <ChatBrowser botId={botId()} botName={props.botName} />
+        </>
       )}
     </Show>
   );

@@ -197,6 +197,8 @@ export const authBacklog = [
   'getTeamAgentMailbox', // A team admin's read-only view of an agent teammate's mail, in the app's teammate sidebar.
   'listTeamAgentMail', // A team admin's read-only view of an agent teammate's mail, in the app's teammate sidebar.
   'getTeamAgentMailMessage', // A team admin's read-only view of an agent teammate's mail, in the app's teammate sidebar.
+  'getTeamAgentMailboxDependents', // Read by a team admin before revoking an agent teammate's address, in the app's teammate sidebar.
+  'revokeTeamAgentMailbox', // Revoking an agent teammate's address is a team admin's confirmed app action; no program may do it.
   'getTeamAgentCosts', // An agent teammate's costs, shown to team admins in the app's teammate sidebar.
   'completeTeamComputerSetup', // The guided computer setup is an app flow.
   'listTeamComputerUsage', // Computer usage graphs belong to the app.
@@ -453,9 +455,12 @@ export const storageExcluded = [
   'callWebhook',
   'createChannelScopedBot',
   // Only the owner of a personal bot, signed in to the app, lets its browser
-  // visit a site or counts as watching its screen.
+  // visit a site, sees its screen or counts as watching it, or takes it over.
   'addBotBrowserSite',
+  'handBackBotBrowser',
+  'openBotBrowserScreen',
   'recordBotBrowserPresence',
+  'takeOverBotBrowser',
   // A proposal is answered on its card in the bot's chat, never by a program.
   'applyBotProposal',
   'rejectBotProposal',

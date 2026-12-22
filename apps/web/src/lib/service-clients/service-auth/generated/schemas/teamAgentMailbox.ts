@@ -6,6 +6,7 @@
  */
 import type { TeamAgentMailboxAddress } from './teamAgentMailboxAddress';
 import type { TeamAgentMailboxNotice } from './teamAgentMailboxNotice';
+import type { TeamAgentMailboxRevokedAt } from './teamAgentMailboxRevokedAt';
 import type { TeamAgentMailboxSetup } from './teamAgentMailboxSetup';
 
 /**
@@ -16,6 +17,9 @@ export interface TeamAgentMailbox {
   address?: TeamAgentMailboxAddress;
   /** Set when a fake provider serves this deployment: no real mail moves. */
   notice?: TeamAgentMailboxNotice;
+  /** When a team admin revoked its address: its mail stays readable, but
+it sends nothing and takes no new mail. `null` while it is active. */
+  revokedAt?: TeamAgentMailboxRevokedAt;
   /** Where making it stands. */
   setup: TeamAgentMailboxSetup;
 }

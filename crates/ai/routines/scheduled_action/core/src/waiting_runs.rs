@@ -47,6 +47,26 @@ pub enum OwnerAnswer {
     Declined,
     /// Nobody answered in time.
     Expired,
+    /// They were asked to use the agent's browser themselves, and haven't
+    /// finished.
+    AtBrowser,
+    /// They did that and gave the browser back.
+    Done,
+    /// They didn't come to the browser in time.
+    NeverCame,
+}
+
+impl OwnerAnswer {
+    /// Whether it is the owner's word on what was asked, for the agent to go
+    /// on with.
+    pub fn is_given(self) -> bool {
+        matches!(self, Self::Approved | Self::Declined | Self::Done)
+    }
+
+    /// Whether its time ran out.
+    fn is_too_late(self) -> bool {
+        matches!(self, Self::Expired | Self::NeverCame)
+    }
 }
 
 /// What runs asked their owners. Object-safe: runners hold it erased.
@@ -72,17 +92,27 @@ pub struct RoutineEdited(pub String);
 pub struct WaitsForOwner {
     /// When the last thing it asked stops being answerable.
     pub until: DateTime<Utc>,
+    /// Whether it waits only for help in its browser, which its owner was told
+    /// about when the agent asked.
+    pub owner_told: bool,
 }
 
 impl WaitsForOwner {
+    /// The wait for something to approve.
+    pub fn until(until: DateTime<Utc>) -> Self {
+        Self {
+            until,
+            owner_told: false,
+        }
+    }
+
     /// The wait for `asked`, if there is anything in it to wait for or tell.
     pub fn of(asked: &[AskedAction]) -> Option<Self> {
-        asked
-            .iter()
-            .filter(|asked| asked.answer != OwnerAnswer::Expired)
-            .map(|asked| asked.expires_at)
-            .max()
-            .map(|until| Self { until })
+        let open = || asked.iter().filter(|asked| !asked.answer.is_too_late());
+        let until = open().map(|asked| asked.expires_at).max()?;
+        let owner_told =
+            open().all(|asked| matches!(asked.answer, OwnerAnswer::AtBrowser | OwnerAnswer::Done));
+        Some(Self { until, owner_told })
     }
 }
 
@@ -206,6 +236,13 @@ pub(crate) fn answers_prompt(asked: &[AskedAction]) -> String {
             OwnerAnswer::Waiting => {
                 "not answered yet. Do not ask again; you will be told when it is"
             }
+            OwnerAnswer::AtBrowser => {
+                "not done yet. Do not use the browser or ask again; you will be told when it is"
+            }
+            OwnerAnswer::Done => {
+                "done, and the browser is yours again. Read the page anew before you go on"
+            }
+            OwnerAnswer::NeverCame => "nobody came, so it is not done. Do not open that site",
         };
         prompt.push_str("\n- ");
         prompt.push_str(&asked.summary);

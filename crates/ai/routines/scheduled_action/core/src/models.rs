@@ -1052,6 +1052,21 @@ impl RoutineAppsError {
     }
 }
 
+/// An agent step refused over extension tools it names that its owner no
+/// longer has: the extension was turned off or removed, or a permission it
+/// needs was revoked. It names them, so the run's history says which to fix;
+/// the step's agent never starts and later steps don't run.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{}", tools_unavailable(.0))]
+pub struct RoutineToolsUnavailable(pub Vec<String>);
+
+fn tools_unavailable(tools: &[String]) -> String {
+    format!(
+        "Permission denied: this step can't use {}. The extension was turned off or removed, or a permission it needs was revoked. Turn it on or grant the permission in Extensions, or remove the tool from the step, then run it again.",
+        app_list(tools)
+    )
+}
+
 /// The agent session names no app, so every app the routine requires is
 /// named: when it requires one, that is the one to connect. The routine's
 /// own Connections section connects each of them; Settings → Integrations

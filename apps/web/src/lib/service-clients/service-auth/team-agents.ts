@@ -9,6 +9,8 @@ import type {
   CreateTeamAgent,
   TeamAgent,
   TeamAgentCosts,
+  TeamAgentMailboxDependents,
+  TeamAgentMailboxRevocation,
   TeamAgents,
   UpdateTeamAgent,
 } from './generated/schemas';
@@ -162,6 +164,23 @@ export const teamAgentsClient = {
       body: JSON.stringify(voice),
       errorResponseHandler: setVoiceError,
     }),
+  /**
+   * What depends on the agent's mail address: unsent sends, open mail
+   * expectations and the routines it owns. Team admins only.
+   */
+  mailboxDependents: (agentUserId: string) =>
+    fetchWithToken<TeamAgentMailboxDependents>(
+      `${base}/${encodeURIComponent(agentUserId)}/mailbox/dependents`
+    ),
+  /**
+   * Revokes the agent's mail address, keeping its mail. Safe to repeat;
+   * there is no undo. Team admins only.
+   */
+  revokeMailbox: (agentUserId: string) =>
+    fetchWithToken<TeamAgentMailboxRevocation>(
+      `${base}/${encodeURIComponent(agentUserId)}/mailbox/revoke`,
+      { method: 'POST' }
+    ),
   /** What the agent cost in `month` (`YYYY-MM`, UTC), day by day. */
   costs: (agentUserId: string, month: string) =>
     fetchWithToken<TeamAgentCosts>(

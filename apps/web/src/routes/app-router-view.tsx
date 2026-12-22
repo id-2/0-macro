@@ -111,6 +111,7 @@ import {
   TasksTimeTaskRouteView,
 } from './lazy-route-views';
 import {
+  BlockObjectPage,
   BookingReceiptRoutePage,
   CalendarShareAcceptRoutePage,
   ConnectorCallbackRoutePage,
@@ -139,11 +140,11 @@ import {
   agentSignupRoute,
   agentsArchiveRoute,
   agentsRoute,
-  importedArchiveRoute,
   agentsViewRoute,
   appRoute,
   authRoute,
   baseRoute,
+  blockObjectRoute,
   bookingLinksRoute,
   bookingReceiptRoute,
   botProfileRoute,
@@ -200,6 +201,7 @@ import {
   homeDocumentRoute,
   homePreviewRoute,
   homeSplitRoute,
+  importedArchiveRoute,
   inboxLinkCallbackRoute,
   internalInviteLinksRoute,
   internalSystemStatusRoute,
@@ -322,6 +324,7 @@ export function appRouteElements(): JSX.Element {
       />
       <Route definition={authRoute} component={AuthShell}>
         <Route definition={taskSlugRoute} component={TaskSlugPage} />
+        <Route definition={blockObjectRoute} component={BlockObjectPage} />
         <Route definition={signupRoute} component={SignupPage} />
         <Route definition={agentSignupRoute} component={AgentSignup} />
         <Route

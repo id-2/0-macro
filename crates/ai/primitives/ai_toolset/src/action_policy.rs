@@ -209,7 +209,7 @@ impl Recipients {
 
 /// One spelling per recipient: an email address, or `kind:id` for a place
 /// messages are posted to, such as `channel:…` and `external_chat:…`, and
-/// `web:host` for a site whose address is opened.
+/// `web:host` for a site whose address is opened or that is acted on.
 #[must_use]
 pub fn normalize_recipient(recipient: &str) -> String {
     recipient.trim().to_lowercase()
@@ -330,6 +330,17 @@ impl Action {
         ) && self.recipients != Recipients::None
     }
 
+    /// The fields of its content that only say where a thing was when the bot
+    /// saw it. An approval of the action goes by all the others.
+    #[must_use]
+    pub fn place_fields(&self) -> &'static [&'static str] {
+        if self.connected {
+            &[]
+        } else {
+            tools::place_fields(&self.operation, &self.content)
+        }
+    }
+
     /// Every id it names, in any spelling a route or a tool reads: with or
     /// without hyphens, in any case, percent-encoded in a path.
     #[must_use]
@@ -380,7 +391,7 @@ const CONNECTED_CALLS: [&str; 2] = [
 ];
 
 /// Whom an action of `class` reaches: what `read` finds in the call for a type
-/// that is aimed at someone, and the site of the `address` it opens for one
+/// that is aimed at someone or at a website, and the site of the `address` it opens for one
 /// that isn't. Everything else reaches nobody.
 fn recipients(
     class: ActionClass,
@@ -388,6 +399,7 @@ fn recipients(
     address: Option<&Value>,
 ) -> Recipients {
     match class {
+        ActionClass::Typed(ActionType::ActOnWebsite) => read(),
         ActionClass::Typed(action_type) if action_type.has_recipients() => read(),
         ActionClass::Typed(ActionType::Read | ActionType::EditWorkspace) => {
             address.map_or(Recipients::None, site)

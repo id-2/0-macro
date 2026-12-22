@@ -27,6 +27,8 @@ pub struct World {
     pub routines: Mutex<Vec<LimitedRoutine>>,
     /// The runs in progress, each with its routine.
     pub runs: Mutex<Vec<(Uuid, AskingRun)>>,
+    /// The browsers that are open outside a run.
+    pub browsers: Mutex<Vec<AskingRun>>,
     pub unreadable: AtomicBool,
     pub notices_down: AtomicBool,
     claimed: Mutex<Vec<(NaiveDate, LimitNotice)>>,
@@ -91,8 +93,42 @@ impl World {
             priority: found.bot.priority,
             reserved_micros: None,
             others: Vec::new(),
+            run_browsers_micros: 0,
         };
         self.runs.lock().unwrap().push((routine, run));
+    }
+
+    /// Announce a browser of `bot`, not admitted yet.
+    pub fn browser(&self, bot: BotId) -> Uuid {
+        let id = rox_uuid::generate_uuid_v7();
+        self.browsers.lock().unwrap().push(AskingRun {
+            run_id: id,
+            owner: owner(),
+            bot_id: bot,
+            priority: RoutinePriority::Important,
+            reserved_micros: None,
+            others: Vec::new(),
+            run_browsers_micros: 0,
+        });
+        id
+    }
+
+    /// What is set aside for everything but `asking`.
+    fn others(&self, asking: Uuid) -> Vec<AdmittedRun> {
+        let runs = self.runs.lock().unwrap();
+        let browsers = self.browsers.lock().unwrap();
+        runs.iter()
+            .map(|(_, run)| run)
+            .chain(browsers.iter())
+            .filter(|other| other.run_id != asking)
+            .filter_map(|other| {
+                Some(AdmittedRun {
+                    run_id: other.run_id,
+                    bot_id: other.bot_id,
+                    reserved_micros: other.reserved_micros?,
+                })
+            })
+            .collect()
     }
 
     pub fn spend(&self, bot: BotId, micros: i64) {
@@ -252,6 +288,19 @@ struct Locked {
     run: AskingRun,
 }
 
+impl World {
+    fn locked(self: &Arc<Self>, run: AskingRun) -> Box<dyn LockedRun> {
+        let run = AskingRun {
+            others: self.others(run.run_id),
+            ..run
+        };
+        Box::new(Locked {
+            world: Arc::clone(self),
+            run,
+        })
+    }
+}
+
 #[async_trait::async_trait]
 impl LockedRun for Locked {
     fn run(&self) -> &AskingRun {
@@ -260,10 +309,13 @@ impl LockedRun for Locked {
 
     async fn admit(self: Box<Self>, micros: i64) -> Result<()> {
         let mut runs = self.world.runs.lock().unwrap();
-        let run = runs
+        let mut browsers = self.world.browsers.lock().unwrap();
+        let admitted = runs
             .iter_mut()
-            .find(|(_, run)| run.run_id == self.run.run_id);
-        run.unwrap().1.reserved_micros = Some(micros);
+            .map(|(_, run)| run)
+            .chain(browsers.iter_mut())
+            .find(|run| run.run_id == self.run.run_id);
+        admitted.unwrap().reserved_micros = Some(micros);
         Ok(())
     }
 }
@@ -271,27 +323,21 @@ impl LockedRun for Locked {
 #[async_trait::async_trait]
 impl BotRunLedger for Arc<World> {
     async fn lock(&self, routine: Uuid) -> Result<Option<Box<dyn LockedRun>>> {
-        let runs = self.runs.lock().unwrap();
-        let Some((_, run)) = runs.iter().find(|(of, _)| *of == routine) else {
-            return Ok(None);
+        let asking = {
+            let runs = self.runs.lock().unwrap();
+            let found = runs.iter().find(|(of, _)| *of == routine);
+            found.map(|(_, run)| run.clone())
         };
-        let others = runs
-            .iter()
-            .filter(|(_, other)| other.run_id != run.run_id)
-            .filter_map(|(_, other)| {
-                Some(AdmittedRun {
-                    run_id: other.run_id,
-                    bot_id: other.bot_id,
-                    reserved_micros: other.reserved_micros?,
-                })
-            })
-            .collect();
-        let run = AskingRun {
-            others,
-            ..run.clone()
+        Ok(asking.map(|run| self.locked(run)))
+    }
+
+    async fn lock_browser(&self, browser: Uuid) -> Result<Option<Box<dyn LockedRun>>> {
+        let asking = {
+            let browsers = self.browsers.lock().unwrap();
+            let found = browsers.iter().find(|found| found.run_id == browser);
+            found.cloned()
         };
-        let world = Arc::clone(self);
-        Ok(Some(Box::new(Locked { world, run })))
+        Ok(asking.map(|run| self.locked(run)))
     }
 
     async fn reserved(&self, run: Uuid) -> Result<Option<i64>> {

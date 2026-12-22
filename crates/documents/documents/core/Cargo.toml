@@ -5,7 +5,7 @@ publish = false
 version = "0.1.0"
 
 [features]
-ai_tools = ["docx_live", "schema", "dep:ai_billing_core", "dep:illustrator_engine", "dep:ai_usage_core", "dep:docx_engine", "dep:fig_engine", "dep:async-trait", "dep:loro", "dep:messages_core", "dep:pptx_engine", "dep:psd_engine", "dep:schemars", "dep:sha2", "document_create_adapters", "messages_core/json-schema"]
+ai_tools = ["docx_live", "schema", "dep:ai_billing_core", "dep:illustrator_engine", "dep:ai_usage_core", "dep:docx_engine", "dep:fig_engine", "dep:loro", "dep:messages_core", "dep:pptx_engine", "dep:psd_engine", "dep:schemars", "dep:sha2", "document_create_adapters", "messages_core/json-schema"]
 default = ["ai_tools", "schema", "document_create_adapters", "service"]
 document_create = ["dep:sha2"]
 # Reading a Word document's collaborative room: its live .docx and text.
@@ -23,7 +23,7 @@ agent_attribution = { workspace = true }
 ai_billing_core = { workspace = true, default-features = false, optional = true }
 ai_usage_core = { workspace = true, default-features = false, optional = true }
 anyhow = { workspace = true }
-async-trait = { workspace = true, optional = true }
+async-trait = { workspace = true }
 base64 = {workspace = true}
 bot_id = { workspace = true }
 chrono = { workspace = true }
@@ -61,6 +61,7 @@ serde_json = { workspace = true }
 sha2 = { workspace = true, optional = true }
 shared_entity_registry = {workspace = true}
 shared_types = { workspace = true, default-features = true }
+strum = { workspace = true }
 thiserror = { workspace = true }
 tokio = {workspace = true}
 tokio-retry = {workspace = true}

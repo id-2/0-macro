@@ -1,5 +1,5 @@
 {
-	"sdkVersion": "0.2.2",
+	"sdkVersion": "0.2.3",
 	"manifestVersion": 1,
 	"contributionKinds": [
 		{
@@ -75,7 +75,7 @@
 		{
 			"kind": "backgroundTask",
 			"runsOn": "server",
-			"summary": "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities.",
+			"summary": "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities; with runsOn web, a task the package starts on demand through Host.tasks.",
 			"requiredFields": ["id", "everySeconds", "requires", "handler"],
 			"fallbackRule": "Stopped immediately on disable, revocation, expiry, or safe mode.",
 			"exampleJson": "{\"kind\":\"backgroundTask\",\"id\":\"refresh\",\"everySeconds\":300,\"requires\":[\"sessions.read\"],\"handler\":\"runRefresh\"}"

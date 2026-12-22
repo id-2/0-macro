@@ -24,6 +24,7 @@ query TeamAgentMailbox($agentId: ID!, $after: String) {
       id
       address
       notice
+      revokedAt
       setup {
         state
         reason

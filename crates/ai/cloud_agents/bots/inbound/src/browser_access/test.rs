@@ -20,12 +20,12 @@ use uuid::Uuid;
 use super::*;
 
 const OWNER: &str = "macro|owner@example.com";
-const BOT: Uuid = Uuid::from_u128(1);
+pub(crate) const BOT: Uuid = Uuid::from_u128(1);
 
 /// Tokens: `person` is the owner's session; `agent` is signed for an agent;
 /// `key` is a token of theirs that names no program; `stranger` is somebody.
 #[derive(Clone)]
-struct Accounts;
+pub(crate) struct Accounts;
 
 impl RoxAuthorizationService for Accounts {
     async fn authorize(
@@ -71,7 +71,7 @@ impl RoxAuthorizationService for Accounts {
 
 /// One bot, whose list is kept and which is signed in to `example.com`.
 #[derive(Default)]
-struct OneBot(Mutex<Vec<Site>>);
+pub(crate) struct OneBot(Mutex<Vec<Site>>);
 
 impl BrowserAccessRepo for OneBot {
     async fn access(&self, bot: BotId) -> Result<Option<CurrentAccess>, Report> {

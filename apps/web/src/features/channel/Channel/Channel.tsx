@@ -64,6 +64,7 @@ import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import type { DateValue } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { lazyNamed } from '@core/util/lazyNamed';
 import {
   extractUserMentions,
   trimEdgeUserMentions,
@@ -184,6 +185,12 @@ import {
   type UnifiedReplyTargetSnapshot,
 } from './unified-input-manager';
 import type { UnreadThread } from './unread-thread-navigation';
+
+// Only a bot's chat has a browser to show.
+const ChannelBrowser = lazyNamed(
+  () => import('@app/features/bot-profile/browser/chat-browser'),
+  'ChannelBrowser'
+);
 
 export type ChannelProps = {
   channelId: string;
@@ -1432,6 +1439,11 @@ export function Channel(props: ChannelProps) {
                           <Show when={channel()?.agentDm}>
                             <Suspense fallback={null}>
                               <BotProposals channelId={props.channelId} />
+                            </Suspense>
+                            <Suspense fallback={null}>
+                              <ChannelBrowser
+                                botId={channel()?.agentDm?.botId}
+                              />
                             </Suspense>
                           </Show>
                         </Show>

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE agent_mailbox_messages SET send_at = now() - interval '1 second' WHERE message_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "22ec9b5c3a878c5e39d6b4828f3e3b3eeb872a996af59477812eeb3956ef3c21"
+}

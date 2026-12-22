@@ -267,6 +267,14 @@ pub struct AgentStep {
     /// What the model or agent should do. It also sees the triggering event
     /// and what earlier steps in this run did.
     pub instructions: String,
+    /// Tools of the owner's extensions this step may call, by their agent
+    /// tool names (`ext__<package>__<tool>`). The step gets these and no
+    /// other extension tool. Each must be installed, enabled and granted
+    /// when the step runs, or the step fails before its agent starts; every
+    /// call is checked again. Written only when there are some, so other
+    /// programs stay readable by replicas that don't know the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<String>,
 }
 
 /// A persona selection, independent of its runtime and current default model.
@@ -384,6 +392,7 @@ impl RoutineProgram {
                 model: legacy.model.map(String::from),
                 agent: legacy.agent,
                 instructions,
+                tools: Vec::new(),
             })],
             mcp_servers: legacy.mcp_servers,
             single_agent_task: true,

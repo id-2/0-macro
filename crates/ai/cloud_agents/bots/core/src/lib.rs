@@ -9,6 +9,8 @@ pub mod action_modes;
 pub mod assignee_agents;
 /// Where a personal bot's browser may go, and its logins.
 pub mod browser_access;
+/// The browsers a personal bot has open, as its owner sees and controls them.
+pub mod browser_screens;
 /// The personal bot every user starts with.
 pub mod default_bot;
 /// Bot lifecycle event contracts.

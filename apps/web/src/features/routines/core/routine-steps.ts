@@ -33,8 +33,13 @@ export type AgentStepDraft = {
   kind: 'agent';
   target: RoutineTarget;
   instructions: string;
+  /** Extension tools the step may call, kept as stored so an edit doesn't drop them. */
+  tools?: string[];
 };
 export type StepDraft = AgentStepDraft | CodeStepDraft;
+
+/** A stored agent step's extension tools, newer than the generated client. */
+type WireStepTools = { tools?: string[] };
 
 /** What AI may make a step: code written once, or Ask AI each run. */
 export type StepKind = StepDraft['kind'];
@@ -78,6 +83,7 @@ export const stepDraftSchema = z.discriminatedUnion('kind', [
     kind: z.literal('agent'),
     target: draftTargetSchema,
     instructions: z.string(),
+    tools: z.array(z.string()).optional(),
   }),
 ]) satisfies z.ZodType<StepDraft>;
 
@@ -110,7 +116,13 @@ export function stepsFromWire(steps: RoutineStep[]): StepDraft[] | undefined {
       .returnType<StepDraft | undefined>()
       .with({ type: 'agent' }, (step) => {
         const target = targetFromWire(step);
-        return target && agentStep(target, step.instructions);
+        const tools = (step as WireStepTools).tools;
+        return (
+          target && {
+            ...agentStep(target, step.instructions),
+            ...(tools?.length ? { tools } : {}),
+          }
+        );
       })
       .with({ type: 'code' }, (step) => ({
         id: newStepId(),
@@ -153,6 +165,7 @@ export function stepsToWire(steps: StepDraft[]): RoutineStep[] {
         type: 'agent',
         ...targetToWire(routineTargetSchema.parse(step.target)),
         instructions: step.instructions.trim(),
+        ...(step.tools?.length ? { tools: step.tools } : {}),
       }))
       .with({ kind: 'code' }, (step) => ({
         type: 'code',

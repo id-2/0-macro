@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_browser_requests AS request SET told_at = now()\n            FROM bot_browser_sessions AS browser\n            WHERE browser.id = request.browser_id AND request.id IN (\n                SELECT ended.id\n                FROM bot_browser_requests AS ended\n                JOIN bot_browser_sessions AS its_browser ON its_browser.id = ended.browser_id\n                JOIN bots AS bot ON bot.id = its_browser.bot_id\n                WHERE ended.told_at IS NULL AND ended.ended_at IS NOT NULL\n                  AND ended.status <> 'expired'\n                  AND bot.deleted_at IS NULL AND bot.paused_at IS NULL\n                  AND NOT EXISTS (\n                      SELECT 1 FROM scheduled_action_run AS run\n                      WHERE run.run_id = ended.agent_session_id\n                        AND (run.finished_at IS NULL OR run.finished_at >= ended.asked_at)\n                  )\n                ORDER BY ended.ended_at\n                LIMIT $1\n                FOR UPDATE OF ended SKIP LOCKED\n            )\n            RETURNING request.id, request.agent_session_id, request.site, request.status,\n                      browser.bot_id, browser.user_id AS \"owner: RoxUserIdStr<'static>\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "agent_session_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "site",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "owner: RoxUserIdStr<'static>",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3f4a10a3181eb8606fdf51cabdd9078392e7939203b50dbdd21e3d88a4f121a4"
+}

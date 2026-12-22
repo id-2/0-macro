@@ -2308,6 +2308,47 @@
         }
       }
     },
+    "/bots/{bot_id}/browser": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "Whether a personal bot can have a browser, and the one it has open.",
+        "operationId": "get_bot_browser",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotBrowser"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bots/{bot_id}/browser/logins": {
       "get": {
         "tags": ["bots"],
@@ -2355,7 +2396,7 @@
     "/bots/{bot_id}/browser/logins/{site}": {
       "delete": {
         "tags": ["bots"],
-        "summary": "Forget a personal bot's login for a site. A browser the bot has open stops\nbefore its next step. The site itself is not told, so signing out of every\ndevice there also ends what it remembers.",
+        "summary": "Forget a personal bot's login for a site. Browsers the bot has open are\nclosed. The site itself is not told, so signing out of every device there\nalso ends what it remembers.",
         "operationId": "revoke_bot_browser_login",
         "parameters": [
           {
@@ -2393,6 +2434,142 @@
             }
           },
           "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/sessions/{browser_session_id}": {
+      "delete": {
+        "tags": ["bots"],
+        "summary": "Close a personal bot's browser. Safe to repeat.",
+        "operationId": "close_bot_browser",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "browser_session_id",
+            "in": "path",
+            "description": "The browser",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/sessions/{browser_session_id}/handback": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Give a personal bot its browser back. `done` works on a page of a listed\nsite only, and keeps the login there; `cancelled` says the owner won't do\nwhat was asked.",
+        "operationId": "hand_back_bot_browser",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "browser_session_id",
+            "in": "path",
+            "description": "The browser",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandBackBotBrowser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Not the person in their own session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not taken over, closed, or on a page off the list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "",
             "content": {
               "application/json": {
@@ -2446,6 +2623,169 @@
             }
           },
           "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/sessions/{browser_session_id}/screen": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Make a new link to the live screen of a personal bot's browser. Using the\nscreen takes a takeover first.",
+        "operationId": "open_bot_browser_screen",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "browser_session_id",
+            "in": "path",
+            "description": "The browser",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenBotBrowserScreen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotBrowserScreen"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the person in their own session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Closed, or not taken over yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/sessions/{browser_session_id}/takeover": {
+      "post": {
+        "tags": ["bots"],
+        "summary": "Take a personal bot's browser over. The bot's steps are refused until the\nowner hands it back. Safe to repeat.",
+        "operationId": "take_over_bot_browser",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "browser_session_id",
+            "in": "path",
+            "description": "The browser",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Not the person in their own session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The browser is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "",
             "content": {
               "application/json": {
@@ -2573,7 +2913,7 @@
       },
       "delete": {
         "tags": ["bots"],
-        "summary": "Take a site off a personal bot's list and forget its login there. A browser\nthe bot has open stops before its next step.",
+        "summary": "Take a site off a personal bot's list and forget its login there. Browsers\nthe bot has open are closed.",
         "operationId": "remove_bot_browser_site",
         "parameters": [
           {
@@ -45303,6 +45643,138 @@
           }
         }
       },
+      "BotBrowser": {
+        "type": "object",
+        "description": "Whether a bot can have a browser, and the one it has open.",
+        "required": ["available"],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether bots here can open browsers at all."
+          },
+          "session": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotBrowserSession",
+                "description": "The one its owner most likely means: one that waits for them, else the\nnewest."
+              }
+            ]
+          }
+        }
+      },
+      "BotBrowserHandBack": {
+        "type": "string",
+        "description": "How the owner gives the browser back.",
+        "enum": ["done", "cancelled"]
+      },
+      "BotBrowserRequest": {
+        "type": "object",
+        "description": "A bot's request that its owner takes its browser over.",
+        "required": ["id", "reason", "status", "createdAt", "expiresAt"],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the bot asked."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the wait, or the owner's time in the browser, is up."
+          },
+          "id": {
+            "type": "string",
+            "description": "Its id."
+          },
+          "reason": {
+            "type": "string",
+            "description": "What the owner is asked to do, in the bot's words."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BotBrowserRequestStatus",
+            "description": "Where it stands."
+          }
+        }
+      },
+      "BotBrowserRequestStatus": {
+        "type": "string",
+        "description": "Where a request stands.",
+        "enum": [
+          "waiting",
+          "taken",
+          "completed",
+          "cancelled",
+          "expired",
+          "interrupted"
+        ]
+      },
+      "BotBrowserScreen": {
+        "type": "object",
+        "description": "A link to a browser's live screen. A secret: don't store or log it.",
+        "required": ["url"],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Where the screen is, for a frame."
+          }
+        }
+      },
+      "BotBrowserScreenMode": {
+        "type": "string",
+        "description": "Whether the owner only looks at the screen or also uses it.",
+        "enum": ["view", "control"]
+      },
+      "BotBrowserSession": {
+        "type": "object",
+        "description": "An open browser of a bot.",
+        "required": ["id", "openedAt", "state"],
+        "properties": {
+          "host": {
+            "type": ["string", "null"],
+            "description": "The host of the page it is on; absent on a blank one."
+          },
+          "id": {
+            "type": "string",
+            "description": "Its id."
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was opened."
+          },
+          "request": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotBrowserRequest",
+                "description": "What the bot asked its owner last; absent when they took over unasked."
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/BotBrowserState",
+            "description": "Whose turn it is."
+          },
+          "tab": {
+            "type": ["string", "null"],
+            "description": "Changes when another tab comes on screen, as when a sign-in opens in a\nwindow of its own: a screen's link shows one tab, so ask for a new one\nthen. Absent while it isn't known. It names and opens nothing."
+          },
+          "url": {
+            "type": ["string", "null"],
+            "description": "The page's address, without what follows its path."
+          }
+        }
+      },
+      "BotBrowserState": {
+        "type": "string",
+        "description": "Whose turn it is in a bot's browser.",
+        "enum": ["working", "waiting", "taken"]
+      },
       "BotChangeProposed": {
         "type": "object",
         "description": "How a route answers a program that asked for a change only the bot's owner\ncan make. Nothing changed; the change waits as a proposal.",
@@ -68288,6 +68760,18 @@
         },
         "additionalProperties": false
       },
+      "HandBackBotBrowser": {
+        "type": "object",
+        "description": "How the owner gives a browser back.",
+        "required": ["outcome"],
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/BotBrowserHandBack",
+            "description": "Whether they did what was needed."
+          }
+        },
+        "additionalProperties": false
+      },
       "Harness": {
         "type": "object",
         "description": "A registered user-run harness.\n\nClients deserialize this, so both derives are used.",
@@ -74567,6 +75051,18 @@
           }
         ],
         "description": "What one op did, in the order the ops were sent, grouped as the ops are:\na result's `kind` is its op's, naming the same resource, and its\n`change` says what happened to it."
+      },
+      "OpenBotBrowserScreen": {
+        "type": "object",
+        "description": "How to open a browser's screen.",
+        "required": ["mode"],
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/BotBrowserScreenMode",
+            "description": "Whether to look or also to use it."
+          }
+        },
+        "additionalProperties": false
       },
       "Operator": {
         "type": "string",

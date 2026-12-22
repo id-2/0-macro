@@ -1,6 +1,6 @@
 //! Which language an owner is written to in.
 
-use ai_toolset::action_policy::Wording;
+pub use ai_toolset::action_policy::Wording;
 
 /// The language `user` chose, or else their team did.
 pub async fn wording_of(

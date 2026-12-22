@@ -96,10 +96,12 @@ impl FeatureFlags for Flags {
     }
 }
 
-/// One message in Ada's mailbox, and every read it answered.
+/// One message in Ada's mailbox, and every read it answered. `missing`:
+/// Ada has no ready mailbox, so nothing to revoke.
 #[derive(Default)]
 struct Mailbox {
     reads: Mutex<Vec<String>>,
+    missing: bool,
 }
 
 fn ada_mail() -> TeamAgentMail {
@@ -125,7 +127,29 @@ impl AgentMailboxReader for Mailbox {
             address: Some("ada@example.net".to_owned()),
             notice: None,
             setup: TeamAgentMailboxSetup::Ready,
+            revoked_at: None,
         })
+    }
+    async fn dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<TeamAgentMailboxDependents, TeamAgentError> {
+        self.reads.lock().unwrap().push(format!("dependents {agent}"));
+        Ok(TeamAgentMailboxDependents::default())
+    }
+    async fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+    ) -> Result<Option<TeamAgentMailboxRevocation>, TeamAgentError> {
+        self.reads
+            .lock()
+            .unwrap()
+            .push(format!("revoke {agent} by {revoked_by}"));
+        Ok((!self.missing).then(|| TeamAgentMailboxRevocation {
+            revoked_at: Utc.with_ymd_and_hms(2026, 12, 22, 10, 0, 0).unwrap(),
+            failed_sends: 1,
+        }))
     }
     async fn messages(
         &self,
@@ -292,6 +316,12 @@ async fn another_teams_admin_reads_nothing() {
     let a_person = oversight
         .mailbox(receipt(TEAM), &user("macro|person@example.com"))
         .await;
+    let other_team_revoke = oversight
+        .revoke_mailbox(receipt(OTHER_TEAM), &user(AGENT))
+        .await;
+    let other_team_dependents = oversight
+        .mailbox_dependents(receipt(OTHER_TEAM), &user(AGENT))
+        .await;
 
     assert!(matches!(other_team, Err(TeamAgentError::NotFound)));
     assert!(matches!(other_team_mail, Err(TeamAgentError::NotFound)));
@@ -300,8 +330,55 @@ async fn another_teams_admin_reads_nothing() {
     assert!(matches!(other_team_index, Err(TeamAgentError::NotFound)));
     assert!(matches!(other_team_entry, Err(TeamAgentError::NotFound)));
     assert!(matches!(a_person, Err(TeamAgentError::NotFound)));
+    assert!(matches!(other_team_revoke, Err(TeamAgentError::NotFound)));
+    assert!(matches!(
+        other_team_dependents,
+        Err(TeamAgentError::NotFound)
+    ));
     assert!(oversight.mailboxes.reads.lock().unwrap().is_empty());
     assert!(oversight.costs.ranges.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_admin_revokes_their_agents_address_in_their_own_name() {
+    let oversight = oversight(true);
+    let agent = user(AGENT);
+
+    let dependents = oversight
+        .mailbox_dependents(receipt(TEAM), &agent)
+        .await
+        .unwrap();
+    let revoked = oversight.revoke_mailbox(receipt(TEAM), &agent).await.unwrap();
+
+    assert_eq!(dependents, TeamAgentMailboxDependents::default());
+    assert_eq!(
+        revoked,
+        TeamAgentMailboxRevocation {
+            revoked_at: Utc.with_ymd_and_hms(2026, 12, 22, 10, 0, 0).unwrap(),
+            failed_sends: 1,
+        }
+    );
+    assert_eq!(
+        *oversight.mailboxes.reads.lock().unwrap(),
+        [format!("dependents {AGENT}"), format!("revoke {AGENT} by {ADMIN}")]
+    );
+}
+
+#[tokio::test]
+async fn an_agent_without_an_address_has_none_to_revoke() {
+    let oversight = AgentOversight::new(
+        OneAgent,
+        Some(Flags(true)),
+        Mailbox {
+            missing: true,
+            ..Mailbox::default()
+        },
+        Costs::default(),
+    );
+
+    let revoked = oversight.revoke_mailbox(receipt(TEAM), &user(AGENT)).await;
+
+    assert!(matches!(revoked, Err(TeamAgentError::NoMailAddress)));
 }
 
 #[tokio::test]
@@ -310,9 +387,11 @@ async fn nothing_is_read_outside_the_rollout() {
 
     let mailbox = oversight.mailbox(receipt(TEAM), &user(AGENT)).await;
     let costs = oversight.costs(receipt(TEAM), &user(AGENT), None).await;
+    let revoke = oversight.revoke_mailbox(receipt(TEAM), &user(AGENT)).await;
 
     assert!(matches!(mailbox, Err(TeamAgentError::NotEnabled)));
     assert!(matches!(costs, Err(TeamAgentError::NotEnabled)));
+    assert!(matches!(revoke, Err(TeamAgentError::NotEnabled)));
     assert!(oversight.mailboxes.reads.lock().unwrap().is_empty());
 }
 

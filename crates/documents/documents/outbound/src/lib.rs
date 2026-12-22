@@ -26,6 +26,7 @@ pub mod lexical_comment_marks;
 pub mod markdown_init;
 #[cfg(feature = "document_create_adapters")]
 pub mod mention_tracker;
+pub mod pg_document_objects;
 pub mod pg_document_repo;
 pub mod pg_released_attachments;
 #[cfg(feature = "ai_tools")]

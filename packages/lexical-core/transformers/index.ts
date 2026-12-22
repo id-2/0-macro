@@ -52,6 +52,7 @@ import {
 import { E_PASTE_NODE, I_PASTE_NODE } from './paste';
 import { E_REPLY_TARGET_NODE, I_REPLY_TARGET_NODE } from './reply-target';
 import { E_SNAPSHOT_NODE, I_SNAPSHOT_NODE } from './snapshot';
+import { E_SYNCED_BLOCK, I_SYNCED_BLOCK } from './synced-block';
 import { E_TABLE_NODE, I_TABLE_NODE } from './tables';
 import {
   BR_TAG_TO_LINE_BREAK,
@@ -99,6 +100,7 @@ export const INTERNAL_TRANSFORMERS: Transformer[] = [
   I_GROUP_MENTION,
   I_DOCUMENT_MENTION,
   I_DOCUMENT_CARD,
+  I_SYNCED_BLOCK,
   I_PR_MENTION,
   I_BOOKING_LINK_MENTION,
   I_AGENT_SESSION_CARD,
@@ -151,6 +153,7 @@ export const EXTERNAL_TRANSFORMERS: Transformer[] = [
   E_DOCUMENT_MENTION,
   I_DOCUMENT_CARD, // for internal representation
   E_DOCUMENT_CARD,
+  E_SYNCED_BLOCK,
   I_PR_MENTION,
   I_BOOKING_LINK_MENTION,
   I_AGENT_SESSION_MENTION,
@@ -210,6 +213,7 @@ export const ALL_TRANSFORMERS: Transformer[] = [
   E_DOCUMENT_MENTION,
   I_DOCUMENT_CARD,
   E_DOCUMENT_CARD,
+  I_SYNCED_BLOCK,
   I_PR_MENTION,
   I_BOOKING_LINK_MENTION,
   I_AGENT_SESSION_CARD,

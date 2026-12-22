@@ -61,7 +61,7 @@ impl RoutineAgents for Agents {
         self.prompts.lock().unwrap().push(prompt);
         self.contexts.lock().unwrap().push(context);
         if let Some(until) = self.waits {
-            return Err(crate::waiting_runs::WaitsForOwner { until }.into());
+            return Err(crate::waiting_runs::WaitsForOwner::until(until).into());
         }
         anyhow::ensure!(!self.fail_run, "initial agent action failed: Refusal");
         Ok(())

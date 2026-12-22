@@ -7,7 +7,7 @@ use agent_session_core::tool_actions::SessionActions;
 use agent_session_outbound::bot_runs::BotSessionRuns;
 use bot_id::BotId;
 use bots_core::{
-    browser_access::ports::BrowserAccessRepo,
+    browser_access::ports::{BrowserAccessRepo, OpenBrowsers},
     lifecycle::{BotCleanupStep, BotLifecycle, BotLifecycleService, BotRuns, RunsToStop},
     ports::BotService,
     proposals::{
@@ -15,7 +15,8 @@ use bots_core::{
     },
 };
 use bots_outbound::{
-    approved_changes::ApprovedSkills, browser_access::PgBrowserAccess, pg_bots_repo::PgBotsRepo,
+    approved_changes::ApprovedSkills, browser_access::PgBrowserAccess,
+    browser_sessions::PgBrowserSessions, pg_bots_repo::PgBotsRepo,
 };
 use memory_core::BotMemoryRepo;
 use memory_outbound::pg_memory_repo::PgMemoryRepo;
@@ -62,12 +63,14 @@ pub(crate) struct BotChanges {
 }
 
 /// Compose them. A domain that keeps something for a bot adds its step here.
+/// `browsers` closes what a bot has open; `None` where bots have no browsers.
 pub(crate) fn compose<Bots, Skills>(
     db: &PgPool,
     bots: Bots,
     skills: Arc<Skills>,
     routines: Arc<dyn BotRoutineChanges>,
     sessions: Arc<dyn SessionActions>,
+    browsers: Option<Arc<dyn OpenBrowsers>>,
 ) -> BotChanges
 where
     Bots: BotService + BotChangeGate + PersonalBotChanges + Clone,
@@ -79,7 +82,11 @@ where
         routine_holds.clone(),
         Arc::new(BotMemoryCleanup(PgMemoryRepo::new(db.clone()))),
         Arc::new(BotSkillCleanup(Arc::new(PgBotSkillSets::new(db.clone())))),
-        Arc::new(BotBrowserCleanup(PgBrowserAccess::new(db.clone()))),
+        Arc::new(BotBrowserCleanup {
+            access: PgBrowserAccess::new(db.clone()),
+            sessions: PgBrowserSessions::new(db.clone()),
+            open: browsers.clone(),
+        }),
         Arc::new(BotInitiativeCleanup(PgInitiatives::new(db.clone()))),
     ];
     BotChanges {
@@ -95,6 +102,7 @@ where
             Arc::new(RunsOfBots {
                 runs: BotSessionRuns::new(db.clone(), sessions),
                 db: db.clone(),
+                browsers,
             }),
             routine_holds,
             cleanup,
@@ -133,9 +141,14 @@ pub(crate) async fn finish_deletions(
 /// [`STOP_PATIENCE`]: one whose runtime is gone never confirms it, and the
 /// bot's data would stay for ever. A deleted bot's action is refused whatever
 /// its session does.
+///
+/// What a stopped bot has open in its browsers is closed with its runs. Its
+/// owner's pause doesn't fail over one that can't be closed now: a paused
+/// bot's browsers are closed again until they are.
 struct RunsOfBots {
     runs: BotSessionRuns,
     db: PgPool,
+    browsers: Option<Arc<dyn OpenBrowsers>>,
 }
 
 impl RunsOfBots {
@@ -162,7 +175,13 @@ impl BotRuns for RunsOfBots {
         bot_id: BotId,
         runs: RunsToStop,
     ) -> Result<(), anyhow::Error> {
-        let Err(error) = self.runs.stop(owner, bot_id, runs).await else {
+        let stopped = self.runs.stop(owner, bot_id, runs).await;
+        if let Some(browsers) = &self.browsers
+            && let Err(error) = browsers.close_all(bot_id).await
+        {
+            tracing::warn!(error = ?error, %bot_id, "a stopped bot's browsers are still open");
+        }
+        let Err(error) = stopped else {
             return Ok(());
         };
         if !self.has_waited_enough(bot_id).await? {
@@ -214,8 +233,13 @@ impl BotCleanupStep for BotSkillCleanup {
     }
 }
 
-/// Removes a deleted bot's logins and the list of sites its browser visited.
-struct BotBrowserCleanup<Access>(Access);
+/// Closes a deleted bot's browsers and removes its logins and the list of sites
+/// they visited. What it spent in them stays in its owner's usage.
+struct BotBrowserCleanup<Access> {
+    access: Access,
+    sessions: PgBrowserSessions,
+    open: Option<Arc<dyn OpenBrowsers>>,
+}
 
 #[async_trait::async_trait]
 impl<Access: BrowserAccessRepo> BotCleanupStep for BotBrowserCleanup<Access> {
@@ -224,7 +248,16 @@ impl<Access: BrowserAccessRepo> BotCleanupStep for BotBrowserCleanup<Access> {
     }
 
     async fn run(&self, _: &RoxUserIdStr<'static>, bot_id: BotId) -> Result<(), anyhow::Error> {
-        self.0
+        if let Some(open) = &self.open {
+            open.close_all(bot_id).await.map_err(|error| {
+                anyhow::anyhow!("failed to close the bot's browsers: {error:?}")
+            })?;
+        }
+        self.sessions
+            .delete_finished(bot_id)
+            .await
+            .map_err(|error| anyhow::anyhow!("failed to delete the bot's browsers: {error:?}"))?;
+        self.access
             .delete_all_for_bot(bot_id)
             .await
             .map_err(|error| anyhow::anyhow!("failed to delete the bot's logins: {error:?}"))

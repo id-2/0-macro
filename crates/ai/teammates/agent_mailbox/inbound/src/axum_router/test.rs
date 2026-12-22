@@ -53,6 +53,7 @@ fn address() -> MailboxAddress {
     MailboxAddress {
         address: "ada@example.net".to_owned(),
         vendor_mode: VendorMode::Fake,
+        revoked_at: None,
     }
 }
 
@@ -97,6 +98,24 @@ impl AgentMailboxUseCases for Recording {
     async fn release(&self, agent: &RoxUserIdStr<'_>) -> Result<(), AgentMailboxError> {
         self.record(format!("release {agent}"));
         Ok(())
+    }
+    async fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+    ) -> Result<agent_mailbox_core::models::AddressRevocation, AgentMailboxError> {
+        self.record(format!("revoke {agent} by {revoked_by}"));
+        Ok(agent_mailbox_core::models::AddressRevocation {
+            revoked_at: "2026-12-22T10:00:00Z".parse().unwrap(),
+            failed_sends: 2,
+        })
+    }
+    async fn address_dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<agent_mailbox_core::models::AddressDependents, AgentMailboxError> {
+        self.record(format!("dependents {agent}"));
+        Ok(agent_mailbox_core::models::AddressDependents::default())
     }
     async fn provision(
         &self,
@@ -578,6 +597,82 @@ async fn release_admits_only_internal_callers() {
     assert!(as_agent.status().is_client_error());
     assert_eq!(as_internal.status(), StatusCode::NO_CONTENT);
     assert_eq!(service.calls(), vec![format!("release {AGENT}")]);
+}
+
+#[tokio::test]
+async fn revoke_and_its_dependents_admit_only_internal_callers() {
+    let agent = urlencoding::encode(AGENT).into_owned();
+    let revoke = |authorized: bool| {
+        let request = Request::post(format!("/user/{agent}/revoke"))
+            .header(header::CONTENT_TYPE, "application/json");
+        let request = if authorized {
+            request.header(
+                rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
+                INTERNAL_KEY,
+            )
+        } else {
+            request.header(header::AUTHORIZATION, "Bearer agent-key")
+        };
+        request
+            .body(Body::from(r#"{"revokedBy":"macro|grace@example.com"}"#))
+            .unwrap()
+    };
+    let service = Arc::new(Recording::default());
+
+    let as_agent = internal_router_for(service.clone())
+        .oneshot(revoke(false))
+        .await
+        .unwrap();
+    let agent_calls = service.calls();
+    let as_internal = internal_router_for(service.clone())
+        .oneshot(revoke(true))
+        .await
+        .unwrap();
+    let dependents = internal_router_for(service.clone())
+        .oneshot(
+            Request::get(format!("/user/{agent}/dependents"))
+                .header(
+                    rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
+                    INTERNAL_KEY,
+                )
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert!(as_agent.status().is_client_error());
+    assert!(agent_calls.is_empty());
+    assert_eq!(as_internal.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(as_internal.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+        serde_json::json!({ "revokedAt": "2026-12-22T10:00:00Z", "failedSends": 2 })
+    );
+    assert_eq!(dependents.status(), StatusCode::OK);
+    assert_eq!(
+        service.calls(),
+        vec![
+            format!("revoke {AGENT} by macro|grace@example.com"),
+            format!("dependents {AGENT}"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_send_from_a_revoked_address_is_a_conflict() {
+    let response = AgentMailboxHttpError::Service(AgentMailboxError::AddressRevoked).into_response();
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["code"],
+        "address_revoked"
+    );
 }
 
 /// The read-only views are keyed by any agent's user id, so only an internal

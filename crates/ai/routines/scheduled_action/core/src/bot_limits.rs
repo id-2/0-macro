@@ -66,6 +66,9 @@ pub struct AskingRun {
     /// What was set aside for it, once it was admitted.
     pub reserved_micros: Option<i64>,
     pub others: Vec<AdmittedRun>,
+    /// For a browser a run opens: what is set aside for that run's other open
+    /// browsers and not charged yet.
+    pub run_browsers_micros: i64,
 }
 
 /// [`AskingRun`] while no other run of its owner can be admitted. Dropping it
@@ -85,6 +88,10 @@ pub trait BotRunLedger: Send + Sync + 'static {
     /// Lock the run in progress of `routine`. `None` when it has none, or
     /// doesn't belong to a personal bot of its owner.
     async fn lock(&self, routine: Uuid) -> Result<Option<Box<dyn LockedRun>>>;
+
+    /// Lock browser `browser`, which asks for time as a run asks for money.
+    /// `None` when it isn't there, or not a personal bot's of its owner.
+    async fn lock_browser(&self, browser: Uuid) -> Result<Option<Box<dyn LockedRun>>>;
 
     /// What is set aside for `run` while it is in progress. `None` for a run
     /// the limit didn't admit, and for one that waits for its owner: what is
@@ -193,6 +200,15 @@ impl BotLimitKeeper {
             };
         }
 
+        let micros = self.allot(run).await?;
+        locked
+            .admit(micros)
+            .await
+            .map_err(|error| closed(error).into())
+    }
+
+    /// What `run` may spend of its owner's day.
+    async fn allot(&self, run: &AskingRun) -> Result<i64> {
         // Read before the day's total: a call recorded in between counts
         // twice rather than not at all.
         let reserved = self.reserved_for_others(run).await?;
@@ -205,11 +221,41 @@ impl BotLimitKeeper {
             tracing::error!("the bot of a run to admit has no limit");
             return Err(AiAdmissionError::Unavailable.into());
         };
-        let micros = day.allot(bot, stops_at(run.priority), reserved)?;
-        locked
-            .admit(micros)
-            .await
-            .map_err(|error| closed(error).into())
+        Ok(day.allot(bot, stops_at(run.priority), reserved)?)
+    }
+
+    /// Set aside up to `micros` for browser `browser`, and say how much it
+    /// got. One a run opens gets it out of what that run may still spend; any
+    /// other counts toward its owner's day as a run does.
+    #[tracing::instrument(name = "bot_limit.admit_browser", skip_all, fields(%browser))]
+    pub async fn admit_browser(
+        &self,
+        browser: Uuid,
+        run: Option<Uuid>,
+        micros: i64,
+    ) -> Result<i64> {
+        let _turn = self.admitting.lock().await;
+        let locked = self.ledger.lock_browser(browser).await.map_err(closed)?;
+        let Some(locked) = locked else {
+            tracing::error!("no browser of a personal bot to admit");
+            return Err(AiAdmissionError::Unavailable.into());
+        };
+
+        let cap = match run {
+            Some(run) => self.run_cap(run).await?.map(|cap| (run, cap)),
+            None => None,
+        };
+        let left = match cap {
+            // The time of its other browsers is spent once it passes.
+            Some((run, cap)) => cap - self.spent(run).await? - locked.run().run_browsers_micros,
+            None => self.allot(locked.run()).await?,
+        };
+        if left <= 0 {
+            return Err(RunHalted::SpendCapReached.into());
+        }
+        let micros = micros.min(left);
+        locked.admit(micros).await.map_err(closed)?;
+        Ok(micros)
     }
 
     /// What `run`'s owner's other runs may still spend.

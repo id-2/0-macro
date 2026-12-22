@@ -134,6 +134,35 @@ flowchart LR
   `limit`), for the agent and the Mail pane. The index lists queued and
   failed sends with their `sendState` and `sendAt`.
 
+## Revoke
+
+- A team admin can revoke an agent's address without removing the agent
+  (issue #199). team_agents checks the admin, then calls `POST
+  /internal/agent-mailboxes/user/{user_id}/revoke` with `{"revokedBy"}`; the
+  answer is `{"revokedAt", "failedSends"}`. `GET .../{user_id}/dependents`
+  lists what depends on the address first, for the admin to confirm: unsent
+  sends (`queued`, or `sending` while the relay holds one), open mail
+  expectations, and the routines the agent owns (`scheduled_action.owner`).
+- Enforcement is Macro's: the provider mailbox is kept and the provider is
+  not told (it has no way to disable a mailbox short of deleting it). The row
+  keeps its address and records `revoked_at` and `revoked_by`
+  (`ON DELETE SET NULL`).
+- Under the mailbox row's lock, which counting a send and queueing one take
+  too, the revoke marks every `'queued'` send `'failed'` with `send_error
+  'address_revoked'`. A `'sending'` row is left to the relay, which fails it
+  the same way when it counts it or puts it back. A send counted before the
+  revoke (its provider call already under way) may still go out; nothing
+  counted after it does.
+- After the revoke, send and reply answer `409 address_revoked`, and so does
+  a new mail expectation. Mail the provider receives after `revoked_at` is
+  dropped by the webhook (no index row, no wake) and stays out of the agent's
+  and the admins' lists, reads and the index walk. Mail from before stays
+  readable; `GET /me` and the admins' view carry `revokedAt`.
+- A repeat revoke answers the first `revokedAt` and fails nothing. There is
+  no reactivation: an agent that needs mail again is re-added as a new
+  teammate. A revoked mailbox is still released (deleted with its mail) when
+  the teammate is removed or the account deleted.
+
 ## Release
 
 - Removing an agent teammate (`team_agents` delete, and taking back an invite

@@ -3028,6 +3028,64 @@ export type TeamAgentCosts = {
 };
 
 /**
+ * An open mail expectation.
+ */
+export type TeamAgentDependentExpectation = {
+    /**
+     * The domain, subdomains included.
+     */
+    fromDomain: string;
+    /**
+     * When it closes.
+     */
+    until: string;
+};
+
+/**
+ * A routine the agent owns.
+ */
+export type TeamAgentDependentRoutine = {
+    /**
+     * Whether it is on.
+     */
+    enabled: boolean;
+    /**
+     * Its id.
+     */
+    id: string;
+    /**
+     * Its name.
+     */
+    name: string;
+};
+
+/**
+ * A send that has not gone out.
+ */
+export type TeamAgentDependentSend = {
+    /**
+     * Its id (`queued-…`).
+     */
+    id: string;
+    /**
+     * Its recipients, `to` then `cc`.
+     */
+    recipients: Array<string>;
+    /**
+     * When it is due to go out.
+     */
+    sendAt?: string | null;
+    /**
+     * `queued`, or `sending` while it goes out.
+     */
+    sendState: TeamAgentMailSendState;
+    /**
+     * Its subject line.
+     */
+    subject: string;
+};
+
+/**
  * [`ErrorResponse`] plus a stable code for refusals the invite dialog shows
  * its own way rather than as a message.
  */
@@ -3111,6 +3169,11 @@ export type TeamAgentMailPage = {
 };
 
 /**
+ * Where a message the agent sent stands.
+ */
+export type TeamAgentMailSendState = 'queued' | 'sending' | 'sent' | 'failed';
+
+/**
  * A message in a list: [`TeamAgentMail`] with a short preview in place of
  * the body.
  */
@@ -3166,15 +3229,55 @@ export type TeamAgentMailbox = {
      */
     notice?: string | null;
     /**
+     * When a team admin revoked its address: its mail stays readable, but
+     * it sends nothing and takes no new mail. `null` while it is active.
+     */
+    revokedAt?: string | null;
+    /**
      * Where making it stands.
      */
     setup: TeamAgentMailboxSetup;
 };
 
 /**
+ * What depends on an agent's address, for its team admins to see before
+ * they revoke it.
+ */
+export type TeamAgentMailboxDependents = {
+    /**
+     * Open mail expectations: domains whose automated mail would wake the
+     * agent. A revoked address takes no new mail.
+     */
+    expectations: Array<TeamAgentDependentExpectation>;
+    /**
+     * Sends waiting past a cap, or being sent now, soonest first. A revoke
+     * fails every one not yet handed to the provider.
+     */
+    queuedSends: Array<TeamAgentDependentSend>;
+    /**
+     * Routines the agent owns, which may send from the address.
+     */
+    routines: Array<TeamAgentDependentRoutine>;
+};
+
+/**
  * Why making an agent's mailbox failed.
  */
 export type TeamAgentMailboxFailure = 'mailbox_limit' | 'provider_unavailable' | 'rejected' | 'key_refused' | 'teammates_off' | 'internal';
+
+/**
+ * A revoke of an agent's address.
+ */
+export type TeamAgentMailboxRevocation = {
+    /**
+     * Queued sends the revoke failed; none on a repeat.
+     */
+    failedSends: number;
+    /**
+     * When it was revoked: the first revoke's time on a repeat.
+     */
+    revokedAt: string;
+};
 
 /**
  * Where making the agent's mailbox stands.
@@ -6848,6 +6951,35 @@ export type GetTeamAgentMailboxResponses = {
 
 export type GetTeamAgentMailboxResponse = GetTeamAgentMailboxResponses[keyof GetTeamAgentMailboxResponses];
 
+export type GetTeamAgentMailboxDependentsData = {
+    body?: never;
+    path: {
+        /**
+         * The agent's Macro user id.
+         */
+        agent_user_id: string;
+    };
+    query?: never;
+    url: '/team_agents/{agent_user_id}/mailbox/dependents';
+};
+
+export type GetTeamAgentMailboxDependentsErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+    502: ErrorResponse;
+};
+
+export type GetTeamAgentMailboxDependentsError = GetTeamAgentMailboxDependentsErrors[keyof GetTeamAgentMailboxDependentsErrors];
+
+export type GetTeamAgentMailboxDependentsResponses = {
+    200: TeamAgentMailboxDependents;
+};
+
+export type GetTeamAgentMailboxDependentsResponse = GetTeamAgentMailboxDependentsResponses[keyof GetTeamAgentMailboxDependentsResponses];
+
 export type ListTeamAgentMailData = {
     body?: never;
     path: {
@@ -6918,6 +7050,35 @@ export type GetTeamAgentMailMessageResponses = {
 };
 
 export type GetTeamAgentMailMessageResponse = GetTeamAgentMailMessageResponses[keyof GetTeamAgentMailMessageResponses];
+
+export type RevokeTeamAgentMailboxData = {
+    body?: never;
+    path: {
+        /**
+         * The agent's Macro user id.
+         */
+        agent_user_id: string;
+    };
+    query?: never;
+    url: '/team_agents/{agent_user_id}/mailbox/revoke';
+};
+
+export type RevokeTeamAgentMailboxErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+    502: ErrorResponse;
+};
+
+export type RevokeTeamAgentMailboxError = RevokeTeamAgentMailboxErrors[keyof RevokeTeamAgentMailboxErrors];
+
+export type RevokeTeamAgentMailboxResponses = {
+    200: TeamAgentMailboxRevocation;
+};
+
+export type RevokeTeamAgentMailboxResponse = RevokeTeamAgentMailboxResponses[keyof RevokeTeamAgentMailboxResponses];
 
 export type GetTeamAgentVoiceData = {
     body?: never;

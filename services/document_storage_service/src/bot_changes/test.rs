@@ -7,7 +7,7 @@ use bots_core::{
     browser_access::{
         BrowserAccess, BrowserLogins,
         models::{LoginSecret, SealedLogin, Site},
-        ports::{BrowserNotices, LoginCipher},
+        ports::{BrowserNotices, LoginCipher, TakeoverAsk},
     },
     ports::BotError,
     proposals::{BotCaller, BotRoutinePriority, ProposalStatus, ProposeBotChangeRequest},
@@ -143,6 +143,14 @@ fn bot_changes(pool: &PgPool) -> BotChanges {
 }
 
 fn bot_changes_with(pool: &PgPool, sessions: Arc<dyn SessionActions>) -> BotChanges {
+    bot_changes_closing(pool, sessions, None)
+}
+
+fn bot_changes_closing(
+    pool: &PgPool,
+    sessions: Arc<dyn SessionActions>,
+    browsers: Option<Arc<dyn OpenBrowsers>>,
+) -> BotChanges {
     let bots: BotServiceImpl<_, _, _, UncheckedMcpApps> = BotServiceImpl::new(
         PgBotsRepo::new(pool.clone()),
         NoopMacroEventBroker,
@@ -168,7 +176,7 @@ fn bot_changes_with(pool: &PgPool, sessions: Arc<dyn SessionActions>) -> BotChan
         EventRoutinesOn,
         None::<Connectors>,
     );
-    compose(pool, bots, Arc::new(skills), routines, sessions)
+    compose(pool, bots, Arc::new(skills), routines, sessions, browsers)
 }
 
 /// Save a routine of `bot_id` that runs every morning, switched off.
@@ -230,6 +238,65 @@ impl BrowserNotices for NobodyCalled {
     ) -> Result<(), Report> {
         unreachable!("no protected site is visited")
     }
+
+    async fn takeover_wanted(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+        _: &Site,
+        _: TakeoverAsk<'_>,
+    ) -> Result<(), Report> {
+        unreachable!("no bot asks for help")
+    }
+
+    async fn sign_in_needed(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+        _: &Site,
+        _: &str,
+    ) -> Result<(), Report> {
+        unreachable!("no bot waits for a sign-in")
+    }
+}
+
+/// Browsers that can't be closed the first time, and keep whose they were.
+#[derive(Default)]
+struct SlowToClose(std::sync::Mutex<Vec<BotId>>);
+
+#[async_trait::async_trait]
+impl OpenBrowsers for SlowToClose {
+    async fn close_all(&self, bot: BotId) -> Result<(), Report> {
+        let mut asked = self.0.lock().unwrap();
+        asked.push(bot);
+        if asked.len() == 1 {
+            return Err(rootcause::report!("the browser service is down").into_dynamic());
+        }
+        Ok(())
+    }
+}
+
+/// A pause holds even when a browser can't be closed yet; a deletion isn't
+/// over before every browser is.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn pausing_and_deleting_a_bot_close_its_browsers(pool: PgPool) -> anyhow::Result<()> {
+    insert_owner_with_two_bots(&pool).await?;
+    let [bot, _] = BOTS;
+    let paused = Arc::new(SlowToClose::default());
+    let changes = bot_changes_closing(&pool, Arc::new(NoSessions), Some(paused.clone()));
+    changes
+        .lifecycle
+        .pause(owner(), BotCaller::Owner, bot)
+        .await?;
+    assert_eq!(*paused.0.lock().unwrap(), [bot]);
+
+    changes
+        .lifecycle
+        .delete(owner(), BotCaller::Owner, bot)
+        .await?;
+    let asked = paused.0.lock().unwrap();
+    assert!(asked.len() >= 3 && asked.iter().all(|closed| *closed == bot));
+    Ok(())
 }
 
 fn browser_of(pool: &PgPool, bot: BotId) -> BotBrowser<PgBrowserAccess> {

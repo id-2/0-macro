@@ -10,6 +10,7 @@ import type {
   Capability,
   Host,
   HostData,
+  HostTasks,
   ObjectRef,
   Settings,
   SettingValue,
@@ -66,6 +67,8 @@ export type PackageHostInput = {
   saveSetting?: (key: string, value: SettingValue) => Promise<void>;
   /** Registers a disposer on the activation scope. */
   onDispose: (key: string, dispose: Disposer) => void;
+  /** On-demand `backgroundTask` runs of this package (host feature `taskRuns`). */
+  tasks?: HostTasks;
 };
 
 function unavailable(): never {
@@ -213,5 +216,6 @@ export function createPackageHost(input: PackageHostInput): Host {
     },
     settings: manifestSettings(input, scope),
     log: { info: log('info'), warn: log('warn'), error: log('error') },
+    tasks: input.tasks,
   };
 }
