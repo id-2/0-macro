@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use chrono::Utc;
+use entity_access_core::models::{EditAccessLevel, EntityType, ViewAccessLevel};
+use entity_access_core::ports::EntityAccessService;
 use extension_packages::activity_board::{
     ActivityBoard, BoardColumn, BoardEngine, ExecutorHealth, SessionActivity,
 };
@@ -17,30 +19,28 @@ use extension_packages::agent_session_inspector::{
     ToolCall as InspectorToolCall,
 };
 use extension_packages::agent_traces::{AgentTraces, ToolCall as TracesToolCall, scrub_text};
-use entity_access_core::models::{EditAccessLevel, EntityType, ViewAccessLevel};
-use entity_access_core::ports::EntityAccessService;
 use extension_packages::open_design;
-use model_owner::Owner;
-use rox_db_client::document::ConditionalSave;
-use s3_key::build_cloud_storage_bucket_document_key;
 use extension_packages::russian_glossary::{LocalGlossaryStore, RussianGlossary, SourceKind};
 use extensions::compose::BuiltinCatalog;
 use extensions::compose::dispatch::{HandlerCall, PackageToolHandler, ToolDispatcher};
 use extensions::domain::models::ErrorCode;
 use extensions::inbound::agent_tools::ports::PackageToolResult;
+use model_owner::Owner;
+use rox_db_client::document::ConditionalSave;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
+use s3_key::build_cloud_storage_bucket_document_key;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::extensions_host_calls::{HostCallBackends, parse_task_status};
-use crate::service::s3::S3;
 use crate::extensions_runtime::{
     PgActivityBoardHost, PgTracesHost, RuntimeError, STORAGE_VALUE_MAX_BYTES, check_install_grant,
     compute_and_store_work_cost_report, has_session_access, load_projected_journal,
     load_projected_journal_raw, load_session_snapshot_json, load_task_snapshot_json,
     load_visible_sessions_json,
 };
+use crate::service::s3::S3;
 
 fn map_error_code(raw: &str) -> ErrorCode {
     ErrorCode::parse(raw).unwrap_or(ErrorCode::InvalidInput)
@@ -457,7 +457,7 @@ where
     dispatcher.attach(
         "rox.agent-session-inspector",
         "inspect-session",
-        Arc::new(SessionInspectorToolHandler { pool }),
+        Arc::new(SessionInspectorToolHandler { pool: pool.clone() }),
     );
     for tool in [OpenDesignTool::ChooseTemplate, OpenDesignTool::CreateDeck] {
         dispatcher.attach(open_design::PACKAGE_ID, tool.id(), Arc::new(tool));
@@ -507,7 +507,6 @@ impl<E> Clone for DeckFiles<E> {
 
 /// The latest version of a deck document.
 struct DeckFile {
-    owner: Owner,
     version: i64,
     html: String,
 }
@@ -566,7 +565,9 @@ impl<E: EntityAccessService + Send + Sync + 'static> DeckFiles<E> {
         .await
         .map_err(|_| ErrorCode::HostUnavailable)?
         .ok_or(ErrorCode::NotFound)?;
-        let owner: String = row.try_get("owner").map_err(|_| ErrorCode::HostUnavailable)?;
+        let owner: String = row
+            .try_get("owner")
+            .map_err(|_| ErrorCode::HostUnavailable)?;
         let owner = Owner::from_principal_str(&owner).map_err(|_| ErrorCode::HostUnavailable)?;
         let version: i64 = row
             .try_get::<Option<i64>, _>("version")
@@ -579,11 +580,7 @@ impl<E: EntityAccessService + Send + Sync + 'static> DeckFiles<E> {
             .await
             .map_err(|_| ErrorCode::HostUnavailable)?;
         let html = String::from_utf8(bytes).map_err(|_| ErrorCode::InvalidInput)?;
-        Ok(DeckFile {
-            owner,
-            version,
-            html,
-        })
+        Ok(DeckFile { version, html })
     }
 
     /// Stores `html` as the version after `read`, or `Err(latest)` when the
