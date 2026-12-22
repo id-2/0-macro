@@ -140,6 +140,19 @@ function Toolbar(
         value={props.config.layout}
         onChange={(layout) => update({ layout })}
       />
+      <Tabs<'document' | 'workspace'>
+        size="sm"
+        touch="grouped"
+        aria-label={t('markdownEditor.viewScope')}
+        options={[
+          { value: 'document', label: t('markdownEditor.viewScopeDocument') },
+          { value: 'workspace', label: t('markdownEditor.viewScopeWorkspace') },
+        ]}
+        value={props.config.scope ?? 'document'}
+        onChange={(scope) =>
+          update({ scope: scope === 'workspace' ? scope : undefined })
+        }
+      />
       <div
         class="min-w-0 grow basis-36"
         classList={{ 'order-last basis-full': (size.width ?? 0) < 430 }}

@@ -13340,7 +13340,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "handler": "deckEditor",
         "agentTools": [
           "choose-template",
-          "create-deck"
+          "create-deck",
+          "read-deck",
+          "edit-deck"
         ]
       },
       {
@@ -13436,7 +13438,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "kind": "agentTool",
         "id": "create-deck",
         "titleKey": "tool_create_deck_title",
-        "description": "Create a new Open Design presentation (an .oddeck document) from a template and open it in the editor beside this chat. Use the template id the person picked in the gallery, or one you chose when they asked you to pick. The deck starts as the template's example slides. The result holds the document id.",
+        "description": "Create a new Open Design presentation (an .oddeck document) from a template and open it in the editor beside this chat. Use the template id the person picked in the gallery, or one you chose when they asked you to pick. The deck starts as the template's example slides, named by the title. To change its text afterwards, find the document by that title and use read-deck and edit-deck.",
         "hint": "write",
         "inputSchema": {
           "type": "object",
@@ -13504,6 +13506,100 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "tool": "create-deck",
         "render": "component",
         "handler": "deckCard"
+      },
+      {
+        "kind": "agentTool",
+        "id": "read-deck",
+        "titleKey": "tool_read_deck_title",
+        "description": "Read the visible text of an Open Design presentation (an .oddeck document), one text run per line, with its current version. Call it before edit-deck, which needs runs quoted exactly. Only text is shown: layout, styles and images cannot be read or changed with these tools.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The id of the .oddeck document."
+            }
+          },
+          "required": [
+            "documentId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolReadDeck"
+      },
+      {
+        "kind": "agentTool",
+        "id": "edit-deck",
+        "titleKey": "tool_edit_deck_title",
+        "description": "Change text in an Open Design presentation (an .oddeck document) and save it as a new version. Pass the version read-deck returned. Each replacement swaps one exact text run (or part of one) from read-deck for new text; a find that is missing or occurs more than once refuses the whole call and nothing is saved. Text only: slides, layout, styles and images stay as they are. If the deck was saved since that read, nothing is saved: call read-deck and repeat. An editor open on the deck shows the change after it reloads.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The id of the .oddeck document."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The deck version read-deck returned."
+            },
+            "replacements": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "find": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Text quoted exactly from one run of read-deck."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The new text."
+                  }
+                },
+                "required": [
+                  "find",
+                  "replace"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "documentId",
+            "version",
+            "replacements"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.write"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 4096
+        },
+        "handler": "toolEditDeck"
       }
     ],
     "permissions": [

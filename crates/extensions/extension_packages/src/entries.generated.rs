@@ -293,7 +293,12 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.0",
         previous_version: "0.1.0",
         has_previous_module: false,
-        handlers: &["toolChooseTemplate", "toolCreateDeck"],
+        handlers: &[
+            "toolChooseTemplate",
+            "toolCreateDeck",
+            "toolReadDeck",
+            "toolEditDeck",
+        ],
     },
     ServerEntry {
         package_id: "rox.project-memory",

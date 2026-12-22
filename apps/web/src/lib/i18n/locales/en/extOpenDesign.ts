@@ -23,6 +23,8 @@ export default {
   perm_ui_split_reason: 'Open the deck you create beside the chat.',
   tool_choose_template_title: 'Choose a presentation template',
   tool_create_deck_title: 'Create a presentation',
+  tool_read_deck_title: 'Read a presentation',
+  tool_edit_deck_title: 'Change presentation text',
   card_pick_prompt: 'Choose a template for “{{topic}}”.',
   card_picked: 'Template chosen: {{name}}',
   card_pick_closed: 'The template choice is closed.',

@@ -116,7 +116,10 @@ fn unfinished_tasks_need_the_tag_and_exclude_finished_states() {
     })
     .unwrap();
     let query = &body["query"]["bool"];
-    assert_eq!(query["filter"][1], serde_json::json!({ "term": { "tags": "Задача" } }));
+    assert_eq!(
+        query["filter"][1],
+        serde_json::json!({ "term": { "tags": "Задача" } })
+    );
     assert_eq!(
         query["filter"][2]["nested"]["query"]["bool"]["filter"],
         serde_json::json!([
