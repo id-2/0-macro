@@ -272,6 +272,9 @@ pub struct SessionState {
     pub reasoning_effort: ReasoningEffort,
     /// Inference speed applied to subsequent turns.
     pub speed: agent_loop::ModelSpeed,
+    /// Which models may read the conversation; a pinned session keeps
+    /// `model` until it is unpinned.
+    pub processing: crate::processing::Processing,
     /// Who this agent is, snapshotted from the session's bot at attach.
     pub identity: Option<AgentIdentity>,
     /// Instructions every turn runs under, snapshotted from the session row
@@ -297,6 +300,7 @@ impl SessionState {
             fixed_model: None,
             reasoning_effort: ReasoningEffort::default(),
             speed: agent_loop::ModelSpeed::Standard,
+            processing: crate::processing::Processing::Helpers,
             identity: None,
             instructions: None,
             history: Vec::new(),

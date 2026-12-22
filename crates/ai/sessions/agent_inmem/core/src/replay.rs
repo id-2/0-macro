@@ -233,6 +233,25 @@ pub fn replay_speed(frames: &[Message]) -> agent_loop::ModelSpeed {
     })
 }
 
+/// Restore the last confirmed processing after a runtime restart, so a pinned
+/// session stays pinned.
+pub fn replay_processing(frames: &[Message]) -> crate::processing::Processing {
+    replay_config(frames, |options| {
+        options
+            .iter()
+            .find_map(|option| {
+                if option.id.to_string() != crate::processing::PROCESSING_CONFIG_ID {
+                    return None;
+                }
+                let SessionConfigKind::Select(select) = &option.kind else {
+                    return None;
+                };
+                crate::processing::Processing::parse(&select.current_value.to_string())
+            })
+            .unwrap_or_default()
+    })
+}
+
 fn replay_config<T: Default>(frames: &[Message], read: impl Fn(&[SessionConfigOption]) -> T) -> T {
     let mut pending = HashSet::new();
     let mut current = T::default();

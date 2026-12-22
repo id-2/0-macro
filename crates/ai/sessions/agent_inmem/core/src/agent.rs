@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::model_access::{InMemModelAccess, ModelAccessError, SessionModels};
+use crate::processing::Processing;
 use agent_api_keys_core::{SessionFunding, TurnFunding, TurnFundingError};
 use agent_client_protocol::schema::v1::{
     AgentCapabilities, AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate,
@@ -145,6 +146,8 @@ struct TurnInput {
     instructions: Option<String>,
     /// The history as a Gemini model replays it, when one may serve the turn.
     gemini: Option<GeminiTurn>,
+    /// Which models may read the conversation.
+    processing: Processing,
 }
 
 /// Everything one agent task serves its session from.
@@ -304,6 +307,33 @@ impl AgentState {
         }
     }
 
+    /// Keep the session on a model it may run when it opens, unless it is
+    /// pinned: a pinned model that became unavailable fails its turns rather
+    /// than moving the conversation to another model.
+    fn settle_model(&self, access: SessionModels) {
+        let Some(model) = self
+            .store
+            .get(&self.session_id)
+            .filter(|session| session.processing.allows_helpers())
+            .map(|session| session.model.clone())
+        else {
+            return;
+        };
+        self.set_model(
+            access
+                .default_model(&model, self.engine.supported_models())
+                .to_owned(),
+        );
+    }
+
+    /// Which models may read the conversation.
+    pub(crate) fn processing(&self) -> Processing {
+        self.store
+            .get(&self.session_id)
+            .map(|session| session.processing)
+            .unwrap_or_default()
+    }
+
     fn set_model(&self, model: String) {
         if let Some(mut state) = self.store.get_mut(&self.session_id) {
             if !ReasoningEffort::supported(&model).contains(&state.reasoning_effort) {
@@ -411,6 +441,11 @@ impl AgentState {
         if session.fixed_model.is_some() {
             options.retain(|option| option.id.to_string() != MODEL_CONFIG_ID);
         }
+        options.push(crate::processing::processing_config_option(
+            session.processing,
+            &session.model,
+            access.agent_key().is_some(),
+        ));
         options
     }
 
@@ -426,6 +461,7 @@ impl AgentState {
                 identity: None,
                 instructions: None,
                 gemini: None,
+                processing: Processing::Helpers,
             },
             |state| {
                 // Auto chooses its model per turn, possibly a Gemini one.
@@ -440,6 +476,7 @@ impl AgentState {
                     identity: state.identity.clone(),
                     instructions: state.instructions.clone(),
                     gemini,
+                    processing: state.processing,
                 }
             },
         )
@@ -781,17 +818,7 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                         Ok(access) => access,
                         Err(error) => return responder.respond_with_error(error),
                     };
-                    if let Some(model) = state
-                        .store
-                        .get(&state.session_id)
-                        .map(|session| session.model.clone())
-                    {
-                        state.set_model(
-                            access
-                                .default_model(&model, state.engine.supported_models())
-                                .to_owned(),
-                        );
-                    }
+                    state.settle_model(access);
                     let acp_id = SessionId::new(rox_uuid::generate_uuid_v7().to_string());
                     state.bind_acp_session(acp_id.clone(), false);
                     state.start_connect_mcp(request.mcp_servers);
@@ -814,17 +841,7 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                         Ok(access) => access,
                         Err(error) => return responder.respond_with_error(error),
                     };
-                    if let Some(model) = state
-                        .store
-                        .get(&state.session_id)
-                        .map(|session| session.model.clone())
-                    {
-                        state.set_model(
-                            access
-                                .default_model(&model, state.engine.supported_models())
-                                .to_owned(),
-                        );
-                    }
+                    state.settle_model(access);
                     // Kept when the state already belongs to this ACP id -
                     // either this process served the session, or a cold
                     // attach replayed the frame log back into it (see
@@ -990,6 +1007,9 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                                     .data("Rox chooses this bot's model; it can't be changed."),
                             );
                         }
+                        MODEL_CONFIG_ID if state.processing() == Processing::Pinned => {
+                            return responder.respond_with_error(processing_pinned_error());
+                        }
                         MODEL_CONFIG_ID => {
                             // A composer opened before a model retired still names it.
                             let value = value.to_string();
@@ -1044,6 +1064,27 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                             }
                             state.set_reasoning_effort(effort);
                         }
+                        crate::processing::PROCESSING_CONFIG_ID => {
+                            let Some(processing) = Processing::parse(&value.to_string()) else {
+                                return responder.respond_with_error(
+                                    AcpError::invalid_params().data("unknown processing"),
+                                );
+                            };
+                            let mut session = state
+                                .store
+                                .get_mut(&state.session_id)
+                                .expect("active session exists");
+                            if processing == Processing::Pinned
+                                && (!Processing::can_pin(&session.model)
+                                    || !access.allows(&session.model))
+                            {
+                                return responder.respond_with_error(
+                                    AcpError::invalid_params()
+                                        .data("Choose a specific model before pinning processing."),
+                                );
+                            }
+                            session.processing = processing;
+                        }
                         _ => {
                             return responder.respond_with_error(
                                 AcpError::invalid_params()
@@ -1073,6 +1114,14 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
         )
         .connect_to(acp)
         .await
+}
+
+/// A pinned session's model changes only once the user unpins it.
+fn processing_pinned_error() -> AcpError {
+    AcpError::invalid_params().data(serde_json::json!({
+        "code": "processing_pinned",
+        "message": "Processing is pinned to the selected model. Unpin it to change models.",
+    }))
 }
 
 fn model_access_error(error: ModelAccessError) -> AcpError {
@@ -1188,6 +1237,7 @@ async fn run_turn(
         identity,
         instructions,
         gemini,
+        processing,
     } = state.turn_input(&prompt);
     // The Gemini 4 plan check above was for the model the session had then.
     if (turn_effort.is_some() || agent_loop::requires_gemini_4_client(&model))
@@ -1266,6 +1316,7 @@ async fn run_turn(
             .map(|requester| requester as SharedUserInputRequester),
         reviewer: requester.map(|requester| requester as Arc<dyn UserToolReviewer>),
         funding,
+        processing,
     });
 
     let mut accumulator = StreamAccumulator::new();

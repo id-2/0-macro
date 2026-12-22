@@ -28,7 +28,7 @@ use agent_inmem_core::gemini_replay::GeminiReplayStore;
 use agent_inmem_core::mcp::DynMcpToolConnector;
 use agent_inmem_core::replay::{
     FrameSource, replay_history_with_gemini, replay_reasoning_effort, replay_request_ids,
-    replay_speed,
+    replay_processing, replay_speed,
 };
 use agent_inmem_core::session::{HistoryEntry, SessionState, SessionStore, Summarizing};
 
@@ -356,6 +356,7 @@ fn rebuilt_state(
         fixed_model: facts.fixed_model,
         reasoning_effort,
         speed,
+        processing: replay_processing(&frames),
         identity: facts.identity.clone(),
         instructions: facts.instructions.clone(),
         history: replay_history_with_gemini(frames, replays),
