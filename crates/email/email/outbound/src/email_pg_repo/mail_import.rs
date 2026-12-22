@@ -167,7 +167,10 @@ async fn mark_duplicates(
         FROM (
             SELECT DISTINCT ON (n.key) n.key, prior.message_id, prior.thread_id
             FROM email_import_items n
-            JOIN email_import_jobs pj ON pj.target_link_id = $2 AND pj.source_key = $3
+            -- Occurrence keys hash the source tag, so a job made before
+            -- source keys existed can match only its own source.
+            JOIN email_import_jobs pj ON pj.target_link_id = $2
+                AND (pj.source_key = $3 OR pj.source_key IS NULL)
                 AND pj.owner_id = $4 AND pj.id <> $1
             JOIN email_import_items prior ON prior.job_id = pj.id AND prior.key = n.key
             WHERE n.job_id = $1 AND n.state = 'pending' AND ($5::text IS NULL OR n.key = $5)
@@ -942,20 +945,19 @@ impl ImportRepository for EmailPgRepo {
             owner.provider.as_deref() == Some("ROX"),
             owner.disconnect_requested_at.is_some() || owner.deleting_at.is_some(),
         )?;
-        // Only completed jobs cover their whole snapshot. Cancelled and
-        // rolled-back jobs leave their range to the next catch-up, which
-        // deduplicates whatever they did import.
+        // Only jobs that completed every item cover their whole range.
+        // Failed, cancelled and rolled-back jobs leave a gap that holds the cursor back until a
+        // catch-up rereads it and deduplicates whatever they did import.
         let rows = sqlx::query!(
             r#"
-            SELECT f.folder AS "folder!", f.uidvalidity AS "uidvalidity!",
-                max(f.last_uid) AS "last_uid!"
+            SELECT DISTINCT f.folder AS "folder!", f.uidvalidity AS "uidvalidity!",
+                f.last_uid AS "last_uid!", coalesce(f.after_uid, 0) AS "after_uid!"
             FROM email_import_jobs j
             CROSS JOIN LATERAL jsonb_to_recordset(j.manifest->'source'->'folders')
-                AS f(folder text, uidvalidity bigint, last_uid bigint)
+                AS f(folder text, uidvalidity bigint, last_uid bigint, after_uid bigint)
             WHERE j.target_link_id = $1 AND j.source_key = $2 AND j.owner_id = $3
-                AND j.state = 'completed'
-            GROUP BY f.folder, f.uidvalidity
-            ORDER BY f.folder, f.uidvalidity
+                AND j.state = 'completed' AND NOT EXISTS (SELECT 1 FROM email_import_items fi
+                    WHERE fi.job_id = j.id AND fi.state <> 'imported')
             "#,
             target_link_id,
             source_key,
@@ -965,20 +967,21 @@ impl ImportRepository for EmailPgRepo {
         .await
         .map_err(database)?;
         tx.commit().await.map_err(database)?;
-        let folders = rows
+        let ranges = rows
             .into_iter()
             .map(|row| {
                 Ok(ImportSourceFolder {
                     folder: row.folder,
                     uidvalidity: u32::try_from(row.uidvalidity).map_err(infrastructure)?,
                     last_uid: u32::try_from(row.last_uid).map_err(infrastructure)?,
+                    after_uid: u32::try_from(row.after_uid).map_err(infrastructure)?,
                 })
             })
             .collect::<Result<_, ImportError>>()?;
         Ok(ImportSourceCursor {
             source_key: source_key.into(),
             target_link_id,
-            folders,
+            folders: source_positions(ranges),
         })
     }
 
@@ -1021,12 +1024,32 @@ impl ImportRepository for EmailPgRepo {
         let mut message_ids: Vec<Uuid> = created.iter().filter_map(|item| item.message_id).collect();
         message_ids.sort_unstable();
         if !preview {
-            // Message row locks block concurrent flag changes and the FK
-            // key-share locks of label, reply and thread writes.
+            let mut thread_ids: Vec<Uuid> =
+                created.iter().filter_map(|item| item.thread_id).collect();
+            thread_ids.sort_unstable();
+            // Thread row locks block new messages and drafts in these threads
+            // (their FK key-share lock) and project filing until commit.
+            sqlx::query!(
+                "SELECT id FROM email_threads WHERE id = ANY($1) AND link_id = $2 ORDER BY id FOR UPDATE",
+                &thread_ids,
+                job.target_link_id,
+            )
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(database)?;
+            // Message row locks block flag changes, new labels and replies;
+            // label row locks block label removal.
             sqlx::query!(
                 "SELECT id FROM email_messages WHERE id = ANY($1) AND link_id = $2 ORDER BY id FOR UPDATE",
                 &message_ids,
                 job.target_link_id,
+            )
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(database)?;
+            sqlx::query!(
+                "SELECT message_id FROM email_message_labels WHERE message_id = ANY($1) ORDER BY message_id, label_id FOR UPDATE",
+                &message_ids,
             )
             .fetch_all(&mut *tx)
             .await
@@ -1039,7 +1062,11 @@ impl ImportRepository for EmailPgRepo {
                     JOIN email_labels l ON l.id = ml.label_id WHERE ml.message_id = m.id) AS "labels!",
                 NOT EXISTS (SELECT 1 FROM email_messages o
                     WHERE o.thread_id = m.thread_id AND o.id <> m.id) AS "alone!",
-                EXISTS (SELECT 1 FROM email_messages r WHERE r.replying_to_id = m.id) AS "replied!"
+                -- A historical reply this job imported is not an owner reply.
+                EXISTS (SELECT 1 FROM email_messages r
+                    WHERE r.replying_to_id = m.id AND r.id <> ALL($1)) AS "replied!",
+                EXISTS (SELECT 1 FROM email_threads t
+                    WHERE t.id = m.thread_id AND t.project_id IS NOT NULL) AS "filed!"
             FROM email_messages m WHERE m.id = ANY($1) AND m.link_id = $2
             "#,
             &message_ids,
@@ -1060,6 +1087,7 @@ impl ImportRepository for EmailPgRepo {
                         is_starred: row.is_starred,
                         alone_in_thread: row.alone,
                         replied_to: row.replied,
+                        thread_filed: row.filed,
                     },
                 ),
             )

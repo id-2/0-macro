@@ -53,8 +53,8 @@ pub struct ImportSource {
     pub folders: Vec<ImportSourceFolder>,
 }
 
-/// IMAP folder position: every UID up to `last_uid` under `uidvalidity` was
-/// in the snapshot. A different UIDVALIDITY invalidates the position.
+/// IMAP folder range: every UID after `after_uid` up to `last_uid` under
+/// `uidvalidity` was in the snapshot. A different UIDVALIDITY invalidates it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImportSourceFolder {
@@ -64,6 +64,10 @@ pub struct ImportSourceFolder {
     pub uidvalidity: u32,
     /// Zero when the folder was empty.
     pub last_uid: u32,
+    /// The catch-up start: earlier jobs read UIDs up to here. Zero for a
+    /// full read, and always zero in a cursor.
+    #[serde(default)]
+    pub after_uid: u32,
 }
 
 /// The positions completed, not rolled back, jobs of one source cover.
@@ -71,7 +75,8 @@ pub struct ImportSourceFolder {
 pub struct ImportSourceCursor {
     pub source_key: String,
     pub target_link_id: Uuid,
-    /// The highest covered UID per folder and UIDVALIDITY. A catch-up reads
+    /// The highest UID per folder and UIDVALIDITY up to which completed jobs
+    /// cover every UID without a gap. A catch-up reads
     /// only later UIDs of a folder whose UIDVALIDITY still matches; any other
     /// folder is read in full and deduplicated by occurrence key.
     pub folders: Vec<ImportSourceFolder>,

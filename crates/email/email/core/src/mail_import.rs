@@ -157,7 +157,10 @@ fn validate_source(source: &ImportSource) -> Result<(), ImportError> {
     }
     let mut folders = HashSet::new();
     for folder in &source.folders {
-        if !valid_key(&folder.folder) || !folders.insert(&folder.folder) || folder.uidvalidity == 0
+        if !valid_key(&folder.folder)
+            || !folders.insert(&folder.folder)
+            || folder.uidvalidity == 0
+            || folder.after_uid > folder.last_uid
         {
             return Err(ImportError::Invalid(
                 "source folders must be unique and carry a UIDVALIDITY",
@@ -165,6 +168,31 @@ fn validate_source(source: &ImportSource) -> Result<(), ImportError> {
         }
     }
     Ok(())
+}
+
+/// Join the ranges of completed jobs per folder and UIDVALIDITY into the
+/// highest UID reached from zero without a gap. A rolled-back or unfinished
+/// earlier range therefore holds the cursor back for every later range.
+pub fn source_positions(mut ranges: Vec<ImportSourceFolder>) -> Vec<ImportSourceFolder> {
+    ranges.sort_unstable_by(|a, b| {
+        (&a.folder, a.uidvalidity, a.after_uid).cmp(&(&b.folder, b.uidvalidity, b.after_uid))
+    });
+    let mut positions: Vec<ImportSourceFolder> = Vec::new();
+    for range in ranges {
+        match positions.last_mut() {
+            Some(last) if last.folder == range.folder && last.uidvalidity == range.uidvalidity => {
+                if range.after_uid <= last.last_uid {
+                    last.last_uid = last.last_uid.max(range.last_uid);
+                }
+            }
+            _ if range.after_uid == 0 => positions.push(ImportSourceFolder {
+                after_uid: 0,
+                ..range
+            }),
+            _ => {}
+        }
+    }
+    positions
 }
 
 /// Where one manifest folder lands in the target mailbox.
@@ -237,12 +265,15 @@ pub struct RollbackFacts {
     pub is_starred: bool,
     /// The message is still the only message of the thread it was imported into.
     pub alone_in_thread: bool,
-    /// Another message replies to it.
+    /// A message not created by this job replies to it.
     pub replied_to: bool,
+    /// The owner filed its thread into a project.
+    pub thread_filed: bool,
 }
 
 /// Remove an imported message only when its owner left it as imported: same
-/// labels (read state aside), same star, and no reply or other thread message.
+/// labels (read state aside), same star, an unfiled thread and no reply or
+/// other thread message.
 pub fn rollback_outcome(entry: &ImportEntry, facts: &RollbackFacts) -> ImportRollbackOutcome {
     use email_types::service::label::system_labels;
     if !facts.exists {
@@ -264,6 +295,7 @@ pub fn rollback_outcome(entry: &ImportEntry, facts: &RollbackFacts) -> ImportRol
         || facts.is_starred != entry.is_starred
         || !facts.alone_in_thread
         || facts.replied_to
+        || facts.thread_filed
     {
         ImportRollbackOutcome::KeptChanged
     } else {

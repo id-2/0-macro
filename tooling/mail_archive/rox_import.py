@@ -75,8 +75,12 @@ def endpoint(value):
     return value.rstrip("/")
 
 
-def source_cursor(source):
-    """Validate the snapshot's source identity and per-folder UID positions."""
+def source_cursor(source, cursor=False):
+    """Validate the snapshot's source identity and per-folder UID ranges.
+
+    A manifest names each folder once; a Rox cursor keeps one position per
+    folder and UIDVALIDITY.
+    """
     if (
         type(source) is not dict
         or set(source) != {"key", "folders"}
@@ -89,16 +93,23 @@ def source_cursor(source):
     for folder in source["folders"]:
         if (
             type(folder) is not dict
-            or set(folder) != {"folder", "uidvalidity", "last_uid"}
+            or not {"folder", "uidvalidity", "last_uid"}
+            <= set(folder)
+            <= {"folder", "uidvalidity", "last_uid", "after_uid"}
             or not isinstance(folder["folder"], str)
             or not re.fullmatch(REF, folder["folder"])
             or type(folder["uidvalidity"]) is not int
             or type(folder["last_uid"]) is not int
+            or type(folder.get("after_uid", 0)) is not int
             or not 0 < folder["uidvalidity"] < 2**32
-            or not 0 <= folder["last_uid"] < 2**32
+            or not 0 <= folder.get("after_uid", 0) <= folder["last_uid"] < 2**32
         ):
             raise TransferError("invalid_source_cursor")
-    if len({folder["folder"] for folder in source["folders"]}) != len(source["folders"]):
+    names = {
+        (folder["folder"], folder["uidvalidity"] if cursor else None)
+        for folder in source["folders"]
+    }
+    if len(names) != len(source["folders"]):
         raise TransferError("invalid_source_cursor")
     return source
 
@@ -698,7 +709,10 @@ def main():
                     or cursor.get("target_link_id") != manifest["target_link_id"]
                 ):
                     raise TransferError("invalid_receipt")
-                source_cursor({"key": cursor["source_key"], "folders": cursor.get("folders")})
+                source_cursor(
+                    {"key": cursor["source_key"], "folders": cursor.get("folders")},
+                    cursor=True,
+                )
                 write_private(args.output, cursor)
                 result = {"source_folders": len(cursor["folders"])}
             result.update(run=client.trace_id, phases=client.events)

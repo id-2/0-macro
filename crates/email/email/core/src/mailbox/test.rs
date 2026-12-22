@@ -284,6 +284,29 @@ mod historical_import {
         }
     }
     #[test]
+    fn source_positions_stop_at_the_first_gap() {
+        let range = |folder: &str, uidvalidity, after_uid, last_uid| ImportSourceFolder {
+            folder: folder.into(),
+            uidvalidity,
+            after_uid,
+            last_uid,
+        };
+        assert_eq!(
+            source_positions(vec![
+                range("a", 7, 5, 9),
+                range("a", 7, 0, 2),
+                range("a", 7, 2, 4),
+                range("a", 8, 0, 3),
+                range("b", 7, 2, 6),
+                range("c", 7, 0, 0),
+                range("c", 7, 0, 3),
+            ]),
+            [range("a", 7, 0, 4), range("a", 8, 0, 3), range("c", 7, 0, 3)],
+            "a rolled-back middle range holds the cursor back; a range without a start is skipped"
+        );
+    }
+
+    #[test]
     fn source_cursor_is_bounded_and_opaque() {
         let mut input = manifest();
         input.source = Some(ImportSource {
@@ -292,9 +315,16 @@ mod historical_import {
                 folder: "b".repeat(64),
                 uidvalidity: 7,
                 last_uid: 0,
+                after_uid: 0,
             }],
         });
         assert!(validate_manifest(&input).is_ok());
+        input.source.as_mut().unwrap().folders[0].after_uid = 1;
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+        input.source.as_mut().unwrap().folders[0].after_uid = 0;
         let source = input.source.as_mut().unwrap();
         source.folders.push(source.folders[0].clone());
         assert!(matches!(
@@ -335,6 +365,7 @@ mod historical_import {
             is_starred: false,
             alone_in_thread: true,
             replied_to: false,
+            thread_filed: false,
         };
         assert_eq!(
             rollback_outcome(&entry, &unchanged),
@@ -360,6 +391,10 @@ mod historical_import {
             },
             RollbackFacts {
                 replied_to: true,
+                ..unchanged.clone()
+            },
+            RollbackFacts {
+                thread_filed: true,
                 ..unchanged.clone()
             },
         ] {

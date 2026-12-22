@@ -302,6 +302,9 @@ True
 >>> len(delta_entries), set(delta_entries) <= set(mapping['entries'])
 (1, True)
 >>> caught_up = capture(fake, base / 'caught-up', 'test-source', 'opaque-origin', folders, since={**since, 'folders': cursor['folders']})
+>>> delta_range = json.loads((base / 'catch-up' / '.source.json').read_text())['source']['folders'][0]
+>>> delta_range['after_uid'], delta_range['last_uid']
+(11, 12)
 >>> caught_up['snapshot_messages'], json.loads((base / 'caught-up' / '.source.json').read_text())['source']['folders'][0]['last_uid']
 (0, 12)
 >>> reread = capture(fake, base / 'reread', 'test-source', 'opaque-origin', folders, since={**since, 'folders': [{**cursor['folders'][0], 'uidvalidity': 16}]})
@@ -462,6 +465,12 @@ True
 >>> selected = capture(gmail, base / 'gmail-work', 'gmail-work', 'opaque-gmail', [(all_mail, None)], gmail={'labels': ['Work', '\\Inbox'], 'label_map': {'Work': ['Projects/Work']}})
 >>> selected['copied'], [e['mailboxes'] for e in json.loads((base / 'gmail-work' / '.source.json').read_text())['entries'].values()]
 (1, [['Inbox', 'Project/Alpha', 'Projects/Work']])
+>>> json.loads((base / 'gmail-work' / '.source.json').read_text())['source']['folders']
+[]
+>>> whole = json.loads((base / 'gmail' / '.source.json').read_text())['source']
+>>> late = capture(gmail, base / 'gmail-late', 'gmail-work', 'opaque-gmail', [(all_mail, None)], gmail={'labels': ['Work']}, since={'source_key': source_key('gmail-work', 'opaque-gmail'), 'folders': [{**whole['folders'][0], 'after_uid': 0}]})
+>>> late['copied'], late['snapshot_messages']
+(1, 1)
 >>> try:
 ...     capture(gmail, base / 'gmail-work', 'gmail-work', 'opaque-gmail', [(all_mail, None)], gmail={'labels': ['Work']})
 ... except SourceError as error:

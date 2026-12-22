@@ -378,9 +378,10 @@ subsequently deleted is reported as `deleted_after_import`, never recreated.
 ### Catch up and roll back
 
 A plan made from an IMAP snapshot's `.source.json` carries the snapshot's
-source key and, per source folder, its UIDVALIDITY and highest UID. Rox stores
-that cursor on the job. After switching, fetch the cursor that completed jobs
-of the same source reached and take a catch-up snapshot of only newer mail
+source key and, per source folder, its UIDVALIDITY and the UID range it read.
+Rox stores the range on the job. After switching, fetch the cursor (the highest
+UID per folder that completed jobs of the source cover without a gap) and take
+a catch-up snapshot of only newer mail
 into a new output directory, with the same `--source` tag and account:
 
 ```sh
@@ -393,8 +394,10 @@ Then archive, plan and apply the catch-up as above. A folder whose UIDVALIDITY
 changed is read in full. Rox never imports an occurrence twice for one source
 and mailbox: an occurrence an earlier job imported is marked `duplicate` in the
 new job, is not uploaded and is reported as `already_imported`, including when
-the owner has since deleted that message. Cancelled and rolled-back jobs do not
-advance the cursor.
+the owner has since deleted that message; jobs planned before source keys
+existed count too. Jobs with failed items, cancelled and rolled-back jobs leave
+a gap that holds the cursor back until a catch-up rereads it. A Gmail
+`--label` snapshot records no UID range and always rereads the labels.
 
 `rollback` undoes one finished (completed or cancelled) job. `--preview`
 counts what it would do without changing anything:
@@ -407,7 +410,8 @@ python3 tooling/mail_archive/rox_import.py rollback ./rox-plan.json \
 ```
 
 It removes only messages this job created that are still as imported. A
-message the owner moved, labelled, starred or replied to is kept and listed in
+message the owner moved, labelled, starred, replied to or filed (its thread)
+into a project, or whose thread gained other mail, is kept and listed in
 `kept`; occurrences another job created and messages already deleted are only
 counted. Labels the import created stay. A repeat returns the same report and
 removes nothing; a rolled-back occurrence can be imported again by a later job.
@@ -508,6 +512,14 @@ source_metadata invalid_plan
 invalid_source_cursor
 invalid_source_cursor
 invalid_source_cursor
+>>> try:
+...     rox_import.source_cursor({"key": "a", "folders": [{"folder": "b", "uidvalidity": 7, "after_uid": 13, "last_uid": 12}]})
+... except TransferError as error:
+...     print(error)
+invalid_source_cursor
+>>> moved = {"key": "a", "folders": [{"folder": "b", "uidvalidity": 7, "last_uid": 12}, {"folder": "b", "uidvalidity": 8, "last_uid": 3}]}
+>>> rox_import.source_cursor(moved, cursor=True) == moved
+True
 >>> first_key = saved["manifest"]["entries"][0]["key"]
 >>> rolled = rox_import.rollback_report({"job_id": saved["manifest"]["id"], "state": "rolled_back", "preview": False, "removed": 1, "duplicates": 0, "already_deleted": 0, "kept": [{"key": first_key, "message_id": "00000000-0000-4000-8000-000000000002"}]}, saved["manifest"])
 >>> rolled["removed"], rolled["kept"] == [{"ref": first_key, "reason": "changed_since_import"}]

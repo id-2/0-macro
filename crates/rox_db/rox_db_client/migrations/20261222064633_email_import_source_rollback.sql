@@ -4,15 +4,19 @@ SET LOCAL statement_timeout = '15s';
 -- A source-keyed job may skip occurrences an earlier job of the same source
 -- imported, and a finished job may be rolled back. Every new column is
 -- nullable or has a constant default, so no existing row is rewritten.
-ALTER TABLE email_import_jobs
-    ADD COLUMN source_key TEXT CHECK (source_key IS NULL OR length(source_key) BETWEEN 1 AND 128);
+ALTER TABLE email_import_jobs ADD COLUMN source_key TEXT;
 ALTER TABLE email_import_items
     ADD COLUMN duplicate BOOLEAN NOT NULL DEFAULT false,
-    ADD COLUMN rollback TEXT CHECK (
-        rollback IS NULL OR rollback IN ('removed','kept_changed','kept_duplicate','already_deleted')
-    );
+    ADD COLUMN rollback TEXT;
 
--- NOT VALID avoids scanning historical jobs while this DDL lock is held.
+-- NOT VALID avoids scanning historical rows while this DDL lock is held;
+-- the next migration validates every constraint.
+ALTER TABLE email_import_jobs
+    ADD CONSTRAINT email_import_jobs_source_key_check
+    CHECK (source_key IS NULL OR length(source_key) BETWEEN 1 AND 128) NOT VALID;
+ALTER TABLE email_import_items
+    ADD CONSTRAINT email_import_items_rollback_check
+    CHECK (rollback IS NULL OR rollback IN ('removed','kept_changed','kept_duplicate','already_deleted')) NOT VALID;
 ALTER TABLE email_import_jobs DROP CONSTRAINT email_import_jobs_state_check;
 ALTER TABLE email_import_jobs
     ADD CONSTRAINT email_import_jobs_state_check

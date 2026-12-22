@@ -1391,7 +1391,7 @@ mod historical_import {
         Ok(())
     }
 
-    fn keyed(target: Uuid, keys: &[&str], last_uid: u32) -> CreateImport {
+    fn keyed(target: Uuid, keys: &[&str], after_uid: u32, last_uid: u32) -> CreateImport {
         let mut input = manifest(target);
         let template = input.entries[0].clone();
         input.entries = keys
@@ -1409,6 +1409,7 @@ mod historical_import {
                 folder: "inbox".into(),
                 uidvalidity: 7,
                 last_uid,
+                after_uid,
             }],
         });
         input
@@ -1468,7 +1469,7 @@ mod historical_import {
             .await
         };
 
-        let first = keyed(target, &["k1", "k2"], 2);
+        let first = keyed(target, &["k1", "k2"], 0, 2);
         ImportRepository::create(&repo, &owner, &first).await?;
         let first_job = import_pending(&repo, &owner, &first).await?;
         assert_eq!(first_job.state, ImportState::Completed);
@@ -1477,7 +1478,7 @@ mod historical_import {
         assert_eq!(cursor.folders, first.source.as_ref().unwrap().folders);
 
         // A catch-up of the same source imports only the three new occurrences.
-        let catch_up = keyed(target, &["k1", "k2", "k3", "k4", "k5"], 5);
+        let catch_up = keyed(target, &["k1", "k2", "k3", "k4", "k5"], 2, 5);
         let planned = ImportRepository::create(&repo, &owner, &catch_up).await?;
         assert_eq!((planned.counts.duplicates, planned.counts.pending), (2, 3));
         let done = import_pending(&repo, &owner, &catch_up).await?;
@@ -1609,15 +1610,20 @@ mod historical_import {
         sqlx::query!("DELETE FROM email_messages WHERE id = $1", deleted)
             .execute(&pool)
             .await?;
-        let again = keyed(target, &["k2", "k5"], 5);
+        let again = keyed(target, &["k2", "k5"], 2, 5);
         let planned = ImportRepository::create(&repo, &owner, &again).await?;
         assert_eq!((planned.counts.duplicates, planned.counts.pending), (1, 1));
         assert!(planned.entries[0].deleted && planned.entries[0].duplicate);
         let again = import_pending(&repo, &owner, &again).await?;
         assert_eq!(again.state, ImportState::Completed);
         assert_eq!(messages().await?, 4);
+        assert_eq!(
+            repo.source_cursor(&owner, target, "source-a").await?.folders[0].last_uid,
+            5,
+            "the reread range closes the gap"
+        );
 
-        let all_known = keyed(target, &["k1"], 5);
+        let all_known = keyed(target, &["k1"], 5, 5);
         ImportRepository::create(&repo, &owner, &all_known).await?;
         let started = repo
             .control(&owner, all_known.id, ImportAction::Start)

@@ -1176,6 +1176,7 @@ def _capture(
         errors, warnings = [], []
         copied = repeated = 0
         folders_to_read = folders
+        label_selection = gmail is not None and gmail["labels"] is not None
         if sum(len(saved["uids"]) for saved in snapshots.values()) > max_messages:
             errors.append(
                 {"ref": archive.key(origin), "reason": "message_limit_exceeded"}
@@ -1189,17 +1190,23 @@ def _capture(
                 )
                 saved = snapshots.get(name)
                 if saved is None:
+                    # A catch-up reads only UIDs after the folder's cursor. A
+                    # changed UIDVALIDITY rereads the folder, and so does a
+                    # Gmail label selection, whose lower UIDs may carry labels
+                    # added later; Rox skips every occurrence an earlier job
+                    # of this source imported.
+                    after = (
+                        0
+                        if label_selection
+                        else (since or {}).get(folder_ref, {}).get(str(validity), 0)
+                    )
+                    current_uids = [uid for uid in current_uids if uid > after]
                     if (
                         sum(len(s["uids"]) for s in snapshots.values())
                         + len(current_uids)
                         > max_messages
                     ):
                         raise SourceError("message_limit_exceeded")
-                    # A catch-up reads only UIDs after the folder's cursor. A
-                    # changed UIDVALIDITY rereads the folder; Rox skips every
-                    # occurrence an earlier job of this source imported.
-                    after = (since or {}).get(folder_ref, {}).get(str(validity), 0)
-                    current_uids = [uid for uid in current_uids if uid > after]
                     saved = {"uidvalidity": validity, "uids": current_uids, "since": after}
                     if gmail is not None:
                         # X-GM-MSGID, not the folder UID, names each occurrence,
@@ -1309,14 +1316,19 @@ def _capture(
             errors.append(
                 {"ref": archive.key(origin), "reason": "spool_size_limit_exceeded"}
             )
-        # Every UID up to last_uid under UIDVALIDITY is in this or an earlier
-        # snapshot of the source; Rox stores it on the import job.
+        # Every UID after after_uid up to last_uid under UIDVALIDITY is in
+        # this snapshot; Rox joins the ranges of completed jobs into a cursor.
+        # A Gmail label selection covers no whole UID range, so it records
+        # none and only deduplicates.
         manifest["source"] = {
             "key": source_key(source, origin),
-            "folders": [
+            "folders": []
+            if label_selection
+            else [
                 {
                     "folder": archive.key(origin, name),
                     "uidvalidity": snapshots[name]["uidvalidity"],
+                    "after_uid": snapshots[name].get("since", 0),
                     "last_uid": max(
                         snapshots[name]["uids"], default=snapshots[name].get("since", 0)
                     ),
