@@ -1,8 +1,4 @@
 import { $reconcileLexicalState } from '@core/component/LexicalMarkdown/collaboration/reconcile';
-import {
-  initializeEditorWithVersionedState,
-  loroSyncState,
-} from '@core/component/LexicalMarkdown/utils';
 import { registerRichText } from '@lexical/rich-text';
 import { SyncDirection } from '@loro-mirror/core';
 import {
@@ -19,7 +15,11 @@ import {
   NodeReplacements,
   SupportedNodeTypes,
 } from '@rox-one/lexical-core/node-list';
-import { $getId, $setId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
+import {
+  $getId,
+  $setId,
+  INITIALIZE_DOCUMENT_IDS,
+} from '@rox-one/lexical-core/plugins/nodeIdPlugin';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -82,18 +82,16 @@ async function connect(name: string, snapshot?: Uint8Array): Promise<Client> {
     snapshot ?? new LoroDoc().export({ mode: 'snapshot' })
   );
   if (snapshot) {
-    const error = initializeEditorWithVersionedState(
-      editor,
-      manager.state?.state as unknown as SerializedEditorState,
-      () => manager.peerIdStr
-    );
-    if (error !== null) throw new Error(`editor init failed: ${error}`);
+    // As `initializeEditorWithVersionedState` does; that module pulls in UI.
+    const state = manager.state?.state as unknown as SerializedEditorState;
+    editor.setEditorState(editor.parseEditorState(state));
+    editor.dispatchCommand(INITIALIZE_DOCUMENT_IDS, undefined);
   }
 
   const syncs: Promise<unknown>[] = [];
   editor.registerUpdateListener(({ editorState, tags, mutatedNodes }) => {
     if (tags.has(FROM_LORO_TAG) || !mutatedNodes?.size) return;
-    syncs.push(manager.syncToLoro(loroSyncState(editorState) as never));
+    syncs.push(manager.syncToLoro(editorState.toJSON() as never));
   });
   manager.onStateChange((update) => {
     if (update.metadata.direction === SyncDirection.TO_LORO) return;
@@ -108,6 +106,7 @@ async function connect(name: string, snapshot?: Uint8Array): Promise<Client> {
       },
       { discrete: true, tag: [FROM_LORO_TAG, COLLABORATION_TAG] }
     );
+    editor.dispatchCommand(INITIALIZE_DOCUMENT_IDS, undefined);
   });
   return { editor, manager, syncs };
 }
