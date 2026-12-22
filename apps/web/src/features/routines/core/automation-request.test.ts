@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { automationRequest } from './automate-request';
-import { MAX_DESCRIPTION_CHARS } from './core/routine-draft';
+import { automationRequest } from './automation-request';
+import { MAX_DESCRIPTION_CHARS } from './routine-draft';
 
 describe('automating a chat request', () => {
   it('drafts from the text the person wrote, without attachments', () => {

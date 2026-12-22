@@ -15,10 +15,8 @@ import {
   linkChangedCode,
 } from '@app/features/changes/code-links';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
-import {
-  automationRequest,
-  useAutomateRequest,
-} from '@app/features/routines/automate-request';
+import { useAutomateRequest } from '@app/features/routines/automate-request';
+import { automationRequest } from '@app/features/routines/core/automation-request';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { AgentReplyLinks } from '@components/app/split-layout/split-router/agent-reply-links';

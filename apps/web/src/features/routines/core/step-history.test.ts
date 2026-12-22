@@ -140,36 +140,37 @@ describe('run result links', () => {
     const doc = 'https://rox.one/app/md/0b1c';
     const task = 'https://rox.one/app/task/9f2e';
     expect(
-      runResultLinks({
-        steps: [
-          { path: '0', kind: 'agent' },
-          {
-            path: '1',
-            kind: 'code',
-            calls: [],
-            callsTruncated: false,
-            output: {
-              report: { id: '0b1c', url: doc },
-              tasks: [{ url: task }],
+      runResultLinks(
+        {
+          steps: [
+            { path: '0', kind: 'agent' },
+            {
+              path: '1',
+              kind: 'code',
+              calls: [],
+              callsTruncated: false,
+              output: {
+                report: { id: '0b1c', url: doc },
+                tasks: [{ url: task }],
+              },
             },
-          },
-          {
-            path: '2',
-            kind: 'code',
-            calls: [],
-            callsTruncated: false,
-            output: [
-              doc,
-              'https://example.com/app/md/0b1c',
-              'javascript:alert(1)//https://rox.one/app/md/x',
-              'see https://rox.one/app/md/x',
-              3,
-            ],
-          },
-        ],
-      },
-      isItem
-    )
+            {
+              path: '2',
+              kind: 'code',
+              calls: [],
+              callsTruncated: false,
+              output: [
+                doc,
+                'https://example.com/app/md/0b1c',
+                'javascript:alert(1)//https://rox.one/app/md/x',
+                'see https://rox.one/app/md/x',
+                3,
+              ],
+            },
+          ],
+        },
+        isItem
+      )
     ).toEqual([doc, task]);
   });
 
