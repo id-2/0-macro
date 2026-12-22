@@ -11,6 +11,7 @@ rox_user_id = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+utoipa = { workspace = true, features = ["chrono", "uuid"] }
 uuid = { workspace = true, features = ["serde", "v7"] }
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 

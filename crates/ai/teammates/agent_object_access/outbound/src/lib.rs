@@ -417,6 +417,30 @@ impl AccessRepository for PgAccessRepository {
         transaction.commit().await.map_err(database_error)
     }
 
+    async fn request_of_agent(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        request: Uuid,
+    ) -> Result<Option<AccessRequest>, AccessError> {
+        sqlx::query_as!(
+            RequestRow,
+            r#"
+            SELECT id, agent_user_id, user_id, object_kind, object_id, level,
+                   fragment AS "fragment: Json<FragmentSelector>",
+                   external_model, task_id, reason, status, answered_at, created_at, expires_at
+            FROM agent_object_access_requests
+            WHERE id = $1 AND agent_user_id = $2
+            "#,
+            request,
+            agent.as_ref(),
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(database_error)?
+        .map(AccessRequest::try_from)
+        .transpose()
+    }
+
     async fn open_requests_for(
         &self,
         owner: &RoxUserIdStr<'_>,

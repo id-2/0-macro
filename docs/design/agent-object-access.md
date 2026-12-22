@@ -83,12 +83,16 @@ person asked can answer.
 
 ## Rollout
 
-1. Model, storage and policy (this change).
-2. Agent request and owner answer routes, and the card in
-   `apps/web/src/features/agent-requests`.
-3. Enforcement on the agent read paths for email and documents: listing and
+1. Model, storage and policy.
+2. Agent request and owner answer routes (`POST
+   /agent-object-access/agent/requests`, `GET …/requests/{id}`; `GET
+   /agent-requests/object-access/requests`, `POST …/{id}/approve|deny`,
+   `PUT …/defaults`, `GET …/denials`). Requests go to the agent's
+   responsible human, whose objects the agent works with.
+3. The request card in `apps/web/src/features/agent-requests`.
+4. Enforcement on the agent read paths for email and documents: listing and
    search filter by `discover`, metadata reads project the allow-list,
    fragment and content reads check their need.
-4. The `external_model` check in the agent runtime before content enters a
+5. The `external_model` check in the agent runtime before content enters a
    model call.
-5. The remaining entities, one at a time.
+6. The remaining entities, one at a time.

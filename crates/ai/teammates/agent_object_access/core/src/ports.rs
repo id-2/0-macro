@@ -33,6 +33,16 @@ pub enum AccessError {
     Unavailable,
 }
 
+/// Who an agent works for, owned by the agent teammates domain.
+#[async_trait]
+pub trait AgentOwners: Send + Sync + 'static {
+    /// The responsible human of an admitted agent; `None` for anyone else.
+    async fn responsible_human(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<Option<RoxUserIdStr<'static>>, AccessError>;
+}
+
 /// Graded access storage.
 #[async_trait]
 pub trait AccessRepository: Send + Sync + 'static {
@@ -74,6 +84,13 @@ pub trait AccessRepository: Send + Sync + 'static {
         request: &AccessRequest,
         now: DateTime<Utc>,
     ) -> Result<(), AccessError>;
+
+    /// One of the agent's own requests.
+    async fn request_of_agent(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        request: Uuid,
+    ) -> Result<Option<AccessRequest>, AccessError>;
 
     /// The person's open, unexpired requests, newest first.
     async fn open_requests_for(

@@ -619,6 +619,18 @@ fn api_router(state: ApiContext) -> Router {
             agent_approvals_inbound::router::card_router(state.agent_approvals_state.clone()),
         )
         .nest(
+            "/agent-object-access/agent",
+            agent_object_access_inbound::router::agent_router(
+                state.agent_object_access_state.clone(),
+            ),
+        )
+        .nest(
+            "/agent-requests/object-access",
+            agent_object_access_inbound::router::owner_router(
+                state.agent_object_access_state.clone(),
+            ),
+        )
+        .nest(
             "/extensions",
             extensions::inbound::http::router::router(state.extensions_state.clone()).merge(
                 crate::extensions_runtime::router(state.extensions_runtime_state.clone()),
