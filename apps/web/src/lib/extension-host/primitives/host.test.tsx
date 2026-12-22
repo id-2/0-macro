@@ -17,6 +17,7 @@ import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot, createSignal, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtensionHostContextProvider } from '../context/extension-host-context';
+import { agentToolName } from '../core/rules';
 import {
   CONTRIBUTION_KINDS,
   EVENT_NAME_PATTERN,
@@ -45,6 +46,7 @@ import {
 import { DocumentProviderHost } from '../views/document-provider';
 import { ExtensionChatCard } from '../views/extension-chat-card';
 import { RenderedContribution } from '../views/rendered-contribution';
+import { TaskRunStatus } from '../views/task-run-status';
 import type { BrokerRequest, BrokerResponse, BrokerTransport } from './broker';
 import { createExtensionHost, type ExtensionHost } from './host';
 import { holderKeyFor } from './slots';
@@ -1381,6 +1383,155 @@ describe('document providers', () => {
       'preview'
     );
     expect(screen.queryByTestId('builtin-preview')).toBeNull();
+  });
+});
+
+describe('on-demand task runs', () => {
+  type Run = {
+    signal: AbortSignal;
+    input: unknown;
+    progress: (fraction: number, label?: string) => void;
+  };
+  /** The control task waits until the test settles it. */
+  const startable = async () => {
+    const harness = createHarness();
+    await settled(harness.host, CONTROL_ID, 'enabled');
+    expect(await harness.host.ensureActive(CONTROL_ID, 'onEnabled')).toBe(true);
+    const runs: { run: Run; resolve: (v: unknown) => void }[] = [];
+    harness.spies.task.mockImplementation((_host: unknown, run: Run) => {
+      const { promise, resolve } = Promise.withResolvers<unknown>();
+      runs.push({ run, resolve });
+      return promise;
+    });
+    const tasks = harness.host.packageHost(CONTROL_ID)!.tasks!;
+    return { ...harness, tasks, runs };
+  };
+
+  it('runs past the handler cap, reports progress and survives a remount by key', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { host, tasks, runs } = await startable();
+      const seen: string[] = [];
+      const stop = host.watchTaskRun(CONTROL_ID, 'call-1', (run) =>
+        seen.push(run.state.status)
+      );
+      const first = tasks.start('control-task', 'call-1', { deck: 'q3' });
+      await vi.waitFor(() => expect(runs).toHaveLength(1));
+      expect(runs[0]!.run.input).toEqual({ deck: 'q3' });
+
+      runs[0]!.run.progress(0.4, 'Slides');
+      expect(host.taskRun(CONTROL_ID, 'call-1')?.state).toEqual({
+        status: 'running',
+        progress: 0.4,
+        label: 'Slides',
+      });
+      // Longer than the 10 s handler cap and the 30 s tool-call limit.
+      await vi.advanceTimersByTimeAsync(45_000);
+      // A card mounted again with the same key reconnects, it does not restart.
+      expect(tasks.start('control-task', 'call-1').runId).toBe(first.runId);
+      expect(runs).toHaveLength(1);
+
+      runs[0]!.resolve({ slides: 12 });
+      await vi.waitFor(() =>
+        expect(host.taskRun(CONTROL_ID, 'call-1')?.state).toEqual({
+          status: 'done',
+          result: { slides: 12 },
+        })
+      );
+      expect(tasks.start('control-task', 'call-1').runId).toBe(first.runId);
+      expect(seen).toEqual(['running', 'running', 'done']);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels from the status line, ignores the late result and starts again', async () => {
+    const { host, tasks, runs } = await startable();
+    const first = tasks.start('control-task', 'call-2');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    render(() => (
+      <TaskRunStatus host={host} packageId={CONTROL_ID} runKey="call-2" />
+    ));
+    expect(screen.getByRole('status')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button'));
+    expect(runs[0]!.run.signal.aborted).toBe(true);
+    expect(host.taskRun(CONTROL_ID, 'call-2')?.state.status).toBe('cancelled');
+    expect(screen.queryByRole('status')).toBeNull();
+
+    runs[0]!.resolve('late');
+    await Promise.resolve();
+    expect(host.taskRun(CONTROL_ID, 'call-2')?.state.status).toBe('cancelled');
+
+    expect(tasks.start('control-task', 'call-2').runId).not.toBe(first.runId);
+    await vi.waitFor(() => expect(runs).toHaveLength(2));
+  });
+
+  it('fails an unknown task and cancels running runs when the package turns off', async () => {
+    const { host, tasks, runs, enablement } = await startable();
+    tasks.start('no-such-task', 'call-3');
+    await vi.waitFor(() =>
+      expect(host.taskRun(CONTROL_ID, 'call-3')?.state).toEqual({
+        status: 'failed',
+        reason: 'not_found',
+      })
+    );
+
+    tasks.start('control-task', 'call-4');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    const seen: string[] = [];
+    host.watchTaskRun(CONTROL_ID, 'call-4', (run) =>
+      seen.push(run.state.status)
+    );
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await vi.waitFor(() => expect(seen).toEqual(['cancelled']));
+    expect(runs[0]!.run.signal.aborted).toBe(true);
+    // The results of an activation are forgotten with it.
+    expect(host.taskRun(CONTROL_ID, 'call-4')).toBeUndefined();
+    expect(() => tasks.start('control-task', 'call-5')).toThrow();
+  });
+
+  it('drops the watchers of an activation when the package turns off', async () => {
+    const { host, tasks, runs, enablement } = await startable();
+    const stale = vi.fn();
+    tasks.watch('call-7', stale);
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    enablement.setEffectiveSet(profileSet('profile-a', [CONTROL_ENABLED]));
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(await host.ensureActive(CONTROL_ID, 'onEnabled')).toBe(true);
+    host.packageHost(CONTROL_ID)!.tasks!.start('control-task', 'call-7');
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(stale).not.toHaveBeenCalled();
+  });
+
+  it('shows the result in the chat card that started the run, also after it was closed and opened again', async () => {
+    const { host, runs } = await startable();
+    const card = () =>
+      render(() => (
+        <ExtensionHostContextProvider host={host}>
+          <ExtensionChatCard
+            toolName={agentToolName(CONTROL_ID, 'control-tool')}
+            callId="call-6"
+            input={{}}
+            output={{ task: true }}
+            running={false}
+            fallback={<p>fallback</p>}
+          />
+        </ExtensionHostContextProvider>
+      ));
+    card();
+    await vi.waitFor(() => expect(runs).toHaveLength(1));
+    expect(screen.getByRole('status')).toBeTruthy();
+    // The chat is closed while the operation runs, then opened again.
+    cleanup();
+    card();
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(runs).toHaveLength(1);
+    runs[0]!.resolve('deck ready');
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('control-card').textContent).toBe('deck ready')
+    );
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
 

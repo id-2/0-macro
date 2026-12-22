@@ -35,6 +35,7 @@ import {
   untrack,
 } from 'solid-js';
 import { useMarkdownDocument } from '../context/markdown-document-context';
+import { useGuideLayout } from '../guide-mode';
 import { createEnterOwningControl } from '../util/createEnterOwningControl';
 import { markdownWideMode } from '../wide-mode';
 import { DocumentDiscussion } from './DocumentDiscussion';
@@ -123,10 +124,16 @@ export function Notebook(props: {
   const [contentInset, setContentInset] = createSignal(0);
   const commentBreakpoints = createSizeBreakpoints(width, CommentBreakpoints);
   const canUseLexicalStateDebugger = useCanUseLexicalStateDebugger();
+  // The guide layout lists the headings in its own contents column and keeps
+  // the standard reading column, so it replaces the tick rail and wide mode.
+  const guide = useGuideLayout();
   const outline = useMarkdownOutline({
     editor: () => md.editor,
     enabled: () =>
-      !md.outlineOpen && outlineFitsGutter(contentInset()) && !isMobile(),
+      !md.outlineOpen &&
+      !guide() &&
+      outlineFitsGutter(contentInset()) &&
+      !isMobile(),
   });
 
   const hasComment = createMemo(() => {
@@ -137,6 +144,7 @@ export function Notebook(props: {
   // comment drawer is the only comment surface. CommentMargin stays mounted
   // inside the hidden wrapper — it hosts the drawer.
   const showComments = () => hasComment() && !isMobile();
+  const isWide = () => markdownWideMode() && !guide() && !isMobile();
   const layoutMode = createMemo((): CommentLayoutMode => {
     if (!showComments() || width() === undefined) {
       return CommentLayoutMode.none;
@@ -144,14 +152,14 @@ export function Notebook(props: {
     // The lg layout floats the comments beside a centered fixed-width column;
     // a column that fills the pane leaves no room there, so wide mode keeps
     // the comments in their own flex column.
-    if (commentBreakpoints.lg() && !markdownWideMode())
-      return CommentLayoutMode.lg;
+    if (commentBreakpoints.lg() && !isWide()) return CommentLayoutMode.lg;
     if (commentBreakpoints.md()) return CommentLayoutMode.md;
     return CommentLayoutMode.xs;
   });
 
-  const isWide = () => markdownWideMode() && !isMobile();
-  const columnLayout = () => `${layoutMode()}:${isWide()}`;
+  // Guide mode moves the notes into a wider column beside the notebook,
+  // which reflows the text like a layout switch.
+  const columnLayout = () => `${layoutMode()}:${isWide()}:${guide()}`;
 
   // Switching layout mode or wide mode resizes the text column and reflows the
   // document under an unchanged scrollTop; the first comment on a document

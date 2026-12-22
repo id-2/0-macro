@@ -26,6 +26,8 @@
 //! - `GET /{document_id}/short_id` — get document short ID
 //! - `GET`/`PUT /{document_id}/team_share` — get/set the document's team-share state
 //! - `GET`/`PUT /{document_id}/skill_description` — get/set when to use a skill
+//! - `PUT /{document_id}/objects/{node_id}` — register a block as a document object
+//! - `GET /objects/{object_id}` — resolve a document object's permanent link
 //! - `POST /upload` — create a document from the request body's raw bytes
 //! - `POST /create_markdown` — create and initialize a markdown document
 //! - `POST /create_snippet` — create and initialize a snippet document
@@ -57,6 +59,7 @@ pub mod create_task;
 pub mod delete_document;
 #[cfg(feature = "ai_tools")]
 pub mod design_files;
+pub mod document_objects;
 pub mod edit_document;
 pub mod get_branch_name;
 pub mod get_cached_snapshot_url;
@@ -124,6 +127,7 @@ use self::{
     create_document::create_document_handler,
     create_task::create_task_handler,
     delete_document::delete_document_handler,
+    document_objects::{get_document_object_handler, register_document_object_handler},
     edit_document::edit_document_handler,
     get_branch_name::get_branch_name_handler,
     get_cached_snapshot_url::get_cached_snapshot_url_handler,
@@ -252,6 +256,8 @@ pub struct DocumentRouterState<T, Svc, Auth, Adapters: DocumentAdapters> {
     pub pool: PgPool,
     /// Task duplicate detection service.
     pub task_dedup_service: Arc<dyn TaskDuplicateDetection>,
+    /// Where blocks are registered as document objects.
+    pub document_objects: Arc<dyn documents_core::document_object::DocumentObjectRegistry>,
     /// Lexical service client, used to fetch embedding-format markdown for
     /// task duplicate detection.
     pub lexical_client: Arc<LexicalClient>,
@@ -345,6 +351,7 @@ impl<T, Svc, Auth, Adapters: DocumentAdapters> Clone
             authorization_state: self.authorization_state.clone(),
             pool: self.pool.clone(),
             task_dedup_service: self.task_dedup_service.clone(),
+            document_objects: self.document_objects.clone(),
             lexical_client: self.lexical_client.clone(),
             creator: self.creator.clone(),
             #[cfg(feature = "ai_tools")]
@@ -594,13 +601,29 @@ where
             .put(markdown_body::write_markdown_handler::<T, Svc, Auth, Adapters>),
     );
 
-    let document_id_routes = document_id_routes.layer(middleware::from_fn_with_state(
-        state.clone(),
-        ensure_document_exists::<T, Svc, Auth, Adapters>,
-    ));
+    let document_id_routes = document_id_routes
+        .route(
+            "/{document_id}/objects/{node_id}",
+            axum::routing::put(register_document_object_handler::<T, Svc, Auth, Adapters>),
+        )
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            ensure_document_exists::<T, Svc, Auth, Adapters>,
+        ));
+
+    let object_routes = Router::new()
+        .route(
+            "/objects/{object_id}",
+            axum::routing::get(get_document_object_handler::<Svc, Auth>),
+        )
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            document_objects::load_document_object::<T, Svc, Auth, Adapters>,
+        ));
 
     let router = Router::new()
         .merge(document_id_routes)
+        .merge(object_routes)
         .route(
             "/slug/{slug}",
             axum::routing::get(get_document_by_team_slug_handler::<T, Svc, Auth, Adapters>),

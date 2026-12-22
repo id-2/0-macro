@@ -531,6 +531,41 @@ Markdown also needs a successful `/sync/document/.../connect` WebSocket upgrade.
 A 403 there indicates the sync origin check, which the local proxy handles for
 HTTPS machine hostnames; verify the proxy configuration before retrying.
 
+## Guide reading mode and books
+
+The title menu of an ordinary Markdown document has **Turn on guide mode**
+(desktop and tablet only; tasks, snippets and skills keep their layout). The
+pane shows three columns: contents on the left (248px), the standard 768px
+reading column in the centre, and the document's margin notes on the right in
+a 320px column. The contents list the document's headings, highlight the
+sections in view and jump to a heading when chosen. Like wide mode it is the
+viewer's own setting, saved in this browser for every document, and it
+replaces wide mode and the heading tick rail while on. Toggling keeps the same
+editor, so the cursor, selection, undo history and reading position stay.
+The contents dock beside the text in panes at least 1064px wide (contents
+plus the full column); in narrower panes they open from the button at the top
+left over the text, taking keyboard focus, and Escape or a choice closes
+them. Margin notes sit beside the text only where the pane also fits their
+column (about 1400px with docked contents); otherwise they follow the text.
+Opening **Document structure** hides the contents until it closes. The menu
+item then reads **Turn off guide mode**.
+
+In Drive, a folder's menu has **Read as a book** (not on phones). It turns
+guide mode on and opens the folder's first chapter. Chapters are the plain
+Markdown documents
+of the folder and its subfolders, read in natural name order (`2 Setup`
+before `10 Deploy`; subfolders sort among documents by name and read depth
+first). The left column then shows the book's chapter tree with the open
+chapter's headings under it, a search box that narrows chapter titles at once
+and lists matches in the chapters' text below, and **Previous** and **Next**
+links under the text. The book is part of the pane's location, so back,
+forward and copied links return to the same book and turn guide mode on. A
+tree with more than 200 subfolders shows the first 200 and says so. Each
+chapter shows the book only after checking every page's own access when it
+opens: a page whose sharing was revoked, or that
+was deleted or moved out, disappears from the tree, the search and the
+previous/next links, and folders left without readable pages are hidden.
+
 ## Collapsible sections
 
 Any top-level heading with content under it folds that content away, up to the

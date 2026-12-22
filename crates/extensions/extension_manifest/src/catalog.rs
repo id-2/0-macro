@@ -265,7 +265,7 @@ fn contribution_surface(kind: ContributionKind) -> ContributionKindSurface {
         ),
         ContributionKind::BackgroundTask => (
             "server",
-            "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities.",
+            "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities; with runsOn web, a task the package starts on demand through Host.tasks.",
             &["id", "everySeconds", "requires", "handler"][..],
             "Stopped immediately on disable, revocation, expiry, or safe mode.",
             r##"{"kind":"backgroundTask","id":"refresh","everySeconds":300,"requires":["sessions.read"],"handler":"runRefresh"}"##,

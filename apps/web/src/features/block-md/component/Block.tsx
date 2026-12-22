@@ -1,7 +1,7 @@
 import { markdownEntityFromMetadata } from '@app/features/entity-appearance/queries/document-appearance';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
 import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
-import { useSplitRouter } from '@app/lib/split-router';
+import { createSearchParams, useSplitRouter } from '@app/lib/split-router';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { SidePanel } from '@components/app/side-panel';
 import {
@@ -35,9 +35,11 @@ import type { DocumentEntity } from '@entity';
 import { DocumentNotificationReadMarker } from '@notifications';
 import { Property } from '@property';
 import { AssigneeEditorProvider } from '@property/agent-assignee/assignee-editor-context';
-import { Show, Suspense } from 'solid-js';
+import { createEffect, on, Show, Suspense } from 'solid-js';
 import { createMarkdownDocumentState } from '../context/markdown-document-state';
 import type { MarkdownData } from '../definition';
+import { markdownBookSearch } from '../guide/book-route';
+import { setMarkdownGuideMode } from '../guide-mode';
 import { leaveDeletedMarkdownBlock } from '../leave-deleted-markdown-block';
 import { createMarkdownRouteNavigation } from '../primitives/create-markdown-route-navigation';
 import { loadMarkdownCachedSnapshot } from '../queries/markdown-document-operations';
@@ -88,11 +90,27 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
   const persistedName = useBlockDocumentName('');
   const fallbackName = useBlockDocumentName();
   const markdownState = createMarkdownDocumentState();
-  if (!useIsNestedBlock())
+  const isNested = useIsNestedBlock();
+  if (!isNested)
     createMarkdownRouteNavigation(
       () => documentId,
       markdownState.params.navigate
     );
+  // An embedded document is never a book chapter; only a pane's own document
+  // reads the book it was opened from.
+  const [bookSearch] = isNested
+    ? [undefined]
+    : createSearchParams(markdownBookSearch);
+  // A book is read in the guide layout: a copied book link or a history
+  // entry opens it as one even if the reader had turned guide mode off.
+  createEffect(
+    on(
+      () => bookSearch?.folderId,
+      (folderId) => {
+        if (folderId) setMarkdownGuideMode(true);
+      }
+    )
+  );
   createMethodRegistration(blockHandleSignal.get, {
     goToLocationFromParams: markdownState.params.navigate,
   });
@@ -215,6 +233,7 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
                         loadMarkdownCachedSnapshot(documentId)
                       }
                       onDataReady={() => setLoadError(null)}
+                      bookFolderId={bookSearch?.folderId}
                     />
                   }
                 >
@@ -239,6 +258,7 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
                           loadMarkdownCachedSnapshot(documentId)
                         }
                         onDataReady={() => setLoadError(null)}
+                        bookFolderId={bookSearch?.folderId}
                       />
                     )}
                   />

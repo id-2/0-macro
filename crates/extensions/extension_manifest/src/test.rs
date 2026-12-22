@@ -239,7 +239,7 @@ fn an_empty_range_is_compat_range_empty() {
 #[test]
 fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::SdkTooOld, |value| {
-        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.3", "below": "0.3.0" });
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.4", "below": "0.3.0" });
     });
     fails_with(ProblemCode::SdkTooNew, |value| {
         *at(value, "/compatibility/sdk") = json!({ "min": "0.0.1", "below": "0.1.0" });
@@ -699,6 +699,33 @@ fn a_document_provider_validates_with_its_feature() {
     assert_eq!(problems.len(), 1);
     assert_eq!(problems[0].code, ProblemCode::SchemaInvalid);
     assert_eq!(problems[0].place, "compatibility.requires");
+}
+
+#[test]
+fn a_web_background_task_runs_on_demand_with_its_feature() {
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["requires"] = json!(["taskRuns"]);
+    value["contributions"].as_array_mut().unwrap().push(json!({
+        "kind": "backgroundTask",
+        "id": "export-deck",
+        "runsOn": "web",
+        "requires": ["tasks.read"],
+        "handler": "exportDeck"
+    }));
+    assert_eq!(codes_with(&value, &[]), vec![]);
+    let manifest = decode_manifest(&value).unwrap();
+    assert!(manifest.handlers_on(RunsOn::Web).iter().any(|name| name.as_str() == "exportDeck"));
+    assert!(!manifest.handlers_on(RunsOn::Server).iter().any(|name| name.as_str() == "exportDeck"));
+
+    let place = |value: &Value| decode_manifest(value).unwrap_err()[0].place.clone();
+    let mut without = value.clone();
+    at(&mut without, "/compatibility")["requires"] = json!([]);
+    assert_eq!(place(&without), "compatibility.requires");
+    // A web task is never scheduled.
+    let mut scheduled = value.clone();
+    let task = value["contributions"].as_array().unwrap().len() - 1;
+    at(&mut scheduled, &format!("/contributions/{task}"))["everySeconds"] = json!(300);
+    assert_eq!(place(&scheduled), format!("contributions[{task}].everySeconds"));
 }
 
 #[test]

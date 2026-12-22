@@ -373,6 +373,8 @@ export default {
   // Markdown document layout.
   turnOnWideMode: 'Turn on wide mode',
   turnOffWideMode: 'Turn off wide mode',
+  turnOnGuideMode: 'Turn on guide mode',
+  turnOffGuideMode: 'Turn off guide mode',
 
   // HTML files in the code block.
   showHtmlCode: 'Show code',

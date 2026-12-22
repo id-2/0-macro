@@ -195,6 +195,8 @@ type ReaderProps = {
   editor?: LexicalEditor;
   scrollContainer?: HTMLElement;
   canEdit: boolean;
+  /** The guide layout gives the notes the wider 320px right column. */
+  guide?: boolean;
 };
 
 // Resolve the range against the actual text in this editor only. An embed or
@@ -388,7 +390,11 @@ export function MarginReader(props: ParentProps<ReaderProps>) {
   const [notes, setNotes] = createSignal<NoteRow[]>([]);
   const [container, setContainer] = createSignal<HTMLDivElement>();
   const size = createElementSize(container);
-  const beside = () => notes().length > 0 && (size.width ?? 0) >= 860;
+  // The guide layout keeps its full 768px column (plus padding) beside the
+  // wider 320px notes; elsewhere the notes take room from the text sooner.
+  const beside = () =>
+    notes().length > 0 &&
+    (size.width ?? 0) >= (props.guide ? 768 + 48 + 320 + 16 : 860);
   const [marks, setMarks] = createSignal<DOMRect[]>([]);
   let timeout: number | undefined;
   let rail: HTMLElement | undefined;
@@ -510,7 +516,9 @@ export function MarginReader(props: ParentProps<ReaderProps>) {
           aria-label={t('markdownEditor.noteTitle')}
           class="ph-no-capture flex min-w-0 flex-col gap-3 pb-8"
           classList={{
-            'w-64 shrink-0 pr-4': beside(),
+            'shrink-0 pr-4': beside(),
+            'w-64': beside() && !props.guide,
+            'w-80': beside() && !!props.guide,
             'mx-auto max-w-3xl px-6': !beside(),
           }}
         >

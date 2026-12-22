@@ -6,6 +6,7 @@ use crate::bot_template;
 use crate::capability::{Capability, ScopeBound};
 use crate::contribution::{
     AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, DocumentCapability, EVENTS,
+    HandlerSide,
     MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
     MAX_AGENT_SKILL_DESCRIPTION_BYTES, MAX_AGENT_SKILL_NAME_BYTES, MAX_ALWAYS_LISTED,
     MAX_TOOL_NAME_LEN, PanelPlacement, RunsOn, model_tool_name,
@@ -14,7 +15,7 @@ use crate::manifest::{Execution, ExtensionManifest, Limits, Setting, SourceKind,
 use crate::problem::{Problem, ProblemCode};
 use crate::surface::MAX_TRANSFORM_OPS;
 use crate::validate::check_manifest_format;
-use crate::version::DOCUMENT_PROVIDER_FEATURE;
+use crate::version::{DOCUMENT_PROVIDER_FEATURE, TASK_RUNS_FEATURE};
 use lazy_regex::regex_captures;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -449,12 +450,19 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 always_listed += usize::from(tool.always_listed);
             }
             Contribution::BackgroundTask {
+                runs_on,
                 every_seconds,
                 requires,
                 ..
             } => {
-                if !BACKGROUND_TASK_SECONDS.contains(every_seconds) {
-                    found.schema(format!("{place}.everySeconds"), "should be 60 to 86400");
+                match (runs_on, every_seconds) {
+                    (Some(HandlerSide::Web), Some(_)) => found.schema(
+                        format!("{place}.everySeconds"),
+                        "is not allowed on a web task, which runs on demand",
+                    ),
+                    (Some(HandlerSide::Web), None) => {}
+                    (_, Some(seconds)) if BACKGROUND_TASK_SECONDS.contains(seconds) => {}
+                    _ => found.schema(format!("{place}.everySeconds"), "should be 60 to 86400"),
                 }
                 unique(found, &format!("{place}.requires"), requires.iter());
             }
@@ -647,20 +655,31 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
             | Contribution::Theme { .. } => {}
         }
     }
+    let requires_feature = |feature: &str| {
+        manifest
+            .compatibility
+            .requires
+            .iter()
+            .any(|required| required.as_str() == feature)
+    };
     let provides_documents = manifest
         .contributions
         .iter()
         .any(|contribution| matches!(contribution, Contribution::DocumentProvider { .. }));
-    if provides_documents
-        && !manifest
-            .compatibility
-            .requires
-            .iter()
-            .any(|feature| feature.as_str() == DOCUMENT_PROVIDER_FEATURE)
-    {
+    if provides_documents && !requires_feature(DOCUMENT_PROVIDER_FEATURE) {
         found.schema(
             "compatibility.requires",
             "should include documentProvider: a contribution is a documentProvider",
+        );
+    }
+    let runs_web_tasks = manifest.contributions.iter().any(|contribution| {
+        matches!(contribution, Contribution::BackgroundTask { .. })
+            && contribution.runs_on() == RunsOn::Web
+    });
+    if runs_web_tasks && !requires_feature(TASK_RUNS_FEATURE) {
+        found.schema(
+            "compatibility.requires",
+            "should include taskRuns: a backgroundTask runs on the web",
         );
     }
     if always_listed > MAX_ALWAYS_LISTED {
