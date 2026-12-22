@@ -254,6 +254,24 @@ async fn a_block_moves_only_into_a_document_the_caller_can_edit() {
 }
 
 #[tokio::test]
+async fn nothing_moves_into_a_deleted_document() {
+    let (router, documents, _) = objects_router();
+    let (_, object) = send(&router, register_request("doc-1", "block1", "paragraph")).await;
+    *documents.deleted_document.lock().unwrap() = Some("doc-2".to_owned());
+
+    assert_eq!(
+        send_status(&router, move_request("doc-1", "block1", "doc-2")).await,
+        StatusCode::NOT_FOUND
+    );
+    let (_, resolved) = send(
+        &router,
+        resolve_request(object["objectId"].as_str().unwrap()),
+    )
+    .await;
+    assert_eq!(resolved["documentId"], "doc-1");
+}
+
+#[tokio::test]
 async fn a_block_that_took_a_new_id_in_its_new_document_keeps_its_object() {
     let (router, _, _) = objects_router();
     let (_, object) = send(&router, register_request("doc-1", "block1", "paragraph")).await;

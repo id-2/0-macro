@@ -191,6 +191,14 @@ pub async fn move_document_object_handler<
             tracing::info!(error = ?error, "block move destination denied");
             DocumentError::NotFound(to.clone())
         })?;
+        // Nothing moves into a deleted document, whoever owns it.
+        match state.service.internal_get_basic_document(&to).await {
+            Ok(document) if document.deleted_at.is_none() => {}
+            Ok(_) | Err(DocumentError::NotFound(_)) => {
+                return Err(DocumentError::NotFound(to));
+            }
+            Err(error) => return Err(error),
+        }
         let object = state
             .document_objects
             .relocate(from, &node_id, &to, &to_node_id)

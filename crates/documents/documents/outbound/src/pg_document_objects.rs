@@ -101,6 +101,16 @@ impl DocumentObjectRegistry for PgDocumentObjects {
         to_document_id: &str,
         to_node_id: &NodeId,
     ) -> Result<Option<DocumentObject>, DocumentError> {
+        let concurrent = |error: sqlx::Error, action: &'static str| match &error {
+            // Registered in the new document meanwhile, or moved the other
+            // way at once (a deadlock Postgres broke): the caller retries.
+            sqlx::Error::Database(db)
+                if db.is_unique_violation() || db.code().as_deref() == Some("40P01") =>
+            {
+                DocumentError::Conflict("the block's object changed meanwhile".to_owned())
+            }
+            _ => DocumentError::from(anyhow::Error::new(error).context(action)),
+        };
         let mut tx = self.pool.begin().await.context("begin relocate")?;
         // Lock the moving object first, so two moves of one block serialize.
         let moving = sqlx::query_scalar!(
@@ -132,7 +142,7 @@ impl DocumentObjectRegistry for PgDocumentObjects {
         )
         .execute(&mut *tx)
         .await
-        .context("remove the stale document object")?;
+        .map_err(|error| concurrent(error, "remove the stale document object"))?;
         let row = sqlx::query_as!(
             Row,
             r#"
@@ -147,14 +157,7 @@ impl DocumentObjectRegistry for PgDocumentObjects {
         )
         .fetch_one(&mut *tx)
         .await
-        .map_err(|error| match &error {
-            // The block was registered in the new document between the two
-            // statements; the caller retries.
-            sqlx::Error::Database(db) if db.is_unique_violation() => {
-                DocumentError::Conflict("the block was registered meanwhile".to_owned())
-            }
-            _ => DocumentError::from(anyhow::Error::new(error).context("relocate document object")),
-        })?;
+        .map_err(|error| concurrent(error, "relocate document object"))?;
         tx.commit().await.context("commit relocate")?;
         row.try_into().map(Some)
     }
