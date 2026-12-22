@@ -43,5 +43,9 @@ Photoshop). Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`
   after the released-attachment drain and bounded trash expiry ship. Dry-run
   first with an absolute `--state-file`; keep its probe outside the `OFFSET 0`
   fence or stale statistics read every Source row.
+- Document objects (`core/src/document_object.rs`, table `document_object`)
+  are the one record of where a registered block lives; content keeps only
+  the block's node id. Resolve `/objects/{object_id}` through
+  `load_document_object`, so the owning document's access check applies.
 - Realtime sync is `services/sync_service`; discussion comments are the
   `messages` toolset (only the mark-placing `CommentOnText` lives here).

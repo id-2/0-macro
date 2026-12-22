@@ -3705,6 +3705,9 @@ async fn run_server() -> anyhow::Result<()> {
             authorization_state: authorization_state.clone(),
             pool: db.clone(),
             task_dedup_service,
+            document_objects: Arc::new(
+                documents_outbound::pg_document_objects::PgDocumentObjects::new(db.clone()),
+            ),
             lexical_client: lexical_client.clone(),
             creator: document_creator,
             ai_editing: document_ai_editing,
