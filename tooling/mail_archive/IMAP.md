@@ -126,8 +126,10 @@ map to fixed folders: `\Inbox` to `Inbox`, `\Sent` to `Sent` and `\Draft` or
 `\Important` has no folder. A message without any foldered label is in
 `Archive`. Trash and Spam are outside All Mail and are not imported.
 
-The snapshot freezes each UID's `X-GM-MSGID` with one `UID FETCH 1:*
-(UID X-GM-MSGID)`. The opaque occurrence identity is the origin plus that ID,
+The snapshot freezes the UID list together with each UID's `X-GM-MSGID`, read
+by one `UID FETCH 1:* (UID X-GM-MSGID)` after the search; if that read fails,
+nothing is frozen and a retry searches again. The opaque occurrence identity is
+the origin plus that ID,
 not the folder UID, so later snapshots of the same account with the same
 source tag name a message identically. A repeated ID inside one snapshot, or a
 message whose ID differs from the frozen one, fails the snapshot instead of
@@ -448,6 +450,12 @@ snapshot_configuration_changed
 >>> class LiteralLabel:
 ...     def uid(self, command, uid, query):
 ...         return 'OK', [(b'1 (X-GM-MSGID 9 X-GM-LABELS (\\Inbox {10}', b'Say "hi" \\'), b') UID 7 FLAGS () INTERNALDATE " 2-Jan-2024 03:04:05 +0300" RFC822.SIZE 3)']
+>>> from tooling.mail_archive.imap_source import fetch_gmail_ids
+>>> class Unsolicited:
+...     def uid(self, *args):
+...         return 'OK', [b'4 (UID 21 FLAGS (\\Seen))', b'4 (X-GM-MSGID 77 UID 21)']
+>>> fetch_gmail_ids(Unsolicited(), [21])
+{'21': '77'}
 >>> fetch_gmail_metadata(LiteralLabel(), 7)
 (3, [], '2024-01-02T00:04:05Z', '9', ['\\Inbox', 'Say "hi" \\'])
 >>> gmail.capabilities = b'IMAP4rev1 AUTH=PLAIN'

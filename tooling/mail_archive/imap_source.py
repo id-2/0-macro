@@ -441,6 +441,15 @@ def join_literals(rows):
     return joined
 
 
+def valid_gmail_id(value):
+    return (
+        isinstance(value, str)
+        and value.isascii()
+        and value.isdigit()
+        and 0 < int(value) < 2**64
+    )
+
+
 def fetch_gmail_ids(client, uids):
     """Freeze X-GM-MSGID for a UID snapshot in one read-only FETCH."""
     if not uids:
@@ -454,11 +463,13 @@ def fetch_gmail_ids(client, uids):
             continue
         uid = re.findall(rb"\bUID (\d+)\b", row, re.IGNORECASE)
         msgid = re.findall(rb"\bX-GM-MSGID (\d+)\b", row, re.IGNORECASE)
-        if len(uid) != 1 or int(uid[0]) not in wanted:
+        # Unsolicited flag updates for a selected UID carry no message ID.
+        if len(uid) != 1 or int(uid[0]) not in wanted or not msgid:
             continue
-        if len(msgid) != 1 or not 0 < int(msgid[0]) < 2**64 or int(uid[0]) in found:
+        value = msgid[0].decode("ascii")
+        if len(msgid) != 1 or not valid_gmail_id(value) or int(uid[0]) in found:
             raise SourceError("gmail_metadata_missing")
-        found[int(uid[0])] = msgid[0].decode("ascii")
+        found[int(uid[0])] = value
     if set(found) != wanted:
         raise SourceError("gmail_metadata_missing")
     if len(set(found.values())) != len(found):
@@ -506,8 +517,7 @@ def gmail_progress_mailboxes(entry, gmail):
     msgid, labels = entry.get("gmail_msgid"), entry.get("gmail_labels")
     if (
         gmail is None
-        or not isinstance(msgid, str)
-        or not msgid.isdigit()
+        or not valid_gmail_id(msgid)
         or type(labels) is not list
         or any(not isinstance(label, str) for label in labels)
     ):
@@ -765,7 +775,7 @@ def _fetch_metadata(client, uid, query, gmail):
     extension = None
     if gmail:
         ids = re.findall(rb"\bX-GM-MSGID (\d+)\b", attrs, re.IGNORECASE)
-        if labels is None or len(ids) != 1 or not 0 < int(ids[0]) < 2**64:
+        if labels is None or len(ids) != 1 or not valid_gmail_id(ids[0].decode("ascii")):
             raise SourceError("gmail_metadata_missing")
         extension = (ids[0].decode("ascii"), labels)
     return int(sizes[0]), source_flags, stamp, extension
@@ -1052,7 +1062,7 @@ def _capture(
             if (
                 type(ids) is not dict
                 or list(ids) != [str(uid) for uid in saved["uids"]]
-                or any(type(v) is not str or not v.isdigit() for v in ids.values())
+                or not all(valid_gmail_id(v) for v in ids.values())
                 or len(set(ids.values())) != len(ids)
             ):
                 raise SourceError("invalid_checkpoint")
