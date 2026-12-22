@@ -4,16 +4,25 @@ import { catchToResult, throwOnErr } from '@core/util/result';
 import type { QueryAccount } from '@queries/auth/account-scope';
 import type { TraceContext } from '@rox-one/observability';
 import type { emailClient } from '@service-email/client';
-import type { CreateImport, ImportJob } from '@service-email/generated/schemas';
+import type {
+  CreateImport,
+  ImportItem,
+  ImportItemReceipt,
+  ImportJob,
+  ImportState,
+} from '@service-email/generated/schemas';
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/query-core';
 import { err, ok, type Result } from 'neverthrow';
 import { match } from 'ts-pattern';
 import type { MailImportSource } from '../context/contracts';
-import type {
-  MailImportFailure,
-  MailImportJob,
-  MailImportPlan,
-  MailImportState,
+import {
+  applyMailImportReceipt,
+  type MailImportFailure,
+  type MailImportItem,
+  type MailImportItemReceipt,
+  type MailImportJob,
+  type MailImportPlan,
+  type MailImportState,
 } from '../core/mail-import';
 import { mailImportKeys, mailImportMutationKeys } from './keys';
 
@@ -35,6 +44,7 @@ type MailImportSourceDependencies = {
     | 'getMailImport'
     | 'controlMailImport'
     | 'uploadMailImportItem'
+    | 'getMailImportItem'
   >;
   queryClient: QueryClient;
   isCurrentAccount: (account: QueryAccount) => boolean;
@@ -70,6 +80,34 @@ async function receiveMailImport<E>(
   return ok(job);
 }
 
+async function receiveMailImportReceipt<E>(
+  { account, queryClient, isCurrentAccount }: MailImportSourceDependencies,
+  requested: { id: string; key: string },
+  signal: AbortSignal,
+  request: () => PromiseLike<Result<ImportItemReceipt, E>>
+): Promise<Result<MailImportItemReceipt, MailImportFailure>> {
+  if (signal.aborted || !isCurrentAccount(account))
+    return err('request-failed');
+  const result = await request();
+  if (signal.aborted || !isCurrentAccount(account))
+    return err('request-failed');
+  if (result.isErr()) return err('request-failed');
+  const receipt = toMailImportItemReceipt(result.value);
+  // A receipt for anything but the requested occurrence must not touch cache.
+  if (receipt.jobId !== requested.id || receipt.item.key !== requested.key)
+    return err('request-failed');
+  if (
+    !(await updateMailImportHistoryItem(
+      queryClient,
+      mailImportKeys.historyPages(account.userId, account.session).queryKey,
+      receipt,
+      () => !signal.aborted && isCurrentAccount(account)
+    ))
+  )
+    return err('request-failed');
+  return ok(receipt);
+}
+
 function mailImportMutationOptions(
   dependencies: MailImportSourceDependencies,
   operation: MailImportWrite['operation']
@@ -95,6 +133,11 @@ function mailImportMutationOptions(
       trace.run(() =>
         throwOnErr(async () => {
           const result = await match(write)
+            .returnType<
+              Promise<
+                Result<MailImportJob | MailImportItemReceipt, MailImportFailure>
+              >
+            >()
             .with({ operation: 'create' }, ({ args: [plan, signal] }) =>
               receiveMailImport(dependencies, signal, () =>
                 client.createMailImport(toMailImportRequest(plan), signal)
@@ -108,8 +151,11 @@ function mailImportMutationOptions(
             .with(
               { operation: 'upload' },
               ({ args: [id, key, file, signal] }) =>
-                receiveMailImport(dependencies, signal, () =>
-                  client.uploadMailImportItem(id, key, file, signal)
+                receiveMailImportReceipt(
+                  dependencies,
+                  { id, key },
+                  signal,
+                  () => client.uploadMailImportItem(id, key, file, signal)
                 )
             )
             // A write this build doesn't know fails like a refused request.
@@ -171,8 +217,16 @@ function mailImportJobQueryOptions(
 export function createMailImportSource(
   dependencies: MailImportSourceDependencies
 ): MailImportSource {
-  const { account, queryClient, isCurrentAccount } = dependencies;
-  async function write(operation: MailImportWrite) {
+  const { account, client, queryClient, isCurrentAccount } = dependencies;
+  function write(
+    operation: Extract<MailImportWrite, { operation: 'upload' }>
+  ): Promise<Result<MailImportItemReceipt, 'request-failed'>>;
+  function write(
+    operation: Exclude<MailImportWrite, { operation: 'upload' }>
+  ): Promise<Result<MailImportJob, 'request-failed'>>;
+  async function write(
+    operation: MailImportWrite
+  ): Promise<Result<MailImportJob | MailImportItemReceipt, 'request-failed'>> {
     // Mutation execution yields before its request; keep the caller's phase.
     const trace = dependencies.captureTrace();
     const cache = queryClient.getMutationCache();
@@ -208,12 +262,57 @@ export function createMailImportSource(
       catchToResult(() => queryClient.fetchQuery(options))
     );
   }
+  async function item(
+    id: string,
+    key: string,
+    signal: AbortSignal
+  ): ReturnType<MailImportSource['item']> {
+    const trace = dependencies.captureTrace();
+    return receiveMailImportReceipt(dependencies, { id, key }, signal, () =>
+      trace.run(() => client.getMailImportItem(id, key, signal))
+    );
+  }
   return {
     create: (...args) => write({ operation: 'create', args }),
     get,
     control: (...args) => write({ operation: 'control', args }),
     upload: (...args) => write({ operation: 'upload', args }),
+    item,
   };
+}
+
+/**
+ * Apply one occurrence receipt to an already loaded history row. It never
+ * loads, inserts or invalidates history. Receipts are unordered, so a row's
+ * job state changes only with a full read (create, control or the terminal
+ * refresh); a receipt updates its occurrence alone.
+ */
+export async function updateMailImportHistoryItem(
+  client: QueryClient,
+  queryKey: QueryKey,
+  receipt: MailImportItemReceipt,
+  isCurrent: () => boolean
+): Promise<boolean> {
+  const patch = (history: MailImportHistoryData | undefined) => {
+    let changed = false;
+    const pages = history?.pages.map((page) => ({
+      ...page,
+      jobs: page.jobs.map((job) => {
+        const applied =
+          job.id === receipt.jobId && applyMailImportReceipt(job, receipt);
+        if (!applied) return job;
+        changed = true;
+        return { ...applied, state: job.state };
+      }),
+    }));
+    return history && pages && changed ? { ...history, pages } : undefined;
+  };
+  // An unrelated or mismatched receipt must not cancel a history read.
+  if (!patch(client.getQueryData(queryKey))) return isCurrent();
+  await client.cancelQueries({ queryKey, exact: true });
+  if (!isCurrent()) return false;
+  client.setQueryData<MailImportHistoryData>(queryKey, patch);
+  return true;
 }
 
 /** A single receipt can update a known history, but cannot stand in for its list. */
@@ -252,36 +351,55 @@ export async function updateMailImportHistory(
   return true;
 }
 
+function toMailImportState(state: ImportState): MailImportState {
+  return match(state)
+    .returnType<MailImportState>()
+    .with(
+      'planned',
+      'running',
+      'paused',
+      'completed',
+      'cancelled',
+      (known) => known
+    )
+    .exhaustive(() => 'unavailable');
+}
+
+function toMailImportItem(item: ImportItem): MailImportItem {
+  return {
+    key: item.entry.key,
+    filename: item.entry.filename,
+    sha256: item.entry.sha256,
+    size: item.entry.size,
+    state: match(item.state)
+      .returnType<MailImportItem['state']>()
+      .with('pending', 'imported', 'failed', (state) => state)
+      .exhaustive(() => 'unavailable'),
+    threadId: item.thread_id ?? undefined,
+    deleted: item.deleted,
+    error: item.error ?? undefined,
+  };
+}
+
 export function toMailImportJob(job: ImportJob): MailImportJob {
   return {
     id: job.id,
     targetLinkId: job.target_link_id,
-    state: match(job.state)
-      .returnType<MailImportState>()
-      .with(
-        'planned',
-        'running',
-        'paused',
-        'completed',
-        'cancelled',
-        (state) => state
-      )
-      .exhaustive(() => 'unavailable'),
-    items: job.entries.map((item) => ({
-      key: item.entry.key,
-      filename: item.entry.filename,
-      sha256: item.entry.sha256,
-      size: item.entry.size,
-      state: match(item.state)
-        .returnType<MailImportJob['items'][number]['state']>()
-        .with('pending', 'imported', 'failed', (state) => state)
-        .exhaustive(() => 'unavailable'),
-      threadId: item.thread_id ?? undefined,
-      deleted: item.deleted,
-      error: item.error ?? undefined,
-    })),
+    state: toMailImportState(job.state),
+    items: job.entries.map(toMailImportItem),
     fallbackReceivedAt: job.fallback_received_at,
     createdAt: job.created_at,
+  };
+}
+
+export function toMailImportItemReceipt(
+  receipt: ImportItemReceipt
+): MailImportItemReceipt {
+  return {
+    jobId: receipt.job_id,
+    targetLinkId: receipt.target_link_id,
+    state: toMailImportState(receipt.job_state),
+    item: toMailImportItem(receipt.item),
   };
 }
 

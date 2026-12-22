@@ -76,6 +76,11 @@ const SHELLCHECK_IGNORES: &[(&str, &str, &str)] = &[
         "The loop over `find` counts the crates it dates in the shell itself; workspace `.env` paths have no spaces.",
     ),
     (
+        "mail_tests.yml",
+        "SC2044",
+        "The loop over `find` counts the crates it dates in the shell itself; workspace `.env` paths have no spaces.",
+    ),
+    (
         "deploy_all_services.yml",
         "SC2129",
         "Each matrix output is its own `>> \"$GITHUB_OUTPUT\"` line, kept for readability.",

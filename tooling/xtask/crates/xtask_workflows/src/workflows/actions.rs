@@ -4234,6 +4234,44 @@ impl From<CallCloudStorageTests> for CallJob {
     }
 }
 
+/// Calls `./.github/workflows/mail_tests.yml` (Mail Tests), defined in `workflows/mail_tests.rs`.
+#[must_use]
+pub struct CallMailTests(CallJob);
+
+impl CallMailTests {
+    /// A job calling the workflow, with its required inputs set.
+    pub fn new() -> Self {
+        Self(CallJob::new("./.github/workflows/mail_tests.yml"))
+    }
+
+    /// true when the caller runs on main itself: use main's caches
+    ///
+    /// Default: `false`.
+    pub fn main_caches(self, value: impl Into<Value>) -> Self {
+        self.with("main_caches", value)
+    }
+
+    /// Passes every secret the caller can read (`secrets: inherit`).
+    pub fn inherit_secrets(self) -> Self {
+        Self(self.0.inherit_secrets())
+    }
+
+    /// The job, to set its name, `needs`, condition or permissions.
+    pub fn job(self) -> CallJob {
+        self.0
+    }
+
+    fn with(self, name: &str, value: impl Into<Value>) -> Self {
+        Self(self.0.add_with(name, value))
+    }
+}
+
+impl From<CallMailTests> for CallJob {
+    fn from(call: CallMailTests) -> Self {
+        call.0
+    }
+}
+
 /// Calls `./.github/workflows/code_check_conventions.yml` (conventions code check), defined in `workflows/code_check_conventions.rs`.
 #[must_use]
 pub struct CallCodeCheckConventions(CallJob);

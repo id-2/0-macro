@@ -203,7 +203,8 @@ occurred. Static operation counts say nothing about call frequency.
 
 ### Worker profiles
 
-All environments default to `EFFECT_POLICY_MODE=off`. For local observation
+`EFFECT_POLICY_MODE` defaults to `off`; the dev Worker runs `shadow` and prod
+`off` (`services/mcp_chatgpt_service/wrangler.jsonc`). For local observation
 use `--var EFFECT_POLICY_MODE:shadow` on the Worker development command.
 Shadow mode runs the normal call even if the prediction is deny. It
 never asks for approval. In both tool groupings the SDK checks validated
@@ -233,7 +234,8 @@ share a profile. Assign separate credentials to independently scoped agents.
   and stale rules, unsupported confirmations and the separate `people_read`
   tool are blocked. Discovery still lists the same tools. A trusted caller
   of `runOperation` can also supply a `PolicyControl` directly.
-- Inspect `mcp.policy.mode`, `version`, `decision`, `reason` and `effects`
+- Inspect `mcp.policy.mode`, `version`, `decision`, `reason`, `profiles`
+  and `effects`
   under `mcp.policy` on sampled `mcp_chatgpt.tool_call` spans. Compare with
   `mcp.operation` and `mcp.outcome`. Policy fields omit arguments, identities
   and results. Child spans named `mcp_chatgpt.approval` record the phase
@@ -242,6 +244,69 @@ share a profile. Assign separate credentials to independently scoped agents.
 - The restrictions apply at this Worker and SDK entry point. Direct API
   callers still need server-side enforcement. A policy allow does not
   establish server permissions.
+
+### Shadow measurement and rollout
+
+Each tool call in `shadow` exports one span with the decision, the outcome
+and `mcp.policy.profiles`: `none`, or a 12-character digest naming the
+profile revision (approval keys excluded). In Datadog, this query selects
+one environment's shadow calls (`env` is the Worker's `ENVIRONMENT`,
+`development` or `production`):
+
+```text
+service:mcp-chatgpt-worker env:development resource_name:mcp_chatgpt.tool_call @mcp.policy.mode:shadow
+```
+
+Group it by `@mcp.policy.decision`, `@mcp.outcome` and `@mcp.operation` for
+decision × outcome counts. Setup tools and `people_read` have no
+`mcp.operation`; group them by `@mcp.tool`.
+
+`bun run shadow-report <dev|prod> [--since <ISO>] [--until <ISO>]` in
+`services/mcp_chatgpt_service` runs the query over the last 14 days by
+default and prints JSON: counts by decision and outcome, and per operation
+the calls, calls that would otherwise succeed and false blocks. It needs
+`DD_API_KEY` and `DD_APP_KEY`, and fails on a search page that is not
+complete. A false block is a shadow `deny` or `confirm` on a call whose
+`mcp.outcome` is `ok` or missing: enforce would have refused a call that
+succeeded. The rate is over calls with `ok`, plus blocked calls without an
+outcome. A call without an outcome is `unmeasured`: it counts toward
+neither the call minimum nor the window. The report holds operation names
+and counts only.
+
+An environment may switch to `enforce` only when its report meets the gate
+(`gate.met`, exit status 0): at most 1% false blocks, at least 7 days
+between the first and last measured call, at least 500 measured calls,
+the last call less than a day old, and every call decided by the profiles
+enforce will use. Pass that `EFFECT_POLICY_PROFILES` value in the
+report's environment; the report prints only its digest (`revision`).
+A matched span that cannot be read as a shadow call, such as one with an
+outcome the Worker never writes, fails the gate.
+Without profiles, shadow cannot predict profile denials; after a profile
+change, or a deploy that changes the effect rules
+(`packages/sdk-mcp/src/policy.ts`, the effect registry), start a new window
+with `--since`. Below 500 calls, extend the window. Enforce then changes
+only `EFFECT_POLICY_MODE` and keeps the measured profiles and rules. Record
+the report on the change that enables enforce.
+
+The report is evidence for review, not proof:
+
+- Span search returns indexed spans only. Datadog's default retention keeps
+  a sample, so index every span of this query with a retention filter (see
+  `infra/stacks/monitoring/monitors/agent-model-call-traces.ts`) before the
+  window starts, and compare the count with the Worker's request count.
+  A request whose incoming trace context is unsampled exports no span.
+- Spans reach Datadog through the public OTLP route of the analytics proxy,
+  which does not authenticate the sender.
+- Setup tools record `allow` when the caller's profile lists them, as
+  enforce runs them; `people_read` always records `deny`.
+
+1. dev `shadow` with the profiles planned for enforce, measure, then dev
+   `enforce`. Check that an unlisted method is blocked and a purge needs
+   one-use confirmation.
+2. prod `shadow` with its profiles, measure, then prod `enforce`.
+
+Each step is a separate change to `EFFECT_POLICY_MODE`. Setting `off`
+restores the previous behaviour: no decision is computed or recorded.
 
 ### One-use confirmation
 

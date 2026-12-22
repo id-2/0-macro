@@ -20,6 +20,7 @@ import {
   vi,
 } from 'vitest';
 import type { UnifiedModelSelectorState } from '../../agents-view/components/unified-model-selector/root';
+import { compileRequestOptions } from '../../request-builder/request-options';
 import type { SelectSessionConfigOption } from '../state/session-config';
 import type { AgentInputProps } from '../ui/AgentInput';
 import type { QueuedPromptsProps } from '../ui/QueuedPrompts';
@@ -648,3 +649,47 @@ it.each([
     expect(mocks.selectModel).not.toHaveBeenCalled();
   }
 );
+
+describe('a message configured in the Options panel', () => {
+  it('queues behind a running turn with its options and leaves the session model alone', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.turn = () => 'running';
+    const request = compileRequestOptions(
+      {
+        instructions: 'Cite sources',
+        format: 'table',
+        keep: false,
+        template: null,
+      },
+      {
+        prompt: 'Compare plans',
+        attachments: [],
+        highEffort: true,
+        language: 'en',
+      }
+    );
+    render(() => <AgentComposer />);
+    expect(mocks.input?.busy).toBe(true);
+    await expect(
+      mocks.input?.onSend(
+        request.prompt,
+        request.attachments,
+        request.turnOptions
+      )
+    ).resolves.toBe(true);
+    expect(mocks.issue).toHaveBeenCalledWith({
+      type: 'prompt',
+      prompt:
+        'Compare plans\n\nAdditional instructions:\nCite sources\n\nAnswer format: a Markdown table.',
+      turnOptions: { reasoningEffort: 'high' },
+    });
+    expect(mocks.selectModel).not.toHaveBeenCalled();
+  });
+
+  it('hands the agent editor link to the composer', () => {
+    const openSettings = vi.fn();
+    render(() => <AgentComposer onOpenAgentSettings={openSettings} />);
+    mocks.input?.onOpenAgentSettings?.();
+    expect(openSettings).toHaveBeenCalledOnce();
+  });
+});

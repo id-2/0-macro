@@ -162,6 +162,8 @@ check	ios-release-watch.yml	watch	Re-run the iOS Native Check once Apple approve
 check	ios_preview.yml	preview	Build iOS simulator app and publish to Appetize
 check	ios_preview.yml	cleanup	Delete the PR's Appetize app
 check	linear-release.yml	linear-release	Sync Linear Release
+check	mail_tests.yml	path-check	path-check
+check	mail_tests.yml	test	test
 check	main_tests.yml	base	Find the last pass
 check	main_tests.yml	web-app/path-check	Web App / path-check
 check	main_tests.yml	web-app/test	Web App / Test (${{ matrix.shard }}/3)
@@ -181,6 +183,8 @@ check	pr-ci.yml	cloud-storage/path-check	Cloud Storage / path-check
 check	pr-ci.yml	cloud-storage/check	Cloud Storage / check
 check	pr-ci.yml	cloud-storage/doppler-config	Cloud Storage / doppler-config
 check	pr-ci.yml	cloud-storage/graphql-schema-compat	Cloud Storage / graphql-schema-compat
+check	pr-ci.yml	mail-tests/path-check	Mail tests / path-check
+check	pr-ci.yml	mail-tests/test	Mail tests / test
 check	pr-ci.yml	web-app/path-check	Web App / path-check
 check	pr-ci.yml	web-app/android-native-check	Web App / Android Native Check
 check	pr-ci.yml	web-app/typescript	Web App / Typecheck
