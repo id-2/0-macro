@@ -253,6 +253,46 @@ describe('$takeBlock after nested items', () => {
 
     expect(blocksOf(source)).toEqual([['a'], ['p', 'Between'], ['b']]);
   });
+
+  it('keeps the numbering of the list it splits again', () => {
+    const source = sourceWith(
+      () => $createListNode('number').append(item('a', 'A')),
+      paragraph('p', 'Between'),
+      () => $createListNode('number', 9).append(item('b', 'B'))
+    );
+    const taken = take(source, () => $getRoot().getChildAtIndex(1)!);
+
+    source.update(() => $restoreBlock(taken), { discrete: true });
+
+    expect(
+      source
+        .getEditorState()
+        .read(() => ($getRoot().getLastChildOrThrow() as ListNode).getStart())
+    ).toBe(9);
+  });
+
+  it('puts items back after the item before them when the one after is gone', () => {
+    const source = sourceWith(() =>
+      $createListNode('bullet').append(
+        item('a', 'A'),
+        item('b', 'B'),
+        item('c', 'C'),
+        item('d', 'D')
+      )
+    );
+    const taken = take(source, secondItem);
+    source.update(
+      () =>
+        $getRoot().getFirstChildOrThrow<ListNode>().getChildren()[1]!.remove(),
+      {
+        discrete: true,
+      }
+    );
+
+    source.update(() => $restoreBlock(taken), { discrete: true });
+
+    expect(blocksOf(source)).toEqual([['a', 'b', 'd']]);
+  });
 });
 
 describe('appendBlockToDocument', () => {

@@ -70,14 +70,16 @@ export type TakenBlock = {
   nodeId: string;
   /** One top-level node: list items travel in a list of their list's type. */
   block: SerializedLexicalNode;
-  /** The top-level list the items came from, and the item after them. */
+  /** The top-level list the items came from, and the items around them. */
   listKey?: NodeKey;
+  prevItemKey?: NodeKey;
   nextItemKey?: NodeKey;
-  /** The top-level blocks around it; a list after it may merge into the
-   * list before it, so its first item is kept too. */
+  /** The top-level blocks around it. A list after it may merge into the
+   * list before it, so its first item and settings are kept too. */
   prevKey?: NodeKey;
   nextKey?: NodeKey;
   nextFirstItemKey?: NodeKey;
+  nextList?: SerializedElementNode;
 };
 
 function $rootNeighbours(node: LexicalNode) {
@@ -85,9 +87,10 @@ function $rootNeighbours(node: LexicalNode) {
   return {
     prevKey: node.getPreviousSibling()?.getKey(),
     nextKey: next?.getKey(),
-    nextFirstItemKey: $isListNode(next)
-      ? next.getFirstChild()?.getKey()
-      : undefined,
+    ...($isListNode(next) && {
+      nextFirstItemKey: next.getFirstChild()?.getKey(),
+      nextList: { ...next.exportJSON(), children: [] },
+    }),
   };
 }
 
@@ -109,6 +112,7 @@ export function $takeBlock(key: NodeKey): TakenBlock | undefined {
       nodeId,
       block,
       listKey: parent.getKey(),
+      prevItemKey: node.getPreviousSibling()?.getKey(),
       nextItemKey: nodes.at(-1)?.getNextSibling()?.getKey(),
       ...$rootNeighbours(parent),
     };
@@ -134,9 +138,13 @@ function $insertAtRoot(node: LexicalNode, taken: TakenBlock) {
   const item = $attached(taken.nextFirstItemKey);
   const list = item?.getParent();
   if (item && $isListNode(list) && $isRootNode(list.getParent())) {
-    // The list after it merged into the one before: split it again.
+    // The list after it merged into the one before: split it again, with
+    // that list's own settings.
     if (!item.getPreviousSibling()) return list.insertBefore(node);
-    const rest = $createListNode(list.getListType());
+    const rest = taken.nextList
+      ? $parseSerializedNode(taken.nextList)
+      : $createListNode(list.getListType());
+    if (!$isListNode(rest)) return list.insertAfter(node);
     rest.append(item, ...item.getNextSiblings());
     list.insertAfter(rest);
     return rest.insertBefore(node);
@@ -154,9 +162,15 @@ export function $restoreBlock(taken: TakenBlock) {
       $parseSerializedNode
     );
     const next = $attached(taken.nextItemKey);
-    if (next && next.getParent() === list)
+    const prev = $attached(taken.prevItemKey);
+    if (next && next.getParent() === list) {
       for (const item of items) next.insertBefore(item);
-    else list.append(...items);
+    } else if ($isListItemNode(prev) && prev.getParent() === list) {
+      let anchor: LexicalNode = $collectNestedGroup(prev).at(-1)!;
+      for (const item of items) anchor = anchor.insertAfter(item);
+    } else {
+      list.append(...items);
+    }
     return;
   }
   $insertAtRoot($parseSerializedNode(taken.block), taken);
@@ -312,12 +326,23 @@ async function restoreThroughPeer(
   block: SerializedLexicalNode
 ) {
   const own = await loadMarkdownDocument(documentId).catch(() => undefined);
-  if (!own) return;
+  if (!own) return false;
   try {
-    await appendBlockToDocument(own, block).catch(() => undefined);
+    const placed = await appendBlockToDocument(own, block).catch(
+      () => undefined
+    );
+    return !!placed;
   } finally {
     own.source.cleanup();
   }
+}
+
+/** The text of a serialized block, one line per block inside it. */
+function serializedText(node: SerializedLexicalNode): string {
+  if ('text' in node && typeof node.text === 'string') return node.text;
+  const children = (node as Partial<SerializedElementNode>).children ?? [];
+  const inline = children.every((child) => !('children' in child));
+  return children.map(serializedText).join(inline ? '' : '\n');
 }
 
 export type MoveOutcome =
@@ -326,7 +351,9 @@ export type MoveOutcome =
   | 'link-failed'
   | 'missing'
   | 'readonly'
-  | 'failed';
+  | 'failed'
+  /** Failed, and the block could not be put back: here is its text. */
+  | { lost: string };
 
 /**
  * Move a block, with what is nested under it, to the end of another markdown
@@ -368,15 +395,15 @@ export async function moveBlockToDocument(options: {
       () => undefined
     );
     if (!placed) {
-      if (editor.getRootElement()) {
+      if (editor.getRootElement()?.isConnected) {
         editor.update(() => $restoreBlock(moved), {
           discrete: true,
           tag: HISTORY_PUSH_TAG,
         });
-      } else {
-        // The document was closed meanwhile, so its editor no longer syncs:
-        // put the block back at the end of the document as a peer instead.
-        await restoreThroughPeer(documentId, moved.block);
+      } else if (!(await restoreThroughPeer(documentId, moved.block))) {
+        // The document was closed meanwhile and could not take the block
+        // back as a peer either.
+        return { lost: serializedText(moved.block) };
       }
       return 'failed';
     }

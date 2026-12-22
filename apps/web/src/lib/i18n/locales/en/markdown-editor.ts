@@ -176,6 +176,9 @@ export default {
   moveToDocumentOpen: 'Open document',
   moveToDocumentFailed: 'Could not move the block. Try again.',
   moveToDocumentReadonly: 'You can’t edit that document.',
+  moveToDocumentLost:
+    'Could not move the block, and its document closed before it could be put back.',
+  moveToDocumentLostCopied: 'Its text is on the clipboard.',
   moveToDocumentLinkFailed:
     'The block moved, but its permanent link still points here.',
   outlinePermalinkCopyFailed: 'Could not copy the permanent link.',

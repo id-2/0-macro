@@ -227,6 +227,18 @@ export function OutlineActions(props: {
       case 'failed':
         toast.failure(t('markdownEditor.moveToDocumentFailed'));
         return setMoving('pick');
+      default: {
+        const copied = await navigator.clipboard
+          .writeText(outcome.lost)
+          .then(() => true)
+          .catch(() => false);
+        toast.failure(t('markdownEditor.moveToDocumentLost'), {
+          subtext: copied
+            ? t('markdownEditor.moveToDocumentLostCopied')
+            : outcome.lost,
+        });
+        return props.onClose();
+      }
     }
   }
   async function openAsPage() {
