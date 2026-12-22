@@ -1,5 +1,5 @@
 {
-	"sdkVersion": "0.2.0",
+	"sdkVersion": "0.2.2",
 	"manifestVersion": 1,
 	"contributionKinds": [
 		{
@@ -165,6 +165,20 @@
 			"requiredFields": ["id", "titleKey", "url", "connection"],
 			"fallbackRule": "Requires HTTPS and an enabled connection grant; disconnected servers are skipped.",
 			"exampleJson": "{\"kind\":\"mcpServer\",\"id\":\"docs-mcp\",\"titleKey\":\"docsServer\",\"url\":\"https://mcp.example.com/sse\",\"connection\":\"docs\"}"
+		},
+		{
+			"kind": "documentProvider",
+			"runsOn": "web",
+			"summary": "Editor or viewer for documents of declared file types, opened in the file pane of Chat, Drive and split layout (needs compatibility.requires documentProvider).",
+			"requiredFields": [
+				"id",
+				"titleKey",
+				"formats",
+				"capabilities",
+				"handler"
+			],
+			"fallbackRule": "Edit mode needs the person's edit access and documents.write; otherwise preview. When off or disabled, the document opens in the built-in file view with its original download.",
+			"exampleJson": "{\"kind\":\"documentProvider\",\"id\":\"deck\",\"titleKey\":\"deckEditor\",\"formats\":[{\"fileType\":\"html\",\"version\":1}],\"capabilities\":[\"preview\",\"edit\"],\"handler\":\"deckEditor\"}"
 		}
 	],
 	"slots": [

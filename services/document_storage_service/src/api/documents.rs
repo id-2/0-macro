@@ -33,6 +33,7 @@ pub(in crate::api) mod permissions_token;
 pub(in crate::api) mod pre_save;
 pub(in crate::api) mod revert_delete_document;
 pub(in crate::api) mod save_document;
+pub(in crate::api) mod save_file;
 pub(in crate::api) mod simple_save;
 
 mod utils;
@@ -113,6 +114,14 @@ pub fn router(state: ApiContext) -> Router<ApiContext> {
             put(simple_save::handler).layer(
                 ServiceBuilder::new()
                     .layer(DefaultBodyLimit::max(simple_save::MAX_BODY_BYTES))
+                    .layer(ensure_document_exists_middleware.clone()),
+            ),
+        )
+        .route(
+            "/{document_id}/file",
+            put(save_file::handler).layer(
+                ServiceBuilder::new()
+                    .layer(DefaultBodyLimit::max(save_file::MAX_BODY_BYTES))
                     .layer(ensure_document_exists_middleware.clone()),
             ),
         )

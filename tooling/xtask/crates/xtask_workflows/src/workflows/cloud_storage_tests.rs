@@ -2,9 +2,10 @@
 //! Redis, called by `main_tests` after a push to `main`, nightly and by hand.
 //! Generated into `cloud_storage_tests.yml`.
 //!
-//! It is not a PR check: agents and people run the affected tests while they
-//! work, and `main_tests` tells the alerts channel when `main` turns red. The
-//! path check and test job are `code_check_cloud_storage`'s, shared with its
+//! It is not a PR check (`mail_tests` runs the same jobs for mail changes):
+//! agents and people run the affected tests while they work, and `main_tests`
+//! tells the alerts channel when `main` turns red. The path check and test job
+//! are `code_check_cloud_storage`'s, shared with its
 //! clippy job; here they select the packages the changes since [`BASE_INPUT`]
 //! affect, or every package when it is empty.
 
@@ -38,7 +39,7 @@ pub fn cloud_storage_tests() -> Workflow {
         .map(vars::with_global_env)
         .add_job(
             code_check_cloud_storage::PATH_CHECK,
-            code_check_cloud_storage::path_check_against(Some(input::<Str>(BASE_INPUT))),
+            code_check_cloud_storage::path_check_against(Some(input::<Str>(BASE_INPUT)), None),
         )
         .add_job(
             code_check_cloud_storage::TEST,

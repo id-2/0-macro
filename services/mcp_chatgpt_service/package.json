@@ -7,7 +7,8 @@
 		"generate": "bun run --cwd ../../packages/sdk-mcp generate",
 		"dev": "bun run generate && wrangler dev --env local",
 		"type-check": "bun run generate && tsc --noEmit --project tsconfig.json",
-		"test": "bun run generate && vitest run"
+		"test": "bun run generate && vitest run",
+		"shadow-report": "bun scripts/shadow-report.ts"
 	},
 	"dependencies": {
 		"@rox-one/observability": "workspace:*",

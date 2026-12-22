@@ -19,6 +19,7 @@ jobs:
       statuses: write
     outputs:
       run: ${{ steps.take.outputs.run }}
+      mail_tests: ${{ steps.filter.outputs.mail_tests }}
       analytics_proxy: ${{ steps.filter.outputs.analytics_proxy }}
       transcription: ${{ steps.filter.outputs.transcription }}
       infra: ${{ steps.filter.outputs.infra }}
@@ -526,6 +527,10 @@ jobs:
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590
         with:
           filters: |
+            mail_tests:
+              - 'services/email_service/**'
+              - 'crates/email/**'
+              - '.github/workflows/mail_tests.yml'
             analytics_proxy:
               - 'services/analytics_proxy_service/**'
               - '.github/workflows/code_check_analytics_proxy.yml'
@@ -694,6 +699,12 @@ jobs:
     name: Cloud Storage
     uses: ./.github/workflows/code_check_cloud_storage.yml
     secrets: inherit
+  mail-tests:
+    needs:
+      - start
+    if: needs.start.outputs.run == 'true' && needs.start.outputs.mail_tests == 'true'
+    name: Mail tests
+    uses: ./.github/workflows/mail_tests.yml
   web-app:
     needs:
       - start
@@ -836,6 +847,7 @@ jobs:
     needs:
       - start
       - cloud-storage
+      - mail-tests
       - web-app
       - analytics-proxy
       - transcription

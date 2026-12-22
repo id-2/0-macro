@@ -9,8 +9,24 @@ use std::borrow::Cow;
 use std::fmt;
 use std::str::FromStr;
 
-/// The SDK version this build implements.
-pub const SDK_VERSION: &str = "0.2.0";
+/// The SDK version this build implements. A new host feature is an additive
+/// bump inside 0.2, so every release pinned `below 0.3.0` stays compatible;
+/// the feature itself is announced in [`HOST_FEATURES`].
+pub const SDK_VERSION: &str = "0.2.2";
+
+/// The newest manifest format this build reads, versioned apart from the SDK.
+/// A manifest without `compatibility.manifestFormat` is format 1, the format
+/// of `manifestVersion` 0.1 and 0.2.
+pub const MANIFEST_FORMAT: u32 = 1;
+
+/// The host features this build provides. A release names the ones it needs
+/// in `compatibility.requires`; any other name refuses it.
+pub const HOST_FEATURES: &[&str] = &[DOCUMENT_PROVIDER_FEATURE];
+
+/// The host feature of the `documentProvider` contribution kind. A manifest
+/// that declares one names it in `compatibility.requires`, so an older host
+/// refuses the release from the signed index instead of failing to decode it.
+pub const DOCUMENT_PROVIDER_FEATURE: &str = "documentProvider";
 
 /// An exact semantic version, such as `0.1.0` or `1.2.3-beta.1`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Type)]

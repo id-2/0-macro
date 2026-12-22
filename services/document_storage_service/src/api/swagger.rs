@@ -503,6 +503,7 @@ impl Modify for StableTags {
         documents_inbound::axum_router::get_github_pull_request_tasks::get_github_pull_request_tasks_handler,
         documents_inbound::axum_router::get_short_id::get_short_id_handler,
         documents::simple_save::handler,
+        documents::save_file::handler,
         documents::initialize_user_documents::handler,
         documents::get_batch_preview::get_batch_preview_handler,
         documents::permissions_token::create_permission_token::handler,

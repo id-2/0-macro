@@ -189,7 +189,9 @@ pub enum ReleaseState {
     Revoked,
 }
 
-/// `{ rox, sdk }`, each `{ min, below }`.
+/// `{ rox, sdk }`, each `{ min, below }`, plus the optional `manifestFormat`
+/// and `requires`. A release without them serializes exactly as before, so a
+/// signed index stays byte-identical.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Compatibility {
@@ -197,6 +199,12 @@ pub struct Compatibility {
     pub rox: VersionRange,
     /// SDK semver range.
     pub sdk: VersionRange,
+    /// Manifest format; absent means 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manifest_format: Option<u32>,
+    /// Host features the release needs, such as `documentProvider`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requires: Vec<String>,
 }
 
 /// `min <= v < below`. The catalog copies the bounds; `extension_manifest` owns their meaning.

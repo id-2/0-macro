@@ -5,7 +5,7 @@
 use crate::bot_template;
 use crate::capability::{Capability, ScopeBound};
 use crate::contribution::{
-    AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, EVENTS,
+    AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, DocumentCapability, EVENTS,
     MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
     MAX_AGENT_SKILL_DESCRIPTION_BYTES, MAX_AGENT_SKILL_NAME_BYTES, MAX_ALWAYS_LISTED,
     MAX_TOOL_NAME_LEN, PanelPlacement, RunsOn, model_tool_name,
@@ -13,6 +13,8 @@ use crate::contribution::{
 use crate::manifest::{Execution, ExtensionManifest, Limits, Setting, SourceKind, host_limits};
 use crate::problem::{Problem, ProblemCode};
 use crate::surface::MAX_TRANSFORM_OPS;
+use crate::validate::check_manifest_format;
+use crate::version::DOCUMENT_PROVIDER_FEATURE;
 use lazy_regex::regex_captures;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -43,6 +45,16 @@ pub fn decode_manifest_bytes(bytes: &[u8]) -> Result<ExtensionManifest, Vec<Prob
 /// `schema_invalid`, `id_namespace_mismatch`, `compat_range_empty`, and
 /// `capability_unknown` for a capability name outside the vocabulary.
 pub fn decode_manifest(value: &Value) -> Result<ExtensionManifest, Vec<Problem>> {
+    // A newer format may hold members this build does not know, so its number
+    // is read first: the author learns the format is the problem.
+    if let Some(format) = value
+        .pointer("/compatibility/manifestFormat")
+        .and_then(Value::as_u64)
+        && let Some(problem) =
+            check_manifest_format(Some(u32::try_from(format).unwrap_or(u32::MAX)))
+    {
+        return Err(vec![problem]);
+    }
     let manifest: ExtensionManifest = serde_path_to_error::deserialize(value).map_err(|error| {
         let path = error.path().to_string();
         let message = error.into_inner().to_string();
@@ -584,12 +596,71 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 }
                 check_when(found, &place, when);
             }
+            Contribution::DocumentProvider {
+                formats,
+                capabilities,
+                agent_tools,
+                ..
+            } => {
+                if formats.is_empty() {
+                    found.schema(format!("{place}.formats"), "should have at least 1 entry");
+                }
+                unique(
+                    found,
+                    &format!("{place}.formats"),
+                    formats.iter().map(|format| &format.file_type),
+                );
+                for (format_index, format) in formats.iter().enumerate() {
+                    if format.version == 0 {
+                        found.schema(
+                            format!("{place}.formats[{format_index}].version"),
+                            "should be 1 or more",
+                        );
+                    }
+                }
+                unique(found, &format!("{place}.capabilities"), capabilities.iter());
+                if !capabilities.iter().any(|capability| {
+                    matches!(
+                        capability,
+                        DocumentCapability::Preview | DocumentCapability::Edit
+                    )
+                }) {
+                    found.schema(
+                        format!("{place}.capabilities"),
+                        "should include preview or edit",
+                    );
+                }
+                if capabilities.contains(&DocumentCapability::AgentTools) == agent_tools.is_empty()
+                {
+                    found.schema(
+                        format!("{place}.agentTools"),
+                        "should list agent tools exactly when capabilities include agentTools",
+                    );
+                }
+                unique(found, &format!("{place}.agentTools"), agent_tools.iter());
+            }
             Contribution::SidebarGroup { .. }
             | Contribution::ComposerSource { .. }
             | Contribution::Command { .. }
             | Contribution::SettingsPage { .. }
             | Contribution::ExecutorAdapter { .. } => {}
         }
+    }
+    let provides_documents = manifest
+        .contributions
+        .iter()
+        .any(|contribution| matches!(contribution, Contribution::DocumentProvider { .. }));
+    if provides_documents
+        && !manifest
+            .compatibility
+            .requires
+            .iter()
+            .any(|feature| feature.as_str() == DOCUMENT_PROVIDER_FEATURE)
+    {
+        found.schema(
+            "compatibility.requires",
+            "should include documentProvider: a contribution is a documentProvider",
+        );
     }
     if always_listed > MAX_ALWAYS_LISTED {
         found.schema(

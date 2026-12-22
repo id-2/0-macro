@@ -7,6 +7,6 @@ export default defineConfig({
     name: 'mcp-chatgpt-worker',
     environment: 'node',
     maxWorkers: 2,
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 });
