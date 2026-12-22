@@ -2004,6 +2004,31 @@ export const storageServiceClient = {
     );
   },
 
+  /** Record that a block moved to another document as `toNodeId`, so its
+   * object and permanent link follow it; `object` is null when the block was
+   * never registered. */
+  async moveDocumentObject({
+    documentId,
+    nodeId,
+    toDocumentId,
+    toNodeId,
+  }: {
+    documentId: string;
+    nodeId: string;
+    toDocumentId: string;
+    toNodeId: string;
+  }): Promise<
+    Result<
+      { object: DocumentObject | null },
+      ResultError<FetchWithTokenErrorCode>[]
+    >
+  > {
+    return await dssFetch<{ object: DocumentObject | null }>(
+      `/documents/${documentId}/objects/${encodeURIComponent(nodeId)}/move`,
+      { method: 'POST', body: JSON.stringify({ toDocumentId, toNodeId }) }
+    );
+  },
+
   /** Where a block's permanent link points now; NOT_FOUND when the caller
    * cannot view it. */
   async getDocumentObject({
