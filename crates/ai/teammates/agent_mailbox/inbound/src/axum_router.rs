@@ -5,8 +5,9 @@
 //! - The snapshot routes, nested beside them: an agent snapshots one of its
 //!   messages for a channel card, and the channel's participants read it.
 //! - The internal routes, nested under `/internal/agent-mailboxes`: release,
-//!   called when an agent teammate is removed or its account deleted, and
-//!   the read-only views team_agents serves to the agent's team admins.
+//!   called when an agent teammate is removed or its account deleted, the
+//!   read-only views team_agents serves to the agent's team admins, and the
+//!   revoke they confirm after reading what depends on the address.
 
 #[cfg(test)]
 mod test;
@@ -14,9 +15,9 @@ mod test;
 use std::sync::Arc;
 
 use agent_mailbox_core::models::{
-    AgentMailboxError, IndexCursor, IndexPage, IndexedMessage, MailMessage, MessageList,
-    MessagePage, OutgoingMessage, OverseenMailMessage, ProviderMessageId, ReplyMessage, SendCaps,
-    SendOutcome, WakeArrivals,
+    AddressDependents, AddressRevocation, AgentMailboxError, IndexCursor, IndexPage,
+    IndexedMessage, MailMessage, MessageList, MessagePage, OutgoingMessage, OverseenMailMessage,
+    ProviderMessageId, ReplyMessage, SendCaps, SendOutcome, WakeArrivals,
 };
 use agent_mailbox_core::service::AgentMailboxUseCases;
 use agent_mailbox_core::snapshots::{
@@ -38,7 +39,7 @@ use chrono::{DateTime, Utc};
 use crate::wire::{
     AgentMailboxErrorBody, AgentMailboxErrorCode, AgentMailboxResponse, CreateMailSnapshotRequest,
     ExistingAgentMailboxResponse, ExpectMailRequest, MailSnapshotCreated, ReplyAgentMessageRequest,
-    SendAgentMessageRequest,
+    RevokeAgentMailboxRequest, SendAgentMessageRequest,
 };
 use agent_mailbox_core::expectations::MailExpectation;
 use rox_authorization_core::ports::RoxAuthorizationService;
@@ -102,7 +103,9 @@ impl IntoResponse for AgentMailboxHttpError {
                 StatusCode::FORBIDDEN
             }
             AgentMailboxErrorCode::SendQueueFull => StatusCode::TOO_MANY_REQUESTS,
-            AgentMailboxErrorCode::SendInProgress => StatusCode::CONFLICT,
+            AgentMailboxErrorCode::SendInProgress | AgentMailboxErrorCode::AddressRevoked => {
+                StatusCode::CONFLICT
+            }
             AgentMailboxErrorCode::TooManyExpectations => StatusCode::TOO_MANY_REQUESTS,
             AgentMailboxErrorCode::Invalid => StatusCode::BAD_REQUEST,
             AgentMailboxErrorCode::ProviderUnavailable => StatusCode::SERVICE_UNAVAILABLE,
@@ -211,6 +214,9 @@ where
 /// - `GET /user/{user_id}/index`, `GET /user/{user_id}/index/{message_id}` —
 ///   the same views from the mailbox index, with each message's send state
 ///   and injection risk, also for team_agents alone.
+/// - `GET /user/{user_id}/dependents` — what depends on the agent's address,
+///   and `POST /user/{user_id}/revoke` — revoke it, keeping its mail. For
+///   team_agents alone, after its team admin check.
 pub fn internal_agent_mailbox_router<Service, Auth, State2>(
     state: AgentMailboxRouterState<Service, Auth>,
 ) -> Router<State2>
@@ -239,6 +245,11 @@ where
             "/user/{user_id}/index/{message_id}",
             get(read_indexed::<Service, Auth>),
         )
+        .route(
+            "/user/{user_id}/dependents",
+            get(address_dependents::<Service, Auth>),
+        )
+        .route("/user/{user_id}/revoke", post(revoke::<Service, Auth>))
         .with_state(state)
 }
 
@@ -646,6 +657,56 @@ pub async fn read_existing_message<Service: AgentMailboxUseCases, Auth: RoxAutho
     Ok(Json(
         state.service.existing_message(&agent, &message_id).await?,
     ))
+}
+
+/// What depends on the agent's address: its unsent sends, open mail
+/// expectations and the routines it owns. For team_agents only.
+#[utoipa::path(
+    get,
+    tag = "Agent mailbox (internal)",
+    path = "/internal/agent-mailboxes/user/{user_id}/dependents",
+    operation_id = "get_agent_mailbox_dependents",
+    params(("user_id" = String, Path)),
+    responses((status = 200, body = AddressDependents))
+)]
+#[tracing::instrument(err, skip_all)]
+pub async fn address_dependents<Service: AgentMailboxUseCases, Auth: RoxAuthorizationService>(
+    _internal: RoxAuthorizationExtractor<Auth, InternalOnly>,
+    State(state): State<AgentMailboxRouterState<Service, Auth>>,
+    Path(user_id): Path<String>,
+) -> Result<Json<AddressDependents>, AgentMailboxHttpError> {
+    let agent = agent_path(&user_id)?;
+    Ok(Json(state.service.address_dependents(&agent).await?))
+}
+
+/// Revoke the agent's address: its mail stays, its queued sends fail, and it
+/// sends nothing and takes no new mail from now on. Safe to repeat: a repeat
+/// answers the first revocation. For team_agents only, after its team admin
+/// check.
+#[utoipa::path(
+    post,
+    tag = "Agent mailbox (internal)",
+    path = "/internal/agent-mailboxes/user/{user_id}/revoke",
+    operation_id = "revoke_agent_mailbox",
+    params(("user_id" = String, Path)),
+    request_body = RevokeAgentMailboxRequest,
+    responses(
+        (status = 200, body = AddressRevocation),
+        (status = 400, body = AgentMailboxErrorBody),
+        (status = 404, body = AgentMailboxErrorBody, description = "The agent has no ready mailbox"),
+    )
+)]
+#[tracing::instrument(err, skip_all)]
+pub async fn revoke<Service: AgentMailboxUseCases, Auth: RoxAuthorizationService>(
+    _internal: RoxAuthorizationExtractor<Auth, InternalOnly>,
+    State(state): State<AgentMailboxRouterState<Service, Auth>>,
+    Path(user_id): Path<String>,
+    Json(request): Json<RevokeAgentMailboxRequest>,
+) -> Result<Json<AddressRevocation>, AgentMailboxHttpError> {
+    let agent = agent_path(&user_id)?;
+    let revoked_by = RoxUserIdStr::parse_from_str(&request.revoked_by)
+        .map_err(|_| AgentMailboxHttpError::BadPath("revoking user id"))?;
+    Ok(Json(state.service.revoke(&agent, &revoked_by).await?))
 }
 
 /// The snapshot routes' state.

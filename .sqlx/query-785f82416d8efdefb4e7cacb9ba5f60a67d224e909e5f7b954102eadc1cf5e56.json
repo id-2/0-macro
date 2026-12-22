@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO agent_mailbox_expectations (user_id, from_domain, until)\n        VALUES ($1, 'closed.example.org', now() - interval '1 minute')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "785f82416d8efdefb4e7cacb9ba5f60a67d224e909e5f7b954102eadc1cf5e56"
+}

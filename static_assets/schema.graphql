@@ -16738,6 +16738,11 @@ type TeamAgentMailbox {
 	"""
 	setup: TeamAgentMailboxSetup!
 	"""
+	When a team admin revoked its address: its mail stays readable, but
+	it sends nothing and takes no new mail. Null while it is active.
+	"""
+	revokedAt: DateTime
+	"""
 	A page of its messages, newest first, from Macro's index of the
 	mailbox: received mail, sent mail, and sends queued past a cap or
 	failed. `after` is the previous page's `nextCursor`.
