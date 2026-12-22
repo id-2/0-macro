@@ -142,6 +142,39 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
     Ok(())
 }
 
+/// Where one manifest folder lands in the target mailbox.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImportDestination<'a> {
+    /// A system label of the mailbox, by provider label ID.
+    System(&'static str),
+    /// All Mail only, without a label.
+    Archive,
+    /// A user label named by the whole `/`-separated source path.
+    User(&'a str),
+}
+
+/// Source adapters name system roles `Inbox` (any ASCII case), `Sent`,
+/// `Drafts` and `Archive`; every other path is a user label of that name.
+/// `None` marks a path kept as provenance only: one that would collide with
+/// another system label ID or exceed the 255-character label name. Manifests
+/// are not rejected for it, so a job frozen earlier can still be resumed.
+pub fn import_destination(folder: &str) -> Option<ImportDestination<'_>> {
+    use email_types::service::label::system_labels;
+    if folder.chars().count() > 255 {
+        return None;
+    }
+    Some(match folder {
+        _ if folder.eq_ignore_ascii_case(system_labels::INBOX) => {
+            ImportDestination::System(system_labels::INBOX)
+        }
+        "Sent" | system_labels::SENT => ImportDestination::System(system_labels::SENT),
+        "Drafts" | system_labels::DRAFT => ImportDestination::System(system_labels::DRAFT),
+        "Archive" => ImportDestination::Archive,
+        _ if system_labels::is_system(folder) => return None,
+        _ => ImportDestination::User(folder),
+    })
+}
+
 fn valid_folder(folder: &str) -> bool {
     !folder.is_empty()
         && folder.len() <= 1024

@@ -53,9 +53,13 @@ const saved = z.strictObject({
 // Keep the merged set readable and allow it to shrink back below the limit.
 const workspace = z.strictObject({
   views: z.array(saved),
+  // A template may extend another tag's: blocks with the tag get the parent's
+  // columns first, then their own. Templates saved before this have no
+  // parent and read as they did.
   templates: z.array(
     z.strictObject({
       tag: name,
+      extends: name.optional(),
       columns: z.array(column).max(MAX_BLOCK_FIELDS),
     })
   ),
@@ -125,6 +129,56 @@ export function splitTags(value: string) {
   ];
 }
 
+/** The tag's template chain, from its furthest ancestor to the tag itself.
+ * A cycle, which concurrent edits can create, ends the chain where it
+ * repeats. */
+function templateChain(templates: Workspace['templates'], tag: string) {
+  const chain: Workspace['templates'] = [];
+  const seen = new Set<string>();
+  let next: string | undefined = tag;
+  while (next !== undefined && !seen.has(next)) {
+    seen.add(next);
+    const current: string = next;
+    const template: Workspace['templates'][number] | undefined = templates.find(
+      (t) => t.tag === current
+    );
+    if (!template) break;
+    chain.unshift(template);
+    next = template.extends;
+  }
+  return chain;
+}
+
+/** The columns a tag gives a block: its ancestors' first, then its own; a
+ * nearer template's column of the same name wins. */
+export function templateColumns(
+  templates: Workspace['templates'],
+  tag: string
+) {
+  const columns = new Map<
+    string,
+    Workspace['templates'][number]['columns'][number]
+  >();
+  for (const template of templateChain(templates, tag)) {
+    for (const col of template.columns) {
+      columns.delete(col.name);
+      columns.set(col.name, col);
+    }
+  }
+  return [...columns.values()];
+}
+
+/** The tags a tag extends, nearest first. */
+export function templateAncestors(
+  templates: Workspace['templates'],
+  tag: string
+) {
+  return templateChain(templates, tag)
+    .slice(0, -1)
+    .reverse()
+    .map((t) => t.tag);
+}
+
 export function withTemplates(
   data: BlockData,
   templates: Workspace['templates']
@@ -132,8 +186,7 @@ export function withTemplates(
   const fields = new Map(data.fields.map((f) => [f.name, f]));
   const added: Field[] = [];
   for (const tag of data.tags) {
-    const template = templates.find((t) => t.tag === tag);
-    for (const col of template?.columns ?? []) {
+    for (const col of templateColumns(templates, tag)) {
       if (fields.has(col.name)) continue;
       const item = { ...col, value: '' };
       fields.set(item.name, item);
@@ -178,7 +231,25 @@ export function validateBlockData(data: BlockData, existing?: BlockData) {
   return parsed;
 }
 
-export function validateWorkspace(value: Workspace) {
+/** Whether a template extends itself, directly or through its ancestors. */
+function extendsItself(
+  templates: Workspace['templates'],
+  template: Workspace['templates'][number]
+) {
+  return (
+    template.extends !== undefined &&
+    (template.extends === template.tag ||
+      templateAncestors(templates, template.extends).includes(template.tag))
+  );
+}
+
+/**
+ * The workspace when it is valid. A template may not start extending a tag
+ * that leads back to it; a loop that concurrent edits already merged into
+ * `current` does not block other writes, and is repaired by changing a
+ * template's parent.
+ */
+export function validateWorkspace(value: Workspace, current?: Workspace) {
   const parsed = workspace.safeParse(value).data;
   if (
     !parsed ||
@@ -189,7 +260,10 @@ export function validateWorkspace(value: Workspace) {
     parsed.templates.some(
       (template) =>
         new Set(template.columns.map((column) => column.name)).size !==
-        template.columns.length
+          template.columns.length ||
+        (extendsItself(parsed.templates, template) &&
+          current?.templates.find((t) => t.tag === template.tag)?.extends !==
+            template.extends)
     )
   )
     return;
@@ -206,12 +280,14 @@ type Change =
       before: BlockData;
       value: BlockData;
       template?: Workspace;
+      /** The tag the saved template extends, if any. */
+      extends?: string;
     }
   | { kind: 'move'; row: BlockViewRow; value: CardPosition };
 
 function $changeWorkspace(before: Workspace, value: Workspace) {
   const current = $readWorkspace();
-  const checked = validateWorkspace(value);
+  const checked = validateWorkspace(value, current);
   if (
     !current ||
     !checked ||
@@ -236,13 +312,25 @@ function $changeProperties(change: Extract<Change, { kind: 'properties' }>) {
   if (template) {
     const tag = parsed.tags[0];
     if (!tag) return false;
-    const columns = parsed.fields.map(({ name, type }) => ({ name, type }));
+    const parent = change.extends || undefined;
+    // The tag keeps only the columns its parent does not already give, so a
+    // later change to the parent reaches it.
+    const inherited = new Map(
+      parent
+        ? templateColumns(template.templates, parent).map((c) => [c.name, c])
+        : []
+    );
+    const columns = parsed.fields
+      .map(({ name, type }) => ({ name, type }))
+      .filter((c) => inherited.get(c.name)?.type !== c.type);
     const templates = template.templates.slice();
+    const entry = parent ? { tag, extends: parent, columns } : { tag, columns };
     const index = templates.findIndex((t) => t.tag === tag);
+    const keep = columns.length > 0 || parent !== undefined;
     if (index >= 0) {
-      if (columns.length) templates[index] = { tag, columns };
+      if (keep) templates[index] = entry;
       else templates.splice(index, 1);
-    } else if (columns.length) templates.push({ tag, columns });
+    } else if (keep) templates.push(entry);
     if (!$changeWorkspace(template, { ...template, templates })) return false;
   }
   $writeRecords(node, 'blockTag', parsed.tags, (tag) => tag);

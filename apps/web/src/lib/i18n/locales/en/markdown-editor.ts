@@ -99,6 +99,9 @@ export default {
   wsTemplate: 'Reuse these fields for the first tag',
   wsTags: 'Tags, separated by commas',
   wsTemplates: 'Tags with fields',
+  wsExtends: 'Extends tag (inherits its fields)',
+  wsExtendsHint: 'Optional, for example Company',
+  wsExtendsCycle: 'A tag cannot extend itself or a tag that extends it.',
   wsChanged:
     'Data changed or the block is unavailable. Reopen to review the latest version.',
   wsInvalid: 'Check the field values and use unique names.',

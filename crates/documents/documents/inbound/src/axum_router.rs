@@ -27,6 +27,7 @@
 //! - `GET`/`PUT /{document_id}/team_share` — get/set the document's team-share state
 //! - `GET`/`PUT /{document_id}/skill_description` — get/set when to use a skill
 //! - `PUT /{document_id}/objects/{node_id}` — register a block as a document object
+//! - `POST /{document_id}/objects/{node_id}/move` — record that a block moved to another document
 //! - `GET /objects/{object_id}` — resolve a document object's permanent link
 //! - `POST /upload` — create a document from the request body's raw bytes
 //! - `POST /create_markdown` — create and initialize a markdown document
@@ -127,7 +128,9 @@ use self::{
     create_document::create_document_handler,
     create_task::create_task_handler,
     delete_document::delete_document_handler,
-    document_objects::{get_document_object_handler, register_document_object_handler},
+    document_objects::{
+        get_document_object_handler, move_document_object_handler, register_document_object_handler,
+    },
     edit_document::edit_document_handler,
     get_branch_name::get_branch_name_handler,
     get_cached_snapshot_url::get_cached_snapshot_url_handler,
@@ -605,6 +608,10 @@ where
         .route(
             "/{document_id}/objects/{node_id}",
             axum::routing::put(register_document_object_handler::<T, Svc, Auth, Adapters>),
+        )
+        .route(
+            "/{document_id}/objects/{node_id}/move",
+            axum::routing::post(move_document_object_handler::<T, Svc, Auth, Adapters>),
         )
         .layer(middleware::from_fn_with_state(
             state.clone(),
