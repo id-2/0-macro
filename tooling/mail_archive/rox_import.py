@@ -26,6 +26,7 @@ MANIFEST_LIMIT = 2 * 1024 * 1024
 # The service applies Inbox, Sent and Drafts itself; any other system label ID
 # as a folder name would collide with the mailbox's own system labels.
 RESERVED_FOLDERS = {"TRASH", "SPAM", "UNREAD", "STARRED", "IMPORTANT"}
+LABEL_NAME_LIMIT = 255
 JOB_STATES = ("planned", "running", "paused", "completed", "cancelled")
 
 
@@ -168,12 +169,23 @@ def manifest_from_rows(rows, target, job_id, fallback):
             for folder in row["folders"]
         ):
             raise TransferError("invalid_folder_mapping")
+    return manifest
+
+
+def check_new_folders(manifest):
+    """Refuse folders the service cannot rebuild, only when planning a new job.
+
+    A saved plan is never re-validated this way, so an older frozen plan stays
+    resumable; the service keeps such paths as provenance only.
+    """
+    for row in manifest["entries"]:
         if any(
-            folder in RESERVED_FOLDERS or folder.startswith("CATEGORY_")
+            folder in RESERVED_FOLDERS
+            or folder.startswith("CATEGORY_")
+            or len(folder) > LABEL_NAME_LIMIT
             for folder in row["folders"]
         ):
             raise TransferError("reserved_folder_name")
-    return manifest
 
 
 def plan(db, output, api, target, mapping=None, fallback=None):
@@ -193,6 +205,7 @@ def plan(db, output, api, target, mapping=None, fallback=None):
         raise TransferError("archive_changed")
     created = dt.datetime.now(dt.UTC).isoformat()
     manifest = manifest_from_rows(rows, target, job_uuid(), fallback or created)
+    check_new_folders(manifest)
     value = {
         "version": 1,
         "kind": "rox_historical_import",

@@ -650,7 +650,7 @@ impl ImportRepository for EmailPgRepo {
             let kinds: Vec<String> = labels.iter().map(|(_, kind)| (*kind).into()).collect();
             // Sorted inserts keep concurrent imports into one mailbox in the
             // same unique-index order; an existing label is reused as is.
-            sqlx::query(
+            sqlx::query!(
                 r#"
                 INSERT INTO email_labels (id, link_id, provider_label_id, name, type)
                 SELECT id, $2, label, label, kind::email_label_type_enum
@@ -658,15 +658,17 @@ impl ImportRepository for EmailPgRepo {
                 ORDER BY label
                 ON CONFLICT (link_id, provider_label_id) DO NOTHING
             "#,
+                &ids,
+                job.target_link_id,
+                &names,
+                &kinds
             )
-            .bind(&ids)
-            .bind(job.target_link_id)
-            .bind(&names)
-            .bind(&kinds)
             .execute(&mut *tx)
             .await
             .map_err(database)?;
         }
+        // Historical mail from Sent is sent mail; it is never queued again.
+        message.is_sent = labels.iter().any(|(id, _)| *id == "SENT");
         message.labels = labels
             .iter()
             .map(|(name, _)| Label {

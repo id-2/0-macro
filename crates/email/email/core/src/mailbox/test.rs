@@ -318,12 +318,12 @@ mod historical_import {
         ] {
             assert_eq!(import_destination(folder), expected, "{folder}");
         }
+        let long = format!("{}/{}", "a".repeat(150), "b".repeat(150));
+        assert_eq!(import_destination(&long), None);
+        // Frozen manifests stay valid; such paths remain provenance only.
         let mut input = manifest();
-        input.entries[0].folders = vec!["Work".into(), "SPAM".into()];
-        assert!(matches!(
-            validate_manifest(&input),
-            Err(ImportError::Invalid(_))
-        ));
+        input.entries[0].folders = vec!["Work".into(), "SPAM".into(), long];
+        assert!(validate_manifest(&input).is_ok());
     }
     #[test]
     fn manifest_enforces_message_count_and_total_byte_limits() {

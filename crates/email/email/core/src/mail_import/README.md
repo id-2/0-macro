@@ -27,9 +27,11 @@ labels; `Archive` means All Mail only. Every other path becomes a user label
 with the same `/`-separated name, created when missing and reused when present,
 so one message can carry several labels and nested folders keep their tree. A
 path equal to another system label ID (`TRASH`, `SPAM`, `UNREAD`, `STARRED`,
-`IMPORTANT`, `CATEGORY_*`) is rejected; such a path in a manifest frozen before
-folders were applied remains provenance only. A source draft gets the Drafts
-label without the sendable draft state. This stage does not rename existing
+`IMPORTANT`, `CATEGORY_*`) or longer than the 255-character label name remains
+provenance only; manifests are not rejected for it, so earlier jobs stay
+resumable, and the CLI refuses such paths when planning a new job. Mail from
+Sent is marked sent. A source draft gets the Drafts label without the sendable
+draft state. This stage does not rename existing
 folders, preserve a provider's conversation grouping, or provision a mail host.
 Existing first-party sending, incoming delivery and local message actions
 remain available through their normal paths.

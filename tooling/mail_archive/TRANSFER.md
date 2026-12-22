@@ -329,9 +329,11 @@ the target's folders: `Inbox` (any ASCII case), `Sent` and `Drafts` are the
 mailbox's system folders, `Archive` is All Mail only, and every other path is a
 label with the same name, so one message can carry several labels and nested
 folders keep their tree. A path equal to another system label ID (`TRASH`,
-`SPAM`, `UNREAD`, `STARRED`, `IMPORTANT`, `CATEGORY_*`) is refused before an
-API write; map it to another name in the source step. A source draft lands in
-Drafts but never becomes sendable. Draft, sent, deleted and custom keywords are
+`SPAM`, `UNREAD`, `STARRED`, `IMPORTANT`, `CATEGORY_*`) or longer than 255
+characters is refused when a new plan is made; map it to another name in the
+source step. An already saved plan stays resumable, and the service keeps such
+a path as provenance only. Mail from Sent is marked sent. A source draft lands
+in Drafts but never becomes sendable. Draft, sent, deleted and custom keywords are
 not applied as flags. The plan lists those keywords in `unapplied_keywords`,
 and keeps the source metadata.
 
@@ -569,8 +571,9 @@ manifest_changed
 unsupported_date_precision
 >>> reserved = copy.deepcopy(saved["source_rows"])
 >>> reserved[0]["mailboxes"] = ["TRASH"]
+>>> frozen = rox_import.manifest_from_rows(reserved, saved["manifest"]["target_link_id"], saved["manifest"]["id"], saved["manifest"]["fallback_received_at"])
 >>> try:
-...     rox_import.manifest_from_rows(reserved, saved["manifest"]["target_link_id"], saved["manifest"]["id"], saved["manifest"]["fallback_received_at"])
+...     rox_import.check_new_folders(frozen)
 ... except TransferError as error:
 ...     print(error)
 reserved_folder_name
