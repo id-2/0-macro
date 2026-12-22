@@ -35,6 +35,46 @@ pub struct CreateImport {
     pub entries: Vec<ImportEntry>,
     #[serde(deserialize_with = "received_date")]
     pub fallback_received_at: DateTime<Utc>,
+    /// Omitted by one-off archives. A source-keyed job records the folder
+    /// cursors its snapshot covers, and an occurrence key already imported
+    /// by an earlier job of the same source never creates a second message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ImportSource>,
+}
+
+/// The source account an archive was read from and how far it was read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportSource {
+    /// Opaque, stable account identity chosen by the source adapter.
+    pub key: String,
+    /// One cursor per read source folder; Gmail reads only All Mail.
+    #[schema(max_items = 256)]
+    pub folders: Vec<ImportSourceFolder>,
+}
+
+/// IMAP folder position: every UID up to `last_uid` under `uidvalidity` was
+/// in the snapshot. A different UIDVALIDITY invalidates the position.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportSourceFolder {
+    /// Opaque folder reference chosen by the source adapter.
+    pub folder: String,
+    #[schema(minimum = 1)]
+    pub uidvalidity: u32,
+    /// Zero when the folder was empty.
+    pub last_uid: u32,
+}
+
+/// The positions completed, not rolled back, jobs of one source cover.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ImportSourceCursor {
+    pub source_key: String,
+    pub target_link_id: Uuid,
+    /// The highest covered UID per folder and UIDVALIDITY. A catch-up reads
+    /// only later UIDs of a folder whose UIDVALIDITY still matches; any other
+    /// folder is read in full and deduplicated by occurrence key.
+    pub folders: Vec<ImportSourceFolder>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -45,6 +85,8 @@ pub enum ImportState {
     Paused,
     Completed,
     Cancelled,
+    /// Terminal: the messages this job created and nobody changed are gone.
+    RolledBack,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -79,8 +121,50 @@ pub struct ImportItem {
     /// A committed occurrence stays imported after its message is deleted.
     /// Retrying never recreates it.
     pub deleted: bool,
+    /// An earlier job of the same source already imported this occurrence;
+    /// the IDs name that message and this job created nothing.
+    #[serde(default)]
+    pub duplicate: bool,
+    /// What rolling the job back did with this imported occurrence.
+    #[serde(default)]
+    pub rollback: Option<ImportRollbackOutcome>,
     /// Stable, bounded error code; no MIME, credentials or provider diagnostics.
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportRollbackOutcome {
+    /// The unchanged message this job created was removed.
+    Removed,
+    /// The owner moved, labelled, starred or replied to it; it was kept.
+    KeptChanged,
+    /// Another job created the message; it was kept.
+    KeptDuplicate,
+    /// The owner had already deleted the message.
+    AlreadyDeleted,
+}
+
+/// One imported message a rollback keeps because its owner changed it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ImportRollbackKept {
+    pub key: String,
+    pub message_id: Uuid,
+}
+
+/// The rollback of one job. A preview counts what a rollback would do now;
+/// after the rollback the same report is read from the durable outcomes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ImportRollbackReport {
+    pub job_id: Uuid,
+    pub state: ImportState,
+    /// True when nothing was removed yet.
+    pub preview: bool,
+    pub removed: u32,
+    pub duplicates: u32,
+    pub already_deleted: u32,
+    /// Messages changed since import, which a rollback never removes.
+    pub kept: Vec<ImportRollbackKept>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
@@ -89,6 +173,9 @@ pub struct ImportCounts {
     pub pending: u32,
     pub imported: u32,
     pub failed: u32,
+    /// Imported occurrences an earlier job of the same source had created.
+    #[serde(default)]
+    pub duplicates: u32,
     pub total_bytes: u64,
     pub imported_bytes: u64,
 }
@@ -102,6 +189,9 @@ pub struct ImportJob {
     pub entries: Vec<ImportItem>,
     pub counts: ImportCounts,
     pub fallback_received_at: DateTime<Utc>,
+    /// The frozen source cursor, when the archive came from a keyed source.
+    #[serde(default)]
+    pub source: Option<ImportSource>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

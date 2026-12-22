@@ -280,7 +280,138 @@ mod historical_import {
                 is_starred: false,
                 folders: vec!["Archive/2024".into()],
             }],
+            source: None,
         }
+    }
+    #[test]
+    fn source_cursor_is_bounded_and_opaque() {
+        let mut input = manifest();
+        input.source = Some(ImportSource {
+            key: "a".repeat(64),
+            folders: vec![ImportSourceFolder {
+                folder: "b".repeat(64),
+                uidvalidity: 7,
+                last_uid: 0,
+            }],
+        });
+        assert!(validate_manifest(&input).is_ok());
+        let source = input.source.as_mut().unwrap();
+        source.folders.push(source.folders[0].clone());
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+        let source = input.source.as_mut().unwrap();
+        source.folders.pop();
+        source.folders[0].uidvalidity = 0;
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+        let source = input.source.as_mut().unwrap();
+        source.folders[0].uidvalidity = 7;
+        source.key = "INBOX/Sent".into();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+        // A one-off archive keeps its legacy manifest bytes.
+        let legacy = manifest();
+        assert!(
+            !serde_json::to_value(&legacy)
+                .unwrap()
+                .as_object()
+                .unwrap()
+                .contains_key("source")
+        );
+    }
+    #[test]
+    fn rollback_removes_only_unchanged_messages_and_repeats_as_a_no_op() {
+        let mut entry = manifest().entries.remove(0);
+        entry.folders = vec!["Inbox".into(), "Archive/2024".into()];
+        let unchanged = RollbackFacts {
+            exists: true,
+            labels: vec!["INBOX".into(), "Archive/2024".into(), "UNREAD".into()],
+            is_starred: false,
+            alone_in_thread: true,
+            replied_to: false,
+        };
+        assert_eq!(
+            rollback_outcome(&entry, &unchanged),
+            ImportRollbackOutcome::Removed,
+            "reading the message is not a change"
+        );
+        for changed in [
+            RollbackFacts {
+                labels: vec!["Archive/2024".into()],
+                ..unchanged.clone()
+            },
+            RollbackFacts {
+                labels: vec!["INBOX".into(), "Archive/2024".into(), "Work".into()],
+                ..unchanged.clone()
+            },
+            RollbackFacts {
+                is_starred: true,
+                ..unchanged.clone()
+            },
+            RollbackFacts {
+                alone_in_thread: false,
+                ..unchanged.clone()
+            },
+            RollbackFacts {
+                replied_to: true,
+                ..unchanged.clone()
+            },
+        ] {
+            assert_eq!(
+                rollback_outcome(&entry, &changed),
+                ImportRollbackOutcome::KeptChanged
+            );
+        }
+        assert_eq!(
+            rollback_outcome(&entry, &RollbackFacts::default()),
+            ImportRollbackOutcome::AlreadyDeleted
+        );
+        for state in [
+            ImportState::Planned,
+            ImportState::Running,
+            ImportState::Paused,
+        ] {
+            assert!(matches!(
+                rollback_state(state),
+                Err(ImportError::Conflict(_))
+            ));
+        }
+        assert!(!rollback_state(ImportState::Completed).unwrap());
+        assert!(!rollback_state(ImportState::Cancelled).unwrap());
+        assert!(rollback_state(ImportState::RolledBack).unwrap());
+        assert!(matches!(
+            transition(ImportState::RolledBack, ImportAction::Start),
+            Err(ImportError::Conflict(_))
+        ));
+        let kept = Uuid::now_v7();
+        let report = rollback_report(
+            Uuid::now_v7(),
+            ImportState::RolledBack,
+            false,
+            [
+                ("a", Some(Uuid::now_v7()), ImportRollbackOutcome::Removed),
+                ("b", Some(kept), ImportRollbackOutcome::KeptChanged),
+                ("c", Some(Uuid::now_v7()), ImportRollbackOutcome::KeptDuplicate),
+                ("d", Some(Uuid::now_v7()), ImportRollbackOutcome::AlreadyDeleted),
+            ],
+        );
+        assert_eq!(
+            (report.removed, report.duplicates, report.already_deleted),
+            (1, 1, 1)
+        );
+        assert_eq!(
+            report.kept,
+            [ImportRollbackKept {
+                key: "b".into(),
+                message_id: kept
+            }]
+        );
     }
     #[test]
     fn immutable_manifest_rejects_duplicate_occurrences_and_unsafe_paths() {
@@ -525,6 +656,22 @@ mod historical_import {
         ) -> Result<(), ImportError> {
             Ok(())
         }
+        async fn source_cursor(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: &str,
+        ) -> Result<ImportSourceCursor, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
+        async fn rollback(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: bool,
+        ) -> Result<ImportRollbackReport, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
     }
 
     struct UnusedImportStorage;
@@ -593,10 +740,13 @@ mod historical_import {
                 message_id: Some(message_id),
                 thread_id: Some(Uuid::now_v7()),
                 deleted: true,
+                duplicate: false,
+                rollback: None,
                 error: None,
             }],
             counts: ImportCounts::default(),
             fallback_received_at: input.fallback_received_at,
+            source: None,
             created_at: input.fallback_received_at,
             updated_at: input.fallback_received_at,
         };
@@ -662,6 +812,8 @@ mod historical_import {
                 message_id: None,
                 thread_id: None,
                 deleted: false,
+                duplicate: false,
+                rollback: None,
                 error: None,
             }],
             counts: ImportCounts {
@@ -671,6 +823,7 @@ mod historical_import {
                 ..Default::default()
             },
             fallback_received_at: input.fallback_received_at,
+            source: None,
             created_at: input.fallback_received_at,
             updated_at: input.fallback_received_at,
         };

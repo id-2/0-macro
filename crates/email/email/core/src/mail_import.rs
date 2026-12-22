@@ -15,6 +15,7 @@ pub const MAX_IMPORT_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_IMPORT_TOTAL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_IMPORT_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
 pub const IMPORT_LIST_LIMIT: i64 = 20;
+pub const MAX_IMPORT_SOURCE_FOLDERS: usize = 256;
 const MAX_CONCURRENT_IMPORT_UPLOADS: usize = 2;
 
 #[derive(Debug, thiserror::Error)]
@@ -87,18 +88,13 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
             "received dates must use at most microsecond precision",
         ));
     }
+    if let Some(source) = &manifest.source {
+        validate_source(source)?;
+    }
     let mut keys = HashSet::new();
     let mut size = 0_u64;
     for entry in &manifest.entries {
-        if entry.key.is_empty()
-            || entry.key.len() > 128
-            || !entry
-                .key
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
-            || matches!(entry.key.as_str(), "." | "..")
-            || !keys.insert(&entry.key)
-        {
+        if !valid_key(&entry.key) || !keys.insert(&entry.key) {
             return Err(ImportError::Invalid(
                 "occurrence keys must be unique and URL-safe",
             ));
@@ -142,6 +138,35 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
     Ok(())
 }
 
+/// Occurrence, source and folder references share one URL-safe alphabet.
+pub fn valid_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 128
+        && key
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+        && !matches!(key, "." | "..")
+}
+
+fn validate_source(source: &ImportSource) -> Result<(), ImportError> {
+    if !valid_key(&source.key) {
+        return Err(ImportError::Invalid("source key must be URL-safe"));
+    }
+    if source.folders.len() > MAX_IMPORT_SOURCE_FOLDERS {
+        return Err(ImportError::Invalid("too many source folders"));
+    }
+    let mut folders = HashSet::new();
+    for folder in &source.folders {
+        if !valid_key(&folder.folder) || !folders.insert(&folder.folder) || folder.uidvalidity == 0
+        {
+            return Err(ImportError::Invalid(
+                "source folders must be unique and carry a UIDVALIDITY",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Where one manifest folder lands in the target mailbox.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportDestination<'a> {
@@ -173,6 +198,111 @@ pub fn import_destination(folder: &str) -> Option<ImportDestination<'_>> {
         _ if system_labels::is_system(folder) => return None,
         _ => ImportDestination::User(folder),
     })
+}
+
+/// The provider label IDs an occurrence gets when committed: sorted, unique,
+/// with the system label or `User` kind each one is created as.
+pub fn import_labels(folders: &[String]) -> Vec<(&str, &'static str)> {
+    let mut labels: Vec<(&str, &'static str)> = folders
+        .iter()
+        .filter_map(|folder| match import_destination(folder)? {
+            ImportDestination::System(id) => Some((id, "System")),
+            ImportDestination::User(name) => Some((name, "User")),
+            ImportDestination::Archive => None,
+        })
+        .collect();
+    labels.sort_unstable();
+    labels.dedup();
+    labels
+}
+
+/// Rollback acts only on a finished job; a repeat is a no-op.
+/// Returns whether the job was already rolled back.
+pub fn rollback_state(state: ImportState) -> Result<bool, ImportError> {
+    match state {
+        ImportState::Completed | ImportState::Cancelled => Ok(false),
+        ImportState::RolledBack => Ok(true),
+        _ => Err(ImportError::Conflict(
+            "cancel or finish the import before rolling it back",
+        )),
+    }
+}
+
+/// What a rollback sees of one message this job created, read under lock.
+#[derive(Debug, Clone, Default)]
+pub struct RollbackFacts {
+    pub exists: bool,
+    /// Provider label IDs currently on the message.
+    pub labels: Vec<String>,
+    pub is_starred: bool,
+    /// The message is still the only message of the thread it was imported into.
+    pub alone_in_thread: bool,
+    /// Another message replies to it.
+    pub replied_to: bool,
+}
+
+/// Remove an imported message only when its owner left it as imported: same
+/// labels (read state aside), same star, and no reply or other thread message.
+pub fn rollback_outcome(entry: &ImportEntry, facts: &RollbackFacts) -> ImportRollbackOutcome {
+    use email_types::service::label::system_labels;
+    if !facts.exists {
+        return ImportRollbackOutcome::AlreadyDeleted;
+    }
+    let mut labels: Vec<&str> = facts
+        .labels
+        .iter()
+        .map(String::as_str)
+        .filter(|label| *label != system_labels::UNREAD)
+        .collect();
+    labels.sort_unstable();
+    labels.dedup();
+    let imported: Vec<&str> = import_labels(&entry.folders)
+        .into_iter()
+        .map(|(label, _)| label)
+        .collect();
+    if labels != imported
+        || facts.is_starred != entry.is_starred
+        || !facts.alone_in_thread
+        || facts.replied_to
+    {
+        ImportRollbackOutcome::KeptChanged
+    } else {
+        ImportRollbackOutcome::Removed
+    }
+}
+
+/// Summarize per-occurrence rollback outcomes.
+pub fn rollback_report<'a>(
+    job_id: Uuid,
+    state: ImportState,
+    preview: bool,
+    outcomes: impl IntoIterator<Item = (&'a str, Option<Uuid>, ImportRollbackOutcome)>,
+) -> ImportRollbackReport {
+    let mut report = ImportRollbackReport {
+        job_id,
+        state,
+        preview,
+        removed: 0,
+        duplicates: 0,
+        already_deleted: 0,
+        kept: Vec::new(),
+    };
+    for (key, message_id, outcome) in outcomes {
+        match outcome {
+            ImportRollbackOutcome::Removed => report.removed += 1,
+            ImportRollbackOutcome::KeptDuplicate => report.duplicates += 1,
+            ImportRollbackOutcome::AlreadyDeleted => report.already_deleted += 1,
+            ImportRollbackOutcome::KeptChanged => {
+                if let Some(message_id) = message_id {
+                    report.kept.push(ImportRollbackKept {
+                        key: key.into(),
+                        message_id,
+                    });
+                }
+            }
+        }
+    }
+    report
 }
 
 fn valid_folder(folder: &str) -> bool {
@@ -283,6 +413,21 @@ pub trait ImportRepository: Send + Sync + 'static {
         code: &'static str,
         state: ImportItemState,
     ) -> impl Future<Output = Result<(), ImportError>> + Send;
+    /// Positions of the owner's completed jobs for one source and mailbox.
+    fn source_cursor(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        target_link_id: Uuid,
+        source_key: &str,
+    ) -> impl Future<Output = Result<ImportSourceCursor, ImportError>> + Send;
+    /// Classify, and unless `preview`, remove under the link and job locks
+    /// the unchanged messages this job created. Idempotent.
+    fn rollback(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        preview: bool,
+    ) -> impl Future<Output = Result<ImportRollbackReport, ImportError>> + Send;
 }
 
 pub trait ImportParser: Send + Sync + 'static {
@@ -353,6 +498,27 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
         action: ImportAction,
     ) -> Result<ImportJob, ImportError> {
         self.repository.control(actor, id, action).await
+    }
+    pub async fn source_cursor(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        target_link_id: Uuid,
+        source_key: &str,
+    ) -> Result<ImportSourceCursor, ImportError> {
+        if !valid_key(source_key) {
+            return Err(ImportError::Invalid("source key must be URL-safe"));
+        }
+        self.repository
+            .source_cursor(actor, target_link_id, source_key)
+            .await
+    }
+    pub async fn rollback(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        preview: bool,
+    ) -> Result<ImportRollbackReport, ImportError> {
+        self.repository.rollback(actor, id, preview).await
     }
     pub async fn upload(
         &self,
