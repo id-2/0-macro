@@ -27,6 +27,7 @@ pub mod canvas;
 #[cfg(feature = "ai_tools")]
 pub mod comments;
 pub mod content;
+pub mod document_object;
 pub mod docx_export;
 
 /// A Word document's live paragraphs, as served to search.
