@@ -8,6 +8,7 @@ import agentControls from './en/agent-controls';
 import agentCreator from './en/agent-creator';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
+import agentObjectAccess from './en/agent-object-access';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
 import agentSetup from './en/agent-setup';
@@ -310,6 +311,7 @@ export default {
   scheduling,
   searchOperators,
   searchResults,
+  agentObjectAccess,
   settingsAgents,
   settingsBilling,
   settingsDownloads,

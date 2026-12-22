@@ -1,4 +1,5 @@
 import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
+import { ObjectAccessRequests } from '@app/features/agent-requests/views/object-access-requests';
 import {
   type AgentKind,
   isCoderHarness,
@@ -557,6 +558,7 @@ export function Agents(props: {
             </SettingsSurface>
           </section>
 
+          <ObjectAccessRequests />
           <CodingPreferencesSetting />
           <AutoArchiveSetting />
         </SettingsPage>
