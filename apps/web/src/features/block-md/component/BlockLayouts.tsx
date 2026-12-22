@@ -19,6 +19,7 @@ import { BlockCard, EditBlock, OpenBlock } from './BlockCard';
 import { BlockReferenceButton } from './BlockReferences';
 import {
   calendarMonth,
+  dayNumber,
   dayValue,
   kanbanField,
   type OutlineNode,
@@ -130,14 +131,17 @@ export function BlockKanban(
     new Map()
   );
   const limit = (column: string) => limits().get(column) ?? COLUMN_PAGE;
-  // A column stays a drop target after its last card leaves it, and a
-  // property's columns always include one that clears it.
+  // On a board that edits, a column stays a drop target after its last card
+  // leaves it, and a property's columns always include one that clears it.
+  // A read-only board shows only the values it currently reads.
   const columns = createMemo(
     (previous: { group: string; columns: string[] }) => {
-      const kept = previous.group === props.group ? previous.columns : [];
+      const editing = !!props.onField && !!kanbanField(props.group);
+      const kept =
+        editing && previous.group === props.group ? previous.columns : [];
       const next = new Set(kept);
       for (const column of props.groups.keys()) next.add(column);
-      if (kanbanField(props.group)) next.add('');
+      if (editing) next.add('');
       return { group: props.group, columns: [...next] };
     },
     { group: props.group, columns: [] }
@@ -311,7 +315,7 @@ export function BlockCalendar(
               </div>
             )}
           </For>
-          <Key each={month().days} by="value">
+          <Key each={month().days} by="day">
             {(day) => (
               <section
                 aria-label={formatDay(day().day, { dateStyle: 'full' })}
@@ -321,7 +325,9 @@ export function BlockCalendar(
                   'outline-2 -outline-offset-2 outline-edge-focus':
                     drag.over() === day().value,
                 }}
-                {...drag.target(day().value)}
+                {...(dayNumber(day().value) === undefined
+                  ? {}
+                  : drag.target(day().value))}
               >
                 <span
                   class="self-end px-1 text-xs tabular-nums"
@@ -444,11 +450,24 @@ export function BlockOutlineList(
   );
 }
 
+/** The keys of the visible rows when a filter hides any of all rows. */
+function shown(props: {
+  all: readonly BlockViewRow[];
+  rows: readonly BlockViewRow[];
+}) {
+  return props.rows.length === props.all.length
+    ? undefined
+    : new Set(props.rows.map((row) => row.key));
+}
+
 /** Each top-level section in its own column. */
 export function BlockLanes(
-  props: LayoutProps & { rows: readonly BlockViewRow[] }
+  props: LayoutProps & {
+    all: readonly BlockViewRow[];
+    rows: readonly BlockViewRow[];
+  }
 ) {
-  const data = createMemo(() => outlineLanes(props.rows));
+  const data = createMemo(() => outlineLanes(props.all, shown(props)));
   return (
     <Scroll orientation="both">
       <div class="flex min-h-full items-start gap-3 p-4">
@@ -503,10 +522,13 @@ const MIND_KEYS: Record<string, OutlineMove> = {
  * in or out moves it, with its children, in the document's outline.
  */
 export function BlockMindMap(
-  props: LayoutProps & { rows: readonly BlockViewRow[] }
+  props: LayoutProps & {
+    all: readonly BlockViewRow[];
+    rows: readonly BlockViewRow[];
+  }
 ) {
   let map!: HTMLDivElement;
-  const tree = createMemo(() => outlineTree(props.rows));
+  const tree = createMemo(() => outlineTree(props.all, shown(props)));
   const [selected, setSelected] = createSignal<string>();
   const current = createMemo(() =>
     props.rows.find((row) => row.key === selected())
@@ -555,8 +577,9 @@ export function BlockMindMap(
           onKeyDown={(event) => {
             const direction = MIND_KEYS[event.key];
             if (!event.altKey || !direction) return;
-            event.preventDefault();
             setSelected(row().key);
+            if (!options()?.[direction]) return;
+            event.preventDefault();
             move(direction);
           }}
         >

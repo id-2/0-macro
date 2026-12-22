@@ -87,7 +87,8 @@ describe('layout registry', () => {
     const key = (name: string) =>
       'blockView-' + encodeURIComponent(JSON.stringify(name));
     const table = { name: 'Table', config: defaultBlockViewConfig() };
-    const newer = { name: 'Globe', config: { layout: 'globe', zoom: 3 } };
+    // Stored key order differs from the schema's; the record stays as is.
+    const newer = { config: { zoom: 3, layout: 'globe' }, name: 'Globe' };
     snapshot.root.$ = {
       [key('Table')]: JSON.stringify([0, table]),
       [key('Globe')]: JSON.stringify([1, newer]),
@@ -95,6 +96,7 @@ describe('layout registry', () => {
     editor.setEditorState(editor.parseEditorState(snapshot));
     const before = editor.getEditorState().read($readWorkspace);
     expect(before).toEqual({ views: [table], later: [newer], templates: [] });
+    expect(JSON.stringify(before?.later)).toBe(JSON.stringify([newer]));
     if (!before) return;
     const value: Workspace = {
       ...before,
@@ -239,6 +241,26 @@ describe('outline layouts', () => {
         ],
       ],
       ['b', []],
+    ]);
+  });
+
+  it('keeps a filtered block in its own section', () => {
+    const rows = [at('A', 0), at('a1', 1), at('B', 0), at('b1', 1)];
+    const visible = new Set(['A', 'a1', 'b1']);
+    const shape = (nodes: ReturnType<typeof outlineTree>): unknown =>
+      nodes.map((n) => [n.row.key, shape(n.children)]);
+    expect(shape(outlineTree(rows, visible))).toEqual([
+      ['A', [['a1', []]]],
+      ['b1', []],
+    ]);
+    expect(
+      outlineLanes(rows, visible).lanes.map((l) => [
+        l.head.key,
+        l.rows.map((r) => r.key),
+      ])
+    ).toEqual([
+      ['A', ['a1']],
+      ['B', ['b1']],
     ]);
   });
 

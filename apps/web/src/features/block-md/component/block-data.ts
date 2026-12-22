@@ -58,10 +58,15 @@ const saved = z.strictObject({
 });
 // A view a newer version saved, such as one with a layout this version does
 // not have. It is not shown, and is written back unchanged.
-const later = z.looseObject({
+const laterShape = z.looseObject({
   name,
   config: z.looseObject({ layout: z.string() }),
 });
+// Keep the record exactly as stored: a reparsed copy orders its keys
+// differently, and writing it would overwrite a concurrent change.
+const later = z.custom<z.infer<typeof laterShape>>(
+  (value) => laterShape.safeParse(value).success
+);
 // Independent additions can cross the authoring limit after synchronization.
 // Keep the merged set readable and allow it to shrink back below the limit.
 const workspace = z.strictObject({

@@ -145,6 +145,7 @@ describe('layouts that move blocks', () => {
     dispose = render(
       () => (
         <BlockMindMap
+          all={[parent, child]}
           rows={[parent, child]}
           onOpen={() => {}}
           outline={{

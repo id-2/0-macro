@@ -29,6 +29,7 @@ import {
   Show,
   Switch,
 } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import {
   BlockCard,
   BlockTags,
@@ -163,19 +164,44 @@ function Toolbar(
       ref={toolbar}
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2"
     >
-      <Tabs<BlockLayout>
-        size="sm"
-        touch="grouped"
-        iconOnly={(size.width ?? 0) < 1100}
-        aria-label={t('markdownEditor.viewLayout')}
-        options={BLOCK_LAYOUTS.map((value) => ({
-          value,
-          label: LAYOUTS[value].label(),
-          icon: LAYOUTS[value].icon,
-        }))}
-        value={props.config.layout}
-        onChange={(layout) => update({ layout })}
-      />
+      {/* Every layout as a tab needs about 420 px even without labels. */}
+      <Show
+        when={(size.width ?? 0) >= 560}
+        fallback={
+          <Options
+            label={t('markdownEditor.viewLayout')}
+            icon={
+              <Dynamic
+                component={LAYOUTS[props.config.layout].icon}
+                class="size-4 touch:size-5"
+              />
+            }
+            choices={BLOCK_LAYOUTS.map((id) => ({
+              id,
+              label: LAYOUTS[id].label(),
+            }))}
+            value={props.config.layout}
+            onChange={(layout) => {
+              const next = BLOCK_LAYOUTS.find((id) => id === layout);
+              if (next) update({ layout: next });
+            }}
+          />
+        }
+      >
+        <Tabs<BlockLayout>
+          size="sm"
+          touch="grouped"
+          iconOnly={(size.width ?? 0) < 1100}
+          aria-label={t('markdownEditor.viewLayout')}
+          options={BLOCK_LAYOUTS.map((value) => ({
+            value,
+            label: LAYOUTS[value].label(),
+            icon: LAYOUTS[value].icon,
+          }))}
+          value={props.config.layout}
+          onChange={(layout) => update({ layout })}
+        />
+      </Show>
       <Tabs<'document' | 'workspace'>
         size="sm"
         touch="grouped"
@@ -671,6 +697,7 @@ export function BlockViews(props: ViewProps) {
           </Match>
           <Match when={props.config.layout === 'lanes'}>
             <BlockLanes
+              all={props.rows}
               rows={projection().visible}
               onOpen={props.onOpen}
               onEdit={props.onEdit}
@@ -678,6 +705,7 @@ export function BlockViews(props: ViewProps) {
           </Match>
           <Match when={props.config.layout === 'mindmap'}>
             <BlockMindMap
+              all={props.rows}
               rows={projection().visible}
               onOpen={props.onOpen}
               onEdit={props.onEdit}

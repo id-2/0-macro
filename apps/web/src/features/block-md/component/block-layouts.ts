@@ -151,9 +151,16 @@ export function timelineBars(
 
 export type OutlineNode = { row: BlockViewRow; children: OutlineNode[] };
 
-/** The rows as a tree by depth, in source order. A row deeper than the one
- * before it belongs to the nearest shallower row above it. */
-export function outlineTree(rows: readonly BlockViewRow[]) {
+/**
+ * The rows as a tree by depth, in source order. A row deeper than the one
+ * before it belongs to the nearest shallower row above it. The tree is built
+ * from every row; a hidden row's visible descendants take its place under
+ * its parent, so filtering never moves a block under another section.
+ */
+export function outlineTree(
+  rows: readonly BlockViewRow[],
+  visible?: ReadonlySet<string>
+) {
   const roots: OutlineNode[] = [];
   const path: OutlineNode[] = [];
   for (const row of rows) {
@@ -163,11 +170,26 @@ export function outlineTree(rows: readonly BlockViewRow[]) {
     (path.at(-1)?.children ?? roots).push(node);
     path.push(node);
   }
-  return roots;
+  if (!visible) return roots;
+  const prune = (nodes: OutlineNode[]): OutlineNode[] =>
+    nodes.flatMap((node) => {
+      const children = prune(node.children);
+      return visible.has(node.row.key)
+        ? [{ row: node.row, children }]
+        : children;
+    });
+  return prune(roots);
 }
 
-/** One lane per shallowest row, holding the rows below it until the next. */
-export function outlineLanes(rows: readonly BlockViewRow[]) {
+/**
+ * One lane per shallowest row, holding the rows below it until the next.
+ * Sections come from every row; a lane shows its heading whenever any of
+ * its visible blocks do.
+ */
+export function outlineLanes(
+  rows: readonly BlockViewRow[],
+  visible?: ReadonlySet<string>
+) {
   let top = Infinity;
   for (const row of rows) top = Math.min(top, row.depth);
   const lanes: { head: BlockViewRow; rows: BlockViewRow[] }[] = [];
@@ -176,7 +198,16 @@ export function outlineLanes(rows: readonly BlockViewRow[]) {
     if (row.depth === top || !lane) lanes.push({ head: row, rows: [] });
     else lane.rows.push(row);
   }
-  return { lanes, top };
+  if (!visible) return { lanes, top };
+  return {
+    lanes: lanes.flatMap((lane) => {
+      const shown = lane.rows.filter((row) => visible.has(row.key));
+      return visible.has(lane.head.key) || shown.length
+        ? [{ head: lane.head, rows: shown }]
+        : [];
+    }),
+    top,
+  };
 }
 
 /** The property a kanban moves cards between, when its columns are a
