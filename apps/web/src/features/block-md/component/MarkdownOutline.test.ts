@@ -619,6 +619,7 @@ import {
   type Workspace,
   withTemplates,
 } from './block-data';
+import { blockQueryRequest, WORKSPACE_ROW_LIMIT } from './block-query';
 
 describe('document block metadata', () => {
   function session() {
@@ -981,6 +982,50 @@ describe('document block metadata', () => {
     expect(peer.getEditorState().read(() => $getRoot().getTextContent())).toBe(
       'Before'
     );
+  });
+
+  it('reopens a saved view of unfinished tasks from every document as the same query', () => {
+    const { editor } = session();
+    const { editor: peer } = session();
+    const config = {
+      ...defaultBlockViewConfig(),
+      scope: 'workspace' as const,
+      tag: 'Задача',
+      group: 'field:Состояние',
+      rules: {
+        match: 'all' as const,
+        formulas: [],
+        conditions: [
+          {
+            column: 'field:Состояние',
+            op: 'equals' as const,
+            value: 'В работе',
+          },
+        ],
+      },
+    };
+    const value = {
+      views: [{ name: 'Незавершённые задачи', config }],
+      templates: [],
+    };
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'workspace',
+        before: { views: [], templates: [] },
+        value,
+      })
+    ).toBe(true);
+    peer.update(
+      () => $receiveWorkspace(editor.getEditorState().toJSON().root.$),
+      { discrete: true }
+    );
+    const reopened = peer.getEditorState().read($readWorkspace)?.views[0];
+    expect(reopened?.config).toEqual(config);
+    expect(reopened && blockQueryRequest(reopened.config)).toEqual({
+      tags: ['Задача'],
+      fields: [{ name: 'Состояние', op: 'any_of', values: ['В работе'] }],
+      limit: WORKSPACE_ROW_LIMIT,
+    });
   });
 });
 

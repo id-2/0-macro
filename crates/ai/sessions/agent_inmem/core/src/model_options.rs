@@ -112,15 +112,22 @@ pub fn reasoning_effort_config_option(
     .category(SessionConfigOptionCategory::ThoughtLevel)
 }
 
-/// Model discovery uses the same default session configuration as session/new.
+/// Model discovery uses the same default session configuration as session/new,
+/// so a new conversation shows where it will be processed before it starts.
 #[must_use]
 pub fn model_config_options(current: &str, models: &[&str]) -> Vec<SessionConfigOption> {
-    session_config_options(
+    let mut options = session_config_options(
         current,
         models,
         ReasoningEffort::default(),
         ModelSpeed::Standard,
-    )
+    );
+    options.push(crate::processing::processing_config_option(
+        crate::processing::Processing::default(),
+        current,
+        false,
+    ));
+    options
 }
 
 #[cfg(test)]

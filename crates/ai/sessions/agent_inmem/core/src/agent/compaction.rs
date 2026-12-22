@@ -6,7 +6,8 @@
 //! fast, cheap model writes it ([`SUMMARY_MODEL`]), after reading each image
 //! the summary covers in a call of its own, several at once. A session whose
 //! agent runs on its own key summarizes on the key instead, with the session's
-//! own model, the one model the key is sure to serve. When it is done, the
+//! own model, the one model the key is sure to serve; so does a session pinned
+//! to its model ([`crate::processing::Processing::Pinned`]). When it is done, the
 //! log records it ([`ContextSummaryNotification`]) and it takes the place of
 //! the entries it covers; whatever was said meanwhile stays as it was. A turn
 //! waits for its summary only when the conversation would leave it too
@@ -28,12 +29,8 @@ use agent_runtime_protocol_core::context::ContextSummaryNotification;
 use futures::StreamExt as _;
 
 use super::*;
+use crate::processing::SUMMARY_MODEL;
 use crate::session::{PendingSummary, SUMMARY_PREAMBLE, end_of_turn, splice_summary};
-
-/// The model summaries run on: fast, cheap, reads images, and has a
-/// million-token window. It is the free plan's model, so every owner may
-/// use it.
-pub(crate) const SUMMARY_MODEL: &str = "google/gemini-4-hydrogen";
 
 /// The share of the session model's context window, in percent, at which a
 /// summary starts.
@@ -608,9 +605,10 @@ fn transcript(covered: &[HistoryEntry], descriptions: &HashMap<String, String>) 
 }
 
 /// The model a summary runs on: Macro's [`SUMMARY_MODEL`] on Macro usage;
-/// on the agent's own key, the session's model, which the key serves.
+/// on the agent's own key, the session's model, which the key serves; in a
+/// pinned session, the session's model, the only one it may send data to.
 fn summary_model(state: &AgentState, funding: &TurnFunding) -> String {
-    if funding.agent_key().is_none() {
+    if funding.agent_key().is_none() && state.processing().allows_helpers() {
         return SUMMARY_MODEL.to_owned();
     }
     state
@@ -662,6 +660,7 @@ async fn complete(
         user_input: None,
         reviewer: None,
         funding: funding.clone(),
+        processing: state.processing(),
     });
     let mut text = String::new();
     loop {

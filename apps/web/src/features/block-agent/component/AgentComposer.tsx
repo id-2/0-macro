@@ -52,6 +52,8 @@ import {
 import {
   type EffortSelection,
   effortConfigOption,
+  PINNED_PROCESSING,
+  processingConfigOption,
   selectConfigOption,
 } from '../state/session-config';
 import { shownSessionModel, shownSessionModels } from '../state/session-model';
@@ -59,6 +61,7 @@ import {
   AgentInput,
   type AgentInputProps,
   ComposerNotice,
+  ProcessingPlacement,
   type QueuedPromptItem,
   QueuedPrompts,
 } from '../ui';
@@ -140,6 +143,14 @@ export function AgentComposer(props: {
     if (readOnly() || configuring()) return false;
     const model = resolveSelection(choice, runtimeModels());
     if (!model) return false;
+    // The runtime refuses it too; saying so here keeps the pick from looking
+    // like it failed for no reason.
+    if (pinned() && model !== metadata()?.model) {
+      toast.failure(
+        'Processing is pinned to the selected model. Allow helper models to change models.'
+      );
+      return false;
+    }
     const resetSpeed = !selection && isMacroHarness(session()?.harness);
     const speedRevision = preferredSpeedRevision();
     setConfiguring(true);
@@ -155,6 +166,39 @@ export function AgentComposer(props: {
           : 'The model settings could not be changed'
       );
       return false;
+    } finally {
+      setConfiguring(false);
+    }
+  };
+
+  /** Where the conversation is processed, as the runtime reports it. */
+  const processing = () =>
+    processingConfigOption(metadata()?.configOptions ?? []);
+  const changingProcessing = () => {
+    const option = processing();
+    return option ? changingConfig(messages(), option.id) : undefined;
+  };
+  /** Only what the runtime confirmed counts as pinned. */
+  const pinned = () => processing()?.currentValue === PINNED_PROCESSING;
+  // Sending waits until the runtime confirms the change, so no prompt goes
+  // out under a setting it refused.
+  const toggleProcessing = async () => {
+    const option = processing();
+    const model = metadata()?.model;
+    if (!option || !model || readOnly() || configuring()) return;
+    const value = option.options.find(
+      (choice) => choice.value !== option.currentValue
+    )?.value;
+    if (!value) return;
+    setConfiguring(true);
+    try {
+      await selectModel(model, { configId: option.id, value });
+    } catch (error) {
+      toast.failure(
+        error instanceof Error
+          ? error.message
+          : 'The processing setting could not be changed'
+      );
     } finally {
       setConfiguring(false);
     }
@@ -398,6 +442,16 @@ export function AgentComposer(props: {
         </div>
       </Show>
       <Show when={!ownerOnly()}>{usage.notice()}</Show>
+      <Show when={processing()?.description != null && !ownerOnly()}>
+        <ProcessingPlacement
+          description={processing()?.description ?? ''}
+          pinned={pinned()}
+          canToggle={(processing()?.options.length ?? 0) > 1}
+          changing={changingProcessing() !== undefined}
+          disabled={loadFailed() || readOnly() || pending() || configuring()}
+          onToggle={() => fireAndForget(toggleProcessing(), 'agent-composer')}
+        />
+      </Show>
       <Show when={resuming()}>
         <ComposerNotice text="Waking the agent's sandbox…" active />
       </Show>

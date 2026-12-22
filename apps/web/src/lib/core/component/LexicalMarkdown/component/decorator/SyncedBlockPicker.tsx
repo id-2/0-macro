@@ -66,7 +66,8 @@ export function SyncedBlockPicker(props: {
   );
 }
 
-function DocumentSearch(props: {
+/** Search the markdown documents the user can open, except the host. */
+export function DocumentSearch(props: {
   hostDocumentId?: string;
   onPick: (documentId: string) => void;
 }) {

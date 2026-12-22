@@ -49,6 +49,7 @@ use agent_inmem_core::auto_model::{AutoModelSelector, DefaultAutoModel, JevAutoM
 use agent_inmem_core::bot_context::{BotContext, BotContexts, NoBotContexts, SessionStates};
 use agent_inmem_core::engine::{AgentIdentity, ReplyDelivery, TurnEngine, TurnRequest};
 use agent_inmem_core::entity_routing::{EntityRoutingPolicy, NoEntityRouting};
+use agent_inmem_core::processing::OPENER_MODEL;
 use agent_inmem_core::skill_routing::{NoSkillRouting, SkillRoutingPolicy};
 use agent_inmem_core::tool_gate::{
     EXECUTE_CODE_TOOL, NativeToolGate, NativeToolVerdict, UngatedNativeTools,
@@ -613,21 +614,25 @@ async fn select_auto_model(
     }
 }
 
-// Only conversation turns load skills; summaries read no instructions.
+// Only conversation turns load skills; summaries read no instructions. The
+// routing classifier reads the request, so a pinned session routes none.
 async fn routes_skills(policy: &dyn SkillRoutingPolicy, request: &TurnRequest) -> bool {
     let Owner::User(owner) = &request.owner else {
         return false;
     };
     request.purpose == agent_inmem_core::engine::TurnPurpose::Conversation
+        && request.processing.allows_helpers()
         && policy.routes(owner).await
 }
 
-// Only a user's conversation turns route SDK entities; summaries read none.
+// Only a user's conversation turns route SDK entities; summaries read none,
+// and neither does a pinned session, whose request no classifier reads.
 async fn routes_entities(policy: &dyn EntityRoutingPolicy, request: &TurnRequest) -> bool {
     let Owner::User(owner) = &request.owner else {
         return false;
     };
     request.purpose == agent_inmem_core::engine::TurnPurpose::Conversation
+        && request.processing.allows_helpers()
         && policy.routes(owner).await
 }
 
@@ -833,8 +838,16 @@ async fn drive_turn(
         user_input,
         reviewer,
         funding,
+        processing,
     } = request;
     let started = tokio::time::Instant::now();
+    // A pinned session hands the conversation to no helper model or
+    // classifier: only the turn's own model reads it.
+    let cognition = base_context
+        .cognition_tool_context
+        .service
+        .as_ref()
+        .filter(|_| processing.allows_helpers());
 
     // A turn runs as a person: tools act with the owner's identity, the
     // memory is theirs, and usage is billed to them. A session owned by
@@ -878,6 +891,7 @@ async fn drive_turn(
         _ => None,
     };
     let opening = personal_bot.is_none()
+        && processing.allows_helpers()
         && should_open_turn(
             summarizing,
             &model,
@@ -906,7 +920,7 @@ async fn drive_turn(
     } else {
         tracing::info_span!(
             "agent.opener",
-            agent.opener.model = opener::MODEL,
+            agent.opener.model = OPENER_MODEL,
             agent.opener.outcome = tracing::field::Empty,
             agent.opener.verdict_ms = tracing::field::Empty,
             agent.opener.line_chars = tracing::field::Empty,
@@ -970,7 +984,7 @@ async fn drive_turn(
             agent_code_mode_core::select_documentation(
                 &owner,
                 request,
-                base_context.cognition_tool_context.service.as_ref(),
+                cognition,
                 if routed || unseen {
                     agent_code_mode_core::Guidance::Selected
                 } else {
@@ -1117,6 +1131,11 @@ async fn drive_turn(
         }
         None => usage_ctx,
     };
+    // A pinned turn runs on its model as named or fails: no gateway or
+    // default model stands in for it.
+    if !processing.allows_helpers() {
+        agent_loop = agent_loop.with_exact_model()?;
+    }
     let mut reviewed_tools = Vec::new();
     if let Some(reviewer) = reviewer.filter(|_| !summarizing) {
         reviewed_tools = toolset.user_tools.keys().cloned().collect();
@@ -1395,7 +1414,7 @@ fn opens_replies(
 
 /// Whether `opener::spawn` should race the turn's own model: never during
 /// summarization, Gemini-4 signed native replies, agent-funded turns, custom
-/// personas, or when the turn itself already runs on `opener::MODEL`.
+/// personas, or when the turn itself already runs on `OPENER_MODEL`.
 fn should_open_turn(
     summarizing: bool,
     model: &str,
@@ -1406,7 +1425,7 @@ fn should_open_turn(
 ) -> bool {
     !summarizing
         && !requires_gemini_4_client(model)
-        && !model.eq_ignore_ascii_case(opener::MODEL)
+        && !model.eq_ignore_ascii_case(OPENER_MODEL)
         && !has_agent_key
         && opens_replies(delivery, identity, instructions)
 }
