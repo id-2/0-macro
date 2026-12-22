@@ -301,6 +301,31 @@ mod historical_import {
         }
     }
     #[test]
+    fn folders_map_system_roles_and_reject_other_system_label_ids() {
+        use ImportDestination::*;
+        for (folder, expected) in [
+            ("INBOX", Some(System("INBOX"))),
+            ("Inbox", Some(System("INBOX"))),
+            ("Sent", Some(System("SENT"))),
+            ("Drafts", Some(System("DRAFT"))),
+            ("Archive", Some(Archive)),
+            ("Archive/2024", Some(User("Archive/2024"))),
+            ("Sent Items", Some(User("Sent Items"))),
+            ("Trash", Some(User("Trash"))),
+            ("TRASH", None),
+            ("UNREAD", None),
+            ("CATEGORY_SOCIAL", None),
+        ] {
+            assert_eq!(import_destination(folder), expected, "{folder}");
+        }
+        let mut input = manifest();
+        input.entries[0].folders = vec!["Work".into(), "SPAM".into()];
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+    }
+    #[test]
     fn manifest_enforces_message_count_and_total_byte_limits() {
         let mut input = manifest();
         input.entries[0].size = 0;

@@ -323,11 +323,17 @@ The historical import API accepts at most 1,000 occurrences, 2 GiB total and
 32 MiB per message per job. Use separate, explicitly reviewed archive batches
 for larger sources. A job preserves exact RFC 822 bytes and decoded attachments,
 the received date to PostgreSQL microsecond precision, read/starred flags,
-and source folder paths as provenance. Finer source date precision is refused
-before an API write, while the original MIME header stays untouched.
-It creates read-only history in All Mail. Source folders do not become a new
-folder tree; draft, sent, deleted and custom keywords are not applied. The plan
-lists those keywords in `unapplied_keywords`, and keeps the source metadata.
+and source folder paths. Finer source date precision is refused before an API
+write, while the original MIME header stays untouched. Source folders become
+the target's folders: `Inbox` (any ASCII case), `Sent` and `Drafts` are the
+mailbox's system folders, `Archive` is All Mail only, and every other path is a
+label with the same name, so one message can carry several labels and nested
+folders keep their tree. A path equal to another system label ID (`TRASH`,
+`SPAM`, `UNREAD`, `STARRED`, `IMPORTANT`, `CATEGORY_*`) is refused before an
+API write; map it to another name in the source step. A source draft lands in
+Drafts but never becomes sendable. Draft, sent, deleted and custom keywords are
+not applied as flags. The plan lists those keywords in `unapplied_keywords`,
+and keeps the source metadata.
 
 Create and review an offline plan. No target discovery or authentication occurs
 during this command. `--api` is the email service base URL; deployments that
@@ -561,6 +567,13 @@ manifest_changed
 ... except TransferError as error:
 ...     print(error)
 unsupported_date_precision
+>>> reserved = copy.deepcopy(saved["source_rows"])
+>>> reserved[0]["mailboxes"] = ["TRASH"]
+>>> try:
+...     rox_import.manifest_from_rows(reserved, saved["manifest"]["target_link_id"], saved["manifest"]["id"], saved["manifest"]["fallback_received_at"])
+... except TransferError as error:
+...     print(error)
+reserved_folder_name
 
 ```
 

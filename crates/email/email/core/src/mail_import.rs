@@ -131,6 +131,15 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
         if entry.folders.len() > 32 || entry.folders.iter().any(|folder| !valid_folder(folder)) {
             return Err(ImportError::Invalid("invalid source folder path"));
         }
+        if entry
+            .folders
+            .iter()
+            .any(|folder| import_destination(folder).is_none())
+        {
+            return Err(ImportError::Invalid(
+                "source folder names a reserved system label",
+            ));
+        }
     }
     if serde_json::to_vec(manifest)
         .map_err(|_| ImportError::Infrastructure)?
@@ -140,6 +149,34 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
         return Err(ImportError::TooLarge);
     }
     Ok(())
+}
+
+/// Where one manifest folder lands in the target mailbox.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImportDestination<'a> {
+    /// A system label of the mailbox, by provider label ID.
+    System(&'static str),
+    /// All Mail only, without a label.
+    Archive,
+    /// A user label named by the whole `/`-separated source path.
+    User(&'a str),
+}
+
+/// Source adapters name system roles `Inbox` (any ASCII case), `Sent`,
+/// `Drafts` and `Archive`; every other path is a user label of that name.
+/// `None` marks a path that would collide with another system label ID.
+pub fn import_destination(folder: &str) -> Option<ImportDestination<'_>> {
+    use email_types::service::label::system_labels;
+    Some(match folder {
+        _ if folder.eq_ignore_ascii_case(system_labels::INBOX) => {
+            ImportDestination::System(system_labels::INBOX)
+        }
+        "Sent" | system_labels::SENT => ImportDestination::System(system_labels::SENT),
+        "Drafts" | system_labels::DRAFT => ImportDestination::System(system_labels::DRAFT),
+        "Archive" => ImportDestination::Archive,
+        _ if system_labels::is_system(folder) => return None,
+        _ => ImportDestination::User(folder),
+    })
 }
 
 fn valid_folder(folder: &str) -> bool {

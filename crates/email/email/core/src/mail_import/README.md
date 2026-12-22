@@ -18,11 +18,21 @@ to 1000. The delimiter preflight is conservative: a text body with more than
 1024 lines starting `--` is rejected too. Header bounds use the first blank line,
 including archives whose headers and body use different line endings. The
 part-count and decoded-attachment budgets apply only to archive uploads; IMAP
-sync keeps its existing depth limit and parsing behavior. Folders are validated source-path
-provenance. This stage does not create or
-rename destination folders, preserve a provider's conversation grouping, or
-provision a mail host. Existing first-party sending, incoming delivery and
-local message actions remain available through their normal paths.
+sync keeps its existing depth limit and parsing behavior.
+
+Folders are validated destination paths, reconstructed in the commit
+transaction ([design](../../../../../../docs/design/mail-import-sources.md)).
+`Inbox` (any ASCII case), `Sent` and `Drafts` attach the mailbox's system
+labels; `Archive` means All Mail only. Every other path becomes a user label
+with the same `/`-separated name, created when missing and reused when present,
+so one message can carry several labels and nested folders keep their tree. A
+path equal to another system label ID (`TRASH`, `SPAM`, `UNREAD`, `STARRED`,
+`IMPORTANT`, `CATEGORY_*`) is rejected; such a path in a manifest frozen before
+folders were applied remains provenance only. A source draft gets the Drafts
+label without the sendable draft state. This stage does not rename existing
+folders, preserve a provider's conversation grouping, or provision a mail host.
+Existing first-party sending, incoming delivery and local message actions
+remain available through their normal paths.
 
 The manifest's received date wins. Manifest dates reject sub-microsecond
 precision because PostgreSQL stores microseconds; the original MIME is unchanged.

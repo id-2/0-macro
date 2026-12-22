@@ -23,6 +23,9 @@ from jmap_client import (
 from transfer import inventory, json_bytes, metadata, source_rows, utc, write_private
 
 MANIFEST_LIMIT = 2 * 1024 * 1024
+# The service applies Inbox, Sent and Drafts itself; any other system label ID
+# as a folder name would collide with the mailbox's own system labels.
+RESERVED_FOLDERS = {"TRASH", "SPAM", "UNREAD", "STARRED", "IMPORTANT"}
 JOB_STATES = ("planned", "running", "paused", "completed", "cancelled")
 
 
@@ -165,6 +168,11 @@ def manifest_from_rows(rows, target, job_id, fallback):
             for folder in row["folders"]
         ):
             raise TransferError("invalid_folder_mapping")
+        if any(
+            folder in RESERVED_FOLDERS or folder.startswith("CATEGORY_")
+            for folder in row["folders"]
+        ):
+            raise TransferError("reserved_folder_name")
     return manifest
 
 
