@@ -61,6 +61,9 @@ agent_approval_events = { workspace = true }
 agent_approvals_core = { workspace = true }
 agent_approvals_inbound = { workspace = true }
 agent_approvals_outbound = { workspace = true }
+agent_object_access_core = { workspace = true }
+agent_object_access_inbound = { workspace = true }
+agent_object_access_outbound = { workspace = true }
 async-trait = { workspace = true }
 agent_credentials = { workspace = true, features = ["postgres"] }
 initiative_description = { workspace = true }

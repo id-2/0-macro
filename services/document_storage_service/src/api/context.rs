@@ -1148,6 +1148,11 @@ pub(crate) struct ApiContext {
         passwords_inbound::agent_router::AgentRouterState<AuthorizationService>,
     pub agent_approvals_state:
         agent_approvals_inbound::router::ApprovalRouterState<AuthorizationService>,
+    /// Graded agent access to people's objects: agent requests and owner answers.
+    pub agent_object_access_state: agent_object_access_inbound::router::AccessRouterState<
+        AuthorizationService,
+        agent_object_access_outbound::PgAccessRepository,
+    >,
     /// Extension management API state: lifecycle and authority ports plus the shared credential boundary.
     pub extensions_state:
         extensions::inbound::http::router::ExtensionRouterState<AuthorizationService>,

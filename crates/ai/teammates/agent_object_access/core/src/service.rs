@@ -218,6 +218,21 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         Ok(request)
     }
 
+    /// One of the agent's own requests, as of now.
+    pub async fn agent_request(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        request: Uuid,
+    ) -> Result<AccessRequest, AccessError> {
+        let mut found = self
+            .repository
+            .request_of_agent(agent, request)
+            .await?
+            .ok_or(AccessError::NotFound)?;
+        found.status = found.status_at(Utc::now());
+        Ok(found)
+    }
+
     /// The person's open requests, newest first.
     pub async fn open_requests(
         &self,
