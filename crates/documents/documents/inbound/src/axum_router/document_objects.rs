@@ -8,7 +8,7 @@ use axum::{
     Extension, Json,
     body::Body,
     extract::{Path, State},
-    http::Request,
+    http::{Request, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -126,8 +126,7 @@ pub async fn register_document_object_handler<
     ),
     responses(
         (status = 200, body = DocumentObjectResponse),
-        (status = 401, body = model_error_response::ErrorResponse),
-        (status = 404, body = model_error_response::ErrorResponse),
+        (status = 404, description = "No such object, or the caller cannot view its document", body = model_error_response::ErrorResponse),
         (status = 500, body = model_error_response::ErrorResponse),
     )
 )]
@@ -143,7 +142,10 @@ pub async fn get_document_object_handler<
 }
 
 /// Load the object a `/objects/{object_id}` route names and the document that
-/// holds it, so the route's access check applies to that document.
+/// holds it, so the route's access check applies to that document. A missing
+/// object, a missing document and a refused caller all get the same 404 that
+/// names only the object, so a link reveals neither its document nor whether
+/// it exists.
 pub(super) async fn load_document_object<
     T: DocumentService,
     Svc: EntityAccessService,
@@ -155,25 +157,35 @@ pub(super) async fn load_document_object<
     mut request: Request<Body>,
     next: Next,
 ) -> Response {
-    let loaded: Result<_, DocumentError> = async {
-        let object = state
-            .document_objects
-            .get(object_id)
-            .await?
-            .ok_or_else(|| DocumentError::NotFound(object_id.to_string()))?;
-        let document = state
-            .service
-            .internal_get_basic_document(&object.document_id)
-            .await?;
-        Ok((object, document))
-    }
-    .await;
-    match loaded {
-        Ok((object, document)) => {
-            request.extensions_mut().insert(object);
-            request.extensions_mut().insert(document);
-            next.run(request).await
+    let not_found = || DocumentRejection(DocumentError::NotFound(object_id.to_string()));
+    let object = match state.document_objects.get(object_id).await {
+        Ok(Some(object)) => object,
+        Ok(None) => return not_found().into_response(),
+        Err(error) => return DocumentRejection(error).into_response(),
+    };
+    let document = match state
+        .service
+        .internal_get_basic_document(&object.document_id)
+        .await
+    {
+        Ok(document) => document,
+        Err(DocumentError::NotFound(_)) => return not_found().into_response(),
+        Err(error) => {
+            tracing::error!(error = ?error, %object_id, "unable to load the object's document");
+            return DocumentRejection(DocumentError::Internal(anyhow::anyhow!(
+                "unable to load document object {object_id}"
+            )))
+            .into_response();
         }
-        Err(error) => DocumentRejection(error).into_response(),
+    };
+    request.extensions_mut().insert(object);
+    request.extensions_mut().insert(document);
+    let response = next.run(request).await;
+    if matches!(
+        response.status(),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+    ) {
+        return not_found().into_response();
     }
+    response
 }

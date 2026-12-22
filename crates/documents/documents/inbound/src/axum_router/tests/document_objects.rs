@@ -108,13 +108,20 @@ async fn a_permanent_link_shows_nothing_to_someone_who_cannot_view_the_document(
         .await
         .unwrap();
 
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let body = response.into_body().collect().await.unwrap().to_bytes();
     let body = String::from_utf8_lossy(&body);
     assert!(
         !body.contains("doc-1") && !body.contains("block1"),
         "{body}"
     );
+    // Indistinguishable from a link that names no object.
+    let missing = router
+        .clone()
+        .oneshot(resolve_request(&Uuid::now_v7().to_string()))
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     assert_eq!(access.document_access_calls()[0].entity_id, "doc-1");
 }
 
