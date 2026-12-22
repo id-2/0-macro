@@ -405,13 +405,14 @@ function WorkspacePanel(props: WorkspaceProps) {
             <BlockProperties
               draft={entry}
               onCancel={closeProperties}
-              onSave={(value, template) => {
+              onSave={(value, template, parent) => {
                 const ok = editBlockData(editor, canEdit, {
                   kind: 'properties',
                   row: entry.row,
                   before: entry.data,
                   value,
                   template: template ? entry.workspace : undefined,
+                  extends: parent,
                 });
                 if (ok) closeProperties();
                 return ok;
