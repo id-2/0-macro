@@ -92,4 +92,73 @@ impl DocumentObjectRegistry for PgDocumentObjects {
         .context("get document object")?;
         row.map(TryInto::try_into).transpose()
     }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn relocate(
+        &self,
+        from_document_id: &str,
+        node_id: &NodeId,
+        to_document_id: &str,
+        to_node_id: &NodeId,
+    ) -> Result<Option<DocumentObject>, DocumentError> {
+        let concurrent = |error: sqlx::Error, action: &'static str| match &error {
+            // Registered in the new document meanwhile, or moved the other
+            // way at once (a deadlock Postgres broke): the caller retries.
+            sqlx::Error::Database(db)
+                if db.is_unique_violation() || db.code().as_deref() == Some("40P01") =>
+            {
+                DocumentError::Conflict("the block's object changed meanwhile".to_owned())
+            }
+            _ => DocumentError::from(anyhow::Error::new(error).context(action)),
+        };
+        let mut tx = self.pool.begin().await.context("begin relocate")?;
+        // Lock the moving object first, so two moves of one block serialize.
+        let moving = sqlx::query_scalar!(
+            r#"
+            SELECT id
+            FROM document_object
+            WHERE document_id = $1 AND node_id = $2
+            FOR UPDATE
+            "#,
+            from_document_id,
+            node_id.as_str(),
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .context("find the moving document object")?;
+        let Some(id) = moving else {
+            return Ok(None);
+        };
+        // The moved block holds this node id in the new document now, so
+        // another object registered there under it named a deleted block.
+        sqlx::query!(
+            r#"
+            DELETE FROM document_object
+            WHERE document_id = $1 AND node_id = $2 AND id <> $3
+            "#,
+            to_document_id,
+            to_node_id.as_str(),
+            id,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(|error| concurrent(error, "remove the stale document object"))?;
+        let row = sqlx::query_as!(
+            Row,
+            r#"
+            UPDATE document_object
+            SET document_id = $2, node_id = $3, updated_at = now()
+            WHERE id = $1
+            RETURNING id, document_id, node_id, kind
+            "#,
+            id,
+            to_document_id,
+            to_node_id.as_str(),
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|error| concurrent(error, "relocate document object"))?;
+        tx.commit().await.context("commit relocate")?;
+        row.try_into().map(Some)
+    }
 }

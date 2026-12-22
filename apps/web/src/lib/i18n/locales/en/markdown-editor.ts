@@ -99,6 +99,9 @@ export default {
   wsTemplate: 'Reuse these fields for the first tag',
   wsTags: 'Tags, separated by commas',
   wsTemplates: 'Tags with fields',
+  wsExtends: 'Extends tag (inherits its fields)',
+  wsExtendsHint: 'Optional, for example Company',
+  wsExtendsCycle: 'A tag cannot extend itself or a tag that extends it.',
   wsChanged:
     'Data changed or the block is unavailable. Reopen to review the latest version.',
   wsInvalid: 'Check the field values and use unique names.',
@@ -126,6 +129,12 @@ export default {
   wsDraft: 'Unsaved changes to view',
   wsReset: 'Restore saved view',
   viewLayout: 'View layout',
+  viewScope: 'Block source',
+  viewScopeDocument: 'This document',
+  viewScopeWorkspace: 'All documents',
+  viewScopeFailed: 'Could not load blocks from other documents',
+  viewScopeTruncated:
+    'Only the {{count}} most recently edited matching blocks were read. Narrow the view with a tag or a field that must equal a value.',
   viewPreviousFields: 'Previous fields',
   viewNextFields: 'Next fields',
   viewFieldPage: 'Fields {{start}}–{{end}} of {{total}}',
@@ -166,6 +175,18 @@ export default {
   convertToTask: 'Convert block to task',
   convertToTaskFailed:
     'The block is a task now, but its link was not updated. Try converting again.',
+  moveToDocument: 'Move to document',
+  moveToDocumentCancel: 'Cancel move',
+  moveToDocumentMoving: 'Moving the block…',
+  moveToDocumentDone: 'Block moved',
+  moveToDocumentOpen: 'Open document',
+  moveToDocumentFailed: 'Could not move the block. Try again.',
+  moveToDocumentReadonly: 'You can’t edit that document.',
+  moveToDocumentLost:
+    'Could not move the block, and its document closed before it could be put back.',
+  moveToDocumentLostCopied: 'Its text is on the clipboard.',
+  moveToDocumentLinkFailed:
+    'The block moved, but its permanent link still points here.',
   outlinePermalinkCopyFailed: 'Could not copy the permanent link.',
   outlinePermalinkFailed: 'Could not create a permanent link. Try again.',
   blockLinkMissing: 'Block not found',

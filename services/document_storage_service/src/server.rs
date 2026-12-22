@@ -2641,6 +2641,8 @@ async fn run_server() -> anyhow::Result<()> {
     let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
         db.clone(),
         extensions_platform.catalog(),
+        s3.clone(),
+        entity_access_service.clone(),
     );
     let extensions_management = extensions_platform.management_with_tools(extensions_tools);
     let extensions_decision = extensions_platform.tool_decision();

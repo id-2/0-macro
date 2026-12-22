@@ -4,6 +4,7 @@ use search_service_core::adapters::SearchAdapters;
 use crate::api::context::SearchHandlerState;
 
 pub(in crate::api) mod agent_session;
+pub mod blocks;
 pub(in crate::api) mod calendar_event;
 pub(in crate::api) mod call_record;
 pub(in crate::api::search) mod caller;
@@ -27,6 +28,7 @@ pub fn router<
 >() -> Router<SearchHandlerState<Adapters>> {
     Router::new()
         .route("/", post(unified::handler))
+        .route("/blocks", post(blocks::handler))
         .nest("/simple", simple::router())
         .nest("/channel", channel::router())
 }

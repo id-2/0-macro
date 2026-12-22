@@ -10,10 +10,14 @@ export type BlockViewRow = OutlineBlock & {
   fieldTypes?: Record<string, Field['type']>;
   position?: CardPosition;
   calculations?: Record<string, number | null>;
+  /** The document of a row read from another document. */
+  source?: { documentId: string; documentName: string };
 };
 
 export type BlockViewConfig = {
   layout: 'table' | 'gallery' | 'board';
+  /** `workspace` reads blocks from every document the reader can open. */
+  scope?: 'workspace';
   query: string;
   tag: string;
   group: string;

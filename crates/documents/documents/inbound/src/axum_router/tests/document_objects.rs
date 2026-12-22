@@ -44,6 +44,30 @@ impl DocumentObjectRegistry for FakeDocumentObjects {
     async fn get(&self, id: Uuid) -> Result<Option<DocumentObject>, DocumentError> {
         Ok(self.0.lock().unwrap().get(&id).cloned())
     }
+
+    async fn relocate(
+        &self,
+        from_document_id: &str,
+        node_id: &NodeId,
+        to_document_id: &str,
+        to_node_id: &NodeId,
+    ) -> Result<Option<DocumentObject>, DocumentError> {
+        let mut objects = self.0.lock().unwrap();
+        let Some(id) = objects
+            .values()
+            .find(|object| object.document_id == from_document_id && &object.node_id == node_id)
+            .map(|object| object.id)
+        else {
+            return Ok(None);
+        };
+        objects.retain(|other, object| {
+            *other == id || object.document_id != to_document_id || &object.node_id != to_node_id
+        });
+        let object = objects.get_mut(&id).unwrap();
+        object.document_id = to_document_id.to_owned();
+        object.node_id = to_node_id.clone();
+        Ok(Some(object.clone()))
+    }
 }
 
 fn objects_router() -> (Router, Arc<FakeDocumentService>, FakeEntityAccessService) {
@@ -159,4 +183,110 @@ async fn unknown_objects_and_invalid_blocks_are_refused() {
             .await
             .is_client_error()
     );
+}
+
+fn move_request(document_id: &str, node_id: &str, to: &str) -> Request<Body> {
+    with_jwt(Request::post(format!(
+        "/{document_id}/objects/{node_id}/move"
+    )))
+    .header("content-type", "application/json")
+    .body(Body::from(
+        json!({ "toDocumentId": to, "toNodeId": node_id }).to_string(),
+    ))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_moved_block_keeps_its_permanent_link_and_replaces_a_deleted_one() {
+    let (router, _, _) = objects_router();
+    let (_, moving) = send(&router, register_request("doc-1", "block1", "task")).await;
+    // A block deleted from doc-2 had been registered under the same node id.
+    let (_, stale) = send(&router, register_request("doc-2", "block1", "quote")).await;
+
+    let (status, moved) = send(&router, move_request("doc-1", "block1", "doc-2")).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(moved["object"]["objectId"], moving["objectId"]);
+    let (status, resolved) = send(
+        &router,
+        resolve_request(moving["objectId"].as_str().unwrap()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(resolved["documentId"], "doc-2");
+    assert_eq!(resolved["kind"], "task");
+    assert_eq!(
+        send_status(
+            &router,
+            resolve_request(stale["objectId"].as_str().unwrap())
+        )
+        .await,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn moving_an_unregistered_block_moves_nothing() {
+    let (router, _, _) = objects_router();
+
+    assert_eq!(
+        send(&router, move_request("doc-1", "block1", "doc-2")).await,
+        (StatusCode::OK, json!({ "object": null }))
+    );
+}
+
+#[tokio::test]
+async fn a_block_moves_only_into_a_document_the_caller_can_edit() {
+    let (router, _, access) = objects_router();
+    let (_, object) = send(&router, register_request("doc-1", "block1", "paragraph")).await;
+    access.deny_document_access();
+
+    assert_eq!(
+        send_status(&router, move_request("doc-1", "block1", "doc-2")).await,
+        StatusCode::NOT_FOUND
+    );
+    let (_, resolved) = send(
+        &router,
+        resolve_request(object["objectId"].as_str().unwrap()),
+    )
+    .await;
+    assert_eq!(resolved["documentId"], "doc-1");
+}
+
+#[tokio::test]
+async fn nothing_moves_into_a_deleted_document() {
+    let (router, documents, _) = objects_router();
+    let (_, object) = send(&router, register_request("doc-1", "block1", "paragraph")).await;
+    *documents.deleted_document.lock().unwrap() = Some("doc-2".to_owned());
+
+    assert_eq!(
+        send_status(&router, move_request("doc-1", "block1", "doc-2")).await,
+        StatusCode::NOT_FOUND
+    );
+    let (_, resolved) = send(
+        &router,
+        resolve_request(object["objectId"].as_str().unwrap()),
+    )
+    .await;
+    assert_eq!(resolved["documentId"], "doc-1");
+}
+
+#[tokio::test]
+async fn a_block_that_took_a_new_id_in_its_new_document_keeps_its_object() {
+    let (router, _, _) = objects_router();
+    let (_, object) = send(&router, register_request("doc-1", "block1", "paragraph")).await;
+    let request = with_jwt(Request::post("/doc-1/objects/block1/move"))
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({ "toDocumentId": "doc-2", "toNodeId": "block2" }).to_string(),
+        ))
+        .unwrap();
+
+    let (status, moved) = send(&router, request).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(moved["object"]["objectId"], object["objectId"]);
+    assert_eq!(moved["object"]["nodeId"], "block2");
+    let (_, again) = send(&router, register_request("doc-2", "block2", "paragraph")).await;
+    assert_eq!(again["objectId"], object["objectId"]);
 }

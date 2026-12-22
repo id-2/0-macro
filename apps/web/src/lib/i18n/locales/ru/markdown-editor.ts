@@ -99,6 +99,10 @@ export default {
   wsTemplate: 'Запомнить поля для первого тега',
   wsTags: 'Теги через запятую',
   wsTemplates: 'Теги с полями',
+  wsExtends: 'Наследует тег (и его поля)',
+  wsExtendsHint: 'Необязательно, например Компания',
+  wsExtendsCycle:
+    'Тег не может наследовать себя или тег, который наследует его.',
   wsChanged:
     'Данные изменились или блок недоступен. Откройте его ещё раз для проверки.',
   wsInvalid: 'Проверьте значения и укажите разные названия полей.',
@@ -127,6 +131,12 @@ export default {
   wsDraft: 'Вид изменён',
   wsReset: 'Вернуть сохранённый вид',
   viewLayout: 'Вид',
+  viewScope: 'Источник блоков',
+  viewScopeDocument: 'Этот документ',
+  viewScopeWorkspace: 'Все документы',
+  viewScopeFailed: 'Не удалось загрузить блоки из других документов',
+  viewScopeTruncated:
+    'Прочитаны только {{count}} последних изменённых подходящих блоков. Сузьте вид тегом или полем, равным значению.',
   viewPreviousFields: 'Предыдущие поля',
   viewNextFields: 'Следующие поля',
   viewFieldPage: 'Поля {{start}}–{{end}} из {{total}}',
@@ -162,6 +172,18 @@ export default {
   outlineIndent: 'Увеличить вложенность',
   outlineOutdent: 'Уменьшить вложенность',
   outlineCopy: 'Скопировать ссылку на блок',
+  moveToDocument: 'Перенести в документ',
+  moveToDocumentCancel: 'Отменить перенос',
+  moveToDocumentMoving: 'Переносим блок…',
+  moveToDocumentDone: 'Блок перенесён',
+  moveToDocumentOpen: 'Открыть документ',
+  moveToDocumentFailed: 'Не удалось перенести блок. Попробуйте ещё раз.',
+  moveToDocumentReadonly: 'Вы не можете редактировать этот документ.',
+  moveToDocumentLost:
+    'Не удалось перенести блок, а его документ закрылся раньше, чем блок удалось вернуть.',
+  moveToDocumentLostCopied: 'Его текст скопирован в буфер обмена.',
+  moveToDocumentLinkFailed:
+    'Блок перенесён, но его постоянная ссылка всё ещё ведёт сюда.',
   outlineChanged:
     'Блок изменился. Скопируйте черновик и откройте блок снова, чтобы сравнить варианты.',
   outlineManualCopy: 'Выделите и скопируйте ссылку.',

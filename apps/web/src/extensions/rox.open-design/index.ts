@@ -6,6 +6,7 @@ import {
   defineExtension,
   type ExtensionManifest,
 } from '@rox-one/extension-sdk';
+import { DeckCard, TemplatePickerCard } from './chat';
 import { DeckEditor } from './deck-editor';
 import manifest from './rox-extension.json';
 
@@ -17,5 +18,9 @@ export {
 } from './templates';
 
 export default defineExtension(manifest as unknown as ExtensionManifest, {
-  handlers: { deckEditor: DeckEditor },
+  handlers: {
+    deckEditor: DeckEditor,
+    templatePickerCard: TemplatePickerCard,
+    deckCard: DeckCard,
+  },
 });

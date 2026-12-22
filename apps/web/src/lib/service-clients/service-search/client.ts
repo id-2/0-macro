@@ -77,6 +77,36 @@ export type SearchArgs = {
   request: UnifiedSearchRequest;
 };
 
+/** A condition on one field of a block (`POST /search/blocks`). */
+export type BlockFieldCondition = {
+  name: string;
+  op: 'any_of' | 'none_of';
+  values: string[];
+};
+
+/** A query over the blocks of every document the caller can read. */
+export type BlockQueryRequest = {
+  tags?: string[];
+  fields?: BlockFieldCondition[];
+  text?: string;
+  projectIds?: string[];
+  limit?: number;
+};
+
+/** A block a query matched. */
+export type BlockQueryItem = {
+  documentId: string;
+  documentName: string;
+  projectId?: string | null;
+  nodeId: string;
+  kind: string;
+  text: string;
+  tags: string[];
+  fields: { name: string; type: string; value: string }[];
+};
+
+export type BlockQueryResponse = { items: BlockQueryItem[] };
+
 type ChannelSearchArgs = {
   params: SearchParams;
   request: ChannelSearchRequest;
@@ -120,6 +150,15 @@ export const searchClient = {
         errorResponseHandler: searchErrorResponse,
       }
     );
+  },
+
+  /** Blocks with tags or fields across every document the caller can read. */
+  async searchBlocks(request: BlockQueryRequest, init?: SafeFetchInit) {
+    return await searchServiceFetch<BlockQueryResponse>('/search/blocks', {
+      method: 'POST',
+      body: JSON.stringify(request),
+      ...init,
+    });
   },
 
   async searchChannel(args: ChannelSearchArgs, init?: SafeFetchInit) {

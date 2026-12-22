@@ -41,6 +41,7 @@ pub mod interactive_answers;
 pub mod linear;
 pub mod machine_files;
 pub mod notion;
+pub mod open_design;
 pub mod office_readonly;
 pub mod project_memory;
 pub mod provider_limits;

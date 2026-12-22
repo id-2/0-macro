@@ -221,8 +221,14 @@ pub(crate) fn search_body(args: &BlockSearchArgs) -> Option<serde_json::Value> {
         }
     }
     let mut query = serde_json::json!({ "filter": filter, "must_not": must_not });
-    if let Some(text) = args.text.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
-        query["must"] = serde_json::json!([{ "match": { "text": { "query": text, "operator": "and" } } }]);
+    if let Some(text) = args
+        .text
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    {
+        query["must"] =
+            serde_json::json!([{ "match": { "text": { "query": text, "operator": "and" } } }]);
     }
     Some(serde_json::json!({
         "size": args.size.min(MAX_BLOCK_RESULTS),
@@ -237,7 +243,9 @@ pub(crate) fn search_body(args: &BlockSearchArgs) -> Option<serde_json::Value> {
 }
 
 /// Read a search response into the matched blocks.
-pub(crate) fn parse_search_response(body: &serde_json::Value) -> serde_json::Result<BlockSearchResult> {
+pub(crate) fn parse_search_response(
+    body: &serde_json::Value,
+) -> serde_json::Result<BlockSearchResult> {
     let hits = body["hits"]["hits"]
         .as_array()
         .map(|hits| {
@@ -260,7 +268,7 @@ async fn delete_blocks(
 ) -> Result<()> {
     let response = client
         .delete_by_query(opensearch::DeleteByQueryParts::Index(&[
-            SearchIndex::Blocks.as_ref()
+            SearchIndex::Blocks.as_ref(),
         ]))
         .body(serde_json::json!({ "query": query }))
         // Before the index is first created there is nothing to delete.
@@ -351,7 +359,9 @@ impl OpensearchClient {
         let operation = OpensearchOperation::SearchBlocks;
         let response = self
             .inner
-            .search(opensearch::SearchParts::Index(&[SearchIndex::Blocks.as_ref()]))
+            .search(opensearch::SearchParts::Index(&[
+                SearchIndex::Blocks.as_ref()
+            ]))
             // A partial answer would read as fewer matching blocks.
             .allow_partial_search_results(false)
             .body(body)
@@ -369,10 +379,11 @@ impl OpensearchClient {
                 operation,
             });
         }
-        let deserialization = |error: serde_json::Error| OpensearchClientError::DeserializationFailed {
-            details: error.to_string(),
-            operation,
-        };
+        let deserialization =
+            |error: serde_json::Error| OpensearchClientError::DeserializationFailed {
+                details: error.to_string(),
+                operation,
+            };
         let body: serde_json::Value = serde_json::from_str(&text).map_err(deserialization)?;
         // A timed-out answer holds only some of the matching blocks.
         if body["timed_out"].as_bool() == Some(true) {
