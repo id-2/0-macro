@@ -28,7 +28,8 @@ describe('mail source plan', () => {
   it('reads Gmail once with every label and imports into the chosen inbox', () => {
     const plan = mailSourcePlan(settings(), target);
     if (typeof plan === 'string') throw new Error(plan);
-    const [, snapshot, , importPlan, apply] = plan.commands;
+    const [first, snapshot, , importPlan, apply] = plan.commands;
+    expect(first).toBe('set -e');
     expect(snapshot).toContain('--provider gmail');
     expect(snapshot).toContain('--all-labels');
     expect(snapshot).not.toContain('--host');
@@ -36,17 +37,24 @@ describe('mail source plan', () => {
     expect(importPlan).toContain(
       '--mapping ~/rox-mail-import/gmail-snapshot/.source.json'
     );
+    expect(importPlan).toContain(`gmail-${target.linkId}-plan.json`);
     expect(apply).toContain('rox_import.py apply');
   });
 
   it('never puts the source password into a command', () => {
-    const plan = mailSourcePlan(settings({ provider: 'outlook' }), target);
+    const plan = mailSourcePlan(settings(), target);
     if (typeof plan === 'string') throw new Error(plan);
     expect(JSON.parse(plan.credentials)).toEqual({
       username: 'owner@example.invalid',
       password: '<app password>',
     });
     expect(plan.commands.join('\n')).not.toContain('password');
+    const outlook = mailSourcePlan(settings({ provider: 'outlook' }), target);
+    if (typeof outlook === 'string') throw new Error(outlook);
+    expect(JSON.parse(outlook.credentials)).toEqual({
+      username: 'owner@example.invalid',
+      bearer: '<OAuth access token>',
+    });
   });
 
   it('quotes selected folders so names stay data', () => {
@@ -66,9 +74,10 @@ describe('mail source plan', () => {
       `--host imap.example.invalid --port 143`
     );
     expect(plan.commands[1]).toContain(
-      `--folder Projects/2024 --folder 'Owner'\\''s mail'`
+      `--folder=Projects/2024 --folder='Owner'\\''s mail'`
     );
     expect(shellQuote('a b')).toBe(`'a b'`);
+    expect(shellQuote('=cmd')).toBe(`'=cmd'`);
   });
 
   it('rejects an unusable server before showing commands', () => {

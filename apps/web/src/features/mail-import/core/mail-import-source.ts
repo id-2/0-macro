@@ -33,10 +33,11 @@ export const MAIL_SOURCE_PRESETS: Record<
 
 const WORK_DIR = '~/rox-mail-import';
 const PASSWORD_PLACEHOLDER = '<app password>';
+const TOKEN_PLACEHOLDER = '<OAuth access token>';
 
 /** POSIX single quoting: every value is data, never shell syntax. */
 export function shellQuote(value: string): string {
-  return /^[\w@%+=:,./-]+$/u.test(value)
+  return /^[\w@%+:,./-][\w@%+=:,./-]*$/u.test(value)
     ? value
     : `'${value.replaceAll("'", `'\\''`)}'`;
 }
@@ -90,14 +91,16 @@ export function mailSourcePlan(
   const source = `rox-${settings.provider}`;
   const snapshot = `${WORK_DIR}/${settings.provider}-snapshot`;
   const archive = `${WORK_DIR}/${settings.provider}-archive.db`;
-  const plan = `${WORK_DIR}/${settings.provider}-plan.json`;
+  // A plan names its target; another inbox gets its own plan file.
+  const plan = `${WORK_DIR}/${settings.provider}-${target.linkId}-plan.json`;
+  // `--name=value` keeps a name that starts with `-` an argument value.
   const scope =
     settings.provider === 'gmail'
       ? settings.scope.length
-        ? settings.scope.map((label) => `--label ${shellQuote(label)}`)
+        ? settings.scope.map((label) => `--label=${shellQuote(label)}`)
         : ['--all-labels']
       : settings.scope.length
-        ? settings.scope.map((folder) => `--folder ${shellQuote(folder)}`)
+        ? settings.scope.map((folder) => `--folder=${shellQuote(folder)}`)
         : ['--all-folders'];
   const server =
     settings.provider === 'imap'
@@ -107,12 +110,15 @@ export function mailSourcePlan(
         ]
       : [];
   return {
-    credentials: JSON.stringify({
-      username: settings.username.trim(),
-      password: PASSWORD_PLACEHOLDER,
-    }),
+    // Microsoft accepts only OAuth for IMAP; the CLI takes its access token.
+    credentials: JSON.stringify(
+      settings.provider === 'outlook'
+        ? { username: settings.username.trim(), bearer: TOKEN_PLACEHOLDER }
+        : { username: settings.username.trim(), password: PASSWORD_PLACEHOLDER }
+    ),
     commands: [
-      `mkdir -m 700 -p ${WORK_DIR}`,
+      // Stop at the first failure instead of importing a stale plan.
+      'set -e',
       [
         'python3 tooling/mail_archive/imap_source.py',
         `--provider ${settings.provider}`,

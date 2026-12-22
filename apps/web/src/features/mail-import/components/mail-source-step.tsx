@@ -72,7 +72,11 @@ export function MailSourceStep(props: { targetLinkId: string }) {
               { id: 'imap', name: t('mailImport.sourceImap') },
             ]}
             value={provider()}
-            onChange={(value) => setProvider(value as MailSourceProvider)}
+            onChange={(value) => {
+              setProvider(value as MailSourceProvider);
+              // Gmail labels and server folders are different names.
+              setScope('');
+            }}
           />
         </div>
       </SettingsRow>
@@ -154,7 +158,9 @@ export function MailSourceStep(props: { targetLinkId: string }) {
         {(value) => (
           <div class="flex min-w-0 flex-col gap-2 pb-3 text-xs">
             <p class="text-ink-muted">
-              {t('mailImport.sourceStepCredentials')}
+              {provider() === 'outlook'
+                ? t('mailImport.sourceStepToken')
+                : t('mailImport.sourceStepCredentials')}
             </p>
             <pre class="ph-no-capture overflow-x-auto rounded bg-edge-muted/40 p-2 font-mono">
               {value().credentials}

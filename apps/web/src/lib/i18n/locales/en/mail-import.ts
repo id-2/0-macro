@@ -115,10 +115,12 @@ export default {
   sourceInvalidScope:
     'A folder or label name is too long or contains control characters.',
   sourceStepCredentials:
-    '1. Create an app password at the old provider. Save this as ~/rox-mail-import/source-credentials.json with your app password, then run chmod 600 on it:',
+    '1. Run mkdir -m 700 -p ~/rox-mail-import. Create an app password at the old provider and save this as ~/rox-mail-import/source-credentials.json with it, then run chmod 600 on the file:',
+  sourceStepToken:
+    '1. Run mkdir -m 700 -p ~/rox-mail-import. Microsoft accepts only sign-in tokens for IMAP: save this as ~/rox-mail-import/source-credentials.json with an OAuth access token for IMAP, then run chmod 600 on the file:',
   sourceStepSession:
     '2. Save {"bearer":"<your session token>"} as ~/rox-mail-import/session.json, also with chmod 600.',
   sourceStepRun: '3. Run these commands from a copy of the Rox repository:',
   sourceStepResult:
-    'The import appears in the history below. Rerun the same commands after an interruption; nothing is imported twice.',
+    'The import appears in the history below. One run imports at most 1,000 messages; choose folders or labels to split a larger mailbox. Rerun the same commands after an interruption; nothing is imported twice.',
 };
