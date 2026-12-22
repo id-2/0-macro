@@ -350,16 +350,19 @@ export function ChatComposer(props: {
     requestOptions.sent();
     if (request.turnOptions) {
       setHighEffort(false);
+      const sentIn = props.session?.turnOptionsSessionId;
       const sent = props.onSend(
         request.prompt,
         request.attachments,
         request.turnOptions
       );
-      // A send that failed gets the one-shot option back with its text.
+      // A send that failed gets the one-shot option back with its text, which
+      // returns to the session it was sent in, not one opened meanwhile.
       if (sent)
         fireAndForget(
           sent.then((ok) => {
-            if (!ok) setHighEffort(true);
+            if (!ok && props.session?.turnOptionsSessionId === sentIn)
+              setHighEffort(true);
           }),
           'chat-composer'
         );

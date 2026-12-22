@@ -868,8 +868,9 @@ async fn a_cancelled_turn_takes_its_one_turn_option_with_it() {
             connection
                 .send_notification(CancelNotification::new(session.clone()))
                 .unwrap();
+            let running = tokio::time::timeout(Duration::from_secs(5), running.block_task());
             assert_eq!(
-                running.block_task().await.unwrap().stop_reason,
+                running.await.unwrap().unwrap().stop_reason,
                 StopReason::Cancelled
             );
             // Cancelled while it waits for the turn ahead of it.
@@ -879,8 +880,9 @@ async fn a_cancelled_turn_takes_its_one_turn_option_with_it() {
             connection
                 .send_notification(CancelNotification::new(session.clone()))
                 .unwrap();
+            let waiting = tokio::time::timeout(Duration::from_secs(5), waiting.block_task());
             assert_eq!(
-                waiting.block_task().await.unwrap().stop_reason,
+                waiting.await.unwrap().unwrap().stop_reason,
                 StopReason::Cancelled
             );
             drop(turn_ahead);

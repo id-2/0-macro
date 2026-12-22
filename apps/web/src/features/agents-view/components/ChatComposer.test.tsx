@@ -563,6 +563,24 @@ describe('Chat session input', () => {
     );
   });
 
+  it('gives Think harder back only in the session whose send failed', async () => {
+    const sent = Promise.withResolvers<boolean>();
+    const send = vi.fn().mockReturnValue(sent.promise);
+    const [session, setSession] = createSignal('first');
+    render(() => (
+      <ChatSessionInput turnOptionsSessionId={session()} onSend={send} />
+    ));
+    type('Fails later');
+    const effort = screen.getByRole('button', { name: 'Глубже' });
+    fireEvent.click(effort);
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    setSession('second');
+    sent.resolve(false);
+    await sent.promise;
+    await Promise.resolve();
+    expect(effort.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('keeps the draft and files while toggled, without a request of its own', () => {
     const fetch = vi
       .spyOn(globalThis, 'fetch')
@@ -586,10 +604,10 @@ describe('Chat session input', () => {
     ));
     type('Keep this draft');
     const effort = screen.getByRole('button', { name: 'Глубже' });
-    fireEvent.click(effort);
-    fireEvent.click(effort);
-    fireEvent.click(effort);
-    expect(effort.getAttribute('aria-pressed')).toBe('true');
+    for (const pressed of ['true', 'false', 'true']) {
+      fireEvent.click(effort);
+      expect(effort.getAttribute('aria-pressed')).toBe(pressed);
+    }
     expect(editor.clear).not.toHaveBeenCalled();
     expect(editor.setMarkdown).not.toHaveBeenCalled();
     expect(removeAttachment).not.toHaveBeenCalled();
@@ -602,6 +620,9 @@ describe('Chat session input', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith('Keep this draft', [file], {
       reasoningEffort: 'high',
     });
+    // Sending is the host's one call; the composer adds no request to it.
+    expect(fetch).not.toHaveBeenCalled();
+    expect(ws.send).not.toHaveBeenCalled();
   });
 
   it('keeps Think harder to the composer it was chosen in', () => {

@@ -101,23 +101,27 @@ async fn queued_one_turn_options_stay_on_their_own_prompt() {
 async fn a_stored_one_turn_option_is_checked_again_when_it_dispatches() {
     let (service, repo, containers, _announcer, _runtimes) = harness();
     let id = disconnected_in_memory_session(&repo, &containers).await;
-    // A row the acceptance checks never saw: someone other than the owner
-    // asking for a deeper turn, read back from the store after a restart.
+    let owner = mention_origin(&open_command()).sender.clone();
+    // Rows the acceptance checks never saw, read back from the store after a
+    // restart: someone other than the owner asking for a deeper turn, and a
+    // program asking for one in the owner's name.
     let foreign = typed(prompt("think harder for me", Some(HIGH)), staff_sender(), 1);
-    let row = StoredQueuedAction {
-        action_id: foreign.id,
-        action: foreign.action.clone(),
-        actor: foreign.actor.clone(),
+    let mut program = typed(prompt("think harder for them", Some(HIGH)), owner, 1);
+    program.prompter = PrompterKind::Program;
+    let rows = [&foreign, &program].map(|command| StoredQueuedAction {
+        action_id: command.id,
+        action: command.action.clone(),
+        actor: command.actor.clone(),
         created_at: chrono::Utc::now(),
         announce: None,
         announced_message_id: None,
         context: None,
-        client: foreign.client,
-        prompter: PrompterKind::User,
-    };
-    repo.replace_queued_actions(id, &[row]).await.unwrap();
+        client: command.client,
+        prompter: command.prompter,
+    });
+    repo.replace_queued_actions(id, &rows).await.unwrap();
 
-    // The running turn ends, and the stored prompt is next in line.
+    // The running turn ends, and the stored prompts are next in line.
     service.inner.busy.admit(id);
     service
         .execute_here(
@@ -150,5 +154,5 @@ async fn a_stored_one_turn_option_is_checked_again_when_it_dispatches() {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(rejected, [foreign.id]);
+    assert_eq!(rejected, [foreign.id, program.id]);
 }
