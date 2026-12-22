@@ -4033,7 +4033,7 @@ async fn extension_file_type_location_serves_the_requested_or_latest_version() {
     for (requested, expected) in [(None, 9), (Some(4), 4)] {
         let mut repo = make_mock_repo();
         repo.expect_get_persisted_document_content()
-            .returning(|_| Box::pin(std::future::ready(Ok(None))));
+            .returning(|_| Box::pin(std::future::ready(Ok(Some(DocumentContent::pending())))));
         // The first-version lookup of a typeless document must not be used.
         repo.expect_get_document_version_id().never();
         repo.expect_get_latest_document_version_id()
