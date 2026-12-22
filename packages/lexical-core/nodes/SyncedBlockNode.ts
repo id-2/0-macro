@@ -32,6 +32,12 @@ export type SyncedBlockDecoratorProps = {
 const OBJECT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * The object id of a synced block inserted from the menu whose block has not
+ * been picked yet.
+ */
+export const DRAFT_OBJECT_ID = '';
+
 /** Whether `id` has the shape of a document object id. */
 export function isDocumentObjectId(id: unknown): id is string {
   return typeof id === 'string' && OBJECT_ID_PATTERN.test(id);
@@ -70,10 +76,18 @@ export class SyncedBlockNode extends DecoratorBlockNode<
     serializedNode: LexicalUpdateJSON<SerializedSyncedBlockNode>
   ): this {
     const node = super.updateFromJSON(serializedNode);
-    if (isDocumentObjectId(serializedNode.objectId)) {
-      node.getWritable().__objectId = serializedNode.objectId;
+    const { objectId } = serializedNode;
+    if (objectId === DRAFT_OBJECT_ID || isDocumentObjectId(objectId)) {
+      node.getWritable().__objectId = objectId;
     }
     return node;
+  }
+
+  /** Point a draft (or any) synced block at a document object. */
+  setObjectId(objectId: string): this {
+    const self = this.getWritable();
+    self.__objectId = objectId;
+    return self;
   }
 
   exportJSON(): SerializedSyncedBlockNode {

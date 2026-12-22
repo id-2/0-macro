@@ -19,4 +19,13 @@ export default {
   duplicated: 'Duplicated',
   duplicateFailed: 'Failed to duplicate routine',
   keepFailed: 'Failed to keep the routine',
+  // A chat request's context menu: draft a routine that does it again.
+  automate: 'Automate',
+  automating: 'Drafting a routine from this request…',
+  automateFailed: 'Failed to draft a routine from this request',
+  // A step's extension tools in the routine editor.
+  stepTools: 'Extension tools',
+  stepToolsHint: 'Tools of your enabled extensions this step may call.',
+  // A run's page: items its code steps handed back.
+  runResults: 'Results',
 };

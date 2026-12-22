@@ -27,7 +27,12 @@ export type ComposerContext = {
   decisions: boolean;
   /** Whether AI may write code steps; otherwise it writes Ask AI steps. */
   codeSteps: boolean;
+  /** Tools of the user's enabled extensions an Ask AI step it writes may name. */
+  extensionTools?: readonly DraftExtensionTool[];
 };
+
+/** An extension tool the drafter may give an Ask AI step, by its agent tool name. */
+export type DraftExtensionTool = { name: string; description: string };
 
 export const COMPOSE_FAILED = 'Couldn’t draft that routine. Please try again.';
 const TOO_LARGE =
@@ -39,12 +44,22 @@ const CONNECTION_LOST =
 /** How long to wait before sending a draft again after its request went unanswered. */
 export const RETRY_DELAY_MS = 1_000;
 
-export function draftContext(context: ComposerContext): DraftContext {
+export function draftContext(
+  context: ComposerContext
+): DraftContext & { extensionTools?: DraftExtensionTool[] } {
   return {
     timezone: context.timezone,
     agentModel: context.defaultModel,
     code: context.codeSteps,
     conditions: context.decisions,
+    // Sent only when there are some, which servers from before tools read.
+    ...(context.extensionTools?.length
+      ? {
+          extensionTools: context.extensionTools.map(
+            ({ name, description }) => ({ name, description })
+          ),
+        }
+      : {}),
   };
 }
 
@@ -161,9 +176,10 @@ export function draftFromRoutine(
   };
   const [only] = drafted;
   // A single agent step stays the simple form, edited like any agent routine;
-  // only a program can define sub-routines.
+  // only a program can define sub-routines or name a step's extension tools.
   return drafted.length === 1 &&
     only?.kind === 'agent' &&
+    !only.tools?.length &&
     !routine.subRoutines?.length
     ? { ...base, prompt: only.instructions, target: only.target }
     : { ...base, steps: drafted };

@@ -387,6 +387,11 @@ headings, list items, checklist items, quotes and tables) register the block
 as an object and use `/app/block/{objectId}`. The link opens whichever
 document holds the block, at the block; anyone who cannot view that document
 sees "Block not found".
+**Convert block to task** (block actions, or `Option+Cmd+T` at the caret) turns
+a top-level paragraph or list item into a checklist item that keeps its block
+ID, tags and fields, so its permanent link, references and discussions stay
+attached; a list item takes its nested items along. `Option+Cmd+L` copies the
+permanent link of the block at the caret.
 
 ## Block properties and views
 
@@ -3306,8 +3311,13 @@ access to the title and property controls.
 
 ## Synced blocks
 
-Paste a block's permanent link (`/app/block/<id>`, from **Copy permanent link**)
-on an empty selection in a document to embed that block as a synced block. The
+Type `/Synced block` to insert an empty synced block with a picker: search
+documents, choose one, then search its blocks (headings, paragraphs, quotes,
+tables, list items and tasks) and pick one. Picking registers the block as an
+object, which needs edit access to its document; otherwise the picker says so.
+Viewers of the host see `No block chosen for this synced block yet.` until a
+block is picked. Pasting a block's permanent link (`/app/block/<id>`, from
+**Copy permanent link**) on an empty selection also embeds that block. The
 host document stores only the block's object id, never a copy: the embed reads
 the source block live and edits it in place through the source document's
 sync, so a change in either place shows everywhere. The embed has an accent

@@ -607,6 +607,7 @@ export function RoutineDetailView(props: {
                 }
                 onOpenItem={props.onOpenItem}
                 onOpenRoutine={props.onOpenRoutine}
+                createResultLinks={props.slots.createResultLinks}
                 describeStep={(step, record) =>
                   describeHistoryStep(step, stepsForRun(record, routine()))
                 }
