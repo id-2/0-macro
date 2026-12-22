@@ -172,7 +172,8 @@ describe('meeting URL telemetry', () => {
 });
 
 it('keeps nothing of a link to a bot’s live screen but its host', () => {
-  const link = 'https://live.browser.run/ui/view?mode=tab&wss=x.browser.run/key';
+  const link =
+    'https://live.browser.run/ui/view?mode=tab&wss=x.browser.run/key';
   expect(redactLinkTokens(`Failed to load "${link}"`)).toBe(
     'Failed to load "https://live.browser.run/:screen"'
   );

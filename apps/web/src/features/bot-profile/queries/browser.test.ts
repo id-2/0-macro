@@ -5,7 +5,10 @@ import { QueryClientProvider } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
 import { createComponent, createRoot } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { BrowserSource, SitesSource } from '../context/bot-profile-context';
+import type {
+  BrowserSource,
+  SitesSource,
+} from '../context/bot-profile-context';
 import { SESSION } from '../tests/fake-browser';
 import { useBrowserSource, useSitesSource } from './browser';
 
