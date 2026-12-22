@@ -1,6 +1,6 @@
-import { t } from '@app/lib/i18n';
 import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
 import { agentToolName } from '@app/lib/extension-host/core/rules';
+import { t } from '@app/lib/i18n';
 import { Checkbox } from '@ui';
 import { For, Show } from 'solid-js';
 import { StepNote } from './components/routine-code-step';
@@ -47,9 +47,7 @@ export function RoutineExtensionTools(props: {
   ];
   const toggle = (name: string, on: boolean) =>
     props.onChange(
-      on
-        ? [...props.tools, name]
-        : props.tools.filter((tool) => tool !== name)
+      on ? [...props.tools, name] : props.tools.filter((tool) => tool !== name)
     );
   // Without any extension tool there is nothing to pick.
   return (

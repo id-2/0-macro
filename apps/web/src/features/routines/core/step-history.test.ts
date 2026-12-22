@@ -145,7 +145,10 @@ describe('run result links', () => {
             kind: 'code',
             calls: [],
             callsTruncated: false,
-            output: { report: { id: '0b1c', url: doc }, tasks: [{ url: task }] },
+            output: {
+              report: { id: '0b1c', url: doc },
+              tasks: [{ url: task }],
+            },
           },
           {
             path: '2',

@@ -15,30 +15,29 @@ import {
   linkChangedCode,
 } from '@app/features/changes/code-links';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
-import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
-import { t } from '@app/lib/i18n';
-import { AgentReplyLinks } from '@components/app/split-layout/split-router/agent-reply-links';
-import { useSessionActivity } from '@core/agent-session/session-activity';
-import { useUserId } from '@core/context/user';
-import { idToDisplayName } from '@core/user/util';
-import { messageSendMotion } from '@core/util/message-send-motion';
-import { openExternalUrl } from '@core/util/url';
-import { stripAgentContext } from '@rox-one/lexical-core/utils/parsers';
-import type {
-  FoldedMessage,
-  MessagePart,
-} from '@service-agent-fold/generated/types';
 import {
   automationRequest,
   useAutomateRequest,
 } from '@app/features/routines/automate-request';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
+import { AgentReplyLinks } from '@components/app/split-layout/split-router/agent-reply-links';
+import { useSessionActivity } from '@core/agent-session/session-activity';
 import {
   ContextMenuContent,
   ContextMenuTrigger,
   MenuItem,
 } from '@core/component/ContextMenu';
+import { useUserId } from '@core/context/user';
+import { idToDisplayName } from '@core/user/util';
+import { messageSendMotion } from '@core/util/message-send-motion';
+import { openExternalUrl } from '@core/util/url';
 import { ContextMenu } from '@kobalte/core/context-menu';
+import { stripAgentContext } from '@rox-one/lexical-core/utils/parsers';
+import type {
+  FoldedMessage,
+  MessagePart,
+} from '@service-agent-fold/generated/types';
 import { UserMessageBubble } from '@ui';
 import {
   createMemo,
@@ -403,7 +402,9 @@ function UserMessage(props: { message: FoldedMessage }) {
   const userId = useUserId();
   const authorName = () => promptAuthorName(props.message.author, userId());
   const automate = useAutomateRequest();
-  const request = createMemo(() => automationRequest(props.message.parts));
+  const automatable = createMemo(() =>
+    authorName() ? undefined : automationRequest(props.message.parts)
+  );
   const openOrigin = useOpenPromptOrigin();
   // Memoized: reading the origin parses the context's XML.
   const origin = createMemo(() => {
@@ -434,8 +435,14 @@ function UserMessage(props: { message: FoldedMessage }) {
           </div>
         )}
       </Show>
+      {/* Only a person's own request is theirs to automate; any other keeps
+          the browser's own menu. */}
       <ContextMenu>
-        <ContextMenuTrigger as="div" class="flex w-full justify-end">
+        <ContextMenuTrigger
+          as="div"
+          class="flex w-full justify-end"
+          disabled={!automatable()}
+        >
           <UserMessageBubble>
             <For each={props.message.parts}>
               {(part, index) => (
@@ -449,8 +456,7 @@ function UserMessage(props: { message: FoldedMessage }) {
             </For>
           </UserMessageBubble>
         </ContextMenuTrigger>
-        {/* Only a person's own request is theirs to automate. */}
-        <Show when={!authorName() && request()}>
+        <Show when={automatable()}>
           {(text) => (
             <ContextMenu.Portal>
               <ContextMenuContent>
