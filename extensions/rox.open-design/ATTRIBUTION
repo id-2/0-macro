@@ -1,0 +1,69 @@
+# Template attribution for `rox.open-design`
+
+The deck templates in
+`apps/web/src/extensions/rox.open-design/vendor/open-design/design-templates/`
+are copied unchanged from Open Design (https://github.com/nexu-io/open-design),
+release `open-design-v0.27.4`, commit `ed27ee546ea8a3a99e8842dbf118c4ecce8073e1`,
+path `design-templates/`. Each template is by Zara Zhang, licensed under the
+MIT License; its `LICENSE` file sits beside it and the text is repeated below.
+Rox includes only templates whose licence passes the filter on #171 (MIT,
+Apache-2.0, BSD, CC0, CC-BY-4.0 with attribution).
+
+| Template | Directory | Author | Licence | Original source |
+|---|---|---|---|---|
+| 8-Bit Orbit | `html-ppt-zhangzara-8-bit-orbit` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/8-bit-orbit |
+| Biennale Yellow | `html-ppt-zhangzara-biennale-yellow` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/biennale-yellow |
+| BlockFrame | `html-ppt-zhangzara-block-frame` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/block-frame |
+| Blue Professional | `html-ppt-zhangzara-blue-professional` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/blue-professional |
+| Bold Poster | `html-ppt-zhangzara-bold-poster` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/bold-poster |
+| Broadside | `html-ppt-zhangzara-broadside` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/broadside |
+| Capsule | `html-ppt-zhangzara-capsule` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/capsule |
+| Cartesian | `html-ppt-zhangzara-cartesian` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/cartesian |
+| Cobalt Grid | `html-ppt-zhangzara-cobalt-grid` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/cobalt-grid |
+| Coral | `html-ppt-zhangzara-coral` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/coral |
+| Creative Mode | `html-ppt-zhangzara-creative-mode` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/creative-mode |
+| Daisy Days | `html-ppt-zhangzara-daisy-days` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/daisy-days |
+| Editorial Tri-Tone | `html-ppt-zhangzara-editorial-tri-tone` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/editorial-tri-tone |
+| Grove | `html-ppt-zhangzara-grove` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/grove |
+| Long Table | `html-ppt-zhangzara-long-table` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/long-table |
+| Mat | `html-ppt-zhangzara-mat` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/mat |
+| Monochrome | `html-ppt-zhangzara-monochrome` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/monochrome |
+| Neo-Grid Bold | `html-ppt-zhangzara-neo-grid-bold` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/neo-grid-bold |
+| People's Platform (Block & Bold) | `html-ppt-zhangzara-peoples-platform` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/peoples-platform |
+| Pin & Paper | `html-ppt-zhangzara-pin-and-paper` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/pin-and-paper |
+| Pink Script — After Hours | `html-ppt-zhangzara-pink-script` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/pink-script |
+| Playful | `html-ppt-zhangzara-playful` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/playful |
+| Raw Grid | `html-ppt-zhangzara-raw-grid` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/raw-grid |
+| Retro Windows | `html-ppt-zhangzara-retro-windows` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/retro-windows |
+| Retro Zine | `html-ppt-zhangzara-retro-zine` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/retro-zine |
+| Sakura Chroma | `html-ppt-zhangzara-sakura-chroma` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/sakura-chroma |
+| Scatterbrain | `html-ppt-zhangzara-scatterbrain` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/scatterbrain |
+| Signal | `html-ppt-zhangzara-signal` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/signal |
+| Soft Editorial | `html-ppt-zhangzara-soft-editorial` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/soft-editorial |
+| Stencil & Tablet | `html-ppt-zhangzara-stencil-tablet` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/stencil-tablet |
+| Studio | `html-ppt-zhangzara-studio` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/studio |
+| Vellum | `html-ppt-zhangzara-vellum` | Zara Zhang | MIT | https://github.com/zarazhangrui/beautiful-html-templates/tree/main/templates/vellum |
+
+## MIT License (all templates above)
+
+MIT License
+
+Copyright (c) 2026 Zara Zhang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

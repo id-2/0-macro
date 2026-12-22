@@ -20,4 +20,9 @@ export default {
   status_error: 'The deck could not be saved.',
   status_conflict:
     'The deck was saved elsewhere. Load the latest version and repeat your change.',
+  gallery_title: 'Deck templates',
+  gallery_choose: 'Choose a template to preview it.',
+  gallery_use: 'Use template',
+  gallery_slides: '{{count}} slides',
+  gallery_attribution: '{{name}}, {{license}} licence',
 };

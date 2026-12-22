@@ -9,6 +9,13 @@ import {
 import { DeckEditor } from './deck-editor';
 import manifest from './rox-extension.json';
 
+export { TemplateGallery, type TemplatePick } from './template-gallery';
+export {
+  DECK_TEMPLATES,
+  type DeckTemplate,
+  loadTemplateDeck,
+} from './templates';
+
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: { deckEditor: DeckEditor },
 });
