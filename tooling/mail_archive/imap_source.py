@@ -35,6 +35,29 @@ FLAGS = {
     "\\flagged": "$flagged",
     "\\draft": "$draft",
 }
+# Provider presets select only the public IMAP endpoint; credentials stay private.
+PROVIDERS = {
+    "imap": None,
+    "gmail": ("imap.gmail.com", 993),
+    "outlook": ("outlook.office365.com", 993),
+}
+# RFC 6154 roles that have a fixed destination folder. All Mail and Flagged are
+# virtual views of mail stored elsewhere; snapshotting them duplicates messages.
+ROLE_TARGETS = {"\\sent": "Sent", "\\drafts": "Drafts", "\\archive": "Archive"}
+VIRTUAL_FOLDERS = {"\\all", "\\flagged"}
+# Gmail system labels. None means the label has no folder of its own: Starred is
+# the \Flagged keyword and Important is a provider ranking signal.
+GMAIL_SYSTEM_LABELS = {
+    "\\inbox": "Inbox",
+    "\\sent": "Sent",
+    "\\draft": "Drafts",
+    "\\drafts": "Drafts",
+    "\\important": None,
+    "\\starred": None,
+}
+GMAIL_ARCHIVE = "Archive"
+GMAIL_ATOM = re.compile(rb'[^\x00-\x20()"\\{%*\x7f]+')
+GMAIL_SYSTEM = re.compile(rb"\\[A-Za-z]+")
 MONTHS = {
     name: n + 1
     for n, name in enumerate(
@@ -229,8 +252,12 @@ def list_token(raw):
     return atom, tail if separator else b"", False
 
 
-def discover_folders(client, folder_map=None):
-    """LIST all selectable folders; fail rather than guess at unknown syntax."""
+def discover_folders(client, folder_map=None, inventory_only=False):
+    """LIST all selectable folders; fail rather than guess at unknown syntax.
+
+    Virtual All Mail and Flagged views are recorded but not selected unless
+    explicitly mapped. Sent, Drafts and Archive roles get their fixed names.
+    """
     folder_map = folder_map or {}
     if type(folder_map) is not dict:
         raise SourceError("invalid_folder_mapping")
@@ -294,21 +321,239 @@ def discover_folders(client, folder_map=None):
                 "selectable": selectable,
             }
         )
-        if not selectable:
+        if not selectable or inventory_only:
             continue
+        roles = {flag.lower() for flag in flags}
         if name in folder_map:
             targets = folder_map[name]
+        elif roles & VIRTUAL_FOLDERS:
+            continue
+        elif role := next((r for r in sorted(roles) if r in ROLE_TARGETS), None):
+            targets = [ROLE_TARGETS[role]]
         else:
             parts = name.split(delimiter) if delimiter is not None else [name]
             if any(not part or part in (".", "..") or "/" in part for part in parts):
                 raise SourceError("folder_mapping_required")
             targets = ["/".join(parts)]
         selected.append((name, targets))
-    if not selected:
+    if not selected and not inventory_only:
         raise SourceError("no_selectable_mailboxes")
     if set(folder_map) - {name for name, _ in selected}:
         raise SourceError("invalid_folder_mapping")
     return sorted(selected), sorted(inventory, key=lambda item: item["name"])
+
+
+def gmail_all_mail(inventory):
+    """The one selectable folder carrying RFC 6154 \\All holds each message once."""
+    names = [
+        item["name"]
+        for item in inventory
+        if item["selectable"] and "\\all" in {f.lower() for f in item["flags"]}
+    ]
+    if len(names) != 1:
+        raise SourceError("gmail_all_mail_unavailable")
+    return names[0]
+
+
+def require_gmail_extension(client):
+    status, rows = client.capability()
+    if status != "OK" or not rows or not isinstance(rows[0], bytes):
+        raise SourceError("gmail_extension_unavailable")
+    if b"X-GM-EXT-1" not in rows[0].upper().split():
+        raise SourceError("gmail_extension_unavailable")
+
+
+def gmail_label_argument(label):
+    """A search argument for one Gmail label: a system atom or a quoted name."""
+    if isinstance(label, str) and label.startswith("\\"):
+        if not GMAIL_SYSTEM.fullmatch(label.encode("ascii", "replace")):
+            raise SourceError("invalid_gmail_label")
+        if label.lower() not in GMAIL_SYSTEM_LABELS:
+            raise SourceError("unsupported_gmail_label")
+        return label
+    try:
+        return mailbox_argument(label)
+    except SourceError:
+        raise SourceError("invalid_gmail_label") from None
+
+
+def gmail_labels(row):
+    """Split X-GM-LABELS from one FETCH row, returning (labels, remaining row).
+
+    Labels are atoms, quoted strings or backslash system names. A literal label
+    or unbalanced list is rejected instead of being skipped.
+    """
+    match = re.search(rb"\bX-GM-LABELS \(", row, re.IGNORECASE)
+    if match is None:
+        return None, row
+    n, labels = match.end(), []
+    while True:
+        while n < len(row) and row[n] == 32:
+            n += 1
+        if n >= len(row):
+            raise SourceError("unsupported_gmail_labels")
+        if row[n] == 41:
+            return labels, row[: match.start()] + row[n + 1 :]
+        if row[n] == 92:
+            token = GMAIL_SYSTEM.match(row, n)
+            if token is None:
+                raise SourceError("unsupported_gmail_labels")
+            labels.append(token[0].decode("ascii"))
+            n = token.end()
+        elif row[n] == 34:
+            value, rest, _ = list_token(row[n:])
+            labels.append(gmail_label_name(value))
+            n = len(row) - len(rest)
+        else:
+            token = GMAIL_ATOM.match(row, n)
+            if token is None:
+                raise SourceError("unsupported_gmail_labels")
+            labels.append(gmail_label_name(token[0]))
+            n = token.end()
+
+
+def join_literals(rows):
+    """Rejoin imaplib's (prefix, literal) tuples into one quoted response row.
+
+    The element after a literal continues the same response. A literal becomes
+    an escaped quoted string so label parsing sees one bounded token.
+    """
+    joined, current = [], None
+    for row in rows:
+        if isinstance(row, tuple):
+            if len(row) != 2 or not all(isinstance(part, bytes) for part in row):
+                raise SourceError("invalid_fetch_metadata")
+            head, literal = row
+            marker = re.search(rb"\{(\d+)\}$", head)
+            if marker is None or int(marker[1]) != len(literal):
+                raise SourceError("invalid_fetch_metadata")
+            if any(byte < 32 or byte == 127 for byte in literal):
+                raise SourceError("unsupported_gmail_labels")
+            quoted = b'"' + literal.replace(b"\\", b"\\\\").replace(b'"', b'\\"') + b'"'
+            current = (current or b"") + head[: marker.start()] + quoted
+        elif isinstance(row, bytes) and current is not None:
+            joined.append(current + row)
+            current = None
+        else:
+            joined.append(row)
+    if current is not None:
+        joined.append(current)
+    return joined
+
+
+def valid_gmail_id(value):
+    return (
+        isinstance(value, str)
+        and value.isascii()
+        and value.isdigit()
+        and 0 < int(value) < 2**64
+    )
+
+
+def fetch_gmail_ids(client, uids):
+    """Freeze X-GM-MSGID for a UID snapshot in one read-only FETCH."""
+    if not uids:
+        return {}
+    status, rows = client.uid("FETCH", "1:*", "(UID X-GM-MSGID)")
+    if status != "OK" or not isinstance(rows, list):
+        raise SourceError("metadata_fetch_failed")
+    wanted, found = set(uids), {}
+    for row in rows:
+        if not isinstance(row, bytes):
+            continue
+        uid = re.findall(rb"\bUID (\d+)\b", row, re.IGNORECASE)
+        msgid = re.findall(rb"\bX-GM-MSGID (\d+)\b", row, re.IGNORECASE)
+        # Unsolicited flag updates for a selected UID carry no message ID.
+        if len(uid) != 1 or int(uid[0]) not in wanted or not msgid:
+            continue
+        value = msgid[0].decode("ascii")
+        if len(msgid) != 1 or not valid_gmail_id(value) or int(uid[0]) in found:
+            raise SourceError("gmail_metadata_missing")
+        found[int(uid[0])] = value
+    if set(found) != wanted:
+        raise SourceError("gmail_metadata_missing")
+    if len(set(found.values())) != len(found):
+        raise SourceError("duplicate_gmail_message")
+    return {str(uid): found[uid] for uid in uids}
+
+
+def gmail_label_name(raw):
+    try:
+        return decode_mailbox(raw)
+    except SourceError:
+        raise SourceError("unsupported_gmail_labels") from None
+
+
+def gmail_destinations(labels, label_map):
+    """One Gmail message keeps every label as a destination folder.
+
+    A message whose only labels have no folder stays in the archive, matching
+    Gmail's All Mail without Inbox.
+    """
+    targets = set()
+    for label in labels:
+        if label.startswith("\\"):
+            lowered = label.lower()
+            if lowered not in GMAIL_SYSTEM_LABELS:
+                raise SourceError("unsupported_gmail_label")
+            names = [GMAIL_SYSTEM_LABELS[lowered]] if GMAIL_SYSTEM_LABELS[lowered] else []
+        else:
+            names = label_map.get(label, [label])
+        for name in names:
+            validate_destination_path(name)
+            targets.add(name)
+    return sorted(targets) or [GMAIL_ARCHIVE]
+
+
+def occurrence_ref(origin, name, saved, uid, gmail):
+    """Opaque occurrence identity: X-GM-MSGID for Gmail, else folder and UID."""
+    if gmail is not None:
+        return archive.key(origin, "gmail", saved["gmail_ids"][str(uid)])
+    return archive.key(origin, name, saved["uidvalidity"], uid)
+
+
+def gmail_progress_mailboxes(entry, gmail):
+    """Recompute a saved Gmail entry's folders from its immutable labels."""
+    msgid, labels = entry.get("gmail_msgid"), entry.get("gmail_labels")
+    if (
+        gmail is None
+        or not valid_gmail_id(msgid)
+        or type(labels) is not list
+        or any(not isinstance(label, str) for label in labels)
+    ):
+        raise SourceError("invalid_progress_record")
+    try:
+        return gmail_destinations(labels, gmail["label_map"])
+    except SourceError:
+        raise SourceError("invalid_progress_record") from None
+
+
+def validate_gmail_options(gmail):
+    """Normalize {"labels": [names] | None, "label_map": {label: [paths]}}."""
+    if type(gmail) is not dict or set(gmail) - {"labels", "label_map"}:
+        raise SourceError("invalid_snapshot_options")
+    labels = gmail.get("labels")
+    if labels is not None:
+        if type(labels) is not list or not labels or len(set(labels)) != len(labels):
+            raise SourceError("invalid_gmail_label")
+        for label in labels:
+            gmail_label_argument(label)
+        labels = sorted(labels)
+    label_map = gmail.get("label_map") or {}
+    if type(label_map) is not dict:
+        raise SourceError("invalid_folder_mapping")
+    for label, targets in label_map.items():
+        if (
+            label.startswith("\\")
+            or type(targets) is not list
+            or not targets
+            or any(not isinstance(target, str) for target in targets)
+            or len(set(targets)) != len(targets)
+        ):
+            raise SourceError("invalid_folder_mapping")
+        for target in targets:
+            validate_destination_path(target)
+    return {"labels": labels, "label_map": label_map}
 
 
 def internal_date(value):
@@ -432,7 +677,7 @@ def connect(host, port, auth, plain_loopback=False, ca_file=None, timeout=30):
         raise SourceError("authentication_failed") from None
 
 
-def select_snapshot(client, name):
+def select_snapshot(client, name, gmail_labels_selected=None):
     status, _ = client.select(mailbox_argument(name), readonly=True)
     if status != "OK":
         raise SourceError("mailbox_unavailable")
@@ -447,41 +692,71 @@ def select_snapshot(client, name):
     validity = int(values[0])
     if not 0 < validity < 2**32:
         raise SourceError("invalid_uidvalidity")
-    status, rows = client.uid("SEARCH", None, "ALL")
-    if (
-        status != "OK"
-        or not isinstance(rows, list)
-        or any(not isinstance(row, bytes) for row in rows)
-    ):
-        raise SourceError("search_failed")
-    tokens = b" ".join(rows).split()
-    if any(not token.isdigit() or not 0 < int(token) < 2**32 for token in tokens):
-        raise SourceError("invalid_uid_list")
-    uids = sorted(int(token) for token in tokens)
-    if len(uids) != len(set(uids)):
-        raise SourceError("invalid_uid_list")
-    return validity, uids
+    # A Gmail label selection is the union of label searches inside All Mail,
+    # so a message carrying several selected labels is still one UID.
+    criteria = (
+        [("ALL",)]
+        if gmail_labels_selected is None
+        else [("X-GM-LABELS", gmail_label_argument(label)) for label in gmail_labels_selected]
+    )
+    uids = set()
+    for criterion in criteria:
+        status, rows = client.uid("SEARCH", None, *criterion)
+        if (
+            status != "OK"
+            or not isinstance(rows, list)
+            or any(not isinstance(row, bytes) for row in rows)
+        ):
+            raise SourceError("search_failed")
+        tokens = b" ".join(rows).split()
+        if any(not token.isdigit() or not 0 < int(token) < 2**32 for token in tokens):
+            raise SourceError("invalid_uid_list")
+        found = [int(token) for token in tokens]
+        if len(found) != len(set(found)):
+            raise SourceError("invalid_uid_list")
+        uids.update(found)
+    return validity, sorted(uids)
 
 
 def fetch_metadata(client, uid):
-    status, rows = client.uid("FETCH", str(uid), "(UID FLAGS INTERNALDATE RFC822.SIZE)")
+    size, flags, stamp, _ = _fetch_metadata(
+        client, uid, "(UID FLAGS INTERNALDATE RFC822.SIZE)", gmail=False
+    )
+    return size, flags, stamp
+
+
+def fetch_gmail_metadata(client, uid):
+    """Return (size, flags, INTERNALDATE, X-GM-MSGID, X-GM-LABELS) for one UID."""
+    size, flags, stamp, extension = _fetch_metadata(
+        client,
+        uid,
+        "(UID FLAGS INTERNALDATE RFC822.SIZE X-GM-MSGID X-GM-LABELS)",
+        gmail=True,
+    )
+    return size, flags, stamp, *extension
+
+
+def _fetch_metadata(client, uid, query, gmail):
+    status, rows = client.uid("FETCH", str(uid), query)
     if status != "OK":
         raise SourceError("metadata_fetch_failed")
     uid_bytes = str(uid).encode()
     matches = []
-    for row in rows:
+    for row in join_literals(rows) if gmail else rows:
         if not isinstance(row, bytes):
             continue
+        # Quoted label names may contain any text; remove them before matching.
+        labels, row = gmail_labels(row) if gmail else (None, row)
         without_flags = re.sub(
             rb"\bFLAGS \([^()]*\)", b"FLAGS ()", row, flags=re.IGNORECASE
         )
         if re.search(rb"\bUID " + uid_bytes + rb"\b", without_flags, re.IGNORECASE):
-            matches.append(row)
+            matches.append((row, labels))
     if not matches:
         raise SourceError("source_uid_missing")
     if len(matches) != 1:
         raise SourceError("invalid_fetch_metadata")
-    row = matches[0]
+    row, labels = matches[0]
     flag_matches = list(re.finditer(rb"\bFLAGS \(([^()]*)\)", row, re.IGNORECASE))
     if len(flag_matches) != 1:
         raise SourceError("invalid_fetch_metadata")
@@ -497,7 +772,13 @@ def fetch_metadata(client, uid):
         stamp = internal_date(dates[0].decode("ascii"))
     except UnicodeError:
         raise SourceError("invalid_fetch_metadata") from None
-    return int(sizes[0]), source_flags, stamp
+    extension = None
+    if gmail:
+        ids = re.findall(rb"\bX-GM-MSGID (\d+)\b", attrs, re.IGNORECASE)
+        if labels is None or len(ids) != 1 or not valid_gmail_id(ids[0].decode("ascii")):
+            raise SourceError("gmail_metadata_missing")
+        extension = (ids[0].decode("ascii"), labels)
+    return int(sizes[0]), source_flags, stamp, extension
 
 
 def fetch_chunk(client, uid, offset, count):
@@ -637,13 +918,20 @@ def capture(
     max_messages=100000,
     keyword_map=None,
     folder_inventory=None,
+    gmail=None,
 ):
     """Authenticated connection seam, also used by deterministic local tests.
 
     folders is [(source mailbox name, [destination mailbox names]), ...].
+    With gmail options, folders is exactly [(All Mail name, None)]: each
+    message is read once and its X-GM-LABELS become its destination folders.
     The caller owns login/logout. Nothing in this function mutates IMAP state.
     """
     keyword_map = validate_keyword_map(keyword_map)
+    if gmail is not None:
+        gmail = validate_gmail_options(gmail)
+        if len(folders) != 1 or folders[0][1] is not None:
+            raise SourceError("invalid_snapshot_options")
     if not isinstance(source, str) or not source or len(source) > 256:
         raise SourceError("invalid_source_tag")
     if (
@@ -656,6 +944,9 @@ def capture(
     normalized = []
     for name, targets in folders:
         mailbox_argument(name)
+        if gmail is not None:
+            normalized.append([name, None])
+            continue
         if (
             not isinstance(targets, list)
             or not targets
@@ -695,6 +986,7 @@ def capture(
             max_messages,
             keyword_map,
             folder_inventory,
+            gmail,
         )
 
 
@@ -709,6 +1001,7 @@ def _capture(
     max_messages,
     keyword_map,
     folder_inventory,
+    gmail,
 ):
     # Only tool-created temporary files in this owned directory are discarded.
     # They never appear in eml/, the progress database or an accepted manifest.
@@ -717,14 +1010,18 @@ def _capture(
             os.close(private_file(path))
             path.unlink()
     checkpoint_path = output / "checkpoint.json"
+    source_kind = "imap" if gmail is None else "gmail"
     config = {
         "version": 1,
-        "source_kind": "imap",
+        "source_kind": source_kind,
         "source_tag": source,
         "origin": origin,
         "folders": folders,
     }
-    if folder_inventory is not None:
+    if gmail is not None:
+        # Label folders may appear later without changing the All Mail scope.
+        config["gmail"] = gmail
+    elif folder_inventory is not None:
         config["discovered_hierarchy"] = {
             item["name"]: item["delimiter"]
             for item in folder_inventory
@@ -760,8 +1057,17 @@ def _capture(
             type(uid) is not int or not 0 < uid < 2**32 for uid in saved["uids"]
         ) or saved["uids"] != sorted(set(saved["uids"])):
             raise SourceError("invalid_checkpoint")
+        if gmail is not None:
+            ids = saved.get("gmail_ids")
+            if (
+                type(ids) is not dict
+                or list(ids) != [str(uid) for uid in saved["uids"]]
+                or not all(valid_gmail_id(v) for v in ids.values())
+                or len(set(ids.values())) != len(ids)
+            ):
+                raise SourceError("invalid_checkpoint")
         for uid in saved["uids"]:
-            ref = archive.key(origin, name, saved["uidvalidity"], uid)
+            ref = occurrence_ref(origin, name, saved, uid, gmail)
             expected[ref + ".eml"] = targets
     if set(snapshots) - {name for name, _ in folders}:
         raise SourceError("invalid_checkpoint")
@@ -785,7 +1091,12 @@ def _capture(
             if (
                 name not in expected
                 or k != archive.key(source, "eml", name)
-                or entry.get("mailboxes") != expected[name]
+                or entry.get("mailboxes")
+                != (expected[name] or gmail_progress_mailboxes(entry, gmail))
+                or (
+                    gmail is not None
+                    and entry["source_ref"] != archive.key(origin, "gmail", entry["gmail_msgid"])
+                )
             ):
                 raise SourceError("invalid_progress_record")
             if type(entry.get("source_flags")) is not list or any(
@@ -808,7 +1119,7 @@ def _capture(
             entry["keywords"] = keyword_mapping(entry["source_flags"], keyword_map)[0]
         manifest = {
             "version": 1,
-            "source_kind": "imap",
+            "source_kind": source_kind,
             "source_tag": source,
             "complete": False,
             "source_errors": [],
@@ -834,7 +1145,9 @@ def _capture(
         for name, targets in folders_to_read:
             folder_ref = archive.key(origin, name)
             try:
-                validity, current_uids = select_snapshot(client, name)
+                validity, current_uids = select_snapshot(
+                    client, name, gmail["labels"] if gmail is not None else None
+                )
                 saved = snapshots.get(name)
                 if saved is None:
                     if (
@@ -844,6 +1157,10 @@ def _capture(
                     ):
                         raise SourceError("message_limit_exceeded")
                     saved = {"uidvalidity": validity, "uids": current_uids}
+                    if gmail is not None:
+                        # X-GM-MSGID, not the folder UID, names each occurrence,
+                        # so later snapshots of one account share its identity.
+                        saved["gmail_ids"] = fetch_gmail_ids(client, current_uids)
                     snapshots[name] = saved
                     atomic_json(checkpoint_path, checkpoint)
                 elif saved["uidvalidity"] != validity:
@@ -858,7 +1175,7 @@ def _capture(
                         }
                     )
                 for uid in saved["uids"]:
-                    ref = archive.key(origin, name, validity, uid)
+                    ref = occurrence_ref(origin, name, saved, uid, gmail)
                     filename = ref + ".eml"
                     k = archive.key(source, "eml", filename)
                     destination = corpus / filename
@@ -871,7 +1188,18 @@ def _capture(
                                 raise SourceError("spool_integrity_error")
                             repeated += 1
                         else:
-                            size, source_flags, received = fetch_metadata(client, uid)
+                            extension = {}
+                            if gmail is None:
+                                size, source_flags, received = fetch_metadata(client, uid)
+                                mailboxes = targets
+                            else:
+                                size, source_flags, received, msgid, labels = (
+                                    fetch_gmail_metadata(client, uid)
+                                )
+                                if msgid != saved["gmail_ids"][str(uid)]:
+                                    raise SourceError("gmail_identity_changed")
+                                mailboxes = gmail_destinations(labels, gmail["label_map"])
+                                extension = {"gmail_msgid": msgid, "gmail_labels": labels}
                             if not 0 < size <= archive.LIMIT:
                                 raise SourceError("message_size_limit_exceeded")
                             old_size = (
@@ -887,13 +1215,14 @@ def _capture(
                             storage_bytes += max(0, destination.stat().st_size - old_size)
                             keywords, _ = keyword_mapping(source_flags, keyword_map)
                             entry = {
-                                "mailboxes": targets,
+                                "mailboxes": mailboxes,
                                 "keywords": keywords,
                                 "receivedAt": received,
                                 "sha256": digest,
                                 "size": size,
                                 "source_flags": source_flags,
                                 "source_ref": ref,
+                                **extension,
                             }
                             with database:
                                 database.execute(
@@ -956,8 +1285,14 @@ def _capture(
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", required=True)
-    parser.add_argument("--port", type=int, default=993)
+    parser.add_argument(
+        "--provider",
+        choices=sorted(PROVIDERS),
+        default="imap",
+        help="gmail reads All Mail once and maps X-GM-LABELS to folders",
+    )
+    parser.add_argument("--host", help="IMAP host; gmail and outlook have presets")
+    parser.add_argument("--port", type=int)
     parser.add_argument("--credentials", type=Path, required=True)
     parser.add_argument("--source", required=True, help="stable opaque source tag")
     selection = parser.add_mutually_exclusive_group(required=True)
@@ -971,10 +1306,20 @@ def main(argv=None):
         action="store_true",
         help="LIST and snapshot every selectable folder",
     )
+    selection.add_argument(
+        "--label",
+        action="append",
+        help="gmail: import messages carrying this label; repeat explicitly",
+    )
+    selection.add_argument(
+        "--all-labels",
+        action="store_true",
+        help="gmail: import every message in All Mail with all of its labels",
+    )
     parser.add_argument(
         "--folder-map",
         type=Path,
-        help="private JSON object: selected source folder -> destination names",
+        help="private JSON object: selected source folder or gmail label -> destination names",
     )
     parser.add_argument(
         "--keyword-map",
@@ -991,6 +1336,14 @@ def main(argv=None):
     parser.add_argument("--max-bytes", type=int, default=2 * 1024**3)
     parser.add_argument("--max-messages", type=int, default=100000)
     args = parser.parse_args(argv)
+    gmail_mode = args.provider == "gmail"
+    if gmail_mode != bool(args.label or args.all_labels):
+        parser.error("--label/--all-labels are required for and limited to --provider gmail")
+    preset = PROVIDERS[args.provider]
+    host = args.host or (preset and preset[0])
+    port = args.port or (preset[1] if preset else 993)
+    if not host:
+        parser.error("--host is required for --provider imap")
     client = None
     try:
         auth = credentials(args.credentials)
@@ -999,19 +1352,28 @@ def main(argv=None):
             load_json(args.keyword_map) if args.keyword_map else None
         )
         if type(mapping) is not dict or (
-            not args.all_folders and set(mapping) - set(args.folder)
+            args.folder and set(mapping) - set(args.folder)
         ):
             raise SourceError("invalid_folder_mapping")
+        gmail = (
+            validate_gmail_options({"labels": args.label, "label_map": mapping})
+            if gmail_mode
+            else None
+        )
         origin = archive.key(
             "imap-v1",
-            args.host.lower().rstrip("."),
-            args.port,
+            host.lower().rstrip("."),
+            port,
             auth["username"],
             args.plain_loopback,
         )
-        client = connect(args.host, args.port, auth, args.plain_loopback, args.ca_file)
+        client = connect(host, port, auth, args.plain_loopback, args.ca_file)
         folder_inventory = None
-        if args.all_folders:
+        if gmail_mode:
+            require_gmail_extension(client)
+            _, folder_inventory = discover_folders(client, inventory_only=True)
+            folders = [(gmail_all_mail(folder_inventory), None)]
+        elif args.all_folders:
             folders, folder_inventory = discover_folders(client, mapping)
         else:
             folders = [(name, mapping.get(name, [name])) for name in args.folder]
@@ -1025,6 +1387,7 @@ def main(argv=None):
             max_messages=args.max_messages,
             keyword_map=keyword_map,
             folder_inventory=folder_inventory,
+            gmail=gmail,
         )
         print(json.dumps(report, separators=(",", ":")))
         return 0 if report["ok"] else 2
