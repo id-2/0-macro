@@ -7,4 +7,13 @@ export default {
   deleted: 'The source block was deleted or moved out of its document.',
   loop: 'This synced block contains itself.',
   editorLabel: 'Synced block content',
+  notChosen: 'No block chosen for this synced block yet.',
+  searchDocuments: 'Search documents',
+  noDocuments: 'No documents found',
+  untitled: 'Untitled',
+  back: 'Back to documents',
+  cannotOpen: 'You can’t open this document.',
+  searchBlocks: 'Search blocks in this document',
+  noBlocks: 'No blocks found',
+  needsEdit: 'Only people who can edit this document can share its blocks.',
 };

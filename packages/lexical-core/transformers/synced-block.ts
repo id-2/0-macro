@@ -3,6 +3,7 @@ import type { ElementNode, LexicalNode } from 'lexical';
 import {
   $createSyncedBlockNode,
   $isSyncedBlockNode,
+  DRAFT_OBJECT_ID,
   getSyncedBlockContent,
   isDocumentObjectId,
   SyncedBlockNode,
@@ -25,7 +26,7 @@ export const I_SYNCED_BLOCK: ElementTransformer = {
   replace: (parent: ElementNode, _children, match: string[]) => {
     try {
       const { objectId } = JSON.parse(match[1] ?? '');
-      if (!isDocumentObjectId(objectId)) {
+      if (objectId !== DRAFT_OBJECT_ID && !isDocumentObjectId(objectId)) {
         throw new Error('invalid synced block object id');
       }
       parent.replace($createSyncedBlockNode(objectId));
@@ -47,6 +48,7 @@ export const E_SYNCED_BLOCK: ElementTransformer = {
   export: (node: LexicalNode) => {
     if (!$isSyncedBlockNode(node)) return null;
     const objectId = node.getObjectId();
+    if (objectId === DRAFT_OBJECT_ID) return '';
     return (
       getSyncedBlockContent(objectId) ??
       `> Synced block unavailable (${objectId})`

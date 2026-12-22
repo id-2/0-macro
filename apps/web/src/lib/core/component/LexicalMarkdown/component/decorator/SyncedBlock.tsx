@@ -4,6 +4,7 @@ import {
   type MarkdownDocumentData,
 } from '@app/features/block-md/queries/markdown-document';
 import { t } from '@app/lib/i18n';
+import { useMaybeBlockId } from '@core/block';
 import {
   type CollabMarkdownControls,
   CollabMarkdownEditor,
@@ -14,6 +15,8 @@ import Trash from '@icon/system/regular/x.svg';
 import { fetchSyncDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
 import { createLoroManager } from '@rox-one/collaboration/collab/manager';
 import {
+  $isSyncedBlockNode,
+  DRAFT_OBJECT_ID,
   type SyncedBlockDecoratorProps,
   setSyncedBlockContent,
 } from '@rox-one/lexical-core';
@@ -23,6 +26,7 @@ import {
   storageServiceClient,
 } from '@service-storage/client';
 import { Button } from '@ui';
+import { $getNodeByKey } from 'lexical';
 import {
   createContext,
   createResource,
@@ -40,6 +44,7 @@ import {
   type SyncedBlockScopeState,
 } from '../../plugins/synced-block/syncedBlockScope';
 import { BlockLink } from '../core/BlockLink';
+import { SyncedBlockPicker } from './SyncedBlockPicker';
 
 /** How often a mounted embed rechecks that its viewer can still read it. */
 const ACCESS_RECHECK_MS = 30_000;
@@ -66,6 +71,8 @@ function Placeholder(props: { message: string; objectId: string }) {
 export function SyncedBlock(props: SyncedBlockDecoratorProps) {
   const host = useContext(LexicalWrapperContext);
   const ancestors = useContext(SyncedBlockAncestors);
+  const hostDocumentId = useMaybeBlockId();
+  const isDraft = () => props.objectId === DRAFT_OBJECT_ID;
   const [hostEditable, setHostEditable] = createSignal(
     host?.editor.isEditable() ?? false
   );
@@ -103,7 +110,7 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
 
   const [object, { refetch }] = createResource(
     () =>
-      visible() && !ancestors.includes(props.objectId)
+      visible() && !isDraft() && !ancestors.includes(props.objectId)
         ? props.objectId
         : undefined,
     async (objectId) => {
@@ -116,7 +123,7 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
   // Recheck access while mounted, so a revoked viewer loses the content (and
   // its export) without reopening the host.
   const recheck = setInterval(() => {
-    if (document.visibilityState === 'visible') refetch();
+    if (document.visibilityState === 'visible' && !isDraft()) refetch();
   }, ACCESS_RECHECK_MS);
   onCleanup(() => clearInterval(recheck));
 
@@ -167,6 +174,26 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
           />
         }
       >
+        <Match when={isDraft()}>
+          <Show
+            when={hostEditable() && host}
+            fallback={
+              <Placeholder message={t('syncedBlock.notChosen')} objectId="" />
+            }
+          >
+            {(wrapper) => (
+              <SyncedBlockPicker
+                hostDocumentId={hostDocumentId}
+                onPick={(objectId) =>
+                  wrapper().editor.update(() => {
+                    const node = $getNodeByKey(props.key);
+                    if ($isSyncedBlockNode(node)) node.setObjectId(objectId);
+                  })
+                }
+              />
+            )}
+          </Show>
+        </Match>
         <Match when={ancestors.includes(props.objectId)}>
           <Placeholder
             message={t('syncedBlock.loop')}
