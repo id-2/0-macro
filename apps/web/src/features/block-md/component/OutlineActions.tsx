@@ -199,7 +199,7 @@ export function OutlineActions(props: {
       documentId: props.documentId,
       key,
       toDocumentId,
-    });
+    }).catch(() => 'failed' as const);
     const open = {
       label: t('markdownEditor.moveToDocumentOpen'),
       icon: ArrowSquareOut,

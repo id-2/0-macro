@@ -3,6 +3,7 @@ import {
   $createListNode,
   $isListItemNode,
   $isListNode,
+  type ListNode,
 } from '@lexical/list';
 import {
   createLoroDoc,
@@ -25,11 +26,17 @@ import {
   $getRoot,
   $isElementNode,
   createEditor,
+  type LexicalEditor,
   type LexicalNode,
 } from 'lexical';
 import { okAsync } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
-import { $serializeMovedBlock, appendBlockToDocument } from './block-move';
+import {
+  $restoreBlock,
+  $takeBlock,
+  appendBlockToDocument,
+  type TakenBlock,
+} from './block-move';
 
 function markdownEditor() {
   const editor = createEditor({
@@ -67,8 +74,8 @@ function $itemIds(node: LexicalNode): (string | null)[] {
   ]);
 }
 
-/** A target document's snapshot, holding a paragraph with `id`. */
-async function targetSnapshot(id: string) {
+/** A target document's snapshot, holding a paragraph with `id` and `text`. */
+async function targetSnapshot(id: string, text = 'Taken') {
   const seed = await markdownToLoroSnapshot('Existing');
   if (!seed) throw new Error('Missing snapshot');
   const manager: LoroManager = new LoroManager(MARKDOWN_LORO_SCHEMA, {
@@ -79,7 +86,7 @@ async function targetSnapshot(id: string) {
   editor.update(
     () =>
       $getRoot().append(
-        withId($createParagraphNode(), id).append($createTextNode('Taken'))
+        withId($createParagraphNode(), id).append($createTextNode(text))
       ),
     { discrete: true }
   );
@@ -89,26 +96,23 @@ async function targetSnapshot(id: string) {
   return snapshot;
 }
 
-/** Push into a fake target; returns the committed id and the merged blocks. */
-async function append(
-  snapshot: Uint8Array,
-  block: ReturnType<typeof $serializeMovedBlock>,
-  acked = true
-) {
+/** Push into a fake target; returns where the block landed and the merged blocks. */
+async function append(snapshot: Uint8Array, taken: TakenBlock, acked = true) {
   const pushed: Uint8Array[] = [];
+  const pushUpdate = vi.fn(async (updates: Uint8Array[]) => {
+    pushed.push(...updates);
+    return acked;
+  });
   const source = {
     documentId: 'target',
-    pushUpdate: vi.fn(async (updates: Uint8Array[]) => {
-      pushed.push(...updates);
-      return acked;
-    }),
+    pushUpdate,
   } as unknown as LiveSyncSource;
-  const nodeId = await appendBlockToDocument(
+  const placed = await appendBlockToDocument(
     {
       source,
       doInitialSync: () => okAsync({ snapshot, awareness: new Uint8Array() }),
     },
-    block!.block
+    taken.block
   );
   const doc = createLoroDoc();
   doc.import(snapshot);
@@ -122,7 +126,13 @@ async function append(
   editor.setEditorState(
     editor.parseEditorState(JSON.stringify(merged.state!.state))
   );
-  const blocks = editor.getEditorState().read(() =>
+  merged.dispose();
+  return { placed, blocks: blocksOf(editor), pushUpdate };
+}
+
+/** Each top-level block: a list's item ids, or a block's id and text. */
+function blocksOf(editor: LexicalEditor) {
+  return editor.getEditorState().read(() =>
     $getRoot()
       .getChildren()
       .map((node) =>
@@ -131,84 +141,143 @@ async function append(
           : [$getId(node), node.getTextContent()]
       )
   );
-  merged.dispose();
-  return { nodeId, blocks, pushed };
 }
+
+function sourceWith(...blocks: (() => LexicalNode)[]) {
+  const editor = markdownEditor();
+  editor.update(() => $getRoot().append(...blocks.map((block) => block())), {
+    discrete: true,
+  });
+  return editor;
+}
+
+const nestedList = () =>
+  $createListNode('bullet').append(
+    item('first', 'First'),
+    item('moved', 'Moved'),
+    $createListItemNode().append(
+      $createListNode('bullet').append(item('child', 'Child'))
+    ),
+    item('after', 'After')
+  );
+
+const paragraph = (id: string, text: string) => () =>
+  withId($createParagraphNode(), id).append($createTextNode(text));
+
+function take(editor: LexicalEditor, find: () => LexicalNode) {
+  let taken: TakenBlock | undefined;
+  editor.update(
+    () => {
+      taken = $takeBlock(find().getKey());
+    },
+    { discrete: true }
+  );
+  if (!taken) throw new Error('Nothing taken');
+  return taken;
+}
+
+const secondItem = () => {
+  const list = $getRoot().getFirstChildOrThrow();
+  if (!$isListNode(list)) throw new Error('Expected a list');
+  return list.getChildren()[1]!;
+};
+
+describe('$takeBlock and $restoreBlock', () => {
+  it('takes a list item with its nested items and puts them back in place', () => {
+    const source = sourceWith(nestedList);
+
+    const taken = take(source, secondItem);
+    expect(taken.nodeId).toBe('moved');
+    expect(blocksOf(source)).toEqual([['first', 'after']]);
+
+    source.update(() => $restoreBlock(taken), { discrete: true });
+    expect(blocksOf(source)).toEqual([['first', 'moved', 'child', 'after']]);
+  });
+
+  it('puts back a list it emptied, between the same blocks', () => {
+    const source = sourceWith(
+      paragraph('a', 'A'),
+      () => $createListNode('number').append(item('only', 'Only')),
+      paragraph('b', 'B')
+    );
+
+    const taken = take(source, () =>
+      ($getRoot().getChildAtIndex(1) as ListNode).getFirstChildOrThrow()
+    );
+    expect(blocksOf(source)).toEqual([
+      ['a', 'A'],
+      ['b', 'B'],
+    ]);
+
+    source.update(() => $restoreBlock(taken), { discrete: true });
+    expect(blocksOf(source)).toEqual([['a', 'A'], ['only'], ['b', 'B']]);
+  });
+});
 
 describe('appendBlockToDocument', () => {
   it('appends a list item with its nested items, keeping their ids', async () => {
-    const source = markdownEditor();
-    source.update(
-      () =>
-        $getRoot().append(
-          $createListNode('bullet').append(
-            item('first', 'First'),
-            item('moved', 'Moved'),
-            $createListItemNode().append(
-              $createListNode('bullet').append(item('child', 'Child'))
-            ),
-            item('after', 'After')
-          )
-        ),
-      { discrete: true }
-    );
-    const movedKey = source.getEditorState().read(() => {
-      const list = $getRoot().getFirstChildOrThrow();
-      if (!$isListNode(list)) throw new Error('Expected a list');
-      return list.getChildren()[1]!.getKey();
-    });
-    const block = source
-      .getEditorState()
-      .read(() => $serializeMovedBlock(movedKey));
-    expect(block?.nodeId).toBe('moved');
+    const taken = take(sourceWith(nestedList), secondItem);
 
-    const { nodeId, blocks } = await append(await targetSnapshot('p1'), block);
+    const { placed, blocks } = await append(await targetSnapshot('p1'), taken);
 
-    expect(nodeId).toBe('moved');
-    expect(blocks.at(-1)).toEqual(['moved', 'child']);
+    expect(placed?.nodeId).toBe('moved');
+    expect(placed?.itemIds.get('moved')).toBe('moved');
+    expect(placed?.itemIds.get('child')).toBe('child');
     expect(blocks.at(-2)).toEqual(['p1', 'Taken']);
+    expect(blocks.at(-1)).toEqual(['moved', 'child']);
   });
 
   it('gives the block a new id when the target already holds its id', async () => {
-    const source = markdownEditor();
-    source.update(
-      () =>
-        $getRoot().append(
-          withId($createParagraphNode(), 'p1').append($createTextNode('Moved'))
-        ),
-      { discrete: true }
+    const taken = take(sourceWith(paragraph('p1', 'Moved')), () =>
+      $getRoot().getFirstChildOrThrow()
     );
-    const key = source
-      .getEditorState()
-      .read(() => $getRoot().getFirstChildOrThrow().getKey());
-    const block = source.getEditorState().read(() => $serializeMovedBlock(key));
 
-    const { nodeId, blocks } = await append(await targetSnapshot('p1'), block);
+    const { placed, blocks } = await append(await targetSnapshot('p1'), taken);
 
-    expect(nodeId).toBeTruthy();
-    expect(nodeId).not.toBe('p1');
+    expect(placed?.nodeId).toBeTruthy();
+    expect(placed?.nodeId).not.toBe('p1');
     expect(blocks.slice(-2)).toEqual([
       ['p1', 'Taken'],
-      [nodeId, 'Moved'],
+      [placed?.nodeId, 'Moved'],
     ]);
   });
 
-  it('reports nothing committed when sync does not accept the block', async () => {
-    const source = markdownEditor();
-    source.update(
-      () =>
-        $getRoot().append(
-          withId($createParagraphNode(), 'p2').append($createTextNode('Moved'))
-        ),
-      { discrete: true }
+  it('does not place a block again that an unacknowledged attempt placed', async () => {
+    const taken = take(sourceWith(paragraph('p2', 'Moved')), () =>
+      $getRoot().getFirstChildOrThrow()
     );
-    const key = source
-      .getEditorState()
-      .read(() => $getRoot().getFirstChildOrThrow().getKey());
-    const block = source.getEditorState().read(() => $serializeMovedBlock(key));
 
-    const { nodeId } = await append(await targetSnapshot('p1'), block, false);
+    const { placed, blocks, pushUpdate } = await append(
+      await targetSnapshot('p2', 'Moved'),
+      taken
+    );
 
-    expect(nodeId).toBeUndefined();
+    expect(placed?.nodeId).toBe('p2');
+    expect(pushUpdate).not.toHaveBeenCalled();
+    expect(blocks.filter(([id]) => id === 'p2')).toHaveLength(1);
+  });
+
+  it('appends to a document that has no blocks yet', async () => {
+    const taken = take(sourceWith(paragraph('p3', 'Moved')), () =>
+      $getRoot().getFirstChildOrThrow()
+    );
+    const empty = createLoroDoc();
+    const snapshot = empty.export({ mode: 'snapshot' });
+    empty.free();
+
+    const { placed, blocks } = await append(snapshot, taken);
+
+    expect(placed?.nodeId).toBe('p3');
+    expect(blocks.at(-1)).toEqual(['p3', 'Moved']);
+  });
+
+  it('reports nothing placed when sync does not accept the block', async () => {
+    const taken = take(sourceWith(paragraph('p4', 'Moved')), () =>
+      $getRoot().getFirstChildOrThrow()
+    );
+
+    const { placed } = await append(await targetSnapshot('p1'), taken, false);
+
+    expect(placed).toBeUndefined();
   });
 });
