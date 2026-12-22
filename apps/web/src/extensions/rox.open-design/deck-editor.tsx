@@ -18,6 +18,7 @@ import {
 } from './deck-source';
 
 type Status = 'idle' | 'saving' | 'saved' | 'conflict' | 'error';
+type Deck = { source: string; version: number };
 
 /** How long Save waits for the frame to close an open text edit. */
 const FINISH_TIMEOUT_MS = 1000;
@@ -33,14 +34,19 @@ export function DeckEditor(props: DocumentProviderProps) {
   const editable = () => props.mode === 'edit';
   // A failed read is a value, not a throw: a throw would unmount the editor
   // and its unsaved draft.
-  const [loaded, { refetch }] = createResource(async () => {
-    try {
-      const { bytes, version } = await props.file.read();
-      return { source: new TextDecoder().decode(bytes), version };
-    } catch {
-      return null;
+  const [loaded, { refetch }] = createResource(
+    async (): Promise<Deck | null> => {
+      try {
+        const { bytes, version } = await props.file.read();
+        return { source: new TextDecoder().decode(bytes), version };
+      } catch {
+        return null;
+      }
     }
-  });
+  );
+  // The last deck read: it stays on screen while a reload runs or fails.
+  const [shown, setShown] = createSignal<Deck>();
+  const readFailed = () => loaded.state === 'ready' && loaded() === null;
   const [source, setSource] = createSignal('');
   const [version, setVersion] = createSignal(0);
   const [dirty, setDirty] = createSignal(false);
@@ -52,6 +58,7 @@ export function DeckEditor(props: DocumentProviderProps) {
   createEffect(() => {
     const deck = loaded.state === 'ready' ? loaded() : undefined;
     if (!deck) return;
+    setShown(deck);
     setSource(deck.source);
     setVersion(deck.version);
     setDirty(false);
@@ -59,7 +66,7 @@ export function DeckEditor(props: DocumentProviderProps) {
   });
   // The frame keeps its own edits; it reloads only when a new version is read.
   const srcdoc = createMemo(() => {
-    const deck = loaded.state === 'ready' ? loaded() : undefined;
+    const deck = shown();
     return deck && buildDeckSrcdoc(deck.source, editable());
   });
 
@@ -82,27 +89,36 @@ export function DeckEditor(props: DocumentProviderProps) {
   window.addEventListener('message', onMessage);
   onCleanup(() => window.removeEventListener('message', onMessage));
 
-  // Commits the text being typed, so Save includes it.
-  const finishTextEdit = () => {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    const timer = setTimeout(resolve, FINISH_TIMEOUT_MS);
-    textClosed = () => {
-      clearTimeout(timer);
-      textClosed = undefined;
-      resolve();
-    };
-    frame?.contentWindow?.postMessage(
-      { type: 'od-edit-text-finish', commit: true },
-      '*'
-    );
-    return promise;
-  };
+  // Commits the text being typed, so Save includes it. False when the frame
+  // did not close the edit in time. The executor form keeps browsers without
+  // `Promise.withResolvers` (Safari before 17.4) working.
+  const finishTextEdit = () =>
+    new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        textClosed = undefined;
+        resolve(false);
+      }, FINISH_TIMEOUT_MS);
+      textClosed = () => {
+        clearTimeout(timer);
+        textClosed = undefined;
+        resolve(true);
+      };
+      frame?.contentWindow?.postMessage(
+        { type: 'od-edit-text-finish', commit: true },
+        '*'
+      );
+    });
 
   const save = async () => {
     if (props.mode !== 'edit' || status() === 'saving' || loaded.loading)
       return;
     setStatus('saving');
-    if (textOpen()) await finishTextEdit();
+    // Without the closed edit the save would miss the typed text: keep the
+    // draft and let the person save again.
+    if (textOpen() && !(await finishTextEdit())) {
+      setStatus('error');
+      return;
+    }
     const snapshot = source();
     if (!dirty()) {
       setStatus('idle');
@@ -153,8 +169,9 @@ export function DeckEditor(props: DocumentProviderProps) {
           <Show when={status() === 'idle' && dirty()}>
             {t('status_unsaved')}
           </Show>
+          <Show when={shown() && readFailed()}>{t('status_load_error')}</Show>
         </span>
-        <Show when={status() === 'conflict' || loaded() === null}>
+        <Show when={status() === 'conflict' || readFailed()}>
           <button
             type="button"
             class="underline"
@@ -193,7 +210,7 @@ export function DeckEditor(props: DocumentProviderProps) {
         when={srcdoc()}
         fallback={
           <p class="p-4 text-ink-muted">
-            {loaded() === null ? t('status_load_error') : t('status_loading')}
+            {readFailed() ? t('status_load_error') : t('status_loading')}
           </p>
         }
       >

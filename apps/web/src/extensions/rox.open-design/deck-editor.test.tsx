@@ -113,6 +113,21 @@ describe('Open Design deck editor', () => {
     expect(decode(write.mock.calls[0])).toContain('<h1>Typed</h1>');
   });
 
+  it('does not save when the frame leaves the text edit open', async () => {
+    const write = vi.fn(async () => ({ saved: 8 }));
+    const view = renderEditor(write);
+    await fromFrame(view, {
+      type: 'od-edit-text-session',
+      id: h1Id,
+      active: true,
+    });
+    fireEvent.click(view.getByText('action_save'));
+    expect(
+      await view.findByText('status_error', undefined, { timeout: 3000 })
+    ).toBeTruthy();
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('offers a reload instead of unmounting when the deck cannot be read', async () => {
     const view = renderEditor(
       async () => ({ saved: 8 }),

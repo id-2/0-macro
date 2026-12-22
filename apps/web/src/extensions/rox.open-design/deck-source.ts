@@ -31,8 +31,8 @@ function serializeHtmlDocument(doc: Document): string {
   return `${doctype}${doc.documentElement.outerHTML}`;
 }
 
-/** Marks every editable element with its source path, so a frame edit maps back to the stored HTML. */
-export function annotateSourcePaths(source: string): string {
+/** The parsed deck with every editable element marked with its source path. */
+function annotatedDeck(source: string): Document {
   const parsed = new DOMParser().parseFromString(source, 'text/html');
   for (const el of parsed.body.querySelectorAll(
     MANUAL_EDIT_DISCOVERY_SELECTOR
@@ -41,25 +41,31 @@ export function annotateSourcePaths(source: string): string {
     const path = sourcePathForElement(el);
     if (path) el.setAttribute(MANUAL_EDIT_SOURCE_PATH_ATTR, path);
   }
-  return serializeHtmlDocument(parsed);
+  return parsed;
+}
+
+/** Marks every editable element with its source path, so a frame edit maps back to the stored HTML. */
+export function annotateSourcePaths(source: string): string {
+  return serializeHtmlDocument(annotatedDeck(source));
 }
 
 /**
  * Deck scripts may load fonts, styles, images and scripts, but may not send
  * requests or submit forms: what they read in the frame cannot leave it that way.
  */
-const DECK_CSP =
-  '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'">';
+const DECK_CSP = "connect-src 'none'; form-action 'none'";
 
 /**
  * The frame document: the deck, annotated, under {@link DECK_CSP}, with the
  * edit bridge before `</body>`. The bridge edits only when `editable`.
  */
 export function buildDeckSrcdoc(source: string, editable: boolean): string {
-  const annotated = annotateSourcePaths(source).replace(
-    /<head(\s[^>]*)?>/i,
-    (head) => `${head}${DECK_CSP}`
-  );
+  const parsed = annotatedDeck(source);
+  const csp = parsed.createElement('meta');
+  csp.httpEquiv = 'Content-Security-Policy';
+  csp.content = DECK_CSP;
+  parsed.head.prepend(csp);
+  const annotated = serializeHtmlDocument(parsed);
   const bridge = `${buildManualEditBridgeStyle()}${buildManualEditBridge(editable)}`;
   const end = annotated.lastIndexOf('</body>');
   return end === -1

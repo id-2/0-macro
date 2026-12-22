@@ -31,8 +31,12 @@ describe('Open Design deck source', () => {
     );
     expect(editable).toContain('var enabled = true;');
     expect(buildDeckSrcdoc(DECK, false)).toContain('var enabled = false;');
-    expect(editable).toMatch(
-      /<head><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">/
+    const frame = new DOMParser().parseFromString(
+      buildDeckSrcdoc(`<!-- <head> -->${DECK}`, true),
+      'text/html'
+    );
+    expect(frame.head.firstElementChild?.getAttribute('content')).toBe(
+      "connect-src 'none'; form-action 'none'"
     );
   });
 
