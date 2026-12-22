@@ -400,6 +400,10 @@ text, number, date or checkbox fields. **Reuse these fields for the first
 tag** stores the field names and types as a template. Choose that tag on
 another block to add empty fields without copying values. Saving a template
 with no fields removes the template. Existing values on other blocks remain.
+**Extends tag** makes the template inherit another tag's: a block tagged
+«Стартап» that extends «Компания» gets Компания's fields first, then its own,
+and fields added to Компания later reach it too. A tag cannot extend itself or
+a tag that extends it. Templates saved before inheritance read unchanged.
 Changing a field type keeps a compatible value and clears an incompatible
 draft value before saving. New additions are limited to 64 fields and 32 tags
 per block. Concurrent additions may produce a larger merged set; all existing
