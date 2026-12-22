@@ -15103,6 +15103,27 @@ export type FieldValueInput = {
  */
 export type FileChangeKindDto = 'added' | 'modified' | 'deleted' | 'renamed';
 
+/**
+ * A save refused because the document was saved after the expected version;
+ * read the latest version, bring its changes in and save again.
+ */
+export type FileSaveConflict = {
+    /**
+     * The latest version's id.
+     */
+    latestVersion: number;
+};
+
+/**
+ * The version a save was stored as.
+ */
+export type FileSaved = {
+    /**
+     * The new version's id.
+     */
+    version: number;
+};
+
 export type FileSystemNodeWithIds = {
     document_id: string;
     item: FolderItem;
@@ -42197,6 +42218,53 @@ export type ExportDocumentResponses = {
 };
 
 export type ExportDocumentResponse2 = ExportDocumentResponses[keyof ExportDocumentResponses];
+
+export type SaveDocumentFileData = {
+    /**
+     * The whole file, at most 100 MiB.
+     */
+    body: Blob | File;
+    path: {
+        /**
+         * Document ID
+         */
+        document_id: string;
+    };
+    query: {
+        /**
+         * The document version the saved file was based on: the one the editor
+         * read, or its last save.
+         */
+        expectedVersion: number;
+    };
+    url: '/documents/{document_id}/file';
+};
+
+export type SaveDocumentFileErrors = {
+    /**
+     * A file type saved another way, or an empty body
+     */
+    400: GenericErrorResponse;
+    401: GenericErrorResponse;
+    404: GenericErrorResponse;
+    /**
+     * Saved after the expected version; nothing was stored
+     */
+    409: FileSaveConflict;
+    /**
+     * Larger than 100 MiB
+     */
+    413: unknown;
+    500: GenericErrorResponse;
+};
+
+export type SaveDocumentFileError = SaveDocumentFileErrors[keyof SaveDocumentFileErrors];
+
+export type SaveDocumentFileResponses = {
+    200: FileSaved;
+};
+
+export type SaveDocumentFileResponse = SaveDocumentFileResponses[keyof SaveDocumentFileResponses];
 
 export type GetDocumentGithubPullRequestsData = {
     body?: never;

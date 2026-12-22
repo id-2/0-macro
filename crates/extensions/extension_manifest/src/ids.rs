@@ -99,6 +99,14 @@ checked_string!(
 );
 
 checked_string!(
+    /// A document file type as Rox stores it: the lower-case extension
+    /// without the leading dot, such as `html`, `css.map` or `c++`.
+    DocumentFileType,
+    r"^[a-z0-9][a-z0-9+._-]{0,31}$",
+    "a file type of 1 to 32 lower-case letters, digits and + . _ -, such as html"
+);
+
+checked_string!(
     /// A host feature a release needs, such as `documentProvider`. A host
     /// refuses a release that names a feature it does not provide.
     HostFeature,

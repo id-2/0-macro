@@ -74,6 +74,8 @@ export function AgentComposer(props: {
    */
   autofocus?: boolean;
   input?: Component<AgentInputProps>;
+  /** Opens the agent editor from the composer's Options panel. */
+  onOpenAgentSettings?: () => void;
 }) {
   const Input = props.input ?? AgentInput;
   const {
@@ -459,6 +461,7 @@ export function AgentComposer(props: {
           }
           onEnterEmpty={steerTopRow()}
           onStop={stop}
+          onOpenAgentSettings={props.onOpenAgentSettings}
           modelName={
             personalBot()
               ? undefined

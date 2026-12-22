@@ -60,6 +60,8 @@ import {
   effortConfigOption,
   selectConfigOption,
 } from '../../block-agent/state/session-config';
+import { requestOptionsKey } from '../../request-builder/request-options-draft';
+import { requestAgentDetail } from '../../settings/agentSettingsState';
 import { createChatUsage } from '../../usage/chat-usage';
 import { ChatComposer } from '../components/ChatComposer';
 import type { SelectorDefaultsState } from '../components/unified-model-selector/root';
@@ -578,6 +580,15 @@ export function NewChatPage(props: {
       userId()
     )
   );
+  // The Options panel's choices sit beside the same draft, per account.
+  const optionsKey = () => {
+    const identity = userId();
+    return identity
+      ? requestOptionsKey(
+          `${props.attachmentsKey ?? NEW_CONVERSATION_ATTACHMENTS_KEY}:${encodeURIComponent(identity)}`
+        )
+      : undefined;
+  };
   const attachFiles = (files: File[]) =>
     fireAndForget(
       uploadInputAttachments({
@@ -1174,6 +1185,13 @@ export function NewChatPage(props: {
           : undefined
       }
       onSend={send}
+      optionsKey={optionsKey()}
+      onOpenAgentSettings={() => {
+        // The editor opens on the selected agent when the viewer manages it.
+        const botId = selected()?.botId;
+        if (botId) requestAgentDetail(botId);
+        openSettings('Agents');
+      }}
       onMentionUser={selectMentionedAgent}
       modelName={catalogModelLabel(
         composerModelOverride(),

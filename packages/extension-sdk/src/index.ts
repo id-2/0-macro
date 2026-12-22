@@ -8,6 +8,8 @@ import type {
   ComposerRole,
   ContributionKind,
   CssTokenName,
+  DocumentCapability,
+  DocumentFormat,
   ExtensionManifest,
   ObjectType,
   PackageId,
@@ -658,6 +660,45 @@ export interface ComposerSourceRequest {
   readonly sessionId?: string;
 }
 
+/** The stored file of the document a `documentProvider` opens. */
+export interface DocumentFile {
+  /** The latest version's bytes and its version id. */
+  read(): Promise<{ readonly bytes: ArrayBuffer; readonly version: number }>;
+}
+
+/** What a write did: the new version id, or the latest one when nothing was written. */
+export type DocumentFileWrite =
+  | { readonly saved: number }
+  | { readonly conflict: number };
+
+/** The stored file of a document opened in `edit` mode. */
+export interface WritableDocumentFile extends DocumentFile {
+  /**
+   * Stores `bytes` as the document's newest version only while the document
+   * is still at `expectedVersion`. Otherwise nothing is written and the
+   * result names the latest version: read it, bring the changes in, write again.
+   */
+  write(bytes: Uint8Array, expectedVersion: number): Promise<DocumentFileWrite>;
+}
+
+/**
+ * What a `documentProvider` component receives. The host keeps the document's
+ * id, name, sharing and the download of its original; the component shows the
+ * content, and in `edit` mode saves it.
+ */
+export type DocumentProviderProps = ComponentProps & {
+  readonly target: ObjectRef<'document'>;
+  readonly name: string;
+  /** The declared format the document matched. */
+  readonly format: DocumentFormat;
+  /** Every capability the contribution declares. */
+  readonly capabilities: readonly DocumentCapability[];
+} & (
+    | { readonly mode: 'preview'; readonly file: DocumentFile }
+    /** Only when the person may edit the document and the package holds `documents.write`. */
+    | { readonly mode: 'edit'; readonly file: WritableDocumentFile }
+  );
+
 /** What a `slot` component receives for its place. */
 export type SlotProps<S extends SlotId = SlotId> = ComponentProps & {
   readonly slot: S;
@@ -668,6 +709,7 @@ export type PanelHandler = Component<ComponentProps>;
 export type SlotHandler = Component<SlotProps>;
 export type SettingsPageHandler = Component<ComponentProps>;
 export type ChatCardHandler = Component<ChatCardProps>;
+export type DocumentProviderHandler = Component<DocumentProviderProps>;
 export type CommandHandler = (host: Host) => void | Promise<void>;
 export type ObjectActionHandler = (
   host: Host,
@@ -725,7 +767,8 @@ export type Handler =
   | StyleSlotHandler
   | SidebarGroupHandler
   | SlotHandler
-  | ComposerSourceHandler;
+  | ComposerSourceHandler
+  | DocumentProviderHandler;
 
 /** The handler type a contribution kind takes. */
 export type HandlerFor<C> = C extends { kind: 'panel' }
@@ -754,7 +797,9 @@ export type HandlerFor<C> = C extends { kind: 'panel' }
                         ? SlotHandler
                         : C extends { kind: 'composerSource' }
                           ? ComposerSourceHandler
-                          : Handler;
+                          : C extends { kind: 'documentProvider' }
+                            ? DocumentProviderHandler
+                            : Handler;
 
 export type ModuleSide = 'web' | 'server' | 'all';
 
@@ -774,6 +819,7 @@ type WebContributionOf<C> = C extends
   | { kind: 'sidebarGroup' }
   | { kind: 'slot' }
   | { kind: 'composerSource' }
+  | { kind: 'documentProvider' }
   | { kind: 'eventHandler'; runsOn: 'web' }
   ? C
   : never;
