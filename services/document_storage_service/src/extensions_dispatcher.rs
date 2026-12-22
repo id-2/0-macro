@@ -579,20 +579,24 @@ impl<E: EntityAccessService + Send + Sync + 'static> DeckFiles<E> {
             .get_document(&key)
             .await
             .map_err(|_| ErrorCode::HostUnavailable)?;
+        // The text map holds a range per byte of text; a deck is far smaller.
+        if bytes.len() > open_design::MAX_DECK_BYTES {
+            return Err(ErrorCode::InvalidInput);
+        }
         let html = String::from_utf8(bytes).map_err(|_| ErrorCode::InvalidInput)?;
         Ok(DeckFile { version, html })
     }
 
-    /// Stores `html` as the version after `read`, or `Err(latest)` when the
-    /// deck was saved in between.
+    /// Stores `html` as the version after `expected`, or `Err(latest)` when
+    /// the deck was saved in between.
     async fn save(
         &self,
         document_id: &str,
-        read: &DeckFile,
+        expected: i64,
         html: String,
     ) -> Result<Result<i64, i64>, ErrorCode> {
         let saved =
-            rox_db_client::document::save_document_if_latest(&self.db, document_id, read.version)
+            rox_db_client::document::save_document_if_latest(&self.db, document_id, expected)
                 .await
                 .map_err(|_| ErrorCode::HostUnavailable)?;
         let (version, owner) = match saved {
@@ -638,15 +642,30 @@ impl<E: EntityAccessService + Send + Sync + 'static> PackageToolHandler for Deck
             let output = open_design::read_deck_output(&document_id, deck.version, &deck.html);
             return Ok(tool_result(output.text, output.data));
         }
+        let expected =
+            open_design::deck_version(call.input).map_err(|_| ErrorCode::InvalidInput)?;
         let replacements =
             open_design::deck_replacements(call.input).map_err(|_| ErrorCode::InvalidInput)?;
         let deck = self.files.read(call.user_id, &document_id, true).await?;
+        if deck.version != expected {
+            return Ok(deck_tool_error(format!(
+                "The deck is at version {}, not {expected}; nothing was saved. Call read-deck and repeat the change.",
+                deck.version
+            )));
+        }
         let html = match open_design::replace_text(&deck.html, &replacements) {
             Ok(html) => html,
             // The model fixes its quote; nothing was saved.
             Err(error) => return Ok(deck_tool_error(open_design::edit_error_text(&error))),
         };
-        match self.files.save(&document_id, &deck, html).await? {
+        // A timed-out call must not stop between recording the version and
+        // uploading its file (or removing the version again).
+        let files = self.files.clone();
+        let id = document_id.clone();
+        let saved = tokio::spawn(async move { files.save(&id, expected, html).await })
+            .await
+            .map_err(|_| ErrorCode::HostUnavailable)??;
+        match saved {
             Ok(version) => {
                 let output =
                     open_design::edit_deck_output(&document_id, version, replacements.len());

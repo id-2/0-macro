@@ -103,6 +103,43 @@ fn text_is_read_and_quoted_with_whitespace_collapsed() {
 }
 
 #[test]
+fn markup_inside_quoted_attributes_and_references_stay_whole() {
+    let deck = r#"<p title="a > b">Q&amp;A &mdash; &#x41;nswers</p><p>banana</p>"#;
+    assert_eq!(deck_text(deck, 1024), "Q&A \u{2014} Answers\nbanana\n");
+    let edited = replace_text(
+        deck,
+        &[Replacement {
+            find: "\u{2014} Answers".into(),
+            replace: "- FAQ".into(),
+        }],
+    )
+    .unwrap();
+    assert_eq!(edited, r#"<p title="a > b">Q&amp;A - FAQ</p><p>banana</p>"#);
+    // The quoted `>` is part of an attribute, not text.
+    assert_eq!(
+        replace_text(
+            deck,
+            &[Replacement {
+                find: "a > b".into(),
+                replace: "x".into(),
+            }],
+        ),
+        Err(EditError::NotFound(0))
+    );
+    // Overlapping matches count as two.
+    assert_eq!(
+        replace_text(
+            deck,
+            &[Replacement {
+                find: "ana".into(),
+                replace: "x".into(),
+            }],
+        ),
+        Err(EditError::Ambiguous(0))
+    );
+}
+
+#[test]
 fn replace_text_refuses_missing_ambiguous_and_overlapping_finds() {
     let one = |find: &str| Replacement {
         find: find.into(),
@@ -147,5 +184,10 @@ fn edit_input_is_bounded() {
     assert_eq!(
         deck_document_id(&json!({})),
         Err(InvalidInput("documentId"))
+    );
+    assert_eq!(deck_version(&json!({ "version": 7 })), Ok(7));
+    assert_eq!(
+        deck_version(&json!({ "version": 0 })),
+        Err(InvalidInput("version"))
     );
 }

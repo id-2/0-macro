@@ -1,37 +1,65 @@
 //! The text a person sees in an Open Design deck, and exact text changes to
-//! it. Only text between tags counts: tags, attributes, comments, `<script>`,
-//! `<style>` and `<template>` content never match, so a change cannot touch
-//! markup or code. A few entities are decoded so the model reads and quotes
-//! text as shown; a replacement is written escaped.
+//! it. An HTML tokenizer finds the text nodes, so tags, attributes, comments,
+//! `<script>`, `<style>`, `<title>` and `<textarea>` content never match and a
+//! change cannot touch markup or code. Character references are decoded so
+//! the model reads and quotes text as shown; a replacement is written escaped.
 
 use std::ops::Range;
 
-/// Elements whose content is not visible text.
-const RAW_TEXT: &[&str] = &["script", "style", "template", "noscript", "title"];
+use lol_html::html_content::TextType;
+use lol_html::{HtmlRewriter, Settings, doc_text};
 
-/// One text run between tags: its decoded characters with whitespace
-/// collapsed to single spaces and trimmed, as `deck_text` shows them, each
-/// with the raw range it came from.
+/// Longest character reference decoded, `&` and `;` included.
+const MAX_REFERENCE_BYTES: usize = 40;
+
+/// One text node: its decoded characters with whitespace collapsed to single
+/// spaces and trimmed, as `deck_text` shows them, each with the raw range of
+/// the deck it came from.
 struct TextRun {
     decoded: String,
     /// For each byte of `decoded`, the raw range of the character it is part of.
     raw_of: Vec<Range<usize>>,
 }
 
-fn entity(raw: &str) -> Option<(char, usize)> {
-    const ENTITIES: &[(&str, char)] = &[
-        ("&amp;", '&'),
-        ("&lt;", '<'),
-        ("&gt;", '>'),
-        ("&quot;", '"'),
-        ("&#39;", '\''),
-        ("&apos;", '\''),
-        ("&nbsp;", '\u{a0}'),
-    ];
-    ENTITIES
-        .iter()
-        .find(|(name, _)| raw.starts_with(name))
-        .map(|(name, ch)| (*ch, name.len()))
+/// The raw byte ranges of the deck's text nodes (not raw text, RCDATA or
+/// CDATA), in document order; `None` when the deck cannot be tokenized.
+fn text_nodes(html: &str) -> Option<Vec<Range<usize>>> {
+    let mut nodes = Vec::new();
+    let mut open: Option<Range<usize>> = None;
+    let mut rewriter = HtmlRewriter::new(
+        Settings {
+            document_content_handlers: vec![doc_text!(|chunk| {
+                let at = chunk.source_location().bytes();
+                if chunk.text_type() == TextType::Data && !at.is_empty() {
+                    open = Some(open.take().map_or(at.clone(), |node| node.start..at.end));
+                }
+                if chunk.last_in_text_node()
+                    && let Some(node) = open.take()
+                {
+                    nodes.push(node);
+                }
+                Ok(())
+            })],
+            strict: false,
+            ..Settings::default()
+        },
+        |_: &[u8]| {},
+    );
+    rewriter.write(html.as_bytes()).ok()?;
+    rewriter.end().ok()?;
+    Some(nodes)
+}
+
+/// The character reference at the start of `raw` (`&name;`, `&#n;`, `&#xh;`)
+/// and its raw length.
+fn reference(raw: &str) -> Option<(String, usize)> {
+    let end = raw
+        .bytes()
+        .take(MAX_REFERENCE_BYTES)
+        .position(|b| b == b';')?;
+    let token = &raw[..=end];
+    let decoded = html_escape::decode_html_entities(token);
+    (decoded != token).then(|| (decoded.into_owned(), token.len()))
 }
 
 fn decode_run(html: &str, range: Range<usize>) -> TextRun {
@@ -42,93 +70,51 @@ fn decode_run(html: &str, range: Range<usize>) -> TextRun {
     let mut at = range.start;
     while at < range.end {
         let rest = &html[at..range.end];
-        let (ch, len) = match entity(rest) {
+        let (text, len) = match rest.starts_with('&').then(|| reference(rest)).flatten() {
             Some(found) => found,
             None => {
                 let ch = rest.chars().next().unwrap_or_default();
-                (ch, ch.len_utf8())
+                (ch.to_string(), ch.len_utf8())
             }
         };
         let raw = at..at + len;
         at += len;
-        if ch.is_whitespace() {
-            space = Some(space.map_or(raw.clone(), |run| run.start..raw.end));
-            continue;
+        for ch in text.chars() {
+            if ch.is_whitespace() {
+                space = Some(space.map_or(raw.clone(), |run| run.start..raw.end));
+                continue;
+            }
+            if let Some(run) = space.take()
+                && !decoded.is_empty()
+            {
+                decoded.push(' ');
+                raw_of.push(run);
+            }
+            for _ in 0..ch.len_utf8() {
+                raw_of.push(raw.clone());
+            }
+            decoded.push(ch);
         }
-        if let Some(run) = space.take()
-            && !decoded.is_empty()
-        {
-            decoded.push(' ');
-            raw_of.push(run);
-        }
-        for _ in 0..ch.len_utf8() {
-            raw_of.push(raw.clone());
-        }
-        decoded.push(ch);
     }
     TextRun { decoded, raw_of }
 }
 
-/// The text runs of a deck, in document order.
-fn text_runs(html: &str) -> Vec<(Range<usize>, TextRun)> {
-    let bytes = html.as_bytes();
-    let mut runs = Vec::new();
-    let mut at = 0;
-    let mut text_start = 0;
-    while at < bytes.len() {
-        if bytes[at] != b'<' {
-            at += 1;
-            continue;
-        }
-        if text_start < at {
-            runs.push((text_start..at, decode_run(html, text_start..at)));
-        }
-        let rest = &html[at..];
-        let end = if rest.starts_with("<!--") {
-            rest.find("-->").map_or(html.len(), |end| at + end + 3)
-        } else {
-            let close = rest.find('>').map_or(html.len(), |end| at + end + 1);
-            let name: String = rest[1..]
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric())
-                .collect::<String>()
-                .to_ascii_lowercase();
-            if RAW_TEXT.contains(&name.as_str()) {
-                let closing = format!("</{name}");
-                html[close..]
-                    .to_ascii_lowercase()
-                    .find(&closing)
-                    .map_or(html.len(), |end| {
-                        let from = close + end;
-                        html[from..]
-                            .find('>')
-                            .map_or(html.len(), |gt| from + gt + 1)
-                    })
-            } else {
-                close
-            }
-        };
-        at = end;
-        text_start = end;
-    }
-    if text_start < html.len() {
-        runs.push((
-            text_start..html.len(),
-            decode_run(html, text_start..html.len()),
-        ));
-    }
-    runs
+/// The text runs of a deck, in document order; empty ones are left out.
+fn text_runs(html: &str) -> Vec<TextRun> {
+    text_nodes(html)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|node| decode_run(html, node))
+        .filter(|run| !run.decoded.is_empty())
+        .collect()
 }
 
 /// The deck's visible text, one line per text run with whitespace collapsed,
 /// cut at `max_bytes` on a character boundary.
 pub fn deck_text(html: &str, max_bytes: usize) -> String {
     let mut text = String::new();
-    for (_, run) in text_runs(html) {
+    for run in text_runs(html) {
         let line = run.decoded;
-        if line.is_empty() {
-            continue;
-        }
         if text.len() + line.len() + 1 > max_bytes {
             let room = max_bytes.saturating_sub(text.len());
             let mut cut = room.min(line.len());
@@ -171,6 +157,16 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// Every start of `needle` in `haystack`, overlapping ones included.
+fn occurrences<'a>(haystack: &'a str, needle: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let mut from = 0;
+    std::iter::from_fn(move || {
+        let start = from + haystack.get(from..)?.find(needle)?;
+        from = start + haystack[start..].chars().next().map_or(1, char::len_utf8);
+        Some(start)
+    })
+}
+
 /// The deck with every replacement applied. Each `find` must occur exactly
 /// once in the text of the deck as it was before any of them.
 pub fn replace_text(html: &str, replacements: &[Replacement]) -> Result<String, EditError> {
@@ -186,8 +182,8 @@ pub fn replace_text(html: &str, replacements: &[Replacement]) -> Result<String, 
             return Err(EditError::Empty(index));
         }
         let mut found = None;
-        for (_, run) in &runs {
-            for (start, _) in run.decoded.match_indices(&find) {
+        for run in &runs {
+            for start in occurrences(&run.decoded, &find) {
                 if found.is_some() {
                     return Err(EditError::Ambiguous(index));
                 }

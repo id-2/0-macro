@@ -1,10 +1,15 @@
 //! Server side of `rox.open-design`: the agent tools `choose-template` and
-//! `create-deck`. Both are pure: they check the input and return what the
-//! package's chat cards act on. The template picker card sends the person's
-//! pick back as the next input of the session; the deck card creates the deck
-//! document in the web app (`Host.documents.create`) once per call and opens
-//! it beside the chat. Neither tool reads or writes host data, so a repeated
-//! call has no second effect.
+//! `create-deck`, and the input and output of `read-deck` and `edit-deck`.
+//!
+//! `choose-template` and `create-deck` are pure: they check the input and
+//! return what the package's chat cards act on. The template picker card sends
+//! the person's pick back as the next input of the session; the deck card
+//! creates the deck document in the web app (`Host.documents.create`) once per
+//! call and opens it beside the chat, so a repeated call has no second effect.
+//!
+//! `read-deck` and `edit-deck` run in the document service, which reads the
+//! deck file and saves the edited one as a new version; this module only
+//! turns the deck into text and applies exact text changes.
 
 mod deck_text;
 #[cfg(test)]
@@ -36,6 +41,8 @@ pub const MAX_DECK_TEXT_BYTES: usize = 12 * 1024;
 pub const MAX_REPLACEMENTS: usize = 50;
 /// Longest `find` or `replace`, in characters.
 pub const MAX_REPLACEMENT_CHARS: usize = 2000;
+/// Largest deck file `read-deck` and `edit-deck` open, in bytes.
+pub const MAX_DECK_BYTES: usize = 8 * 1024 * 1024;
 
 /// Longest topic, in characters, as the manifest's input schema.
 pub const MAX_TOPIC_CHARS: usize = 500;
@@ -148,6 +155,15 @@ pub fn deck_document_id(input: &Value) -> Result<String, InvalidInput> {
         .ok_or(InvalidInput("documentId"))
 }
 
+/// The deck version an `edit-deck` call was read from.
+pub fn deck_version(input: &Value) -> Result<i64, InvalidInput> {
+    input
+        .get("version")
+        .and_then(Value::as_i64)
+        .filter(|version| *version > 0)
+        .ok_or(InvalidInput("version"))
+}
+
 /// The changes of an `edit-deck` call.
 pub fn deck_replacements(input: &Value) -> Result<Vec<Replacement>, InvalidInput> {
     let items = input
@@ -178,7 +194,7 @@ pub fn read_deck_output(document_id: &str, version: i64, html: &str) -> ToolOutp
     let text = deck_text(html, MAX_DECK_TEXT_BYTES);
     ToolOutput {
         text: format!(
-            "Deck {document_id}, version {version}. Its visible text, one run per line; quote a run exactly in edit-deck:\n{text}"
+            "Deck {document_id}, version {version}. Pass this version to edit-deck. Its visible text, one run per line; quote a run exactly in edit-deck:\n{text}"
         ),
         data: json!({ "documentId": document_id, "version": version }),
     }

@@ -13,7 +13,9 @@ ed25519-dalek = { workspace = true }
 flate2 = { workspace = true }
 futures = { workspace = true }
 hex = { workspace = true }
+html-escape = { workspace = true }
 lazy-regex = { workspace = true }
+lol_html = { workspace = true }
 regex = { workspace = true }
 reqwest = { workspace = true }
 rustls = { workspace = true }

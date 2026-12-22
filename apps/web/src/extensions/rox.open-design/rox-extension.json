@@ -271,7 +271,7 @@
       "kind": "agentTool",
       "id": "edit-deck",
       "titleKey": "tool_edit_deck_title",
-      "description": "Change text in an Open Design presentation (an .oddeck document) and save it as a new version. Each replacement swaps one exact text run (or part of one) from read-deck for new text; a find that is missing or occurs more than once refuses the whole call and nothing is saved. Text only: slides, layout, styles and images stay as they are. If the deck was saved in between, nothing is saved: call read-deck and repeat. An editor open on the deck shows the change after it reloads.",
+      "description": "Change text in an Open Design presentation (an .oddeck document) and save it as a new version. Pass the version read-deck returned. Each replacement swaps one exact text run (or part of one) from read-deck for new text; a find that is missing or occurs more than once refuses the whole call and nothing is saved. Text only: slides, layout, styles and images stay as they are. If the deck was saved since that read, nothing is saved: call read-deck and repeat. An editor open on the deck shows the change after it reloads.",
       "hint": "write",
       "inputSchema": {
         "type": "object",
@@ -281,6 +281,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "The id of the .oddeck document."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The deck version read-deck returned."
           },
           "replacements": {
             "type": "array",
@@ -311,6 +316,7 @@
         },
         "required": [
           "documentId",
+          "version",
           "replacements"
         ],
         "additionalProperties": false
