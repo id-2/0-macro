@@ -163,6 +163,7 @@ fn request(messages: Vec<ChatMessage>) -> TurnRequest {
         user_input: None,
         reviewer: None,
         funding: agent_inmem_core::testing::rox_funding(),
+        processing: agent_inmem_core::processing::Processing::Helpers,
     }
 }
 
