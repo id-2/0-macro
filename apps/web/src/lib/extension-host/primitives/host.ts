@@ -77,10 +77,10 @@ import {
   type RegistryRow,
 } from './registries';
 import { settle } from './settle';
-import { createTaskRuns, type TaskExecutor } from './task-runs';
 import { createSidebarGroupRegistry } from './sidebar-groups';
 import { createSlotRuntime, type SlotRuntime } from './slots';
 import { createStyleSlotManager } from './style-slots';
+import { createTaskRuns, type TaskExecutor } from './task-runs';
 
 export type { CardAnswerRequest } from './card-answers';
 export type { PackageHost } from './registration';
@@ -585,8 +585,7 @@ export function createExtensionHost(
       if (typeof handler !== 'function')
         return { ok: false, reason: 'not_found' };
       const result = await settle(
-        () =>
-          (handler as unknown as BackgroundTaskHandler)(active.host, run),
+        () => (handler as unknown as BackgroundTaskHandler)(active.host, run),
         Math.min(
           record.manifest.limits?.backgroundTaskTimeoutMs ?? TASK_RUN_CAP_MS,
           TASK_RUN_CAP_MS

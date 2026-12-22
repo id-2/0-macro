@@ -1390,9 +1390,7 @@ describe('on-demand task runs', () => {
   const startable = async () => {
     const harness = createHarness();
     await settled(harness.host, CONTROL_ID, 'enabled');
-    expect(await harness.host.ensureActive(CONTROL_ID, 'onEnabled')).toBe(
-      true
-    );
+    expect(await harness.host.ensureActive(CONTROL_ID, 'onEnabled')).toBe(true);
     const runs: { run: Run; resolve: (v: unknown) => void }[] = [];
     harness.spies.task.mockImplementation((_host: unknown, run: Run) => {
       const { promise, resolve } = Promise.withResolvers<unknown>();
@@ -1512,8 +1510,6 @@ describe('on-demand task runs', () => {
     expect(runs).toHaveLength(1);
     runs[0]!.resolve('deck ready');
     await vi.waitFor(() =>
-      expect(host.taskRun(CONTROL_ID, 'call-4')?.state.status).toBe(
-        'cancelled'
       expect(screen.getByTestId('control-card').textContent).toBe('deck ready')
     );
     expect(screen.queryByRole('status')).toBeNull();
