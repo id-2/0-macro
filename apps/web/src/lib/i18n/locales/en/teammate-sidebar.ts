@@ -79,6 +79,25 @@ export default {
   mailGone: 'This message is no longer in the mailbox.',
   mailShowQuoted: 'Show quoted text',
   copyAddress: 'Copy address',
+  mailRevoke: 'Revoke address',
+  mailRevokeTitle: "Revoke {{name}}'s mail address?",
+  mailRevokeBody:
+    "Its mail stays readable here, but the address sends nothing and takes in no new mail. This can't be undone: to give the agent mail again, add it again.",
+  mailRevokeChecking: 'Checking what uses this address…',
+  mailRevokeCheckFailed: 'Could not check what uses this address.',
+  mailRevokeNothing: 'Nothing else uses this address.',
+  /** Sends past a cap that the revoke fails. */
+  mailRevokeQueued: 'Queued sends that will fail',
+  /** Domains whose mail the agent is waiting for. */
+  mailRevokeExpected: 'Mail it is waiting for',
+  mailRevokeExpectation: '{{domain}}, until {{time}}',
+  mailRevokeRoutines: 'Routines that may send from it',
+  mailRevokeRoutineOff: '{{name}} (off)',
+  mailRevoking: 'Revoking…',
+  mailRevokeFailed: 'Could not revoke the address. Try again.',
+  /** Under a revoked address; `date` is when it was revoked. */
+  mailRevoked:
+    'Revoked {{date}}. Its mail stays readable; it sends and receives nothing.',
 
   passwords: 'Passwords',
   passwordItem: 'Password',

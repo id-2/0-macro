@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope-simple.svg';
@@ -20,6 +21,7 @@ import { match } from 'ts-pattern';
 import { MailBody } from '../../components/mail-body';
 import type { MailBodyContent } from '../../core/mail-body';
 import { retryWhen } from '../../core/mailbox-setup';
+import { RevokeAddressButton, RevokedNotice } from './mail-revoke';
 import {
   PaneError,
   PaneHeading,
@@ -169,6 +171,23 @@ export function MailPane(props: { agent: TeamAgent }) {
                 {(notice) => (
                   <p class="px-4 pb-3 text-xs text-ink-muted">{notice()}</p>
                 )}
+              </Show>
+              <Show
+                when={current()?.revokedAt}
+                fallback={
+                  <RevokeAddressButton
+                    agentUserId={props.agent.userId}
+                    name={props.agent.name}
+                    onRevoked={() =>
+                      fireAndForget(
+                        mailbox.refetch({ requestPolicy: 'network-only' }),
+                        'team-agent-mail-revoked'
+                      )
+                    }
+                  />
+                }
+              >
+                {(revokedAt) => <RevokedNotice revokedAt={revokedAt()} />}
               </Show>
               {/* The address stays on top while a message is open. */}
               <Show

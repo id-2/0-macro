@@ -68,6 +68,22 @@ export default {
   mailGone: 'Этого письма больше нет в почтовом ящике.',
   mailShowQuoted: 'Показать цитируемый текст',
   copyAddress: 'Скопировать адрес',
+  mailRevoke: 'Отозвать адрес',
+  mailRevokeTitle: 'Отозвать почтовый адрес {{name}}?',
+  mailRevokeBody:
+    'Почта останется доступной для чтения, но с адреса больше ничего не уйдёт и новые письма на него не придут. Отменить нельзя: чтобы вернуть почту, добавьте агента заново.',
+  mailRevokeChecking: 'Проверяем, что использует этот адрес…',
+  mailRevokeCheckFailed: 'Не удалось проверить, что использует этот адрес.',
+  mailRevokeNothing: 'Больше ничего не использует этот адрес.',
+  mailRevokeQueued: 'Письма в очереди, которые не уйдут',
+  mailRevokeExpected: 'Ожидаемые письма',
+  mailRevokeExpectation: '{{domain}}, до {{time}}',
+  mailRevokeRoutines: 'Рутины, которые могут отправлять с него',
+  mailRevokeRoutineOff: '{{name}} (выключена)',
+  mailRevoking: 'Отзываем…',
+  mailRevokeFailed: 'Не удалось отозвать адрес. Попробуйте ещё раз.',
+  mailRevoked:
+    'Отозван {{date}}. Почта доступна для чтения; адрес ничего не отправляет и не принимает.',
 
   passwords: 'Пароли',
   passwordItem: 'Пароль',
