@@ -578,9 +578,9 @@ export interface ChatCardProps<Result = unknown, Answer = unknown>
   /**
    * The key for this card's `Host.tasks` runs: unique across chats, while
    * `callId` is unique within one chat only. The host's progress line follows
-   * the run under this key.
+   * the run under this key. Set by hosts with the `taskRuns` feature.
    */
-  readonly taskKey: string;
+  readonly taskKey?: string;
   readonly result: Result;
   /** Present when the card declares `answerSchema`. The host validates and delivers the value once. */
   readonly submit?: (answer: Answer) => Promise<void>;

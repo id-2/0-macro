@@ -281,7 +281,7 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
         const tasks = props.host.tasks;
         const asked = (props.result as { task?: boolean } | undefined)?.task;
         const [run, setRun] = createSignal<TaskRun | undefined>();
-        if (tasks && asked) {
+        if (tasks && asked && props.taskKey) {
           onCleanup(tasks.watch(props.taskKey, setRun));
           setRun(tasks.start('control-task', props.taskKey, props.result));
         }
