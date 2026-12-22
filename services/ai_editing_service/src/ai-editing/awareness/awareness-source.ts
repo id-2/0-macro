@@ -9,6 +9,7 @@
  */
 
 import type { Mirror } from '@loro-mirror/core';
+import type { PeerActivity } from '@rox-one/collaboration/collab/awareness';
 import type { MarkdownLoroSchemaType } from '@rox-one/lexical-core/markdown-loro-schema';
 import {
   type Container,
@@ -68,6 +69,8 @@ type EncodedCursorPoint = { nodeId: string; cursor: Uint8Array };
 type AwarenessPayload = {
   user: { userId: string; color: string; peerId: string };
   selection: { anchor: EncodedCursorPoint; focus: EncodedCursorPoint };
+  /** Editing while steps arrive; thinking while it holds its place between them. */
+  activity: Extract<PeerActivity, 'editing' | 'thinking'>;
 };
 
 export type RealAwarenessOptions = {
@@ -87,6 +90,7 @@ export function realAwarenessSource(
   let lingerTimer: ReturnType<typeof setTimeout> | null = null;
   let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   let lastAwareness: Awareness | null = null;
+  let lastAppliedAt = 0;
   let shown = false;
 
   function stopKeepalive(): void {
@@ -118,7 +122,8 @@ export function realAwarenessSource(
     nodeId: string,
     text: LoroText,
     a: number,
-    b: number
+    b: number,
+    activity: AwarenessPayload['activity']
   ): boolean {
     if (lingerTimer) {
       clearTimeout(lingerTimer);
@@ -134,6 +139,7 @@ export function realAwarenessSource(
         anchor: { nodeId, cursor: anchor.encode() },
         focus: { nodeId, cursor: focus.encode() },
       },
+      activity,
     });
     shown = true;
     send(store.encodeAll());
@@ -147,12 +153,22 @@ export function realAwarenessSource(
     const owner = resolveTextOwner(mirror, doc, x.node);
     if (!owner) return false;
     const { text, nodeId: ownerNodeId } = owner;
+    // No step for a whole keepalive interval means the writer is waiting on
+    // its next edit, not typing.
+    const activity =
+      Date.now() - lastAppliedAt < KEEPALIVE_MS ? 'editing' : 'thinking';
     const didPublish = match(x)
       .with({ type: 'cursor' }, ({ at = 0 }) =>
-        setRange(ownerNodeId, text, at, at)
+        setRange(ownerNodeId, text, at, at, activity)
       )
       .with({ type: 'highlight' }, ({ span }) =>
-        setRange(ownerNodeId, text, span?.start ?? 0, span?.end ?? text.length)
+        setRange(
+          ownerNodeId,
+          text,
+          span?.start ?? 0,
+          span?.end ?? text.length,
+          activity
+        )
       )
       .exhaustive();
     if (didPublish && keepalive) startKeepalive();
@@ -161,6 +177,7 @@ export function realAwarenessSource(
 
   function apply(x: Awareness): void {
     lastAwareness = x;
+    lastAppliedAt = Date.now();
     if (!publish(x, true)) {
       if (shown) deletePresence();
       lastAwareness = null;

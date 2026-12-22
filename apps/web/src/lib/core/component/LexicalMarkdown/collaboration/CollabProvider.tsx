@@ -73,6 +73,7 @@ import {
 } from 'solid-js';
 import { FLUSH_COLLABORATION_COMMAND } from './flush';
 import { registerListWriter } from './list-insertion';
+import { publishDocumentActivity } from './workspace-presence';
 
 type MutatedNodes = UpdateListenerPayload['mutatedNodes'];
 type LoroState = Parameters<LoroManager['syncToLoro']>[0];
@@ -228,6 +229,10 @@ export function CollabProvider(props: CollabProviderProps) {
     editor: props.editor,
     awareness: awareness,
   });
+  const activity = publishDocumentActivity(
+    props.editor,
+    awareness.updateLocalActivity
+  );
 
   /**
    * Responsible for syncing incoming state from the loro manager to the lexical editor
@@ -497,7 +502,10 @@ export function CollabProvider(props: CollabProviderProps) {
         const changed = changedBlocks;
         changedBlocks = new Set();
         await writeEditorState(state, changed);
-        if (changed.size > 0) props.onLocalEdit?.();
+        if (changed.size > 0) {
+          props.onLocalEdit?.();
+          activity.edited();
+        }
       }
     }
 

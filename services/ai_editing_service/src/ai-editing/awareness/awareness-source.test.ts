@@ -175,6 +175,41 @@ describe('realAwarenessSource (no live mirror)', () => {
     expect(send).toHaveBeenCalledTimes(3);
   });
 
+  it('reports editing while steps arrive and thinking while the writer waits', () => {
+    const sent: Uint8Array[] = [];
+    const { mirror, doc } = fakeLoro({ c1: mapC('t1', { text: textC() }) });
+    const src = realAwarenessSource({
+      mirror,
+      doc,
+      send: (bytes) => sent.push(bytes),
+      name: 'Sam (AI)',
+      color: 'red',
+    });
+    const readerSees = () => {
+      const reader = new EphemeralStore<Record<string, { activity: string }>>(
+        30_000
+      );
+      reader.apply(sent.at(-1)!);
+      return Object.values(reader.getAllStates()).map(
+        (state) => state?.activity
+      );
+    };
+
+    src.apply({ type: 'cursor', node: 't1', at: 1 });
+    expect(readerSees()).toEqual(['editing']);
+
+    vi.advanceTimersByTime(1_000);
+    src.apply({ type: 'cursor', node: 't1', at: 2 });
+    vi.advanceTimersByTime(1_000);
+    expect(readerSees()).toEqual(['editing']);
+
+    vi.advanceTimersByTime(2_000);
+    expect(readerSees()).toEqual(['thinking']);
+
+    src.apply({ type: 'cursor', node: 't1', at: 3 });
+    expect(readerSees()).toEqual(['editing']);
+  });
+
   it('clears live awareness when the latest target no longer resolves', () => {
     const send = vi.fn();
     const { mirror, doc } = fakeLoro({ c1: mapC('t1', { text: textC() }) });
