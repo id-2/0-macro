@@ -10,7 +10,10 @@ import { bookChapterContent } from './book-route';
 /** Previous and next chapter links under a chapter read as part of a book. */
 export function GuidePager(props: { folderId: string; documentId: string }) {
   const layout = useSplitLayout();
-  const { book } = useCurrentBook(() => props.folderId);
+  const { book } = useCurrentBook(
+    () => props.folderId,
+    () => props.documentId
+  );
   const neighbours = createMemo(() =>
     chapterNeighbours(readingOrder(book()?.children ?? []), props.documentId)
   );

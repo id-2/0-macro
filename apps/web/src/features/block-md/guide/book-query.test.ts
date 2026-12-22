@@ -1,4 +1,4 @@
-import { ok } from 'neverthrow';
+import { err, ok } from 'neverthrow';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storage = vi.hoisted(() => ({
@@ -97,6 +97,12 @@ describe('fetchBook', () => {
 
     expect(before.map((chapter) => chapter.id)).toContain('neighbour');
     expect(after.map((chapter) => chapter.id)).toEqual(['intro', 'setup']);
+  });
+
+  it('fails instead of showing an empty book when the folder cannot be read', async () => {
+    storage.getContent.mockResolvedValue(err([{ code: 'SERVER_ERROR' }]));
+
+    await expect(fetchBook('root')).rejects.toThrow();
   });
 
   it('hides a section whose only page is no longer readable', async () => {

@@ -118,7 +118,10 @@ function DocumentContents(props: GuideNavigationProps) {
 
 function BookNavigation(props: GuideNavigationProps) {
   const layout = useSplitLayout();
-  const { query: bookQuery, book } = useCurrentBook(() => props.folderId);
+  const { query: bookQuery, book } = useCurrentBook(
+    () => props.folderId,
+    () => props.documentId
+  );
   const [query, setQuery] = createSignal('');
   const [searched, setSearched] = createSignal('');
   const updateSearched = debounce((value: string) => setSearched(value), 250);

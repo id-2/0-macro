@@ -18,7 +18,12 @@ const PREVIEW_BATCH = 100;
 
 export const bookKeys = {
   all: ['markdown-book'] as const,
-  book: (folderId: string) => ['markdown-book', 'tree', folderId] as const,
+  /**
+   * Keyed by the chapter being read too, so a read still in flight for an
+   * earlier chapter is never taken as this chapter's access check.
+   */
+  book: (folderId: string, chapterId: string) =>
+    ['markdown-book', 'tree', folderId, chapterId] as const,
   search: (folderId: string, query: string, ids: readonly string[]) =>
     ['markdown-book', 'search', folderId, query, ids] as const,
 };
@@ -52,10 +57,13 @@ export async function fetchBook(folderId: string): Promise<Book> {
       );
     const next: string[] = [];
     contents.forEach((content, index) => {
-      // A subfolder the reader cannot list contributes nothing; the root
-      // failing is reported by the folder read above.
-      if (content.isErr()) return;
       const parentId = level[index];
+      // A subfolder the reader cannot list contributes nothing; a failed
+      // read of the book's own folder must not look like an empty book.
+      if (content.isErr()) {
+        if (parentId === folderId) throw new Error('Book folder unavailable');
+        return;
+      }
       for (const { item } of content.value.data) {
         if (item.type === 'project') {
           if (item.deletedAt || seen.has(item.id)) continue;
@@ -125,9 +133,9 @@ export async function fetchBook(folderId: string): Promise<Book> {
  * book again on each mount keeps revoked pages out of the tree as the reader
  * moves through it.
  */
-export function bookQueryOptions(folderId: string) {
+export function bookQueryOptions(folderId: string, chapterId: string) {
   return queryOptions({
-    queryKey: bookKeys.book(folderId),
+    queryKey: bookKeys.book(folderId, chapterId),
     queryFn: () => fetchBook(folderId),
     enabled: !!folderId,
     staleTime: 0,
@@ -140,8 +148,11 @@ export function bookQueryOptions(folderId: string) {
  * chapter may still list a page whose access has since been revoked, and a
  * failed refresh keeps that read, so neither is ever shown.
  */
-export function useCurrentBook(folderId: Accessor<string>) {
-  const query = useQuery(() => bookQueryOptions(folderId()));
+export function useCurrentBook(
+  folderId: Accessor<string>,
+  chapterId: Accessor<string>
+) {
+  const query = useQuery(() => bookQueryOptions(folderId(), chapterId()));
   return {
     query,
     book: () =>

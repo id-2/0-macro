@@ -467,14 +467,16 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
               <Show when={guideOverlay()}>
                 <aside
                   ref={(aside) =>
-                    // Move focus into the contents once they are rendered,
-                    // so Escape and the keyboard work in them at once.
+                    // Move focus into the contents once they are rendered, or
+                    // onto the panel while they load, so Escape works at once.
                     queueMicrotask(() =>
-                      aside
-                        .querySelector<HTMLElement>('input, button')
-                        ?.focus({ preventScroll: true })
+                      (
+                        aside.querySelector<HTMLElement>('input, button') ??
+                        aside
+                      ).focus({ preventScroll: true })
                     )
                   }
+                  tabIndex={-1}
                   class="absolute inset-y-0 left-0 z-3 max-w-[85%] border-r border-edge-muted bg-panel shadow-lg"
                   style={{ width: GUIDE_NAV_WIDTH + 'px' }}
                   onKeyDown={(event) => {

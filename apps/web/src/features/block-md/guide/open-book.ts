@@ -17,14 +17,18 @@ export async function openFolderAsBook(
 ): Promise<void> {
   let book;
   try {
-    book = await queryClient.fetchQuery(bookQueryOptions(folderId));
+    book = await queryClient.fetchQuery(bookQueryOptions(folderId, ''));
   } catch {
     toast.failure(t('markdownEditor.bookUnavailable'));
     return;
   }
   const first = readingOrder(book.children)[0];
   if (!first) {
-    toast.alert(t('markdownEditor.bookEmpty'));
+    toast.alert(
+      book.truncated
+        ? t('markdownEditor.bookTruncated')
+        : t('markdownEditor.bookEmpty')
+    );
     return;
   }
   setMarkdownGuideMode(true);
