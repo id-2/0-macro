@@ -1,0 +1,16 @@
+# Notices for `rox.open-design`
+
+`rox.open-design` vendors the edit mode of Open Design
+(https://github.com/nexu-io/open-design), release `open-design-v0.27.4`,
+commit `ed27ee546ea8a3a99e8842dbf118c4ecce8073e1`, licensed under the Apache
+License, Version 2.0. Upstream ships no NOTICE file.
+
+| Rox file | Upstream file | Mode |
+|---|---|---|
+| `apps/web/src/extensions/rox.open-design/vendor/open-design/bridge.ts` | `apps/web/src/edit-mode/bridge.ts` | unchanged |
+| `apps/web/src/extensions/rox.open-design/vendor/open-design/source-patches.ts` | `apps/web/src/edit-mode/source-patches.ts` | unchanged |
+| `apps/web/src/extensions/rox.open-design/vendor/open-design/types.ts` | `apps/web/src/edit-mode/types.ts` | unchanged |
+| `apps/web/src/extensions/rox.open-design/deck-source.ts` | `apps/web/src/runtime/srcdoc.ts` (source-path annotation) | adapted |
+
+The full licence text is in
+`apps/web/src/extensions/rox.open-design/vendor/open-design/LICENSE`.
