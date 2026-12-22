@@ -64,14 +64,17 @@ export function DeckEditor(props: DocumentProviderProps) {
     setDirty(false);
     setTextOpen(false);
   });
-  // The frame keeps its own edits; it reloads only when a new version is read.
+  // The frame keeps its own edits; each successful read remounts it, even
+  // with the same HTML, so the frame never shows edits the draft dropped.
   const srcdoc = createMemo(() => {
     const deck = shown();
-    return deck && buildDeckSrcdoc(deck.source, editable());
+    return deck && { html: buildDeckSrcdoc(deck.source, editable()) };
   });
 
   const onMessage = (event: MessageEvent) => {
     if (!editable() || !frame || event.source !== frame.contentWindow) return;
+    // A running reload replaces the frame; an edit now would be lost silently.
+    if (loaded.loading) return;
     const session = textSessionOf(event.data);
     if (session !== undefined) {
       setTextOpen(session);
@@ -208,6 +211,7 @@ export function DeckEditor(props: DocumentProviderProps) {
       </div>
       <Show
         when={srcdoc()}
+        keyed
         fallback={
           <p class="p-4 text-ink-muted">
             {readFailed() ? t('status_load_error') : t('status_loading')}
@@ -222,7 +226,7 @@ export function DeckEditor(props: DocumentProviderProps) {
             class="min-h-0 flex-1 border-0 bg-white"
             title={props.name}
             sandbox="allow-scripts"
-            srcdoc={doc()}
+            srcdoc={doc.html}
           />
         )}
       </Show>
