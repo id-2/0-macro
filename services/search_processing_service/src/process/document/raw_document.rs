@@ -6,7 +6,9 @@ use document_sub_type::DocumentSubType;
 use lexical_client::types::MarkdownParseResult;
 use model_owner::Owner;
 use opensearch_client::{
-    OpensearchClient, block::BlockDocument, date_format::EpochMillis,
+    OpensearchClient,
+    block::{BlockDocument, IndexedBlock},
+    date_format::EpochMillis,
     upsert::document::UpsertDocumentArgs,
 };
 use properties_outbound::entity_properties_get_query::get_entity_properties_for_index;
@@ -23,7 +25,7 @@ use shared_types::document::{DocumentMetadata, FileType};
 use crate::parsers::pdf::parse_pdf_pages;
 use crate::{
     parsers::{
-        ai::parse_ai_text, blocks::extract_blocks, fig::parse_fig_pages,
+        ai::parse_ai_text, blocks::index_block, fig::parse_fig_pages,
         markdown::parse_markdown_legacy,
         psd::parse_psd_text, text::decode_text,
     },
@@ -132,41 +134,9 @@ async fn upsert_document(
         .await
         .context("unable to delete stale search results")?;
 
-    if matches!(
-        search_extractor_message.file_type.rox_app_path(),
-        model_file_type::FileAssociation::Md(_)
-    ) {
-        index_blocks(opensearch_client, search_extractor_message, &upserts).await?;
-    }
-
     tracing::trace!("upserted document");
 
     Ok(())
-}
-
-/// Replace the indexed blocks of a markdown document with the blocks with
-/// tags or fields in its freshly indexed nodes.
-async fn index_blocks(
-    opensearch_client: &OpensearchClient,
-    search_extractor_message: &SearchExtractorMessage,
-    upserts: &[UpsertDocumentArgs],
-) -> anyhow::Result<()> {
-    let blocks: Vec<_> = upserts
-        .iter()
-        .filter_map(|upsert| upsert.raw_content.as_deref())
-        .flat_map(extract_blocks)
-        .collect();
-    let first = upserts.first();
-    let document = BlockDocument {
-        document_id: &search_extractor_message.document_id,
-        owner_id: first.map_or("", |upsert| upsert.owner_id.as_str()),
-        document_name: first.map_or("", |upsert| upsert.document_name.as_str()),
-        updated_at_millis: first.map_or(0, |upsert| upsert.updated_at_millis.get()),
-    };
-    opensearch_client
-        .replace_document_blocks(document, &blocks)
-        .await
-        .context("unable to index the document's blocks")
 }
 
 /// Properties are keyed under the task entity type for tasks, otherwise the
@@ -914,6 +884,20 @@ pub async fn update_search_with_sync_document(
         }
     };
 
+    // Blocks come only from the live copy, and a rebuild of the documents
+    // index leaves the live block index be.
+    let blocks = search_extractor_message.index_override.is_none().then(|| {
+        let blocks: Vec<IndexedBlock> = result
+            .iter()
+            .flat_map(|node| &node.blocks)
+            .filter_map(index_block)
+            .collect();
+        (
+            blocks,
+            document_info.owner.to_string(),
+            document_info.document_name.clone(),
+        )
+    });
     let sub_type = document_info.sub_type.as_ref().map(|st| st.to_string());
     let mut upserts = generate_upserts(document_info, result, is_email_attachment)
         .context("unable to generate upserts")?;
@@ -922,6 +906,18 @@ pub async fn update_search_with_sync_document(
 
     let chunk_count = upserts.len();
     upsert_document(opensearch_client, search_extractor_message, upserts).await?;
+    if let Some((blocks, owner_id, document_name)) = blocks {
+        let document = BlockDocument {
+            document_id,
+            owner_id: &owner_id,
+            document_name: &document_name,
+            updated_at_millis: Utc::now().timestamp_millis(),
+        };
+        opensearch_client
+            .replace_document_blocks(document, &blocks)
+            .await
+            .context("unable to index the document's blocks")?;
+    }
     tracing::info!(document_id = %document_id, chunk_count, "sync document indexed");
 
     Ok(())

@@ -1,72 +1,47 @@
-//! The blocks of a markdown document that carry tags or fields, read from the
-//! editor's JSON the way the web editor reads them: each block keeps its
-//! records in its node state (`$`) as `blockTag-…` and `blockField-…` keys
-//! whose values are JSON `[position, value]` pairs.
+//! The tags and fields of a document's blocks, read from the records the web
+//! editor keeps in each block's node state the way the editor reads them:
+//! `blockTag-…` and `blockField-…` keys whose values are JSON
+//! `[position, value]` pairs, ordered by position.
 
+use lexical_client::types::PropertyBlock;
 use opensearch_client::block::{IndexedBlock, IndexedBlockField};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 #[cfg(test)]
 mod test;
 
 const TAG_GROUP: &str = "blockTag-";
 const FIELD_GROUP: &str = "blockField-";
-const MAX_NAME_CHARS: usize = 80;
-const MAX_VALUE_CHARS: usize = 2048;
+/// Lengths the editor's schema allows, in UTF-16 code units as it counts.
+const MAX_NAME_UNITS: usize = 80;
+const MAX_VALUE_UNITS: usize = 2048;
 const MAX_NODE_ID_CHARS: usize = 64;
+/// `Number.MAX_SAFE_INTEGER`: the editor ignores records placed further out.
+const MAX_SAFE_POSITION: i64 = (1 << 53) - 1;
 const FIELD_TYPES: [&str; 4] = ["text", "number", "date", "checkbox"];
 
-/// The blocks with tags or fields inside the serialized node `raw_content`
-/// and its descendants, in document order. Content that is not editor JSON
-/// has none.
-pub fn extract_blocks(raw_content: &str) -> Vec<IndexedBlock> {
-    let mut blocks = Vec::new();
-    if let Ok(node) = serde_json::from_str::<Value>(raw_content) {
-        collect(&node, &mut blocks);
+/// The block's tags and fields, or `None` when it has neither, its id cannot
+/// name an object, or a record is malformed: the editor then shows the block
+/// without properties, so it is not indexed either.
+pub fn index_block(block: &PropertyBlock) -> Option<IndexedBlock> {
+    if !valid_node_id(&block.node_id) {
+        return None;
     }
-    blocks
-}
-
-fn collect(node: &Value, blocks: &mut Vec<IndexedBlock>) {
-    if let Some(block) = block(node) {
-        blocks.push(block);
-    }
-    for child in children(node) {
-        collect(child, blocks);
-    }
-}
-
-fn children(node: &Value) -> &[Value] {
-    node.get("children")
-        .and_then(Value::as_array)
-        .map_or(&[], Vec::as_slice)
-}
-
-fn block(node: &Value) -> Option<IndexedBlock> {
-    let state = node.get("$")?.as_object()?;
-    let node_id = state.get("id")?.as_str().filter(|id| valid_node_id(id))?;
-    // The editor drops both groups when either is malformed; so do we.
-    let tags: Vec<String> = records(state, TAG_GROUP)?
+    let tags: Vec<String> = records(block, TAG_GROUP)?
         .into_iter()
         .map(|value| value.as_str().and_then(name).map(str::to_owned))
         .collect::<Option<_>>()?;
-    let fields: Vec<IndexedBlockField> = records(state, FIELD_GROUP)?
+    let fields: Vec<IndexedBlockField> = records(block, FIELD_GROUP)?
         .into_iter()
         .map(field)
         .collect::<Option<_>>()?;
     if tags.is_empty() && fields.is_empty() {
         return None;
     }
-    let mut text = String::new();
-    own_text(node, &mut text);
     Some(IndexedBlock {
-        node_id: node_id.to_owned(),
-        kind: node
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        text: text.trim().to_owned(),
+        node_id: block.node_id.clone(),
+        kind: block.kind.clone(),
+        text: block.text.trim().to_owned(),
         tags,
         fields,
     })
@@ -81,31 +56,29 @@ fn valid_node_id(id: &str) -> bool {
 
 /// The values of a record group in their order, or `None` when one is
 /// malformed.
-fn records<'a>(state: &'a Map<String, Value>, group: &str) -> Option<Vec<Value>> {
-    let mut items: Vec<(i64, &'a str, Value)> = Vec::new();
-    for (key, raw) in state.iter().filter(|(key, _)| key.starts_with(group)) {
-        let raw = match raw {
-            Value::Null => continue,
-            Value::String(raw) if raw.is_empty() => continue,
-            Value::String(raw) => raw,
-            _ => return None,
-        };
+fn records(block: &PropertyBlock, group: &str) -> Option<Vec<Value>> {
+    let mut items: Vec<(i64, &str, Value)> = Vec::new();
+    for (key, raw) in block.records.iter().filter(|(key, _)| key.starts_with(group)) {
         let Ok(Value::Array(mut pair)) = serde_json::from_str::<Value>(raw) else {
             return None;
         };
         if pair.len() != 2 {
             return None;
         }
-        let position = pair[0].as_i64()?;
+        let position = pair[0].as_i64().filter(|position| position.abs() <= MAX_SAFE_POSITION)?;
         items.push((position, key, pair.pop()?));
     }
     items.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
     Some(items.into_iter().map(|(_, _, value)| value).collect())
 }
 
+fn utf16_len(value: &str) -> usize {
+    value.encode_utf16().count()
+}
+
 fn name(value: &str) -> Option<&str> {
     let value = value.trim();
-    (!value.is_empty() && value.chars().count() <= MAX_NAME_CHARS).then_some(value)
+    (!value.is_empty() && utf16_len(value) <= MAX_NAME_UNITS).then_some(value)
 }
 
 fn field(value: Value) -> Option<IndexedBlockField> {
@@ -115,7 +88,7 @@ fn field(value: Value) -> Option<IndexedBlockField> {
     }
     let kind = object.get("type")?.as_str()?;
     let value = object.get("value")?.as_str()?;
-    if !FIELD_TYPES.contains(&kind) || value.chars().count() > MAX_VALUE_CHARS {
+    if !FIELD_TYPES.contains(&kind) || utf16_len(value) > MAX_VALUE_UNITS {
         return None;
     }
     Some(IndexedBlockField {
@@ -123,21 +96,4 @@ fn field(value: Value) -> Option<IndexedBlockField> {
         kind: kind.to_owned(),
         value: value.to_owned(),
     })
-}
-
-/// The block's own text: its descendants' text without nested lists, which
-/// are blocks of their own.
-fn own_text(node: &Value, text: &mut String) {
-    for child in children(node) {
-        match child.get("type").and_then(Value::as_str) {
-            Some("list") => {}
-            Some("linebreak") => text.push(' '),
-            _ => {
-                if let Some(part) = child.get("text").and_then(Value::as_str) {
-                    text.push_str(part);
-                }
-                own_text(child, text);
-            }
-        }
-    }
 }

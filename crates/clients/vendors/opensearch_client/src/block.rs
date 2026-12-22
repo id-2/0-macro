@@ -4,9 +4,10 @@
 //!
 //! Each block document repeats its document's id (`entity_id`) and owner
 //! (`owner_id`), the fields the documents index filters access on, so a block
-//! query takes the same access allowlist as a document search.
+//! query takes the same access allowlist as a document search. The index and
+//! its mapping are provisioned with the others by
+//! `infra/stacks/opensearch/helpers/scripts/create_indices.ts`.
 
-use opensearch::indices::{IndicesCreateParts, IndicesExistsParts};
 use opensearch_types::SearchIndex;
 
 use crate::{
@@ -17,9 +18,6 @@ use crate::{
 
 #[cfg(test)]
 mod test;
-
-/// The physical index created behind the `blocks` alias when none exists.
-const PHYSICAL_INDEX: &str = "blocks_v1";
 
 /// The most blocks one query returns.
 pub const MAX_BLOCK_RESULTS: usize = 100;
@@ -128,34 +126,6 @@ pub struct BlockSearchResult {
     pub hits: Vec<BlockHit>,
     /// How many blocks match in all.
     pub total: u64,
-}
-
-/// The block index's settings and mapping.
-pub fn index_body() -> serde_json::Value {
-    serde_json::json!({
-        "aliases": { SearchIndex::Blocks.as_ref(): {} },
-        "mappings": {
-            "dynamic": "false",
-            "properties": {
-                "entity_id": { "type": "keyword" },
-                "owner_id": { "type": "keyword" },
-                "document_name": { "type": "keyword" },
-                "node_id": { "type": "keyword" },
-                "kind": { "type": "keyword" },
-                "text": { "type": "text" },
-                "tags": { "type": "keyword" },
-                "fields": {
-                    "type": "nested",
-                    "properties": {
-                        "name": { "type": "keyword" },
-                        "type": { "type": "keyword" },
-                        "value": { "type": "keyword" }
-                    }
-                },
-                "updated_at": { "type": "date", "format": "epoch_millis" }
-            }
-        }
-    })
 }
 
 fn block_id(document_id: &str, node_id: &str) -> String {
@@ -312,36 +282,6 @@ async fn delete_blocks(
 }
 
 impl OpensearchClient {
-    /// Create the block index behind its alias when it does not exist.
-    #[tracing::instrument(skip(self), err)]
-    pub async fn ensure_block_index(&self) -> anyhow::Result<()> {
-        let exists = self
-            .inner
-            .indices()
-            .exists(IndicesExistsParts::Index(&[SearchIndex::Blocks.as_ref()]))
-            .send()
-            .await?;
-        if exists.status_code().is_success() {
-            return Ok(());
-        }
-        let response = self
-            .inner
-            .indices()
-            .create(IndicesCreateParts::Index(PHYSICAL_INDEX))
-            .body(index_body())
-            .send()
-            .await?;
-        let status = response.status_code();
-        if !status.is_success() {
-            let body = response.text().await.unwrap_or_default();
-            // Another instance created it first.
-            if !body.contains("resource_already_exists_exception") {
-                anyhow::bail!("failed to create the block index: {status} {body}");
-            }
-        }
-        Ok(())
-    }
-
     /// Replace the indexed blocks of `document` with `blocks`.
     #[tracing::instrument(skip(self, blocks), fields(document_id = document.document_id, blocks = blocks.len()), err)]
     pub async fn replace_document_blocks(
@@ -409,6 +349,8 @@ impl OpensearchClient {
         let response = self
             .inner
             .search(opensearch::SearchParts::Index(&[SearchIndex::Blocks.as_ref()]))
+            // A partial answer would read as fewer matching blocks.
+            .allow_partial_search_results(false)
             .body(body)
             .send()
             .await
@@ -424,11 +366,18 @@ impl OpensearchClient {
                 operation,
             });
         }
-        serde_json::from_str(&text)
-            .and_then(|body| parse_search_response(&body))
-            .map_err(|error| OpensearchClientError::DeserializationFailed {
-                details: error.to_string(),
+        let deserialization = |error: serde_json::Error| OpensearchClientError::DeserializationFailed {
+            details: error.to_string(),
+            operation,
+        };
+        let body: serde_json::Value = serde_json::from_str(&text).map_err(deserialization)?;
+        // A timed-out answer holds only some of the matching blocks.
+        if body["timed_out"].as_bool() == Some(true) {
+            return Err(OpensearchClientError::Unknown {
+                details: "the block search timed out".to_owned(),
                 operation,
-            })
+            });
+        }
+        parse_search_response(&body).map_err(deserialization)
     }
 }

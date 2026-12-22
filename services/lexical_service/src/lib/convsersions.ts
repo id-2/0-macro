@@ -10,8 +10,18 @@ import {
   INTERNAL_TRANSFORMERS,
   markdownToEmbeddingText,
 } from '@rox-one/lexical-core';
-import { $getRoot, $isElementNode, type SerializedEditorState } from 'lexical';
-import type { CognitionNode, NewMdNode, SearchableNode } from '../types';
+import {
+  $getRoot,
+  $isElementNode,
+  type LexicalNode,
+  type SerializedEditorState,
+} from 'lexical';
+import type {
+  CognitionNode,
+  NewMdNode,
+  SearchableBlock,
+  SearchableNode,
+} from '../types';
 import { createEditor } from './editor';
 import { $elementNodeToMarkdown } from './markdown';
 import { $extractSearchText } from './search-text';
@@ -61,6 +71,7 @@ export function toSearchText(raw: SerializedEditorState) {
           nodeId: id,
           content: searchText,
           rawContent: JSON.stringify(json),
+          blocks: $propertyBlocks(child),
         });
       }
     });
@@ -68,6 +79,31 @@ export function toSearchText(raw: SerializedEditorState) {
   } catch (_) {
     throw new Error('Error converting snapshot to searchable text');
   }
+}
+
+const PROPERTY_RECORD = /^block(Tag|Field)-/;
+
+/** The blocks under `node`, itself included, that carry tags or fields. */
+function $propertyBlocks(node: LexicalNode): SearchableBlock[] {
+  const blocks: SearchableBlock[] = [];
+  for (const { node: current } of $dfsIterator(node)) {
+    const state = current.exportJSON().$;
+    if (!state) continue;
+    const records: Record<string, string> = {};
+    for (const [key, value] of Object.entries(state)) {
+      if (PROPERTY_RECORD.test(key) && typeof value === 'string' && value)
+        records[key] = value;
+    }
+    const nodeId = $getId(current);
+    if (!nodeId || !Object.keys(records).length) continue;
+    blocks.push({
+      nodeId,
+      type: current.getType(),
+      text: current.getTextContent(),
+      records,
+    });
+  }
+  return blocks;
 }
 
 export function toCognitionText(raw: SerializedEditorState) {
