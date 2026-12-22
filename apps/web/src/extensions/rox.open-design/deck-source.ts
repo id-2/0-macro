@@ -45,11 +45,21 @@ export function annotateSourcePaths(source: string): string {
 }
 
 /**
- * The frame document: the deck, annotated, with the edit bridge before
- * `</body>`. The bridge edits only when `editable`.
+ * Deck scripts may load fonts, styles, images and scripts, but may not send
+ * requests or submit forms: what they read in the frame cannot leave it that way.
+ */
+const DECK_CSP =
+  '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'">';
+
+/**
+ * The frame document: the deck, annotated, under {@link DECK_CSP}, with the
+ * edit bridge before `</body>`. The bridge edits only when `editable`.
  */
 export function buildDeckSrcdoc(source: string, editable: boolean): string {
-  const annotated = annotateSourcePaths(source);
+  const annotated = annotateSourcePaths(source).replace(
+    /<head(\s[^>]*)?>/i,
+    (head) => `${head}${DECK_CSP}`
+  );
   const bridge = `${buildManualEditBridgeStyle()}${buildManualEditBridge(editable)}`;
   const end = annotated.lastIndexOf('</body>');
   return end === -1
@@ -68,6 +78,18 @@ export function textCommitOf(data: unknown): TextCommit | undefined {
   )
     return;
   return { id: message.id, value: message.value };
+}
+
+/** Whether a text edit is open in the frame, or undefined for any other message. */
+export function textSessionOf(data: unknown): boolean | undefined {
+  if (typeof data !== 'object' || data === null) return;
+  const message = data as Record<string, unknown>;
+  if (
+    message.type !== 'od-edit-text-session' ||
+    typeof message.active !== 'boolean'
+  )
+    return;
+  return message.active;
 }
 
 /** The stored HTML with one text edit applied, or undefined when the element is not found. */

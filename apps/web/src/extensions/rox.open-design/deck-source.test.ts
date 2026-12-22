@@ -31,6 +31,9 @@ describe('Open Design deck source', () => {
     );
     expect(editable).toContain('var enabled = true;');
     expect(buildDeckSrcdoc(DECK, false)).toContain('var enabled = false;');
+    expect(editable).toMatch(
+      /<head><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">/
+    );
   });
 
   it('accepts only well-formed text commits', () => {

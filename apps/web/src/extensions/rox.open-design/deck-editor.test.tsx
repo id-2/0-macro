@@ -21,8 +21,14 @@ const h1Id = /<h1 data-od-source-path="([^"]+)"/.exec(
 
 const host = { ui: { t: (key: string) => key } } as unknown as Host;
 
+const readDeck = async () => ({
+  bytes: new TextEncoder().encode(DECK).buffer as ArrayBuffer,
+  version: 7,
+});
+
 function renderEditor(
-  write: (bytes: Uint8Array, v: number) => Promise<DocumentFileWrite>
+  write: (bytes: Uint8Array, v: number) => Promise<DocumentFileWrite>,
+  read: () => Promise<{ bytes: ArrayBuffer; version: number }> = readDeck
 ) {
   const props = {
     host,
@@ -31,27 +37,25 @@ function renderEditor(
     format: { fileType: 'oddeck', version: 1 },
     capabilities: ['preview', 'edit', 'export'],
     mode: 'edit',
-    file: {
-      read: async () => ({
-        bytes: new TextEncoder().encode(DECK).buffer as ArrayBuffer,
-        version: 7,
-      }),
-      write,
-    },
+    file: { read, write },
   } as unknown as DocumentProviderProps;
   return render(() => <DeckEditor {...props} />);
 }
 
-async function commitText(view: RenderResult, value: string) {
+async function fromFrame(view: RenderResult, data: unknown) {
   const frame = (await view.findByTitle('Pitch.oddeck')) as HTMLIFrameElement;
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
   window.dispatchEvent(
-    new MessageEvent('message', {
-      data: { type: 'od-edit-text-commit', id: h1Id, value },
-      source: frame.contentWindow,
-    })
+    new MessageEvent('message', { data, source: frame.contentWindow })
   );
+  return frame;
 }
+
+const commitText = (view: RenderResult, value: string) =>
+  fromFrame(view, { type: 'od-edit-text-commit', id: h1Id, value });
+
+const decode = (call: unknown) =>
+  new TextDecoder().decode((call as [Uint8Array])[0]);
 
 describe('Open Design deck editor', () => {
   it('saves a frame text edit under the version it read', async () => {
@@ -68,6 +72,58 @@ describe('Open Design deck editor', () => {
     const saved = new TextDecoder().decode(bytes);
     expect(saved).toContain('<h1>New title</h1>');
     expect(saved).not.toContain('data-od-');
+  });
+
+  it('keeps an edit made while saving unsaved', async () => {
+    const { promise, resolve } = Promise.withResolvers<DocumentFileWrite>();
+    const write = vi.fn(() => promise);
+    const view = renderEditor(write);
+    await commitText(view, 'First');
+    fireEvent.click(view.getByText('action_save'));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    await commitText(view, 'Second');
+    resolve({ saved: 8 });
+    expect(await view.findByText('status_unsaved')).toBeTruthy();
+    expect(decode(write.mock.calls[0])).toContain('<h1>First</h1>');
+  });
+
+  it('closes an open text edit before saving, so the typed text is saved', async () => {
+    const write = vi.fn(async () => ({ saved: 8 }));
+    const view = renderEditor(write);
+    const frame = await fromFrame(view, {
+      type: 'od-edit-text-session',
+      id: h1Id,
+      active: true,
+    });
+    // The bridge answers the finish request with the commit, then the closed session.
+    const post = vi
+      .spyOn(frame.contentWindow as Window, 'postMessage')
+      .mockImplementation(() => {
+        void commitText(view, 'Typed');
+        void fromFrame(view, {
+          type: 'od-edit-text-session',
+          id: h1Id,
+          active: false,
+        });
+      });
+    fireEvent.click(view.getByText('action_save'));
+    await view.findByText('status_saved');
+    expect(post.mock.calls[0]?.[0]).toEqual({
+      type: 'od-edit-text-finish',
+      commit: true,
+    });
+    expect(decode(write.mock.calls[0])).toContain('<h1>Typed</h1>');
+  });
+
+  it('offers a reload instead of unmounting when the deck cannot be read', async () => {
+    const view = renderEditor(
+      async () => ({ saved: 8 }),
+      async () => {
+        throw new Error('offline');
+      }
+    );
+    expect(await view.findByText('status_load_error')).toBeTruthy();
+    expect(view.getByText('action_reload')).toBeTruthy();
   });
 
   it('reports a conflict instead of overwriting a newer save', async () => {

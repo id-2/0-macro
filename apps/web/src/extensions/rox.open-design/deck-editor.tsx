@@ -10,9 +10,17 @@ import {
   onCleanup,
   Show,
 } from 'solid-js';
-import { applyTextCommit, buildDeckSrcdoc, textCommitOf } from './deck-source';
+import {
+  applyTextCommit,
+  buildDeckSrcdoc,
+  textCommitOf,
+  textSessionOf,
+} from './deck-source';
 
 type Status = 'idle' | 'saving' | 'saved' | 'conflict' | 'error';
+
+/** How long Save waits for the frame to close an open text edit. */
+const FINISH_TIMEOUT_MS = 1000;
 
 /** The file name an HTML export gets: the document name with one `.html`. */
 export function exportFileName(name: string): string {
@@ -23,54 +31,94 @@ export function exportFileName(name: string): string {
 export function DeckEditor(props: DocumentProviderProps) {
   const t = (key: string) => props.host.ui.t(key);
   const editable = () => props.mode === 'edit';
+  // A failed read is a value, not a throw: a throw would unmount the editor
+  // and its unsaved draft.
   const [loaded, { refetch }] = createResource(async () => {
-    const { bytes, version } = await props.file.read();
-    return { source: new TextDecoder().decode(bytes), version };
+    try {
+      const { bytes, version } = await props.file.read();
+      return { source: new TextDecoder().decode(bytes), version };
+    } catch {
+      return null;
+    }
   });
   const [source, setSource] = createSignal('');
   const [version, setVersion] = createSignal(0);
   const [dirty, setDirty] = createSignal(false);
+  const [textOpen, setTextOpen] = createSignal(false);
   const [status, setStatus] = createSignal<Status>('idle');
   let frame: HTMLIFrameElement | undefined;
+  let textClosed: (() => void) | undefined;
 
   createEffect(() => {
-    const deck = loaded();
+    const deck = loaded.state === 'ready' ? loaded() : undefined;
     if (!deck) return;
     setSource(deck.source);
     setVersion(deck.version);
     setDirty(false);
+    setTextOpen(false);
   });
   // The frame keeps its own edits; it reloads only when a new version is read.
   const srcdoc = createMemo(() => {
-    const deck = loaded();
+    const deck = loaded.state === 'ready' ? loaded() : undefined;
     return deck && buildDeckSrcdoc(deck.source, editable());
   });
 
   const onMessage = (event: MessageEvent) => {
     if (!editable() || !frame || event.source !== frame.contentWindow) return;
+    const session = textSessionOf(event.data);
+    if (session !== undefined) {
+      setTextOpen(session);
+      if (!session) textClosed?.();
+      return;
+    }
     const commit = textCommitOf(event.data);
     if (!commit) return;
     const next = applyTextCommit(source(), commit);
     if (next === undefined || next === source()) return;
     setSource(next);
     setDirty(true);
-    setStatus('idle');
+    if (status() !== 'saving') setStatus('idle');
   };
   window.addEventListener('message', onMessage);
   onCleanup(() => window.removeEventListener('message', onMessage));
 
+  // Commits the text being typed, so Save includes it.
+  const finishTextEdit = () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const timer = setTimeout(resolve, FINISH_TIMEOUT_MS);
+    textClosed = () => {
+      clearTimeout(timer);
+      textClosed = undefined;
+      resolve();
+    };
+    frame?.contentWindow?.postMessage(
+      { type: 'od-edit-text-finish', commit: true },
+      '*'
+    );
+    return promise;
+  };
+
   const save = async () => {
-    if (props.mode !== 'edit' || !dirty()) return;
+    if (props.mode !== 'edit' || status() === 'saving' || loaded.loading)
+      return;
     setStatus('saving');
+    if (textOpen()) await finishTextEdit();
+    const snapshot = source();
+    if (!dirty()) {
+      setStatus('idle');
+      return;
+    }
     try {
       const result = await props.file.write(
-        new TextEncoder().encode(source()),
+        new TextEncoder().encode(snapshot),
         version()
       );
       if ('saved' in result) {
         setVersion(result.saved);
-        setDirty(false);
-        setStatus('saved');
+        // An edit made while saving stays unsaved.
+        const pending = source() !== snapshot;
+        setDirty(pending);
+        setStatus(pending ? 'idle' : 'saved');
       } else setStatus('conflict');
     } catch {
       setStatus('error');
@@ -106,8 +154,13 @@ export function DeckEditor(props: DocumentProviderProps) {
             {t('status_unsaved')}
           </Show>
         </span>
-        <Show when={status() === 'conflict'}>
-          <button type="button" class="underline" onClick={reload}>
+        <Show when={status() === 'conflict' || loaded() === null}>
+          <button
+            type="button"
+            class="underline"
+            disabled={loaded.loading}
+            onClick={reload}
+          >
             {t('action_reload')}
           </button>
         </Show>
@@ -115,7 +168,7 @@ export function DeckEditor(props: DocumentProviderProps) {
           <button
             type="button"
             class="underline"
-            disabled={!loaded()}
+            disabled={!srcdoc()}
             onClick={exportHtml}
           >
             {t('action_export_html')}
@@ -125,7 +178,11 @@ export function DeckEditor(props: DocumentProviderProps) {
           <button
             type="button"
             class="font-medium underline disabled:opacity-50"
-            disabled={!dirty() || status() === 'saving'}
+            disabled={
+              !(dirty() || textOpen()) ||
+              status() === 'saving' ||
+              loaded.loading
+            }
             onClick={() => void save()}
           >
             {t('action_save')}
@@ -136,7 +193,7 @@ export function DeckEditor(props: DocumentProviderProps) {
         when={srcdoc()}
         fallback={
           <p class="p-4 text-ink-muted">
-            {loaded.error ? t('status_load_error') : t('status_loading')}
+            {loaded() === null ? t('status_load_error') : t('status_loading')}
           </p>
         }
       >
