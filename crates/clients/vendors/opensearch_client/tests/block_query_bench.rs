@@ -79,6 +79,9 @@ fn blocks(document: usize) -> Vec<IndexedBlock> {
 }
 
 async fn remove_seeded(raw: &OpenSearch) -> anyhow::Result<()> {
+    // A seed that failed part way wrote blocks a delete sees only after a
+    // refresh.
+    refresh(raw).await?;
     let response = raw
         .delete_by_query(DeleteByQueryParts::Index(&["blocks"]))
         .refresh(true)
@@ -91,6 +94,22 @@ async fn remove_seeded(raw: &OpenSearch) -> anyhow::Result<()> {
     let status = response.status_code();
     let body = response.text().await?;
     ensure!(status.is_success(), "removing seeded blocks failed: {body}");
+    Ok(())
+}
+
+async fn refresh(raw: &OpenSearch) -> anyhow::Result<()> {
+    let response = raw
+        .indices()
+        .refresh(IndicesRefreshParts::Index(&["blocks"]))
+        .send()
+        .await?;
+    // Read the body even on success so the connection is reusable.
+    let status = response.status_code();
+    let body = response.text().await?;
+    ensure!(
+        status.is_success(),
+        "refreshing the blocks index failed: {body}"
+    );
     Ok(())
 }
 
@@ -150,18 +169,7 @@ async fn first_hundred_unfinished_tasks_of_100k_readable_blocks_within_300ms_p95
             };
             client.replace_document_blocks(document, &blocks(n)).await?;
         }
-        let refreshed = raw
-            .indices()
-            .refresh(IndicesRefreshParts::Index(&["blocks"]))
-            .send()
-            .await?;
-        // Read the body even on success so the connection is reusable.
-        let status = refreshed.status_code();
-        let body = refreshed.text().await?;
-        ensure!(
-            status.is_success(),
-            "refreshing the blocks index failed: {body}"
-        );
+        refresh(&raw).await?;
         eprintln!(
             "seeded {} blocks in {:.1?}",
             (READABLE_DOCUMENTS + HIDDEN_DOCUMENTS) * BLOCKS_PER_DOCUMENT,
