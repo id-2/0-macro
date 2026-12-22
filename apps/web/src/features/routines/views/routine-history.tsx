@@ -8,6 +8,7 @@ import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
 import {
   type Accessor,
+  type Component,
   createMemo,
   createSignal,
   For,
@@ -52,6 +53,8 @@ type RoutineHistoryProps = {
   describeStart?: (record: HistoryRecord) => string | undefined;
   /** Opens a routine the run created. */
   onOpenRoutine?: (id: string) => void;
+  /** A link to an item a run's code handed back. */
+  ResultLink?: Component<{ url: string }>;
   /** Opens the item an event run was about. */
   onOpenItem?: (item: RunItem, newSplit: boolean) => void;
 };
@@ -580,6 +583,7 @@ export function RoutineHistory(props: RoutineHistoryProps): JSX.Element {
                 startLine={props.describeStart?.(record())}
                 onOpenItem={openItem()}
                 onOpenRoutine={props.onOpenRoutine}
+                ResultLink={props.ResultLink}
                 onOpenConversation={
                   resource()
                     ? () => {

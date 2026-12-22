@@ -38,6 +38,9 @@ export type AgentStepDraft = {
 };
 export type StepDraft = AgentStepDraft | CodeStepDraft;
 
+/** Extension tools one Ask AI step may name, as the server allows. */
+export const MAX_STEP_TOOLS = 16;
+
 /** A stored agent step's extension tools, newer than the generated client. */
 type WireStepTools = { tools?: string[] };
 

@@ -5,7 +5,15 @@ import CheckIcon from '@icon/system/regular/check.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
-import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import {
+  type Component,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+} from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { match } from 'ts-pattern';
 import type {
   CallStatus,
@@ -14,7 +22,12 @@ import type {
   HistoryRecord,
   HistoryStep,
 } from '../core/history';
-import { failedStep, type RunOutcome, runOutcome } from '../core/step-history';
+import {
+  failedStep,
+  type RunOutcome,
+  runOutcome,
+  runResultLinks,
+} from '../core/step-history';
 
 const CODE_ACTS_AS_LABEL: Record<CodeActsAs, string> = {
   owner: 'Code acted as you',
@@ -202,8 +215,11 @@ export function RunDetail(props: {
   onOpenConversation?: () => void;
   /** Opens a routine the run created. */
   onOpenRoutine?: (id: string) => void;
+  /** A link to an item the run's code handed back; a plain link without it. */
+  ResultLink?: Component<{ url: string }>;
 }) {
   const steps = () => props.record.steps ?? [];
+  const results = () => runResultLinks(props.record);
   // A run can fail outside its steps, e.g. while preparing its agent.
   const unexplained = () =>
     props.record.success === false &&
@@ -296,6 +312,39 @@ export function RunDetail(props: {
             </ul>
           </section>
         )}
+      </Show>
+      <Show when={results().length > 0}>
+        <section aria-label={t('routineMenu.runResults')} class="grid gap-1.5">
+          <h3 class="text-xs font-medium text-ink-muted">
+            {t('routineMenu.runResults')}
+          </h3>
+          <ul class="flex flex-wrap gap-1.5">
+            <For each={results()}>
+              {(url) => (
+                <li class="min-w-0">
+                  <Show
+                    when={props.ResultLink}
+                    fallback={
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex max-w-full items-center gap-0.5 truncate text-sm text-ink underline-offset-2 hover:underline"
+                      >
+                        {url}
+                        <ArrowUpRightIcon class="size-3 shrink-0" />
+                      </a>
+                    }
+                  >
+                    {(ResultLink) => (
+                      <Dynamic component={ResultLink()} url={url} />
+                    )}
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+        </section>
       </Show>
       <Show when={unexplained()}>
         {(message) => (

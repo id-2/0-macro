@@ -28,6 +28,17 @@ import type {
   FoldedMessage,
   MessagePart,
 } from '@service-agent-fold/generated/types';
+import {
+  automationRequest,
+  useAutomateRequest,
+} from '@app/features/routines/automate-request';
+import { t } from '@app/lib/i18n';
+import {
+  ContextMenuContent,
+  ContextMenuTrigger,
+  MenuItem,
+} from '@core/component/ContextMenu';
+import { ContextMenu } from '@kobalte/core/context-menu';
 import { UserMessageBubble } from '@ui';
 import {
   createMemo,
@@ -391,6 +402,8 @@ function promptAuthorName(
 function UserMessage(props: { message: FoldedMessage }) {
   const userId = useUserId();
   const authorName = () => promptAuthorName(props.message.author, userId());
+  const automate = useAutomateRequest();
+  const request = createMemo(() => automationRequest(props.message.parts));
   const openOrigin = useOpenPromptOrigin();
   // Memoized: reading the origin parses the context's XML.
   const origin = createMemo(() => {
@@ -421,18 +434,35 @@ function UserMessage(props: { message: FoldedMessage }) {
           </div>
         )}
       </Show>
-      <UserMessageBubble>
-        <For each={props.message.parts}>
-          {(part, index) => (
-            <AgentMessagePart
-              part={part}
-              message={props.message}
-              index={index()}
-              inFlight={false}
-            />
+      <ContextMenu>
+        <ContextMenuTrigger as="div" class="flex w-full justify-end">
+          <UserMessageBubble>
+            <For each={props.message.parts}>
+              {(part, index) => (
+                <AgentMessagePart
+                  part={part}
+                  message={props.message}
+                  index={index()}
+                  inFlight={false}
+                />
+              )}
+            </For>
+          </UserMessageBubble>
+        </ContextMenuTrigger>
+        {/* Only a person's own request is theirs to automate. */}
+        <Show when={!authorName() && request()}>
+          {(text) => (
+            <ContextMenu.Portal>
+              <ContextMenuContent>
+                <MenuItem
+                  text={t('routineMenu.automate')}
+                  onClick={() => void automate(text())}
+                />
+              </ContextMenuContent>
+            </ContextMenu.Portal>
           )}
-        </For>
-      </UserMessageBubble>
+        </Show>
+      </ContextMenu>
       <Show when={origin() || props.message.postedAt}>
         <PromptFooter
           origin={origin()}
