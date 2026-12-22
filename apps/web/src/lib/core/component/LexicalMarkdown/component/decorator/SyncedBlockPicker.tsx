@@ -195,10 +195,11 @@ function BlockList(props: {
         setSyncFailed(true);
         return;
       }
-      await loroManager.ingest({
+      const ingested = await loroManager.ingest({
         kind: 'dss',
         snapshot: sync.value.snapshot,
       });
+      if (!ingested) setSyncFailed(true);
     })(),
     'synced-block-picker-sync'
   );
@@ -223,9 +224,8 @@ function BlockList(props: {
       props.onPick(result.value.objectId);
       return;
     }
-    const denied = result.error.some((failure) =>
-      ['FORBIDDEN', 'UNAUTHORIZED'].includes(failure.code)
-    );
+    // UNAUTHORIZED is an expired session, not missing edit access.
+    const denied = result.error.some((failure) => failure.code === 'FORBIDDEN');
     setError(denied ? 'needsEdit' : 'pickFailed');
   };
 
