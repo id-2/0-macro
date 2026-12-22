@@ -376,6 +376,10 @@ pub struct NewDocument {
     pub document_name: String,
     /// File type of the document.
     pub file_type: Option<FileType>,
+    /// A file type Rox does not know, such as `oddeck`, stored when
+    /// `file_type` is none so an extension's document provider opens the file.
+    /// Made by [`crate::create::extension_file_type`].
+    pub extension_file_type: Option<String>,
     /// Project to associate the document with.
     pub project_id: Option<uuid::Uuid>,
     /// Team to use when assigning a per-team task number, never sharing authority.

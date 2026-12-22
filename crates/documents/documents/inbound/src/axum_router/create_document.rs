@@ -2,6 +2,7 @@
 
 use crate::axum_router::DocumentRejection;
 use documents_core::adapters::DocumentAdapters;
+use documents_core::create::{extension_file_type, provider_file_type};
 use std::str::FromStr;
 
 use axum::{Json, extract::State};
@@ -133,17 +134,39 @@ fn new_document(req: CreateDocumentRequest) -> NewDocument {
         .as_deref()
         .and_then(|f| FileType::from_str(f).ok());
 
-    let (document_name, file_type) = match user_provided_file_type {
+    // A file type Rox does not know, named or taken from the name, is kept so
+    // the extension that declares it as a document provider file type opens it.
+    let (document_name, file_type, extension_file_type) = match user_provided_file_type {
         Some(file_type) => {
             let document_name = FileType::clean_document_name(&req.document_name);
-            (document_name.unwrap_or(req.document_name), Some(file_type))
+            (
+                document_name.unwrap_or(req.document_name),
+                Some(file_type),
+                None,
+            )
         }
         None => match FileType::split_suffix_match(req.document_name.as_str()) {
             Some((file_name, extension)) => {
                 let file_type: Option<FileType> = FileType::from_str(extension).ok();
-                (file_name.to_string(), file_type)
+                (file_name.to_string(), file_type, None)
             }
-            None => (req.document_name, None),
+            None => match req.file_type.as_deref().and_then(provider_file_type) {
+                Some(extension) => {
+                    let suffix = format!(".{extension}");
+                    let document_name =
+                        match req.document_name.to_ascii_lowercase().strip_suffix(&suffix) {
+                            Some(name) if !name.trim().is_empty() => {
+                                req.document_name[..name.len()].to_string()
+                            }
+                            _ => req.document_name,
+                        };
+                    (document_name, None, Some(extension))
+                }
+                None => match extension_file_type(&req.document_name) {
+                    Some((name, extension)) => (name.to_string(), None, Some(extension)),
+                    None => (req.document_name, None, None),
+                },
+            },
         },
     };
 
@@ -163,6 +186,7 @@ fn new_document(req: CreateDocumentRequest) -> NewDocument {
         sha: req.sha,
         document_name,
         file_type,
+        extension_file_type,
         project_id: req.project_id,
         team_id: req.team_id,
         share_with_team: false,

@@ -2656,6 +2656,7 @@ fn new_document(file_type: FileType) -> NewDocument {
         sha: "sha".to_string(),
         document_name: "doc".to_string(),
         file_type: Some(file_type),
+        extension_file_type: None,
         project_id: None,
         team_id: None,
         share_with_team: false,
