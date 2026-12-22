@@ -6,7 +6,10 @@ use document_sub_type::DocumentSubType;
 use lexical_client::types::MarkdownParseResult;
 use model_owner::Owner;
 use opensearch_client::{
-    OpensearchClient, date_format::EpochMillis, upsert::document::UpsertDocumentArgs,
+    OpensearchClient,
+    block::{BlockDocument, IndexedBlock},
+    date_format::EpochMillis,
+    upsert::document::UpsertDocumentArgs,
 };
 use properties_outbound::entity_properties_get_query::get_entity_properties_for_index;
 use properties_types::EntityType;
@@ -22,7 +25,8 @@ use shared_types::document::{DocumentMetadata, FileType};
 use crate::parsers::pdf::parse_pdf_pages;
 use crate::{
     parsers::{
-        ai::parse_ai_text, fig::parse_fig_pages, markdown::parse_markdown_legacy,
+        ai::parse_ai_text, blocks::index_block, fig::parse_fig_pages,
+        markdown::parse_markdown_legacy,
         psd::parse_psd_text, text::decode_text,
     },
     process::document::document_info::{DocumentInfo, IndexableDocument, get_document_info},
@@ -880,6 +884,27 @@ pub async fn update_search_with_sync_document(
         }
     };
 
+    // Blocks come only from the live copy, and a rebuild of the documents
+    // index leaves the live block index be. A lexical service that does not
+    // list blocks yet says nothing about them, so the indexed ones stay.
+    let listed = result
+        .iter()
+        .map(|node| node.blocks.as_deref())
+        .collect::<Option<Vec<_>>>();
+    let blocks = listed
+        .filter(|_| search_extractor_message.index_override.is_none())
+        .map(|listed| {
+            let blocks: Vec<IndexedBlock> = listed
+                .into_iter()
+                .flatten()
+                .filter_map(index_block)
+                .collect();
+            (
+                blocks,
+                document_info.owner.to_string(),
+                document_info.document_name.clone(),
+            )
+        });
     let sub_type = document_info.sub_type.as_ref().map(|st| st.to_string());
     let mut upserts = generate_upserts(document_info, result, is_email_attachment)
         .context("unable to generate upserts")?;
@@ -888,6 +913,18 @@ pub async fn update_search_with_sync_document(
 
     let chunk_count = upserts.len();
     upsert_document(opensearch_client, search_extractor_message, upserts).await?;
+    if let Some((blocks, owner_id, document_name)) = blocks {
+        let document = BlockDocument {
+            document_id,
+            owner_id: &owner_id,
+            document_name: &document_name,
+            updated_at_millis: Utc::now().timestamp_millis(),
+        };
+        opensearch_client
+            .replace_document_blocks(document, &blocks)
+            .await
+            .context("unable to index the document's blocks")?;
+    }
     tracing::info!(document_id = %document_id, chunk_count, "sync document indexed");
 
     Ok(())
