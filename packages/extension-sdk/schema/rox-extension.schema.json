@@ -957,12 +957,16 @@
         },
         {
           "additionalProperties": false,
-          "description": "A server task the scheduler runs every `everySeconds` (60 to 86400).",
+          "description": "A server task the scheduler runs every `everySeconds` (60 to 86400), or\nwith `runsOn: \"web\"` a web task the package starts on demand through\n`Host.tasks` (no `everySeconds`).",
           "properties": {
             "everySeconds": {
+              "description": "Required on the server, left out on the web.",
               "format": "uint32",
               "minimum": 0,
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "handler": {
               "$ref": "#/$defs/HandlerName"
@@ -995,12 +999,22 @@
                 "$ref": "#/$defs/Capability"
               },
               "type": "array"
+            },
+            "runsOn": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HandlerSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`server` when left out."
             }
           },
           "required": [
             "kind",
             "id",
-            "everySeconds",
             "requires",
             "handler"
           ],

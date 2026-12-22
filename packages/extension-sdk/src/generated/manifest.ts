@@ -729,13 +729,20 @@ export type Contribution_Deserialize =
       view?: never;
       when?: never;
     })
-  /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
+  /**
+   *  A server task the scheduler runs every `everySeconds` (60 to 86400), or
+   *  with `runsOn: "web"` a web task the package starts on demand through
+   *  `Host.tasks` (no `everySeconds`).
+   */
   | ({
       kind: 'backgroundTask';
       id: LocalId;
       part?: LocalId;
       platforms?: Platform[];
-      everySeconds: number;
+      /**  `server` when left out. */
+      runsOn?: HandlerSide;
+      /**  Required on the server, left out on the web. */
+      everySeconds?: number;
       requires: Capability[];
       handler: HandlerName;
     } & {
@@ -766,7 +773,6 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       role?: never;
-      runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
@@ -1801,13 +1807,20 @@ export type Contribution_Serialize =
       view?: never;
       when?: never;
     })
-  /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
+  /**
+   *  A server task the scheduler runs every `everySeconds` (60 to 86400), or
+   *  with `runsOn: "web"` a web task the package starts on demand through
+   *  `Host.tasks` (no `everySeconds`).
+   */
   | ({
       kind: 'backgroundTask';
       id: LocalId;
       part?: LocalId;
       platforms?: Platform[];
-      everySeconds: number;
+      /**  `server` when left out. */
+      runsOn?: HandlerSide;
+      /**  Required on the server, left out on the web. */
+      everySeconds?: number;
       requires: Capability[];
       handler: HandlerName;
     } & {
@@ -1838,7 +1851,6 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       role?: never;
-      runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;

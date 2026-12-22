@@ -185,7 +185,9 @@ pub enum Contribution {
         limits: Option<ToolLimits>,
         handler: HandlerName,
     },
-    /// A server task the scheduler runs every `everySeconds` (60 to 86400).
+    /// A server task the scheduler runs every `everySeconds` (60 to 86400), or
+    /// with `runsOn: "web"` a web task the package starts on demand through
+    /// `Host.tasks` (no `everySeconds`).
     #[serde(rename_all = "camelCase")]
     BackgroundTask {
         id: LocalId,
@@ -195,7 +197,14 @@ pub enum Contribution {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[specta(optional)]
         platforms: Vec<Platform>,
-        every_seconds: u32,
+        /// `server` when left out.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = HandlerSide)]
+        runs_on: Option<HandlerSide>,
+        /// Required on the server, left out on the web.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = u32)]
+        every_seconds: Option<u32>,
         requires: Vec<Capability>,
         handler: HandlerName,
     },
@@ -887,6 +896,10 @@ impl Contribution {
     /// Where the handler runs.
     pub fn runs_on(&self) -> RunsOn {
         match self {
+            Self::BackgroundTask {
+                runs_on: Some(HandlerSide::Web),
+                ..
+            } => RunsOn::Web,
             Self::EventHandler {
                 runs_on: HandlerSide::Server,
                 ..

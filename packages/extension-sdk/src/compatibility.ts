@@ -10,7 +10,7 @@ import type { Compatibility, ProblemCode } from './generated/manifest';
  * A new host feature is an additive bump inside 0.2, so every release pinned `below 0.3.0`
  * stays compatible; the feature itself is announced in `HOST_FEATURES`.
  */
-export const SDK_VERSION = '0.2.2';
+export const SDK_VERSION = '0.2.3';
 
 /**
  * The newest manifest format the host reads, versioned apart from the SDK. A manifest without
@@ -19,7 +19,7 @@ export const SDK_VERSION = '0.2.2';
 export const MANIFEST_FORMAT = 1;
 
 /** The host features the host provides. A release names the ones it needs in `compatibility.requires`. */
-export const HOST_FEATURES: readonly string[] = ['documentProvider'];
+export const HOST_FEATURES: readonly string[] = ['documentProvider', 'taskRuns'];
 
 /** The extension API a host offers: the SDK it implements and the features it provides. */
 export interface HostApi {
