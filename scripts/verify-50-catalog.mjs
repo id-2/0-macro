@@ -36,6 +36,8 @@ import { pathToFileURL } from 'node:url';
 
 export const CONTROL_PACKAGE_ID = 'rox.control-package';
 const INDEX_CONTEXT = 'rox-extension-index/v1';
+/** `manifestVersion` values the extension host accepts. */
+const MANIFEST_VERSIONS = ['0.1', '0.2'];
 export const REQUIRED_VERSIONS = ['0.1.2', '0.1.3'];
 /** Bot templates share the signed index, but are not among the curated extensions. */
 const isBotTemplate = (id) => String(id).startsWith('rox.bots.');
@@ -199,6 +201,7 @@ function versionLt(a, b) {
  * retiring key of `extensions/trust/roots.json` for the same catalog and domain.
  */
 function indexSignatureProblem(repoDir, indexBytes, index, envelope) {
+  if (envelope.schemaVersion !== 1) return 'Signature envelope schemaVersion must be 1';
   if (envelope.context !== INDEX_CONTEXT) {
     return `Signature context must be ${INDEX_CONTEXT}`;
   }
@@ -225,17 +228,25 @@ function indexSignatureProblem(repoDir, indexBytes, index, envelope) {
       envelope.signedSha256,
     ].join('\n')
   );
+  const signatures = Array.isArray(envelope.signatures) ? envelope.signatures : [];
+  if (signatures.length === 0 || signatures.length > 4) {
+    return 'Signature envelope must hold 1 to 4 signatures';
+  }
   const now = Date.now();
-  for (const entry of Array.isArray(envelope.signatures) ? envelope.signatures : []) {
+  for (const entry of signatures) {
+    if (entry.algorithm !== 'ed25519') continue;
     for (const key of keys) {
+      const notBefore = Date.parse(key.notBefore);
+      const notAfter = key.notAfter === undefined ? Infinity : Date.parse(key.notAfter);
+      // A malformed date parses to NaN and fails both comparisons: the key is unusable.
       if (
         key.keyId !== entry.keyId ||
         key.catalogId !== envelope.catalogId ||
         key.trustDomain !== envelope.trustDomain ||
         key.algorithm !== 'ed25519' ||
         !['active', 'retiring'].includes(key.status) ||
-        now < Date.parse(key.notBefore) ||
-        (key.notAfter && now >= Date.parse(key.notAfter))
+        !(now >= notBefore) ||
+        !(now < notAfter)
       )
         continue;
       const publicKey = crypto.createPublicKey({
@@ -314,6 +325,15 @@ export async function verifyCatalog(options) {
     : undefined;
   const index = indexBytes ? JSON.parse(indexBytes.toString('utf8')) : undefined;
   const indexPackages = Array.isArray(index?.packages) ? index.packages : [];
+  // `contentHash` of every indexed release, by package id and version.
+  const indexedHashes = new Map();
+  for (const pkg of indexPackages) {
+    const releases = Array.isArray(pkg.releases) ? pkg.releases : [];
+    indexedHashes.set(
+      pkg.id,
+      new Map(releases.map((r) => [r.version, r.contentHash]))
+    );
+  }
   // Index packages beyond the curated 50 are checked against their own releases.
   const extraEntries = new Map();
   for (const pkg of indexPackages) {
@@ -323,12 +343,11 @@ export async function verifyCatalog(options) {
       EXPECTED_ROX_IDS.has(pkg.id)
     )
       continue;
-    const releases = Array.isArray(pkg.releases) ? pkg.releases : [];
     extraEntries.set(pkg.id, {
       id: pkg.id,
       roxId: pkg.id,
       cleanRoom: false,
-      versions: releases.map((r) => r.version),
+      versions: [...indexedHashes.get(pkg.id).keys()],
     });
   }
 
@@ -337,7 +356,15 @@ export async function verifyCatalog(options) {
   // -------------------------------------------------------------------------
   const verifiedArtifactIds = new Set();
   const artifactEntries = [
-    ...CANONICAL_50.map((entry) => ({ ...entry, versions: REQUIRED_VERSIONS })),
+    ...CANONICAL_50.map((entry) => ({
+      ...entry,
+      versions: [
+        ...new Set([
+          ...REQUIRED_VERSIONS,
+          ...(indexedHashes.get(entry.roxId)?.keys() ?? []),
+        ]),
+      ],
+    })),
     ...extraEntries.values(),
   ];
   for (const entry of artifactEntries) {
@@ -370,7 +397,7 @@ export async function verifyCatalog(options) {
         `Manifest id "${manifest.id}" != "${entry.roxId}"`
       );
     }
-    if (manifest.manifestVersion !== '0.1') {
+    if (!MANIFEST_VERSIONS.includes(manifest.manifestVersion)) {
       fail(
         'MANIFEST_VERSION_INVALID',
         entry.roxId,
@@ -439,6 +466,14 @@ export async function verifyCatalog(options) {
           'BROKEN_VERSION_PAIR',
           entry.roxId,
           `release.json mismatch in ${relPath}: id=${rel.id}, version=${rel.version}`
+        );
+      }
+      const indexedHash = indexedHashes.get(entry.roxId)?.get(ver);
+      if (indexedHash !== undefined && indexedHash !== rel.contentHash) {
+        fail(
+          'CONTENT_HASH_MISMATCH',
+          entry.roxId,
+          `Index contentHash of ${entry.roxId}@${ver} differs from ${relPath}`
         );
       }
       if (Array.isArray(rel.notices)) {
@@ -590,9 +625,7 @@ export async function verifyCatalog(options) {
     // The detached signature covers every entry: an edited entry changes the body digest.
     const sigPath = `${indexPath}.sig`;
     if (!fs.existsSync(sigPath)) {
-      if (strict) {
-        fail('INDEX_SIGNATURE_MISSING', sigPath, 'Missing detached signature index.json.sig');
-      }
+      fail('INDEX_SIGNATURE_MISSING', sigPath, 'Missing detached signature index.json.sig');
     } else {
       const problem = indexSignatureProblem(
         repoDir,
@@ -759,7 +792,8 @@ function buildValidFixtureTree(rootDir, extraIds = []) {
     fs.mkdirSync(extDir, { recursive: true });
 
     const manifest = {
-      manifestVersion: '0.1',
+      // Built-in providers use the newer manifest format.
+      manifestVersion: entry.id.startsWith('X') ? '0.2' : '0.1',
       id: entry.roxId,
       publisher: { id: 'rox', name: 'Rox' },
       version: entry.versions.at(-1),
@@ -931,7 +965,7 @@ async function runSelfTest() {
     // Negative controls: an unsigned, tampered or foreign-signed 51-package index fails.
     const unsigned = freshCopy('unsigned', ['rox.open-design']);
     fs.rmSync(path.join(unsigned.dir, 'extensions/index/index.json.sig'));
-    const unsignedRes = await verifyCatalog({ repoDir: unsigned.dir, strict: true });
+    const unsignedRes = await verifyCatalog({ repoDir: unsigned.dir });
     if (unsignedRes.ok || !unsignedRes.issues.some((i) => i.code === 'INDEX_SIGNATURE_MISSING')) {
       throw new Error('Negative control INDEX_SIGNATURE_MISSING failed to trigger');
     }
@@ -945,6 +979,20 @@ async function runSelfTest() {
     const tamperedRes = await verifyCatalog({ repoDir: tampered.dir, strict: true });
     if (tamperedRes.ok || !tamperedRes.issues.some((i) => i.code === 'INDEX_SIGNATURE_INVALID')) {
       throw new Error('Negative control tampered entry failed to trigger INDEX_SIGNATURE_INVALID');
+    }
+
+    // An index entry whose release record disagrees with the signed hash fails.
+    const drifted = freshCopy('drifted', ['rox.open-design']);
+    const driftedPath = path.join(
+      drifted.dir,
+      'extensions/releases/rox.open-design/0.1.0/release.json'
+    );
+    const driftedRelease = readJson(driftedPath);
+    driftedRelease.contentHash = `sha256:${'2'.repeat(64)}`;
+    fs.writeFileSync(driftedPath, JSON.stringify(driftedRelease));
+    const driftedRes = await verifyCatalog({ repoDir: drifted.dir, strict: true });
+    if (driftedRes.ok || !driftedRes.issues.some((i) => i.code === 'CONTENT_HASH_MISMATCH')) {
+      throw new Error('Negative control CONTENT_HASH_MISMATCH failed to trigger');
     }
 
     const foreign = freshCopy('foreign-key', ['rox.open-design']);
@@ -1050,6 +1098,7 @@ async function runSelfTest() {
             'valid_51_with_built_in_strict',
             'reject_unsigned_index',
             'reject_tampered_entry',
+            'reject_release_hash_drift',
             'reject_untrusted_signature',
             'reject_missing_notice',
             'reject_broken_version_pair',

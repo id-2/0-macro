@@ -840,7 +840,11 @@ describe('PackageBroker, settings, openBeside, session.updated, and chat cards',
     const target = { type: 'agent-session' as const, id: 's-1', title: 'Run' };
     const beside = { type: 'task' as const, id: 't-1', title: 'Task' };
     await pkgHost.ui.openBeside(target, beside);
-    expect(openBeside).toHaveBeenCalledWith(target, beside);
+    expect(openBeside).toHaveBeenCalledWith(
+      target,
+      beside,
+      expect.any(AbortSignal)
+    );
 
     // settings.set persists via broker, updates get, and notifies listeners.
     const changed: string[] = [];

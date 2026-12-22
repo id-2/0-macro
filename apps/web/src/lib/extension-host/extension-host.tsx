@@ -379,7 +379,8 @@ export function launchPackageFirstRun(
 async function openObjectBeside(
   host: ExtensionHost,
   target: ObjectRef,
-  beside: ObjectRef
+  beside: ObjectRef,
+  signal: AbortSignal
 ): Promise<void> {
   const content = await splitContentForRef(
     target,
@@ -387,6 +388,8 @@ async function openObjectBeside(
       ? (fileType) => host.documentProviderFor(fileType) !== undefined
       : undefined
   );
+  // The package may have been turned off while the file type loaded.
+  if (signal.aborted) throw new HostCallError('deactivated');
   const manager = globalSplitManager();
   if (!manager || !content) throw new HostCallError('host_unavailable');
   const besideSplit = manager
@@ -451,7 +454,8 @@ export function ExtensionHostProvider(
     transport: productionBrokerTransport,
     packagePolicy: props.packagePolicy,
     openPanel: openExtensionPanel,
-    openBeside: (target, beside) => openObjectBeside(host, target, beside),
+    openBeside: (target, beside, signal) =>
+      openObjectBeside(host, target, beside, signal),
     protectedSurface: isProtectedSurface,
     toast: (text) => {
       toast.alert(text);
