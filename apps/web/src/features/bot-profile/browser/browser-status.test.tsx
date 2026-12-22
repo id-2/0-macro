@@ -26,6 +26,7 @@ import {
   SESSION,
   WAITING,
 } from '../tests/fake-browser';
+import { stubNoAnimations } from '../tests/no-animations';
 import type { BrowserSession } from './browser';
 import { BrowserStatus } from './browser-status';
 
@@ -36,6 +37,7 @@ beforeAll(() => {
   setInterfaceLanguage('en');
   // A closing dialog restores the scroll position, which jsdom can't do.
   vi.stubGlobal('scrollTo', () => undefined);
+  stubNoAnimations();
   // A phone's drawer measures itself, which jsdom can't do either.
   vi.stubGlobal(
     'ResizeObserver',

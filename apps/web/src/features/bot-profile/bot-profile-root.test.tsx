@@ -31,6 +31,7 @@ import {
 import type { ActionRequest } from './core/activity';
 import type { Automation, AutomationTrigger } from './schedule/automations';
 import { createFakeBrowser, SESSION } from './tests/fake-browser';
+import { stubNoAnimations } from './tests/no-animations';
 import {
   BOT,
   createFakeService,
@@ -42,6 +43,7 @@ beforeAll(() => {
   setInterfaceLanguage('en');
   // A closing dialog restores the scroll position, which jsdom can't do.
   vi.stubGlobal('scrollTo', () => undefined);
+  stubNoAnimations();
 });
 afterEach(cleanup);
 afterAll(() => {
