@@ -190,7 +190,11 @@ fn files_lease_contract_list_stat_read_write_rename_mkdir_search() {
         .unwrap();
     match listed {
         FilesLeaseResponse::Entries { entries } => {
-            assert!(entries.iter().any(|e| e.name == "src/note.txt" && e.revision == rev));
+            assert!(
+                entries
+                    .iter()
+                    .any(|e| e.name == "src/note.txt" && e.revision == rev)
+            );
         }
         other => panic!("expected Entries, got {other:?}"),
     }

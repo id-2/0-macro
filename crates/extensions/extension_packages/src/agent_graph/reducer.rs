@@ -119,10 +119,7 @@ impl LineageState {
             if !incoming.label.is_empty() && incoming.label != existing.id {
                 let existing_placeholder = is_placeholder_label(&existing.label);
                 let incoming_placeholder = is_placeholder_label(&incoming.label);
-                if incoming_placeholder
-                    && !existing_placeholder
-                    && existing.label != existing.id
-                {
+                if incoming_placeholder && !existing_placeholder && existing.label != existing.id {
                     // Preserve real titles over generic placeholder names.
                 } else if existing.label == existing.id
                     || (existing_placeholder && !incoming_placeholder)

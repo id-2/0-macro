@@ -136,7 +136,8 @@ pub fn validate_scene_json(raw: &str) -> Result<SceneDocument, Vec<String>> {
             "sceneJson must be 1 to {MAX_SCENE_BYTES} bytes"
         )]);
     }
-    let root: Value = serde_json::from_str(raw).map_err(|_| vec!["invalid JSON syntax".to_owned()])?;
+    let root: Value =
+        serde_json::from_str(raw).map_err(|_| vec!["invalid JSON syntax".to_owned()])?;
     let Some(obj) = root.as_object() else {
         return Err(vec!["scene root must be a JSON object".to_owned()]);
     };
@@ -266,7 +267,9 @@ pub fn validate_scene_json(raw: &str) -> Result<SceneDocument, Vec<String>> {
                     });
                 }
             }
-            _ => errors.push(format!("edges must be an array of at most {MAX_EDGES} entries")),
+            _ => errors.push(format!(
+                "edges must be an array of at most {MAX_EDGES} entries"
+            )),
         }
     }
 

@@ -100,7 +100,11 @@ impl GroupStore {
         Ok(group)
     }
 
-    pub fn rename_group(&self, group_id: &str, name: String) -> Result<AutomationGroup, PackageError> {
+    pub fn rename_group(
+        &self,
+        group_id: &str,
+        name: String,
+    ) -> Result<AutomationGroup, PackageError> {
         let clean = name.trim();
         if clean.is_empty() {
             return Err(PackageError::new("invalid_input", "name is required"));
@@ -116,7 +120,11 @@ impl GroupStore {
         Ok(group.clone())
     }
 
-    pub fn move_item(&self, automation_id: &str, target_group_id: &str) -> Result<(), PackageError> {
+    pub fn move_item(
+        &self,
+        automation_id: &str,
+        target_group_id: &str,
+    ) -> Result<(), PackageError> {
         let mut guard = self
             .groups
             .lock()

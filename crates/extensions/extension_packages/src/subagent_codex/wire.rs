@@ -11,9 +11,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::subagent_codex::PackageError;
-use crate::subagent_codex::host::{
-    ProviderCliOutcome, ProviderStreamEvent, ProviderStreamKind,
-};
+use crate::subagent_codex::host::{ProviderCliOutcome, ProviderStreamEvent, ProviderStreamKind};
 
 /// Fixed argument vector for the `provider-cli` `codex` adapter.
 pub const CODEX_ARGV: &[&str] = &["app-server", "--stdio"];
@@ -509,7 +507,10 @@ pub fn parse_wire_stream_events(
                         phase: Some("progress".to_owned()),
                         at_ms: base_ms,
                     });
-                } else if phase == Some("final_answer") || phase == Some("partial_answer") || phase.is_none() {
+                } else if phase == Some("final_answer")
+                    || phase == Some("partial_answer")
+                    || phase.is_none()
+                {
                     let text = params
                         .get("text")
                         .and_then(Value::as_str)

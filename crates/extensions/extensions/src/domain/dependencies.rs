@@ -36,7 +36,10 @@ pub struct DependencyCheckOutcome {
 
 /// Run `extension_manifest::validate::check_set` for `candidate` against `profile`.
 #[must_use]
-pub fn check_plan_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -> Vec<Problem> {
+pub fn check_plan_set(
+    profile: &[ExtensionManifest],
+    candidate: &ExtensionManifest,
+) -> Vec<Problem> {
     check_set(profile, candidate)
 }
 
@@ -201,23 +204,18 @@ mod test {
         );
 
         let cycle = check_plan_set(&[a], &b);
-        assert!(
-            cycle
-                .iter()
-                .any(|p| p.code == ProblemCode::DependencyCycle)
-        );
+        assert!(cycle.iter().any(|p| p.code == ProblemCode::DependencyCycle));
     }
 
     #[test]
     fn resolve_new_dependencies_walks_transitively_without_looping() {
         let installed = BTreeSet::from(["rox.already".to_owned()]);
-        let new_deps = resolve_new_dependencies(&["rox.root".to_owned()], &installed, |pkg| {
-            match pkg {
+        let new_deps =
+            resolve_new_dependencies(&["rox.root".to_owned()], &installed, |pkg| match pkg {
                 "rox.root" => vec!["rox.mid".to_owned(), "rox.already".to_owned()],
                 "rox.mid" => vec!["rox.leaf".to_owned(), "rox.root".to_owned()],
                 _ => Vec::new(),
-            }
-        });
+            });
         assert_eq!(new_deps, vec!["rox.leaf".to_owned(), "rox.mid".to_owned()]);
     }
 

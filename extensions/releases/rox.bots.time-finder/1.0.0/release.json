@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "f9f210e4e999887afc3eac26e9afb3aeccef5941bf2b974ed12610962e68561b",
+    "size": 5466,
+    "unpackedSize": 8360
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:239b172db4da9e0a60efdd32c69a298e03893b90f36d4d12560fe178444c2506",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-time-finder.json",
+      "sha256": "8550f932ecbb742961e70006374a5479a7e155babc9d8d426064e5b0ced81a4c",
+      "size": 203
+    },
+    {
+      "path": "locale/ru/ext-bots-time-finder.json",
+      "sha256": "c58375bc637eae10a88f364d6c1cff2444e7b7002667ef579c3549eb70d7d63f",
+      "size": 317
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "194ae0d9b1c70164f0119eeea46372bb1e1b2836ad0c2a6145804d6a7f75a51f",
+      "size": 7840
+    }
+  ],
+  "id": "rox.bots.time-finder",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

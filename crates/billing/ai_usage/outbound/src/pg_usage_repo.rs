@@ -118,11 +118,12 @@ impl UsageRepo for PgUsageRepo {
                 price_per_million_cache_read, price_per_million_cache_write,
                 price_per_audio_minute, price_per_provider_credit, total,
                 count_usage, agent_api_key_id, agent_session_id, agent_user_id,
-                routine_id, routine_root_id, routine_run_id, routine_step, sponsorship_hold_id
+                routine_id, routine_root_id, routine_run_id, routine_step, sponsorship_hold_id,
+                bot_id
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-                $19, $20, $21, $22, $23, $24, $25, $26, $27
+                $19, $20, $21, $22, $23, $24, $25, $26, $27, $28
             )
             "#,
             id,
@@ -157,6 +158,7 @@ impl UsageRepo for PgUsageRepo {
                 .transpose()
                 .map_err(|error| UsageError::Other(error.into()))?,
             usage.sponsorship_hold_id,
+            usage.bot_id,
         )
         .execute(&self.inner)
         .await
@@ -307,6 +309,7 @@ impl UsageRepo for PgUsageRepo {
                 agent_api_key_id,
                 agent_session_id,
                 agent_user_id,
+                bot_id,
                 model,
                 input_tokens,
                 output_tokens,
@@ -375,6 +378,7 @@ impl UsageRepo for PgUsageRepo {
                         .map(RoxUserIdStr::try_from)
                         .transpose()
                         .map_err(|e| UsageError::Other(anyhow::anyhow!("invalid agent id: {e}")))?,
+                    bot_id: r.bot_id,
                     // The admin report doesn't show it; routine usage is read
                     // by the routine's own queries.
                     routine: None,

@@ -14,7 +14,7 @@ fn enforces_https_only_urls() {
     assert!(validate_https_url("https://docs.rs/serde").is_ok());
     assert!(validate_https_url("http://docs.rs/serde").is_err());
     assert!(validate_https_url("javascript:alert(1)").is_err());
-    assert!(validate_https_url("https://user@docs.rs/serde").is_err());
+    assert!(validate_https_url("https://user@example.com/serde").is_err());
 }
 
 #[test]

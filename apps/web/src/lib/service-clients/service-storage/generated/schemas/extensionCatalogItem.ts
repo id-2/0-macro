@@ -4,7 +4,7 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
-
+import type { ExtensionCatalogItemBot } from './extensionCatalogItemBot';
 import type { ExtensionCatalogItemInstalledVersion } from './extensionCatalogItemInstalledVersion';
 import type { ExtensionCatalogItemRevocationReason } from './extensionCatalogItemRevocationReason';
 import type { ExtensionCompatibilityVerdict } from './extensionCompatibilityVerdict';
@@ -14,6 +14,7 @@ import type { ExtensionPolicyVerdict } from './extensionPolicyVerdict';
  * One catalog row.
  */
 export interface ExtensionCatalogItem {
+  bot?: ExtensionCatalogItemBot;
   /** Category ids. */
   categories: string[];
   /** Compatibility verdict for this build. */

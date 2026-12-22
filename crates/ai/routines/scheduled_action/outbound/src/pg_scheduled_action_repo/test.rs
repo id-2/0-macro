@@ -127,6 +127,7 @@ pub(crate) fn sample_action(owner: Owner, name: &str) -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 

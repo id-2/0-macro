@@ -301,7 +301,10 @@ impl OpenspecReview {
         }
         let status_filter = input.get("status").and_then(Value::as_str);
         if let Some(status) = status_filter
-            && !matches!(status, "open" | "applied" | "dismissed" | "resolved" | "all")
+            && !matches!(
+                status,
+                "open" | "applied" | "dismissed" | "resolved" | "all"
+            )
         {
             return Err(OpenspecError::new("invalid_input", "invalid status filter"));
         }
@@ -387,9 +390,9 @@ impl OpenspecReview {
             ));
         }
 
-        let mut thread = store.get_thread(spec_id).ok_or_else(|| {
-            OpenspecError::new("comment_not_found", "openspec thread not found")
-        })?;
+        let mut thread = store
+            .get_thread(spec_id)
+            .ok_or_else(|| OpenspecError::new("comment_not_found", "openspec thread not found"))?;
         let comment = thread
             .comments
             .iter_mut()

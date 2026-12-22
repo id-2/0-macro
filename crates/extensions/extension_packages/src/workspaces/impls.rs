@@ -133,10 +133,7 @@ impl WorkspacesService {
         }
     }
 
-    pub fn tool_list<H: WorkspacesHost>(
-        host: &H,
-        input: Value,
-    ) -> Result<Value, WorkspaceError> {
+    pub fn tool_list<H: WorkspacesHost>(host: &H, input: Value) -> Result<Value, WorkspaceError> {
         if !host.has_permission("projects.read") {
             return Err(WorkspaceError::new(
                 "permission_denied",
@@ -195,10 +192,7 @@ impl WorkspacesService {
             ));
         }
         let group = input.get("group").and_then(Value::as_str).unwrap_or("all");
-        let dry_run = input
-            .get("dryRun")
-            .and_then(Value::as_bool)
-            .unwrap_or(true);
+        let dry_run = input.get("dryRun").and_then(Value::as_bool).unwrap_or(true);
         let skip_dirty = input
             .get("skipDirty")
             .and_then(Value::as_bool)

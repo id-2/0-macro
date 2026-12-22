@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.step-splitter",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Step Splitter",
+        "summary": "Breaks a big or vague task into clear steps, starting with one you can do now."
+      },
+      "ru": {
+        "name": "По шагам",
+        "summary": "Разбивает большую или неясную задачу на понятные шаги, и первый можно сделать сразу."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "tasks"
+    ]
+  }
+}

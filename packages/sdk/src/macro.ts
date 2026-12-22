@@ -607,6 +607,24 @@ export type {
   ConversationDefaults,
 } from './entities/agents/conversation-defaults';
 export type { CodingAgent } from './entities/agents/namespace';
+export {
+  type ActionModeSetting,
+  type BotActionGrant,
+  type BotActionMode,
+  type BotActionRequest,
+  type BotActionType,
+  BotBrowserLogin,
+  BotBrowserSite,
+  type BotCaps,
+  type BotDailyLimit,
+  type BotExternalAction,
+  type BotInitiative,
+  type BotPause,
+  BotProposal,
+  BotSkill,
+  type BotSpend,
+  type PersonalBotSettings,
+} from './entities/agents/personal-bot';
 export { UserApiKey } from './entities/api-keys/api-key';
 export { StaticAudio } from './entities/audio/audio';
 export {
@@ -800,6 +818,7 @@ export {
   type UploadProfilePictureOptions,
 } from './entities/me/namespace';
 export { Meeting } from './entities/meetings/meeting';
+export { MemoryEntry } from './entities/memory/entry';
 export type {
   ExplicitMemory,
   MemoryEdit,
@@ -836,7 +855,9 @@ export {
 export type { EntityReference } from './entities/reference';
 export type { ReferralLink } from './entities/referrals/namespace';
 export type {
+  BotRoutineDetail,
   RoutineApp,
+  RoutineDryRun,
   RoutineEventFilter,
   RoutineEventFilterDetail,
   RoutineTriggerDetail,

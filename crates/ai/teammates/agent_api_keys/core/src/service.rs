@@ -13,8 +13,9 @@ use super::ports::{AgentKeyCipher, AgentKeyRepo, AgentKeys, KeyPlans, Result};
 
 /// Saving, showing and using agents' own API keys.
 ///
-/// Only an in-memory agent on an Anthropic or OpenAI model can have one, for
-/// its model's provider, and only on a paid plan of the agent's owner. Who
+/// Only a team's in-memory agent on an Anthropic or OpenAI model can have one,
+/// for its model's provider, and only on a paid plan of the team. One saved for
+/// a personal bot before is shown and can be removed, never used. Who
 /// may change an agent is decided by its caller, which hands over the
 /// agent it authorized.
 pub struct AgentKeyService<Repo, Cipher, Plans> {

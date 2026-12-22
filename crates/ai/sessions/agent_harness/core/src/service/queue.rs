@@ -9,7 +9,7 @@ use agent_session_core::events::{
     SessionSettledMetadata, SessionStoppedMetadata, TurnEndedMetadata, TurnStartedMetadata,
     WaitingForInputMetadata,
 };
-use agent_session_core::model::{StoredQueuedAction, TurnPrompter};
+use agent_session_core::model::{PrompterKind, StoredQueuedAction, TurnPrompter};
 use futures::future::BoxFuture;
 
 use super::*;
@@ -440,11 +440,11 @@ where
                         HarnessCommand::Deliver(DeliverAction {
                             id: action_id,
                             actor: Some(open.origin.actor().clone()),
+                            prompter: open.origin.prompter(),
                             action: open.origin.into_action(),
                             announce: Some(origin),
                             context,
                             client: None,
-                            prompter: agent_session_core::model::PrompterKind::User,
                         })
                     }
                     Err(AgentSessionError::NotFound(_)) => HarnessCommand::Open(open),
@@ -459,6 +459,7 @@ where
         if !matches!(command, HarnessCommand::Open(_)) {
             self.ensure_hydrated(session_id).await?;
         }
+        self.ensure_may_drive(session_id, &command).await?;
         match &command {
             HarnessCommand::Open(open)
                 if AgentKind::of(open.bot_id) == AgentKind::SandboxedCoder
@@ -1039,6 +1040,25 @@ where
         }
     }
 
+    /// Whose words `command` counts as in `session`. What another agent wrote
+    /// in a thread or assigned is a program's prompt for a personal bot, whose
+    /// limits depend on it. Any other agent takes it as the person's it acts
+    /// for, who pays for the turn and may be asked in it.
+    async fn thread_prompter(
+        &self,
+        session: &agent_session_core::model::AgentSession,
+        command: &DeliverAction,
+    ) -> Result<PrompterKind> {
+        if command.announce.is_none() || command.prompter != PrompterKind::Program {
+            return Ok(command.prompter);
+        }
+        let bot = self.sessions.session_bot(session.bot_id).await?;
+        Ok(match bot.personal_owner {
+            Some(_) => PrompterKind::Program,
+            None => PrompterKind::User,
+        })
+    }
+
     /// Queue a turn-occupying action, and dispatch the head of the queue
     /// right away when no turn is running.
     ///
@@ -1156,6 +1176,7 @@ where
         } else {
             None
         };
+        let prompter = self.thread_prompter(&session, &command).await?;
         let entry = QueuedEntry {
             action_id,
             action: command.action,
@@ -1163,7 +1184,7 @@ where
             announce: command.announce,
             context: command.context,
             client: command.client,
-            prompter: command.prompter,
+            prompter,
             announced: None,
             created_at: dm_record
                 .as_ref()

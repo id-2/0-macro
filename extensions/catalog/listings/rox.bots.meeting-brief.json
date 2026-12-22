@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.meeting-brief",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Meeting Brief",
+        "summary": "Collects who you are meeting, what you agreed last time and what to decide now."
+      },
+      "ru": {
+        "name": "Справка к встрече",
+        "summary": "Собирает к встрече главное: кто придёт, о чём договорились в прошлый раз и что решить сейчас."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "calendar"
+    ]
+  }
+}

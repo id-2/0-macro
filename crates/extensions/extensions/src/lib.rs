@@ -18,6 +18,7 @@ pub mod compose;
 /// Provider-independent model, ports and services.
 pub mod domain {
     pub mod authority;
+    pub mod bot_template;
     pub mod contribution_toggles;
     pub mod curator_queue;
     pub mod dependencies;

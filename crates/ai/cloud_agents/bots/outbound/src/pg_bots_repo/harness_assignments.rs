@@ -53,6 +53,8 @@ impl PgBotsRepo {
         .fetch_all(&mut *tx)
         .await
         .context("failed to remove the harness's deleted agents from channels")?;
+        let bot_ids: Vec<_> = deleted.iter().map(|(bot_id, _)| bot_id.as_uuid()).collect();
+        super::lifecycle::begin_deletions(&mut tx, &bot_ids).await?;
 
         tx.commit().await?;
         left_channel_ids.sort_unstable();

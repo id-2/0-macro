@@ -53,14 +53,29 @@ export type TeamLimitRow = {
   slug?: string | null;
   member_count: number;
   limits: TeamLimitSpec;
+  /** Its members' daily limit for their bots; null when none is set. */
+  bot_daily_limit_micros?: number | null;
   updated_at?: string | null;
 };
 
 export type TeamLimitsResponse = {
   teams: TeamLimitRow[];
   available_apps: string[];
+  /** The bots' daily limit where neither a team nor a person has their own,
+   *  and that of the person asked for. In micro-dollars. */
+  bot_daily_limit?: {
+    default_micros: number;
+    platform_micros: number | null;
+    user: { user_id: string; limit_micros: number | null } | null;
+  };
   generated_at?: string;
 };
+
+/** Whom a size of the bots' daily limit is for. */
+export type BotDailyLimitTarget =
+  | { scope: 'platform' }
+  | { scope: 'team'; team_id: string }
+  | { scope: 'user'; user_id: string };
 
 export type PlatformAdminRow = {
   admin_id: string;

@@ -1160,8 +1160,63 @@ fn keygen_then_renew_gives_a_production_catalog_that_verifies() {
     );
 }
 
+// `cargo x extensions pack` and `check` over a scratch repository that holds one bot template.
+#[cfg(feature = "cli")]
 #[test]
-fn repository_extensions_catalog_verifies_in_production_mode_with_all_97_packages() {
+fn check_admits_a_bot_template_and_refuses_one_that_decides_for_its_owner() {
+    use std::process::ExitCode;
+
+    let id = "rox.bots.inbox";
+    let template = include_str!("../../extension_manifest/fixtures/rox.bots.inbox.json");
+    let listing = LISTING
+        .replace("rox.team-tasks", id)
+        .replace("\"work\"", "\"email\"");
+    let repository = tempfile::tempdir().expect("temp repository");
+    let write = |path: &str, text: &str| {
+        let path = repository.path().join(path);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(path, text).expect("write");
+    };
+    let run = |command: &str| {
+        extension_catalog::cli::run(
+            repository.path(),
+            vec![command.to_owned(), "--all".to_owned()],
+        )
+    };
+    let manifest_path = format!("extensions/catalog/bots/{id}/rox-extension.json");
+    let listing_path = format!("extensions/catalog/listings/{id}.json");
+    write(&manifest_path, template);
+    write(&listing_path, &listing);
+    write("extensions/locales/en/ext-bots-inbox.json", "{}");
+    write("extensions/locales/ru/ext-bots-inbox.json", "{}");
+
+    assert_eq!(run("pack"), ExitCode::SUCCESS);
+    assert_eq!(run("check"), ExitCode::SUCCESS);
+
+    let edited = |pointer: &str, member: &str, value: serde_json::Value| {
+        let mut manifest: serde_json::Value = serde_json::from_str(template).expect("template");
+        manifest.pointer_mut(pointer).expect("place")[member] = value;
+        manifest.to_string()
+    };
+    for refused in [
+        edited(
+            "/botTemplate",
+            "permissionModes",
+            serde_json::json!({ "email.send": "allow" }),
+        ),
+        edited("/botTemplate/automations/0", "enabled", true.into()),
+    ] {
+        write(&manifest_path, &refused);
+        assert_eq!(run("check"), ExitCode::from(10));
+    }
+
+    write(&manifest_path, template);
+    write(&listing_path, &listing.replace("\"email\"", "\"work\""));
+    assert_eq!(run("check"), ExitCode::from(10));
+}
+
+#[test]
+fn repository_extensions_catalog_verifies_in_production_mode_with_every_package() {
     let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let ext_dir = repo_root.join("extensions");
 
@@ -1200,8 +1255,8 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_97_package
     assert_eq!(verified_index.trust_domain, TrustDomain::Production);
     assert_eq!(
         verified_index.packages.len(),
-        97,
-        "expected all 97 first-party packages in production index"
+        121,
+        "expected the 50 curated, 24 bot, and 47 Wave 2 packages in production index"
     );
     assert!(
         verified_index
@@ -1235,7 +1290,7 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_97_package
     );
 
     // Local mode (Production + Test domains with both roots.json and test-trust-root.json)
-    // must also verify the same 97-package catalog cleanly.
+    // must also verify the same catalog cleanly.
     let mut local_anchors = anchors.clone();
     let test_root_bytes = std::fs::read(ext_dir.join("trust/test-trust-root.json"))
         .expect("extensions/trust/test-trust-root.json");
@@ -1252,15 +1307,20 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_97_package
     };
     let local_index = verify::verify_signed_index(&index_bytes, &index_sig, &local_context)
         .expect("local mode must verify production index");
-    assert_eq!(local_index.packages.len(), 97);
+    assert_eq!(local_index.packages.len(), 121);
     verify::verify_signed_revocations(&rev_bytes, &rev_sig, &local_index, &local_context, 1)
         .expect("local mode must verify production revocations");
 
     // Every published package manifest, listing, and release record must match the verified index.
     let mut total_releases = 0usize;
     for package in &verified_index.packages {
+        let packages_dir = if package.id.starts_with("rox.bots.") {
+            "extensions/catalog/bots"
+        } else {
+            "apps/web/src/extensions"
+        };
         let manifest_path = repo_root
-            .join("apps/web/src/extensions")
+            .join(packages_dir)
             .join(&package.id)
             .join("rox-extension.json");
         let manifest_bytes = std::fs::read(&manifest_path)
@@ -1313,7 +1373,7 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_97_package
             }
         }
     }
-    assert_eq!(total_releases, 274);
+    assert_eq!(total_releases, 298);
 }
 
 // The catalog after one more release of the same package: the next sequence, chained to

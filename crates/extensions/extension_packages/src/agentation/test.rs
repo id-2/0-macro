@@ -80,6 +80,20 @@ fn rejects_unknown_id_and_invalid_status() {
     let mut items = sample_items();
     assert!(tool_acknowledge(&mut items, &json!({ "annotationId": "missing" }), "now").is_err());
     assert!(tool_list_pending(&items, &json!({ "status": "unknown" })).is_err());
-    assert!(tool_resolve(&mut items, &json!({ "annotationId": "ann-1", "status": "open" }), "now").is_err());
-    assert!(tool_reply(&mut items, &json!({ "annotationId": "ann-1", "body": "   " }), "now").is_err());
+    assert!(
+        tool_resolve(
+            &mut items,
+            &json!({ "annotationId": "ann-1", "status": "open" }),
+            "now"
+        )
+        .is_err()
+    );
+    assert!(
+        tool_reply(
+            &mut items,
+            &json!({ "annotationId": "ann-1", "body": "   " }),
+            "now"
+        )
+        .is_err()
+    );
 }

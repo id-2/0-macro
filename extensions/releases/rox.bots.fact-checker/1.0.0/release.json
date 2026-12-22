@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "df787a4be20222daa11a6d070f862ba297f2467704802d6352142610eb027691",
+    "size": 5021,
+    "unpackedSize": 7813
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:f9e86141acc0474ec76b6e3a2f18ce8bc8b51a52439ae8f0129f552faf6a9662",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-fact-checker.json",
+      "sha256": "d91b2095c1334af2f5d1b3d1f66437f1c96b8f92386c2d62de4bb636d875eec6",
+      "size": 232
+    },
+    {
+      "path": "locale/ru/ext-bots-fact-checker.json",
+      "sha256": "397bc001e3170a0bb299aa93edeb7563c5e8fd19e5fbeb95c8c12912b3e8cb3d",
+      "size": 385
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "e2ac5a354a7a74b46ac9bf0b8e3d75bffd4e9480e5a7d8d9839ba2dfb1474fd7",
+      "size": 7196
+    }
+  ],
+  "id": "rox.bots.fact-checker",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

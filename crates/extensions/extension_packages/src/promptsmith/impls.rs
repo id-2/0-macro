@@ -107,8 +107,17 @@ pub fn analyze_prompt(input: &str) -> Vec<LintHint> {
     }
 
     let acceptance_terms = [
-        "accept", "criteria", "verify", "verified", "test", "pass", "expected", "must",
-        "done when", "exit 0", "assert",
+        "accept",
+        "criteria",
+        "verify",
+        "verified",
+        "test",
+        "pass",
+        "expected",
+        "must",
+        "done when",
+        "exit 0",
+        "assert",
     ];
     let has_acceptance = contains_any_word(&lower, &acceptance_terms).is_some();
     if !has_acceptance {
@@ -120,8 +129,18 @@ pub fn analyze_prompt(input: &str) -> Vec<LintHint> {
     }
 
     let scope_terms = [
-        "file", "path", "module", "package", "crate", "component", "function", "endpoint", "line",
-        "src/", "apps/", "crates/",
+        "file",
+        "path",
+        "module",
+        "package",
+        "crate",
+        "component",
+        "function",
+        "endpoint",
+        "line",
+        "src/",
+        "apps/",
+        "crates/",
     ];
     let has_scope = contains_any_word(&lower, &scope_terms).is_some();
     if !has_scope {
@@ -176,7 +195,10 @@ fn build_patch(original: &str, refined: &str) -> (String, usize, usize) {
 pub fn refine_prompt(prompt: &str, tone: PromptTone) -> Result<RefinementResult, PackageError> {
     let original = prompt.trim();
     if original.is_empty() {
-        return Err(PackageError::new("invalid_input", "prompt must not be empty"));
+        return Err(PackageError::new(
+            "invalid_input",
+            "prompt must not be empty",
+        ));
     }
     if original.chars().count() > 8000 {
         return Err(PackageError::new(
@@ -232,27 +254,25 @@ pub fn refine_prompt(prompt: &str, tone: PromptTone) -> Result<RefinementResult,
             }
             parts.join("\n")
         }
-        PromptTone::Strict => {
-            vec![
-                format!("Task: {original}"),
-                if missing_scope {
-                    "Constraint: confirm exact target paths before making changes.".to_owned()
-                } else {
-                    "Constraint: restrict edits strictly to the named paths.".to_owned()
-                },
-                if missing_acceptance {
-                    "Gate: run targeted checks and report exact pass or fail results.".to_owned()
-                } else {
-                    "Gate: satisfy every explicit acceptance criterion.".to_owned()
-                },
-                if missing_output {
-                    "Report: output changed paths, commands, and remaining risks only.".to_owned()
-                } else {
-                    "Report: follow the requested output format strictly.".to_owned()
-                },
-            ]
-            .join("\n")
-        }
+        PromptTone::Strict => vec![
+            format!("Task: {original}"),
+            if missing_scope {
+                "Constraint: confirm exact target paths before making changes.".to_owned()
+            } else {
+                "Constraint: restrict edits strictly to the named paths.".to_owned()
+            },
+            if missing_acceptance {
+                "Gate: run targeted checks and report exact pass or fail results.".to_owned()
+            } else {
+                "Gate: satisfy every explicit acceptance criterion.".to_owned()
+            },
+            if missing_output {
+                "Report: output changed paths, commands, and remaining risks only.".to_owned()
+            } else {
+                "Report: follow the requested output format strictly.".to_owned()
+            },
+        ]
+        .join("\n"),
     };
 
     let (patch, additions, deletions) = build_patch(original, &refined);

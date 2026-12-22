@@ -645,6 +645,11 @@ pub async fn build(
         recorder,
         ai_usage_outbound::composition::pg_tracking(db.clone()),
     );
+    // Inside `for_requests`, which names the session this attributes to its bot.
+    let recorder = ai_usage_core::for_bot_sessions(
+        recorder,
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(db.clone())),
+    );
     // What an agent session's or a routine step's code spends through these
     // endpoints counts toward the session or run its credential proves.
     let recorder = ai_usage_core::for_requests(recorder, || ai_usage_core::RequestAttribution {
@@ -995,6 +1000,7 @@ pub async fn build(
         ),
         kb_tool_context,
         skill_tool_context: agent_tools::build_skill_tool_context(
+            db.clone(),
             &skills_registry_tool_context,
             &document_tool_context,
         ),

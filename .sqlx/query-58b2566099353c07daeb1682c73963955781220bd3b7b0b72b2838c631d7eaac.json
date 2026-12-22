@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO bot_daily_limit\n                    (user_id, team_id, limit_micros, updated_by_command_id)\n                VALUES ($1, $2, $3, $4)\n                ON CONFLICT ON CONSTRAINT bot_daily_limit_scope_unique DO UPDATE\n                SET limit_micros = EXCLUDED.limit_micros,\n                    updated_by_command_id = EXCLUDED.updated_by_command_id,\n                    updated_at = now()\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Int8",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "58b2566099353c07daeb1682c73963955781220bd3b7b0b72b2838c631d7eaac"
+}

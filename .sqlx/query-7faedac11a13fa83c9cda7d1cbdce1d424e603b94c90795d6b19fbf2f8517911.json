@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1 FROM entity_properties\n            WHERE entity_id = ANY($1)\n              AND entity_type = 'INITIATIVE'\n              AND property_definition_id = $2\n              AND values::text LIKE '%\"bot|%'\n        ) AS \"any!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "any!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7faedac11a13fa83c9cda7d1cbdce1d424e603b94c90795d6b19fbf2f8517911"
+}

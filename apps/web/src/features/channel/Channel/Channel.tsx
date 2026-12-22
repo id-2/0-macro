@@ -5,6 +5,8 @@ import {
 } from '@app/features/agent-conversations/agent-conversation-message';
 import { AgentConversationsProvider } from '@app/features/agent-conversations/agent-conversations-provider';
 import { AgentDmComposer } from '@app/features/agent-dms/agent-dm-composer';
+import { BotProposals } from '@app/features/agents-view/views/bot-proposals';
+import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import {
   ChannelNotificationList,
   createChannelNotificationGutter,
@@ -66,11 +68,6 @@ import {
   extractUserMentions,
   trimEdgeUserMentions,
 } from '@core/util/taskExtraction';
-import {
-  buildMentionMarkdownString,
-  markdownToPlainText,
-} from '@rox-one/lexical-core';
-import { Telemetry } from '@rox-one/observability';
 import { MessageNotificationIndexContext } from '@notifications/components/MarkMessageNotifications';
 import { recordChannelViewWhenIdle } from '@queries/channel/activity';
 import { queryClient } from '@queries/client';
@@ -95,6 +92,11 @@ import {
 } from '@queries/messages/timeline';
 import { timelineEntryKey } from '@queries/messages/timeline-entries';
 import { usePostTypingUpdateMutation } from '@queries/messages/typing';
+import {
+  buildMentionMarkdownString,
+  markdownToPlainText,
+} from '@rox-one/lexical-core';
+import { Telemetry } from '@rox-one/observability';
 import { ChannelTypeEnum } from '@service-storage/client';
 import { Skeleton } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
@@ -604,8 +606,14 @@ export function Channel(props: ChannelProps) {
 
   const inputPlaceholder = () => {
     const name = inputPlaceholderName();
-    if (channel()?.agentDm) return `Message ${name ?? 'agent'}`;
-    return name ? `Type @ to share with ${name}` : 'Type @ to share';
+    if (channel()?.agentDm) {
+      return name
+        ? t('channelComposer.messageBot', { name })
+        : t('channelComposer.messageAgent');
+    }
+    return name
+      ? t('channelComposer.shareWith', { name })
+      : t('channelComposer.share');
   };
 
   const buildChannelMessageMention = (message: {
@@ -1052,11 +1060,26 @@ export function Channel(props: ChannelProps) {
                             }
                           >
                             {/* A DM with an agent teammate shows its setup
-                              while it is added; other agents show nothing. */}
+                              while it is added, and the viewer's own bot
+                              offers ideas; other agents show nothing. */}
                             <teamAgentDm.Setup
                               fallback={
-                                <Show when={!channel()?.agentDm}>
-                                  <DirectMessageEmptyState />
+                                <Show
+                                  when={channel()?.agentDm}
+                                  fallback={<DirectMessageEmptyState />}
+                                >
+                                  {(agentDm) => (
+                                    <div class="flex min-h-0 flex-1 justify-center overflow-y-auto px-4 pt-6 pb-4 touch:px-(--mobile-chrome-gutter) touch:pt-[calc(var(--mobile-content-inset-top,0px)+1rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
+                                      <div class="macro-message-width h-fit">
+                                        <EmptyBotChat
+                                          botId={agentDm().botId}
+                                          onInsert={
+                                            channelInputHandle() && draftMessage
+                                          }
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
                                 </Show>
                               }
                             />
@@ -1406,6 +1429,11 @@ export function Channel(props: ChannelProps) {
                               }
                             />
                           </Suspense>
+                          <Show when={channel()?.agentDm}>
+                            <Suspense fallback={null}>
+                              <BotProposals channelId={props.channelId} />
+                            </Suspense>
+                          </Show>
                         </Show>
                         <ChannelInputContainer
                           class={

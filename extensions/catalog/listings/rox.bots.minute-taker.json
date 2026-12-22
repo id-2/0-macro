@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.minute-taker",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Minute Taker",
+        "summary": "Turns a finished call into decisions, assignments and open questions."
+      },
+      "ru": {
+        "name": "Протокол",
+        "summary": "Превращает завершённый звонок в решения, поручения и открытые вопросы."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "calendar"
+    ]
+  }
+}

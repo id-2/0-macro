@@ -753,7 +753,8 @@ impl AgentTerminalsService {
                         "terminalId is required",
                     ));
                 };
-                let _ = self.terminal_signal(&profile_id, &caller.user_id, tid, signal.to_signal())?;
+                let _ =
+                    self.terminal_signal(&profile_id, &caller.user_id, tid, signal.to_signal())?;
                 let events = if signal == TerminalSignalKind::Kill {
                     vec![TerminalPtyEvent::TerminalExited {
                         exit_code: None,

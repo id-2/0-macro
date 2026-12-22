@@ -3,13 +3,13 @@
 //! is pure: the caller supplies the host facts, the module handler names, the
 //! message names and the manifests of the profile.
 
-use crate::capability::CapabilityStatus;
+use crate::capability::{Capability, CapabilityStatus};
 use crate::contribution::{Contribution, PanelPlacement, RunsOn, model_tool_name};
 use crate::decode::decode_manifest;
 use crate::ids::PackageId;
 use crate::manifest::{ExtensionManifest, Platform};
 use crate::problem::{Problem, ProblemCode};
-use crate::version::{RoxVersion, SemVer, SemVerRange};
+use crate::version::{HOST_FEATURES, MANIFEST_FORMAT, RoxVersion, SemVer, SemVerRange};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most extension rail panels the enabled packages of one profile hold. The
@@ -81,8 +81,30 @@ pub const ICON_NAMES: &[&str] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostFacts {
     pub rox: RoxVersion,
-    pub sdk: SemVer,
+    pub api: HostApi,
     pub platform: Platform,
+}
+
+/// The extension API a build offers, apart from its Rox version: the SDK it
+/// implements and the host features it provides. The manifest format it reads
+/// is [`MANIFEST_FORMAT`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostApi {
+    pub sdk: SemVer,
+    pub features: BTreeSet<String>,
+}
+
+impl HostApi {
+    /// This build: [`crate::SDK_VERSION`] and [`HOST_FEATURES`].
+    pub fn current() -> Self {
+        Self {
+            sdk: SemVer::sdk(),
+            features: HOST_FEATURES
+                .iter()
+                .map(|feature| (*feature).to_owned())
+                .collect(),
+        }
+    }
 }
 
 /// The handler names each bundled module of the release exports. `None`
@@ -130,12 +152,20 @@ pub fn validate(input: ValidationInput<'_>) -> Result<ExtensionManifest, Vec<Pro
     }
 }
 
-/// Step 2: `sdk_too_old`, `sdk_too_new`, `rox_too_old`, `rox_too_new`,
+/// Step 2: [`check_api_fit`], then `rox_too_old`, `rox_too_new`,
 /// `platform_unsupported`. "Too old" means the host is below `min`.
 pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Problem> {
-    let mut problems = Vec::new();
-    problems.extend(check_sdk_fit(&manifest.compatibility.sdk, &host.sdk));
-    let rox = &manifest.compatibility.rox;
+    let compatibility = &manifest.compatibility;
+    let mut problems = check_api_fit(
+        &compatibility.sdk,
+        compatibility.manifest_format,
+        compatibility
+            .requires
+            .iter()
+            .map(|feature| feature.as_str()),
+        &host.api,
+    );
+    let rox = &compatibility.rox;
     if host.rox < rox.min {
         problems.push(Problem::new(
             ProblemCode::RoxTooOld,
@@ -157,6 +187,48 @@ pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Pro
         ));
     }
     problems
+}
+
+/// The extension-API part of step 2, in this order: `schema_invalid` for a
+/// manifest format this build does not read, `capability_unavailable` for
+/// each required feature `host` lacks, then [`check_sdk_fit`]. The service
+/// admits signed catalog releases with it too, so an index entry and a
+/// manifest meet the same rule, and an unknown feature name refuses the
+/// release instead of passing unnoticed.
+pub fn check_api_fit<S: AsRef<str>>(
+    sdk: &SemVerRange,
+    manifest_format: Option<u32>,
+    requires: impl IntoIterator<Item = S>,
+    host: &HostApi,
+) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    problems.extend(check_manifest_format(manifest_format));
+    for (index, feature) in requires.into_iter().enumerate() {
+        if !host.features.contains(feature.as_ref()) {
+            problems.push(Problem::new(
+                ProblemCode::CapabilityUnavailable,
+                format!("compatibility.requires[{index}]"),
+                "needs a host feature this host does not provide",
+            ));
+        }
+    }
+    problems.extend(check_sdk_fit(sdk, &host.sdk));
+    problems
+}
+
+/// `schema_invalid` unless `format`, absent meaning 1, is one this build
+/// reads: 1 to [`MANIFEST_FORMAT`].
+pub fn check_manifest_format(format: Option<u32>) -> Option<Problem> {
+    let format = format.unwrap_or(1);
+    (!(1..=MANIFEST_FORMAT).contains(&format)).then(|| {
+        Problem::new(
+            ProblemCode::SchemaInvalid,
+            "compatibility.manifestFormat",
+            format!(
+                "should be a manifest format from 1 to {MANIFEST_FORMAT}, the ones this host reads"
+            ),
+        )
+    })
 }
 
 /// The SDK part of step 2: `sdk_too_old` when `host` is below `range.min`,
@@ -233,7 +305,8 @@ pub fn is_valid_theme_token_name(name: &str) -> bool {
 
 /// Step 4: `registration_duplicate_id`, `registration_unknown_part`,
 /// `chat_card_unknown_tool`, and `schema_invalid` for an icon outside
-/// [`ICON_NAMES`], invalid `contentTransform` fields, or invalid `theme` tokens.
+/// [`ICON_NAMES`], invalid `contentTransform` fields, invalid `theme` tokens,
+/// or a document provider naming no agent tool of the package.
 pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();
@@ -293,6 +366,17 @@ pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
                 format!("contributions[{index}].tool"),
                 format!("names no agentTool of this package: {tool}"),
             ));
+        }
+        if let Contribution::DocumentProvider { agent_tools, .. } = contribution {
+            for (tool_index, tool) in agent_tools.iter().enumerate() {
+                if !tools.contains(tool) {
+                    problems.push(Problem::new(
+                        ProblemCode::SchemaInvalid,
+                        format!("contributions[{index}].agentTools[{tool_index}]"),
+                        format!("names no agentTool of this package: {tool}"),
+                    ));
+                }
+            }
         }
     }
     for (index, contribution) in manifest.contributions.iter().enumerate() {
@@ -392,7 +476,10 @@ pub fn check_data_and_text(
 
 /// Step 6: `capability_unavailable` for a required reserved capability,
 /// `tool_requires_undeclared` for a run requirement the permissions do not
-/// declare or declare as optional. `capability_unknown` comes from decoding.
+/// declare or declare as optional, or for a document provider that writes
+/// documents without declaring `documents.write` (optional is enough: a
+/// person who leaves it off gets a provider that only shows documents).
+/// `capability_unknown` comes from decoding.
 pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
     let mut problems = Vec::new();
     for (index, permission) in manifest.permissions.iter().enumerate() {
@@ -427,8 +514,7 @@ pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
         for capability in contribution.surface_requirements() {
             let declared = manifest.permissions.iter().any(|permission| {
                 permission.capability == capability
-                    && (!permission.optional
-                        || capability.status() == CapabilityStatus::Reserved)
+                    && (!permission.optional || capability.status() == CapabilityStatus::Reserved)
             });
             if !declared {
                 problems.push(Problem::new(
@@ -441,14 +527,27 @@ pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
                 ));
             }
         }
+        if let Contribution::DocumentProvider { capabilities, .. } = contribution
+            && capabilities.iter().any(|capability| capability.writes())
+            && !manifest
+                .permissions
+                .iter()
+                .any(|permission| permission.capability == Capability::DocumentsWrite)
+        {
+            problems.push(Problem::new(
+                ProblemCode::ToolRequiresUndeclared,
+                format!("contributions[{index}].capabilities"),
+                "writes documents, which needs the permission documents.write",
+            ));
+        }
     }
     problems
 }
 
 /// Step 7, over the profile plus the candidate: `dependency_missing`,
 /// `dependency_version_out_of_range`, `dependency_cycle`, `conflict_declared`,
-/// `registration_slot_taken` (an executor scheme, or a rail panel past
-/// [`RAIL_PANEL_LIMIT`]), `tool_name_collision`.
+/// `registration_slot_taken` (an executor scheme, a document file type, or a
+/// rail panel past [`RAIL_PANEL_LIMIT`]), `tool_name_collision`.
 pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -> Vec<Problem> {
     let others: Vec<&ExtensionManifest> = profile
         .iter()
@@ -528,6 +627,37 @@ pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -
         }
     }
 
+    // One provider opens each file type, so a document never has two editors.
+    let provided: BTreeMap<&str, &PackageId> = others
+        .iter()
+        .flat_map(|other| file_types(other).map(move |file_type| (file_type, &other.id)))
+        .collect();
+    // The candidate's own providers count too: two of them may not share a type.
+    let mut own: BTreeMap<&str, usize> = BTreeMap::new();
+    for (index, contribution) in candidate.contributions.iter().enumerate() {
+        if let Contribution::DocumentProvider { formats, .. } = contribution {
+            for (format_index, format) in formats.iter().enumerate() {
+                let file_type = format.file_type.as_str();
+                let at = format!("contributions[{index}].formats[{format_index}].fileType");
+                if let Some(holder) = provided.get(file_type) {
+                    problems.push(Problem::new(
+                        ProblemCode::RegistrationSlotTaken,
+                        at,
+                        format!("{file_type} documents are opened by {holder}"),
+                    ));
+                } else if let Some(first) = own.get(file_type).filter(|first| **first != index) {
+                    problems.push(Problem::new(
+                        ProblemCode::RegistrationSlotTaken,
+                        at,
+                        format!("{file_type} documents are opened by contributions[{first}]"),
+                    ));
+                } else {
+                    own.insert(file_type, index);
+                }
+            }
+        }
+    }
+
     // A candidate already in the profile keeps its rail place (update,
     // rollback); only new rail panels count against the limit.
     let adding = rail_panels(candidate);
@@ -589,6 +719,17 @@ fn schemes(manifest: &ExtensionManifest) -> impl Iterator<Item = &str> {
             Contribution::ExecutorAdapter { scheme, .. } => Some(scheme.as_str()),
             _ => None,
         })
+}
+
+fn file_types(manifest: &ExtensionManifest) -> impl Iterator<Item = &str> {
+    manifest
+        .contributions
+        .iter()
+        .flat_map(|contribution| match contribution {
+            Contribution::DocumentProvider { formats, .. } => formats.as_slice(),
+            _ => &[],
+        })
+        .map(|format| format.file_type.as_str())
 }
 
 /// A dependency path from `start` back to itself, if one exists. Optional

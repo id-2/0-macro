@@ -157,7 +157,7 @@ pub struct SafeModeCatalogSurface {
     pub summary: String,
 }
 
-const ALL_CONTRIBUTION_KINDS: [ContributionKind; 19] = [
+const ALL_CONTRIBUTION_KINDS: [ContributionKind; 20] = [
     ContributionKind::Panel,
     ContributionKind::ObjectAction,
     ContributionKind::Command,
@@ -177,6 +177,7 @@ const ALL_CONTRIBUTION_KINDS: [ContributionKind; 19] = [
     ContributionKind::AgentInstructions,
     ContributionKind::McpServer,
     ContributionKind::Theme,
+    ContributionKind::DocumentProvider,
 ];
 
 const ALL_COMPOSER_ROLES: [ComposerRole; 4] = [
@@ -351,6 +352,13 @@ fn contribution_surface(kind: ContributionKind) -> ContributionKindSurface {
             &["id", "labelKey", "appearance", "tokens"][..],
             "Disabling the package restores every modified --rox-* token to its prior value.",
             r##"{"kind":"theme","id":"slate-dark","labelKey":"slateDark","appearance":"dark","tokens":{"--rox-bg-page":"#0f172a"}}"##,
+        ),
+        ContributionKind::DocumentProvider => (
+            "web",
+            "Editor or viewer for documents of declared file types, opened in the file pane of Chat, Drive and split layout (needs compatibility.requires documentProvider).",
+            &["id", "titleKey", "formats", "capabilities", "handler"][..],
+            "Edit mode needs the person's edit access and documents.write; otherwise preview. When off or disabled, the document opens in the built-in file view with its original download.",
+            r##"{"kind":"documentProvider","id":"deck","titleKey":"deckEditor","formats":[{"fileType":"html","version":1}],"capabilities":["preview","edit"],"handler":"deckEditor"}"##,
         ),
     };
     ContributionKindSurface {
@@ -544,8 +552,8 @@ fn advertised_status(capability: Capability) -> CapabilityStatus {
 
 pub fn surface_catalog() -> SurfaceCatalog {
     SurfaceCatalog {
-        sdk_version: "0.2.0".to_owned(),
-        manifest_version: 1,
+        sdk_version: crate::SDK_VERSION.to_owned(),
+        manifest_version: crate::MANIFEST_FORMAT,
         contribution_kinds: ALL_CONTRIBUTION_KINDS
             .into_iter()
             .map(contribution_surface)

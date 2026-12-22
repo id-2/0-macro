@@ -120,6 +120,17 @@
         "$ref": "#/$defs/RemoteMcpPolicy"
       }
     },
+    "botTemplate": {
+      "description": "Makes the release a bot template: installing it creates a bot of the\nperson's own instead of adding a package to a profile.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BotTemplate"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "license": {
       "$ref": "#/$defs/SpdxExpression"
     },
@@ -336,7 +347,7 @@
       "pattern": "^[a-z][a-z0-9-]{0,46}[a-z0-9]$"
     },
     "Compatibility": {
-      "description": "The Rox and SDK versions the release runs on. Both bounds are mandatory.",
+      "description": "The Rox and SDK versions the release runs on. Both bounds are mandatory.\nThe manifest format and the host features are checked apart from `sdk`,\nso a new host feature does not move the SDK out of existing ranges.",
       "type": "object",
       "properties": {
         "rox": {
@@ -344,6 +355,22 @@
         },
         "sdk": {
           "$ref": "#/$defs/SemVerRange"
+        },
+        "manifestFormat": {
+          "description": "The manifest format, at least 1. Absent means 1. A host refuses a\nformat newer than the one it reads with `schema_invalid`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 1
+        },
+        "requires": {
+          "description": "Host features the release needs, such as `documentProvider`. A host\nthat lacks one refuses the release with `capability_unavailable`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostFeature"
+          }
         }
       },
       "additionalProperties": false,
@@ -394,6 +421,11 @@
         "min",
         "below"
       ]
+    },
+    "HostFeature": {
+      "description": "a host feature name in lowerCamelCase, such as documentProvider",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]{0,63}$"
     },
     "Platform": {
       "description": "A platform the release supports.",
@@ -1611,6 +1643,72 @@
             "labelKey",
             "appearance",
             "tokens"
+          ]
+        },
+        {
+          "description": "The editor or viewer of documents of the declared file types (host\nfeature `documentProvider`). The host opens such a document in the\n`handler` component: in `edit` mode when the person may edit it and\nthe package holds `documents.write`, otherwise in `preview` mode.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Platform"
+              }
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "formats": {
+              "description": "The formats it opens. A profile holds one provider per file type.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentFormat"
+              }
+            },
+            "capabilities": {
+              "description": "The operations it supports: at least one of `preview` and `edit`.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentCapability"
+              }
+            },
+            "agentTools": {
+              "description": "The `agentTool`s of this package that act on its documents.\nRequired with the `agentTools` capability, and only with it.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LocalId"
+              }
+            },
+            "handler": {
+              "description": "The component that shows, and in `edit` mode edits, a document.",
+              "$ref": "#/$defs/HandlerName"
+            },
+            "kind": {
+              "type": "string",
+              "const": "documentProvider"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "formats",
+            "capabilities",
+            "handler"
           ]
         }
       ]
@@ -4935,6 +5033,72 @@
         "dark"
       ]
     },
+    "DocumentFormat": {
+      "description": "One document format a `documentProvider` opens.",
+      "type": "object",
+      "properties": {
+        "fileType": {
+          "description": "The file type of the document as Rox stores it, such as `html`.",
+          "$ref": "#/$defs/DocumentFileType"
+        },
+        "version": {
+          "description": "The version of the content format the provider reads and writes,\nfrom 1. The host hands it to the handler; it is not the SDK version.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "fileType",
+        "version"
+      ]
+    },
+    "DocumentFileType": {
+      "description": "a file type of 1 to 32 lower-case letters, digits and + . _ -, such as html",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9+._-]{0,31}$"
+    },
+    "DocumentCapability": {
+      "description": "An operation a `documentProvider` supports.",
+      "oneOf": [
+        {
+          "description": "Show a document.",
+          "type": "string",
+          "const": "preview"
+        },
+        {
+          "description": "Edit a document in place.",
+          "type": "string",
+          "const": "edit"
+        },
+        {
+          "description": "Create a new document.",
+          "type": "string",
+          "const": "create"
+        },
+        {
+          "description": "Turn an uploaded file into a document.",
+          "type": "string",
+          "const": "import"
+        },
+        {
+          "description": "Export a document to another format.",
+          "type": "string",
+          "const": "export"
+        },
+        {
+          "description": "Offer templates to start a document from.",
+          "type": "string",
+          "const": "templates"
+        },
+        {
+          "description": "Act on documents through the listed `agentTools`.",
+          "type": "string",
+          "const": "agentTools"
+        }
+      ]
+    },
     "PermissionRequest": {
       "description": "One capability the package asks for, with the reason a person reads.",
       "type": "object",
@@ -5519,6 +5683,172 @@
       "description": "an exact remote MCP tool name without spaces or wildcards",
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$"
+    },
+    "BotTemplate": {
+      "description": "What a bot made from this release starts with.",
+      "type": "object",
+      "properties": {
+        "handle": {
+          "description": "The handle a new bot asks for; a suffix is added when it is taken.",
+          "$ref": "#/$defs/BotHandle"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "description": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "avatar": {
+          "$ref": "#/$defs/AvatarData"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkillId"
+          }
+        },
+        "connections": {
+          "description": "Every service the bot uses, its automations' included.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConnectionId"
+          }
+        },
+        "automations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TemplateAutomation"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "handle",
+        "name",
+        "description",
+        "avatar",
+        "instructions"
+      ]
+    },
+    "BotHandle": {
+      "description": "a handle of 1 to 64 lower-case letters, digits, hyphens and underscores",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "LocalizedText": {
+      "description": "A text in both languages a template is offered in.",
+      "type": "object",
+      "properties": {
+        "en": {
+          "type": "string"
+        },
+        "ru": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "ru"
+      ]
+    },
+    "AvatarData": {
+      "description": "a base64 data URL of a PNG, WebP or JPEG image",
+      "type": "string",
+      "pattern": "^data:image/(png|webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$"
+    },
+    "SkillId": {
+      "description": "a skill id as a lower-case UUID",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "ConnectionId": {
+      "description": "an app slug of lower-case letters, digits, hyphens and underscores",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "TemplateAutomation": {
+      "description": "One automation of a template: a prompt the bot runs on a trigger.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Names the automation across releases of the template.",
+          "$ref": "#/$defs/LocalId"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/AutomationTrigger"
+        },
+        "connections": {
+          "description": "The template's connections this automation cannot run without.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConnectionId"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "prompt",
+        "trigger"
+      ]
+    },
+    "AutomationTrigger": {
+      "description": "When an automation runs.",
+      "oneOf": [
+        {
+          "description": "On a schedule, in the owner's time zone.",
+          "type": "object",
+          "properties": {
+            "cron": {
+              "$ref": "#/$defs/CronExpression"
+            },
+            "kind": {
+              "type": "string",
+              "const": "schedule"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "cron"
+          ]
+        },
+        {
+          "description": "When an event matches; the routine service reads the filters.",
+          "type": "object",
+          "properties": {
+            "filters": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "kind": {
+              "type": "string",
+              "const": "events"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "filters"
+          ]
+        }
+      ]
+    },
+    "CronExpression": {
+      "description": "a cron expression of 6 or 7 fields: second minute hour day month weekday [year]",
+      "type": "string",
+      "pattern": "^[0-9A-Za-z*?/,-]+( [0-9A-Za-z*?/,-]+){5,6}$"
     },
     "SpdxExpression": {
       "description": "an SPDX license expression such as MIT or Apache-2.0 OR MIT",

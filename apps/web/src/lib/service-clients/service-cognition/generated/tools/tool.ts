@@ -25,6 +25,10 @@ type ToolParserMap = {
     call: types.ApplyCanvasEdits;
     response: types.CanvasResponse;
   };
+  ApplyExtensionChange: {
+    call: types.ApplyExtensionChange;
+    response: types.ApplyOutcome;
+  };
   BashCodeExecution: {
     call: types.BashCodeExecution;
     response: types.BashCodeExecutionResponse;
@@ -133,6 +137,10 @@ type ToolParserMap = {
   DeleteDatabaseView: {
     call: types.DeleteDatabaseView;
     response: types.DeletedDatabaseView;
+  };
+  DeleteExtensionData: {
+    call: types.DeleteExtensionData;
+    response: types.DeleteDataOutcome;
   };
   DeleteImportEntity: {
     call: types.DeleteImportEntity;
@@ -287,6 +295,14 @@ type ToolParserMap = {
     call: types.IssueBotCredential;
     response: types.IssueBotCredentialResponse;
   };
+  kb_create: { call: types.KbCreate; response: types.KbCreateResponse };
+  kb_get: { call: types.KbGet; response: types.KbGetResponse };
+  kb_search: { call: types.KbSearch; response: types.KbSearchResponse };
+  kb_smartgroup_run: {
+    call: types.KbSmartgroupRun;
+    response: types.KbSmartgroupRunResponse;
+  };
+  kb_tag: { call: types.KbTagTool; response: types.KbTagResponse };
   ListAgents: { call: types.ListAgents; response: types.ListAgentsResponse };
   ListAgentUpdates: {
     call: types.ListAgentUpdates;
@@ -341,6 +357,10 @@ type ToolParserMap = {
     call: types.ListPipelines;
     response: types.ListPipelinesResponse;
   };
+  ListProfileExtensions: {
+    call: types.ListProfileExtensions;
+    response: types.ProfileInstalls;
+  };
   ListRoutines: { call: types.ListRoutines; response: types.RoutineList };
   ListSkills: { call: types.ListSkills; response: types.ListSkillsResponse };
   ListTags: { call: types.ListTags; response: types.ListTagsResponse };
@@ -387,6 +407,10 @@ type ToolParserMap = {
   OpenDirectMessage: {
     call: types.OpenDirectMessage;
     response: types.OpenDirectMessageResponse;
+  };
+  PlanExtensionChange: {
+    call: types.PlanExtensionChange;
+    response: types.Plan;
   };
   PreviewMerge: {
     call: types.PreviewMerge;
@@ -444,6 +468,15 @@ type ToolParserMap = {
   ReadDiscussion: {
     call: types.ReadDiscussion;
     response: types.ReadDiscussionResponse;
+  };
+  ReadExtension: { call: types.ReadExtension; response: types.PackageDetails };
+  ReadExtensionHealth: {
+    call: types.ReadExtensionHealth;
+    response: types.HealthReport;
+  };
+  ReadExtensionSurfaces: {
+    call: types.ReadExtensionSurfaces;
+    response: types.SurfacesReport;
   };
   ReadForm: { call: types.ReadForm; response: types.ReadResult };
   ReadIllustratorDocument: {
@@ -513,6 +546,10 @@ type ToolParserMap = {
     call: types.ResolveComment;
     response: types.ResolveCommentResponse;
   };
+  RevokeExtensionPermissions: {
+    call: types.RevokeExtensionPermissions;
+    response: types.RevokeOutcome;
+  };
   RunRoutine: { call: types.RunRoutine; response: types.RoutineRunStarted };
   SaveDatabaseQuery: {
     call: types.SaveDatabaseQuery;
@@ -521,6 +558,10 @@ type ToolParserMap = {
   SaveDatabaseView: {
     call: types.SaveDatabaseView;
     response: types.SavedDatabaseView;
+  };
+  SearchExtensions: {
+    call: types.SearchExtensions;
+    response: types.SearchResult;
   };
   SearchSkills: {
     call: types.SearchSkills;
@@ -551,6 +592,10 @@ type ToolParserMap = {
     call: types.SetEntityProperty;
     response: types.SetEntityPropertyResponse;
   };
+  SetExtensionSafeMode: {
+    call: types.SetExtensionSafeMode;
+    response: types.SafeModeOutcome;
+  };
   SetFavorite: { call: types.SetFavorite; response: types.SetFavoriteResponse };
   SetFormAccess: { call: types.SetFormAccess; response: types.MutationResult };
   SetSenderPolicy: {
@@ -560,6 +605,22 @@ type ToolParserMap = {
   ShareWithChannel: {
     call: types.ShareWithChannel;
     response: types.ShareWithChannelResponse;
+  };
+  skills_list: {
+    call: types.SkillsListTool;
+    response: types.SkillsListToolResponse;
+  };
+  skills_load: {
+    call: types.SkillsLoadTool;
+    response: types.SkillsSessionToolResponse;
+  };
+  skills_read: {
+    call: types.SkillsReadTool;
+    response: types.SkillsReadToolResponse;
+  };
+  skills_unload: {
+    call: types.SkillsUnloadTool;
+    response: types.SkillsSessionToolResponse;
   };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
   TextEditorCodeExecution: {
@@ -625,6 +686,10 @@ const toolParserMap = {
   ApplyCanvasEdits: {
     call: schemas.ApplyCanvasEdits,
     response: schemas.CanvasResponse,
+  },
+  ApplyExtensionChange: {
+    call: schemas.ApplyExtensionChange,
+    response: schemas.ApplyOutcome,
   },
   BashCodeExecution: {
     call: schemas.BashCodeExecution,
@@ -737,6 +802,10 @@ const toolParserMap = {
   DeleteDatabaseView: {
     call: schemas.DeleteDatabaseView,
     response: schemas.DeletedDatabaseView,
+  },
+  DeleteExtensionData: {
+    call: schemas.DeleteExtensionData,
+    response: schemas.DeleteDataOutcome,
   },
   DeleteImportEntity: {
     call: schemas.DeleteImportEntity,
@@ -903,6 +972,14 @@ const toolParserMap = {
     call: schemas.IssueBotCredential,
     response: schemas.IssueBotCredentialResponse,
   },
+  kb_create: { call: schemas.KbCreate, response: schemas.KbCreateResponse },
+  kb_get: { call: schemas.KbGet, response: schemas.KbGetResponse },
+  kb_search: { call: schemas.KbSearch, response: schemas.KbSearchResponse },
+  kb_smartgroup_run: {
+    call: schemas.KbSmartgroupRun,
+    response: schemas.KbSmartgroupRunResponse,
+  },
+  kb_tag: { call: schemas.KbTagTool, response: schemas.KbTagResponse },
   ListAgents: {
     call: schemas.ListAgents,
     response: schemas.ListAgentsResponse,
@@ -969,6 +1046,10 @@ const toolParserMap = {
     call: schemas.ListPipelines,
     response: schemas.ListPipelinesResponse,
   },
+  ListProfileExtensions: {
+    call: schemas.ListProfileExtensions,
+    response: schemas.ProfileInstalls,
+  },
   ListRoutines: { call: schemas.ListRoutines, response: schemas.RoutineList },
   ListSkills: {
     call: schemas.ListSkills,
@@ -1024,6 +1105,10 @@ const toolParserMap = {
   OpenDirectMessage: {
     call: schemas.OpenDirectMessage,
     response: schemas.OpenDirectMessageResponse,
+  },
+  PlanExtensionChange: {
+    call: schemas.PlanExtensionChange,
+    response: schemas.Plan,
   },
   PreviewMerge: {
     call: schemas.PreviewMerge,
@@ -1090,6 +1175,18 @@ const toolParserMap = {
   ReadDiscussion: {
     call: schemas.ReadDiscussion,
     response: schemas.ReadDiscussionResponse,
+  },
+  ReadExtension: {
+    call: schemas.ReadExtension,
+    response: schemas.PackageDetails,
+  },
+  ReadExtensionHealth: {
+    call: schemas.ReadExtensionHealth,
+    response: schemas.HealthReport,
+  },
+  ReadExtensionSurfaces: {
+    call: schemas.ReadExtensionSurfaces,
+    response: schemas.SurfacesReport,
   },
   ReadForm: { call: schemas.ReadForm, response: schemas.ReadResult },
   ReadIllustratorDocument: {
@@ -1165,6 +1262,10 @@ const toolParserMap = {
     call: schemas.ResolveComment,
     response: schemas.ResolveCommentResponse,
   },
+  RevokeExtensionPermissions: {
+    call: schemas.RevokeExtensionPermissions,
+    response: schemas.RevokeOutcome,
+  },
   RunRoutine: { call: schemas.RunRoutine, response: schemas.RoutineRunStarted },
   SaveDatabaseQuery: {
     call: schemas.SaveDatabaseQuery,
@@ -1173,6 +1274,10 @@ const toolParserMap = {
   SaveDatabaseView: {
     call: schemas.SaveDatabaseView,
     response: schemas.SavedDatabaseView,
+  },
+  SearchExtensions: {
+    call: schemas.SearchExtensions,
+    response: schemas.SearchResult,
   },
   SearchSkills: {
     call: schemas.SearchSkills,
@@ -1206,6 +1311,10 @@ const toolParserMap = {
     call: schemas.SetEntityProperty,
     response: schemas.SetEntityPropertyResponse,
   },
+  SetExtensionSafeMode: {
+    call: schemas.SetExtensionSafeMode,
+    response: schemas.SafeModeOutcome,
+  },
   SetFavorite: {
     call: schemas.SetFavorite,
     response: schemas.SetFavoriteResponse,
@@ -1221,6 +1330,22 @@ const toolParserMap = {
   ShareWithChannel: {
     call: schemas.ShareWithChannel,
     response: schemas.ShareWithChannelResponse,
+  },
+  skills_list: {
+    call: schemas.SkillsListTool,
+    response: schemas.SkillsListToolResponse,
+  },
+  skills_load: {
+    call: schemas.SkillsLoadTool,
+    response: schemas.SkillsSessionToolResponse,
+  },
+  skills_read: {
+    call: schemas.SkillsReadTool,
+    response: schemas.SkillsReadToolResponse,
+  },
+  skills_unload: {
+    call: schemas.SkillsUnloadTool,
+    response: schemas.SkillsSessionToolResponse,
   },
   Subagent: { call: schemas.Subagent, response: schemas.SubagentResponse },
   TextEditorCodeExecution: {
@@ -1300,6 +1425,10 @@ type ToolDataMap = {
   ApplyCanvasEdits: {
     call: types.ApplyCanvasEdits;
     response: types.CanvasResponse;
+  };
+  ApplyExtensionChange: {
+    call: types.ApplyExtensionChange;
+    response: types.ApplyOutcome;
   };
   BashCodeExecution: {
     call: types.BashCodeExecution;
@@ -1409,6 +1538,10 @@ type ToolDataMap = {
   DeleteDatabaseView: {
     call: types.DeleteDatabaseView;
     response: types.DeletedDatabaseView;
+  };
+  DeleteExtensionData: {
+    call: types.DeleteExtensionData;
+    response: types.DeleteDataOutcome;
   };
   DeleteImportEntity: {
     call: types.DeleteImportEntity;
@@ -1563,6 +1696,14 @@ type ToolDataMap = {
     call: types.IssueBotCredential;
     response: types.IssueBotCredentialResponse;
   };
+  kb_create: { call: types.KbCreate; response: types.KbCreateResponse };
+  kb_get: { call: types.KbGet; response: types.KbGetResponse };
+  kb_search: { call: types.KbSearch; response: types.KbSearchResponse };
+  kb_smartgroup_run: {
+    call: types.KbSmartgroupRun;
+    response: types.KbSmartgroupRunResponse;
+  };
+  kb_tag: { call: types.KbTagTool; response: types.KbTagResponse };
   ListAgents: { call: types.ListAgents; response: types.ListAgentsResponse };
   ListAgentUpdates: {
     call: types.ListAgentUpdates;
@@ -1617,6 +1758,10 @@ type ToolDataMap = {
     call: types.ListPipelines;
     response: types.ListPipelinesResponse;
   };
+  ListProfileExtensions: {
+    call: types.ListProfileExtensions;
+    response: types.ProfileInstalls;
+  };
   ListRoutines: { call: types.ListRoutines; response: types.RoutineList };
   ListSkills: { call: types.ListSkills; response: types.ListSkillsResponse };
   ListTags: { call: types.ListTags; response: types.ListTagsResponse };
@@ -1663,6 +1808,10 @@ type ToolDataMap = {
   OpenDirectMessage: {
     call: types.OpenDirectMessage;
     response: types.OpenDirectMessageResponse;
+  };
+  PlanExtensionChange: {
+    call: types.PlanExtensionChange;
+    response: types.Plan;
   };
   PreviewMerge: {
     call: types.PreviewMerge;
@@ -1720,6 +1869,15 @@ type ToolDataMap = {
   ReadDiscussion: {
     call: types.ReadDiscussion;
     response: types.ReadDiscussionResponse;
+  };
+  ReadExtension: { call: types.ReadExtension; response: types.PackageDetails };
+  ReadExtensionHealth: {
+    call: types.ReadExtensionHealth;
+    response: types.HealthReport;
+  };
+  ReadExtensionSurfaces: {
+    call: types.ReadExtensionSurfaces;
+    response: types.SurfacesReport;
   };
   ReadForm: { call: types.ReadForm; response: types.ReadResult };
   ReadIllustratorDocument: {
@@ -1789,6 +1947,10 @@ type ToolDataMap = {
     call: types.ResolveComment;
     response: types.ResolveCommentResponse;
   };
+  RevokeExtensionPermissions: {
+    call: types.RevokeExtensionPermissions;
+    response: types.RevokeOutcome;
+  };
   RunRoutine: { call: types.RunRoutine; response: types.RoutineRunStarted };
   SaveDatabaseQuery: {
     call: types.SaveDatabaseQuery;
@@ -1797,6 +1959,10 @@ type ToolDataMap = {
   SaveDatabaseView: {
     call: types.SaveDatabaseView;
     response: types.SavedDatabaseView;
+  };
+  SearchExtensions: {
+    call: types.SearchExtensions;
+    response: types.SearchResult;
   };
   SearchSkills: {
     call: types.SearchSkills;
@@ -1827,6 +1993,10 @@ type ToolDataMap = {
     call: types.SetEntityProperty;
     response: types.SetEntityPropertyResponse;
   };
+  SetExtensionSafeMode: {
+    call: types.SetExtensionSafeMode;
+    response: types.SafeModeOutcome;
+  };
   SetFavorite: { call: types.SetFavorite; response: types.SetFavoriteResponse };
   SetFormAccess: { call: types.SetFormAccess; response: types.MutationResult };
   SetSenderPolicy: {
@@ -1836,6 +2006,22 @@ type ToolDataMap = {
   ShareWithChannel: {
     call: types.ShareWithChannel;
     response: types.ShareWithChannelResponse;
+  };
+  skills_list: {
+    call: types.SkillsListTool;
+    response: types.SkillsListToolResponse;
+  };
+  skills_load: {
+    call: types.SkillsLoadTool;
+    response: types.SkillsSessionToolResponse;
+  };
+  skills_read: {
+    call: types.SkillsReadTool;
+    response: types.SkillsReadToolResponse;
+  };
+  skills_unload: {
+    call: types.SkillsUnloadTool;
+    response: types.SkillsSessionToolResponse;
   };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
   TextEditorCodeExecution: {

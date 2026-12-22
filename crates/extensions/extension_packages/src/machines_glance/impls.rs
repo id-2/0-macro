@@ -139,14 +139,20 @@ pub fn validate_host_id(host_id: &str) -> Result<String, FleetError> {
     Ok(trimmed.to_owned())
 }
 
-pub fn classify_host_health(host: &FleetHostSnapshot, warn_cpu: f64, warn_disk: f64) -> HealthLevel {
+pub fn classify_host_health(
+    host: &FleetHostSnapshot,
+    warn_cpu: f64,
+    warn_disk: f64,
+) -> HealthLevel {
     if !host.online {
         return HealthLevel::Offline;
     }
     if host.cpu_percent >= 95.0 || host.ram_percent >= 95.0 || host.disk_percent >= 95.0 {
         return HealthLevel::Critical;
     }
-    if host.cpu_percent >= warn_cpu || host.ram_percent >= warn_cpu || host.disk_percent >= warn_disk
+    if host.cpu_percent >= warn_cpu
+        || host.ram_percent >= warn_cpu
+        || host.disk_percent >= warn_disk
     {
         return HealthLevel::Warn;
     }
@@ -262,10 +268,7 @@ impl MachinesGlanceService {
         }))
     }
 
-    pub fn tool_run_fix<H: FleetHostPort>(
-        host: &mut H,
-        input: Value,
-    ) -> Result<Value, FleetError> {
+    pub fn tool_run_fix<H: FleetHostPort>(host: &mut H, input: Value) -> Result<Value, FleetError> {
         if !host.has_permission("process.launch") {
             return Err(FleetError::new(
                 "permission_denied",

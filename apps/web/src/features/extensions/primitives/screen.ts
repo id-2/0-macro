@@ -30,6 +30,7 @@ import type {
   ExtensionProfile,
   SlotHolderEntry,
 } from '../core/types';
+import { type BotStore, createBotStore } from './bots';
 import { type BrowseState, createBrowse } from './browse';
 import { type ChangeFlow, createChangeFlow } from './change-flow';
 import {
@@ -53,6 +54,10 @@ export type ExtensionsHost = {
   openFirstRun(packageId: string): void;
   /** Opens the app's connection flow for a required connection. */
   openConnections(packageId: string): void;
+  /** Opens the profile of one of the person's bots. */
+  openBot(botId: string, tab?: 'settings'): void;
+  /** Says that a bot was created, with its tag when it is known. */
+  announceBot(name: string, handle: string | undefined): void;
   /** Reloads the client so a pending release activates. */
   restart(): void;
   /** True when the local tab host suspended the package after reaching its crash budget. */
@@ -79,6 +84,8 @@ export type ExtensionsScreen = {
   guideEnabled: Accessor<boolean>;
   language: Accessor<string>;
   profile: ProfileSelection;
+  bots: BotStore;
+  openBot: ExtensionsHost['openBot'];
   browse: BrowseState;
   detail: Accessor<DetailView>;
   change: ChangeFlow;
@@ -168,14 +175,31 @@ export function createExtensionsScreen(
     { language, device }
   );
 
+  // On the Bots tab the id names a template, which has a screen of its own.
+  const packageId = () =>
+    location.tab() === 'bots' ? undefined : location.packageId();
+  const bots = createBotStore(
+    capabilities,
+    {
+      templateId: () =>
+        location.tab() === 'bots' ? location.packageId() : undefined,
+      query: () => location.search().q ?? '',
+      profiles: profile.profiles,
+    },
+    (bot) => {
+      host.announceBot(bot.name, bot.handle);
+      host.openBot(bot.id);
+    }
+  );
+
   const details = source.details(() => {
     const id = profileId();
-    const packageId = location.packageId();
-    return id && packageId ? { profileId: id, packageId } : undefined;
+    const openId = packageId();
+    return id && openId ? { profileId: id, packageId: openId } : undefined;
   });
 
   const detail = createMemo((): DetailView => {
-    if (!location.packageId()) return { t: 'none' };
+    if (!packageId()) return { t: 'none' };
     const data = details.data();
     const failure = details.failure();
     if (!data) return failure ? { t: 'error', failure } : { t: 'loading' };
@@ -315,6 +339,8 @@ export function createExtensionsScreen(
     guideEnabled,
     language,
     profile,
+    bots,
+    openBot: host.openBot,
     browse,
     detail,
     change,

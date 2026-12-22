@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_run SET reserved_micros = $2\n            WHERE run_id = $1 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bc1b1bd9ba681a040a35eb6cebfdb4c6524557d0cb37774f7b595e00bf095e31"
+}

@@ -11,6 +11,6 @@
 export interface ClaimHandleResponse {
   /** `handle@rox.one`. */
   address: string;
-  /** The canonical handle. */
+  /** The canonical lowercase handle. */
   handle: string;
 }

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.reply-drafter",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Reply Drafter",
+        "summary": "Prepares a draft reply in your own style for letters that expect one. You send it."
+      },
+      "ru": {
+        "name": "Черновик ответа",
+        "summary": "Готовит черновик ответа в вашем стиле на письма, которые его ждут. Отправляете вы сами."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "mail"
+    ]
+  }
+}

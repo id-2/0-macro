@@ -1,8 +1,7 @@
 use super::*;
 use agent_session_core::model::SessionVisibility;
 use agent_session_core::routines::{
-    PreparedRoutineSession, RoutineFailureReason, RoutinePendingReason, RoutinePromptAccepted,
-    ValidatedRoutineSession,
+    PreparedRoutineSession, RoutineFailureReason, RoutinePromptAccepted, ValidatedRoutineSession,
 };
 use chrono::Utc;
 use model_owner::Owner;
@@ -25,6 +24,7 @@ use crate::{
     },
     ports::{ScheduledActionLiveUpdate, ScheduledActionRepo, ScheduledAgentRunner},
     program_runner::{ProgramRunner, test as program},
+    waiting_runs::{AskedAction, OwnerAnswer},
 };
 use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
 use entity_kind::EntityType;
@@ -132,9 +132,27 @@ struct Sessions {
     wrong_action: bool,
     stall_prepare: bool,
     stall_status: bool,
+    /// The tool calls the session has made at each reading; the last stays.
+    tool_calls: Mutex<VecDeque<u32>>,
 }
 
 impl RoutineSessions for Sessions {
+    async fn activity(
+        &self,
+        _: RoutineSessionAction,
+    ) -> std::result::Result<agent_session_core::routines::RoutineActivity, RoutineSessionError>
+    {
+        let mut calls = self.tool_calls.lock().unwrap();
+        let tool_calls = match calls.len() {
+            0 => 0,
+            1 => calls[0],
+            _ => calls.pop_front().unwrap_or_default(),
+        };
+        Ok(agent_session_core::routines::RoutineActivity {
+            tool_calls,
+            turns: 1,
+        })
+    }
     async fn validate(
         &self,
         _: ValidateRoutineSession,
@@ -226,6 +244,7 @@ fn action() -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 
@@ -451,6 +470,221 @@ async fn safe_reads_back_off_and_recover_without_replaying_prompt() {
         assert_identity(identity, &action, &handle);
     }
     assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
+}
+
+/// Keeps when runs were said to wait; saying it fails the first time. The
+/// flag says that the runs' bot is paused.
+#[derive(Default)]
+struct WaitLog(Mutex<Vec<(Uuid, bool)>>, bool);
+
+#[async_trait::async_trait]
+impl RunLog for WaitLog {
+    async fn begin(
+        &self,
+        _: crate::run_lifecycle::NewRun,
+    ) -> Result<crate::run_lifecycle::BeginRun> {
+        unimplemented!()
+    }
+
+    async fn postpone(&self, _: Uuid, _: chrono::DateTime<Utc>) -> Result<()> {
+        unimplemented!()
+    }
+
+    async fn finish(
+        &self,
+        _: Uuid,
+        _: crate::run_lifecycle::RunStatus,
+        _: chrono::DateTime<Utc>,
+    ) -> Result<bool> {
+        unimplemented!()
+    }
+
+    async fn set_waiting(&self, run_id: Uuid, waiting: bool) -> Result<()> {
+        let mut said = self.0.lock().unwrap();
+        said.push((run_id, waiting));
+        anyhow::ensure!(said.len() > 1, "the store is unreachable");
+        Ok(())
+    }
+
+    async fn is_dry_run(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn is_bot_paused(&self, _: Uuid) -> Result<bool> {
+        Ok(self.1)
+    }
+
+    async fn record_external_action(
+        &self,
+        _: Uuid,
+        _: &str,
+        _: &str,
+    ) -> std::result::Result<(), crate::run_lifecycle::RecordActionError> {
+        unimplemented!()
+    }
+}
+
+/// A run whose first turn is over, against `runner`.
+async fn run_once(runner: &TargetRunner<Sessions>) -> (ExecutionHandle, Result<()>) {
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+    let result = runner.run(&owner(), &handle, PROMPT.into(), None).await;
+    (handle, result)
+}
+
+/// A pause lets the step in progress finish: the run stops once its agent
+/// goes on to the next one, and not before.
+#[tokio::test(start_paused = true)]
+async fn pausing_a_bot_stops_its_run_after_the_step_in_progress() {
+    let pause = Arc::new(WaitLog(Mutex::default(), true));
+    let halted = runner(Sessions {
+        tool_calls: Mutex::new([3, 3, 3, 4].into()),
+        ..Default::default()
+    })
+    .with_run_log(pause.clone());
+    let (_, result) = run_once(&halted).await;
+    assert_eq!(
+        result.unwrap_err().downcast_ref(),
+        Some(&RunHalted::BotPaused)
+    );
+    assert_eq!(halted.sessions.reads.lock().unwrap().len(), 4);
+
+    // One that ends with the step it was at just ends.
+    let ended = runner(Sessions {
+        tool_calls: Mutex::new([3].into()),
+        statuses: Mutex::new(
+            [
+                Ok(RoutineActionStatus::Pending(RoutinePendingReason::Running)),
+                Ok(RoutineActionStatus::Succeeded),
+            ]
+            .into(),
+        ),
+        ..Default::default()
+    })
+    .with_run_log(pause);
+    run_once(&ended).await.1.unwrap();
+}
+
+/// What a run asked, once unreadable.
+struct Asked(Mutex<Vec<Result<Vec<AskedAction>>>>);
+
+#[async_trait::async_trait]
+impl OwnerAnswers for Asked {
+    async fn of_run(&self, _: Uuid, _: chrono::DateTime<Utc>) -> Result<Vec<AskedAction>> {
+        self.0.lock().unwrap().remove(0)
+    }
+
+    async fn routine_edited(
+        &self,
+        _: &RoxUserIdStr<'static>,
+    ) -> Result<crate::waiting_runs::RoutineEdited> {
+        unimplemented!()
+    }
+}
+
+#[derive(Default)]
+struct Replies(Mutex<Vec<(RoutineSessionAction, Option<SponsorshipBindingToken>)>>);
+
+#[async_trait::async_trait]
+impl SessionReplies for Replies {
+    async fn reply(
+        &self,
+        to: RoutineSessionAction,
+        _: String,
+        binding: Option<SponsorshipBindingToken>,
+    ) -> Result<()> {
+        self.0.lock().unwrap().push((to, binding));
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_turn_that_asked_the_owner_ends_as_a_wait_and_goes_on_in_the_same_session() {
+    let until = Utc::now() + chrono::Duration::hours(24);
+    let question = AskedAction {
+        summary: "Send email".into(),
+        answer: OwnerAnswer::Waiting,
+        expires_at: until,
+    };
+    let runner = Arc::new(
+        runner(Sessions {
+            statuses: Mutex::new(vec![Ok(RoutineActionStatus::Succeeded); 3].into()),
+            ..Default::default()
+        })
+        .with_owner_answers(Arc::new(Asked(Mutex::new(vec![
+            Err(anyhow::anyhow!("the store is unreachable")),
+            Ok(vec![question]),
+            Ok(Vec::new()),
+        ])))),
+    );
+    let (handle, result) = run_once(&runner).await;
+    assert_eq!(
+        result.unwrap_err().downcast_ref(),
+        Some(&WaitsForOwner { until })
+    );
+
+    let replies = Arc::new(Replies::default());
+    let sessions = SessionContinuations {
+        runner: runner.clone(),
+        replies: replies.clone(),
+    };
+    let mut next = ExecutionHandle::default();
+    next.session_id = handle.session_id;
+    next.agent = handle.agent;
+    sessions
+        .go_on(&action(), &next, "approved".into())
+        .await
+        .unwrap();
+
+    let told = replies.0.lock().unwrap();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].0.session_id.as_uuid(), handle.session_id);
+    // A prompt of its own: its end is not the first one's.
+    assert_ne!(told[0].0.action_id.as_uuid(), handle.action_id);
+    assert!(told[0].1.is_none());
+    assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_run_is_recorded_as_waiting_only_while_its_owner_is_asked() {
+    let pending = |reason| Ok(RoutineActionStatus::Pending(reason));
+    let log = Arc::new(WaitLog::default());
+    let runner = runner(Sessions {
+        statuses: Mutex::new(
+            [
+                pending(RoutinePendingReason::Running),
+                pending(RoutinePendingReason::Permission),
+                pending(RoutinePendingReason::Elicitation),
+                pending(RoutinePendingReason::Permission),
+                pending(RoutinePendingReason::Running),
+                Ok(RoutineActionStatus::Succeeded),
+            ]
+            .into(),
+        ),
+        ..Default::default()
+    })
+    .with_run_log(log.clone());
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+    runner
+        .run(&owner(), &handle, PROMPT.into(), None)
+        .await
+        .unwrap();
+
+    // Said again after the failure, then not repeated while it still waits.
+    let run_id = handle.session_id;
+    assert_eq!(
+        *log.0.lock().unwrap(),
+        [(run_id, true), (run_id, true), (run_id, false)]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -699,6 +933,9 @@ impl ScheduledActionRepo for UnusedRepo {
     ) -> Result<ClaimToken> {
         unimplemented!()
     }
+    async fn claim_dry_run(&self, _: &Uuid, _: ConfigurationRevision) -> Result<ClaimToken> {
+        unimplemented!()
+    }
     async fn release_action(&self, _: &Uuid, _: ClaimToken) -> Result<()> {
         unimplemented!()
     }
@@ -754,10 +991,12 @@ fn event_run() -> ClaimedEventRun {
                 action_id: action.id.unwrap(),
                 revision: action.configuration_revision,
                 event,
-                admitted_at: Utc::now(),
+                retried_since: Utc::now(),
+                condition_met: false,
                 traceparent: None,
             },
         },
+        joined: Vec::new(),
         action,
         token: ClaimToken::generate(),
         started_at: Utc::now(),
@@ -1121,6 +1360,41 @@ async fn a_sponsored_step_binds_its_prompt_to_its_open_run_and_closes_it() {
     assert_eq!(*runs.closed.lock().unwrap(), [handle.session_id]);
 }
 
+/// After its owner answered, the run's next turn is its payer's too: bound to
+/// the same run, opened again until the new deadline and closed after it.
+#[tokio::test]
+async fn an_answered_sponsored_run_goes_on_bound_to_its_payer() {
+    let (runner, runs) = sponsored_runner(Sessions {
+        statuses: Mutex::new([Ok(RoutineActionStatus::Succeeded)].into()),
+        ..Default::default()
+    });
+    let action = action();
+    let handle = sponsored_handle(&runner, &action).await;
+    let replies = Arc::new(Replies::default());
+    let sessions = SessionContinuations {
+        runner: Arc::new(runner),
+        replies: replies.clone(),
+    };
+
+    sessions
+        .go_on(&action, &handle, "approved".into())
+        .await
+        .unwrap();
+
+    let opened = runs.opened.lock().unwrap();
+    assert_eq!(opened.len(), 1);
+    assert_eq!(opened[0].run_id, handle.session_id);
+    assert_eq!(opened[0].payer, "macro|payer@rox.one");
+    assert_eq!(opened[0].expires_at, handle.deadline.unwrap());
+    let told = replies.0.lock().unwrap();
+    let binding = told[0].1.as_ref().expect("its payer's binding");
+    let claims = BindingSigner::new(BINDING_KEY)
+        .verify(binding.expose_secret())
+        .unwrap();
+    assert_eq!(claims.run_id, handle.session_id);
+    assert_eq!(*runs.closed.lock().unwrap(), [handle.session_id]);
+}
+
 /// A step no sponsorship pays for keeps its ordinary payer: no run record,
 /// no binding.
 #[tokio::test]
@@ -1211,11 +1485,77 @@ async fn a_sponsored_step_is_refused_where_it_cannot_be_bound() {
     assert!(runner.sessions.prompts.lock().unwrap().is_empty());
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_bots_run_stops_once_it_spent_what_was_set_aside_for_it() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::fakes::{DOLLAR, World};
+
+    let world = Arc::new(World::default());
+    let bot = world.bot();
+    let routine = world.routine("Digest", bot, RoutinePriority::Normal);
+    let limits = world.keeper();
+    let runner = runner(Sessions::default()).with_bot_limits(limits.clone());
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    world.start_as(routine, handle.session_id);
+    limits.admit(routine).await.unwrap();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+
+    world.spend_in_run(bot, handle.session_id, 5 * DOLLAR - 1);
+    let owner = owner();
+    let mut run = Box::pin(runner.run(&owner, &handle, PROMPT.into(), None));
+    let still_running = tokio::time::timeout(Duration::from_secs(60), &mut run).await;
+    assert!(still_running.is_err(), "it is below its cap");
+
+    world.spend_in_run(bot, handle.session_id, 1);
+    let halted = run.await.unwrap_err();
+    assert!(matches!(
+        halted.downcast_ref(),
+        Some(RunHalted::SpendCapReached)
+    ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bots_run_whose_spend_cannot_be_read_does_not_go_on() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::fakes::World;
+    use std::sync::atomic::Ordering;
+
+    let world = Arc::new(World::default());
+    let bot = world.bot();
+    let routine = world.routine("Digest", bot, RoutinePriority::Normal);
+    let limits = world.keeper();
+    let runner = runner(Sessions::default()).with_bot_limits(limits.clone());
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    world.start_as(routine, handle.session_id);
+    limits.admit(routine).await.unwrap();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+
+    let owner = owner();
+    let mut run = Box::pin(runner.run(&owner, &handle, PROMPT.into(), None));
+    let still_running = tokio::time::timeout(Duration::from_secs(60), &mut run).await;
+    assert!(still_running.is_err());
+    world.unreadable.store(true, Ordering::SeqCst);
+    assert!(run.await.is_err());
+
+    // Before the agent starts, one failed read is enough.
+    let refused = runner.run(&owner, &handle, PROMPT.into(), None).await;
+    assert!(refused.is_err());
+    assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
+}
+
 /// The skills bound to one routine, or a registry that cannot be read.
 struct Skills {
     routine: rox_uuid::Uuid,
     bound: std::result::Result<Option<String>, &'static str>,
-    asked: Mutex<Vec<rox_uuid::Uuid>>,
+    asked: Mutex<Vec<(BotId, rox_uuid::Uuid)>>,
 }
 
 #[async_trait::async_trait]
@@ -1223,10 +1563,11 @@ impl crate::ports::RoutineSkills for Skills {
     async fn bound_instructions(
         &self,
         owner: &RoxUserIdStr<'static>,
+        bot: BotId,
         routine: rox_uuid::Uuid,
     ) -> anyhow::Result<Option<String>> {
         assert_eq!(owner.to_string(), USER);
-        self.asked.lock().unwrap().push(routine);
+        self.asked.lock().unwrap().push((bot, routine));
         match &self.bound {
             Ok(bound) if routine == self.routine => Ok(bound.clone()),
             Ok(_) => Ok(None),
@@ -1250,8 +1591,11 @@ async fn a_routines_bound_skills_become_its_sessions_instructions() {
         .await
         .unwrap();
 
-    assert_eq!(*skills.asked.lock().unwrap(), [action.id.unwrap()]);
     let preparations = runner.sessions.preparations.lock().unwrap();
+    assert_eq!(
+        *skills.asked.lock().unwrap(),
+        [(preparations[0].selection.bot_id, action.id.unwrap())]
+    );
     assert_eq!(
         preparations[0].instructions.as_deref(),
         Some("<bound_skills>pinned</bound_skills>")

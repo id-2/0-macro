@@ -1,3 +1,7 @@
+import {
+  enableRoxSettingsVariantC,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { createSignal, Show } from 'solid-js';
@@ -18,7 +22,13 @@ export function IntegrationsPage() {
           onOpenMacroMcp={() => openSettings('Agent')}
           onOpenLocalAgents={
             isTabAvailable('Harness')
-              ? () => setShowLocalAgents(true)
+              ? () => {
+                  if (isFeatureEnabled(enableRoxSettingsVariantC)) {
+                    openSettings('Harness');
+                  } else {
+                    setShowLocalAgents(true);
+                  }
+                }
               : undefined
           }
         />

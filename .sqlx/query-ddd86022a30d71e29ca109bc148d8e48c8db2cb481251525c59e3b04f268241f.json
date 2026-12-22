@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT task, schedule, timezone, trigger_type, event_filters, trigger_config, next_run_at\n        FROM scheduled_action\n        WHERE id = $1 AND $2 = ANY(block_reasons)\n        FOR UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "task",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 1,
+        "name": "schedule",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "timezone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "trigger_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "event_filters",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "trigger_config",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "next_run_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "ddd86022a30d71e29ca109bc148d8e48c8db2cb481251525c59e3b04f268241f"
+}

@@ -38,7 +38,7 @@ impl AgentRuntimeDirectory for PgAgentRuntimeDirectory {
         let kind = AgentKind::for_agent(bot_id, &agent.harness)?;
         Ok(Some(AgentRuntimeConfig {
             kind,
-            model: agent.default_model,
+            model: agent.run_model().to_owned(),
             harness: agent.harness,
             instructions: agent.instructions,
             mcp_servers: agent.mcp,

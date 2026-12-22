@@ -1,5 +1,5 @@
 {
-  "sdkVersion": "0.2.0",
+  "sdkVersion": "0.2.2",
   "manifestVersion": 1,
   "contributionKinds": [
     {
@@ -250,6 +250,20 @@
       ],
       "fallbackRule": "Disabling the package restores every modified --rox-* token to its prior value.",
       "exampleJson": "{\"kind\":\"theme\",\"id\":\"slate-dark\",\"labelKey\":\"slateDark\",\"appearance\":\"dark\",\"tokens\":{\"--rox-bg-page\":\"#0f172a\"}}"
+    },
+    {
+      "kind": "documentProvider",
+      "runsOn": "web",
+      "summary": "Editor or viewer for documents of declared file types, opened in the file pane of Chat, Drive and split layout (needs compatibility.requires documentProvider).",
+      "requiredFields": [
+        "id",
+        "titleKey",
+        "formats",
+        "capabilities",
+        "handler"
+      ],
+      "fallbackRule": "Edit mode needs the person's edit access and documents.write; otherwise preview. When off or disabled, the document opens in the built-in file view with its original download.",
+      "exampleJson": "{\"kind\":\"documentProvider\",\"id\":\"deck\",\"titleKey\":\"deckEditor\",\"formats\":[{\"fileType\":\"html\",\"version\":1}],\"capabilities\":[\"preview\",\"edit\"],\"handler\":\"deckEditor\"}"
     }
   ],
   "slots": [

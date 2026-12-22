@@ -60,10 +60,6 @@ links book on each host's primary inbox. */
   intervalMinutes: number;
   /** Meeting location. */
   location: string;
-  /** Generate a Macro call and attach its join link when someone books.
-Mutually exclusive with Google Meet. Omitted on links saved before
-Macro calls were a booking option, which keep their previous conference. */
-  roxCall?: boolean;
   /** Host assignment policy. */
   mode: SchedulingMode;
   /**
@@ -75,6 +71,10 @@ Macro calls were a booking option, which keep their previous conference. */
   questions: BookingQuestion[];
   /** Hold bookings for host approval. */
   requiresConfirmation: boolean;
+  /** Generate a Macro call and attach its join link when someone books.
+Mutually exclusive with Google Meet. Omitted on links saved before
+Macro calls were a booking option, which keep their previous conference. */
+  roxCall?: boolean;
   /** Referenced availability schedule. */
   scheduleId: string;
   /** Unique link segment within a profile. */

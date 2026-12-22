@@ -158,6 +158,7 @@ const KINDS: ContributionKind[] = [
   'agentInstructions',
   'mcpServer',
   'theme',
+  'documentProvider',
 ];
 
 const _everyKindInTesting: Record<ContributionKind, true> = Object.fromEntries(
@@ -190,6 +191,7 @@ export function isWebContribution(contribution: Contribution): boolean {
     case 'contentTransform':
     case 'composerSource':
     case 'theme':
+    case 'documentProvider':
       return true;
     case 'eventHandler':
       return contribution.runsOn === 'web';

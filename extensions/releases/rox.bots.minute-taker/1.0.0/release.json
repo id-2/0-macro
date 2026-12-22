@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "7eeae9c5fcb54168bda200b60eb481f0acd223d6af52bd8a36b505c0b6094811",
+    "size": 6073,
+    "unpackedSize": 9526
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:78b39d4cd40f1484750cf37249d7ca45a4595acd2cd5041f2e0ebec24c805b98",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-minute-taker.json",
+      "sha256": "bf242537970418725ef4cf56c5203dfc539579b3011c73715439a8bef526e929",
+      "size": 220
+    },
+    {
+      "path": "locale/ru/ext-bots-minute-taker.json",
+      "sha256": "c19569169dc00ae33fb909278a2816f2d72a73b781c9c52767f3ba5bcc00086f",
+      "size": 346
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "41e849626d1ec4a8bb168c676d2f4a9f73ed55d0ed858519292e4a4864c2b3ef",
+      "size": 8960
+    }
+  ],
+  "id": "rox.bots.minute-taker",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

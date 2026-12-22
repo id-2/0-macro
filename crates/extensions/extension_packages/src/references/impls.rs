@@ -190,7 +190,9 @@ pub fn validate_https_image_url(raw: &str) -> Result<String, ReferencesError> {
     }
     let host = if authority.starts_with('[') {
         let Some(end) = authority.find(']') else {
-            return Err(ReferencesError::UnsafeUrl("invalid IPv6 literal".to_owned()));
+            return Err(ReferencesError::UnsafeUrl(
+                "invalid IPv6 literal".to_owned(),
+            ));
         };
         let after = &authority[end + 1..];
         if !after.is_empty() && !after.starts_with(':') {
@@ -274,7 +276,10 @@ pub fn tool_add(
         None => String::new(),
     };
     let tags = normalize_tags(input.get("tags"))?;
-    let pinned = input.get("pinned").and_then(Value::as_bool).unwrap_or(false);
+    let pinned = input
+        .get("pinned")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let target_id = input
         .get("targetId")
         .and_then(Value::as_str)
@@ -344,7 +349,11 @@ pub fn tool_list(items: &[ReferenceItem], input: &Value) -> Result<Value, Refere
     let filtered: Vec<&ReferenceItem> = items
         .iter()
         .filter(|item| !pinned_only || item.pinned)
-        .filter(|item| tag_filter.as_deref().is_none_or(|t| item.tags.iter().any(|x| x == t)))
+        .filter(|item| {
+            tag_filter
+                .as_deref()
+                .is_none_or(|t| item.tags.iter().any(|x| x == t))
+        })
         .filter(|item| target_filter.is_none_or(|t| item.target_id.as_deref() == Some(t)))
         .take(limit)
         .collect();

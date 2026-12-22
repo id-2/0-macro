@@ -101,11 +101,8 @@ fn syncs_creates_checkpoint_and_rewinds_with_validation() {
     .expect_err("missing rejected");
     assert_eq!(missing.code, "checkpoint_not_found");
 
-    let rewound = SharedWorktreeService::handle(
-        &mut host,
-        "toolRewind",
-        json!({ "checkpointId": cp_id }),
-    )
-    .expect("rewind ok");
+    let rewound =
+        SharedWorktreeService::handle(&mut host, "toolRewind", json!({ "checkpointId": cp_id }))
+            .expect("rewind ok");
     assert_eq!(rewound["rewound"], true);
 }

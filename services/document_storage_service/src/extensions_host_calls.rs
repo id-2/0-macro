@@ -498,9 +498,7 @@ fn markdown_error(error: DocumentMarkdownError) -> RuntimeError {
     match error {
         DocumentMarkdownError::Document(error) => document_error(error),
         // The document changed since the caller read it: nothing was written.
-        DocumentMarkdownError::Conflict => {
-            RuntimeError::new(StatusCode::CONFLICT, "invalid_input")
-        }
+        DocumentMarkdownError::Conflict => RuntimeError::new(StatusCode::CONFLICT, "invalid_input"),
         other => {
             tracing::warn!(error = ?other, "extension document body call failed");
             RuntimeError::new(StatusCode::SERVICE_UNAVAILABLE, "host_unavailable")
@@ -533,9 +531,18 @@ mod test {
 
     #[test]
     fn task_status_accepts_the_spellings_packages_send() {
-        assert_eq!(parse_task_status("in progress"), Some(StatusOption::InProgress));
-        assert_eq!(parse_task_status("In Progress"), Some(StatusOption::InProgress));
-        assert_eq!(parse_task_status("not-started"), Some(StatusOption::NotStarted));
+        assert_eq!(
+            parse_task_status("in progress"),
+            Some(StatusOption::InProgress)
+        );
+        assert_eq!(
+            parse_task_status("In Progress"),
+            Some(StatusOption::InProgress)
+        );
+        assert_eq!(
+            parse_task_status("not-started"),
+            Some(StatusOption::NotStarted)
+        );
         assert_eq!(parse_task_status("open"), None);
     }
 

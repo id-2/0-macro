@@ -140,12 +140,9 @@ fn refreshes_snapshots_and_filters_health_alerts() {
     assert_eq!(host.saved.len(), 1);
     assert_eq!(host.saved[0].0, SNAPSHOT_STORAGE_KEY);
 
-    let alerts = MachinesGlanceService::handle(
-        &mut host,
-        "toolFleetHealth",
-        json!({ "onlyAlerts": true }),
-    )
-    .expect("health ok");
+    let alerts =
+        MachinesGlanceService::handle(&mut host, "toolFleetHealth", json!({ "onlyAlerts": true }))
+            .expect("health ok");
     assert_eq!(alerts["summary"]["total"], 2);
     assert_eq!(alerts["summary"]["online"], 1);
     assert_eq!(alerts["summary"]["alerts"], 2);

@@ -327,7 +327,13 @@ impl SubagentCodex {
     /// Removes all package storage keys on explicit delete-data.
     pub async fn delete_data<H: Host>(host: &H) -> Result<usize, PackageError> {
         let mut deleted = 0;
-        for prefix in ["delegation/", "session/", "stream/", "approval/", "control/"] {
+        for prefix in [
+            "delegation/",
+            "session/",
+            "stream/",
+            "approval/",
+            "control/",
+        ] {
             let keys = host.storage_list(prefix, 10_000).await?;
             for key in keys {
                 host.storage_delete(&key).await?;

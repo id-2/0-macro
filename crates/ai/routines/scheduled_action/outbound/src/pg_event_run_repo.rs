@@ -3,24 +3,29 @@
 //! Every mutation locks the action before its runs. This serializes admission,
 //! configuration changes and manual/event claims without locking other actions.
 
+use bot_id::BotId;
 use chrono::{DateTime, Utc};
 use entity_kind::EntityAppearance;
 use model_owner::Owner;
 use rootcause::{Report, bail};
+use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::{Uuid, generate_uuid_v7};
 use serde_json::{Value, json};
 use sqlx::types::Json;
 use sqlx::{PgPool, Postgres, Transaction};
 
+use crate::pg_scheduled_action_repo::stored_bot;
 use crate::stored_json::without_nul;
+use scheduled_action_core::dry_run::RecentEvents;
 use scheduled_action_core::event_runs::{
     AdmissionResult, AuthorizedEventRun, CancellationReason, CandidateActionPage, ClaimToken,
     ClaimedEventRun, ConfigurationRevision, EventActionConfiguration, EventRunKey, EventRunOutcome,
     EventRunRepository, FinalizationResult, FinalizeEventRun, PageSize, PendingEventRun,
 };
-use scheduled_action_core::event_trigger::{ActionTrigger, EventReference, EventSource};
+use scheduled_action_core::event_trigger::{ActionTrigger, EventId, EventReference, EventSource};
 use scheduled_action_core::models::{ActionExecutionRecord, MAX_ACTION_TIME, ScheduledAction};
 use scheduled_action_core::models::{SubRoutine, SubRoutineKey};
+use scheduled_action_core::run_lifecycle::MAX_QUEUED_EVENTS;
 
 #[cfg(test)]
 mod test;
@@ -47,6 +52,7 @@ struct ConfigurationRow {
     event_filters: Value,
     event_activated_at: DateTime<Utc>,
     parent_id: Option<Uuid>,
+    bot_id: Option<Uuid>,
 }
 
 /// Deliberately excludes persisted content and underlying parser errors.
@@ -77,6 +83,7 @@ impl TryFrom<ConfigurationRow> for EventActionConfiguration {
                 .map_err(|_| InvalidConfiguration::Filters)?,
             activated_at: row.event_activated_at,
             parent_id: row.parent_id,
+            bot: row.bot_id.map(BotId::new_from_uuid),
         })
     }
 }
@@ -86,7 +93,8 @@ struct PendingRow {
     event_id: Uuid,
     configuration_revision: i64,
     event_context: Value,
-    admitted_at: DateTime<Utc>,
+    retried_since: DateTime<Utc>,
+    condition_met: bool,
     traceparent: Option<String>,
 }
 
@@ -99,7 +107,8 @@ impl TryFrom<PendingRow> for PendingEventRun {
             action_id: row.action_id,
             revision: row.configuration_revision.try_into()?,
             event: serde_json::from_value(row.event_context)?,
-            admitted_at: row.admitted_at,
+            retried_since: row.retried_since,
+            condition_met: row.condition_met,
             traceparent: row.traceparent,
         })
     }
@@ -137,9 +146,9 @@ impl EventRunRepository for PgEventRunRepo {
             r#"
             SELECT id AS action_id, owner, enabled, configuration_revision,
                    event_filters AS "event_filters!", event_activated_at AS "event_activated_at!",
-                   parent_id
+                   parent_id, bot_id
             FROM scheduled_action
-            WHERE enabled AND event_filters IS NOT NULL
+            WHERE enabled AND block_reasons = '{}' AND event_filters IS NOT NULL
               AND ($1::uuid IS NULL OR id > $1)
               AND event_activated_at <= $2
               AND (event_filters @> jsonb_build_array(jsonb_build_object('events', jsonb_build_array($3::text)))
@@ -186,9 +195,10 @@ impl EventRunRepository for PgEventRunRepo {
         Ok(sqlx::query_as!(
             ConfigurationRow,
             r#"
-            SELECT id AS action_id, owner, enabled, configuration_revision,
+            SELECT id AS action_id, owner, (enabled AND block_reasons = '{}') AS "enabled!",
+                   configuration_revision,
                    event_filters AS "event_filters!", event_activated_at AS "event_activated_at!",
-                   parent_id
+                   parent_id, bot_id
             FROM scheduled_action WHERE id = $1 AND event_filters IS NOT NULL
             "#,
             action_id,
@@ -208,10 +218,10 @@ impl EventRunRepository for PgEventRunRepo {
         let mut tx = self.pool.begin().await?;
         // Unlike dispatch, intake must wait: skipping a locked row would permit
         // Kafka acknowledgment without durable admission.
-        let eligible = sqlx::query_scalar!(
+        let belongs_to_bot = sqlx::query_scalar!(
             r#"
-            SELECT id FROM scheduled_action
-            WHERE id = $1 AND enabled AND event_filters IS NOT NULL
+            SELECT bot_id IS NOT NULL AS "belongs_to_bot!" FROM scheduled_action
+            WHERE id = $1 AND enabled AND block_reasons = '{}' AND event_filters IS NOT NULL
               AND configuration_revision = $2 AND event_activated_at <= $3
               AND jsonb_path_exists(event_filters,
                   '$[*] ? ((@.events[*] == $event || @.events[*] == $general) && (!exists (@.ids) || @.ids == null || @.ids[*] == $id) && (!exists (@.github.events) || @.github.events[*] == $github_event))',
@@ -228,9 +238,9 @@ impl EventRunRepository for PgEventRunRepo {
         )
         .fetch_optional(&mut *tx)
         .await?;
-        if eligible.is_none() {
+        let Some(belongs_to_bot) = belongs_to_bot else {
             return Ok(AdmissionResult::Ineligible);
-        }
+        };
         // The event id is the row's key, not part of its context.
         let mut context = serde_json::to_value(event)?;
         if let Value::Object(fields) = &mut context {
@@ -249,12 +259,23 @@ impl EventRunRepository for PgEventRunRepo {
         )
         .execute(&mut *tx)
         .await?;
-        tx.commit().await?;
         if inserted.rows_affected() == 0 {
-            Ok(AdmissionResult::AlreadyPresent)
-        } else {
-            Ok(AdmissionResult::Admitted)
+            tx.commit().await?;
+            return Ok(AdmissionResult::AlreadyPresent);
         }
+        // Kept as dropped rather than left out: the row says so, and the
+        // event delivered again stays dropped.
+        let dropped = if belongs_to_bot {
+            drop_past_queue(&mut tx, action_id, event.event_id()).await?
+        } else {
+            false
+        };
+        tx.commit().await?;
+        Ok(if dropped {
+            AdmissionResult::QueueFull
+        } else {
+            AdmissionResult::Admitted
+        })
     }
 
     async fn recent_admissions(
@@ -289,17 +310,19 @@ impl EventRunRepository for PgEventRunRepo {
         let rows = sqlx::query_as!(
             PendingRow,
             r#"
-            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.admitted_at, r.traceparent
+            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.condition_met,
+                   GREATEST(r.admitted_at, a.postponed_until) AS "retried_since!", r.traceparent
             FROM scheduled_action a
             CROSS JOIN LATERAL (
-                SELECT action_id, event_id, configuration_revision, event_context, admitted_at, admission_order, traceparent
+                SELECT action_id, event_id, configuration_revision, event_context, condition_met, admitted_at, admission_order, traceparent
                 FROM scheduled_action_event_run
                 WHERE action_id = a.id AND state = 'pending'
                 ORDER BY admission_order LIMIT 1
             ) r
-            WHERE a.enabled AND a.event_filters IS NOT NULL
+            WHERE a.enabled AND a.block_reasons = '{}' AND a.event_filters IS NOT NULL
               AND a.configuration_revision = r.configuration_revision
               AND (a.claimed IS NULL OR a.claimed < $1)
+              AND (a.postponed_until IS NULL OR a.postponed_until <= now())
               AND NOT EXISTS (SELECT 1 FROM scheduled_action_event_run s WHERE s.action_id = a.id AND s.state = 'started')
             ORDER BY r.admission_order
             LIMIT $2 FOR UPDATE OF a SKIP LOCKED
@@ -310,6 +333,74 @@ impl EventRunRepository for PgEventRunRepo {
         .fetch_all(&self.pool)
         .await?;
         rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    async fn queued_runs(
+        &self,
+        action_id: Uuid,
+        limit: PageSize,
+    ) -> Result<Vec<PendingEventRun>, Report> {
+        let rows = sqlx::query_as!(
+            PendingRow,
+            r#"
+            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.condition_met,
+                   GREATEST(r.admitted_at, a.postponed_until) AS "retried_since!", r.traceparent
+            FROM scheduled_action_event_run r
+            JOIN scheduled_action a ON a.id = r.action_id
+            WHERE r.action_id = $1 AND r.state = 'pending'
+            ORDER BY r.admission_order LIMIT $2
+            "#,
+            action_id,
+            i64::from(limit.get()),
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    async fn join_queued(
+        &self,
+        action_id: Uuid,
+        token: ClaimToken,
+        events: &[EventId],
+    ) -> Result<Vec<EventId>, Report> {
+        let events: Vec<Uuid> = events.iter().map(|event| event.as_uuid()).collect();
+        let mut tx = self.pool.begin().await?;
+        let claimed = sqlx::query_scalar!(
+            "SELECT id FROM scheduled_action WHERE id = $1 AND claim_token = $2 FOR UPDATE",
+            action_id,
+            token.as_uuid(),
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+        if claimed.is_none() {
+            bail!("the run that would take these events no longer holds its claim");
+        }
+        // Each row keeps the claim of the run that took it.
+        let joined = sqlx::query_scalar!(
+            r#"
+            UPDATE scheduled_action_event_run AS queued
+            SET state = 'finished', finished_at = now(), outcome = $4,
+                claim_token = run.claim_token, started_at = run.started_at, deadline = run.deadline
+            FROM scheduled_action_event_run AS run
+            WHERE run.action_id = $1 AND run.claim_token = $2 AND run.state = 'started'
+              AND queued.action_id = $1 AND queued.event_id = ANY($3) AND queued.state = 'pending'
+            RETURNING queued.event_id
+            "#,
+            action_id,
+            token.as_uuid(),
+            &events,
+            serde_json::to_value(EventRunOutcome::Cancelled {
+                reason: CancellationReason::JoinedRun
+            })?,
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        joined
+            .into_iter()
+            .map(|event| Ok(EventId::try_from(event)?))
+            .collect()
     }
 
     async fn claim(
@@ -337,9 +428,11 @@ impl EventRunRepository for PgEventRunRepo {
             SELECT id, owner, name, kind, task, created_at, updated_at, enabled, run_visibility, template_id,
                    appearance AS "appearance: Json<EntityAppearance>", suggestion_id,
                    description, parent_id, created_by_run_id, child_key, paused_by_parent,
+                   bot_id, bot_priority, bot_quiet, block_reasons,
                    event_filters AS "event_filters!", event_activated_at AS "event_activated_at!"
             FROM scheduled_action
-            WHERE id = $1 AND enabled AND event_filters IS NOT NULL AND configuration_revision = $2
+            WHERE id = $1 AND enabled AND block_reasons = '{}'
+              AND event_filters IS NOT NULL AND configuration_revision = $2
               AND (claimed IS NULL OR claimed < $3)
               AND NOT EXISTS (SELECT 1 FROM scheduled_action_event_run WHERE action_id = $1 AND state = 'started')
             "#,
@@ -358,7 +451,8 @@ impl EventRunRepository for PgEventRunRepo {
         let pending = sqlx::query_as!(
             PendingRow,
             r#"
-            SELECT action_id, event_id, configuration_revision, event_context, admitted_at, traceparent
+            SELECT action_id, event_id, configuration_revision, event_context, condition_met,
+                   admitted_at AS retried_since, traceparent
             FROM scheduled_action_event_run
             WHERE action_id = $1 AND state = 'pending'
             ORDER BY admission_order LIMIT 1 FOR UPDATE
@@ -423,6 +517,13 @@ impl EventRunRepository for PgEventRunRepo {
                 }),
                 _ => None,
             },
+            bot: stored_bot(
+                action.bot_id,
+                &action.bot_priority,
+                action.bot_quiet,
+                &action.block_reasons,
+            )
+            .map_err(|error| rootcause::report!("{error}"))?,
         };
         sqlx::query!(
             "UPDATE scheduled_action SET claimed = $2, claim_token = $3, updated_at = now() WHERE id = $1",
@@ -452,6 +553,7 @@ impl EventRunRepository for PgEventRunRepo {
                 pending,
                 access: run.access,
             },
+            joined: Vec::new(),
             action,
             token,
             started_at,
@@ -544,6 +646,7 @@ impl EventRunRepository for PgEventRunRepo {
         )
         .execute(&mut *tx)
         .await?;
+        drop_joined_payloads(&mut tx, run.key.action_id, run.token.as_uuid()).await?;
         release_claim(&mut tx, run.key.action_id, run.token.as_uuid()).await?;
         tx.commit().await?;
         Ok(FinalizationResult::Finalized)
@@ -655,7 +758,8 @@ impl EventRunRepository for PgEventRunRepo {
             SELECT r.action_id, r.event_id FROM scheduled_action_event_run r
             JOIN scheduled_action a ON a.id = r.action_id
             WHERE (r.state = 'started' AND r.deadline <= $1)
-               OR (r.state = 'pending' AND (NOT a.enabled OR a.event_filters IS NULL
+               OR (r.state = 'pending' AND (NOT a.enabled OR a.block_reasons <> '{}'
+                   OR a.event_filters IS NULL
                    OR a.configuration_revision <> r.configuration_revision))
             ORDER BY r.admission_order LIMIT $2 FOR UPDATE OF a SKIP LOCKED
             "#,
@@ -678,11 +782,13 @@ impl EventRunRepository for PgEventRunRepo {
                 SET state = 'finished', finished_at = $3,
                     event_context = r.event_context #- '{github,payload}',
                     outcome = CASE WHEN r.state = 'started' THEN $4::jsonb
-                        WHEN NOT a.enabled THEN $5::jsonb ELSE $6::jsonb END
+                        WHEN NOT a.enabled OR a.block_reasons <> '{}' THEN $5::jsonb
+                        ELSE $6::jsonb END
                 FROM scheduled_action a
                 WHERE r.action_id = $1 AND r.event_id = $2 AND a.id = r.action_id
                   AND ((r.state = 'started' AND r.deadline <= $3)
-                    OR (r.state = 'pending' AND (NOT a.enabled OR a.event_filters IS NULL
+                    OR (r.state = 'pending' AND (NOT a.enabled OR a.block_reasons <> '{}'
+                        OR a.event_filters IS NULL
                         OR a.configuration_revision <> r.configuration_revision)))
                 RETURNING r.claim_token
                 "#,
@@ -701,7 +807,9 @@ impl EventRunRepository for PgEventRunRepo {
             .await?;
             if let Some(updated) = updated {
                 if let Some(token) = updated.claim_token {
+                    drop_joined_payloads(&mut tx, candidate.action_id, token).await?;
                     release_claim(&mut tx, candidate.action_id, token).await?;
+                    close_run(&mut tx, token, now).await?;
                 }
                 affected += 1;
             }
@@ -709,6 +817,119 @@ impl EventRunRepository for PgEventRunRepo {
         }
         Ok(affected)
     }
+}
+
+/// Most events read for a trial, of one routine and in all.
+const RECENT_EVENTS_OF_ROUTINE: i64 = 20;
+const RECENT_EVENTS: i64 = 200;
+
+impl RecentEvents for PgEventRunRepo {
+    async fn recent_events(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+    ) -> Result<Vec<EventReference>, Report> {
+        // Event ids are UUIDv7: the key's order is the order they happened in.
+        let rows = sqlx::query_as!(
+            PendingRow,
+            r#"
+            SELECT run.action_id, run.event_id, run.configuration_revision, run.event_context,
+                   run.condition_met, run.admitted_at AS retried_since, run.traceparent
+            FROM scheduled_action AS routine
+            CROSS JOIN LATERAL (
+                SELECT action_id, event_id, configuration_revision, event_context, condition_met,
+                       admitted_at, traceparent
+                FROM scheduled_action_event_run
+                WHERE action_id = routine.id
+                ORDER BY event_id DESC
+                LIMIT $2
+            ) AS run
+            WHERE routine.owner = $1 AND routine.event_filters IS NOT NULL
+            ORDER BY run.event_id DESC
+            LIMIT $3
+            "#,
+            owner.as_ref(),
+            RECENT_EVENTS_OF_ROUTINE,
+            RECENT_EVENTS,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        // A row of an event this build can't read is only left out.
+        Ok(rows
+            .into_iter()
+            .filter_map(|row| PendingEventRun::try_from(row).ok())
+            .map(|run| run.event)
+            .collect())
+    }
+}
+
+/// End `event`'s new pending run as dropped when its routine, whose row the
+/// caller holds, already had as many as it takes. Whether it did.
+async fn drop_past_queue(
+    tx: &mut Transaction<'_, Postgres>,
+    action_id: Uuid,
+    event: EventId,
+) -> Result<bool, Report> {
+    let dropped = sqlx::query!(
+        r#"
+        UPDATE scheduled_action_event_run
+        SET state = 'finished', finished_at = now(), outcome = $3,
+            event_context = event_context #- '{github,payload}'
+        WHERE action_id = $1 AND event_id = $2
+          AND (SELECT count(*) FROM scheduled_action_event_run
+               WHERE action_id = $1 AND state = 'pending') > $4
+        "#,
+        action_id,
+        event.as_uuid(),
+        serde_json::to_value(EventRunOutcome::Cancelled {
+            reason: CancellationReason::QueueFull
+        })?,
+        i64::from(MAX_QUEUED_EVENTS),
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(dropped.rows_affected() > 0)
+}
+
+/// Drop the payloads of the events run `token`, which is over, took along.
+async fn drop_joined_payloads(
+    tx: &mut Transaction<'_, Postgres>,
+    action_id: Uuid,
+    token: Uuid,
+) -> Result<(), Report> {
+    sqlx::query!(
+        r#"
+        UPDATE scheduled_action_event_run
+        SET event_context = event_context #- '{github,payload}'
+        WHERE action_id = $1 AND claim_token = $2 AND event_context #> '{github,payload}' IS NOT NULL
+        "#,
+        action_id,
+        token,
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// Close the record of run `run`, which nobody will go on with: one that
+/// waited for its owner ran out of time, any other died.
+pub(crate) async fn close_run(
+    tx: &mut Transaction<'_, Postgres>,
+    run: Uuid,
+    now: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        r#"
+        UPDATE scheduled_action_run
+        SET status = CASE WHEN waiting_until IS NULL THEN 'cancelled' ELSE 'expired' END,
+            finished_at = $2, waiting_until = NULL, waiting_state = NULL
+        WHERE run_id = $1 AND finished_at IS NULL
+        "#,
+        run,
+        now,
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 
 async fn release_claim(

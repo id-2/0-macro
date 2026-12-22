@@ -10,6 +10,12 @@ import {
   agentsRouteSegments,
   IMPORTED_ARCHIVE_SECTION,
 } from '@app/features/agents-view/core/route';
+import {
+  BOT_PROFILE_ROUTE_ID,
+  BOT_PROFILE_VIEW_ID,
+  botProfileContent,
+  parseBotProfileTab,
+} from '@app/features/bot-profile/core/route';
 import { getPreferredCalendarPeriodView } from '@app/features/calendar/calendar-preferences';
 import { isCalendarRange } from '@app/features/calendar-view/calendar-range';
 import {
@@ -320,6 +326,18 @@ export function splitLocationFromContent(
     }
   }
 
+  if (content.type === 'component' && content.id === BOT_PROFILE_VIEW_ID) {
+    const botId = content.params?.botId;
+    if (typeof botId === 'string' && botId.length > 0) {
+      const tab = parseBotProfileTab(content.params?.tab);
+      return {
+        route: paneRoute({ id: BOT_PROFILE_ROUTE_ID, params: { botId, tab } }),
+      };
+    }
+    // Without its bot there is no profile to show.
+    return { route: paneRoute({ id: 'view-agents', params: {} }) };
+  }
+
   if (content.type === 'call') {
     return {
       route: paneRoute({ id: 'call-detail', params: { callId: content.id } }),
@@ -518,6 +536,13 @@ export function splitContentFromLocation(
       };
     }
     throw new Error('Invalid extension view split route');
+  }
+
+  if (root.id === BOT_PROFILE_ROUTE_ID) {
+    const { botId, tab } = routeParams(location.route);
+    if (typeof botId === 'string' && botId.length > 0)
+      return botProfileContent(botId, parseBotProfileTab(tab));
+    throw new Error('Invalid bot profile split route');
   }
 
   if (root.id.startsWith('view-'))

@@ -83,9 +83,7 @@ fn is_valid_team_key(raw: &str) -> bool {
 
 fn is_valid_identifier(raw: &str, max_len: usize) -> bool {
     let trimmed = raw.trim();
-    !trimmed.is_empty()
-        && trimmed.len() <= max_len
-        && !trimmed.chars().any(char::is_control)
+    !trimmed.is_empty() && trimmed.len() <= max_len && !trimmed.chars().any(char::is_control)
 }
 
 /// Check `remoteMcp` read allowlist BEFORE any byte leaves the host (CONTRACT §20).
@@ -176,7 +174,11 @@ fn configured_card_fields<H: Host>(host: &H) -> Vec<String> {
     }
 }
 
-fn summarize_issue(raw: &Value, fallback_key: Option<&str>, fields: &[String]) -> Option<IssueSummary> {
+fn summarize_issue(
+    raw: &Value,
+    fallback_key: Option<&str>,
+    fields: &[String],
+) -> Option<IssueSummary> {
     let show = |name: &str| fields.iter().any(|f| f == name);
     let key = raw
         .get("key")
@@ -253,7 +255,10 @@ fn bounded_limit(input: &Value, default_limit: u64, max_limit: u64) -> u64 {
         .clamp(1, max_limit)
 }
 
-fn resolve_session_id<'a>(input: &'a Value, fallback: Option<&'a str>) -> Result<String, PackageError> {
+fn resolve_session_id<'a>(
+    input: &'a Value,
+    fallback: Option<&'a str>,
+) -> Result<String, PackageError> {
     let raw = input
         .get("sessionId")
         .and_then(Value::as_str)
@@ -692,7 +697,11 @@ async fn record_thread_work<H: Host>(
             existing.map(|s| s.revision),
         )
         .await?;
-    host.audit("allow", "linear/record-thread-work", Some(&resolved_session));
+    host.audit(
+        "allow",
+        "linear/record-thread-work",
+        Some(&resolved_session),
+    );
     Ok(json!({
         "entry": entry,
         "count": entries.len(),

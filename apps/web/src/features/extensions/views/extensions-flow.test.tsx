@@ -432,7 +432,7 @@ describe('Extensions: the owner scenario «Граф агентов»', () => {
       safeMode: boolean;
     };
     expect(copiedJson.catalog.slots).toHaveLength(27);
-    expect(copiedJson.catalog.contributionKinds).toHaveLength(19);
+    expect(copiedJson.catalog.contributionKinds).toHaveLength(20);
     expect(copiedJson.slotHolders['chat-code-block']).toBe(
       `${AGENT_GRAPH_ID}/sql-renderer`
     );

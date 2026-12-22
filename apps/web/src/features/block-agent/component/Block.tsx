@@ -1,4 +1,6 @@
 import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
+import { SessionBotRequests } from '@app/features/bot-profile/activity/session-bot-requests';
+import { useOwnPersonalBot } from '@app/features/bot-profile/queries/bot';
 import { AgentChangesProvider } from '@app/features/changes/agent-session-changes';
 import {
   ChangesHandoff,
@@ -6,6 +8,7 @@ import {
   ReviewNotesDock,
 } from '@app/features/changes/changes';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { requestAgentDetail } from '@app/features/settings/agentSettingsState';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
@@ -23,6 +26,7 @@ import { useBlockId } from '@core/block';
 import { LoadErrorPanel } from '@core/component/EntityLoadGate';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { enableAgentSessionActivity } from '@core/constant/featureFlags';
+import { useSettingsState } from '@core/constant/SettingsState';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { nativeNetworkStatus } from '@core/mobile/native-network-status';
 import { createMethodRegistration } from '@core/orchestrator';
@@ -166,9 +170,12 @@ function AgentBlockContent(props: {
     retryLoad,
     startupError,
     retryStartup,
+    turn,
   } = useAgentSession();
+  const ownBot = useOwnPersonalBot(() => session()?.botId);
   const canAutofocusSplitContent = useCanAutofocusSplitContent();
   const { navigatedFromJK } = useNavigatedFromJK();
+  const { openSettings } = useSettingsState();
   const activityFlag = useFeatureFlag(enableAgentSessionActivity);
   const persistentFloating = () => activityFlag().enabled;
 
@@ -299,12 +306,23 @@ function AgentBlockContent(props: {
                       <StaleRuntimeCredentialNotice
                         stale={session()?.runtimeCredentialStale ?? false}
                       />
+                      <SessionBotRequests
+                        botId={ownBot()?.id}
+                        sessionId={sessionId()}
+                        turn={turn()}
+                      />
                       <AgentComposer
                         autofocus={
                           canAutofocusSplitContent &&
                           !navigatedFromJK() &&
                           !searchTarget()
                         }
+                        onOpenAgentSettings={() => {
+                          // The editor opens on this agent when the viewer manages it.
+                          const botId = session()?.botId;
+                          if (botId) requestAgentDetail(botId);
+                          openSettings('Agents');
+                        }}
                       />
                     </Show>
                   </div>

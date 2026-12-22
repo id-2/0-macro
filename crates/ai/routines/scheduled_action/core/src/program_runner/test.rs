@@ -26,6 +26,8 @@ pub(crate) struct Agents {
     pub contexts: Mutex<Vec<Option<TriggerContext>>>,
     pub cancelled: Mutex<usize>,
     pub fail_run: bool,
+    /// It asks its owner something they can answer until then.
+    pub waits: Option<DateTime<Utc>>,
 }
 
 impl RoutineAgents for Agents {
@@ -58,6 +60,9 @@ impl RoutineAgents for Agents {
         assert!(handle.agent.is_some(), "agents run only once prepared");
         self.prompts.lock().unwrap().push(prompt);
         self.contexts.lock().unwrap().push(context);
+        if let Some(until) = self.waits {
+            return Err(crate::waiting_runs::WaitsForOwner { until }.into());
+        }
         anyhow::ensure!(!self.fail_run, "initial agent action failed: Refusal");
         Ok(())
     }
@@ -149,6 +154,7 @@ pub(crate) fn action(task: Value) -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 
@@ -176,7 +182,8 @@ pub(crate) fn email_run(action: &ScheduledAction) -> AuthorizedEventRun {
             action_id: action.id.unwrap(),
             revision: action.configuration_revision,
             event,
-            admitted_at: Utc::now(),
+            retried_since: Utc::now(),
+            condition_met: false,
             traceparent: None,
         },
     }
@@ -212,6 +219,52 @@ async fn legacy_agent_routines_open_up_front_and_prompt_with_event_ids_when_it_i
         serde_json::to_value(&handle.steps).unwrap(),
         json!([{ "path": "0", "kind": "agent" }])
     );
+}
+
+#[tokio::test]
+async fn a_trials_agent_is_told_so_and_makes_up_an_event_only_when_it_has_none() {
+    let action = action(json!({ "model": "m", "prompt": "", "user_prompt": "Summarize it" }));
+    let run = email_run(&action);
+    for (sample_event, firing) in [(false, RoutineRun::Event(&run)), (true, manual())] {
+        let fixture = Fixture::new(Agents::default());
+        let mut handle = ExecutionHandle::default();
+        handle.dry_run = true;
+        handle.sample_event = sample_event;
+        fixture
+            .runner
+            .run(&action, &mut handle, firing)
+            .await
+            .unwrap();
+
+        let prompts = fixture.agents.prompts.lock().unwrap();
+        assert!(prompts[0].starts_with(DRY_RUN_GUIDANCE));
+        assert!(prompts[0].contains("Summarize it"));
+        assert_eq!(prompts[0].contains(SAMPLE_EVENT_GUIDANCE), sample_event);
+        let info = handle.run.unwrap();
+        assert_eq!((info.dry_run, info.sample_event), (true, sample_event));
+    }
+}
+
+#[tokio::test]
+async fn an_agent_is_told_every_event_its_run_took() {
+    let fixture = Fixture::new(Agents::default());
+    let action = action(json!({ "model": "m", "prompt": "", "user_prompt": "Summarize it" }));
+    let run = email_run(&action);
+    let joined: Vec<_> = (0..2).map(|_| email_run(&action).pending.event).collect();
+    let mut handle = ExecutionHandle::default();
+    handle.joined_events = joined.clone();
+    fixture.runner.prepare(&action, &mut handle).await.unwrap();
+    fixture
+        .runner
+        .run(&action, &mut handle, RoutineRun::Event(&run))
+        .await
+        .unwrap();
+
+    let prompts = fixture.agents.prompts.lock().unwrap();
+    for event in joined.iter().chain([&run.pending.event]) {
+        let id = event.entity_id().unwrap().to_string();
+        assert_eq!(prompts[0].matches(&id).count(), 1, "{}", prompts[0]);
+    }
 }
 
 #[tokio::test]
@@ -467,7 +520,8 @@ async fn a_task_status_change_hands_the_agent_the_task_instead_of_its_ids() {
             action_id: routine_id,
             revision: ConfigurationRevision::INITIAL,
             event,
-            admitted_at: at,
+            retried_since: at,
+            condition_met: false,
             traceparent: None,
         },
     };
@@ -965,4 +1019,54 @@ async fn an_item_several_steps_pick_is_looked_up_once_a_run() {
             "channel:other"
         ]
     );
+}
+
+/// The check counts code steps over the whole program, so a run that goes on
+/// after its owner answered must too.
+#[tokio::test]
+async fn the_rest_of_a_run_is_paid_for_where_the_check_found_it() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::{BotLimitGate, fakes};
+
+    for (paid, admitted) in [(0, false), (1, true)] {
+        let world = Arc::new(fakes::World::default());
+        let routine = world.routine("Digest", world.bot(), RoutinePriority::Normal);
+        let run = world.start(routine);
+        let action = ScheduledAction {
+            task: json!({
+                "steps": [
+                    code_step("read", "Read the invoice"),
+                    { "type": "agent", "instructions": "Ask about it", "model": "m" },
+                    code_step("file", "File it"),
+                ],
+                "paid_code": [{ "index": paid }],
+                "sdk": "0.2.2+fixture",
+            }),
+            ..fakes::action_of(&world, routine)
+        };
+        let code = Arc::new(Code::answering([CodeOutcome {
+            result: Ok(json!({})),
+            calls: Vec::new(),
+            calls_truncated: false,
+            waited_ms: None,
+        }]));
+        let runner = Fixture::new(Agents::default())
+            .runner
+            .with_code(code, Arc::new(NoCodeUpgrades))
+            .with_sponsorship(Arc::new(BotLimitGate::new(
+                Arc::new(DisabledSponsorshipGate),
+                world.keeper(),
+            )));
+        let mut handle = ExecutionHandle::default();
+        handle.code_context = Some(json!({}));
+        handle.steps = serde_json::from_value(json!([
+            { "path": "0", "kind": "code", "calls": [], "output": {} },
+            { "path": "1", "kind": "agent" },
+        ]))
+        .unwrap();
+
+        runner.run_rest(&action, &mut handle).await.unwrap();
+        assert_eq!(handle.steps.len(), 3);
+        assert_eq!(world.reserved_for(run).is_some(), admitted);
+    }
 }

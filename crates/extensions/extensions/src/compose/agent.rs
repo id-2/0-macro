@@ -111,6 +111,8 @@ fn domain_change(change: Change) -> Result<models::Change, ManagementError> {
         capabilities: change.capabilities,
         settings,
         ttl: change.ttl,
+        // An agent knows no interface language: its plan shows the English names.
+        bot: None,
     })
 }
 
@@ -400,11 +402,13 @@ impl ExtensionManagement for AgentManagement {
             let dependency_edges =
                 crate::domain::dependencies::dependency_edges(deps, &enabled_packages)
                     .into_iter()
-                    .map(|edge| crate::inbound::agent_tools::ports::DependencyEdgeView {
-                        to_package: edge.to_package,
-                        optional: edge.optional,
-                        satisfied: edge.satisfied,
-                    })
+                    .map(
+                        |edge| crate::inbound::agent_tools::ports::DependencyEdgeView {
+                            to_package: edge.to_package,
+                            optional: edge.optional,
+                            satisfied: edge.satisfied,
+                        },
+                    )
                     .collect();
             items.push(HealthRecord {
                 install_id: install.id.0,

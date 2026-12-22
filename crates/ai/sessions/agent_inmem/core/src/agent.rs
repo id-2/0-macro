@@ -329,6 +329,9 @@ impl AgentState {
     /// A failed key lookup offers the plan's models: turns then check the
     /// key again before running.
     async fn session_models(&self) -> Result<SessionModels, AcpError> {
+        if let Some(model) = self.fixed_model() {
+            return Ok(SessionModels::fixed(model));
+        }
         let access = self
             .model_access
             .access(&self.owner)
@@ -353,12 +356,17 @@ impl AgentState {
     /// for a provider other than `model`'s refuses the turn rather than
     /// quietly billing Macro.
     async fn turn_funding(&self, model: &str) -> Result<TurnFunding, AcpError> {
-        fund_turn(
-            &self.funding,
-            &self.owner,
-            self.agent_bot(),
-            self.feature,
-            model,
+        // Named so a personal bot's background run is admitted by the daily
+        // limit that already set its money aside, not by the chat allowance.
+        ai_billing_core::admission::in_session(
+            self.session_id.as_uuid(),
+            fund_turn(
+                &self.funding,
+                &self.owner,
+                self.agent_bot(),
+                self.feature,
+                model,
+            ),
         )
         .await
         .map_err(|error| match error {
@@ -376,6 +384,10 @@ impl AgentState {
         })
     }
 
+    fn fixed_model(&self) -> Option<&'static str> {
+        self.store.get(&self.session_id)?.fixed_model
+    }
+
     /// The bot id of the agent this session belongs to, if any.
     fn agent_bot(&self) -> Option<rox_uuid::Uuid> {
         self.store.get(&self.session_id).and_then(|session| {
@@ -390,12 +402,16 @@ impl AgentState {
         let Some(session) = self.store.get(&self.session_id) else {
             return Vec::new();
         };
-        crate::model_options::session_config_options(
+        let mut options = crate::model_options::session_config_options(
             &session.model,
             &access.models(self.engine.supported_models()),
             session.reasoning_effort,
             session.speed,
-        )
+        );
+        if session.fixed_model.is_some() {
+            options.retain(|option| option.id.to_string() != MODEL_CONFIG_ID);
+        }
+        options
     }
 
     /// Everything from the session's state that a turn answering `prompt`
@@ -968,6 +984,12 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                         );
                     };
                     match request.config_id.to_string().as_str() {
+                        MODEL_CONFIG_ID if state.fixed_model().is_some() => {
+                            return responder.respond_with_error(
+                                AcpError::invalid_params()
+                                    .data("Rox chooses this bot's model; it can't be changed."),
+                            );
+                        }
                         MODEL_CONFIG_ID => {
                             // A composer opened before a model retired still names it.
                             let value = value.to_string();
@@ -1186,7 +1208,10 @@ async fn run_turn(
             result = state.model_access.access(&state.owner) => result.map_err(model_access_error)?,
         }
     };
-    let access = SessionModels::new(plan, funding.provider());
+    let access = state.fixed_model().map_or_else(
+        || SessionModels::new(plan, funding.provider()),
+        SessionModels::fixed,
+    );
     if !access.allows(&model) {
         return Err(model_access_error(ModelAccessError::Forbidden));
     }

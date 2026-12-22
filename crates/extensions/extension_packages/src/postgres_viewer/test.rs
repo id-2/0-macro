@@ -103,8 +103,7 @@ fn evaluates_select_and_handles_unconfigured_and_permission_denied() {
         snapshot: None,
     };
     assert_eq!(
-        PostgresViewer::tool_list_tables(&empty, &json!({ "documentId": "none" }))
-            .unwrap()["status"],
+        PostgresViewer::tool_list_tables(&empty, &json!({ "documentId": "none" })).unwrap()["status"],
         "unconfigured"
     );
 

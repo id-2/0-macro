@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.home-errands",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Home Errands",
+        "summary": "Keeps bills, shopping and household chores in one list and reminds you in time."
+      },
+      "ru": {
+        "name": "Домашние дела",
+        "summary": "Держит счета, покупки и домашние дела в одном списке и вовремя о них напоминает."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "personal"
+    ]
+  }
+}

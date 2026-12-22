@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH asks AS (\n                SELECT routine.id, bot.id AS bot_id, bot.paused_at IS NOT NULL AS paused\n                FROM scheduled_action AS routine\n                JOIN bots AS bot\n                    ON bot.personal\n                    AND bot.deleted_at IS NULL\n                    AND bot.owner_user_id = routine.owner\n                    AND bot.id::TEXT = lower(CASE\n                      WHEN routine.task -> 'steps' IS NULL\n                          THEN routine.task #>> '{agent,bot_id}'\n                      WHEN jsonb_typeof(routine.task -> 'steps') = 'array'\n                          AND routine.task -> 'steps' -> 1 IS NULL\n                          AND routine.task -> 'sub_routines' -> 0 IS NULL\n                          AND routine.task #>> '{steps,0,type}' = 'agent'\n                          THEN routine.task #>> '{steps,0,agent,bot_id}'\n                  END)\n                WHERE routine.bot_id IS NULL\n                FOR UPDATE OF routine SKIP LOCKED\n            )\n            UPDATE scheduled_action AS routine\n            SET bot_id = asks.bot_id,\n                block_reasons = CASE\n                    WHEN asks.paused THEN array_append(routine.block_reasons, $1)\n                    ELSE routine.block_reasons\n                END\n            FROM asks\n            WHERE routine.id = asks.id\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "29603d56051d8b838b437e9ece5aa3e2d160d9695d2b97d6dad261e7c0e486cf"
+}

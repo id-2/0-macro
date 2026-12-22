@@ -1,3 +1,5 @@
+mod waiting;
+
 use super::*;
 use crate::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision, PendingEventRun};
 use crate::event_trigger::{EventName, EventReference};
@@ -225,6 +227,7 @@ struct Repo {
     fail_persistence: bool,
     stall_persistence: bool,
     fail_reschedule: bool,
+    dry_claims: AtomicUsize,
 }
 
 impl ScheduledActionRepo for Repo {
@@ -248,6 +251,14 @@ impl ScheduledActionRepo for Repo {
         let token = ClaimToken::generate();
         *claim = Some(token);
         Ok(token)
+    }
+    async fn claim_dry_run(
+        &self,
+        id: &Uuid,
+        revision: ConfigurationRevision,
+    ) -> Result<ClaimToken> {
+        self.dry_claims.fetch_add(1, Ordering::SeqCst);
+        self.claim_action(id, revision, None).await
     }
     async fn release_action(&self, _: &Uuid, token: ClaimToken) -> Result<()> {
         let mut claim = self.claim.lock().unwrap();
@@ -333,6 +344,8 @@ struct Runner {
     agent_resource: bool,
     /// Programs that do not start with an agent open no transcript.
     no_resource: bool,
+    /// The run's agent asked its owner something it can answer until then.
+    waits: Option<DateTime<Utc>>,
     cancellations: Mutex<Vec<(Uuid, Uuid)>>,
     prepared_handles: Mutex<Vec<(Uuid, Uuid)>>,
 }
@@ -377,6 +390,9 @@ impl ScheduledAgentRunner for Runner {
         );
         Ok(())
     }
+    async fn run_rest(&self, _: &ScheduledAction, _: &mut ExecutionHandle) -> Result<()> {
+        Ok(())
+    }
     async fn cancel(&self, _: &ScheduledAction, handle: &ExecutionHandle) -> Result<()> {
         self.cancellations
             .lock()
@@ -408,6 +424,9 @@ impl ScheduledAgentRunner for Runner {
             },
         });
         self.finish.cancelled().await;
+        if let Some(until) = self.waits {
+            return Err(WaitsForOwner { until }.into());
+        }
         anyhow::ensure!(!self.fail_run, "agent stream failed");
         Ok(())
     }
@@ -447,6 +466,7 @@ fn action() -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 fn executor(repo: Repo, runner: Runner) -> InProcessExecutor<Repo, Live, Runner> {
@@ -472,7 +492,8 @@ fn event_run() -> ClaimedEventRun {
         action_id: action.id.unwrap(),
         revision: action.configuration_revision,
         event,
-        admitted_at: Utc::now(),
+        retried_since: Utc::now(),
+        condition_met: false,
         traceparent: None,
     };
     ClaimedEventRun {
@@ -486,13 +507,14 @@ fn event_run() -> ClaimedEventRun {
             ),
             pending,
         },
+        joined: Vec::new(),
         action,
         token: ClaimToken::generate(),
         started_at: Utc::now(),
         deadline: Utc::now() + MAX_ACTION_TIME,
     }
 }
-async fn drain(executor: &InProcessExecutor<Repo, Live, Runner>) {
+async fn drain<Steps>(executor: &InProcessExecutor<Repo, Live, Steps>) {
     executor.tracker.close();
     tokio::time::timeout(Duration::from_secs(1), executor.tracker.wait())
         .await
@@ -1079,6 +1101,204 @@ async fn interrupted_runs_are_reported_as_interrupted() {
     assert_eq!(ends(&observer)[0].2, RunEnd::Interrupted);
 }
 
+/// A run log that answers every start with `begin` and every end with
+/// `stops`.
+struct Log {
+    begin: BeginRun,
+    stops: bool,
+    begun: Mutex<Vec<NewRun>>,
+    finished: Mutex<Vec<(Uuid, RunStatus)>>,
+}
+
+impl Log {
+    fn answering(begin: BeginRun, stops: bool) -> Arc<Self> {
+        Arc::new(Self {
+            begin,
+            stops,
+            begun: Mutex::default(),
+            finished: Mutex::default(),
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl RunLog for Log {
+    async fn begin(&self, run: NewRun) -> Result<BeginRun> {
+        self.begun.lock().unwrap().push(run);
+        Ok(self.begin.clone())
+    }
+
+    async fn postpone(&self, _: Uuid, _: DateTime<Utc>) -> Result<()> {
+        unimplemented!()
+    }
+
+    async fn finish(&self, run_id: Uuid, status: RunStatus, _: DateTime<Utc>) -> Result<bool> {
+        self.finished.lock().unwrap().push((run_id, status));
+        Ok(self.stops)
+    }
+
+    async fn set_waiting(&self, _: Uuid, _: bool) -> Result<()> {
+        unimplemented!()
+    }
+
+    async fn is_dry_run(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn is_bot_paused(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn record_external_action(
+        &self,
+        _: Uuid,
+        _: &str,
+        _: &str,
+    ) -> Result<(), crate::run_lifecycle::RecordActionError> {
+        unimplemented!()
+    }
+}
+
+#[tokio::test]
+async fn a_run_is_recorded_under_what_started_it_and_how_it_ended() {
+    let scheduled = action();
+    let log = Log::answering(BeginRun::Started, false);
+    let first = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+    first.execute_action(scheduled.clone()).await.unwrap();
+    first.cancellation.cancel();
+    drain(&first).await;
+
+    let run = log.begun.lock().unwrap()[0];
+    assert_eq!(Some(run.action_id), scheduled.id);
+    assert_eq!(run.key, RunKey::Planned(scheduled.next_run_at.unwrap()));
+    assert_eq!(
+        first.repo.records.lock().unwrap()[0].id,
+        Some(run.run_id),
+        "the run and its history share an id"
+    );
+    // A shutdown isn't a failure of the routine's work.
+    assert_eq!(
+        *log.finished.lock().unwrap(),
+        [(run.run_id, RunStatus::Cancelled)]
+    );
+
+    let log = Log::answering(BeginRun::Started, false);
+    let failing = Runner {
+        fail_run: true,
+        ..Runner::default()
+    };
+    failing.finish.cancel();
+    let second = executor(Repo::default(), failing).with_run_log(log.clone());
+    let event = event_run();
+    second.execute(&event, std::future::pending()).await;
+    assert_eq!(
+        log.begun.lock().unwrap()[0].key,
+        RunKey::Event(event.run.pending.event.event_id())
+    );
+    assert_eq!(
+        *log.finished.lock().unwrap(),
+        [(event.token.as_uuid(), RunStatus::Failed)]
+    );
+}
+
+#[tokio::test]
+async fn a_repeat_of_a_firing_that_already_acted_fails_with_what_it_did() {
+    let sent = ExternalAction {
+        kind: "send_email".into(),
+        summary: "Sent the report to ada@example.com".into(),
+    };
+    let log = Log::answering(BeginRun::ActedBefore(vec![sent]), false);
+    let scheduled = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+    assert!(scheduled.execute_action(action()).await.is_err());
+    drain(&scheduled).await;
+    let by_event = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+    let result = by_event.execute(&event_run(), std::future::pending()).await;
+
+    assert_eq!(result.outcome, EventRunOutcome::Failed);
+    let records = scheduled.repo.records.lock().unwrap();
+    for record in [&records[0], &result.record.unwrap()] {
+        let error = record.result["error"].as_str().unwrap();
+        assert!(
+            error.contains("Sent the report to ada@example.com"),
+            "{error}"
+        );
+    }
+    for executor in [&scheduled, &by_event] {
+        assert_eq!(executor.runner.preparations.load(Ordering::SeqCst), 0);
+        assert_eq!(executor.runner.calls.load(Ordering::SeqCst), 0);
+    }
+}
+
+#[tokio::test]
+async fn a_firing_that_already_ran_is_passed_over() {
+    let log = Log::answering(BeginRun::AlreadyRan, false);
+    let executor = executor(Repo::default(), Runner::default()).with_run_log(log.clone());
+
+    let refused = executor.execute_action(action()).await.unwrap_err();
+
+    assert!(refused.is::<AlreadyRunningError>());
+    drain(&executor).await;
+    assert_eq!(executor.runner.calls.load(Ordering::SeqCst), 0);
+    // Moved on, or the dispatcher would find it due for ever.
+    assert_eq!(executor.repo.rescheduled.load(Ordering::SeqCst), 1);
+    assert_eq!(executor.repo.releases.load(Ordering::SeqCst), 1);
+    assert!(executor.repo.records.lock().unwrap().is_empty());
+}
+
+/// What an observer was told: the plain runs, the quiet ones and the stops.
+#[derive(Default)]
+struct Told {
+    runs: Mutex<Vec<RunEnd>>,
+    quiet: Mutex<Vec<RunEnd>>,
+    stops: Mutex<Vec<String>>,
+}
+
+impl RoutineRunObserver for Told {
+    fn run_finished(&self, run: FinishedRoutineRun) {
+        self.runs.lock().unwrap().push(run.end);
+    }
+
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        self.quiet.lock().unwrap().push(run.end);
+    }
+
+    fn stopped_after_failures(&self, _: FinishedRoutineRun, error: String) {
+        self.stops.lock().unwrap().push(error);
+    }
+}
+
+#[tokio::test]
+async fn a_quiet_routine_still_tells_its_owner_that_failures_stopped_it() {
+    let mut quiet = action();
+    let mut bot = crate::block_reasons::BotRoutine::new(bot_id::ROX_NEW_BOT_ID);
+    bot.quiet = true;
+    quiet.bot = Some(bot);
+
+    for stops in [false, true] {
+        let told = Arc::new(Told::default());
+        let runner = Runner {
+            fail_run: true,
+            ..Runner::default()
+        };
+        runner.finish.cancel();
+        let executor = executor(Repo::default(), runner)
+            .with_observer(told.clone())
+            .with_run_log(Log::answering(BeginRun::Started, stops));
+        executor.execute_action(quiet.clone()).await.unwrap();
+        drain(&executor).await;
+
+        assert!(told.runs.lock().unwrap().is_empty());
+        let (quietly, stopped) = (told.quiet.lock().unwrap(), told.stops.lock().unwrap());
+        if stops {
+            assert!(quietly.is_empty());
+            assert_eq!(*stopped, ["agent stream failed"]);
+        } else {
+            assert_eq!(*quietly, [RunEnd::Failed]);
+            assert!(stopped.is_empty());
+        }
+    }
+}
+
 #[tokio::test]
 async fn event_runs_report_the_event_that_fired_them() {
     let (executor, observer) = observed(executor(Repo::default(), Runner::default()));
@@ -1439,6 +1659,10 @@ impl ScheduledAgentRunner for PrepareHookRunner {
         Ok(())
     }
 
+    async fn run_rest(&self, _: &ScheduledAction, _: &mut ExecutionHandle) -> Result<()> {
+        Ok(())
+    }
+
     async fn cancel(&self, _: &ScheduledAction, _: &ExecutionHandle) -> Result<()> {
         Ok(())
     }
@@ -1696,6 +1920,114 @@ impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
         )
         .await
         .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_bots_run_starts_only_with_its_share_of_the_daily_limit() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::BotLimitGate;
+    use crate::bot_limits::fakes::{DOLLAR, World, action_of};
+
+    let world = Arc::new(World::default());
+    world.sizes.lock().unwrap().user = Some(5 * DOLLAR);
+    let bot = world.bot();
+    let first = world.routine("Digest", bot, RoutinePriority::Important);
+    let second = world.routine("Standup", bot, RoutinePriority::Important);
+    let gate = Arc::new(BotLimitGate::new(
+        Arc::new(DisabledSponsorshipGate),
+        world.keeper(),
+    ));
+    let bots_executor = || {
+        executor(Repo::default(), Runner::default())
+            .with_run_log(world.clone())
+            .with_sponsorship(gate.clone())
+    };
+
+    let running = bots_executor();
+    running
+        .execute_action(action_of(&world, first))
+        .await
+        .unwrap();
+
+    // The run in progress may still spend all of it: this one is put off with
+    // its firing, or its event, still due.
+    let refusing = bots_executor();
+    let due = action_of(&world, second);
+    let refused = refusing.execute_action(due.clone()).await;
+    assert!(refused.unwrap_err().is::<BotLimitReached>());
+    drain(&refusing).await;
+    assert_eq!(world.postponed.lock().unwrap().len(), 1);
+    assert_eq!(refusing.repo.rescheduled.load(Ordering::SeqCst), 0);
+    assert!(refusing.repo.records.lock().unwrap().is_empty());
+    let of_event = event_run();
+    let of_event = ClaimedEventRun {
+        action: due.clone(),
+        run: AuthorizedEventRun {
+            pending: PendingEventRun {
+                action_id: second,
+                ..of_event.run.pending
+            },
+            ..of_event.run
+        },
+        ..of_event
+    };
+    let result = bots_executor()
+        .execute(&of_event, std::future::pending())
+        .await;
+    assert_eq!(result.unfinished, Some(Unfinished::Postponed));
+    assert_eq!(
+        world.postponed.lock().unwrap().last(),
+        Some(&of_event.token.as_uuid())
+    );
+    assert!(world.ended.lock().unwrap().is_empty());
+
+    // Started by hand it takes no firing, so there is nothing to keep.
+    let by_hand = bots_executor();
+    let later = Some(Utc::now() + chrono::Duration::hours(1));
+    let refused = by_hand
+        .execute_action(ScheduledAction {
+            next_run_at: later,
+            ..due
+        })
+        .await;
+    assert!(refused.unwrap_err().is::<BotLimitReached>());
+    drain(&by_hand).await;
+    assert_eq!(*world.ended.lock().unwrap(), [RunStatus::LimitReached]);
+    assert_eq!(by_hand.runner.preparations.load(Ordering::SeqCst), 0);
+    assert_eq!(by_hand.repo.releases.load(Ordering::SeqCst), 1);
+
+    // Spent for good: the firing isn't even claimed.
+    world.spend(bot, 5 * DOLLAR);
+    let stopped = bots_executor();
+    let refused = stopped.execute_action(action_of(&world, second)).await;
+    assert!(refused.unwrap_err().is::<BotLimitReached>());
+    assert_eq!(stopped.repo.claims.load(Ordering::SeqCst), 0);
+
+    running.cancellation.cancel();
+    drain(&running).await;
+}
+
+#[test]
+fn a_run_stopped_at_its_cap_ends_as_a_limit_not_a_failure() {
+    let action = action();
+    for error in [
+        anyhow::Error::from(RunHalted::SpendCapReached),
+        BotLimitReached::DailyLimit.into(),
+    ] {
+        let result = Err(error);
+        let handle = ExecutionHandle::default();
+        let finished = finished_run(
+            &action,
+            &handle,
+            None,
+            RunTrigger::Scheduled,
+            Utc::now(),
+            &result,
+        )
+        .unwrap();
+        assert_eq!(finished.end, RunEnd::AiLimitReached);
+        assert_eq!(RunStatus::of(&result), RunStatus::LimitReached);
     }
 }
 

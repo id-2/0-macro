@@ -93,9 +93,8 @@ fn filters_workspace_list_and_rejects_traversal_paths() {
     assert_eq!(dirty["count"], 1);
     assert_eq!(dirty["repos"][0]["id"], "r2");
 
-    let platform =
-        WorkspacesService::handle(&mut host, "toolList", json!({ "group": "platform" }))
-            .expect("group ok");
+    let platform = WorkspacesService::handle(&mut host, "toolList", json!({ "group": "platform" }))
+        .expect("group ok");
     assert_eq!(platform["count"], 3);
 }
 

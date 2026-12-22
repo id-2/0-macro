@@ -21,6 +21,7 @@
  * steer the server refused stays queued and says it was not sent.
  */
 
+import { t } from '@app/lib/i18n';
 import { useMacroMentionLinkResolver } from '@components/app/split-layout/split-router/mention-links';
 import { buildConfig } from '@core/component/LexicalMarkdown/builder/MarkdownConfigBuilder';
 import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownShell';
@@ -328,10 +329,9 @@ function QueuedRow(props: QueuedRowProps) {
             when={props.item.sendFailed}
             fallback={
               <span class="shrink-0 text-xs text-ink-extra-muted">
-                Queued
-                <Show when={props.item.queuedBy}>
-                  {(name) => <> by {name()}</>}
-                </Show>
+                {props.item.queuedBy
+                  ? t('common.agentQueuedBy', { name: props.item.queuedBy })
+                  : t('common.agentQueued')}
               </span>
             }
           >

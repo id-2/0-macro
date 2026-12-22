@@ -1,3 +1,4 @@
+import { DocumentProviderHost } from '@app/lib/extension-host/views/document-provider';
 import { FileSidePanelSections, SidePanel } from '@components/app/side-panel';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useBlockId } from '@core/block';
@@ -7,7 +8,7 @@ import { useShareModal } from '@core/component/TopBar/shareModal';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { blockMetadataSignal } from '@core/signal/load';
-import { useGetPermissions } from '@core/signal/permissions';
+import { useCanEdit, useGetPermissions } from '@core/signal/permissions';
 import {
   useBlockDocumentDownloadName,
   useBlockDocumentName,
@@ -27,6 +28,7 @@ import {
   shouldAwaitLegacyUpgrade,
   upgradedOfficeLabel,
 } from '../legacy-office';
+import { documentFile } from '../queries/document-file';
 import { useGetFileBlob } from '../signal/blockData';
 import { MobileUnknownHeader } from '../views/mobile/unknown-header';
 import { UnknownHeader } from '../views/unknown-header';
@@ -64,6 +66,8 @@ function BlockUnknownContent() {
   }));
   const getBlob = useGetFileBlob();
   const convertingTo = useLegacyOfficeUpgrade(blockId);
+  const canEdit = useCanEdit();
+  const file = documentFile(blockId);
 
   const downloadDocument = createCallback(async () => {
     try {
@@ -88,24 +92,33 @@ function BlockUnknownContent() {
           </Show>
         </div>
         <div class="w-full grow relative overflow-hidden">
-          <Show
-            when={spreadsheet()}
-            fallback={
-              <UnknownFilePreview
-                file={blockMetadataSignal.get()}
-                fileName={fileName()}
-                convertingTo={convertingTo()}
-                onShare={openShare}
-                onDownload={() =>
-                  fireAndForget(downloadDocument(), 'unknown-file')
+          <DocumentProviderHost
+            documentId={blockId}
+            name={fileName() ?? ''}
+            fileType={blockMetadataSignal.get()?.fileType ?? undefined}
+            canEdit={canEdit()}
+            file={file}
+            builtin={() => (
+              <Show
+                when={spreadsheet()}
+                fallback={
+                  <UnknownFilePreview
+                    file={blockMetadataSignal.get()}
+                    fileName={fileName()}
+                    convertingTo={convertingTo()}
+                    onShare={openShare}
+                    onDownload={() =>
+                      fireAndForget(downloadDocument(), 'unknown-file')
+                    }
+                  />
                 }
-              />
-            }
-          >
-            <Suspense fallback={<SpreadsheetSkeleton />}>
-              <UploadedWorkbook />
-            </Suspense>
-          </Show>
+              >
+                <Suspense fallback={<SpreadsheetSkeleton />}>
+                  <UploadedWorkbook />
+                </Suspense>
+              </Show>
+            )}
+          />
         </div>
       </div>
     </SidePanel.Layout>

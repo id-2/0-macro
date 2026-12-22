@@ -2942,6 +2942,90 @@
       }
     },
     "/email/imports/{id}/items/{key}": {
+      "get": {
+        "tags": ["Mail imports"],
+        "summary": "Read one durable occurrence without downloading the rest of its manifest.",
+        "operationId": "get_mail_import_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Occurrence key from the frozen manifest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportItemReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": ["Mail imports"],
         "summary": "Upload one exact RFC 822 occurrence. Retries use its immutable manifest key.",
@@ -2965,6 +3049,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "receipt",
+            "in": "query",
+            "description": "Omit for the legacy full job. Use `item` for the compact ImportItemReceipt.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["item"]
+            }
           }
         ],
         "requestBody": {
@@ -2979,7 +3073,7 @@
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "Full job by default. With receipt=item, returns ImportItemReceipt (the keyed GET response).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3407,7 +3501,7 @@
       "post": {
         "tags": ["Links"],
         "summary": "Probes the live auth state of each of the caller's inboxes (owned and delegated)\nagainst the auth service and records the result on each link. A grant that died\nwhile the caller was inactive is detected here within minutes instead of waiting on\nthe daily refresh sweep; the side effects (clearing or setting the reauth flag, and\nthe one-time reauth fan-out) are handled by the email service token source.",
-        "description": "Probes are durably queued and the response returns immediately to stay off the\nload path; each persisted flag is picked up by the next links read. Probes are\nthrottled per link in Redis so frequent calls \u2014 and many sharers of a shared inbox \u2014\ncollapse to one refresh per window.",
+        "description": "Probes are durably queued and the response returns immediately to stay off the\nload path; each persisted flag is picked up by the next links read. Probes are\nthrottled per link in Redis so frequent calls — and many sharers of a shared inbox —\ncollapse to one refresh per window.",
         "operationId": "health_check_links",
         "responses": {
           "202": {
@@ -8768,6 +8862,37 @@
           }
         }
       },
+      "ImportItemReceipt": {
+        "type": "object",
+        "description": "The authoritative outcome of one occurrence in a frozen archive.",
+        "required": [
+          "job_id",
+          "target_link_id",
+          "job_state",
+          "item",
+          "updated_at"
+        ],
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ImportItem"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_state": {
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "target_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ImportItemState": {
         "type": "string",
         "enum": ["pending", "imported", "failed"]
@@ -9219,7 +9344,7 @@
         "properties": {
           "calendar_disabled": {
             "type": "boolean",
-            "description": "Whether the user turned calendar off for this inbox, which also removed\nits calendar data. `needs_calendar_permission` is true either way, so\nthis is what separates \"never granted\" from \"deliberately off\" \u2014\nunprompted calendar nags must stay quiet for the latter."
+            "description": "Whether the user turned calendar off for this inbox, which also removed\nits calendar data. `needs_calendar_permission` is true either way, so\nthis is what separates \"never granted\" from \"deliberately off\" —\nunprompted calendar nags must stay quiet for the latter."
           },
           "created_at": {
             "type": "string",
@@ -9233,7 +9358,7 @@
           },
           "has_calendar_data": {
             "type": "boolean",
-            "description": "Whether Rox holds calendar data for this inbox. Drives the turn-off\ncontrol on its own, so removing that data never depends on the recorded\nscopes still matching the set Rox requests today \u2014 a set that changes\nas the integration narrows, stranding data behind a capability check\nthat no longer recognizes an older grant."
+            "description": "Whether Rox holds calendar data for this inbox. Drives the turn-off\ncontrol on its own, so removing that data never depends on the recorded\nscopes still matching the set Rox requests today — a set that changes\nas the integration narrows, stranding data behind a capability check\nthat no longer recognizes an older grant."
           },
           "id": {
             "type": "string",
@@ -10146,7 +10271,7 @@
         "properties": {
           "id": {
             "$ref": "#/components/schemas/ProviderMessageId",
-            "description": "The queued message's id (`queued-\u2026`) until it goes out; cancel it by this."
+            "description": "The queued message's id (`queued-…`) until it goes out; cancel it by this."
           },
           "sendAt": {
             "type": "string",

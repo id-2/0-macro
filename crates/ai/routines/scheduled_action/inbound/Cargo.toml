@@ -28,6 +28,7 @@ tokio-util = { workspace = true, features = ["rt"] }
 tracing = { workspace = true }
 utoipa = { workspace = true, features = ["axum_extras", "chrono"] }
 agent_attribution = {workspace = true}
+ai_admission = {workspace = true, default-features = false}
 ai_billing_core = {workspace = true, default-features = false}
 ai_billing_inbound = {workspace = true, default-features = false}
 bots_core = {workspace = true,  default-features = true}
@@ -50,6 +51,7 @@ agent_session_core = {workspace = true, features = ["admission"], default-featur
 documents_core = {workspace = true,  default-features = false}
 
 [dev-dependencies]
+async-trait = { workspace = true }
 scheduled_action_core = { workspace = true, default-features = false, features = ["test-utils"] }
 bot_id = { workspace = true, features = ["test-utils"] }
 tower = {workspace = true, features = ["util"]}

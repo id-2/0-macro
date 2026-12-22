@@ -53,6 +53,8 @@ import {
   onMount,
   Show,
 } from 'solid-js';
+import { createComposerRequestOptions } from '../../request-builder/composer-request-options';
+import { sessionRequestOptionsKey } from '../../request-builder/request-options-draft';
 import { AgentComposerAddMenu } from './AgentComposerAddMenu';
 import { openComposerTypeahead } from './open-composer-typeahead';
 
@@ -94,15 +96,18 @@ export interface AgentInputProps {
   /**
    * Receives the composed markdown, including any `<m-document-mention>`
    * tags, and the attachments as they stood when Send was pressed. Either
-   * may be empty, never both.
+   * may be empty, never both. May resolve false when the message was not
+   * sent, so one-shot turn options are offered again.
    */
   onSend: (
     markdown: string,
     attachments: InputAttachmentData[],
     options?: PromptTurnOptions
-  ) => void;
+  ) => void | Promise<boolean>;
   /** An active built-in session whose current model supports the override. */
   turnOptionsSessionId?: string;
+  /** Opens the agent editor from the composer's Options panel. */
+  onOpenAgentSettings?: () => void;
   onStop?: () => void;
   /**
    * A plain Enter with nothing to send: no text, no attachments, no
@@ -228,13 +233,27 @@ export function AgentInput(props: AgentInputProps) {
     },
   };
 
+  // The same Options panel as the Agents page composer, sharing its options.
+  const requestOptions = createComposerRequestOptions({
+    key: () => sessionRequestOptionsKey(props.sessionId),
+    canKeep: () => true,
+    disabled: () => !!(props.disabled || props.readOnly),
+    draft: markdown,
+    attachments,
+    onAddContext: () =>
+      openComposerTypeahead(editor.lexical, TYPE_AT_SYMBOL_COMMAND),
+    openAgentSettings: () => props.onOpenAgentSettings,
+    onClose: () => editor.controls.focus(),
+  });
+
   const send = () => {
     if (!canSend()) return;
-    const content = markdown().trim();
-    const attached = attachments();
+    const request = requestOptions.compile(markdown().trim(), attachments());
     setMarkdown('');
     editor.controls.clear();
-    props.onSend(content, attached);
+    requestOptions.sent();
+    const sent = props.onSend(request.prompt, request.attachments);
+    if (sent) fireAndForget(sent, 'agent-composer');
   };
 
   const editor = buildConfig('chat')
@@ -365,6 +384,7 @@ export function AgentInput(props: AgentInputProps) {
         classList={{ 'opacity-50': props.readOnly }}
       >
         <ComposerSourceBanner sessionId={props.sessionId} />
+        {requestOptions.panel()}
         {/* h-auto beats Surface's size-full so the in-flow controls are not
             clipped over the editor (that was Auto sitting on the placeholder). */}
         <ComposerSurface
@@ -483,6 +503,7 @@ export function AgentInput(props: AgentInputProps) {
                     <Show when={props.modelControl}>
                       <div class="min-w-0">{props.modelControl}</div>
                     </Show>
+                    {requestOptions.trigger()}
                     <DictationButton
                       dictation={dictation}
                       disabled={props.disabled || props.readOnly}

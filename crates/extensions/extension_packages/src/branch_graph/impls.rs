@@ -177,8 +177,7 @@ pub fn layout_commit_dag(input: &[CommitInput], max_commits: usize) -> DagLayout
 
     for (row, commit) in ordered.iter().enumerate() {
         let sha = commit.sha.as_str();
-        let lane = if let Some(existing) = active_lanes.iter().position(|slot| *slot == Some(sha))
-        {
+        let lane = if let Some(existing) = active_lanes.iter().position(|slot| *slot == Some(sha)) {
             existing
         } else if let Some(free) = active_lanes.iter().position(Option::is_none) {
             active_lanes[free] = Some(sha);
@@ -290,10 +289,7 @@ impl BranchGraphService {
         }
     }
 
-    pub fn tool_inspect<H: BranchGraphHost>(
-        host: &H,
-        input: Value,
-    ) -> Result<Value, GraphError> {
+    pub fn tool_inspect<H: BranchGraphHost>(host: &H, input: Value) -> Result<Value, GraphError> {
         if !host.has_permission("projects.read") {
             return Err(GraphError::new(
                 "permission_denied",

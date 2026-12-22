@@ -245,12 +245,17 @@ impl ScheduledSend {
                         "scheduled time must be in the future",
                     ));
                 }
-                let id = parsed
-                    .id
-                    .unwrap_or_else(|| format!("sched-{ts}-{}", host.store().list().map(|v| v.len()).unwrap_or(0)));
+                let id = parsed.id.unwrap_or_else(|| {
+                    format!(
+                        "sched-{ts}-{}",
+                        host.store().list().map(|v| v.len()).unwrap_or(0)
+                    )
+                });
                 let item = ScheduledMessage {
                     id,
-                    conversation_id: parsed.conversation_id.unwrap_or_else(|| "default".to_owned()),
+                    conversation_id: parsed
+                        .conversation_id
+                        .unwrap_or_else(|| "default".to_owned()),
                     body,
                     scheduled_for_epoch_secs: ts,
                     status: ScheduledStatus::Pending,

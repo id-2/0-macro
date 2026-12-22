@@ -368,7 +368,10 @@ fn parse_test_failure_entry(entry: &Value) -> Option<XcodeTestFailure> {
 /// Parse an xcresult JSON summary (supporting both `xcresulttool` nested shapes
 /// and flat `{ errors, warnings, testFailures }` payloads) into bounded
 /// diagnostics and test failures.
-pub fn parse_xcresult_json(raw: &str, max_diagnostics: usize) -> Result<XcresultSummary, XcodeError> {
+pub fn parse_xcresult_json(
+    raw: &str,
+    max_diagnostics: usize,
+) -> Result<XcresultSummary, XcodeError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(XcodeError::invalid_xcresult("xcresult JSON is empty"));
@@ -534,8 +537,7 @@ impl<E: XcodeExecutor> XcodeBuildsService<E> {
             }
         };
         let destination = validate_destination(input.get("destination").and_then(Value::as_str))?;
-        let project_path =
-            validate_project_path(input.get("projectPath").and_then(Value::as_str))?;
+        let project_path = validate_project_path(input.get("projectPath").and_then(Value::as_str))?;
 
         if !has_process_launch {
             return Err(XcodeError::permission_denied("process.launch"));

@@ -54,8 +54,23 @@ const missingSource = [];
 const drifted = [];
 let synced = 0;
 let unchanged = 0;
+let botTemplates = 0;
 
 for (const packageId of indexIds) {
+  if (packageId.startsWith('rox.bots.')) {
+    const botPath = path.join(
+      extensionsRoot,
+      'catalog/bots',
+      packageId,
+      'rox-extension.json'
+    );
+    if (!fs.existsSync(botPath)) {
+      missingSource.push(packageId);
+    } else {
+      botTemplates += 1;
+    }
+    continue;
+  }
   const srcPath = path.join(webExtensionsRoot, packageId, 'rox-extension.json');
   const dstPath = path.join(extensionsRoot, packageId, 'rox-extension.json');
 
@@ -85,7 +100,7 @@ for (const packageId of indexIds) {
 
 if (missingSource.length > 0) {
   process.stderr.write(
-    `Missing source manifests under apps/web/src/extensions: ${missingSource.join(', ')}\n`
+    `Missing source manifests under apps/web/src/extensions (or extensions/catalog/bots): ${missingSource.join(', ')}\n`
   );
   process.exit(1);
 }
@@ -101,10 +116,10 @@ if (checkOnly) {
     process.exit(1);
   }
   process.stdout.write(
-    `OK: ${indexIds.length} catalog manifests in sync (${unchanged} unchanged).\n`
+    `OK: ${indexIds.length} catalog manifests in sync (${unchanged} unchanged, ${botTemplates} bot templates).\n`
   );
 } else {
   process.stdout.write(
-    `Synced ${synced} manifest(s); ${unchanged} already up to date (${indexIds.length} total).\n`
+    `Synced ${synced} manifest(s); ${unchanged} already up to date, ${botTemplates} bot templates (${indexIds.length} total).\n`
   );
 }

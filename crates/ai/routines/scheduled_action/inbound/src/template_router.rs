@@ -217,11 +217,11 @@ where
     Auth: RoxAuthorizationService,
 {
     let Json(req) = body.map_err(ScheduledActionApiError::InvalidRequest)?;
-    let requester =
-        crate::axum_router::requester(user.as_ref().ok().map(|user| &user.authorization), &headers);
+    let caller =
+        crate::axum_router::caller(user.as_ref().ok().map(|user| &user.authorization), &headers);
     let created = state
         .service
-        .activate_template(&principal, id, req, requester)
+        .activate_template(&principal, id, req, caller)
         .await?;
     Ok((
         StatusCode::CREATED,

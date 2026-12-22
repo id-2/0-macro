@@ -17,6 +17,8 @@ pub mod broker_events;
 pub mod channel_agents;
 /// The viewer-aware channel name port.
 pub mod channel_names;
+/// Custom and built-in channel header tabs.
+pub mod channel_tabs;
 /// Direct-message identity and batch commands.
 pub mod dm;
 #[cfg(feature = "entity_mutation")]

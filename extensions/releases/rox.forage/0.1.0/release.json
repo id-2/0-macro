@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "c0d0be56b6aca36607954271b7c85916e3de72fee1bc2c99cee94d72c76fbe0c",
-    "size": 7769,
-    "unpackedSize": 26312
+    "sha256": "3f97cbbf0d4e7dca061c7de6c8a87c3f783734837f9bffbc1668b334859beb65",
+    "size": 7773,
+    "unpackedSize": 26316
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.2.0"
     }
   },
-  "contentHash": "sha256:c43633f1a067e8e9c0dfae29fbd8c781ebaf788596d1997dbc522af0b2adba62",
+  "contentHash": "sha256:f3929c6595c3b008e9a454c2b690b2cd6054f24a3905157989814fa34d5bf7d4",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,8 +32,8 @@
     },
     {
       "path": "web/forage.test.tsx",
-      "sha256": "01ffcc0a11c77b13ae9075daaf1b083812cf79b623d0d1125f118b376a6d35e2",
-      "size": 5583
+      "sha256": "2d518f145ea6fb4404282ebfa46bdf19c8f7d8230b3b3dea05e5f9208e0f3b62",
+      "size": 5587
     },
     {
       "path": "web/index.ts",

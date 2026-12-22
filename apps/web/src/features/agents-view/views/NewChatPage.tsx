@@ -1,5 +1,7 @@
 import { promptActionOf } from '@app/features/block-agent/component/prompt-action';
 import { createRecentAgentSelections } from '@app/features/block-agent/context/recent-agent-selections';
+import { draftAfterFailedSend } from '@app/features/block-agent/primitives/session-composer-draft';
+import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
@@ -58,6 +60,8 @@ import {
   effortConfigOption,
   selectConfigOption,
 } from '../../block-agent/state/session-config';
+import { requestOptionsKey } from '../../request-builder/request-options-draft';
+import { requestAgentDetail } from '../../settings/agentSettingsState';
 import { createChatUsage } from '../../usage/chat-usage';
 import { ChatComposer } from '../components/ChatComposer';
 import type { SelectorDefaultsState } from '../components/unified-model-selector/root';
@@ -77,6 +81,7 @@ import {
 } from '../core/mode';
 import { defaultBranchFor, sameRepository } from '../core/repository';
 import {
+  isPersonalBot,
   ROX_PERSONA_ID,
   type RosterAgent,
   rosterAgentForMention,
@@ -373,7 +378,8 @@ export function NewChatPage(props: {
    */
   const composerSelection = createMemo(() => {
     const agent = selected();
-    if (!agent) return;
+    // A model kept for it before it became a personal bot is not sent either.
+    if (!agent || isPersonalBot(agent)) return;
     const custom = agent.id !== ROX_PERSONA_ID;
     const applied = appliedDefault();
     const kept = custom && !applied ? keptModels().model(agent.id) : undefined;
@@ -403,6 +409,7 @@ export function NewChatPage(props: {
   );
   const capabilityTarget = () => {
     const agent = selected();
+    if (isPersonalBot(agent)) return undefined;
     const harness =
       agent?.harness === 'macro-inmem' ? 'in-memory' : agent?.harness;
     if (harness !== 'in-memory' && harness !== 'cursor') return undefined;
@@ -573,6 +580,15 @@ export function NewChatPage(props: {
       userId()
     )
   );
+  // The Options panel's choices sit beside the same draft, per account.
+  const optionsKey = () => {
+    const identity = userId();
+    return identity
+      ? requestOptionsKey(
+          `${props.attachmentsKey ?? NEW_CONVERSATION_ATTACHMENTS_KEY}:${encodeURIComponent(identity)}`
+        )
+      : undefined;
+  };
   const attachFiles = (files: File[]) =>
     fireAndForget(
       uploadInputAttachments({
@@ -661,7 +677,8 @@ export function NewChatPage(props: {
     props.onStart({
       prompt,
       onFailure: () => {
-        if (userId() === submittedUserId && !draft()) setDraft(prompt);
+        if (userId() === submittedUserId)
+          setDraft(draftAfterFailedSend(draft(), prompt));
       },
       ...(attachments.length > 0
         ? {
@@ -782,6 +799,16 @@ export function NewChatPage(props: {
     setDraft(
       `${draft().trim()}${draft().trim() ? '\n\n' : ''}${mention}\nAbout this update: `
     );
+    focusInput?.();
+  };
+  /** The selected agent when it is a personal bot and answers this chat. */
+  const personalBot = () => {
+    if (props.homeLayout || mode() !== 'chat') return;
+    const agent = selected();
+    return isPersonalBot(agent) ? agent?.persisted?.bot : undefined;
+  };
+  const insertText = (text: string) => {
+    setDraft([draft().trim(), text].filter(Boolean).join('\n\n'));
     focusInput?.();
   };
   const restoreInputFocus = (event: Event) => {
@@ -1158,6 +1185,13 @@ export function NewChatPage(props: {
           : undefined
       }
       onSend={send}
+      optionsKey={optionsKey()}
+      onOpenAgentSettings={() => {
+        // The editor opens on the selected agent when the viewer manages it.
+        const botId = selected()?.botId;
+        if (botId) requestAgentDetail(botId);
+        openSettings('Agents');
+      }}
       onMentionUser={selectMentionedAgent}
       modelName={catalogModelLabel(
         composerModelOverride(),
@@ -1237,6 +1271,13 @@ export function NewChatPage(props: {
             )}
           </Show>
           {props.belowComposer}
+          <Show when={personalBot()}>
+            {(bot) => (
+              <div class="mt-4 touch:px-(--mobile-chrome-gutter) touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
+                <EmptyBotChat botId={bot().id} onInsert={insertText} />
+              </div>
+            )}
+          </Show>
           <Show
             when={
               props.showUpdates &&

@@ -656,9 +656,7 @@ pub fn verify_markdown_sha256(
 ) -> Result<String, SkillRegistryError> {
     let normalized_expected = expected_sha256.trim().to_ascii_lowercase();
     if normalized_expected.len() != 64
-        || !normalized_expected
-            .chars()
-            .all(|ch| ch.is_ascii_hexdigit())
+        || !normalized_expected.chars().all(|ch| ch.is_ascii_hexdigit())
     {
         return Err(SkillRegistryError::BadRequest(
             "expectedSha256 must be a 64-character hexadecimal SHA-256 digest".to_string(),
@@ -724,10 +722,7 @@ pub fn extract_frontmatter_json(markdown_body: &str) -> serde_json::Value {
             let key = k.trim();
             let val = v.trim().trim_matches('"').trim_matches('\'');
             if !key.is_empty() {
-                map.insert(
-                    key.to_string(),
-                    serde_json::Value::String(val.to_string()),
-                );
+                map.insert(key.to_string(), serde_json::Value::String(val.to_string()));
             }
         }
     }

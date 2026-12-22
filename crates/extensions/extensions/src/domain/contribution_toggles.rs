@@ -108,13 +108,12 @@ mod test {
         ];
 
         let set = disabled_set(&records);
-        let kept = filter_enabled_contributions(
-            i1,
-            vec!["panel-a", "panel-b", "panel-c"],
-            &set,
-            |id| id,
-        );
+        let kept =
+            filter_enabled_contributions(i1, vec!["panel-a", "panel-b", "panel-c"], &set, |id| id);
         assert_eq!(kept, vec!["panel-b", "panel-c"]);
-        assert_eq!(disabled_ids_for_install(&set, i1), vec!["panel-a".to_owned()]);
+        assert_eq!(
+            disabled_ids_for_install(&set, i1),
+            vec!["panel-a".to_owned()]
+        );
     }
 }

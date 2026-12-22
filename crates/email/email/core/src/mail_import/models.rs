@@ -106,6 +106,37 @@ pub struct ImportJob {
     pub updated_at: DateTime<Utc>,
 }
 
+/// The authoritative outcome of one occurrence in a frozen archive.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ImportItemReceipt {
+    pub job_id: Uuid,
+    pub target_link_id: Uuid,
+    pub job_state: ImportState,
+    pub item: ImportItem,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// The response projection selected by a caller uploading an occurrence.
+#[derive(Debug, Clone, Copy)]
+pub enum ImportReceiptKind {
+    Job,
+    Item,
+}
+
+/// The default upload response remains the full job; compact receipts are opt-in.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum ImportUploadReceipt {
+    Job(ImportJob),
+    Item(ImportItemReceipt),
+}
+
+/// Facts read together for upload preparation, including the MIME date fallback.
+pub struct ImportItemSnapshot {
+    pub receipt: ImportItemReceipt,
+    pub fallback_received_at: DateTime<Utc>,
+}
+
 /// Position in the owner's immutable creation order, never an access grant.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -118,9 +149,9 @@ pub struct ImportCursor {
 /// A bounded scan can return no accessible jobs and still have a continuation.
 pub type ImportPage = Paginated<ImportJob, ImportCursor>;
 
-// Validate before Chrono parses: it otherwise accepts extra fractional digits
-// and discards those beyond nanoseconds before the domain can inspect them.
-fn parse_received_date(value: &str) -> Result<DateTime<Utc>, &'static str> {
+/// Parse a frozen import date, with PostgreSQL's microsecond precision.
+pub fn parse_received_date(value: &str) -> Result<DateTime<Utc>, &'static str> {
+    // Validate before Chrono parses and discards extra fractional digits.
     if let Some((_, fraction)) = value.split_once('.') {
         let fraction = fraction
             .split(|c: char| !c.is_ascii_digit())

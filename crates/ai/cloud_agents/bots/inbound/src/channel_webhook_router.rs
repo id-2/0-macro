@@ -434,11 +434,17 @@ impl IntoResponse for ChannelBotWebhookHandlerErr {
             Self::BadRequest(_)
             | Self::Bot(BotError::BadRequest(_))
             | Self::Message(MessageError::Invalid(_)) => StatusCode::BAD_REQUEST,
-            Self::Message(MessageError::Conflict) | Self::Bot(BotError::AgentTeammateComputer) => {
-                StatusCode::CONFLICT
-            }
+            Self::Message(MessageError::Conflict)
+            | Self::Bot(
+                BotError::AgentTeammateComputer
+                | BotError::PersonalBotRefused(_)
+                | BotError::ChangedSince
+                | BotError::Proposal(_),
+            ) => StatusCode::CONFLICT,
             Self::Bot(BotError::Unauthorized) => StatusCode::UNAUTHORIZED,
-            Self::Message(MessageError::Forbidden) | Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::Message(MessageError::Forbidden)
+            | Self::Forbidden(_)
+            | Self::Bot(BotError::OwnerOnly(_)) => StatusCode::FORBIDDEN,
             Self::Bot(BotError::NotFound(_)) | Self::Message(MessageError::NotFound) => {
                 StatusCode::NOT_FOUND
             }

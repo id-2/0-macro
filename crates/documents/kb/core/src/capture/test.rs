@@ -137,7 +137,10 @@ fn record_command_writes_provenance_header_and_merged_tags() {
 
     assert_eq!(record.title.as_deref(), Some("post"));
     assert_eq!(record.file_type.as_deref(), Some("md"));
-    assert_eq!(record.source_url.as_deref(), Some("https://example.com/post"));
+    assert_eq!(
+        record.source_url.as_deref(),
+        Some("https://example.com/post")
+    );
     assert_eq!(record.capture_source, Some(CaptureSource::WebClipper));
     assert_eq!(record.group_id.as_deref(), Some("group-1"));
     assert_eq!(record.tags, vec!["feed", "reading", "rust"]);

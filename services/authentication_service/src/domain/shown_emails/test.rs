@@ -46,6 +46,7 @@ fn name(id: &str) -> UserName {
         is_agent: false,
         status: AccountStatus::Active,
         email: None,
+        title: None,
     }
 }
 

@@ -17,6 +17,7 @@ use crate::domain::authority::model::{
     PolicyEffect, TeamPolicy,
 };
 use crate::domain::authority::ports::{AuthorityStore, PlanReader};
+use crate::domain::bot_template::TemplateBot;
 use crate::domain::contribution_toggles::{self, ContributionDisableRecord};
 use crate::domain::dependencies;
 use crate::domain::models::{
@@ -32,19 +33,20 @@ use crate::domain::slot_holders::{
 use crate::domain::theme::{self, DEFAULT_CONTRAST_PAIRS};
 use crate::inbound::http::model::{
     AUDIT_PAGE_DEFAULT, AUDIT_PAGE_MAX, ActiveThemeView, Application, ApplyOutcome, ApplyRequest,
-    AuditEntry, AuditPage, AuditQuery, BlastRadius, Blocker, CatalogItem, CatalogPage,
-    CatalogQuery, Change, ChangeKind, CompatibilityVerdict, ConsentReceipt, ConsentRequirement,
-    ContributionToggleView, CrashReportView, EffectiveIdentity, EffectivePackage, EffectiveSet,
-    HealthReportInput, HealthStatus, InstallHealth, LeaseCounts, PackPlanRequest, PackPlanStepView,
-    PackPlanView, PackView, PackageDetail, PartView, PermissionDelta, PermissionRequirement,
-    PermissionView, Plan, PlanEffect, PolicyVerdict, ProfileKind, ProfileView, RegistrationCounts,
-    ReleaseSummary, RestartScope, RevokeOutcome, RevokeRequest, SafeModeEnter, SafeModeState,
-    SetActiveThemeRequest, SetSlotHolderRequest, SlotHolderEntry, UpdateAvailability,
+    AuditEntry, AuditPage, AuditQuery, BlastRadius, Blocker, BotTemplateCard, BotUpdateRequest,
+    CatalogItem, CatalogPage, CatalogQuery, Change, ChangeKind, CompatibilityVerdict,
+    ConsentReceipt, ConsentRequirement, ContributionToggleView, CrashReportView, EffectiveIdentity,
+    EffectivePackage, EffectiveSet, HealthReportInput, HealthStatus, InstallHealth, LeaseCounts,
+    PackPlanRequest, PackPlanStepView, PackPlanView, PackView, PackageDetail, PartView,
+    PermissionDelta, PermissionRequirement, PermissionView, Plan, PlanEffect, PolicyVerdict,
+    ProfileKind, ProfileView, RegistrationCounts, ReleaseSummary, RestartScope, RevokeOutcome,
+    RevokeRequest, SafeModeEnter, SafeModeState, SetActiveThemeRequest, SetSlotHolderRequest,
+    SlotHolderEntry, UpdateAvailability,
 };
-use sqlx::Row as _;
 use crate::inbound::http::ports::{
     Caller, ErrorCode, ExtensionAuthority, ExtensionLifecycle, PortError, ProfileOwner, TeamRole,
 };
+use sqlx::Row as _;
 
 // ---------------------------------------------------------------------------- shared mapping
 
@@ -146,6 +148,7 @@ fn domain_change(change: Change) -> Result<models::Change, PortError> {
         capabilities: change.capabilities,
         settings: change.settings,
         ttl: change.ttl,
+        bot: change.bot,
     })
 }
 
@@ -161,6 +164,7 @@ fn wire_change(change: &models::Change) -> Result<Change, PortError> {
         capabilities: change.capabilities.clone(),
         settings: change.settings.clone(),
         ttl: change.ttl,
+        bot: change.bot.clone(),
     })
 }
 
@@ -249,6 +253,7 @@ fn wire_plan(plan: &models::Plan, new_dependencies: Vec<String>) -> Result<Plan,
                     package_id: blocked.package_id.as_str().to_owned(),
                 })
                 .collect(),
+            bot: plan.effect.bot.clone(),
         },
         consent: match plan.consent {
             ConsentNeed::Required => ConsentRequirement::Required,
@@ -416,6 +421,14 @@ fn catalog_item(
             None
         },
         policy,
+        bot: platform
+            .catalog()
+            .bot_template_of(&facts.package_id, &current.version)
+            .map(|template| BotTemplateCard {
+                name: (&template.name).into(),
+                description: (&template.description).into(),
+                avatar: template.avatar.as_str().to_owned(),
+            }),
     }
 }
 
@@ -962,6 +975,33 @@ impl ExtensionLifecycle for HttpLifecycle {
         }
     }
 
+    async fn template_bots(&self, caller: &Caller) -> Result<Vec<TemplateBot>, PortError> {
+        self.platform
+            .lifecycle()
+            .template_bots(&actor(&caller.user_id, ActorKind::Person))
+            .await
+            .map_err(lifecycle_failure)
+    }
+
+    async fn update_template_bot(
+        &self,
+        caller: &Caller,
+        bot: Uuid,
+        request: BotUpdateRequest,
+    ) -> Result<(), PortError> {
+        let version = Version::parse(&request.version).map_err(PortError::from)?;
+        self.platform
+            .lifecycle()
+            .update_template_bot(
+                &actor(&caller.user_id, ActorKind::Person),
+                bot,
+                &version,
+                &request.parts.into_iter().collect(),
+            )
+            .await
+            .map_err(lifecycle_failure)
+    }
+
     async fn profile_owner(&self, profile: Uuid) -> Result<Option<ProfileOwner>, PortError> {
         let row = sqlx::query!(
             r#"SELECT user_id, team_id FROM extension_profiles WHERE id = $1 AND deleted_at IS NULL"#,
@@ -1022,9 +1062,7 @@ impl ExtensionLifecycle for HttpLifecycle {
             let Some(current) = catalog.current_of(&pkg_id) else {
                 return Vec::new();
             };
-            catalog
-                .dependencies_of(&pkg_id, &current.version)
-                .to_vec()
+            catalog.dependencies_of(&pkg_id, &current.version).to_vec()
         });
         wire_plan(&plan, new_dependencies)
     }
@@ -1111,6 +1149,7 @@ impl ExtensionLifecycle for HttpLifecycle {
             restored: outcome.restored,
             restart: restart(outcome.restart_scope),
             active_version,
+            bot_id: outcome.bot_id,
         })
     }
 

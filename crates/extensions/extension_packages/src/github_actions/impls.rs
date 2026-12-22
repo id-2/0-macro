@@ -102,10 +102,7 @@ pub fn validate_github_https_url(url: &str) -> Result<String, ActionsError> {
         ));
     }
     let Some(scheme_sep) = url.find("://") else {
-        return Err(ActionsError::new(
-            "https_required",
-            "URL must use https://",
-        ));
+        return Err(ActionsError::new("https_required", "URL must use https://"));
     };
     if !url[..scheme_sep].eq_ignore_ascii_case("https") {
         return Err(ActionsError::new(
@@ -389,7 +386,10 @@ impl<T: HttpTransport> GithubActionsService<T> {
             "Accept".to_owned(),
             "application/vnd.github+json".to_owned(),
         );
-        headers.insert("User-Agent".to_owned(), "rox-github-actions/0.1.0".to_owned());
+        headers.insert(
+            "User-Agent".to_owned(),
+            "rox-github-actions/0.1.0".to_owned(),
+        );
         let resp = send_https(
             &self.transport,
             HttpRequest {
@@ -449,10 +449,7 @@ impl<T: HttpTransport> GithubActionsService<T> {
             .and_then(Value::as_u64)
             .unwrap_or(25)
             .clamp(1, 100);
-        let status_filter = input
-            .get("status")
-            .and_then(Value::as_str)
-            .unwrap_or("all");
+        let status_filter = input.get("status").and_then(Value::as_str).unwrap_or("all");
         let branch_filter = input.get("branch").and_then(Value::as_str).unwrap_or("");
         let mut path = format!("/repos/{repo}/actions/runs?per_page={limit}");
         if status_filter != "all" {

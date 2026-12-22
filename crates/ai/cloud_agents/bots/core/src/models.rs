@@ -9,6 +9,9 @@ use uuid::Uuid;
 pub use bot_id::BotId;
 /// Shared harness id used by agent-harness bindings.
 pub use harness_id::HarnessId;
+use harness_id::HarnessSlug;
+
+use crate::lifecycle::BotPause;
 
 /// Bot kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -127,6 +130,16 @@ pub struct Bot {
     pub deleted_at: Option<DateTime<Utc>>,
     /// Whether this bot runs as an AI agent: mentions and DMs start an agent session.
     pub has_agent: bool,
+}
+
+/// A bot in a channel's list.
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct ChannelBot {
+    /// The bot.
+    #[serde(flatten)]
+    pub bot: Bot,
+    /// Whether it is its owner's personal bot, which nobody else can summon.
+    pub personal: bool,
 }
 
 /// Minimal bot identity used when another domain presents a bot reference.
@@ -304,6 +317,33 @@ pub struct AgentMcpServer {
     pub server_name: String,
 }
 
+/// Most live personal bots a person may create, the default one included.
+/// Someone who had more when the limit came keeps them all.
+pub const MAX_PERSONAL_BOTS: usize = 6;
+
+/// The model every personal bot runs on.
+pub const PERSONAL_BOT_MODEL: &str = "openai/gpt-6-luna";
+
+/// The runtime slug a personal bot is created with.
+pub const PERSONAL_BOT_HARNESS: &str = "in-memory";
+
+/// Whether a runtime slug names Rox's built-in runtime.
+#[must_use]
+pub fn runs_on_built_in_runtime(harness: &str) -> bool {
+    matches!(
+        HarnessSlug::parse(harness),
+        Ok(HarnessSlug::InMemory | HarnessSlug::RoxInMemory)
+    )
+}
+
+/// Whether an agent is a personal bot: a user owns it and it runs on the
+/// built-in runtime. The `agent_configs_set_kind` trigger stores the same
+/// answer as `agent_configs.kind`.
+#[must_use]
+pub fn is_personal_agent(owner: &BotOwner, harness: &str) -> bool {
+    matches!(owner, BotOwner::User { .. }) && runs_on_built_in_runtime(harness)
+}
+
 /// A persisted user- or team-owned AI agent.
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct Agent {
@@ -315,8 +355,17 @@ pub struct Agent {
     pub harness: String,
     /// Registered harness the agent runs on, when `harness` is `macrod`.
     pub harness_id: Option<HarnessId>,
-    /// Model selected specifically for this agent.
-    pub default_model: String,
+    /// Model selected specifically for this agent. None for a personal bot:
+    /// Rox chooses its model and does not say which.
+    #[serde(default)]
+    pub default_model: Option<String>,
+    /// Whether this is its owner's personal bot, which counts toward their
+    /// limit and whose model and runtime Rox chooses.
+    #[serde(default)]
+    pub personal: bool,
+    /// Whether this is the personal bot its owner was given to start with.
+    #[serde(default)]
+    pub is_default: bool,
     /// Whether the agent is global or channel-specific.
     pub channel_scope: AgentChannelScope,
     /// Selected channel ids. Empty for a global agent.
@@ -334,6 +383,53 @@ pub struct Agent {
     /// Why the agent cannot run right now, or `None` while it can.
     #[serde(default)]
     pub stopped_reason: Option<AgentStoppedReason>,
+    /// When and by whom a personal bot was paused, or `None` while it works. A
+    /// paused bot still answers in its chats.
+    #[serde(default)]
+    pub paused: Option<BotPause>,
+}
+
+impl Agent {
+    /// The model the agent's sessions run on. For the runtime only: a personal
+    /// bot's model is never shown to anyone.
+    #[must_use]
+    pub fn run_model(&self) -> &str {
+        self.default_model.as_deref().unwrap_or(PERSONAL_BOT_MODEL)
+    }
+}
+
+/// What a user's request for their default bot found or created.
+#[derive(Debug, Clone)]
+pub struct DefaultBotClaim {
+    /// The bot this request created.
+    pub created: Option<Agent>,
+    /// The user's default bot while it is live. None when they already had
+    /// personal bots, or deleted it.
+    pub bot_id: Option<BotId>,
+    /// Whether an earlier request finished everything.
+    pub completed: bool,
+    /// The user's live personal bots, oldest first. Empty once completed.
+    pub personal_bot_ids: Vec<BotId>,
+}
+
+/// How far a user's default bot has come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DefaultBotState {
+    /// The bot's chat or its pin is still missing. Ask again to finish it.
+    Creating,
+    /// Nothing is left to do.
+    Ready,
+}
+
+/// A user's default bot, as the request that ensures it answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct DefaultBotStatus {
+    /// How far the bot has come.
+    pub state: DefaultBotState,
+    /// The default bot. Null when the user already had personal bots, or
+    /// deleted it: it is not created again.
+    pub bot_id: Option<BotId>,
 }
 
 /// An agent whose configuration was replaced.
@@ -386,7 +482,7 @@ pub struct CreateAgentRequest {
     pub instructions: String,
     /// Harness used to run the agent.
     pub harness: String,
-    /// Model selected specifically for this agent.
+    /// Model selected specifically for this agent. Ignored for a personal bot.
     pub default_model: String,
     /// Whether the agent is global or channel-specific.
     pub channel_scope: AgentChannelScope,
@@ -424,9 +520,9 @@ pub struct UpdateAgentRequest {
     pub avatar_url: Option<String>,
     /// Instructions supplied to the agent at the start of a conversation.
     pub instructions: String,
-    /// Harness used to run the agent.
+    /// Harness used to run the agent. Ignored for a personal bot.
     pub harness: String,
-    /// Model selected specifically for this agent.
+    /// Model selected specifically for this agent. Ignored for a personal bot.
     pub default_model: String,
     /// Whether the agent is global or channel-specific.
     pub channel_scope: AgentChannelScope,
@@ -464,7 +560,7 @@ pub struct AgentHarnessSelection {
 
 /// Where an agent can be mentioned: everywhere its owner can use it, or
 /// exactly the listed channels.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AgentChannelSelection {
     /// Whether the agent is global or channel-specific.
@@ -487,10 +583,10 @@ pub struct PatchAgentRequest {
     /// Replacement instructions, whole.
     #[serde(default)]
     pub instructions: Option<String>,
-    /// Replacement runtime.
+    /// Replacement runtime. Refused for a personal bot.
     #[serde(default)]
     pub harness: Option<AgentHarnessSelection>,
-    /// Replacement model.
+    /// Replacement model. Refused for a personal bot.
     #[serde(default)]
     pub default_model: Option<String>,
     /// Replacement channel availability.
@@ -540,7 +636,7 @@ impl PatchAgentRequest {
             harness,
             default_model: self
                 .default_model
-                .unwrap_or_else(|| current.default_model.clone()),
+                .unwrap_or_else(|| current.run_model().to_owned()),
             channel_scope,
             channel_ids,
             mcp: self.mcp.unwrap_or_else(|| current.mcp.clone()),

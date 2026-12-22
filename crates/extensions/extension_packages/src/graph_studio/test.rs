@@ -81,7 +81,9 @@ fn runs_valid_graph_and_reports_timeline_status() {
     let listed = studio.tool_list(&json!({ "status": "valid" })).unwrap();
     assert_eq!(listed["graphs"].as_array().unwrap().len(), 1);
 
-    let run = studio.tool_run(&json!({ "graphId": "release-flow" })).unwrap();
+    let run = studio
+        .tool_run(&json!({ "graphId": "release-flow" }))
+        .unwrap();
     let run_id = run["runId"].as_str().unwrap();
     assert_eq!(
         serde_json::from_value::<RunStatus>(run["status"].clone()).unwrap(),

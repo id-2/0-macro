@@ -5,7 +5,11 @@ use ai_toolset::{
     AsyncTool, RequestContext, ServiceContext, ToolAnnotated, ToolAnnotations, ToolResult,
 };
 use async_trait::async_trait;
-use bots_core::{models::BotId, ports::BotService};
+use bots_core::{
+    models::BotId,
+    ports::BotService,
+    proposals::{BotChangeGate, RequestedChange},
+};
 use entity_access_core::ports::EntityAccessService;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -40,7 +44,7 @@ pub struct ManageBotChannelAccessResponse {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "ManageBotChannelAccess",
-    description = "Grant or revoke a manageable bot's access to one channel. Granting requires the current user to be a channel member. Both actions require the user to own the bot or belong to its owning team; revoking still works after the manager leaves the channel. Granting access creates that channel's webhook URL; revoking access disables posting to that channel. Use only after the user asks to change bot access."
+    description = "Grant or revoke a manageable bot's access to one channel. Granting requires the current user to be a channel member. Both actions require the user to own the bot or belong to its owning team; revoking still works after the manager leaves the channel. Granting access creates that channel's webhook URL; revoking access disables posting to that channel. Use only after the user asks to change bot access. Granting a personal bot access is proposed to its owner instead of being done."
 )]
 pub struct ManageBotChannelAccess {
     /// Bot to add or remove.
@@ -61,7 +65,7 @@ impl ToolAnnotated for ManageBotChannelAccess {
 #[async_trait]
 impl<Svc, AccessSvc> AsyncTool<BotToolContext<Svc, AccessSvc>> for ManageBotChannelAccess
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     type Output = ManageBotChannelAccessResponse;
@@ -86,6 +90,10 @@ where
             BotChannelAccessAction::Grant => {
                 let access = service_context
                     .require_channel_member(&request_context, self.channel_id)
+                    .await?;
+                let change = RequestedChange::JoinChannel(bot_id, self.channel_id);
+                service_context
+                    .hold_for_owner(&request_context, "grant bot channel access", change)
                     .await?;
                 service_context
                     .service

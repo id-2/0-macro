@@ -15,7 +15,7 @@ import {
   usePatchTeamMutation,
 } from '@queries/team/teams';
 import type { Team as TeamSummary } from '@service-auth/generated/schemas/team';
-import { Button, CopyButton, Dialog, Panel, Tabs, Tooltip } from '@ui';
+import { Button, CopyButton, cn, Dialog, Panel, Tabs, Tooltip } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
 import { createSignal, Show } from 'solid-js';
 import {
@@ -24,12 +24,13 @@ import {
   SettingsRow,
   SettingsSection,
 } from './primitives';
-import { teamNameSchema, useTeamViewer } from './Team';
+import { TEAM_NAME_MAX_LENGTH, teamNameSchema, useTeamViewer } from './Team';
 import {
   buildTeamTaskAutolinkTargetUrl,
   getTeamSlugError,
   normalizeTeamSlugInput,
 } from './teamSlug';
+import { TeamBotLimits } from './views/team-bot-limits';
 
 /** Disabled field shown to non-owners, with a tooltip explaining why it's locked.
  *  The muted look comes from `settings-input`'s `:disabled` styling. */
@@ -110,6 +111,18 @@ export function TeamGeneral(props: { team: TeamSummary }) {
   const hasTeamNameChanged = () => {
     const editing = editingTeamName();
     return editing !== undefined && editing.trim() !== props.team.name;
+  };
+  const teamNameError = () => {
+    const editing = editingTeamName();
+    if (editing === undefined) return undefined;
+    const parsed = teamNameSchema.safeParse(editing);
+    return parsed.success ? undefined : parsed.error.issues[0]?.message;
+  };
+  const teamNameCountColor = () => {
+    const len = teamNameValue().trim().length;
+    if (len > TEAM_NAME_MAX_LENGTH) return 'text-failure-ink';
+    if (len > TEAM_NAME_MAX_LENGTH - 10) return 'text-alert-ink';
+    return 'text-ink-muted';
   };
 
   const teamSlugValue = () => editingTeamSlug() ?? props.team.slug;
@@ -282,30 +295,44 @@ export function TeamGeneral(props: { team: TeamSummary }) {
                 }
               >
                 <div class="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={teamNameValue()}
-                    onInput={(e) => setEditingTeamName(e.currentTarget.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        if (hasTeamNameChanged() && editingTeamName()?.trim()) {
-                          handleSaveTeamName();
+                  <div class="flex flex-col items-end gap-1 min-w-0">
+                    <input
+                      type="text"
+                      value={teamNameValue()}
+                      onInput={(e) => setEditingTeamName(e.currentTarget.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          if (hasTeamNameChanged() && !teamNameError()) {
+                            handleSaveTeamName();
+                          }
+                        } else if (e.key === 'Escape') {
+                          handleCancelTeamNameEdit();
+                          e.currentTarget.blur();
                         }
-                      } else if (e.key === 'Escape') {
-                        handleCancelTeamNameEdit();
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    placeholder="Enter team name"
-                    class="settings-input w-56 mobile:w-32"
-                  />
+                      }}
+                      placeholder="Enter team name"
+                      class="settings-input w-56 mobile:w-32"
+                      aria-invalid={!!teamNameError()}
+                    />
+                    <Show when={editingTeamName() !== undefined}>
+                      <div class="flex w-full items-center justify-between gap-2 text-xs">
+                        <Show when={teamNameError()} fallback={<span />}>
+                          <span class="text-failure-ink">
+                            {teamNameError()}
+                          </span>
+                        </Show>
+                        <span class={cn('tabular-nums', teamNameCountColor())}>
+                          {teamNameValue().length}/{TEAM_NAME_MAX_LENGTH}
+                        </span>
+                      </div>
+                    </Show>
+                  </div>
                   <Show when={hasTeamNameChanged()}>
                     <SaveCancelButtons
                       onSave={handleSaveTeamName}
                       onCancel={handleCancelTeamNameEdit}
                       saveDisabled={
-                        patchTeamMutation.isPending ||
-                        !editingTeamName()?.trim()
+                        patchTeamMutation.isPending || !!teamNameError()
                       }
                       pending={patchTeamMutation.isPending}
                     />
@@ -413,6 +440,9 @@ export function TeamGeneral(props: { team: TeamSummary }) {
             </Show>
           </SettingsCard>
         </SettingsSection>
+        <Show when={isAdminOrOwner()}>
+          <TeamBotLimits teamId={props.team.id} />
+        </Show>
       </SettingsPage>
 
       <Dialog

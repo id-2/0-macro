@@ -118,10 +118,27 @@ where
                 AgentMcpServers::OwnerConnections,
             ),
         };
+        // A personal bot acts with its owner's access, so it opens for nobody
+        // else, whoever let the request through.
+        let personal_owner = if bot_id::is_system_bot(bot_id) {
+            None
+        } else {
+            self.inner
+                .sessions
+                .session_bot(bot_id)
+                .await?
+                .personal_owner
+        };
+        if personal_owner
+            .as_ref()
+            .is_some_and(|owner| !request.owner.is_user(owner))
+        {
+            return Err(agent_session_core::error::AgentSessionError::Forbidden);
+        }
         // A caller's pick outranks the persona's: choosing a model or
         // instructions on the way in is choosing what this session runs
-        // under, for its whole life.
-        let requested_model = request.model;
+        // under, for its whole life. A personal bot's model is Rox's choice.
+        let requested_model = request.model.filter(|_| personal_owner.is_none());
         let model = requested_model.clone().unwrap_or(model);
         let instructions = request.instructions.or(persona_instructions);
         tracing::Span::current().record("agent.session.model", &model);

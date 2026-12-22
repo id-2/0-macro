@@ -276,7 +276,9 @@ pub fn parse_plain_sql_dump(document_id: &str, filename: &str, sql_text: &str) -
     let mut tables = Vec::new();
     for cap in create_re.captures_iter(sql_text) {
         let Some(full) = cap.get(0) else { continue };
-        let Some(name_match) = cap.get(1) else { continue };
+        let Some(name_match) = cap.get(1) else {
+            continue;
+        };
         let open_paren = full.end() - 1;
         let bytes = sql_text.as_bytes();
         let mut depth = 0usize;
@@ -309,7 +311,9 @@ pub fn parse_plain_sql_dump(document_id: &str, filename: &str, sql_text: &str) -
             }
             i += 1;
         }
-        let Some(close_idx) = close_paren else { continue };
+        let Some(close_idx) = close_paren else {
+            continue;
+        };
         let body = &sql_text[open_paren + 1..close_idx];
         let segments: Vec<&str> = name_match.as_str().split('.').collect();
         let table_name = unquote_ident(segments.last().copied().unwrap_or(""));
@@ -378,7 +382,11 @@ pub fn parse_plain_sql_dump(document_id: &str, filename: &str, sql_text: &str) -
 
     let dump_format = if has_pgdump_magic(sql_text.as_bytes()) {
         "custom-archive"
-    } else if !tables.is_empty() || sql_text.to_ascii_lowercase().contains("postgresql database dump") {
+    } else if !tables.is_empty()
+        || sql_text
+            .to_ascii_lowercase()
+            .contains("postgresql database dump")
+    {
         "plain-sql"
     } else {
         "unknown"
@@ -402,7 +410,10 @@ pub fn parse_plain_sql_dump(document_id: &str, filename: &str, sql_text: &str) -
 pub fn validate_read_only_sql(raw: &str) -> Result<String, PackageError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(PackageError::new("readonly_violation", "SQL query is empty"));
+        return Err(PackageError::new(
+            "readonly_violation",
+            "SQL query is empty",
+        ));
     }
     if trimmed.len() > MAX_SQL_BYTES {
         return Err(PackageError::new(
@@ -611,10 +622,7 @@ pub fn neutralize_csv_formula(raw: &str) -> String {
     if raw.is_empty() {
         return String::new();
     }
-    if matches!(
-        raw.as_bytes()[0],
-        b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r'
-    ) {
+    if matches!(raw.as_bytes()[0], b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r') {
         return format!("'{raw}");
     }
     if let Some(ch) = raw.trim_start().as_bytes().first()
@@ -705,8 +713,7 @@ fn find_keyword_outside_quotes(lower_sql: &str, keyword: &str) -> Option<usize> 
         }
         if bytes[i..].starts_with(kw) {
             let prev_ok = i == 0 || bytes[i - 1].is_ascii_whitespace();
-            let next_ok =
-                i + kw.len() == bytes.len() || bytes[i + kw.len()].is_ascii_whitespace();
+            let next_ok = i + kw.len() == bytes.len() || bytes[i + kw.len()].is_ascii_whitespace();
             if prev_ok && next_ok {
                 return Some(i);
             }
@@ -887,7 +894,10 @@ fn evaluate_simple_select(
             .iter()
             .position(|c| c.eq_ignore_ascii_case(&col_name))
             .ok_or_else(|| {
-                PackageError::new("unknown_column", format!("Unknown ORDER BY column: {col_name}"))
+                PackageError::new(
+                    "unknown_column",
+                    format!("Unknown ORDER BY column: {col_name}"),
+                )
             })?;
         working.sort_by(|a, b| {
             let ord = cmp_values(
@@ -904,12 +914,11 @@ fn evaluate_simple_select(
         let mut indices = Vec::new();
         let mut names = Vec::new();
         for item in split_top_level_commas(proj_raw) {
-            let (col_part, alias_part) =
-                if let Some(pos) = item.to_ascii_lowercase().find(" as ") {
-                    (item[..pos].trim(), Some(item[pos + 4..].trim()))
-                } else {
-                    (item.as_str(), None)
-                };
+            let (col_part, alias_part) = if let Some(pos) = item.to_ascii_lowercase().find(" as ") {
+                (item[..pos].trim(), Some(item[pos + 4..].trim()))
+            } else {
+                (item.as_str(), None)
+            };
             let col_name = unquote_ident(col_part);
             let idx = columns
                 .iter()
@@ -1185,8 +1194,11 @@ impl PostgresViewer {
         let eff_limit = sql_limit.map(|l| l.clamp(1, limit)).unwrap_or(limit);
         let eff_offset = sql_offset.map(|o| o.min(MAX_OFFSET)).unwrap_or(offset);
         let total = out_rows.len();
-        let mut selected: Vec<Vec<Value>> =
-            out_rows.into_iter().skip(eff_offset).take(eff_limit).collect();
+        let mut selected: Vec<Vec<Value>> = out_rows
+            .into_iter()
+            .skip(eff_offset)
+            .take(eff_limit)
+            .collect();
         let mut truncated_by_bytes = false;
 
         loop {

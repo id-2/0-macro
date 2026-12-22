@@ -66,6 +66,9 @@ impl AgentSessionNotificationRecipient for Recipient {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+    async fn runs_personal_bot(&self, _: AgentSessionId) -> SessionResult<bool> {
+        unreachable!()
+    }
 }
 
 #[tokio::test]

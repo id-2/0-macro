@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.calendar-keeper",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Calendar Keeper",
+        "summary": "Notices overlaps, days without a break and meetings that have lost their purpose."
+      },
+      "ru": {
+        "name": "Порядок в календаре",
+        "summary": "Замечает накладки, дни без перерыва и встречи, которые потеряли смысл."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "calendar"
+    ]
+  }
+}

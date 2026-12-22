@@ -47,4 +47,4 @@ From `apps/web`:
 
 - `bun run test --project app src/features/agents-view`
 
-Docs: [AI chat walkthrough](../../../../../docs/agent-guide/ai-chat.md).
+Docs: [personal bots](../../../../../docs/architecture/personal-bots.md), [AI chat walkthrough](../../../../../docs/agent-guide/ai-chat.md).

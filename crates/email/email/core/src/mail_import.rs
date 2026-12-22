@@ -213,6 +213,12 @@ pub trait ImportRepository: Send + Sync + 'static {
         actor: &RoxUserIdStr<'static>,
         id: Uuid,
     ) -> impl Future<Output = Result<ImportJob, ImportError>> + Send;
+    fn get_item(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        key: &str,
+    ) -> impl Future<Output = Result<ImportItemSnapshot, ImportError>> + Send;
     fn control(
         &self,
         actor: &RoxUserIdStr<'static>,
@@ -225,7 +231,8 @@ pub trait ImportRepository: Send + Sync + 'static {
         id: Uuid,
         key: &str,
         blobs: &[ImportBlob],
-    ) -> impl Future<Output = Result<Option<ImportJob>, ImportError>> + Send;
+        receipt: ImportReceiptKind,
+    ) -> impl Future<Output = Result<Option<ImportUploadReceipt>, ImportError>> + Send;
     fn commit(
         &self,
         actor: &RoxUserIdStr<'static>,
@@ -233,7 +240,8 @@ pub trait ImportRepository: Send + Sync + 'static {
         key: &str,
         message: Message,
         blobs: &[ImportBlob],
-    ) -> impl Future<Output = Result<ImportJob, ImportError>> + Send;
+        receipt: ImportReceiptKind,
+    ) -> impl Future<Output = Result<ImportUploadReceipt, ImportError>> + Send;
     fn failed(
         &self,
         actor: &RoxUserIdStr<'static>,
@@ -296,6 +304,15 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
     ) -> Result<ImportJob, ImportError> {
         self.repository.get(actor, id).await
     }
+    pub async fn get_item(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        key: &str,
+    ) -> Result<ImportItemReceipt, ImportError> {
+        Ok(self.repository.get_item(actor, id, key).await?.receipt)
+    }
+
     pub async fn control(
         &self,
         actor: &RoxUserIdStr<'static>,
@@ -310,13 +327,35 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
         id: Uuid,
         key: &str,
         bytes: Vec<u8>,
-    ) -> Result<ImportJob, ImportError> {
-        let job = self.repository.get(actor, id).await?;
-        let item = job
-            .entries
-            .iter()
-            .find(|item| item.entry.key == key)
-            .ok_or(ImportError::NotFound)?;
+        receipt: ImportReceiptKind,
+    ) -> Result<ImportUploadReceipt, ImportError> {
+        let (existing, fallback_received_at) = match receipt {
+            ImportReceiptKind::Job => {
+                let job = self.repository.get(actor, id).await?;
+                let fallback = job.fallback_received_at;
+                (ImportUploadReceipt::Job(job), fallback)
+            }
+            ImportReceiptKind::Item => {
+                let snapshot = self.repository.get_item(actor, id, key).await?;
+                (
+                    ImportUploadReceipt::Item(snapshot.receipt),
+                    snapshot.fallback_received_at,
+                )
+            }
+        };
+        let (target, job_state, item) = match &existing {
+            ImportUploadReceipt::Job(job) => {
+                let item = job
+                    .entries
+                    .iter()
+                    .find(|item| item.entry.key == key)
+                    .ok_or(ImportError::NotFound)?;
+                (job.target_link_id, job.state, item)
+            }
+            ImportUploadReceipt::Item(receipt) => {
+                (receipt.target_link_id, receipt.job_state, &receipt.item)
+            }
+        };
         if matches!(
             item.state,
             ImportItemState::Imported | ImportItemState::Failed
@@ -334,10 +373,25 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
             .await
             .map_err(|_| ImportError::Infrastructure)??;
             // A lost HTTP response or a later user edit must never run the writer again.
-            return Ok(job);
+            return Ok(existing);
         }
-        require_running(job.state)?;
-        let result = self.upload_pending(actor, &job, &item.entry, bytes).await;
+
+        require_running(job_state)?;
+        let entry = item.entry.clone();
+        drop(existing);
+        let result = self
+            .upload_pending(
+                actor,
+                UploadOccurrence {
+                    job_id: id,
+                    target_link_id: target,
+                    fallback_received_at,
+                    entry,
+                },
+                bytes,
+                receipt,
+            )
+            .await;
         if let Err(error) = &result {
             if matches!(
                 error,
@@ -362,10 +416,10 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
     async fn upload_pending(
         &self,
         actor: &RoxUserIdStr<'static>,
-        job: &ImportJob,
-        entry: &ImportEntry,
+        occurrence: UploadOccurrence,
         bytes: Vec<u8>,
-    ) -> Result<ImportJob, ImportError> {
+        receipt: ImportReceiptKind,
+    ) -> Result<ImportUploadReceipt, ImportError> {
         // Own the bytes and permit on the blocking worker. Cancelling the HTTP
         // future cannot free a slot while its MIME parsing is still running.
         let permit = self
@@ -374,19 +428,23 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
             .try_acquire_owned()
             .map_err(|_| ImportError::Busy)?;
         let parser = self.parser.clone();
-        let work_entry = entry.clone();
-        let (target, id, fallback) = (job.target_link_id, job.id, job.fallback_received_at);
-        let (message, objects, _permit) = tokio::task::spawn_blocking(move || {
-            verify_bytes(&work_entry, &bytes)?;
-            let parsed = parser.parse(target, id, &work_entry, fallback, &bytes)?;
+        let UploadOccurrence {
+            job_id: id,
+            target_link_id: target,
+            fallback_received_at: fallback,
+            entry,
+        } = occurrence;
+        let (message, objects, entry, _permit) = tokio::task::spawn_blocking(move || {
+            verify_bytes(&entry, &bytes)?;
+            let parsed = parser.parse(target, id, &entry, fallback, &bytes)?;
             // Fresh attempt identity keeps an earlier attempt's delayed
             // garbage collector away from this upload's objects.
             let attempt = rox_uuid::generate_uuid_v7();
-            let mut objects = vec![object(id, &work_entry.key, attempt, None, bytes)?];
+            let mut objects = vec![object(id, &entry.key, attempt, None, bytes)?];
             for (part, bytes) in parsed.attachments {
-                objects.push(object(id, &work_entry.key, attempt, Some(part), bytes)?);
+                objects.push(object(id, &entry.key, attempt, Some(part), bytes)?);
             }
-            Ok::<_, ImportError>((parsed.message, objects, permit))
+            Ok::<_, ImportError>((parsed.message, objects, entry, permit))
         })
         .await
         .map_err(|_| ImportError::Infrastructure)??;
@@ -396,7 +454,7 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
             .collect();
         if let Some(existing) = self
             .repository
-            .stage(actor, job.id, &entry.key, &references)
+            .stage(actor, id, &entry.key, &references, receipt)
             .await?
         {
             return Ok(existing);
@@ -412,9 +470,16 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
         .await
         .map_err(|_| ImportError::Infrastructure)??;
         self.repository
-            .commit(actor, job.id, &entry.key, message, &references)
+            .commit(actor, id, &entry.key, message, &references, receipt)
             .await
     }
+}
+
+struct UploadOccurrence {
+    job_id: Uuid,
+    target_link_id: Uuid,
+    fallback_received_at: DateTime<Utc>,
+    entry: ImportEntry,
 }
 
 fn verify_bytes(entry: &ImportEntry, bytes: &[u8]) -> Result<(), ImportError> {

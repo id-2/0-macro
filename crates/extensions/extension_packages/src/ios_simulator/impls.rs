@@ -418,7 +418,9 @@ impl<E: IosSimulatorExecutor> IosSimulatorService<E> {
                 return Err(IosSimError::invalid_input("text exceeds 512 bytes"));
             }
             Some(s) if s.contains('\0') => {
-                return Err(IosSimError::invalid_input("text must not contain NUL bytes"));
+                return Err(IosSimError::invalid_input(
+                    "text must not contain NUL bytes",
+                ));
             }
             Some(s) => Some(s.to_owned()),
             None => None,
@@ -453,8 +455,14 @@ impl<E: IosSimulatorExecutor> IosSimulatorService<E> {
         let request = SimulatorActionRequest {
             udid: udid.clone(),
             kind,
-            x: input.get("x").and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok()),
-            y: input.get("y").and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok()),
+            x: input
+                .get("x")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok()),
+            y: input
+                .get("y")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok()),
             text,
             orientation,
             appearance,
@@ -467,7 +475,14 @@ impl<E: IosSimulatorExecutor> IosSimulatorService<E> {
                 } else {
                     "action executed".to_owned()
                 };
-                self.record_audit(session_id, &udid, actor, kind, AuditOutcome::Recorded, detail);
+                self.record_audit(
+                    session_id,
+                    &udid,
+                    actor,
+                    kind,
+                    AuditOutcome::Recorded,
+                    detail,
+                );
                 Ok(value)
             }
             Err(err) => {

@@ -205,7 +205,13 @@ pub fn validate_graph(graph: &WorkflowGraph) -> Vec<ValidationIssue> {
 
     for node in &graph.nodes {
         if state.get(node.id.as_str()).copied().unwrap_or(0) == 0 {
-            dfs(node.id.as_str(), &adj, &mut state, &mut stack, &mut cycle_nodes);
+            dfs(
+                node.id.as_str(),
+                &adj,
+                &mut state,
+                &mut stack,
+                &mut cycle_nodes,
+            );
         }
     }
     if !cycle_nodes.is_empty() {
@@ -238,10 +244,7 @@ impl GraphStudio {
     }
 
     pub fn tool_list(&self, input: &Value) -> Result<Value, PackageError> {
-        let status_filter = input
-            .get("status")
-            .and_then(Value::as_str)
-            .unwrap_or("all");
+        let status_filter = input.get("status").and_then(Value::as_str).unwrap_or("all");
         let limit = input
             .get("limit")
             .and_then(Value::as_u64)
@@ -322,8 +325,8 @@ impl GraphStudio {
             },
             steps,
         };
-        let payload = serde_json::to_value(&run)
-            .map_err(|e| PackageError::new("internal", e.to_string()))?;
+        let payload =
+            serde_json::to_value(&run).map_err(|e| PackageError::new("internal", e.to_string()))?;
         self.runs.insert(run_id, run);
         Ok(payload)
     }

@@ -88,9 +88,13 @@ pub struct ThemeValidationReport {
 pub fn parse_color_linear_srgb(raw: &str) -> Option<(f64, f64, f64)> {
     let trimmed = raw.trim().to_ascii_lowercase();
     if let Some(hex) = trimmed.strip_prefix('#') {
-        return parse_hex_srgb(hex).map(|(r, g, b)| (srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b)));
+        return parse_hex_srgb(hex)
+            .map(|(r, g, b)| (srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b)));
     }
-    if let Some(inner) = trimmed.strip_prefix("rgb(").and_then(|s| s.strip_suffix(')')) {
+    if let Some(inner) = trimmed
+        .strip_prefix("rgb(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
         let parts: Vec<&str> = inner
             .split(|c: char| c == ',' || c.is_ascii_whitespace())
             .filter(|part| !part.is_empty())
@@ -103,12 +107,11 @@ pub fn parse_color_linear_srgb(raw: &str) -> Option<(f64, f64, f64)> {
         let b = parts[2].parse::<f64>().ok()?.clamp(0.0, 255.0) / 255.0;
         return Some((srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b)));
     }
-    if let Some(inner) = trimmed.strip_prefix("oklch(").and_then(|s| s.strip_suffix(')')) {
-        let parts: Vec<&str> = inner
-            .split('/')
-            .next()?
-            .split_whitespace()
-            .collect();
+    if let Some(inner) = trimmed
+        .strip_prefix("oklch(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        let parts: Vec<&str> = inner.split('/').next()?.split_whitespace().collect();
         if parts.len() != 3 {
             return None;
         }
@@ -141,7 +144,11 @@ fn parse_hex_srgb(hex: &str) -> Option<(f64, f64, f64)> {
             let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
             let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
             let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-            Some((f64::from(r) / 255.0, f64::from(g) / 255.0, f64::from(b) / 255.0))
+            Some((
+                f64::from(r) / 255.0,
+                f64::from(g) / 255.0,
+                f64::from(b) / 255.0,
+            ))
         }
         _ => None,
     }
@@ -289,7 +296,10 @@ pub fn theme_css_vars(tokens: &ThemeTokenMap) -> Vec<(String, String)> {
 pub fn index_theme_specs(
     specs: impl IntoIterator<Item = ThemeContributionSpec>,
 ) -> BTreeMap<String, ThemeContributionSpec> {
-    specs.into_iter().map(|spec| (spec.id.clone(), spec)).collect()
+    specs
+        .into_iter()
+        .map(|spec| (spec.id.clone(), spec))
+        .collect()
 }
 
 /// Extract WCAG-validated theme specifications from an [`extension_manifest::ExtensionManifest`].
@@ -333,8 +343,7 @@ mod test {
         let rgb_bw = contrast_ratio("rgb(0, 0, 0)", "rgb(255, 255, 255)").expect("rgb contrast");
         assert!((rgb_bw - 21.0).abs() < 0.01);
 
-        let oklch_bw =
-            contrast_ratio("oklch(0 0 0)", "oklch(1 0 0)").expect("oklch contrast");
+        let oklch_bw = contrast_ratio("oklch(0 0 0)", "oklch(1 0 0)").expect("oklch contrast");
         assert!((oklch_bw - 21.0).abs() < 0.01);
 
         let low = contrast_ratio("#777777", "#ffffff").expect("low contrast");
@@ -354,7 +363,10 @@ mod test {
         let mut bad = ThemeTokenMap::new();
         bad.insert("--ink".to_owned(), "#999999".to_owned());
         bad.insert("--panel".to_owned(), "#ffffff".to_owned());
-        bad.insert("--accent".to_owned(), "red; background:url(https://x)".to_owned());
+        bad.insert(
+            "--accent".to_owned(),
+            "red; background:url(https://x)".to_owned(),
+        );
         let bad_report = validate_theme_contrast(&bad, DEFAULT_CONTRAST_PAIRS);
         assert!(!bad_report.valid);
         assert!(bad_report.errors.len() >= 2);

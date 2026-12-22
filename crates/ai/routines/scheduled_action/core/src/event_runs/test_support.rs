@@ -47,6 +47,7 @@ pub fn configuration() -> EventActionConfiguration {
         .unwrap(),
         activated_at: Utc::now() - chrono::Duration::days(1),
         parent_id: None,
+        bot: None,
     }
 }
 
@@ -55,7 +56,8 @@ pub fn pending(configuration: &EventActionConfiguration) -> PendingEventRun {
         action_id: configuration.action_id,
         revision: configuration.revision,
         event: incoming().normalize().unwrap(),
-        admitted_at: Utc::now(),
+        retried_since: Utc::now(),
+        condition_met: false,
         traceparent: None,
     }
 }
@@ -249,7 +251,8 @@ impl EventRunRepository for Repo {
             action_id: id,
             revision,
             event: event.clone(),
-            admitted_at: Utc::now(),
+            retried_since: Utc::now(),
+            condition_met: false,
             traceparent: None,
         };
         if state.pending.iter().any(|p| p.key() == pending.key())
@@ -304,6 +307,47 @@ impl EventRunRepository for Repo {
             .cloned()
             .collect())
     }
+    async fn queued_runs(
+        &self,
+        action_id: Uuid,
+        limit: PageSize,
+    ) -> Result<Vec<PendingEventRun>, Report> {
+        let state = self.0.lock().unwrap();
+        Ok(state
+            .pending
+            .iter()
+            .filter(|p| p.action_id == action_id)
+            .take(limit.get().into())
+            .cloned()
+            .collect())
+    }
+    async fn join_queued(
+        &self,
+        action_id: Uuid,
+        token: ClaimToken,
+        events: &[EventId],
+    ) -> Result<Vec<EventId>, Report> {
+        let mut state = self.0.lock().unwrap();
+        assert!(state.started.iter().any(|(_, claim, _)| *claim == token));
+        let mut joined = Vec::new();
+        for event_id in events {
+            let key = EventRunKey {
+                action_id,
+                event_id: *event_id,
+            };
+            if let Some(index) = state.pending.iter().position(|p| p.key() == key) {
+                state.pending.remove(index);
+                state.finished.push((
+                    key,
+                    EventRunOutcome::Cancelled {
+                        reason: CancellationReason::JoinedRun,
+                    },
+                ));
+                joined.push(*event_id);
+            }
+        }
+        Ok(joined)
+    }
     async fn claim(
         &self,
         run: AuthorizedEventRun,
@@ -356,6 +400,7 @@ impl EventRunRepository for Repo {
         }
         Ok(Some(ClaimedEventRun {
             run,
+            joined: Vec::new(),
             token,
             started_at,
             deadline,
@@ -381,6 +426,7 @@ impl EventRunRepository for Repo {
                 suggestion_id: None,
                 description: String::new(),
                 sub_routine: None,
+                bot: None,
             },
         }))
     }
@@ -466,7 +512,10 @@ pub struct Executor {
     pub calls: Mutex<Vec<EventRunKey>>,
     /// The claim each run executed under, which is its id.
     pub tokens: Mutex<Vec<ClaimToken>>,
+    /// The other events each run took.
+    pub joined: Mutex<Vec<Vec<EventId>>>,
     pub outcomes: Mutex<VecDeque<EventRunOutcome>>,
+    pub unfinished: Mutex<Option<Unfinished>>,
 }
 impl EventExecutor for Executor {
     async fn execute(
@@ -476,6 +525,8 @@ impl EventExecutor for Executor {
     ) -> EventExecutionResult {
         self.calls.lock().unwrap().push(run.run.pending.key());
         self.tokens.lock().unwrap().push(run.token);
+        let joined = run.joined.iter().map(EventReference::event_id).collect();
+        self.joined.lock().unwrap().push(joined);
         assert!(run.run.access.authorizes(&user(), &run.run.pending.event));
         EventExecutionResult {
             outcome: self
@@ -485,6 +536,7 @@ impl EventExecutor for Executor {
                 .pop_front()
                 .unwrap_or(EventRunOutcome::Succeeded),
             record: None,
+            unfinished: *self.unfinished.lock().unwrap(),
         }
     }
 }
@@ -503,11 +555,11 @@ impl EventConditionCheck for Conditions {
         owner: &RoxUserIdStr<'static>,
         run: &AuthorizedEventRun,
         conditions: &[jev_classifier_core::YesNoQuestion],
-        usage: ai_usage_core::RoutineUsage,
+        usage: ai_usage_core::UsageContext,
     ) -> Result<ConditionVerdict, ConditionError> {
         assert!(run.access.authorizes(owner, &run.pending.event));
         self.calls.lock().unwrap().push(conditions.to_vec());
-        self.usages.lock().unwrap().push(usage);
+        self.usages.lock().unwrap().extend(usage.routine);
         self.verdicts
             .lock()
             .unwrap()

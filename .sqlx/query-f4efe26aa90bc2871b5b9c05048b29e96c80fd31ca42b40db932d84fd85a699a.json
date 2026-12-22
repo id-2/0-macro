@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.condition_met,\n                   GREATEST(r.admitted_at, a.postponed_until) AS \"retried_since!\", r.traceparent\n            FROM scheduled_action_event_run r\n            JOIN scheduled_action a ON a.id = r.action_id\n            WHERE r.action_id = $1 AND r.state = 'pending'\n            ORDER BY r.admission_order LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "action_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "event_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "configuration_revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "event_context",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "condition_met",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "retried_since!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "traceparent",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "f4efe26aa90bc2871b5b9c05048b29e96c80fd31ca42b40db932d84fd85a699a"
+}

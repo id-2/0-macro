@@ -4,7 +4,11 @@ import {
 } from '@core/component/AI/constant/model-channels';
 import { modelLabel } from '@core/component/AI/constant/model-label';
 import { createMemo } from 'solid-js';
-import { ROX_PERSONA_ID, type RosterAgent } from '../core/roster';
+import {
+  isPersonalBot,
+  ROX_PERSONA_ID,
+  type RosterAgent,
+} from '../core/roster';
 import { UnifiedModelSelector } from '../model-selector';
 import { createComposerModels } from '../queries/composer-models';
 
@@ -28,8 +32,7 @@ export function AgentModelPicker(props: {
   onCreate: () => void;
 }) {
   const selectedCatalog = createComposerModels(() => props.selected);
-  const macro = () =>
-    props.agents.find((agent) => agent.id === ROX_PERSONA_ID);
+  const macro = () => props.agents.find((agent) => agent.id === ROX_PERSONA_ID);
   const macroCatalog = createComposerModels(macro);
   const models = createMemo(() =>
     selectedCatalog.models().map((option) => ({
@@ -48,16 +51,18 @@ export function AgentModelPicker(props: {
     )
   );
 
+  /** The host's choice; none for a personal bot, whose model Rox chooses. */
+  const modelOverride = () =>
+    isPersonalBot(props.selected) ? undefined : props.modelOverride;
   /** The concrete model the choice runs on now, for the trigger's name and logo. */
   const model = () =>
-    resolveSelection(props.modelOverride, selectedCatalog.models()) ??
+    resolveSelection(modelOverride(), selectedCatalog.models()) ??
     props.selected?.defaultModel ??
     selectedCatalog.currentModel();
   // A host that saves resolved ids never holds a channel, so its newest
   // release reads as the row of the channel it was picked from.
   const selection = () => {
-    if (props.modelOverride && !props.resolveChannels)
-      return props.modelOverride;
+    if (modelOverride() && !props.resolveChannels) return modelOverride();
     const current = model();
     // Read against the selected agent's own list (Cursor's for Cursor).
     return current ? selectionForModel(current, models()) : undefined;

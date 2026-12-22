@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 const TEAM_TASKS: &str = include_str!("../fixtures/rox.team-tasks.json");
 const INTERACTIVE_ANSWERS: &str = include_str!("../fixtures/rox.interactive-answers.json");
 const WORK_PROGRESS: &str = include_str!("../fixtures/rox.work-progress.json");
+const INBOX_BOT: &str = include_str!("../fixtures/rox.bots.inbox.json");
+const COMPATIBILITY_CASES: &str = include_str!("../fixtures/compatibility-cases.json");
 
 fn fixture(text: &str) -> Value {
     serde_json::from_str(text).expect("fixtures are JSON")
@@ -13,7 +15,7 @@ fn fixture(text: &str) -> Value {
 fn host() -> HostFacts {
     HostFacts {
         rox: RoxVersion::parse("2026.4.28.0").unwrap(),
-        sdk: SemVer::sdk(),
+        api: HostApi::current(),
         platform: Platform::Web,
     }
 }
@@ -112,6 +114,82 @@ fn an_unknown_member_is_schema_invalid() {
     });
 }
 
+/// The bot template with one change; it must fail with `schema_invalid` at `place`.
+fn template_fails_at(place: &str, change: impl FnOnce(&mut Value)) {
+    let mut value = fixture(INBOX_BOT);
+    change(&mut value);
+    let problems = decode_manifest(&value).expect_err("the change breaks a rule");
+    let found: Vec<(ProblemCode, &str)> = problems
+        .iter()
+        .map(|problem| (problem.code, problem.place.as_str()))
+        .collect();
+    assert_eq!(found, [(ProblemCode::SchemaInvalid, place)]);
+}
+
+#[test]
+fn a_bot_template_validates_without_a_contribution() {
+    assert_eq!(codes_with(&fixture(INBOX_BOT), &[]), vec![]);
+
+    let template = decoded(INBOX_BOT).bot_template.expect("a template");
+    assert_eq!(template.name.ru, "Помощник по почте");
+    assert_eq!(template.automations.len(), 2);
+}
+
+#[test]
+fn a_bot_template_cannot_set_what_belongs_to_the_owner() {
+    let template = "/botTemplate";
+    for (member, value) in [
+        ("permissionModes", json!({ "email.send": "allow" })),
+        ("autoAcceptPermissions", json!(true)),
+        ("memory", json!(["The owner likes short replies."])),
+        ("logins", json!([])),
+        ("history", json!([])),
+    ] {
+        template_fails_at(&format!("botTemplate.{member}"), |manifest| {
+            at(manifest, template)[member] = value;
+        });
+    }
+    template_fails_at("botTemplate.automations[0].enabled", |manifest| {
+        at(manifest, "/botTemplate/automations/0")["enabled"] = json!(true);
+    });
+    template_fails_at("botTemplate.automations[0].blockReasons", |manifest| {
+        at(manifest, "/botTemplate/automations/0")["blockReasons"] = json!([]);
+    });
+}
+
+#[test]
+fn a_bot_template_carries_no_code_and_no_capability() {
+    template_fails_at("execution", |manifest| {
+        manifest["execution"] = json!({ "kind": "bundled", "web": true });
+    });
+    template_fails_at("permissions", |manifest| {
+        manifest["permissions"] =
+            json!([{ "capability": "tasks.read", "reasonKey": "perm_tasks_read_reason" }]);
+    });
+    template_fails_at("display.categories", |manifest| {
+        manifest["display"]["categories"] = json!([]);
+    });
+}
+
+#[test]
+fn a_bot_template_is_whole() {
+    template_fails_at("botTemplate.name.ru", |manifest| {
+        *at(manifest, "/botTemplate/name/ru") = json!(" ");
+    });
+    template_fails_at("botTemplate.automations", |manifest| {
+        *at(manifest, "/botTemplate/automations/1/id") = json!("morning-digest");
+    });
+    template_fails_at("botTemplate.automations[1].connections", |manifest| {
+        at(manifest, "/botTemplate/automations/1")["connections"] = json!(["slack"]);
+    });
+    template_fails_at("botTemplate.avatar", |manifest| {
+        *at(manifest, "/botTemplate/avatar") = json!("https://example.com/bot.png");
+    });
+    template_fails_at("botTemplate.automations[0].trigger", |manifest| {
+        *at(manifest, "/botTemplate/automations/0/trigger/cron") = json!("every morning");
+    });
+}
+
 #[test]
 fn a_range_string_is_schema_invalid() {
     fails_with(ProblemCode::SchemaInvalid, |value| {
@@ -161,7 +239,7 @@ fn an_empty_range_is_compat_range_empty() {
 #[test]
 fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::SdkTooOld, |value| {
-        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.1", "below": "0.3.0" });
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.3", "below": "0.3.0" });
     });
     fails_with(ProblemCode::SdkTooNew, |value| {
         *at(value, "/compatibility/sdk") = json!({ "min": "0.0.1", "below": "0.1.0" });
@@ -178,6 +256,130 @@ fn the_host_outside_a_range_names_the_side() {
     });
     fails_with(ProblemCode::PlatformUnsupported, |value| {
         *at(value, "/platforms") = json!(["ios"])
+    });
+}
+
+#[test]
+fn the_shared_compatibility_table_holds() {
+    let table = fixture(COMPATIBILITY_CASES);
+    // The TypeScript SDK checks its constants against the same block.
+    assert_eq!(
+        table["thisHost"],
+        json!({ "sdk": SDK_VERSION, "manifestFormat": MANIFEST_FORMAT, "features": HOST_FEATURES })
+    );
+    // The TypeScript SDK reports each of these bounds as `schema_invalid`.
+    for malformed in table["malformedVersions"].as_array().unwrap() {
+        assert!(
+            SemVer::parse(malformed.as_str().unwrap()).is_err(),
+            "{malformed}"
+        );
+    }
+    let cases = table["cases"].as_array().expect("cases is a list");
+    assert!(cases.len() > 10);
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let compatibility = &case["compatibility"];
+        let sdk = SemVerRange {
+            min: SemVer::parse(compatibility["sdk"]["min"].as_str().unwrap()).unwrap(),
+            below: SemVer::parse(compatibility["sdk"]["below"].as_str().unwrap()).unwrap(),
+        };
+        let format = compatibility["manifestFormat"]
+            .as_u64()
+            .map(|format| u32::try_from(format).unwrap());
+        let requires: Vec<&str> = compatibility["requires"]
+            .as_array()
+            .map(|names| names.iter().map(|name| name.as_str().unwrap()).collect())
+            .unwrap_or_default();
+        let host = HostApi {
+            sdk: SemVer::parse(case["host"]["sdk"].as_str().unwrap()).unwrap(),
+            features: case["host"]["features"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|name| name.as_str().unwrap().to_owned())
+                .collect(),
+        };
+        let found: Vec<Value> = check_api_fit(&sdk, format, requires, &host)
+            .iter()
+            .map(|problem| json!({ "code": problem.code.as_str(), "place": problem.place }))
+            .collect();
+        assert_eq!(Value::Array(found), case["problems"], "{name}");
+    }
+}
+
+#[test]
+fn a_manifest_without_the_new_fields_is_format_1_and_needs_no_feature() {
+    let manifest = decoded(TEAM_TASKS);
+    assert_eq!(manifest.compatibility.manifest_format, None);
+    assert!(manifest.compatibility.requires.is_empty());
+    assert_eq!(
+        check_manifest_format(manifest.compatibility.manifest_format),
+        None
+    );
+    // Writing it back adds neither field.
+    let written = serde_json::to_value(&manifest).unwrap();
+    assert_eq!(
+        written["compatibility"],
+        fixture(TEAM_TASKS)["compatibility"]
+    );
+
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["manifestFormat"] = json!(1);
+    assert_eq!(codes_with(&value, &[]), vec![]);
+}
+
+#[test]
+fn a_newer_manifest_format_is_refused_before_its_members_are_read() {
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["manifestFormat"] = json!(2);
+    // A member only format 2 knows would otherwise be the reported problem.
+    value["documentFormats"] = json!([]);
+    let problems = decode_manifest(&value).unwrap_err();
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::SchemaInvalid);
+    assert_eq!(problems[0].place, "compatibility.manifestFormat");
+
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        at(value, "/compatibility")["manifestFormat"] = json!(0);
+    });
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        at(value, "/compatibility")["manifestFormat"] = json!("1");
+    });
+}
+
+#[test]
+fn a_required_host_feature_is_checked_apart_from_the_sdk() {
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["requires"] = json!(["documentProvider"]);
+    let manifest = decode_manifest(&value).unwrap();
+    let (exports, messages) = module_for(&manifest);
+    let validate_on = |api: HostApi| {
+        validate(ValidationInput {
+            manifest: &value,
+            host: &HostFacts { api, ..host() },
+            exports: &exports,
+            messages: &messages,
+            profile: &[],
+        })
+    };
+
+    // A host without the feature refuses the release, typed.
+    let mut without_documents = HostApi::current();
+    without_documents.features.clear();
+    let problems = validate_on(without_documents).unwrap_err();
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::CapabilityUnavailable);
+    assert_eq!(problems[0].place, "compatibility.requires[0]");
+
+    // This build provides it.
+    assert!(validate_on(HostApi::current()).is_ok());
+
+    // An unknown name refuses the release too, and a malformed one is a schema problem.
+    fails_with(ProblemCode::CapabilityUnavailable, |value| {
+        at(value, "/compatibility")["requires"] = json!(["teleport"]);
+    });
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        at(value, "/compatibility")["requires"] = json!(["document-provider"]);
     });
 }
 
@@ -201,12 +403,24 @@ fn every_bundled_manifest_fits_the_host_sdk() {
         let value: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let manifest = decode_manifest(&value)
             .unwrap_or_else(|problems| panic!("{}: {problems:?}", path.display()));
-        assert_eq!(
-            check_sdk_fit(&manifest.compatibility.sdk, &SemVer::sdk()),
-            None,
-            "{}",
-            path.display()
-        );
+        let compatibility = &manifest.compatibility;
+        let mut with_documents = HostApi::current();
+        with_documents
+            .features
+            .insert("documentProvider".to_owned());
+        for host in [HostApi::current(), with_documents] {
+            assert_eq!(
+                check_api_fit(
+                    &compatibility.sdk,
+                    compatibility.manifest_format,
+                    compatibility.requires.iter().map(HostFeature::as_str),
+                    &host,
+                ),
+                vec![],
+                "{}",
+                path.display()
+            );
+        }
         for contribution in &manifest.contributions {
             if let Contribution::Panel {
                 icon: Some(icon), ..
@@ -431,6 +645,190 @@ fn set_rules_over_the_profile() {
             .unwrap()
             .push(adapter.clone());
     });
+}
+
+/// The control manifest plus a provider of `html` documents that edits them
+/// and lists the agent tool `runs`, with the feature and permissions it needs.
+fn with_provider(value: &mut Value) {
+    at(value, "/compatibility")["requires"] = json!(["documentProvider"]);
+    let permissions = value["permissions"].as_array_mut().unwrap();
+    permissions
+        .push(json!({ "capability": "documents.read", "reasonKey": "perm_tasks_read_reason" }));
+    permissions.push(json!({ "capability": "documents.write", "reasonKey": "perm_tasks_read_reason", "optional": true }));
+    value["contributions"].as_array_mut().unwrap().push(json!({
+        "kind": "documentProvider",
+        "id": "deck",
+        "titleKey": "deckEditor",
+        "formats": [{ "fileType": "html", "version": 1 }],
+        "capabilities": ["preview", "edit", "agentTools"],
+        "agentTools": ["runs"],
+        "handler": "deckEditor"
+    }));
+}
+
+fn provider_fails_with(code: ProblemCode, change: impl FnOnce(&mut Value)) {
+    fails_with(code, |value| {
+        with_provider(value);
+        change(value);
+    });
+}
+
+const PROVIDER: &str = "/contributions/12";
+
+#[test]
+fn a_document_provider_validates_with_its_feature() {
+    let mut value = fixture(TEAM_TASKS);
+    with_provider(&mut value);
+    assert_eq!(
+        *at(&mut value, &format!("{PROVIDER}/kind")),
+        "documentProvider"
+    );
+    assert_eq!(codes_with(&value, &[]), vec![]);
+    let manifest = decode_manifest(&value).unwrap();
+    assert!(
+        manifest
+            .handlers_on(RunsOn::Web)
+            .iter()
+            .any(|name| name.as_str() == "deckEditor")
+    );
+
+    // Without the feature an older host could not tell why it fails to decode.
+    let mut without = value.clone();
+    at(&mut without, "/compatibility")["requires"] = json!([]);
+    let problems = decode_manifest(&without).unwrap_err();
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::SchemaInvalid);
+    assert_eq!(problems[0].place, "compatibility.requires");
+}
+
+#[test]
+fn document_provider_shape_rules() {
+    let shape = |change: fn(&mut Value)| provider_fails_with(ProblemCode::SchemaInvalid, change);
+    shape(|value| *at(value, &format!("{PROVIDER}/formats")) = json!([]));
+    shape(|value| *at(value, &format!("{PROVIDER}/formats/0/fileType")) = json!("HTML"));
+    shape(|value| *at(value, &format!("{PROVIDER}/formats/0/version")) = json!(0));
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/formats")) =
+            json!([{ "fileType": "html", "version": 1 }, { "fileType": "html", "version": 2 }]);
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) = json!(["export", "agentTools"])
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) =
+            json!(["preview", "preview", "agentTools"])
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "print", "agentTools"])
+    });
+    // `agentTools` lists tools exactly when the capability is declared, and
+    // only tools of this package.
+    shape(|value| *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "edit"]));
+    shape(|value| {
+        at(value, PROVIDER)
+            .as_object_mut()
+            .unwrap()
+            .remove("agentTools");
+    });
+    shape(|value| *at(value, &format!("{PROVIDER}/agentTools")) = json!(["nope"]));
+    shape(|value| {
+        at(value, PROVIDER)
+            .as_object_mut()
+            .unwrap()
+            .remove("handler");
+    });
+}
+
+fn without(value: &mut Value, capability: &str) {
+    value["permissions"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|permission| permission["capability"] != capability);
+}
+
+#[test]
+fn document_provider_permissions() {
+    let undeclared =
+        |change: fn(&mut Value)| provider_fails_with(ProblemCode::ToolRequiresUndeclared, change);
+    // Every provider reads the documents it opens: a required permission.
+    undeclared(|value| without(value, "documents.read"));
+    undeclared(|value| {
+        let permissions = value["permissions"].as_array_mut().unwrap();
+        let read = permissions
+            .iter_mut()
+            .find(|p| p["capability"] == "documents.read")
+            .unwrap();
+        read["optional"] = json!(true);
+    });
+    // Editing, creating or importing writes: the permission must be declared,
+    // and it may stay optional, so a person can grant view only.
+    undeclared(|value| without(value, "documents.write"));
+    for writes in ["create", "import"] {
+        let mut value = fixture(TEAM_TASKS);
+        with_provider(&mut value);
+        without(&mut value, "documents.write");
+        *at(&mut value, &format!("{PROVIDER}/capabilities")) =
+            json!(["preview", writes, "agentTools"]);
+        assert_eq!(
+            codes_with(&value, &[]),
+            vec![ProblemCode::ToolRequiresUndeclared],
+            "{writes}"
+        );
+    }
+    let mut viewer = fixture(TEAM_TASKS);
+    with_provider(&mut viewer);
+    without(&mut viewer, "documents.write");
+    *at(&mut viewer, &format!("{PROVIDER}/capabilities")) =
+        json!(["preview", "export", "templates", "agentTools"]);
+    assert_eq!(codes_with(&viewer, &[]), vec![]);
+}
+
+#[test]
+fn one_provider_opens_each_file_type() {
+    let provider = |file_type: &str| {
+        json!({
+            "kind": "documentProvider", "id": "viewer", "titleKey": "card_name",
+            "formats": [{ "fileType": file_type, "version": 1 }],
+            "capabilities": ["preview"], "handler": "viewer"
+        })
+    };
+    let holder = |file_type: &str| {
+        let contribution = provider(file_type);
+        other("rox.helper", move |value| {
+            at(value, "/compatibility")["requires"] = json!(["documentProvider"]);
+            value["contributions"]
+                .as_array_mut()
+                .unwrap()
+                .push(contribution);
+        })
+    };
+    let mut value = fixture(TEAM_TASKS);
+    with_provider(&mut value);
+    let problems = {
+        let manifest = decode_manifest(&value).unwrap();
+        let (exports, messages) = module_for(&manifest);
+        validate(ValidationInput {
+            manifest: &value,
+            host: &host(),
+            exports: &exports,
+            messages: &messages,
+            profile: &[holder("html")],
+        })
+        .unwrap_err()
+    };
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::RegistrationSlotTaken);
+    assert_eq!(problems[0].place, "contributions[12].formats[0].fileType");
+    assert_eq!(codes_with(&value, &[holder("md")]), vec![]);
+    // Two providers of one package may not share a type either.
+    value["contributions"]
+        .as_array_mut()
+        .unwrap()
+        .push(provider("html"));
+    assert_eq!(
+        codes_with(&value, &[]),
+        vec![ProblemCode::RegistrationSlotTaken]
+    );
 }
 
 #[test]
@@ -845,7 +1243,10 @@ fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
         "slot": "chat-code-block", "mode": "exclusive", "qualifiers": ["sql"],
         "handler": "sqlBlock"
     });
-    assert_eq!(surface_codes(code_block.clone(), &["messages.read"]), vec![]);
+    assert_eq!(
+        surface_codes(code_block.clone(), &["messages.read"]),
+        vec![]
+    );
 
     // The place fixes the mode.
     let mut additive = code_block.clone();
@@ -874,7 +1275,10 @@ fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
     );
     let mut untyped = badge;
     untyped.as_object_mut().unwrap().remove("objectTypes");
-    assert_eq!(surface_codes(untyped, &[]), vec![ProblemCode::SchemaInvalid]);
+    assert_eq!(
+        surface_codes(untyped, &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 
     // An overlay reads no host data; it takes no qualifiers.
     let overlay = json!({
@@ -884,7 +1288,10 @@ fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
     assert_eq!(surface_codes(overlay.clone(), &[]), vec![]);
     let mut qualified = overlay;
     qualified["qualifiers"] = json!(["sql"]);
-    assert_eq!(surface_codes(qualified, &[]), vec![ProblemCode::SchemaInvalid]);
+    assert_eq!(
+        surface_codes(qualified, &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 }
 
 #[test]
@@ -926,9 +1333,15 @@ fn every_slot_place_has_a_wire_name_and_a_mode() {
         assert_eq!(cap.status(), CapabilityStatus::Enforced);
     }
     for target in TransformTarget::ALL {
-        assert_eq!(serde_json::to_value(target).unwrap(), json!(target.as_str()));
+        assert_eq!(
+            serde_json::to_value(target).unwrap(),
+            json!(target.as_str())
+        );
     }
-    assert_eq!(holder_key(SlotId::ChatCodeBlock, Some("sql")), "chat-code-block:sql");
+    assert_eq!(
+        holder_key(SlotId::ChatCodeBlock, Some("sql")),
+        "chat-code-block:sql"
+    );
     assert_eq!(holder_key(SlotId::TaskCard, None), "task-card");
     assert_eq!(
         holder_key(SlotId::MessageDirective, Some("callout")),
@@ -1040,7 +1453,11 @@ fn an_mcp_server_is_https_and_names_its_remote_mcp_entry() {
     ] {
         let mut plain = server.clone();
         plain["url"] = json!(url);
-        assert_eq!(agent_codes(plain), vec![ProblemCode::SchemaInvalid], "{url}");
+        assert_eq!(
+            agent_codes(plain),
+            vec![ProblemCode::SchemaInvalid],
+            "{url}"
+        );
     }
     let mut unknown = server;
     unknown["connection"] = json!("other");
@@ -1057,15 +1474,25 @@ fn chat_and_app_places_fix_their_mode_and_capabilities() {
     };
     // Message places read messages; a package without messages.read is refused.
     for slot in ["chat-message-action", "chat-message-meta"] {
-        assert_eq!(surface_codes(place(slot, "additive"), &["messages.read"]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &["messages.read"]),
+            vec![]
+        );
         assert_eq!(
             surface_codes(place(slot, "additive"), &[]),
             vec![ProblemCode::ToolRequiresUndeclared]
         );
     }
     // Session places read sessions.
-    for slot in ["approval-detail", "session-row-status", "session-row-action"] {
-        assert_eq!(surface_codes(place(slot, "additive"), &["sessions.read"]), vec![]);
+    for slot in [
+        "approval-detail",
+        "session-row-status",
+        "session-row-action",
+    ] {
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &["sessions.read"]),
+            vec![]
+        );
         assert_eq!(
             surface_codes(place(slot, "additive"), &[]),
             vec![ProblemCode::ToolRequiresUndeclared]

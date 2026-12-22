@@ -12,7 +12,9 @@ import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
   enableExtensionSurfacesV2,
+  enableRoxOverhaulNav,
   enableTimeTracking,
+  isFeatureEnabled,
 } from '@core/constant/featureFlags';
 import {
   appNavigationAttribute,
@@ -35,6 +37,7 @@ import {
 import { Dynamic } from 'solid-js/web';
 import { useNavigationUnread } from '../use-navigation-unread';
 import { SidebarRailCreateButton } from './create-button';
+import { getLeftDensity } from './density-config';
 import { FooterActions } from './footer-actions';
 import { ListNav, type ListNavProps } from './list-nav';
 import { MoreMenu } from './more-menu';
@@ -45,6 +48,7 @@ import { railExtensionZone, railNavFitCount } from './rail-fit';
 import { ReturnToCallButton } from './return-to-call-button';
 import { SearchRailButton } from './search-bar-button';
 import { useNavItemGates } from './use-nav-item-gates';
+import { useSidebarPrefs } from './use-sidebar-prefs';
 
 const RunningTimerRail = lazyNamed(
   () => import('../../../features/time-tracking/running-timer-indicator'),
@@ -175,6 +179,11 @@ function ExtensionRailOverflow(props: { rows: readonly RailPanelRow[] }) {
  */
 export const SidebarRail = () => {
   const gates = useNavItemGates();
+  const { prefs } = useSidebarPrefs();
+  const overhaul = () => isFeatureEnabled(enableRoxOverhaulNav);
+  const density = () => prefs().density;
+  const iconSet = () => prefs().iconSet;
+  const leftSpec = () => getLeftDensity(density());
   const timeTrackingFlag = useFeatureFlag(enableTimeTracking);
   const analytics = useAnalytics();
   const layout = useSplitLayout();
@@ -235,26 +244,57 @@ export const SidebarRail = () => {
     <div
       {...hotkeyScopeNeutralAttribute}
       data-ui="sidebar-rail"
-      class="relative flex h-full w-14 shrink-0 flex-col items-center gap-1 overflow-hidden bg-page px-2 pb-3 pt-2"
+      data-nav-position="left"
+      data-nav-density={density()}
+      data-icon-set={iconSet()}
+      style={overhaul() ? { width: `${leftSpec().width}px` } : undefined}
+      class={cn(
+        'relative flex h-full shrink-0 flex-col items-center overflow-hidden px-1.5 pb-3 pt-2',
+        overhaul()
+          ? 'bg-[var(--color-rail-bg)] border-r border-[var(--color-rail-edge)]'
+          : 'w-14 gap-1 bg-page px-2'
+      )}
     >
-      <SidebarRailCreateButton />
-      <SearchRailButton />
+      <div
+        class="flex w-full shrink-0 flex-col items-center"
+        style={overhaul() ? { gap: `${leftSpec().gap}px` } : { gap: '4px' }}
+      >
+        <SidebarRailCreateButton
+          density={density()}
+          placement="left"
+          iconSet={iconSet()}
+          overhaul={overhaul()}
+        />
+        <SearchRailButton
+          density={density()}
+          placement="left"
+          iconSet={iconSet()}
+          overhaul={overhaul()}
+        />
+      </div>
 
       <nav
         ref={nav}
         {...appNavigationAttribute}
-        class="min-h-0 overflow-y-auto pt-4"
+        class="min-h-0 w-full overflow-y-auto pt-3"
       >
-        <ul class="flex flex-col items-center gap-1">
+        <ul
+          class="flex w-full flex-col items-center"
+          style={overhaul() ? { gap: `${leftSpec().gap}px` } : { gap: '4px' }}
+        >
           <For each={railItems()}>
             {(item) => (
-              <li class="flex">
+              <li class="flex w-full justify-center">
                 <Switch
                   fallback={
                     <ListNav
                       item={item}
                       unread={unread.has(item.id)}
                       unreadCount={unread.count(item.id)}
+                      placement="left"
+                      density={density()}
+                      iconSet={iconSet()}
+                      overhaul={overhaul()}
                     />
                   }
                 >
@@ -265,6 +305,10 @@ export const SidebarRail = () => {
                           item={item}
                           unread={unread.has(item.id)}
                           unreadCount={unread.count(item.id)}
+                          placement="left"
+                          density={density()}
+                          iconSet={iconSet()}
+                          overhaul={overhaul()}
                         />
                       }
                     >
@@ -272,6 +316,10 @@ export const SidebarRail = () => {
                         item={item}
                         unread={unread.has(item.id)}
                         unreadCount={unread.count(item.id)}
+                        placement="left"
+                        density={density()}
+                        iconSet={iconSet()}
+                        overhaul={overhaul()}
                       />
                     </Suspense>
                   </Match>
@@ -281,8 +329,24 @@ export const SidebarRail = () => {
                       calendarPreferences.showNextMeetingBadge
                     }
                   >
-                    <Suspense fallback={<ListNav item={item} />}>
-                      <CalendarListNav item={item} />
+                    <Suspense
+                      fallback={
+                        <ListNav
+                          item={item}
+                          placement="left"
+                          density={density()}
+                          iconSet={iconSet()}
+                          overhaul={overhaul()}
+                        />
+                      }
+                    >
+                      <CalendarListNav
+                        item={item}
+                        placement="left"
+                        density={density()}
+                        iconSet={iconSet()}
+                        overhaul={overhaul()}
+                      />
                     </Suspense>
                   </Match>
                 </Switch>

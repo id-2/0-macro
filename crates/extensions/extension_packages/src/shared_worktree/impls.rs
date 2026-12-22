@@ -99,7 +99,9 @@ pub struct AuditRecord {
 }
 
 /// Detects overlapping edits made by distinct peers on the same normalized path.
-pub fn detect_conflicts(changes: &[PeerFileChange]) -> Result<Vec<FileConflict>, SharedWorktreeError> {
+pub fn detect_conflicts(
+    changes: &[PeerFileChange],
+) -> Result<Vec<FileConflict>, SharedWorktreeError> {
     let mut by_path: BTreeMap<String, Vec<&PeerFileChange>> = BTreeMap::new();
     for change in changes {
         let normalized = normalize_path(&change.path)?;
@@ -272,7 +274,12 @@ impl SharedWorktreeService {
             .and_then(Value::as_str)
             .ok_or_else(|| SharedWorktreeError::new("invalid_input", "checkpointId is required"))?;
         let state = host.state_mut();
-        let Some(cp) = state.checkpoints.iter().find(|item| item.id == cp_id).cloned() else {
+        let Some(cp) = state
+            .checkpoints
+            .iter()
+            .find(|item| item.id == cp_id)
+            .cloned()
+        else {
             return Err(SharedWorktreeError::new(
                 "checkpoint_not_found",
                 "unknown checkpointId",

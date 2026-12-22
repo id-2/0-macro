@@ -1,12 +1,16 @@
 //! Ports for skill functionality.
 
+use std::collections::HashSet;
+
+use bot_id::BotId;
 use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
 use rox_user_id::user_id::RoxUserIdStr;
 
 use futures::future::BoxFuture;
 
 use crate::model::{
-    ExtensionSkill, LegacySkillDocument, SkillContent, SkillError, SkillMatchType, SkillSummary,
+    BotSkill, ExtensionSkill, LegacySkillDocument, SkillContent, SkillError, SkillMatchType,
+    SkillSetCaller, SkillSetError, SkillSummary,
 };
 
 /// Outbound port: the skills registry, which holds system, personal, team,
@@ -72,6 +76,65 @@ pub trait SkillService: Send + Sync + 'static {
         &self,
         user_id: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Vec<SkillSummary>, SkillError>> + Send;
+}
+
+/// Inbound port: which skills each of a user's bots may use.
+pub trait BotSkillSetService: SkillService + Sized {
+    /// The same skills as `bot` may use them: every [`SkillService`] call on
+    /// the result leaves out, or refuses to read, what `bot` has turned off.
+    /// `bot` must come from the server's own session or a verified credential.
+    #[must_use]
+    fn for_bot(&self, bot: BotId) -> Self;
+
+    /// The skills `owner` turned on or off for their bot, by skill id.
+    fn skill_set(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        bot: BotId,
+    ) -> impl Future<Output = Result<Vec<BotSkill>, SkillSetError>> + Send;
+
+    /// Turn a skill `owner` can read on or off for their bot.
+    fn set_skill(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        caller: SkillSetCaller,
+        bot: BotId,
+        skill_id: uuid::Uuid,
+        enabled: bool,
+    ) -> impl Future<Output = Result<BotSkill, SkillSetError>> + Send;
+}
+
+/// Outbound port: stored skill sets. Boxed futures keep it object safe, so the
+/// skill service holds one without another type parameter.
+pub trait BotSkillSetRepo: Send + Sync + 'static {
+    /// The skills turned off for `bot`.
+    fn turned_off(&self, bot: BotId) -> BoxFuture<'_, Result<HashSet<uuid::Uuid>, SkillSetError>>;
+
+    /// Whether any of `ids` is a skill, saved as a document or in the registry.
+    fn any_skill<'a>(&'a self, ids: &'a [uuid::Uuid])
+    -> BoxFuture<'a, Result<bool, SkillSetError>>;
+
+    /// Whether `user` owns `bot` and has not deleted it.
+    fn owns_bot<'a>(
+        &'a self,
+        user: &'a RoxUserIdStr<'a>,
+        bot: BotId,
+    ) -> BoxFuture<'a, Result<bool, SkillSetError>>;
+
+    /// Every entry of `bot`, by skill id.
+    fn entries(&self, bot: BotId) -> BoxFuture<'_, Result<Vec<BotSkill>, SkillSetError>>;
+
+    /// Create or replace the entry of one skill.
+    fn set(
+        &self,
+        bot: BotId,
+        skill_id: uuid::Uuid,
+        enabled: bool,
+    ) -> BoxFuture<'_, Result<BotSkill, SkillSetError>>;
+
+    /// Forget every entry of `bot`, for when it is deleted. Returns how many
+    /// there were; safe to repeat.
+    fn delete_all_for_bot(&self, bot: BotId) -> BoxFuture<'_, Result<u64, SkillSetError>>;
 }
 
 /// Reads a Drive skill document's markdown, only to import it into the registry.

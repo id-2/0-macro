@@ -19,6 +19,9 @@ import { TemporaryBadge } from '../components/temporary-badge';
 import { ThemeSelector } from '../components/theme-selector';
 import type { ExtensionsTab } from '../core/route';
 import type { ExtensionsScreen } from '../primitives/screen';
+import { BotTemplateInstall } from './shared/bot-template-install';
+import { BotUpdatesList, onlyBotUpdates } from './shared/bot-updates';
+import { BotsTab } from './shared/bots-tab';
 import { CatalogResults } from './shared/catalog-results';
 import { ChangeDialog } from './shared/change-dialog';
 import { EnabledSwitch } from './shared/enabled-switch';
@@ -33,6 +36,7 @@ const PluginGuide = lazyNamed(
 
 const TAB_KEYS = {
   browse: 'extensions.tabBrowse',
+  bots: 'extensions.tabBots',
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
@@ -133,11 +137,14 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
           onChange={(value) => screen().setTab(value)}
         />
         <div class="ml-auto flex min-w-0 flex-wrap items-center gap-3">
-          <ProfilePicker
-            profiles={screen().profile.profiles()}
-            selectedId={screen().profile.selected()?.id}
-            onSelect={(id) => screen().profile.select(id)}
-          />
+          {/* A bot is the person's own, so the Bots tab has no profile. */}
+          <Show when={tab() !== 'bots'}>
+            <ProfilePicker
+              profiles={screen().profile.profiles()}
+              selectedId={screen().profile.selected()?.id}
+              onSelect={(id) => screen().profile.select(id)}
+            />
+          </Show>
           <EnterSafeModeButton />
           <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
             <TextField
@@ -165,6 +172,12 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
       </header>
       <main class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <Switch>
+          <Match when={tab() === 'bots' && screen().location.packageId()}>
+            <BotTemplateInstall screen={screen()} />
+          </Match>
+          <Match when={tab() === 'bots'}>
+            <BotsTab screen={screen()} columns="grid" />
+          </Match>
           <Match when={screen().location.packageId()}>
             <Switch>
               <Match when={screen().detail().t === 'loading'}>
@@ -377,15 +390,20 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                 }
               />
             </Show>
-            <CatalogResults
-              view={screen().browse.view()}
-              tab={tab()}
-              busyPackageId={busyPackage(screen())}
-              onOpen={(id) => screen().openPackage(id)}
-              onAction={(card) => screen().runPrimary(card)}
-              onRetry={() => screen().browse.retry()}
-              columns="grid"
-            />
+            <Show when={tab() === 'updates'}>
+              <BotUpdatesList screen={screen()} />
+            </Show>
+            <Show when={!onlyBotUpdates(screen())}>
+              <CatalogResults
+                view={screen().browse.view()}
+                tab={tab()}
+                busyPackageId={busyPackage(screen())}
+                onOpen={(id) => screen().openPackage(id)}
+                onAction={(card) => screen().runPrimary(card)}
+                onRetry={() => screen().browse.retry()}
+                columns="grid"
+              />
+            </Show>
           </Match>
         </Switch>
       </main>

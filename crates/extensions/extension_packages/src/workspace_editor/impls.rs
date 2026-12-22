@@ -91,9 +91,13 @@ pub enum FilesLeaseRequest {
 #[serde(tag = "result", rename_all = "camelCase")]
 pub enum FilesLeaseResponse {
     #[serde(rename_all = "camelCase")]
-    Entries { entries: Vec<FileEntryInfo> },
+    Entries {
+        entries: Vec<FileEntryInfo>,
+    },
     #[serde(rename_all = "camelCase")]
-    Stat { entry: FileEntryInfo },
+    Stat {
+        entry: FileEntryInfo,
+    },
     #[serde(rename_all = "camelCase")]
     Chunk {
         data_base64: String,
@@ -102,10 +106,14 @@ pub enum FilesLeaseResponse {
         revision: String,
     },
     #[serde(rename_all = "camelCase")]
-    Written { revision: String },
+    Written {
+        revision: String,
+    },
     Done,
     #[serde(rename_all = "camelCase")]
-    Matches { matches: Vec<FileSearchMatch> },
+    Matches {
+        matches: Vec<FileSearchMatch>,
+    },
 }
 
 /// Computes the `roxd` Contract 17.2 optimistic revision token `<mtime_ns>-<size>`.

@@ -110,10 +110,12 @@ scanning existing rows and validated in a separate migration, preserving normal
 reads and writes during the validation scan. The complete pair remains after
 message deletion; no receipt foreign key can erase those tombstones.
 
-Upload responses still contain the complete job. Pagination does not reduce
-repeated manifest and ledger assembly during a large upload. The coordinated
-[item-receipt follow-up](../../../../../../docs/design/historical-mail-item-receipts.md)
-covers that separate API, storage and client change.
+An upload with `?receipt=item` returns one `ImportItemReceipt` (job ID,
+target, job state, the item and `updated_at`) and never assembles the job
+report; `GET /email/imports/{id}/items/{key}` returns the same shape for one
+occurrence after a lost reply. Without the opt-in, an upload still returns the
+complete job for older clients. See
+[item receipts](../../../../../../docs/design/historical-mail-item-receipts.md).
 
 ## Validation boundaries
 

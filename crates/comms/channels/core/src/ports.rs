@@ -958,6 +958,13 @@ pub trait ChannelSideEffectContext: Send + Sync + 'static {
         bot_id: BotId,
     ) -> impl Future<Output = Option<BotSenderProfile>> + Send;
 
+    /// The name of the person whose personal bot this is. None for every other
+    /// bot, and for an owner without a name.
+    fn personal_bot_owner_name(
+        &self,
+        bot_id: BotId,
+    ) -> impl Future<Output = Result<Option<String>, Self::Err>> + Send;
+
     /// Whether the channel is one user's private conversation with an agent
     /// persona (an agent DM).
     fn is_agent_dm(&self, channel_id: Uuid)

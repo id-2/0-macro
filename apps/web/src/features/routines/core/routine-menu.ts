@@ -52,17 +52,16 @@ export function routineMenuGroups(
 
 /**
  * Whether its owner can switch the routine on or off now: not while a change
- * is saving, and a routine that is running or has finished its schedule can
- * only be switched off.
+ * is saving, and a routine that is running, has finished its schedule or
+ * wasn't tried out yet can only be switched off.
  */
 export function canToggleRoutine(
-  row: Pick<RoutineRow, 'editable' | 'enabled' | 'status'>,
+  row: Pick<RoutineRow, 'editable' | 'enabled' | 'status' | 'untried'>,
   pending: boolean
 ): boolean {
   if (!row.editable || pending) return false;
-  return (
-    row.enabled || (row.status !== 'Running' && row.status !== 'Completed')
-  );
+  if (row.enabled) return true;
+  return !row.untried && row.status !== 'Running' && row.status !== 'Completed';
 }
 
 /** Whether "Run now" can start a run: one at a time, its owner only. */

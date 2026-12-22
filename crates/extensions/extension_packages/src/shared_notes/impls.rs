@@ -140,7 +140,9 @@ impl NoteStore for MemoryNoteStore {
         {
             return Err(PackageError::new(
                 "version_conflict",
-                format!("storage revision conflict on {key}: expected {expected}, actual {current}"),
+                format!(
+                    "storage revision conflict on {key}: expected {expected}, actual {current}"
+                ),
             ));
         }
         let next_rev = current + 1;

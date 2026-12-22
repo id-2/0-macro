@@ -9,20 +9,36 @@ import { UserIcon } from '@core/component/UserIcon';
 import {
   enableAgentNotifications,
   enableConversationDefaults,
+  enableRoxSettingsVariantC,
   enableWhatsappLinked,
+  isFeatureEnabled,
 } from '@core/constant/featureFlags';
-import { useSettingsTabs } from '@core/constant/settingsTabsConfig';
+import type { SettingsTab } from '@core/constant/SettingsState';
+import {
+  type SettingsTabGroup,
+  useSettingsTabs,
+} from '@core/constant/settingsTabsConfig';
 import { useEmail, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
 import { useRoxComputersRollout } from '@queries/computers/computers';
-import { Show, Suspense } from 'solid-js';
+import { createSignal, Show, Suspense } from 'solid-js';
 import { useMobileSettings } from './context/mobile-settings';
 import { MobileSettingsSheet } from './MobileSettingsSheet';
 import { AccountScopeProvider, ScopeSwitcher } from './rox-account';
 import { SettingsTabContent } from './SettingsTabContent';
+import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
+import {
+  getHubLabel,
+  hubSubTabToLegacyTab,
+  resolveHubTarget,
+  resolveSearchResultTarget,
+  SETTINGS_HUB_ITEMS,
+  type SettingsHubId,
+} from './variant-c/hub-config';
+import { SettingsHubContent } from './variant-c/SettingsHubContent';
 
 export function MobileSettings() {
   const settings = useMobileSettings();
@@ -34,8 +50,30 @@ export function MobileSettings() {
   const calendarTeamSharing = useCalendarTeamSharingFlag();
   // Always mounted on phones; read the providers only once settings open.
   const outlook = useOutlookAvailable(settings.open);
-  const { groups, searchGroups } = useSettingsTabs();
+  const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
+  const [subTabOverride, setSubTabOverride] = createSignal<{
+    page: SettingsTab;
+    hub: SettingsHubId;
+    subTab: string;
+  }>();
+  const { groups, searchGroups, isAvailable } = useSettingsTabs();
   const navGroups = useTeamSettingsGroups(groups);
+  const displayGroups = (): SettingsTabGroup[] => {
+    if (!variantCEnabled()) return navGroups();
+    return [
+      {
+        id: 'variant-c-hubs',
+        label: t('settingsNav.settings'),
+        items: SETTINGS_HUB_ITEMS.map((hub) => ({
+          tab: hub.defaultTab,
+          label: hub.label,
+          englishLabel: hub.englishLabel,
+          icon: hub.icon,
+          keywords: [hub.englishLabel],
+        })),
+      },
+    ];
+  };
   const userId = useUserId();
   const email = useEmail();
   const name = useOwnUserName();
@@ -54,8 +92,44 @@ export function MobileSettings() {
       <MobileSettingsSheet
         open={settings.open()}
         page={settings.page()}
-        groups={navGroups()}
+        groups={displayGroups()}
         searchGroups={searchGroups()}
+        action={variantCEnabled() ? <TeamSidebarAction /> : undefined}
+        isPageAvailable={
+          variantCEnabled()
+            ? (page) => {
+                const target = resolveHubTarget(page);
+                if (target.hub === 'admin') return isAvailable('Admin');
+                return (
+                  isAvailable(
+                    hubSubTabToLegacyTab(target.hub, target.subTab)
+                  ) ||
+                  isAvailable(page) ||
+                  searchGroups().some((g) =>
+                    g.items.some((i) => i.tab === page)
+                  )
+                );
+              }
+            : undefined
+        }
+        resolvePageLabel={
+          variantCEnabled()
+            ? (page) => getHubLabel(resolveHubTarget(page).hub)
+            : undefined
+        }
+        onSelectSearchResult={
+          variantCEnabled()
+            ? (result) => {
+                const target = resolveSearchResultTarget(result);
+                setSubTabOverride({
+                  page: result.tab,
+                  hub: target.hub,
+                  subTab: target.subTab,
+                });
+                settings.selectPage(result.tab);
+              }
+            : undefined
+        }
         emailRowStyle={false}
         outlook={outlook()}
         macroComputers={macroComputers().enabled}
@@ -92,12 +166,50 @@ export function MobileSettings() {
           </Suspense>
         }
         onClose={settings.close}
-        onNavigate={settings.selectPage}
+        onNavigate={(nextPage) => {
+          setSubTabOverride(undefined);
+          settings.selectPage(nextPage);
+        }}
         onLogout={() => {
           fireAndForget(logout(), 'logout');
         }}
         renderPage={(page) => (
-          <SettingsTabContent tab={page} teamId={settings.teamId()} phone />
+          <Show
+            when={variantCEnabled()}
+            fallback={
+              <SettingsTabContent tab={page} teamId={settings.teamId()} phone />
+            }
+          >
+            {(() => {
+              const target = () => {
+                const base = resolveHubTarget(page);
+                const override = subTabOverride();
+                return override &&
+                  override.page === page &&
+                  override.hub === base.hub
+                  ? { hub: override.hub, subTab: override.subTab }
+                  : base;
+              };
+              return (
+                <SettingsHubContent
+                  hub={target().hub}
+                  subTab={target().subTab}
+                  onSubTabChange={(nextSubTab) => {
+                    const hub = target().hub;
+                    const nextPage = hubSubTabToLegacyTab(hub, nextSubTab);
+                    setSubTabOverride({
+                      page: nextPage,
+                      hub,
+                      subTab: nextSubTab,
+                    });
+                    settings.selectPage(nextPage);
+                  }}
+                  teamId={settings.teamId()}
+                  phone
+                />
+              );
+            })()}
+          </Show>
         )}
       />
     </AccountScopeProvider>

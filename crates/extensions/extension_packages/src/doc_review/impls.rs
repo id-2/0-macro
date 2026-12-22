@@ -5,11 +5,7 @@ use std::fmt;
 
 pub const PACKAGE_ID: &str = "rox.doc-review";
 pub const VERSION: &str = "0.1.0";
-pub const HANDLERS: &[&str] = &[
-    "toolListComments",
-    "toolResolveComment",
-    "toolExportReview",
-];
+pub const HANDLERS: &[&str] = &["toolListComments", "toolResolveComment", "toolExportReview"];
 
 pub const MAX_COMMENT_BODY_BYTES: usize = 8_192;
 pub const MAX_IMPORT_BYTES: usize = 131_072;
@@ -234,9 +230,7 @@ fn is_valid_cell_ref(cell: &str) -> bool {
         return false;
     }
     let digits = &trimmed[letter_count..];
-    !digits.is_empty()
-        && !digits.starts_with('0')
-        && digits.bytes().all(|b| b.is_ascii_digit())
+    !digits.is_empty() && !digits.starts_with('0') && digits.bytes().all(|b| b.is_ascii_digit())
 }
 
 pub fn validate_anchor(anchor: &ReviewAnchor) -> Result<(), ReviewError> {
@@ -347,10 +341,7 @@ impl DocReview {
         }
     }
 
-    pub fn list_comments<S: ReviewStore>(
-        store: &S,
-        input: &Value,
-    ) -> Result<Value, ReviewError> {
+    pub fn list_comments<S: ReviewStore>(store: &S, input: &Value) -> Result<Value, ReviewError> {
         let document_id = input
             .get("documentId")
             .and_then(Value::as_str)
@@ -422,9 +413,9 @@ impl DocReview {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(default_actor);
 
-        let mut thread = store.get_thread(document_id).ok_or_else(|| {
-            ReviewError::new("comment_not_found", "review thread not found")
-        })?;
+        let mut thread = store
+            .get_thread(document_id)
+            .ok_or_else(|| ReviewError::new("comment_not_found", "review thread not found"))?;
         let comment = thread
             .comments
             .iter_mut()
@@ -436,10 +427,7 @@ impl DocReview {
         {
             return Err(ReviewError::new(
                 "revision_conflict",
-                format!(
-                    "expected revision {expected}, actual {}",
-                    comment.revision
-                ),
+                format!("expected revision {expected}, actual {}", comment.revision),
             ));
         }
 
@@ -496,10 +484,7 @@ impl DocReview {
             .map_err(|_| ReviewError::new("invalid_input", "failed to serialize comment"))
     }
 
-    pub fn export_review<S: ReviewStore>(
-        store: &S,
-        input: &Value,
-    ) -> Result<Value, ReviewError> {
+    pub fn export_review<S: ReviewStore>(store: &S, input: &Value) -> Result<Value, ReviewError> {
         let document_id = input
             .get("documentId")
             .and_then(Value::as_str)
@@ -554,7 +539,10 @@ impl DocReview {
             })),
             "markdown" => {
                 let mut lines = vec![
-                    format!("# Review summary: {}", escape_markdown_text(&thread.document_id)),
+                    format!(
+                        "# Review summary: {}",
+                        escape_markdown_text(&thread.document_id)
+                    ),
                     String::new(),
                     format!("- Format: {}", thread.format.as_str()),
                     format!("- Filter: {}", status_filter.unwrap_or("all")),
@@ -574,13 +562,16 @@ impl DocReview {
                         escape_markdown_text(&comment.anchor.label()),
                         comment.revision
                     ));
-                    lines.push(format!("- Author: {}", escape_markdown_text(&comment.author_id)));
-                    lines.push(format!("- Comment: {}", escape_markdown_text(&comment.body)));
+                    lines.push(format!(
+                        "- Author: {}",
+                        escape_markdown_text(&comment.author_id)
+                    ));
+                    lines.push(format!(
+                        "- Comment: {}",
+                        escape_markdown_text(&comment.body)
+                    ));
                     if let Some(resolver) = &comment.resolved_by {
-                        lines.push(format!(
-                            "- Resolved by: {}",
-                            escape_markdown_text(resolver)
-                        ));
+                        lines.push(format!("- Resolved by: {}", escape_markdown_text(resolver)));
                     }
                     for reply in &comment.replies {
                         lines.push(format!(
@@ -657,7 +648,10 @@ impl DocReview {
         for entry in bundle.comments {
             let id = entry.id.trim();
             if id.is_empty() || id.len() > 64 || id.chars().any(char::is_control) {
-                return Err(ReviewError::new("bundle_malformed", "comment id is invalid"));
+                return Err(ReviewError::new(
+                    "bundle_malformed",
+                    "comment id is invalid",
+                ));
             }
             let body = entry.body.trim();
             if body.is_empty() || body.len() > MAX_COMMENT_BODY_BYTES {

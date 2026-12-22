@@ -62,7 +62,15 @@ pub fn check_fields(change: &Change) -> Result<(), ErrorCode> {
     let ttl_ok = change.ttl.is_none_or(|ttl| {
         change.kind == ChangeKind::Enable && (1..=MAX_TEMPORARY_ENABLE_SECS).contains(&ttl)
     });
-    if parts_ok && settings_ok && capabilities_ok && version_ok && parts_nonempty && ttl_ok {
+    let bot_ok = change.bot.is_none() || change.kind == ChangeKind::Install;
+    if parts_ok
+        && settings_ok
+        && capabilities_ok
+        && version_ok
+        && parts_nonempty
+        && ttl_ok
+        && bot_ok
+    {
         Ok(())
     } else {
         Err(ErrorCode::InvalidInput)

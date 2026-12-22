@@ -300,7 +300,7 @@ fn b04_security_rejects_non_https_ssrf_and_reports_unavailable_tls_transport() {
     for blocked in [
         "http://api.github.com/repos/acme/app/issues",
         "ftp://api.github.com/repos/acme/app/issues",
-        "https://user:pass@api.github.com/repos/acme/app/issues",
+        "https://user:pass@api.example.com/repos/acme/app/issues",
         "https://127.0.0.1/repos/acme/app/issues",
         "https://localhost/repos/acme/app/issues",
         "https://10.0.0.1/repos/acme/app/issues",

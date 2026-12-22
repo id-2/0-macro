@@ -35,6 +35,10 @@ type MobileSettingsSheetProps = {
   page?: SettingsTab;
   groups: SettingsTabGroup[];
   searchGroups?: SettingsTabGroup[];
+  action?: JSX.Element;
+  isPageAvailable?: (page: SettingsTab) => boolean;
+  resolvePageLabel?: (page: SettingsTab) => string | undefined;
+  onSelectSearchResult?: (result: SettingsSearchResult) => void;
   emailRowStyle?: boolean;
   /** Whether search lists the Outlook connection; see `searchSettings`. */
   outlook?: boolean;
@@ -82,13 +86,21 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
   let headingRef: HTMLHeadingElement | undefined;
   const navigationPage = () => props.page;
 
-  const pageLabel = () =>
-    props.groups
-      .flatMap((group) => group.items)
-      .find((item) => item.tab === navigationPage())?.label ??
-    (props.page === 'Harness' ? t('settingsNav.tabRuntimes') : undefined) ??
-    props.page ??
-    t('settingsNav.settings');
+  const pageLabel = () => {
+    const current = navigationPage();
+    if (current) {
+      const resolved = props.resolvePageLabel?.(current);
+      if (resolved) return resolved;
+    }
+    return (
+      props.groups
+        .flatMap((group) => group.items)
+        .find((item) => item.tab === current)?.label ??
+      (props.page === 'Harness' ? t('settingsNav.tabRuntimes') : undefined) ??
+      props.page ??
+      t('settingsNav.settings')
+    );
+  };
 
   const navigate = (page?: SettingsTab, focusHeading = true) => {
     setSelection(undefined);
@@ -207,12 +219,19 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
                       <SettingsSearchResults
                         results={results()}
                         onSelect={(result) => {
-                          navigate(result.tab, false);
+                          if (props.onSelectSearchResult) {
+                            props.onSelectSearchResult(result);
+                          } else {
+                            navigate(result.tab, false);
+                          }
                           setSelection({ ...result });
                         }}
                       />
                     }
                   >
+                    <Show when={props.action}>
+                      <div class="px-1">{props.action}</div>
+                    </Show>
                     <For each={props.groups}>
                       {(group) => (
                         <section>
@@ -289,11 +308,15 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
                       }
                     >
                       <Show
-                        when={props.groups.some((group) =>
-                          group.items.some(
-                            (item) => item.tab === navigationPage()
-                          )
-                        )}
+                        when={
+                          props.isPageAvailable
+                            ? props.isPageAvailable(page)
+                            : props.groups.some((group) =>
+                                group.items.some(
+                                  (item) => item.tab === navigationPage()
+                                )
+                              )
+                        }
                         fallback={
                           <div class="flex h-full flex-col items-center justify-center gap-4 px-8 text-center">
                             <p role="status" class="text-sm text-ink-muted">

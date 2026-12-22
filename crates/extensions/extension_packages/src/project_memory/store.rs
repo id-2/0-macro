@@ -404,7 +404,9 @@ impl ProjectMemoryStore {
             .filter(|r| kind.is_none_or(|k| r.kind == k))
             .filter(|r| {
                 tag_filter.as_deref().is_none_or(|wanted| {
-                    r.tags.iter().any(|item| item.to_ascii_lowercase() == wanted)
+                    r.tags
+                        .iter()
+                        .any(|item| item.to_ascii_lowercase() == wanted)
                 })
             })
             .filter_map(|r| {

@@ -89,6 +89,9 @@ impl AgentSessionNotificationRecipient for OwnedSessions {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+    async fn runs_personal_bot(&self, _: AgentSessionId) -> SessionResult<bool> {
+        unreachable!()
+    }
 }
 
 async fn purge(recipient: &Arc<OwnedSessions>, uri: &str, headers: &[(&str, &str)]) -> StatusCode {

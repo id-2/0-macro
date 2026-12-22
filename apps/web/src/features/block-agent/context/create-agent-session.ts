@@ -1,3 +1,4 @@
+import { isPersonalBotSession } from '@app/features/agents-view/core/agent-kind';
 import { useFlow, usePending } from '@app/observability/flow';
 import { createCompanyLogoCompletions } from '../state/company-logo-completions';
 /**
@@ -61,6 +62,8 @@ export type AgentSessionHandle = {
   session: Accessor<AgentSessionResponse | undefined>;
   /** The bot the session runs as, absent until the load resolves. */
   bot: Accessor<SessionBot | undefined>;
+  /** Whether that bot is somebody's personal one, as far as is known yet. */
+  runsPersonalBot: Accessor<boolean>;
   /** The fold's session metadata (title, model, turn, …), followed live. */
   metadata: Accessor<SessionMetadata | undefined>;
   /** The folded transcript, ordered by turn (prompt before reply). */
@@ -441,6 +444,9 @@ export function createAgentSession(
   return {
     session,
     bot,
+    runsPersonalBot: () =>
+      queryReadyGate(botProfile) &&
+      isPersonalBotSession(session(), botProfile.data),
     metadata,
     messages: () => list,
     loadFailed: () => failure() !== undefined,

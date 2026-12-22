@@ -3,6 +3,9 @@
 	"version": "0.2.0",
 	"private": true,
 	"type": "module",
+	"scripts": {
+		"test": "bun test"
+	},
 	"exports": {
 		".": "./src/index.ts",
 		"./ui": "./src/ui/index.ts",

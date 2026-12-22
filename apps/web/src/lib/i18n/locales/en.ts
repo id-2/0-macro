@@ -1,4 +1,5 @@
 import accountManager from './en/account-manager';
+import actionFields from './en/action-fields';
 import activity from './en/activity';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
@@ -16,6 +17,11 @@ import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
 import bookingPage from './en/booking-page';
+import botProfile from './en/bot-profile';
+import botProposals from './en/bot-proposals';
+import botScenarios from './en/bot-scenarios';
+import botSchedule from './en/bot-schedule';
+import botSpend from './en/bot-spend';
 import calendar from './en/calendar';
 import calendarPrompt from './en/calendar-prompt';
 import calls from './en/calls';
@@ -158,6 +164,7 @@ import mailImport from './en/mail-import';
 import markdownEditor from './en/markdown-editor';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
+import myBots from './en/my-bots';
 import nav from './en/nav';
 import notificationsInbox from './en/notifications-inbox';
 import passwords from './en/passwords';
@@ -194,6 +201,7 @@ import suggestions from './en/suggestions';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
 import teamAgents from './en/team-agents';
+import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
@@ -213,6 +221,7 @@ export default {
   changesView,
   reviewsView,
   accountManager,
+  actionFields,
   activity,
   agentAssignee,
   agentAutoArchive,
@@ -229,6 +238,11 @@ export default {
   aiUsage,
   appearance,
   bookingPage,
+  botProfile,
+  botProposals,
+  botScenarios,
+  botSchedule,
+  botSpend,
   calendar,
   calendarPrompt,
   calls,
@@ -319,6 +333,7 @@ export default {
   markdownEditor,
   messageActions,
   mobile,
+  myBots,
   nav,
   notificationsInbox,
   passwords,
@@ -352,6 +367,7 @@ export default {
   tabs,
   taskDates,
   teamAgents,
+  teamBotLimits,
   teamJoin,
   teamMembers,
   teammatePeople,

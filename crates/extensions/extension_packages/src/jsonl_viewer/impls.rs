@@ -190,7 +190,10 @@ pub fn parse_jsonl_text(document_id: &str, filename: &str, text: &str) -> JsonlS
                     if col_seen.insert(k.clone()) {
                         col_order.push(k.clone());
                     }
-                    col_kinds.entry(k.clone()).or_default().insert(value_kind(v));
+                    col_kinds
+                        .entry(k.clone())
+                        .or_default()
+                        .insert(value_kind(v));
                 }
                 records.push(obj);
             }
@@ -218,11 +221,8 @@ pub fn parse_jsonl_text(document_id: &str, filename: &str, text: &str) -> JsonlS
         .enumerate()
         .map(|(col_idx, name)| {
             let kinds = col_kinds.get(name).cloned().unwrap_or_default();
-            let non_null: Vec<&'static str> = kinds
-                .iter()
-                .copied()
-                .filter(|k| *k != "null")
-                .collect();
+            let non_null: Vec<&'static str> =
+                kinds.iter().copied().filter(|k| *k != "null").collect();
             let data_type = match non_null.as_slice() {
                 [] => "null",
                 [only] => only,
@@ -263,7 +263,10 @@ pub fn parse_jsonl_text(document_id: &str, filename: &str, text: &str) -> JsonlS
 pub fn validate_read_only_sql(raw: &str) -> Result<String, PackageError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(PackageError::new("readonly_violation", "SQL query is empty"));
+        return Err(PackageError::new(
+            "readonly_violation",
+            "SQL query is empty",
+        ));
     }
     if trimmed.len() > MAX_SQL_BYTES {
         return Err(PackageError::new(
@@ -463,10 +466,7 @@ pub fn neutralize_csv_formula(raw: &str) -> String {
     if raw.is_empty() {
         return String::new();
     }
-    if matches!(
-        raw.as_bytes()[0],
-        b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r'
-    ) {
+    if matches!(raw.as_bytes()[0], b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r') {
         return format!("'{raw}");
     }
     if let Some(ch) = raw.trim_start().as_bytes().first()
@@ -557,8 +557,7 @@ fn find_keyword_outside_quotes(lower_sql: &str, keyword: &str) -> Option<usize> 
         }
         if bytes[i..].starts_with(kw) {
             let prev_ok = i == 0 || bytes[i - 1].is_ascii_whitespace();
-            let next_ok =
-                i + kw.len() == bytes.len() || bytes[i + kw.len()].is_ascii_whitespace();
+            let next_ok = i + kw.len() == bytes.len() || bytes[i + kw.len()].is_ascii_whitespace();
             if prev_ok && next_ok {
                 return Some(i);
             }
@@ -739,7 +738,10 @@ fn evaluate_simple_select(
             .iter()
             .position(|c| c.eq_ignore_ascii_case(col_name))
             .ok_or_else(|| {
-                PackageError::new("unknown_column", format!("Unknown ORDER BY column: {col_name}"))
+                PackageError::new(
+                    "unknown_column",
+                    format!("Unknown ORDER BY column: {col_name}"),
+                )
             })?;
         working.sort_by(|a, b| {
             let ord = cmp_values(
@@ -1016,8 +1018,11 @@ impl JsonlViewer {
         let eff_limit = sql_limit.map(|l| l.clamp(1, limit)).unwrap_or(limit);
         let eff_offset = sql_offset.map(|o| o.min(MAX_OFFSET)).unwrap_or(offset);
         let total = out_rows.len();
-        let mut selected: Vec<Vec<Value>> =
-            out_rows.into_iter().skip(eff_offset).take(eff_limit).collect();
+        let mut selected: Vec<Vec<Value>> = out_rows
+            .into_iter()
+            .skip(eff_offset)
+            .take(eff_limit)
+            .collect();
         let mut truncated_by_bytes = false;
 
         loop {

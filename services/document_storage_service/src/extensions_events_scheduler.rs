@@ -139,9 +139,7 @@ pub(crate) trait ExtensionEventHandler: Send + Sync {
 
 /// Pluggable HTTP export hook for `rox.agent-traces` OTLP delivery.
 pub(crate) type OtlpExportCallback = Arc<
-    dyn Fn(String, Value) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>>
-        + Send
-        + Sync,
+    dyn Fn(String, Value) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>> + Send + Sync,
 >;
 
 /// Generic dispatcher delivering any of the 13 manifest events to registered
@@ -411,7 +409,9 @@ pub(crate) async fn cleanup_old_event_deliveries(
 
 /// Maps one [`AgentSessionLifecycleEvent`] to one or more `(manifest_event_name, payload)` pairs.
 #[must_use]
-pub(crate) fn map_lifecycle_events(event: &AgentSessionLifecycleEvent) -> Vec<(&'static str, Value)> {
+pub(crate) fn map_lifecycle_events(
+    event: &AgentSessionLifecycleEvent,
+) -> Vec<(&'static str, Value)> {
     let identity = event.identity();
     let session_id = identity.session_id.as_uuid().to_string();
     let title = identity.session_name.clone();
@@ -1670,7 +1670,11 @@ impl BackgroundTaskScheduler {
         Ok(processed)
     }
 
-    async fn execute_claimed(&self, pool: &PgPool, task: DueBackgroundTask) -> Result<(), sqlx::Error> {
+    async fn execute_claimed(
+        &self,
+        pool: &PgPool,
+        task: DueBackgroundTask,
+    ) -> Result<(), sqlx::Error> {
         let runnable = sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS (
                  SELECT 1
@@ -1934,7 +1938,11 @@ impl ActionReviewAdvisor {
         }
     }
 
-    fn map_failure(&self, effect_class: ToolEffectClass, detail: &str) -> Result<AdvisoryVerdict, ErrorCode> {
+    fn map_failure(
+        &self,
+        effect_class: ToolEffectClass,
+        detail: &str,
+    ) -> Result<AdvisoryVerdict, ErrorCode> {
         if self.fail_closed() && !matches!(effect_class, ToolEffectClass::ReadOnly) {
             Ok(AdvisoryVerdict::RecommendHold {
                 reason: format!("action_review_hold: {detail}"),
@@ -2003,47 +2011,50 @@ impl BeforeToolCallAdvisor for ActionReviewAdvisor {
         )
         .await
         {
-            Ok(Ok(record)) => match narrow_action_review_outcome(HostVerdict::Run, &record.advisor_outcome) {
-                EffectiveVerdict::Refuse => Ok(AdvisoryVerdict::RecommendHold {
-                    reason: "action_review_refused".to_owned(),
-                    risk_level: AdvisoryRiskLevel::High,
-                }),
-                EffectiveVerdict::Prompt => {
-                    let (summary, risk_level) = match record.advisor_outcome {
-                        AdvisoryOutcome::Hold { code, risk, reason } => (
-                            format!("{code}: {reason}"),
-                            match risk {
-                                Some(extension_packages::action_review::RiskLevel::Low) => {
-                                    AdvisoryRiskLevel::Low
-                                }
-                                Some(extension_packages::action_review::RiskLevel::Medium) => {
-                                    AdvisoryRiskLevel::Medium
-                                }
-                                Some(extension_packages::action_review::RiskLevel::High) | None => {
-                                    AdvisoryRiskLevel::High
-                                }
-                            },
-                        ),
-                        _ => ("action_review_hold".to_owned(), AdvisoryRiskLevel::High),
-                    };
-                    Ok(AdvisoryVerdict::RecommendHold {
-                        reason: summary,
-                        risk_level,
-                    })
-                }
-                EffectiveVerdict::Run => match record.advisor_outcome {
-                    AdvisoryOutcome::Advise {
-                        risk: extension_packages::action_review::RiskLevel::Medium,
-                        reason: Some(reason),
-                        ..
-                    } => Ok(AdvisoryVerdict::Warn {
-                        note: reason,
-                        risk_level: AdvisoryRiskLevel::Medium,
+            Ok(Ok(record)) => {
+                match narrow_action_review_outcome(HostVerdict::Run, &record.advisor_outcome) {
+                    EffectiveVerdict::Refuse => Ok(AdvisoryVerdict::RecommendHold {
+                        reason: "action_review_refused".to_owned(),
+                        risk_level: AdvisoryRiskLevel::High,
                     }),
-                    _ => Ok(AdvisoryVerdict::Pass),
-                },
-            },
-            Ok(Err(err)) => self.map_failure(effect_class, &format!("{}: {}", err.code, err.detail)),
+                    EffectiveVerdict::Prompt => {
+                        let (summary, risk_level) = match record.advisor_outcome {
+                            AdvisoryOutcome::Hold { code, risk, reason } => (
+                                format!("{code}: {reason}"),
+                                match risk {
+                                    Some(extension_packages::action_review::RiskLevel::Low) => {
+                                        AdvisoryRiskLevel::Low
+                                    }
+                                    Some(extension_packages::action_review::RiskLevel::Medium) => {
+                                        AdvisoryRiskLevel::Medium
+                                    }
+                                    Some(extension_packages::action_review::RiskLevel::High)
+                                    | None => AdvisoryRiskLevel::High,
+                                },
+                            ),
+                            _ => ("action_review_hold".to_owned(), AdvisoryRiskLevel::High),
+                        };
+                        Ok(AdvisoryVerdict::RecommendHold {
+                            reason: summary,
+                            risk_level,
+                        })
+                    }
+                    EffectiveVerdict::Run => match record.advisor_outcome {
+                        AdvisoryOutcome::Advise {
+                            risk: extension_packages::action_review::RiskLevel::Medium,
+                            reason: Some(reason),
+                            ..
+                        } => Ok(AdvisoryVerdict::Warn {
+                            note: reason,
+                            risk_level: AdvisoryRiskLevel::Medium,
+                        }),
+                        _ => Ok(AdvisoryVerdict::Pass),
+                    },
+                }
+            }
+            Ok(Err(err)) => {
+                self.map_failure(effect_class, &format!("{}: {}", err.code, err.detail))
+            }
             Err(_) => self.map_failure(effect_class, "review timed out"),
         }
     }
@@ -2060,7 +2071,10 @@ struct PgActionReviewHost {
 }
 
 impl ActionReviewHost for PgActionReviewHost {
-    async fn storage_get(&self, key: &str) -> Result<Option<ActionReviewStored>, ActionReviewError> {
+    async fn storage_get(
+        &self,
+        key: &str,
+    ) -> Result<Option<ActionReviewStored>, ActionReviewError> {
         let row = sqlx::query(
             "SELECT value, revision FROM extension_user_data
              WHERE profile_id = $1 AND package_id = $2 AND user_id = $3 AND key = $4",
@@ -2148,7 +2162,11 @@ impl ActionReviewHost for PgActionReviewHost {
         Ok(())
     }
 
-    async fn storage_list(&self, prefix: &str, limit: usize) -> Result<Vec<String>, ActionReviewError> {
+    async fn storage_list(
+        &self,
+        prefix: &str,
+        limit: usize,
+    ) -> Result<Vec<String>, ActionReviewError> {
         sqlx::query_scalar::<_, String>(
             "SELECT key FROM extension_user_data
              WHERE profile_id = $1 AND package_id = $2 AND user_id = $3

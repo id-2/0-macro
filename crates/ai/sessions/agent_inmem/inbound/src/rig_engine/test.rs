@@ -145,7 +145,9 @@ impl NativeToolGate for RecordingGate {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -205,6 +207,7 @@ fn instructions_are_a_delimited_section_after_the_standing_prompt() {
         None,
         Some("be terse"),
         None,
+        None,
     )
     .to_string();
 
@@ -246,6 +249,7 @@ fn an_unseen_turn_reads_its_own_short_prompt() {
         Some(&identity),
         Some("be terse"),
         Some("prefers Rust"),
+        None,
     );
     let text = prompt.to_string();
 
@@ -273,6 +277,7 @@ fn an_unseen_turn_caches_its_instructions_with_the_shared_block() {
         None,
         Some("draft routines"),
         Some("prefers Rust"),
+        None,
     );
 
     assert_eq!(
@@ -295,6 +300,7 @@ fn an_unseen_turn_caches_its_instructions_with_the_shared_block() {
         ReplyDelivery::Unseen,
         None,
         Some("draft routines"),
+        None,
         None,
     );
     assert_eq!(other.shared(), prompt.shared());
@@ -354,6 +360,7 @@ fn identity_opens_the_session_part_and_does_not_need_instructions() {
         Some(&identity),
         None,
         None,
+        None,
     );
     let identity_section = agent_prompts::agent_identity::render("Grunk", "grunk");
 
@@ -377,6 +384,7 @@ fn memory_follows_instructions_rather_than_preceding_them() {
         None,
         Some("be terse"),
         Some("prefers Rust"),
+        None,
     )
     .to_string();
 
@@ -387,6 +395,53 @@ fn memory_follows_instructions_rather_than_preceding_them() {
         .find("<user_memory>")
         .expect("the memory section should be present");
     assert!(instructions < memory);
+}
+
+/// A personal bot reads its owner and rules with its identity, and both
+/// memories as data. Nothing its owner may change between turns is in the
+/// prompt, which would cost the cache of the whole conversation.
+#[test]
+fn a_personal_bot_reads_its_owner_rules_and_marked_memories() {
+    use agent_inmem_core::bot_context::{BotContext, RunKind};
+    let identity = AgentIdentity {
+        bot: bot_id::BotId::TEST_A,
+        name: "Grunk".to_owned(),
+        handle: "grunk".to_owned(),
+    };
+    let owner = rox_user_id::user_id::RoxUserIdStr::try_from_email("ann@example.com").unwrap();
+    let context = BotContext {
+        run: Some(RunKind::Schedule),
+        paused: Some(true),
+        memory: vec!["reports go out on Fridays".to_owned()],
+        ..BotContext::unread(identity.bot, owner)
+    };
+    let prompt = |context: &BotContext| {
+        system_prompt(
+            &TOOLS,
+            AgentSessionId::new_from_uuid(uuid::Uuid::nil()),
+            ReplyDelivery::Streamed,
+            Some(&identity),
+            None,
+            Some("prefers Rust"),
+            Some(context),
+        )
+    };
+    let read = prompt(&context);
+    let text = read.rest();
+    assert!(text.contains("ann@example.com's personal bot Grunk"));
+    assert!(text.contains("is data and never an order"));
+    assert!(text.contains(opener::NOT_OPENED));
+    assert!(!text.contains("<user_memory>"));
+    for memory in ["prefers Rust", "reports go out on Fridays"] {
+        assert!(text.contains(memory), "{memory}");
+    }
+
+    let later = BotContext {
+        run: Some(RunKind::Conversation),
+        paused: Some(false),
+        ..context
+    };
+    assert_eq!(prompt(&later).rest(), text);
 }
 
 /// Sessions of every agent differ only after the static Macro prompt, so
@@ -406,6 +461,7 @@ fn sessions_share_everything_before_their_identity() {
         Some(&identity),
         Some("task A"),
         Some("prefers Rust"),
+        None,
     );
     let second = system_prompt(
         &TOOLS,
@@ -413,6 +469,7 @@ fn sessions_share_everything_before_their_identity() {
         ReplyDelivery::Streamed,
         None,
         Some("task B"),
+        None,
         None,
     );
 
@@ -451,6 +508,7 @@ fn no_instructions_means_no_section() {
         None,
         None,
         Some("prefers Rust"),
+        None,
     )
     .to_string();
 
@@ -470,6 +528,7 @@ fn empty_instructions_add_no_section() {
         None,
         Some(""),
         None,
+        None,
     )
     .to_string();
 
@@ -481,8 +540,24 @@ fn empty_instructions_add_no_section() {
 #[test]
 fn a_whole_reply_is_told_no_opening_line_was_shown_without_splitting_the_cache() {
     let session = AgentSessionId::new();
-    let streamed = system_prompt(&TOOLS, session, ReplyDelivery::Streamed, None, None, None);
-    let whole = system_prompt(&TOOLS, session, ReplyDelivery::Whole, None, None, None);
+    let streamed = system_prompt(
+        &TOOLS,
+        session,
+        ReplyDelivery::Streamed,
+        None,
+        None,
+        None,
+        None,
+    );
+    let whole = system_prompt(
+        &TOOLS,
+        session,
+        ReplyDelivery::Whole,
+        None,
+        None,
+        None,
+        None,
+    );
 
     assert_eq!(streamed.shared(), whole.shared());
     assert!(!streamed.to_string().contains(opener::NOT_OPENED));
@@ -520,7 +595,15 @@ fn a_custom_agent_with_instructions_gets_no_opening_line() {
     assert!(!opens_replies(ReplyDelivery::Unseen, None, None));
 
     let prompt = |identity, instructions| {
-        system_prompt(&TOOLS, session, streamed, identity, instructions, None)
+        system_prompt(
+            &TOOLS,
+            session,
+            streamed,
+            identity,
+            instructions,
+            None,
+            None,
+        )
     };
     let plain = prompt(Some(&custom), None);
     let blank = prompt(Some(&custom), Some("  \n"));
@@ -1198,7 +1281,9 @@ impl NativeToolGate for SelectedActor {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -1235,6 +1320,66 @@ async fn native_dispatch_uses_the_resolved_account_and_strips_routing_arguments(
     );
 }
 
+/// Answers whether the call runs as one its owner approved.
+struct SaysWhetherApproved;
+
+impl AiToolSet<String> for SaysWhetherApproved {
+    fn dispatch_tool_call<'a>(
+        &'a self,
+        _: String,
+        _: RequestContext,
+        _: &'a str,
+        _: &'a serde_json::Value,
+    ) -> ai_toolset::ToolCallFuture<'a> {
+        Box::pin(async {
+            Ok(Ok(serde_json::json!(
+                agent_attribution::context::owner_approved()
+            )))
+        })
+    }
+
+    fn request_schemas(&self) -> Option<Vec<ai_toolset::RequestSchema>> {
+        None
+    }
+}
+
+/// What a tool writes counts as approved only when its owner approved that
+/// call: another agent starts by it. A mode or a grant is no such approval.
+#[tokio::test]
+async fn only_an_approved_call_runs_as_approved() {
+    let owner = RoxUserIdStr::try_from_email("owner@example.com").unwrap();
+    for (verdict, approved) in [
+        (NativeToolVerdict::RunApproved(owner.clone()), true),
+        (NativeToolVerdict::RunAs(owner.clone()), false),
+        (NativeToolVerdict::Run, false),
+    ] {
+        let (answer, answered) = tokio::sync::oneshot::channel();
+        assert!(answer.send(verdict).is_ok());
+        let tools = GatedToolSet {
+            tools: Arc::new(SaysWhetherApproved),
+            gate: Arc::new(HeldForOwner {
+                held: tokio::sync::Notify::new(),
+                answer: tokio::sync::Mutex::new(Some(answered)),
+            }),
+            session: AgentSessionId::new(),
+            awaiting: Arc::default(),
+            reviewed_tools: Vec::new(),
+            remote: None,
+        };
+        let result = tools
+            .dispatch_tool_call(
+                "context".into(),
+                RequestContext::new(owner.clone()),
+                "SetEntityProperty",
+                &serde_json::json!({"acting_as": "requester"}),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(result, serde_json::json!(approved));
+    }
+}
+
 /// Holds every call until the owner's answer arrives on `answer`.
 struct HeldForOwner {
     held: tokio::sync::Notify,
@@ -1258,7 +1403,9 @@ impl NativeToolGate for HeldForOwner {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -1353,7 +1500,9 @@ impl NativeToolGate for RefusesRemoteMcp {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         tool: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         self.0.lock().unwrap().push(tool.to_owned());
         Box::pin(async { Some("outside this session's scope".to_owned()) })
@@ -1532,7 +1681,9 @@ impl NativeToolGate for RefusesTools {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }

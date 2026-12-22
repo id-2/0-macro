@@ -210,7 +210,10 @@ pub async fn exit<S: SafeModeStore>(
 
 /// Detect whether launch arguments or `ROX_SAFE_MODE` ask to start in safe mode.
 #[must_use]
-pub fn is_launch_safe_mode(args: impl IntoIterator<Item = String>, env_value: Option<&str>) -> bool {
+pub fn is_launch_safe_mode(
+    args: impl IntoIterator<Item = String>,
+    env_value: Option<&str>,
+) -> bool {
     let env_enabled = env_value.is_some_and(|raw| {
         let trimmed = raw.trim();
         trimmed == "1" || trimmed.eq_ignore_ascii_case("true")

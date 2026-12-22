@@ -5,13 +5,14 @@
 The manifest of a Rox extension release (`rox-extension.json`) and its
 validation. `ExtensionManifest` is the source of truth: decoding into it is the
 first check, the JSON Schema comes from it through schemars, and the SDK's
-TypeScript through specta. A stateless library: no database, no network.
+TypeScript through specta. Stateless.
 
 ## Start here
 
 - `src/manifest.rs`: `ExtensionManifest` and every top-level field.
 - `src/contribution.rs`: `Contribution`, the 14 contribution kinds, `EVENTS`, `model_tool_name`.
-- `src/capability.rs`: the closed `Capability` vocabulary (34 names, 24 enforced) and `ScopeBound`.
+- `src/bot_template.rs`: `BotTemplate`, what a new bot starts with.
+- `src/capability.rs`: the closed `Capability` vocabulary and `ScopeBound`.
 - `src/decode.rs`: `decode_manifest`, step 1 of validation, plus every single-manifest rule a schema cannot say.
 - `src/validate.rs`: `validate` and steps 2 to 7 (host fit, entries, registrations, data and text, capabilities, set).
 - `src/surface.rs`: `SlotId` (the places a `slot` fills, each with its mode and required capabilities) and `TransformTarget` with the closed `TransformOp` list of `contentTransform`.

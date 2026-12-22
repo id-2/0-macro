@@ -311,7 +311,7 @@ impl<C: ChannelAgentRepo, P: AgentDmEligibility, B: BotRepo, S: AgentConversatio
                 _ => false,
             };
             settings_changed = runtime.instructions != persona_agent.instructions
-                || runtime.model != persona_agent.default_model
+                || runtime.model != persona_agent.run_model()
                 || runtime.harness != persona_agent.harness
                 || runtime.mcp_servers != persona_agent.mcp
                 || permissions_changed;

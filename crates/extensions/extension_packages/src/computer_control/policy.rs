@@ -172,22 +172,13 @@ pub struct PolicyDenial {
 
 /// Returns the matching protected-surface rule ID if `owner` is strictly excluded.
 pub fn protected_owner_rule(owner: &str, extra_protected_apps: &[String]) -> Option<&'static str> {
-    if OWN_APP_OWNERS
-        .iter()
-        .any(|p| p.eq_ignore_ascii_case(owner))
-    {
+    if OWN_APP_OWNERS.iter().any(|p| p.eq_ignore_ascii_case(owner)) {
         return Some("own-app");
     }
-    if OS_AUTH_MACOS
-        .iter()
-        .any(|p| p.eq_ignore_ascii_case(owner))
-    {
+    if OS_AUTH_MACOS.iter().any(|p| p.eq_ignore_ascii_case(owner)) {
         return Some("os-auth-macos");
     }
-    if OS_AUTH_LINUX
-        .iter()
-        .any(|p| p.eq_ignore_ascii_case(owner))
-    {
+    if OS_AUTH_LINUX.iter().any(|p| p.eq_ignore_ascii_case(owner)) {
         return Some("os-auth-linux");
     }
     if OS_CONSENT_MACOS

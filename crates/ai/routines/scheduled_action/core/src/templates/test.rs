@@ -1,4 +1,5 @@
 use super::*;
+use crate::models::Requester;
 use crate::service::test::{
     TestService, USER, configuration, inbox_service, service, stored_actions, user,
 };
@@ -175,11 +176,7 @@ async fn a_shared_routine_never_operates_as_whoever_activates_it() {
         .create_action_from(
             &CreationPrincipal::User(user()),
             routine,
-            crate::models::RunCaller {
-                routine: None,
-                correlation: None,
-                requester: Requester::Person,
-            },
+            Requester::Person.into(),
             None,
         )
         .await

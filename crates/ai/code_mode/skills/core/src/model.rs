@@ -46,6 +46,58 @@ pub enum SkillError {
     /// The listing backend failed.
     #[error("skill listing failed")]
     ListFailed(#[source] anyhow::Error),
+    /// The bot the caller acts as has this skill turned off.
+    #[error("this skill is turned off for this agent; its owner can turn it on")]
+    TurnedOff,
+    /// Which skills the acting bot has turned off could not be read, so none
+    /// are offered.
+    #[error("the agent's skill set is unavailable")]
+    SkillSetUnavailable(#[source] anyhow::Error),
+}
+
+/// One skill turned on or off for one bot. A skill with no entry works for the
+/// bot as it does for its owner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BotSkill {
+    /// The skill's id in the registry, the same across its revisions, or the
+    /// extension skill's id.
+    pub skill_id: uuid::Uuid,
+    /// Whether the bot may use the skill.
+    pub enabled: bool,
+    /// When the entry last changed.
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Who asks to change a bot's skill set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SkillSetCaller {
+    /// The bot's owner in person.
+    Owner,
+    /// A program with the owner's access, such as the bot itself. It may only
+    /// turn skills off.
+    Program,
+}
+
+/// Errors returned when reading or changing a bot's skill set.
+#[derive(Debug, thiserror::Error)]
+pub enum SkillSetError {
+    /// The caller owns no bot with this id.
+    #[error("agent not found")]
+    BotNotFound,
+    /// A program asked to turn a skill on, which only the owner may do.
+    #[error("only the agent's owner can turn a skill on")]
+    EnableNeedsOwner {
+        /// The bot the skill would be turned on for.
+        bot_id: bot_id::BotId,
+        /// The skill to turn on.
+        skill_id: uuid::Uuid,
+    },
+    /// The owner has no such skill, or it could not be checked.
+    #[error(transparent)]
+    Skill(#[from] SkillError),
+    /// The skill set could not be read or written.
+    #[error("the agent's skill set is unavailable")]
+    Storage(#[source] anyhow::Error),
 }
 
 /// A skill's complete instructions, independent of the agent harness.

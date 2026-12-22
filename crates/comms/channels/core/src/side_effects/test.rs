@@ -23,6 +23,7 @@ struct FakeContext {
     document_mentions: Vec<ChannelDocumentMention>,
     bot_profile: Option<BotSenderProfile>,
     bot_profile_lookup_count: Arc<Mutex<usize>>,
+    bot_owner_name: Option<String>,
     thread_context: ThreadNotificationContext,
     agent_dm: bool,
 }
@@ -39,6 +40,7 @@ impl Default for FakeContext {
                 avatar_url: Some("https://example.com/bot.png".to_string()),
             }),
             bot_profile_lookup_count: Arc::new(Mutex::new(0)),
+            bot_owner_name: None,
             thread_context: ThreadNotificationContext::default(),
             agent_dm: false,
         }
@@ -91,6 +93,11 @@ impl ChannelSideEffectContext for FakeContext {
         *self.bot_profile_lookup_count.lock().unwrap() += 1;
         self.bot_profile.clone()
     }
+
+    async fn personal_bot_owner_name(&self, _bot_id: BotId) -> Result<Option<String>, Self::Err> {
+        Ok(self.bot_owner_name.clone())
+    }
+
     async fn is_agent_dm(&self, _channel_id: Uuid) -> Result<bool, Self::Err> {
         Ok(self.agent_dm)
     }
@@ -309,7 +316,7 @@ async fn rox_ai_bot_profile_is_builtin_without_context_lookup() {
     };
 
     let profile = service
-        .bot_profile_for_message(&message)
+        .bot_profile_for_message(&message, ChannelType::Private)
         .await
         .expect("Rox AI should have a built-in profile");
 
@@ -346,7 +353,7 @@ async fn mcp_client_post_is_named_after_the_client() {
     };
 
     let profile = service
-        .bot_profile_for_message(&message)
+        .bot_profile_for_message(&message, ChannelType::Private)
         .await
         .expect("a client post should have a profile");
 
@@ -383,7 +390,7 @@ async fn non_macro_bot_profile_uses_context_lookup() {
     };
 
     let profile = service
-        .bot_profile_for_message(&message)
+        .bot_profile_for_message(&message, ChannelType::Private)
         .await
         .expect("non-Rox bot profile should come from context");
 
@@ -696,6 +703,44 @@ async fn bot_message_posted_sends_channel_message_notification() {
     );
     assert_eq!(recipient_ids.len(), 1);
     assert!(recipient_ids.contains(&recipient));
+}
+
+#[tokio::test]
+async fn a_personal_bots_reply_in_a_shared_channel_is_signed_with_its_owners_name() {
+    for (channel_type, signed) in [
+        (ChannelType::Private, "Test Bot (Ada Lovelace)"),
+        (ChannelType::Team, "Test Bot (Ada Lovelace)"),
+        (ChannelType::DirectMessage, "Test Bot"),
+    ] {
+        let notifications = FakeNotifications::default();
+        let service = ChannelSideEffectService::new(
+            FakeContext {
+                bot_owner_name: Some("Ada Lovelace".to_string()),
+                ..FakeContext::default()
+            },
+            FakeRealtime::default(),
+            notifications.clone(),
+            FakeContacts::default(),
+        );
+        let mut event = bot_message_posted_event(
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            None,
+            &[user("recipient@example.com").as_ref()],
+        );
+        let ChannelEvent::MessagePosted { metadata, .. } = &mut event else {
+            panic!("expected a posted message");
+        };
+        metadata.channel_type = channel_type;
+
+        service.handle(event).await;
+
+        let effects = notifications.effects.lock().unwrap();
+        let [ChannelNotificationEffect::ChannelMessage { sender, .. }] = effects.as_slice() else {
+            panic!("expected one channel message notification");
+        };
+        assert_eq!(sender.display_name(), Some(signed), "{channel_type:?}");
+    }
 }
 
 #[tokio::test]

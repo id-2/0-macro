@@ -41,5 +41,6 @@ audit. Composed by `document_storage_service` (HTTP management API) and
 - Only the broker mutates `extension_installs.authority_epoch`.
 - `ReleaseHost::activate` runs pre-commit and must not route traffic; failed or
   lost commits trigger `deactivate` for every activated generation.
+- Personal bots: [rules](../../../docs/architecture/personal-bots.md).
 - Never log `UserId` values (contains email). Max 16 changes per plan (1 per
   package). Run `cargo test -p extensions` after changes.

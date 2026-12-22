@@ -7,4 +7,4 @@ max_retries = 10
 backoff_seconds = 2
 max_backoff_seconds = 60
 event_types = ["create", "update"]
-path_prefixes = ["/buckets/doc-storage", "/buckets/static-file-storage"]
+path_prefixes = ["/buckets/doc-storage", "/buckets/docx-upload", "/buckets/static-file-storage"]

@@ -56,6 +56,8 @@ pub struct BotFacts {
     /// Whether the persona is limited to selected channels. Channel co-members
     /// may start a session as it, matching `@` mentions in those channels.
     pub selected_channels: bool,
+    /// Whether this is its owner's personal bot, which works for them alone.
+    pub personal: bool,
 }
 
 /// Runtime settings snapshotted when a persisted agent opens a session.
@@ -192,8 +194,8 @@ pub enum ManagedPersonaError {
 ///
 /// Ownership policy lives in the domain: private personas belong to their
 /// owner, team personas are available to team members, selected-channel
-/// personas are available to anyone who can `@` them in a shared channel,
-/// and managed system bots (the deployment's own coders) are available to
+/// personas are available to anyone who can `@` them in a shared channel
+/// (a personal bot never is: it acts with its owner's access), and managed system bots (the deployment's own coders) are available to
 /// everyone, exactly as they are when mentioned in a channel. Every rule is
 /// about a person, so an owner that is not a user selects nothing.
 ///
@@ -231,6 +233,7 @@ pub async fn persona_for_owner<Bots: BotDirectory>(
     let authorized = if let Some(owner) = &facts.owner_user_id {
         owner.as_ref() == user.as_ref()
             || (facts.selected_channels
+                && !facts.personal
                 && bots
                     .user_shares_channel_with_bot(user.clone(), bot_id)
                     .await
@@ -1577,6 +1580,38 @@ pub trait AgentSessionNotificationRecipient: Send + Sync + 'static {
         &self,
         id: AgentSessionId,
     ) -> impl Future<Output = Result<Option<harness_id::HarnessId>>> + Send;
+
+    /// Whether this session runs somebody's personal bot, for which only its
+    /// owner in person answers and starts turns.
+    fn runs_personal_bot(&self, id: AgentSessionId) -> impl Future<Output = Result<bool>> + Send;
+}
+
+/// Tells personal bots' sessions apart for routes that answer what an agent
+/// asks. Object-safe, so their state holds it erased.
+pub trait PersonalBotSessions: Send + Sync + 'static {
+    /// Refuse, as [`AgentSessionError::Forbidden`], a caller who isn't here
+    /// `in_person` when `session` runs a personal bot. Other agents take any
+    /// caller their route does.
+    fn ensure_may_answer(
+        &self,
+        session: AgentSessionId,
+        in_person: bool,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>>;
+}
+
+impl<R: AgentSessionNotificationRecipient> PersonalBotSessions for R {
+    fn ensure_may_answer(
+        &self,
+        session: AgentSessionId,
+        in_person: bool,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
+        Box::pin(async move {
+            if !in_person && self.runs_personal_bot(session).await? {
+                return Err(AgentSessionError::Forbidden);
+            }
+            Ok(())
+        })
+    }
 }
 
 #[cfg(test)]

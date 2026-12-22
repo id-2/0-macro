@@ -128,11 +128,7 @@ pub fn builtin_packs() -> Vec<ExtensionPack> {
             id: "agent-observability".to_owned(),
             name: "Agent Observability".to_owned(),
             description: "Inspect agent runs, activity, and work progress together.".to_owned(),
-            packages: parse_all(&[
-                "rox.activity-board",
-                "rox.agent-graph",
-                "rox.work-progress",
-            ]),
+            packages: parse_all(&["rox.activity-board", "rox.agent-graph", "rox.work-progress"]),
         },
         ExtensionPack {
             id: "knowledge-workflow".to_owned(),

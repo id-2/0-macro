@@ -202,14 +202,8 @@ impl RealDesktopCuaExecutor {
                 rule_id,
             }));
         }
-        evaluate_surface(
-            false,
-            &window,
-            LeaseMatch::Active,
-            op,
-            extra_protected,
-        )
-        .map_err(AdapterError::PolicyDenied)?;
+        evaluate_surface(false, &window, LeaseMatch::Active, op, extra_protected)
+            .map_err(AdapterError::PolicyDenied)?;
         Ok(window)
     }
 }

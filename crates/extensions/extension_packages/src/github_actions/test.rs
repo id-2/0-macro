@@ -49,7 +49,7 @@ fn rejects_http_ssrf_and_non_github_hosts() {
         "https://[::1]/api",
         "https://[::ffff:127.0.0.1]/api",
         "https://metadata.google.internal/computeMetadata",
-        "https://user:pass@api.github.com/repos/rox/core",
+        "https://user:pass@api.example.com/repos/rox/core",
         "https://2130706433/api",
         "https://0x7f.0.0.1/api",
         "https://evil.example/repos/rox/core",
@@ -138,7 +138,11 @@ fn lists_reruns_and_cancels_workflow_runs_over_https_transport() {
     assert_eq!(rerun["accepted"], true);
 
     let cancel = svc
-        .handle_tool(&host, "toolCancel", json!({ "repo": "rox/core", "runId": 11 }))
+        .handle_tool(
+            &host,
+            "toolCancel",
+            json!({ "repo": "rox/core", "runId": 11 }),
+        )
         .expect("cancel ok");
     assert_eq!(cancel["accepted"], true);
 

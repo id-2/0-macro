@@ -48,10 +48,7 @@ pub fn validate_https_url(url: &str) -> Result<String, PackageError> {
     }
 
     let Some(scheme_sep) = url.find("://") else {
-        return Err(PackageError::new(
-            "https_required",
-            "URL must use https://",
-        ));
+        return Err(PackageError::new("https_required", "URL must use https://"));
     };
     let scheme = &url[..scheme_sep];
     if !scheme.eq_ignore_ascii_case("https") {
@@ -200,7 +197,10 @@ fn looks_like_obfuscated_ipv4(host: &str) -> bool {
         return true;
     }
     let mut parts = host.split('.');
-    parts.any(|p| p.starts_with("0x")) && host.bytes().all(|b| b.is_ascii_hexdigit() || b == b'x' || b == b'.')
+    parts.any(|p| p.starts_with("0x"))
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() || b == b'x' || b == b'.')
 }
 
 /// Validates HTTPS and SSRF rules before delegating to `transport`.

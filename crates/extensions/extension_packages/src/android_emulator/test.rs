@@ -18,7 +18,11 @@ impl AndroidEmulatorExecutor for FakeAndroidExecutor {
         }])
     }
 
-    fn boot_avd(&mut self, avd_name: &str, _cold_boot: bool) -> Result<AvdProfile, AndroidEmuError> {
+    fn boot_avd(
+        &mut self,
+        avd_name: &str,
+        _cold_boot: bool,
+    ) -> Result<AvdProfile, AndroidEmuError> {
         Ok(AvdProfile {
             name: avd_name.to_owned(),
             serial: Some("emulator-5554".to_owned()),
@@ -74,7 +78,12 @@ fn strictly_refuses_physical_usb_and_tcp_serials_even_with_live_executor() {
             .unwrap_err();
         assert_eq!(shot_err.code, "physical_device_refused");
     }
-    assert!(service.adb_log().iter().all(|e| e.outcome == AdbLogOutcome::Refused));
+    assert!(
+        service
+            .adb_log()
+            .iter()
+            .all(|e| e.outcome == AdbLogOutcome::Refused)
+    );
 }
 
 #[test]

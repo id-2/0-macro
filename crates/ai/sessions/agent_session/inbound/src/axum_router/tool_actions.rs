@@ -57,18 +57,23 @@ async fn control<
         SessionAction::Stop => AgentAction::Stop,
         _ => return Err(AgentSessionError::Forbidden.into()),
     };
+    let id = AgentSessionId::new_from_uuid(id);
+    let mut principal = agent_session_core::control::ControlPrincipal::Runtime(Some(
+        user.authorization.user.rox_user_id,
+    ));
+    if state.recipient.runs_personal_bot(id).await? {
+        principal = principal.at_personal_bot();
+    }
     let accepted = state
         .recipient
         .control_event(
-            AgentSessionId::new_from_uuid(id),
+            id,
             ControlEvent::authorized(
                 action,
                 None,
                 None,
                 None,
-                agent_session_core::control::ControlPrincipal::Runtime(Some(
-                    user.authorization.user.rox_user_id,
-                )),
+                principal,
                 access.entity_access_receipt,
             )?,
         )

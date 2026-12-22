@@ -230,7 +230,10 @@ fn parses_rate_limit_headers_and_summarizes_without_averaging() {
     let anthropic_missing = parse_rate_limit_headers(
         &RateLimitHeaderSample {
             provider: "anthropic".to_owned(),
-            headers: vec![("anthropic-ratelimit-requests-limit".to_owned(), "0".to_owned())],
+            headers: vec![(
+                "anthropic-ratelimit-requests-limit".to_owned(),
+                "0".to_owned(),
+            )],
             observed_at: "2027-01-01T10:00:00Z".to_owned(),
         },
         80,
@@ -240,7 +243,11 @@ fn parses_rate_limit_headers_and_summarizes_without_averaging() {
     assert_eq!(anthropic_missing.windows[0].remaining_percent, None);
 
     let specs = default_collector_specs();
-    assert!(specs.iter().any(|s| s.provider == "deepseek" && s.requires_secret_ref));
+    assert!(
+        specs
+            .iter()
+            .any(|s| s.provider == "deepseek" && s.requires_secret_ref)
+    );
     let summary = summarize_readings(&[openai, anthropic_missing]);
     assert_eq!(summary.total, 2);
     assert_eq!(summary.warn, 1);

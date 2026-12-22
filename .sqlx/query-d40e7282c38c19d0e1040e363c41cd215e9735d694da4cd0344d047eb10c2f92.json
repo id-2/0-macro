@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bots\n            SET paused_at = NULL, paused_by = NULL, paused_by_bot_id = NULL\n            WHERE id = $1 AND paused_at IS NOT NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d40e7282c38c19d0e1040e363c41cd215e9735d694da4cd0344d047eb10c2f92"
+}

@@ -75,7 +75,7 @@ const LEGACY_DASH_EXEMPT_KEYS = new Set([
 ]);
 
 describe('Wave 3 catalog, UI kit, locale, and safe-mode guardrails', () => {
-  it('keeps exact 97-package parity across index, listings, synced manifests, and web sources', () => {
+  it('keeps exact 121-package parity across index, listings, bots, synced manifests, and web sources', () => {
     const indexDoc = JSON.parse(
       fs.readFileSync(path.join(EXT_DIR, 'index/index.json'), 'utf8')
     ) as {
@@ -85,7 +85,7 @@ describe('Wave 3 catalog, UI kit, locale, and safe-mode guardrails', () => {
     expect(indexDoc.trustDomain).toBe('production');
 
     const indexIds = indexDoc.packages.map((pkg) => pkg.id).sort();
-    expect(indexIds).toHaveLength(97);
+    expect(indexIds).toHaveLength(121);
     expect(indexIds).not.toContain(CONTROL_PACKAGE_ID);
 
     const listingIds = fs
@@ -95,6 +95,20 @@ describe('Wave 3 catalog, UI kit, locale, and safe-mode guardrails', () => {
       .sort();
     expect(listingIds).toEqual(indexIds);
 
+    const botIds = indexIds.filter((id) => id.startsWith('rox.bots.'));
+    expect(botIds).toHaveLength(24);
+    for (const botId of botIds) {
+      expect(
+        fs.existsSync(
+          path.join(EXT_DIR, 'catalog/bots', botId, 'rox-extension.json')
+        ),
+        `${botId} bot manifest missing`
+      ).toBe(true);
+    }
+
+    const webIndexIds = indexIds.filter((id) => !id.startsWith('rox.bots.'));
+    expect(webIndexIds).toHaveLength(97);
+
     const webIds = fs
       .readdirSync(EXT_WEB_DIR)
       .filter((name) =>
@@ -102,9 +116,9 @@ describe('Wave 3 catalog, UI kit, locale, and safe-mode guardrails', () => {
       )
       .filter((name) => name !== CONTROL_PACKAGE_ID)
       .sort();
-    expect(webIds).toEqual(indexIds);
+    expect(webIds).toEqual(webIndexIds);
 
-    for (const pkgId of indexIds) {
+    for (const pkgId of webIndexIds) {
       const srcManifest = fs.readFileSync(
         path.join(EXT_WEB_DIR, pkgId, 'rox-extension.json')
       );

@@ -14,6 +14,7 @@ activity_core = { workspace = true  }
 agent_attribution = { workspace = true }
 agent_runtime_protocol_core = { workspace = true }
 agent_session_core = { workspace = true, features = ["admission"] }
+ai_admission = { workspace = true }
 ai_billing_core = { workspace = true }
 ai_usage_core = { workspace = true }
 anyhow = { workspace = true }

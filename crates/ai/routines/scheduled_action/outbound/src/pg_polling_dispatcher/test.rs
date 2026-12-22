@@ -119,6 +119,14 @@ impl ScheduledActionRepo for FakeRepository {
         Ok(scheduled_action_core::event_runs::ClaimToken::generate())
     }
 
+    async fn claim_dry_run(
+        &self,
+        _id: &Uuid,
+        _revision: ConfigurationRevision,
+    ) -> Result<scheduled_action_core::event_runs::ClaimToken> {
+        unimplemented!()
+    }
+
     async fn release_action(
         &self,
         _id: &Uuid,
@@ -220,6 +228,7 @@ fn due_action() -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 

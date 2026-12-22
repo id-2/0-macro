@@ -1,4 +1,5 @@
 import { isCursorBotId } from '@core/constant/cursorAgent';
+import { useUserId } from '@core/context/user';
 import { useCursorAgentsAccess } from '@core/cursor/flag';
 import type { IUser } from '@core/user/types';
 import { useAgentsQuery } from '@queries/agents/agents';
@@ -7,6 +8,7 @@ import { useChannelBotsQuery } from '@queries/channel/channel-bots';
 import { queryReadyGate } from '@queries/gate';
 import type { Agent } from '@service-storage/generated/schemas/agent';
 import type { Bot } from '@service-storage/generated/schemas/bot';
+import type { ChannelBot } from '@service-storage/generated/schemas/channelBot';
 import type { MessageParent } from '@service-storage/messages';
 import { type Accessor, createMemo } from 'solid-js';
 
@@ -29,13 +31,16 @@ function mentionUser(bot: Bot, offline: boolean): IUser {
  * A disconnected macrod runtime is different from unfinished setup, and is
  * marked: no harness is listening, so the mention would go unanswered rather
  * than prompt for anything.
+ *
+ * Only its owner can summon a personal bot, so nobody else is offered one.
  */
 export function availableBotMentionUsers(
-  channelBots: readonly Bot[],
+  channelBots: readonly ChannelBot[],
   agents: readonly Agent[],
   cursorEnabled: boolean,
   surface: MessageParent['type'] = 'channel',
-  offlineBotIds: ReadonlySet<string> = new Set()
+  offlineBotIds: ReadonlySet<string> = new Set(),
+  viewerId?: string
 ): IUser[] {
   const globalAgents = agents.filter(
     (agent) =>
@@ -44,7 +49,13 @@ export function availableBotMentionUsers(
   );
   const seen = new Set<string>();
 
-  return [...channelBots, ...globalAgents.map((agent) => agent.bot)]
+  const summonable = channelBots.filter(
+    (bot) =>
+      !bot.personal ||
+      (bot.owner?.type === 'user' && bot.owner.user_id === viewerId)
+  );
+
+  return [...summonable, ...globalAgents.map((agent) => agent.bot)]
     .filter((bot) => cursorEnabled || !isCursorBotId(bot.id))
     .map((bot) => mentionUser(bot, offlineBotIds.has(bot.id)))
     .filter((user) => {
@@ -74,6 +85,7 @@ export function useMessageBotMentionUsers(
   const agents = useAgentsQuery(load);
   const canUseCursor = useCursorAgentsAccess();
   const offlineBotIds = useOfflineAgentBotIds(load);
+  const viewerId = useUserId();
 
   return createMemo(() =>
     availableBotMentionUsers(
@@ -81,7 +93,8 @@ export function useMessageBotMentionUsers(
       queryReadyGate(agents) ? agents.data : [],
       canUseCursor(),
       parent().type,
-      offlineBotIds()
+      offlineBotIds(),
+      viewerId()
     )
   );
 }

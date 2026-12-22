@@ -163,6 +163,21 @@ const PASSKEY_MISSING = 'No passkey was created.';
 const PASSKEY_UNREACHABLE =
   'Could not reach Rox. Please check your connection and try again.';
 
+function passkeyBrowserErrorName(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : undefined;
+  switch (name) {
+    case 'AbortError':
+    case 'ConstraintError':
+    case 'InvalidStateError':
+    case 'NotAllowedError':
+    case 'NotSupportedError':
+    case 'SecurityError':
+      return name;
+    default:
+      return 'UnknownError';
+  }
+}
+
 /**
  * Maps raw passkey endpoint responses into calm, actionable English copy so
  * low-level strings like "rate limit exceeded" never appear directly in the UI.
@@ -371,7 +386,12 @@ export async function registerPasskey(input: {
         timeout: 60_000,
       },
     });
-  } catch {
+  } catch (error) {
+    // Do not log browser messages, challenges, or credential identifiers.
+    console.warn(
+      '[Rox Passkey] Browser registration failed:',
+      passkeyBrowserErrorName(error)
+    );
     return { t: 'failed', message: PASSKEY_MISSING };
   }
   if (input.signal?.aborted || !credential || credential.type !== 'public-key')

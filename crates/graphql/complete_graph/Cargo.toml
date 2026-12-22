@@ -49,6 +49,8 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace_hack" }
 
 activity_core = {workspace = true, features = ["realtime"], default-features = false}
+channels_core = { workspace = true, default-features = false }
+rox_feed = { workspace = true }
 agent_correlation_core = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
 agent_session_realtime_core = {workspace = true, default-features = false}

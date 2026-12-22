@@ -13,7 +13,11 @@ import type {
   ExtensionModule,
   HostManifest,
 } from './core/types';
-import { launchPackageFirstRun, openExtensionPanel } from './extension-host';
+import {
+  launchPackageFirstRun,
+  openExtensionPanel,
+  splitContentForRef,
+} from './extension-host';
 import { HOTKEY_COMMAND_SINK } from './hotkey-command-sink';
 import { createExtensionHost, type ExtensionHost } from './primitives/host';
 import {
@@ -97,6 +101,23 @@ vi.mock('@components/app/sidebar-next/use-nav-item-gates', () => ({
   useNavItemGates: () => () => ({
     isEnabled: () => false,
     isHidden: () => false,
+  }),
+}));
+vi.mock('@components/app/sidebar-next/use-sidebar-prefs', () => ({
+  useSidebarPrefs: () => ({
+    prefs: () => ({
+      position: 'left',
+      density: 'C',
+      iconSet: 'phosphor',
+      order: [],
+      hidden: new Set(),
+    }),
+    setPosition: vi.fn(),
+    setDensity: vi.fn(),
+    setIconSet: vi.fn(),
+    setOrder: vi.fn(),
+    toggleHidden: vi.fn(),
+    reset: vi.fn(),
   }),
 }));
 vi.mock('@components/app/sidebar-next/nav-items', () => ({
@@ -483,6 +504,48 @@ describe('launchPackageFirstRun & openExtensionPanel', () => {
   });
 });
 
+describe('splitContentForRef', () => {
+  const provides = (fileType: string) => fileType === 'od-design';
+  const ref = (type: 'document' | 'file', id: string) => ({
+    type,
+    id,
+    title: id,
+  });
+  const fileTypes: Record<string, string> = {
+    deck: 'od-design',
+    note: 'md',
+  };
+  const fileTypeOf = async (id: string) => fileTypes[id];
+
+  it('opens document and file refs of a provider format in the document host', async () => {
+    for (const type of ['document', 'file'] as const) {
+      expect(
+        await splitContentForRef(ref(type, 'deck'), provides, fileTypeOf)
+      ).toEqual({ type: 'unknown', id: 'deck' });
+    }
+  });
+
+  it('keeps the built-in block for formats no provider declares', async () => {
+    expect(
+      await splitContentForRef(ref('document', 'note'), provides, fileTypeOf)
+    ).toEqual({ type: 'md', id: 'note' });
+    expect(
+      await splitContentForRef(ref('document', 'gone'), provides, fileTypeOf)
+    ).toEqual({ type: 'md', id: 'gone' });
+    expect(
+      await splitContentForRef(ref('file', 'note'), provides, fileTypeOf)
+    ).toEqual({ type: 'unknown', id: 'note' });
+  });
+
+  it('does not look up the file type when no provider is registered', async () => {
+    const lookup = vi.fn(fileTypeOf);
+    expect(
+      await splitContentForRef(ref('document', 'deck'), undefined, lookup)
+    ).toEqual({ type: 'md', id: 'deck' });
+    expect(lookup).not.toHaveBeenCalled();
+  });
+});
+
 describe('ExtensionViewPane', () => {
   it('shows loading while enablement is pending, then mounts and sets split displayName when ready', async () => {
     const { host, setEffectiveSet } = createTestExtensionHost({
@@ -643,7 +706,9 @@ describe('safe mode load marks', () => {
       expect(boot.crashLoop).toBe(false);
       expect(boot.cutLoads).toBe(start - 1);
       // The start dies while the chunk of p.a loads.
-      void withLoadMarks([loader('hang')], store)[0]?.load();
+      withLoadMarks([loader('hang')], store)[0]
+        ?.load()
+        .catch(() => undefined);
     }
     const fourth = readBoot(store);
     expect(fourth).toEqual({ cutLoads: 3, suspects: ['p.a'], crashLoop: true });
@@ -656,7 +721,9 @@ describe('safe mode load marks', () => {
     for (const _ of [1, 2, 3, 4]) readBoot(store);
     expect(readBoot(store).cutLoads).toBe(0);
 
-    void withLoadMarks([loader('hang')], store)[0]?.load();
+    withLoadMarks([loader('hang')], store)[0]
+      ?.load()
+      .catch(() => undefined);
     dropMarks(store);
     expect(readBoot(store).cutLoads).toBe(0);
 
@@ -668,7 +735,9 @@ describe('safe mode load marks', () => {
 
   it('a clean chunk load clears the count', async () => {
     const store = memoryStore();
-    void withLoadMarks([loader('hang')], store)[0]?.load();
+    withLoadMarks([loader('hang')], store)[0]
+      ?.load()
+      .catch(() => undefined);
     expect(readBoot(store).cutLoads).toBe(1);
     await withLoadMarks([loader('ok')], store, (run) => run())[0]?.load();
     expect(readBoot(store).cutLoads).toBe(0);

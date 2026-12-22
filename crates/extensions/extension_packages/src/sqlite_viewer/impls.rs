@@ -159,7 +159,10 @@ pub fn clamp_offset(value: Option<u64>) -> usize {
 pub fn validate_read_only_sql(raw: &str) -> Result<String, PackageError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(PackageError::new("readonly_violation", "SQL query is empty"));
+        return Err(PackageError::new(
+            "readonly_violation",
+            "SQL query is empty",
+        ));
     }
     if trimmed.len() > MAX_SQL_BYTES {
         return Err(PackageError::new(
@@ -443,11 +446,7 @@ fn paginate_rows(
     offset: usize,
 ) -> Value {
     let total = matched_rows.len();
-    let mut selected: Vec<Vec<Value>> = matched_rows
-        .into_iter()
-        .skip(offset)
-        .take(limit)
-        .collect();
+    let mut selected: Vec<Vec<Value>> = matched_rows.into_iter().skip(offset).take(limit).collect();
     let mut truncated_by_bytes = false;
 
     loop {
@@ -744,8 +743,7 @@ fn find_keyword_outside_quotes(lower_sql: &str, keyword: &str) -> Option<usize> 
         }
         if bytes[i..].starts_with(kw) {
             let prev_ok = i == 0 || bytes[i - 1].is_ascii_whitespace();
-            let next_ok =
-                i + kw.len() == bytes.len() || bytes[i + kw.len()].is_ascii_whitespace();
+            let next_ok = i + kw.len() == bytes.len() || bytes[i + kw.len()].is_ascii_whitespace();
             if prev_ok && next_ok {
                 return Some(i);
             }
@@ -926,7 +924,10 @@ fn evaluate_simple_select(
             .iter()
             .position(|c| c.eq_ignore_ascii_case(col_name))
             .ok_or_else(|| {
-                PackageError::new("unknown_column", format!("Unknown ORDER BY column: {col_name}"))
+                PackageError::new(
+                    "unknown_column",
+                    format!("Unknown ORDER BY column: {col_name}"),
+                )
             })?;
         working.sort_by(|a, b| {
             let ord = cmp_values(

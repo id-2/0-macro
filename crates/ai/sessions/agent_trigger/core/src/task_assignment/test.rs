@@ -1,4 +1,7 @@
 use super::*;
+
+mod personal_bots;
+
 use crate::sources::{MessageTriggerEvents, TriggerEvents};
 use chrono::Utc;
 use messages_core::ports::MessageError;
@@ -600,6 +603,9 @@ async fn an_agent_s_assignment_too_deep_in_a_teammate_s_chain_is_declined_in_the
         TaskAssignment::from_update(Uuid::now_v7(), &updated, Some(correlation)).unwrap();
     assignment.bots = vec![bot_id::CODEX_BOT_ID];
     let mut bots = MockAgentBotLookup::new();
+    bots.expect_is_personal()
+        .once()
+        .returning(|_| Box::pin(async { Ok(Some(false)) }));
     bots.expect_get_agent()
         .once()
         .returning(|_| Box::pin(async { Ok(None) }));

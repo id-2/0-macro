@@ -8,6 +8,9 @@ export const TEXT_PREVIEW_MAX_LINES = 20_000;
 
 const FILE_TYPES: Record<string, { mime: string } | undefined> = FileTypeMap;
 
+/** Text registered under `application/`, not `text/`. */
+const TEXT_APPLICATION_MIMES = new Set(['application/toml']);
+
 /**
  * Text types with a block of their own never reach the unknown block. A
  * missing file type means the name had no recognized extension, so only the
@@ -15,7 +18,9 @@ const FILE_TYPES: Record<string, { mime: string } | undefined> = FileTypeMap;
  */
 export function mayContainText(fileType: string | null | undefined): boolean {
   if (!fileType) return true;
-  return FILE_TYPES[fileType]?.mime.startsWith('text/') ?? false;
+  const mime = FILE_TYPES[fileType]?.mime;
+  if (!mime) return false;
+  return mime.startsWith('text/') || TEXT_APPLICATION_MIMES.has(mime);
 }
 
 const decodeUtf8 = Result.fromThrowable((bytes: Uint8Array) =>

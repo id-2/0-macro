@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    UPDATE scheduled_action SET consecutive_failures = 0\n                    WHERE id = $1 AND consecutive_failures > 0\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "56ab9d62030c724b97e18053ada2f81f827aebd5332bb50f742907ad6a62a061"
+}

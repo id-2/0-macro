@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use bots_core::{
     models::{BotId, PatchBotRequest},
     ports::BotService,
+    proposals::{BotChangeGate, RequestedChange},
 };
 use entity_access_core::ports::EntityAccessService;
 use schemars::JsonSchema;
@@ -29,7 +30,7 @@ pub struct ConfigureBotResponse {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "ConfigureBot",
-    description = "Configure a manageable bot's profile. Provide only fields that should change. Use avatarUrl to set a profile picture from an image already uploaded to Macro static files or another reachable image URL; pass an empty string to clear the current picture. Passing an empty string for description clears it. Confirm handle changes because integrations and mentions may rely on the stable handle."
+    description = "Configure a manageable bot's profile. Provide only fields that should change. Use avatarUrl to set a profile picture from an image already uploaded to Macro static files or another reachable image URL; pass an empty string to clear the current picture. Passing an empty string for description clears it. Confirm handle changes because integrations and mentions may rely on the stable handle. A change to a personal bot is proposed to its owner instead of being made, and the call reports that it is waiting."
 )]
 pub struct ConfigureBot {
     /// Bot to configure.
@@ -72,7 +73,7 @@ impl ToolAnnotated for ConfigureBot {
 #[async_trait]
 impl<Svc, AccessSvc> AsyncTool<BotToolContext<Svc, AccessSvc>> for ConfigureBot
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     type Output = ConfigureBotResponse;
@@ -87,20 +88,22 @@ where
         service_context: ServiceContext<BotToolContext<Svc, AccessSvc>>,
         request_context: RequestContext,
     ) -> ToolResult<Self::Output> {
+        let bot_id = BotId::new_from_uuid(self.bot_id);
+        let patch = PatchBotRequest {
+            name: self.name.clone(),
+            handle: self.handle.clone(),
+            description: self.description.clone(),
+            avatar_url: self.avatar_url.clone(),
+            has_agent: self.has_agent,
+        };
+        let change = RequestedChange::Profile(bot_id, &patch);
+        service_context
+            .hold_for_owner(&request_context, "configure bot", change)
+            .await?;
         let bot = BotSummary::try_from(
             service_context
                 .service
-                .patch_bot(
-                    request_context.user_id,
-                    BotId::new_from_uuid(self.bot_id),
-                    PatchBotRequest {
-                        name: self.name.clone(),
-                        handle: self.handle.clone(),
-                        description: self.description.clone(),
-                        avatar_url: self.avatar_url.clone(),
-                        has_agent: self.has_agent,
-                    },
-                )
+                .patch_bot(request_context.user_id, bot_id, patch)
                 .await
                 .map_err(|error| bot_tool_error("configure bot", error))?,
         )?;

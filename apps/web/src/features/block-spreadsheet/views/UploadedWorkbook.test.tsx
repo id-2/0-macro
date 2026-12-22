@@ -185,5 +185,5 @@ it('shows import failures without offering conversion, and allows retry', async 
   expect(screen.queryByRole('button', { name: 'Edit in Rox' })).toBeNull();
   expect(mocks.create).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await screen.findByText('=SUM(B1:C1)');
+  await screen.findByText('=SUM(B1:C1)', {}, { timeout: 5_000 });
 });

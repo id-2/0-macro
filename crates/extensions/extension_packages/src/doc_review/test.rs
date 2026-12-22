@@ -57,41 +57,55 @@ fn validates_all_six_formats_and_anchors() {
     assert_eq!(DocFormat::detect("a.xlsx"), DocFormat::Xlsx);
     assert_eq!(DocFormat::detect("a.html"), DocFormat::Html);
 
-    assert!(validate_anchor(&ReviewAnchor::Page {
-        page: 3,
-        excerpt: None
-    })
-    .is_ok());
-    assert!(validate_anchor(&ReviewAnchor::Slide {
-        slide: 1,
-        excerpt: Some("Title".to_owned())
-    })
-    .is_ok());
-    assert!(validate_anchor(&ReviewAnchor::Sheet {
-        sheet: "Q4".to_owned(),
-        cell: "AB12".to_owned()
-    })
-    .is_ok());
-    assert!(validate_anchor(&ReviewAnchor::Selector {
-        selector: "#hero".to_owned()
-    })
-    .is_ok());
+    assert!(
+        validate_anchor(&ReviewAnchor::Page {
+            page: 3,
+            excerpt: None
+        })
+        .is_ok()
+    );
+    assert!(
+        validate_anchor(&ReviewAnchor::Slide {
+            slide: 1,
+            excerpt: Some("Title".to_owned())
+        })
+        .is_ok()
+    );
+    assert!(
+        validate_anchor(&ReviewAnchor::Sheet {
+            sheet: "Q4".to_owned(),
+            cell: "AB12".to_owned()
+        })
+        .is_ok()
+    );
+    assert!(
+        validate_anchor(&ReviewAnchor::Selector {
+            selector: "#hero".to_owned()
+        })
+        .is_ok()
+    );
 
-    assert!(validate_anchor(&ReviewAnchor::Page {
-        page: 0,
-        excerpt: None
-    })
-    .is_err());
-    assert!(validate_anchor(&ReviewAnchor::Line {
-        line_start: 10,
-        line_end: Some(2)
-    })
-    .is_err());
-    assert!(validate_anchor(&ReviewAnchor::Sheet {
-        sheet: "Q4".to_owned(),
-        cell: "0A".to_owned()
-    })
-    .is_err());
+    assert!(
+        validate_anchor(&ReviewAnchor::Page {
+            page: 0,
+            excerpt: None
+        })
+        .is_err()
+    );
+    assert!(
+        validate_anchor(&ReviewAnchor::Line {
+            line_start: 10,
+            line_end: Some(2)
+        })
+        .is_err()
+    );
+    assert!(
+        validate_anchor(&ReviewAnchor::Sheet {
+            sheet: "Q4".to_owned(),
+            cell: "0A".to_owned()
+        })
+        .is_err()
+    );
 }
 
 #[test]

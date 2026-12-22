@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "052793e0dc3678f0b878a928282c0bcbe2cf4d97a50b4bf728a85323f74454a0",
+    "size": 5590,
+    "unpackedSize": 8649
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:281aa48bb5cc3c5b092dab779ef9a3b708194c37841b0af0ea60ee3c42ffef48",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-day-outline.json",
+      "sha256": "04de60c7258f46242e2a18574fded0f7b3ec71fa7b5b9b511ec405661e6b3804",
+      "size": 221
+    },
+    {
+      "path": "locale/ru/ext-bots-day-outline.json",
+      "sha256": "b840397dfda393e52d1ee9c1c1e47f3d6006105aa7741be90467fd21686613c0",
+      "size": 289
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "2210a63a858a9c282faa1b57dbb6037728693b23b074dc0e0793de167e989b1a",
+      "size": 8139
+    }
+  ],
+  "id": "rox.bots.day-outline",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

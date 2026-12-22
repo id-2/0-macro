@@ -118,6 +118,9 @@ impl ScheduledActionRepo for FakeRepo {
     ) -> Result<ClaimToken> {
         unreachable!()
     }
+    async fn claim_dry_run(&self, _: &Uuid, _: ConfigurationRevision) -> Result<ClaimToken> {
+        unimplemented!()
+    }
     async fn release_action(&self, _: &Uuid, _: ClaimToken) -> Result<()> {
         unreachable!()
     }
@@ -171,6 +174,7 @@ pub(super) fn action(owner: Owner, events: bool) -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 

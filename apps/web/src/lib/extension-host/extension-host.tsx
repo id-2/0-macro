@@ -34,6 +34,7 @@ import {
 } from '@queries/extensions/effective-set';
 import { invalidateExtensionState } from '@queries/extensions/queries';
 import { Telemetry } from '@rox-one/observability';
+import { storageServiceClient } from '@service-storage/client';
 import {
   type Accessor,
   createEffect,
@@ -243,7 +244,39 @@ const productionBrokerTransport: BrokerTransport = {
   },
 };
 
-function splitContentForRef(ref: ObjectRef): SplitContent | undefined {
+async function documentFileType(
+  documentId: string
+): Promise<string | undefined> {
+  const result = await storageServiceClient.getDocumentMetadata({
+    documentId,
+  });
+  return result.isOk()
+    ? (result.value.documentMetadata.fileType ?? undefined)
+    : undefined;
+}
+
+/**
+ * The split a ref opens. A `document` or `file` ref whose file type a live
+ * `documentProvider` declares (`provides`) opens the document host, where
+ * that provider shows it; every other ref opens its built-in block.
+ * `provides` is undefined while no provider is registered, so no file type
+ * is looked up.
+ */
+export async function splitContentForRef(
+  ref: ObjectRef,
+  provides: ((fileType: string) => boolean) | undefined,
+  fileTypeOf: (
+    documentId: string
+  ) => Promise<string | undefined> = documentFileType
+): Promise<SplitContent | undefined> {
+  if (provides && (ref.type === 'document' || ref.type === 'file')) {
+    const fileType = await fileTypeOf(ref.id);
+    if (fileType && provides(fileType)) return { type: 'unknown', id: ref.id };
+  }
+  return builtinContentForRef(ref);
+}
+
+function builtinContentForRef(ref: ObjectRef): SplitContent | undefined {
   switch (ref.type) {
     case 'agent-session':
       return { type: 'agent', id: ref.id };
@@ -368,9 +401,21 @@ export function launchPackageFirstRun(
   return false;
 }
 
-function openObjectBeside(target: ObjectRef, beside: ObjectRef): void {
+async function openObjectBeside(
+  host: ExtensionHost,
+  target: ObjectRef,
+  beside: ObjectRef,
+  signal: AbortSignal
+): Promise<void> {
+  const content = await splitContentForRef(
+    target,
+    host.registries.rows('documentProvider').length > 0
+      ? (fileType) => host.documentProviderFor(fileType) !== undefined
+      : undefined
+  );
+  // The package may have been turned off while the file type loaded.
+  if (signal.aborted) throw new HostCallError('deactivated');
   const manager = globalSplitManager();
-  const content = splitContentForRef(target);
   if (!manager || !content) throw new HostCallError('host_unavailable');
   const besideSplit = manager
     .splits()
@@ -436,7 +481,8 @@ export function ExtensionHostProvider(
     transport: productionBrokerTransport,
     packagePolicy: props.packagePolicy,
     openPanel: openExtensionPanel,
-    openBeside: openObjectBeside,
+    openBeside: (target, beside, signal) =>
+      openObjectBeside(host, target, beside, signal),
     protectedSurface: isProtectedSurface,
     toast: (text) => {
       toast.alert(text);

@@ -490,12 +490,26 @@ impl Layout {
         self.root.join("apps/web/src/extensions")
     }
 
+    // Bot templates are data, so they live outside the web client.
+    fn bot_sources(&self) -> PathBuf {
+        self.extensions().join("catalog").join("bots")
+    }
+
+    fn package_source(&self, id: &str) -> PathBuf {
+        let template = self.bot_sources().join(id);
+        if template.join("rox-extension.json").is_file() {
+            template
+        } else {
+            self.web_sources().join(id)
+        }
+    }
+
     fn manifest(&self, id: &str) -> PathBuf {
-        self.web_sources().join(id).join("rox-extension.json")
+        self.package_source(id).join("rox-extension.json")
     }
 
     fn previous_dir(&self, id: &str) -> PathBuf {
-        self.web_sources().join(id).join("previous")
+        self.package_source(id).join("previous")
     }
 
     fn previous_manifest(&self, id: &str) -> PathBuf {
@@ -603,8 +617,8 @@ fn package_ids(layout: &Layout, ids: Vec<String>, all: bool) -> Result<Vec<Strin
     }
 
     let mut found = Vec::new();
-    if let Ok(items) = fs::read_dir(layout.web_sources()) {
-        for item in items.flatten() {
+    for sources in [layout.web_sources(), layout.bot_sources()] {
+        for item in fs::read_dir(sources).into_iter().flatten().flatten() {
             let name = item.file_name().to_string_lossy().into_owned();
             if layout.manifest(&name).is_file() {
                 found.push(name);
@@ -660,7 +674,7 @@ fn build_release(
     layout: &Layout,
     id: &str,
 ) -> Result<(ManifestFacts, PackedRelease), CatalogError> {
-    build_release_from_web_dir(layout, id, &layout.web_sources().join(id), true)
+    build_release_from_web_dir(layout, id, &layout.package_source(id), true)
 }
 
 fn build_release_from_web_dir(
@@ -676,6 +690,12 @@ fn build_release_from_web_dir(
             "{} declares `{}`",
             manifest_path.display(),
             manifest.id
+        )));
+    }
+
+    if manifest.bot_template.is_some() != web_dir.starts_with(layout.bot_sources()) {
+        return Err(CatalogError::SchemaInvalid(format!(
+            "{id}: a bot template, and nothing else, lives in extensions/catalog/bots"
         )));
     }
 
@@ -734,7 +754,7 @@ fn pack(
                 sources.push((layout.previous_dir(id), false));
             }
         }
-        sources.push((layout.web_sources().join(id), true));
+        sources.push((layout.package_source(id), true));
 
         for (web_dir, skip_previous) in sources {
             let (manifest, packed) =
@@ -805,7 +825,7 @@ fn check_package(
 
     if !layout.manifest(id).is_file() {
         findings.push(CatalogError::GeneratedStale(format!(
-            "{id}: release.json exists but apps/web/src/extensions/{id}/rox-extension.json does not"
+            "{id}: release.json exists but its rox-extension.json does not"
         )));
         return Ok(findings);
     }

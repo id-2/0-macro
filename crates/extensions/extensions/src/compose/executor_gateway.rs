@@ -572,9 +572,9 @@ impl ResourceObserver for ExecutorGatewayObserver {
 
         match response.payload {
             ExecutorResponsePayload::LeaseInventory { leases, .. } => {
-                let matched = leases
-                    .into_iter()
-                    .find(|entry| entry.lease_id == lease_id_str && entry.resource_key == resource_key);
+                let matched = leases.into_iter().find(|entry| {
+                    entry.lease_id == lease_id_str && entry.resource_key == resource_key
+                });
                 match matched {
                     Some(entry) => Ok(Observation {
                         present: true,
@@ -635,10 +635,9 @@ impl ExecutorCapabilityAdmission {
                 ExecutorCapability::Terminal,
                 ExecutorCapability::ProviderCli,
             ],
-            Capability::ComputerControl => &[
-                ExecutorCapability::Browser,
-                ExecutorCapability::DesktopCua,
-            ],
+            Capability::ComputerControl => {
+                &[ExecutorCapability::Browser, ExecutorCapability::DesktopCua]
+            }
             _ => &[],
         }
     }
@@ -739,7 +738,8 @@ mod tests {
     async fn gateway_channel_routes_lease_stop_and_maps_answers() {
         let machine = test_harness();
         let lease = test_lease();
-        let channel_addr = LeaseChannelAddress::new(lease.0.to_string(), 3, machine.to_string(), "conn-1");
+        let channel_addr =
+            LeaseChannelAddress::new(lease.0.to_string(), 3, machine.to_string(), "conn-1");
         let client = MockRpcClient::returning(Ok(ExecutorResponse {
             request_id: "req-1".to_owned(),
             channel: channel_addr,
@@ -905,11 +905,21 @@ mod tests {
             ExecutorAdmissionDecision::Allowed
         );
         assert_eq!(
-            ExecutorCapabilityAdmission::check(Capability::JournalRead, &ExecutorCapabilities::all(), None, now),
+            ExecutorCapabilityAdmission::check(
+                Capability::JournalRead,
+                &ExecutorCapabilities::all(),
+                None,
+                now
+            ),
             ExecutorAdmissionDecision::Denied(ErrorCode::CapabilityUnavailable)
         );
         assert_eq!(
-            ExecutorCapabilityAdmission::check(Capability::FilesRead, &files_only_no_leases, None, now),
+            ExecutorCapabilityAdmission::check(
+                Capability::FilesRead,
+                &files_only_no_leases,
+                None,
+                now
+            ),
             ExecutorAdmissionDecision::Denied(ErrorCode::CapabilityUnavailable)
         );
         assert_eq!(

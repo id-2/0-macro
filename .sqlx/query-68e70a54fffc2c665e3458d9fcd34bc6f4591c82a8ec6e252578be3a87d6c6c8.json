@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO bot_browser_presence (bot_id, browser_session_id, seen_at)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (bot_id, browser_session_id)\n                DO UPDATE SET seen_at = GREATEST(bot_browser_presence.seen_at, EXCLUDED.seen_at)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "68e70a54fffc2c665e3458d9fcd34bc6f4591c82a8ec6e252578be3a87d6c6c8"
+}

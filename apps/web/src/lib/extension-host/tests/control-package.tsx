@@ -3,6 +3,7 @@
  * `CONTRIBUTION_KINDS`; `test.throwing` fails in `activate`. Neither
  * is one of the shipped packages, and no host file names them.
  */
+
 import type {
   ComposerSourceRequest,
   ComposerSourceRow,
@@ -57,6 +58,16 @@ export const CONTROL_MANIFEST: HostManifest = {
     {
       capability: 'sessions.write',
       reasonKey: 'sessionsWriteReason',
+      optional: true,
+    },
+    {
+      capability: 'documents.read',
+      reasonKey: 'documentsReadReason',
+      optional: true,
+    },
+    {
+      capability: 'documents.write',
+      reasonKey: 'documentsWriteReason',
       optional: true,
     },
   ],
@@ -189,6 +200,14 @@ export const CONTROL_MANIFEST: HostManifest = {
       handler: 'controlPlus',
     },
     {
+      kind: 'documentProvider',
+      id: 'control-documents',
+      titleKey: 'documentsTitle',
+      formats: [{ fileType: 'od-design', version: 1 }],
+      capabilities: ['preview', 'edit'],
+      handler: 'controlDocument',
+    },
+    {
       kind: 'agentSkill',
       id: 'control-skill',
       titleKey: 'skillTitle',
@@ -267,6 +286,9 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
       controlTaskCard: () => <p data-testid="control-task-card">card</p>,
+      controlDocument: (props: { mode: string }) => (
+        <p data-testid="control-document">{props.mode}</p>
+      ),
       // `bad` lacks a label on purpose: the host must drop it.
       controlPlus: (_host: unknown, request: ComposerSourceRequest) =>
         [

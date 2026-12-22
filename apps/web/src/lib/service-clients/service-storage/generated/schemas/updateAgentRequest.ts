@@ -26,13 +26,13 @@ asking. Omit to always prompt. */
   channel_ids?: string[];
   /** Whether the agent is global or channel-specific. */
   channel_scope: AgentChannelScope;
-  /** Model selected specifically for this agent. */
+  /** Model selected specifically for this agent. Ignored for a personal bot. */
   default_model: string;
   /** Optional description. */
   description?: UpdateAgentRequestDescription;
   /** Stable `@` handle. */
   handle: string;
-  /** Harness used to run the agent. */
+  /** Harness used to run the agent. Ignored for a personal bot. */
   harness: string;
   harness_id?: UpdateAgentRequestHarnessId;
   /** Instructions supplied to the agent at the start of a conversation. */

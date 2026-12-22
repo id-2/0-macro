@@ -477,10 +477,7 @@ impl ActionReview {
     }
 
     /// Saves validated monotonic narrowing advisor rules.
-    pub async fn save_rules<H: Host>(
-        host: &H,
-        rules: &[AdvisorRule],
-    ) -> Result<u64, PackageError> {
+    pub async fn save_rules<H: Host>(host: &H, rules: &[AdvisorRule]) -> Result<u64, PackageError> {
         let mut sanitized = Vec::with_capacity(rules.len());
         for rule in rules {
             if !is_valid_rule(rule) {

@@ -68,7 +68,10 @@ impl SecretRef {
             ));
         }
         let lower = trimmed.to_ascii_lowercase();
-        if RAW_TOKEN_MARKERS.iter().any(|marker| lower.contains(marker)) {
+        if RAW_TOKEN_MARKERS
+            .iter()
+            .any(|marker| lower.contains(marker))
+        {
             return Err(PackageError::invalid(
                 "raw credential material is forbidden in secretRef",
             ));
@@ -139,8 +142,13 @@ pub struct DiagnosticIssue {
 pub trait ModalSandboxExecutor: Send + Sync {
     fn mode(&self) -> ExecutionMode;
     fn create(&self, req: CreateSandboxRequest) -> Result<ModalSandboxRecord, PackageError>;
-    fn start(&self, sandbox_id: &str, secret_ref: &SecretRef) -> Result<SandboxStatus, PackageError>;
-    fn stop(&self, sandbox_id: &str, secret_ref: &SecretRef) -> Result<SandboxStatus, PackageError>;
+    fn start(
+        &self,
+        sandbox_id: &str,
+        secret_ref: &SecretRef,
+    ) -> Result<SandboxStatus, PackageError>;
+    fn stop(&self, sandbox_id: &str, secret_ref: &SecretRef)
+    -> Result<SandboxStatus, PackageError>;
     fn snapshot(&self, req: SnapshotSandboxRequest) -> Result<SandboxSnapshot, PackageError>;
     fn restore(
         &self,
@@ -177,11 +185,19 @@ impl ModalSandboxExecutor for DetachedModalSandboxExecutor {
         Err(Self::unavailable())
     }
 
-    fn start(&self, _sandbox_id: &str, _secret_ref: &SecretRef) -> Result<SandboxStatus, PackageError> {
+    fn start(
+        &self,
+        _sandbox_id: &str,
+        _secret_ref: &SecretRef,
+    ) -> Result<SandboxStatus, PackageError> {
         Err(Self::unavailable())
     }
 
-    fn stop(&self, _sandbox_id: &str, _secret_ref: &SecretRef) -> Result<SandboxStatus, PackageError> {
+    fn stop(
+        &self,
+        _sandbox_id: &str,
+        _secret_ref: &SecretRef,
+    ) -> Result<SandboxStatus, PackageError> {
         Err(Self::unavailable())
     }
 
@@ -222,7 +238,9 @@ impl ModalSandboxManager {
             .map(str::trim)
             .unwrap_or("");
         if !is_safe_arg(label, 80) {
-            return Err(PackageError::invalid("label must be 1 to 80 safe characters"));
+            return Err(PackageError::invalid(
+                "label must be 1 to 80 safe characters",
+            ));
         }
         let image = input
             .get("image")
@@ -230,12 +248,11 @@ impl ModalSandboxManager {
             .map(str::trim)
             .unwrap_or("debian-slim");
         if !is_safe_arg(image, 128) {
-            return Err(PackageError::invalid("image must be 1 to 128 safe characters"));
+            return Err(PackageError::invalid(
+                "image must be 1 to 128 safe characters",
+            ));
         }
-        let raw_ref = input
-            .get("secretRef")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let raw_ref = input.get("secretRef").and_then(Value::as_str).unwrap_or("");
         let secret_ref = SecretRef::parse(raw_ref)?;
         let idle_timeout_secs = input
             .get("idleTimeoutSecs")
@@ -281,10 +298,7 @@ impl ModalSandboxManager {
                 "snapshotLabel must be 1 to 80 safe characters",
             ));
         }
-        let raw_ref = input
-            .get("secretRef")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let raw_ref = input.get("secretRef").and_then(Value::as_str).unwrap_or("");
         let secret_ref = SecretRef::parse(raw_ref)?;
 
         let snapshot = executor.snapshot(SnapshotSandboxRequest {

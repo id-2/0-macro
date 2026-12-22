@@ -47,9 +47,14 @@ pub enum WorktreeLeaseRequest {
 #[serde(tag = "result", rename_all = "camelCase")]
 pub enum WorktreeLeaseResponse {
     #[serde(rename_all = "camelCase")]
-    Created { path: String, head: String },
+    Created {
+        path: String,
+        head: String,
+    },
     #[serde(rename_all = "camelCase")]
-    Listed { worktrees: Vec<WorktreeEntry> },
+    Listed {
+        worktrees: Vec<WorktreeEntry>,
+    },
     Removed,
 }
 
@@ -90,7 +95,9 @@ fn run_safe_git(cwd: &Path, args: &[&str]) -> Result<String, ExecutorError> {
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_SSH_COMMAND", "ssh -oBatchMode=yes")
         .output()
-        .map_err(|err| ExecutorError::new(ExecutorErrorCode::ExecutorUnavailable, err.to_string()))?;
+        .map_err(|err| {
+            ExecutorError::new(ExecutorErrorCode::ExecutorUnavailable, err.to_string())
+        })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         return Err(ExecutorError::new(
@@ -348,7 +355,8 @@ impl GitWorktreesPackage {
                         "process.launch grant is required",
                     ));
                 }
-                let raw = run_safe_git(Path::new(&repo_root), &["worktree", "list", "--porcelain"])?;
+                let raw =
+                    run_safe_git(Path::new(&repo_root), &["worktree", "list", "--porcelain"])?;
                 Ok(WorktreeLeaseResponse::Listed {
                     worktrees: parse_porcelain_worktrees(&raw),
                 })

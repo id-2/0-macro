@@ -72,7 +72,10 @@ impl VerdictOutcome {
             "approved" => Ok(Self::Approved),
             "changes_requested" => Ok(Self::ChangesRequested),
             "blocked" => Ok(Self::Blocked),
-            _ => Err(PackageError::new("invalid_input", "unknown verdict outcome")),
+            _ => Err(PackageError::new(
+                "invalid_input",
+                "unknown verdict outcome",
+            )),
         }
     }
 }

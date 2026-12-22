@@ -15,6 +15,7 @@
 // Modules shared with the OpenAPI binaries name this crate by its own name.
 extern crate self as agent_harness_service;
 
+mod action_modes;
 pub mod cognition;
 pub mod product_analytics;
 
@@ -24,6 +25,7 @@ mod agent_removals;
 mod agent_runtime_directory;
 mod anthropic_gateway;
 mod api;
+mod bot_turn_context;
 mod bots_directory;
 #[cfg(feature = "brain-bench")]
 pub mod brain_bench;
@@ -337,7 +339,10 @@ impl ExtensionLifecycleEmitter {
         payload: serde_json::Value,
     ) {
         let Some(endpoint) = &self.endpoint else {
-            tracing::warn!(event_name, "extension lifecycle event skipped: endpoint unconfigured");
+            tracing::warn!(
+                event_name,
+                "extension lifecycle event skipped: endpoint unconfigured"
+            );
             return;
         };
         let body = serde_json::json!({
@@ -575,6 +580,12 @@ pub async fn run() -> anyhow::Result<()> {
             OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone()))),
         ),
     );
+    // A personal bot's background run is held to its owner's daily limit for
+    // bots, so an exhausted chat allowance does not stop it.
+    let admission = scheduled_action_outbound::pg_bot_run_ledger::admission_with_bot_runs(
+        pool.clone(),
+        admission,
+    );
     // One recorder for everything this process meters: in-memory agent
     // turns, session naming, trigger inference, and repository selection.
     // Counted usage asks the authentication service (which owns Stripe) to
@@ -587,6 +598,12 @@ pub async fn run() -> anyhow::Result<()> {
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
         config.settlement_route()?,
+    );
+    // What a user-owned bot's session spends is attributed to the bot, and to
+    // its routine while a run is under way.
+    let recorder = ai_usage_core::for_bot_sessions(
+        recorder,
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(pool.clone())),
     );
     let input_service = Arc::new(universal_input_core::UniversalInputService::new(
         config
@@ -814,15 +831,28 @@ pub async fn run() -> anyhow::Result<()> {
     // The harness hears about each held call too, to tell the thread that
     // prompted the turn; it is built later, so it binds late.
     let held_tool_calls = Arc::new(LateBoundHeldToolCallObserver::new());
+    let approval_signals = PgToolApprovalSignals::spawn(pool.clone());
     let tool_approvals = Arc::new(ToolApprovalService::new(
         PgToolApprovalStore::new(pool.clone()),
-        PgToolApprovalSignals::spawn(pool.clone()),
+        approval_signals.clone(),
         SessionToolApprovalAnnouncer::new(
             sessions.clone(),
             IngressAgentSessionNotifier::new(Arc::clone(&notifications)),
             held_tool_calls.clone(),
         ),
     ));
+    // What a personal bot asks its owner waits longer, on the same cards.
+    let bot_questions = Arc::new(ToolApprovalService::with_timing(
+        PgToolApprovalStore::new(pool.clone()),
+        approval_signals,
+        SessionToolApprovalAnnouncer::new(
+            sessions.clone(),
+            IngressAgentSessionNotifier::new(Arc::clone(&notifications)),
+            held_tool_calls.clone(),
+        ),
+        action_modes::question_timing(),
+    ));
+    let bot_action_modes = action_modes::action_modes(&pool);
     let egress = Arc::new(
         EgressServiceImpl::new(
             StoredTokenSessionAuthority::new(PgAgentSessionRepo::new(
@@ -1030,7 +1060,7 @@ pub async fn run() -> anyhow::Result<()> {
     // Suggestion generation sessions' code and tools are limited to reads
     // and their own writes, and background runs that send nothing to what
     // reaches nobody, wherever their credential is used.
-    let session_scopes: Arc<dyn code_mode::SessionScopes> = Arc::new(code_mode::HarnessScopes {
+    let background_scopes: Arc<dyn code_mode::SessionScopes> = Arc::new(code_mode::HarnessScopes {
         generations: Arc::new(
             suggestion_generation_outbound::pg_generation_repo::PgGenerationRepo::new(pool.clone()),
         ),
@@ -1038,6 +1068,11 @@ pub async fn run() -> anyhow::Result<()> {
             suggestions_outbound::pg_suggestion_repo::PgSuggestionRepo::new(pool.clone()),
         ),
     });
+    let session_scopes: Arc<dyn code_mode::SessionScopes> =
+        Arc::new(action_modes::PersonalBotScopes {
+            bots: bots_outbound::action_modes::PgActionModes::new(pool.clone()),
+            inner: background_scopes,
+        });
     let public_code_mode = match &code_runner {
         Some((_, public, _, _)) => Some(public_mcp::PublicCodeMode {
             service: Arc::new(agent_code_mode_core::UserCodeModeService::new(
@@ -1088,12 +1123,16 @@ pub async fn run() -> anyhow::Result<()> {
             .entity_access_service
             .clone(),
     );
+    let owner_approval_gate = Arc::new(
+        agent_inmem_outbound::approval_gate::OwnerApprovalGate::new(
+            session_repo.clone(),
+            Arc::clone(&tool_approvals),
+        )
+        .with_bot_actions(bot_action_modes.clone(), bot_questions),
+    );
     let owner_tool_gate: Arc<dyn agent_inmem_core::tool_gate::NativeToolGate> =
         Arc::new(code_mode::ScopedToolGate {
-            inner: Arc::new(agent_inmem_outbound::approval_gate::OwnerApprovalGate::new(
-                session_repo.clone(),
-                Arc::clone(&tool_approvals),
-            )),
+            inner: owner_approval_gate.clone(),
             scopes: Arc::clone(&session_scopes),
         });
     let code_executor = code_runner.as_ref().map(|(runner, _, _, _)| {
@@ -1249,6 +1288,7 @@ pub async fn run() -> anyhow::Result<()> {
             cognition: tool_context.cognition_tool_context.service.clone(),
             reviews: reviews_cell.clone(),
             gate: owner_tool_gate.clone(),
+            program_approvals: Some(owner_approval_gate),
             app_url: service_urls::AppServiceUrl::new()?.as_str().into(),
         },
     );
@@ -1270,6 +1310,18 @@ pub async fn run() -> anyhow::Result<()> {
     let mut inmem_engine = RigTurnEngine::new(memory_service, tool_context.clone())
         .with_gate(owner_tool_gate)
         .with_extension_context(extension_link.clone())
+        .with_bot_contexts(Arc::new(bot_turn_context::BotTurnContexts {
+            pool: pool.clone(),
+            sessions: session_repo.clone(),
+            modes: bot_action_modes.clone(),
+            pauses: Arc::new(PgBotsRepo::new(pool.clone())),
+            budgets: Arc::new(bot_turn_context::bot_limits(&pool)),
+            resources: Arc::new(bot_turn_context::ToolResources {
+                tools: tool_context.clone(),
+                connections: Arc::clone(&connectors_service),
+            }),
+            time_zones: Arc::clone(&owner_zones),
+        }))
         .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
             extension_link.clone(),
             extension_link,
@@ -2612,6 +2664,8 @@ pub async fn run() -> anyhow::Result<()> {
         Arc::clone(&routine_sessions),
     )
     .await?;
+    scheduling_runtime.go_on_with_waiting_runs((*harness).clone());
+    scheduling_runtime.bring_proposals(&pool, tool_context.clone(), message_service.clone())?;
     let scheduling_router = scheduling_runtime.router.clone();
     let anthropic_gateway = anthropic_gateway::router(
         anthropic_gateway::GatewayState::new(
@@ -2797,6 +2851,7 @@ pub async fn run() -> anyhow::Result<()> {
             reviews,
             connected_apps,
             ui_commands,
+            harness.clone(),
             entity_access.clone(),
             RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
         ),
@@ -2822,6 +2877,7 @@ pub async fn run() -> anyhow::Result<()> {
     );
     let tool_approval_answers = tool_approvals_router(ToolApprovalsRouterState::new(
         tool_approvals,
+        harness.clone(),
         entity_access.clone(),
         RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
     ));
@@ -2856,6 +2912,15 @@ pub async fn run() -> anyhow::Result<()> {
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(pool.clone()),
         JwtValidationArgs::new_with_secret_manager(config.environment, &secrets).await?,
+    )
+    .with_program_actions(Arc::new(bots_outbound::action_modes::BotProgramActions(
+        bot_action_modes.clone(),
+    )));
+    let bot_action_modes = bots_inbound::action_modes::action_modes_router(
+        bots_inbound::action_modes::ActionModesRouterState::new(
+            bot_action_modes,
+            RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
+        ),
     );
     let agent_activity = agent_session_inbound::axum_router::activity::router(
         agent_session_inbound::axum_router::activity::AgentActivityState::new(
@@ -3005,7 +3070,7 @@ pub async fn run() -> anyhow::Result<()> {
             .with_session_tasks(session_task_links)
             .with_updates(updates)
             .with_auto_archive(auto_archive)
-            .with_tool_approvals(tool_approval_answers)
+            .with_tool_approvals(tool_approval_answers.merge(bot_action_modes))
             .with_app_connections(app_connections)
             .with_code_executions(code_executions)
             .with_teammates(teammates)

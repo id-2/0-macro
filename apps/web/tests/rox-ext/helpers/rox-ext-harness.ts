@@ -1529,7 +1529,9 @@ export function loadCuratedCatalogSpecs(): readonly CatalogEntrySpec[] {
   let wave2Idx = 0;
 
   return indexDoc.packages
-    .filter((pkg) => pkg.id !== CONTROL_PACKAGE_ID)
+    .filter(
+      (pkg) => pkg.id !== CONTROL_PACKAGE_ID && !pkg.id.startsWith('rox.bots.')
+    )
     .map((pkg): CatalogEntrySpec => {
       const releases = (pkg.releases ?? []).map((r) => r.version);
       const initialVersion = releases.includes('0.1.0')

@@ -125,10 +125,7 @@ pub fn validate_css_selector(raw: &str) -> Result<String, AgentAnnotationsError>
         ));
     }
     let lower = trimmed.to_ascii_lowercase();
-    if lower.contains("<script")
-        || lower.contains("javascript:")
-        || lower.contains("expression(")
-    {
+    if lower.contains("<script") || lower.contains("javascript:") || lower.contains("expression(") {
         return Err(AgentAnnotationsError::InvalidInput(
             "selector contains disallowed token".to_owned(),
         ));

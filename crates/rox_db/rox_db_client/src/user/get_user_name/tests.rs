@@ -185,6 +185,31 @@ async fn test_get_user_name_without_info_row(pool: Pool<Postgres>) -> anyhow::Re
     Ok(())
 }
 
+#[sqlx::test(fixtures(path = "../../../fixtures", scripts("user_names_with_email")))]
+async fn only_a_persons_own_name_carries_their_job_title(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    let id = "macro|user_profile_1@rox.one";
+    let account: uuid::Uuid = sqlx::query_scalar(
+        r#"
+        UPDATE rox_user_info info SET title = 'Sales manager'
+        FROM "User" u
+        WHERE u.rox_user_id = info.rox_user_id AND u.id = $1
+        RETURNING info.rox_user_id
+        "#,
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await?;
+
+    let own = get_user_name(&pool, &account.to_string()).await?;
+    let looked_up = get_user_names(&pool, &vec![id.to_owned()]).await?;
+
+    assert_eq!(own.title.as_deref(), Some("Sales manager"));
+    assert_eq!(looked_up[0].title, None);
+    Ok(())
+}
+
 /// Every mailbox is the viewer's when statistics are taken, so they say each
 /// `email_links` row is theirs. Once other people have mailboxes, a plan that
 /// joins the viewer's mailboxes per requested id expects to visit all of them,

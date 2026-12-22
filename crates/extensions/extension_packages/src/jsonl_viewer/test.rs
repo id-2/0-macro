@@ -11,7 +11,10 @@ impl JsonlViewerHost for FakeJsonlHost {
         self.can_read && capability == "documents.read"
     }
 
-    fn read_jsonl_text(&self, _document_id: &str) -> Result<Option<(String, String)>, PackageError> {
+    fn read_jsonl_text(
+        &self,
+        _document_id: &str,
+    ) -> Result<Option<(String, String)>, PackageError> {
         Ok(self.payload.clone())
     }
 }

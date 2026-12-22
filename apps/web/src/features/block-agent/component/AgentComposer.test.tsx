@@ -1,9 +1,11 @@
 import { Language, setInterfaceLanguage } from '@app/lib/i18n';
+import type { InputAttachmentData } from '@channel/Input/types';
 import { Model } from '@core/component/AI/constant/model';
 import {
   preferredSpeed,
   setPreferredSpeed,
 } from '@core/component/AI/signal/speed';
+import { toast } from '@core/component/Toast/Toast';
 import type { TurnState } from '@service-agent-fold/generated/types';
 import type { DiscoverAgentCapabilitiesRequest } from '@service-agent-harness/generated/schemas';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
@@ -18,6 +20,7 @@ import {
   vi,
 } from 'vitest';
 import type { UnifiedModelSelectorState } from '../../agents-view/components/unified-model-selector/root';
+import { compileRequestOptions } from '../../request-builder/request-options';
 import type { SelectSessionConfigOption } from '../state/session-config';
 import type { AgentInputProps } from '../ui/AgentInput';
 import type { QueuedPromptsProps } from '../ui/QueuedPrompts';
@@ -39,7 +42,11 @@ const speedOption = (values: string[]) => ({
 });
 
 const mocks = vi.hoisted(() => ({
-  session: (): { canEdit?: boolean; harness?: string } => ({ canEdit: false }),
+  session: (): { canEdit?: boolean; harness?: string; ownerId?: string } => ({
+    canEdit: false,
+  }),
+  personalBot: false,
+  ownerOnly: false,
   turn: () => 'idle' as TurnState,
   issue: vi.fn(),
   selectModel: vi.fn(),
@@ -95,6 +102,8 @@ vi.mock('@queries/agents/capabilities', () => ({
 vi.mock('../context/AgentSessionContext', () => ({
   useAgentSession: () => ({
     session: () => mocks.session(),
+    personalBot: () => mocks.personalBot,
+    ownerOnly: () => mocks.ownerOnly,
     displayName: (id: string) => id,
     userId: () => 'viewer',
     interactions: { pending: () => [], canAnswer: () => false },
@@ -162,9 +171,13 @@ beforeEach(() => {
   mocks.turn = () => 'idle';
   mocks.metadata = () => undefined;
   mocks.realSelector = false;
+  mocks.model = undefined;
   mocks.capabilityTarget = undefined;
   mocks.capabilities = () => ({ configOptions: [] });
   mocks.session = () => ({ canEdit: false });
+  mocks.personalBot = false;
+  mocks.ownerOnly = false;
+  mocks.input = undefined;
   mocks.queueEntries = () => [
     { actionId: 'queued-1', kind: 'prompt', prompt: 'Queued request' },
   ];
@@ -247,7 +260,7 @@ describe('view-only session controls', () => {
     expect(mocks.model?.disabled).toBe(true);
     expect(mocks.queued?.disabled).toBe(true);
 
-    mocks.input?.onSend('A new prompt', []);
+    await mocks.input?.onSend('A new prompt', []);
     mocks.input?.onStop?.();
     mocks.input?.onAttachFiles?.([new File(['text'], 'note.txt')]);
     await mocks.model?.onModel('new-model');
@@ -276,7 +289,7 @@ describe('view-only session controls', () => {
     expect(mocks.steer).toHaveBeenCalledWith('queued-1');
   });
 
-  it('reacts to a permission downgrade without remounting', () => {
+  it('reacts to a permission downgrade without remounting', async () => {
     const [canEdit, setCanEdit] = createSignal(true);
     mocks.session = () => ({ canEdit: canEdit() });
     render(() => <AgentComposer />);
@@ -288,27 +301,55 @@ describe('view-only session controls', () => {
     expect(mocks.input?.readOnly).toBe(true);
     expect(mocks.model?.disabled).toBe(true);
     expect(mocks.queued?.disabled).toBe(true);
-    mocks.input?.onSend('Cannot send now', []);
+    await mocks.input?.onSend('Cannot send now', []);
     expect(mocks.issue).not.toHaveBeenCalled();
     expect(mocks.selectModel).not.toHaveBeenCalled();
   });
 
   it.each([true, undefined])(
     'preserves editable drafts before a read-only result (%s)',
-    (canEdit) => {
+    async (canEdit) => {
       mocks.session = () => ({ canEdit });
       render(() => <AgentComposer />);
 
       expect(mocks.input?.disabled).toBe(false);
       expect(mocks.input?.readOnly).toBe(false);
       expect(mocks.queued?.disabled).toBe(false);
-      mocks.input?.onSend('A permitted prompt', []);
+      await mocks.input?.onSend('A permitted prompt', []);
       expect(mocks.issue).toHaveBeenCalledWith({
         type: 'prompt',
         prompt: 'A permitted prompt',
       });
     }
   );
+});
+
+describe('a session of somebody else’s personal bot', () => {
+  beforeEach(() => {
+    mocks.session = () => ({ canEdit: true, ownerId: 'Ada' });
+    mocks.personalBot = true;
+    mocks.ownerOnly = true;
+  });
+
+  it('says who may write instead of offering a message field', () => {
+    render(() => <AgentComposer />);
+
+    expect(mocks.input).toBeUndefined();
+    expect(screen.getByText(/^Only Ada can write to this bot/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(mocks.queued?.disabled).toBe(true);
+    mocks.queued?.onRemove('queued-1');
+    expect(mocks.removeQueued).not.toHaveBeenCalled();
+  });
+
+  it('lets the viewer stop the bot while it works, and nothing else', () => {
+    mocks.turn = () => 'running';
+    render(() => <AgentComposer />);
+
+    expect(mocks.queued?.onSteer).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(mocks.issue.mock.calls).toEqual([[{ type: 'stop' }]]);
+  });
 });
 
 describe('Enter on an empty composer', () => {
@@ -425,13 +466,13 @@ it('retains an unsent draft when speed configuration is rejected', async () => {
   render(() => <AgentComposer />);
   mocks.input?.onDraftChange?.('Keep this draft');
   mocks.input?.onDraftChange?.('');
-  mocks.input?.onSend('Keep this draft', []);
+  await mocks.input?.onSend('Keep this draft', []);
   await vi.waitFor(() => expect(mocks.input?.draft).toBe('Keep this draft'));
   expect(mocks.issue).not.toHaveBeenCalled();
   expect(mocks.consumeNotes).not.toHaveBeenCalled();
 });
 
-it('skips the tier round trip when the session already runs the preferred tier', () => {
+it('skips the tier round trip when the session already runs the preferred tier', async () => {
   mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
   setPreferredSpeed('standard');
   mocks.metadata = () => ({
@@ -439,21 +480,38 @@ it('skips the tier round trip when the session already runs the preferred tier',
     configOptions: [speedOption(['standard', 'priority'])],
   });
   render(() => <AgentComposer />);
-  mocks.input?.onSend('Standard is current', []);
+  await mocks.input?.onSend('Standard is current', []);
   expect(mocks.selectModel).not.toHaveBeenCalled();
+});
+
+it('has no model control for a personal bot and sends without one', async () => {
+  mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
+  mocks.metadata = () => ({
+    model: 'openai/gpt-6-astra',
+    configOptions: [speedOption(['standard', 'priority'])],
+  });
+  mocks.personalBot = true;
+  render(() => <AgentComposer />);
+  await mocks.input?.onSend('Hello', []);
+
+  expect(mocks.model).toBeUndefined();
+  expect(mocks.input?.modelName).toBeUndefined();
+  // The preferred speed is another tier: applying it would choose for the bot.
+  expect(mocks.selectModel).not.toHaveBeenCalled();
+  expect(mocks.issue).toHaveBeenCalledWith({ type: 'prompt', prompt: 'Hello' });
 });
 
 it.each([
   ['macrod', ['standard', 'priority', 'fast']],
   ['in-memory', ['default', 'turbo']],
-])('leaves %s speed values %j alone', (harness, values) => {
+])('leaves %s speed values %j alone', async (harness, values) => {
   mocks.session = () => ({ canEdit: true, harness });
   mocks.metadata = () => ({
     model: 'external/model',
     configOptions: [speedOption(values)],
   });
   render(() => <AgentComposer />);
-  mocks.input?.onSend('Use external settings', []);
+  await mocks.input?.onSend('Use external settings', []);
   expect(mocks.selectModel).not.toHaveBeenCalled();
   expect(mocks.issue).toHaveBeenCalledWith({
     type: 'prompt',
@@ -476,13 +534,14 @@ it('retains the draft if editing access is revoked while applying speed', async 
       })
   );
   render(() => <AgentComposer />);
-  mocks.input?.onSend('Keep after permission change', []);
+  const sent = mocks.input?.onSend('Keep after permission change', []);
   expect(mocks.selectModel).toHaveBeenCalledWith('openai/gpt-6-astra', {
     configId: 'speed',
     value: 'priority',
   });
   setCanEdit(false);
   finish();
+  await sent;
   await vi.waitFor(() =>
     expect(mocks.input?.draft).toBe('Keep after permission change')
   );
@@ -490,13 +549,87 @@ it('retains the draft if editing access is revoked while applying speed', async 
   expect(mocks.consumeNotes).not.toHaveBeenCalled();
 });
 
-it('allows another prompt after a failed turn', () => {
+describe('a message that fails to send', () => {
+  const file: InputAttachmentData = {
+    id: 'file-1',
+    name: 'notes.txt',
+    kind: 'document',
+  };
+
+  it.each([
+    [
+      'refused',
+      () => mocks.issue.mockResolvedValue({ isErr: () => true, error: [] }),
+    ],
+    ['thrown', () => mocks.issue.mockRejectedValue(new Error('offline'))],
+  ])('comes back with its file when %s', async (_, fail) => {
+    mocks.session = () => ({ canEdit: true });
+    fail();
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await expect(mocks.input?.onSend('Lost?', [file])).resolves.toBe(false);
+    expect(mocks.input?.draft).toBe('Lost?');
+    expect(mocks.input?.attachments?.map((a) => a.id)).toEqual(['file-1']);
+  });
+
+  it('keeps text typed after sending', async () => {
+    mocks.session = () => ({ canEdit: true });
+    let refuse!: () => void;
+    mocks.issue.mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () => resolve({ isErr: () => true, error: [] });
+      })
+    );
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    const sent = mocks.input?.onSend('First', []);
+    mocks.input?.onDraftChange?.('Typed meanwhile');
+    refuse();
+    await sent;
+    expect(mocks.input?.draft).toBe('Typed meanwhile\n\nFirst');
+  });
+
+  it('comes back with the review notes it carried', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.consumeNotes.mockReturnValue('Review notes');
+    mocks.issue.mockResolvedValue({ isErr: () => true, error: [] });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await mocks.input?.onSend('Lost?', []);
+    expect(mocks.input?.draft).toBe('Lost?\n\nReview notes');
+  });
+
+  it('is left to the transcript when the agent may not run', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.issue.mockResolvedValue({
+      isErr: () => true,
+      error: [{ code: 'NO_RUNTIME_ACCESS', message: 'stopped' }],
+    });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await mocks.input?.onSend('Stopped', [file]);
+    expect(mocks.input?.draft).toBe('');
+    expect(mocks.input?.attachments).toEqual([]);
+    expect(toast.failure).not.toHaveBeenCalled();
+  });
+
+  it('restores nothing when the send succeeds', async () => {
+    mocks.session = () => ({ canEdit: true });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await expect(mocks.input?.onSend('Sent', [file])).resolves.toBe(true);
+    expect(mocks.input?.draft).toBe('');
+    expect(mocks.input?.attachments).toEqual([]);
+  });
+});
+
+it('allows another prompt after a failed turn', async () => {
   mocks.session = () => ({ canEdit: true });
   mocks.turn = () => 'failed';
   render(() => <AgentComposer />);
 
   expect(mocks.input?.busy).toBe(false);
-  mocks.input?.onSend('Try again', []);
+  await mocks.input?.onSend('Try again', []);
   expect(mocks.issue).toHaveBeenCalledWith({
     type: 'prompt',
     prompt: 'Try again',
@@ -516,3 +649,47 @@ it.each([
     expect(mocks.selectModel).not.toHaveBeenCalled();
   }
 );
+
+describe('a message configured in the Options panel', () => {
+  it('queues behind a running turn with its options and leaves the session model alone', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.turn = () => 'running';
+    const request = compileRequestOptions(
+      {
+        instructions: 'Cite sources',
+        format: 'table',
+        keep: false,
+        template: null,
+      },
+      {
+        prompt: 'Compare plans',
+        attachments: [],
+        highEffort: true,
+        language: 'en',
+      }
+    );
+    render(() => <AgentComposer />);
+    expect(mocks.input?.busy).toBe(true);
+    await expect(
+      mocks.input?.onSend(
+        request.prompt,
+        request.attachments,
+        request.turnOptions
+      )
+    ).resolves.toBe(true);
+    expect(mocks.issue).toHaveBeenCalledWith({
+      type: 'prompt',
+      prompt:
+        'Compare plans\n\nAdditional instructions:\nCite sources\n\nAnswer format: a Markdown table.',
+      turnOptions: { reasoningEffort: 'high' },
+    });
+    expect(mocks.selectModel).not.toHaveBeenCalled();
+  });
+
+  it('hands the agent editor link to the composer', () => {
+    const openSettings = vi.fn();
+    render(() => <AgentComposer onOpenAgentSettings={openSettings} />);
+    mocks.input?.onOpenAgentSettings?.();
+    expect(openSettings).toHaveBeenCalledOnce();
+  });
+});

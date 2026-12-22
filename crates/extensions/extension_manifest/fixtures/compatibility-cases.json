@@ -1,0 +1,102 @@
+{
+  "description": "Cases of the extension-API compatibility rule. check_api_fit (Rust, extension_manifest) and checkCompatibility (TypeScript, @rox-one/extension-sdk) both run every case and must report exactly these problems, in this order. thisHost is what both builds declare: SDK_VERSION, MANIFEST_FORMAT and HOST_FEATURES.",
+  "thisHost": { "sdk": "0.2.2", "manifestFormat": 1, "features": ["documentProvider"] },
+  "malformedVersions": ["0.2", "0.2.0.1", "0.x.0", "^0.3.0", "0.3.0+build", "1.0.0-01", "1.0.0-a..b", "", "18446744073709551616.0.0"],
+  "cases": [
+    {
+      "name": "a release pinned below 0.3.0 fits a host with an additive 0.2 bump and a new feature",
+      "compatibility": { "sdk": { "min": "0.2.0", "below": "0.3.0" } },
+      "host": { "sdk": "0.2.1", "features": ["documentProvider"] },
+      "problems": []
+    },
+    {
+      "name": "a manifest without manifestFormat is format 1",
+      "compatibility": { "sdk": { "min": "0.2.0", "below": "0.3.0" } },
+      "host": { "sdk": "0.2.0", "features": [] },
+      "problems": []
+    },
+    {
+      "name": "manifest format 1 fits",
+      "compatibility": { "sdk": { "min": "0.2.0", "below": "0.3.0" }, "manifestFormat": 1 },
+      "host": { "sdk": "0.2.1", "features": [] },
+      "problems": []
+    },
+    {
+      "name": "a newer manifest format is refused",
+      "compatibility": { "sdk": { "min": "0.2.0", "below": "0.3.0" }, "manifestFormat": 2 },
+      "host": { "sdk": "0.2.1", "features": [] },
+      "problems": [{ "code": "schema_invalid", "place": "compatibility.manifestFormat" }]
+    },
+    {
+      "name": "manifest format 0 is refused",
+      "compatibility": { "sdk": { "min": "0.2.0", "below": "0.3.0" }, "manifestFormat": 0 },
+      "host": { "sdk": "0.2.1", "features": [] },
+      "problems": [{ "code": "schema_invalid", "place": "compatibility.manifestFormat" }]
+    },
+    {
+      "name": "a required feature the host provides fits",
+      "compatibility": { "sdk": { "min": "0.2.1", "below": "0.3.0" }, "requires": ["documentProvider"] },
+      "host": { "sdk": "0.2.1", "features": ["documentProvider"] },
+      "problems": []
+    },
+    {
+      "name": "a required feature the host lacks is refused",
+      "compatibility": { "sdk": { "min": "0.2.1", "below": "0.3.0" }, "requires": ["documentProvider"] },
+      "host": { "sdk": "0.2.1", "features": [] },
+      "problems": [{ "code": "capability_unavailable", "place": "compatibility.requires[0]" }]
+    },
+    {
+      "name": "an unknown feature is refused, never ignored",
+      "compatibility": {
+        "sdk": { "min": "0.2.1", "below": "0.3.0" },
+        "requires": ["documentProvider", "teleport"]
+      },
+      "host": { "sdk": "0.2.1", "features": ["documentProvider"] },
+      "problems": [{ "code": "capability_unavailable", "place": "compatibility.requires[1]" }]
+    },
+    {
+      "name": "a host below min is too old",
+      "compatibility": { "sdk": { "min": "0.2.2", "below": "0.3.0" } },
+      "host": { "sdk": "0.2.1", "features": [] },
+      "problems": [{ "code": "sdk_too_old", "place": "compatibility.sdk.min" }]
+    },
+    {
+      "name": "a host at below is too new",
+      "compatibility": { "sdk": { "min": "0.1.0", "below": "0.2.0" } },
+      "host": { "sdk": "0.2.1", "features": [] },
+      "problems": [{ "code": "sdk_too_new", "place": "compatibility.sdk.below" }]
+    },
+    {
+      "name": "a pre-release host is below its release",
+      "compatibility": { "sdk": { "min": "0.3.0", "below": "0.4.0" } },
+      "host": { "sdk": "0.3.0-beta.1", "features": [] },
+      "problems": [{ "code": "sdk_too_old", "place": "compatibility.sdk.min" }]
+    },
+    {
+      "name": "pre-release identifiers compare numerically, then by text",
+      "compatibility": { "sdk": { "min": "1.0.0-alpha.2", "below": "1.0.0-beta" } },
+      "host": { "sdk": "1.0.0-alpha.10", "features": [] },
+      "problems": []
+    },
+    {
+      "name": "version parts compare as numbers",
+      "compatibility": { "sdk": { "min": "0.2.0", "below": "0.10.0" } },
+      "host": { "sdk": "0.9.0", "features": [] },
+      "problems": []
+    },
+    {
+      "name": "every problem is reported, format first and SDK last",
+      "compatibility": {
+        "sdk": { "min": "0.3.0", "below": "0.4.0" },
+        "manifestFormat": 2,
+        "requires": ["documentProvider"]
+      },
+      "host": { "sdk": "0.2.1", "features": [] },
+      "problems": [
+        { "code": "schema_invalid", "place": "compatibility.manifestFormat" },
+        { "code": "capability_unavailable", "place": "compatibility.requires[0]" },
+        { "code": "sdk_too_old", "place": "compatibility.sdk.min" }
+      ]
+    }
+  ]
+}

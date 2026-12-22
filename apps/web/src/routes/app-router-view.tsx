@@ -65,6 +65,7 @@ import {
   AgentScreenRouteView,
   AgentsRouteView,
   BookingLinksRouteView,
+  BotProfileRouteView,
   CalendarRouteView,
   CalendarSearchRouteView,
   CalendarSettingsRouteView,
@@ -84,6 +85,7 @@ import {
   ExtensionsRouteView,
   ExternalChatRouteView,
   ExternalRouteView,
+  FeedRouteView,
   FoldersRouteView,
   FormRespondRoutePage,
   ForYouRouteView,
@@ -144,6 +146,7 @@ import {
   baseRoute,
   bookingLinksRoute,
   bookingReceiptRoute,
+  botProfileRoute,
   calendarSearchRoute,
   calendarSettingsRoute,
   calendarShareAcceptRoute,
@@ -187,6 +190,7 @@ import {
   extensionViewRoute,
   externalChatRoute,
   externalRoute,
+  feedRoute,
   foldersRoute,
   formRespondRoute,
   forYouRoute,
@@ -460,6 +464,11 @@ export function appRouteElements(): JSX.Element {
           loading={AgentsViewSkeleton}
         />
         <Route
+          definition={botProfileRoute}
+          component={BotProfileRouteView}
+          loading={SettingsViewSkeleton}
+        />
+        <Route
           definition={homeSplitRoute}
           component={HomeRouteView}
           loading={HomePendingView}
@@ -506,6 +515,7 @@ export function appRouteElements(): JSX.Element {
           component={PasswordsRouteView}
           loading={PasswordsViewSkeleton}
         />
+        <Route definition={feedRoute} component={FeedRouteView} />
         <Route
           definition={contactsRoute}
           component={ContactsRouteView}

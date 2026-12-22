@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT member.user_id, own.limit_micros AS \"of_user?\", set_for.limit_micros AS \"by_admins?\"\n        FROM team_user AS member\n        JOIN \"User\" AS person ON person.id = member.user_id AND NOT person.\"isAgent\"\n        LEFT JOIN bot_daily_limit AS own ON own.user_id = member.user_id\n        LEFT JOIN bot_team_limit AS set_for\n            ON set_for.team_id = member.team_id AND set_for.user_id = member.user_id\n        WHERE member.team_id = $1\n        ORDER BY member.user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "of_user?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "by_admins?",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "49b066f61dd041859786af0a125e97b502836927a5add411a0d63336d38c4803"
+}

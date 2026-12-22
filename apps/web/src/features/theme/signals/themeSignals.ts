@@ -4,6 +4,7 @@ import {
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   DEFAULT_THEMES,
+  ROX_EXTENDED_THEMES,
 } from '../constants';
 import type {
   ThemeColorTokens,
@@ -70,7 +71,11 @@ export const [currentThemeId, setCurrentThemeId] = makePersisted(
 );
 
 export const themes = createRoot(() =>
-  createMemo<ThemeV3[]>(() => [...DEFAULT_THEMES, ...userThemes()])
+  createMemo<ThemeV3[]>(() => [
+    ...DEFAULT_THEMES,
+    ...ROX_EXTENDED_THEMES,
+    ...userThemes(),
+  ])
 );
 
 /** VNext colors currently rendered and edited in the document. */

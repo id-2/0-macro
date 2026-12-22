@@ -16,6 +16,7 @@ use agent_harness_outbound::sidecar::SidecarSender;
 use agent_runtime_protocol_core::connection::ServerChannel;
 use agent_session_core::error::AgentSessionError;
 use agent_session_core::service::AgentSessionService;
+use bots_core::models::PERSONAL_BOT_MODEL;
 use {agent_harness_core::error::HarnessError, agent_harness_core::error::Result};
 use {agent_harness_core::model::AgentKind, agent_harness_core::model::SpawnContainer};
 use {
@@ -174,6 +175,7 @@ where
                 billing,
                 delivery,
                 model: row.model,
+                fixed_model: bot.personal_owner.as_ref().map(|_| PERSONAL_BOT_MODEL),
                 identity: Some(AgentIdentity {
                     bot: row.bot_id,
                     handle: bot_id::mention_handle(row.bot_id, &bot.handle).to_owned(),

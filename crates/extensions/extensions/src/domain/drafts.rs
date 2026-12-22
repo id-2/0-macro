@@ -133,7 +133,12 @@ pub fn validate_declarative_manifest(
     manifest_json: &serde_json::Value,
 ) -> Result<ExtensionManifest, DraftError> {
     let manifest = decode_manifest(manifest_json).map_err(|problems| {
-        DraftError::InvalidManifest(problems.into_iter().map(|p| p.code.as_str().to_owned()).collect())
+        DraftError::InvalidManifest(
+            problems
+                .into_iter()
+                .map(|p| p.code.as_str().to_owned())
+                .collect(),
+        )
     })?;
     if !matches!(manifest.execution, Execution::Declarative {}) {
         return Err(DraftError::NotDeclarativeOnly {
@@ -168,7 +173,8 @@ fn has_code_handler(contribution: &Contribution) -> bool {
         | Contribution::ExecutorAdapter { .. }
         | Contribution::BeforeToolCallAdvisor { .. }
         | Contribution::SidebarGroup { .. }
-        | Contribution::ComposerSource { .. } => true,
+        | Contribution::ComposerSource { .. }
+        | Contribution::DocumentProvider { .. } => true,
         Contribution::ContentTransform { .. }
         | Contribution::AgentSkill { .. }
         | Contribution::AgentInstructions { .. }

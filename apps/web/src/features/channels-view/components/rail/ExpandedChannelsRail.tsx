@@ -10,6 +10,10 @@ import { t } from '@app/lib/i18n';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import {
+  enableRoxOverhaulChatTabs,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
 import EmptyStateNoSearchMatchGraphic from '@design/empty-state-no-search-match.svg';
@@ -39,6 +43,7 @@ import { canLabelChannel } from '../../core/channel-label-eligibility';
 import { ChannelsLiveCallsSidebar } from '../../live-calls-sidebar';
 import { CHANNELS_TOUR } from '../../tour';
 import type { ChannelsGroup, ChannelsTab } from '../../types';
+import { ChannelPinnedContacts } from '../ChannelPinnedContacts';
 import { ChannelsEmptyState } from '../ChannelsEmptyState';
 import { ConversationsCreateMenu } from '../ConversationsCreateMenu';
 import { ChannelCountPill } from './ChannelCountPill';
@@ -185,6 +190,9 @@ function ExpandedHeader(props: { search: ChannelRailSearch }) {
         </Show>
         {/* With this column's gap-3: 1rem under New, 1.5rem above the tabs. */}
         <SidebarRoutineSuggestions surface="chat" class="pt-1 pb-3" />
+        <Show when={isFeatureEnabled(enableRoxOverhaulChatTabs)}>
+          <ChannelPinnedContacts />
+        </Show>
         <ViewSidebar.Toolbar class={!isTouchDevice() ? 'px-0' : undefined}>
           <Tabs
             ref={setTabs}
@@ -754,7 +762,11 @@ function ExpandedBrowse() {
   );
 }
 
-export function ExpandedChannelsRail(props: { search: ChannelRailSearch }) {
+export function ExpandedChannelsRail(props: {
+  search: ChannelRailSearch;
+  /** Above the lists, out of their scroll; a search takes its place. */
+  top?: JSX.Element;
+}) {
   const listTarget = tourTarget(CHANNELS_TOUR.list);
   const rail = useChannelsRail();
   const activeDescendant = () => {
@@ -766,6 +778,7 @@ export function ExpandedChannelsRail(props: { search: ChannelRailSearch }) {
     <>
       <ExpandedHeader search={props.search} />
       <ChannelsLiveCallsSidebar />
+      <Show when={!props.search.isOpen()}>{props.top}</Show>
       <div class="flex min-h-0 flex-1 flex-col">
         <div
           ref={(element) => {

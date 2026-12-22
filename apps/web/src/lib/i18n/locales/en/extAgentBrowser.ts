@@ -4,13 +4,15 @@ export default {
   card_summary:
     'Let an agent drive an isolated browser and show a live preview in the conversation.',
   card_description:
-    'The agent opens an isolated browser on a runtime you choose, runs page actions, captures screenshots, and displays a live preview card. You can take over or revoke control at any time. Sessions close after 30 minutes of inactivity.',
+    'The agent opens an isolated browser on a runtime you choose, runs page actions, captures screenshots, and displays a live preview card. You can take over or revoke control at any time. Sessions close after 20 minutes of inactivity.',
   help_overview:
     'Ask the agent to open an allowed page. A live preview card appears in the conversation with Take over and Revoke control actions.',
   listing_first_run: 'Revoke all active browser sessions',
   tool_open_title: 'Open isolated browser',
+  tool_read_title: 'Read a page',
   tool_run_title: 'Run browser action',
   tool_preview_title: 'Capture preview frame',
+  tool_takeover_title: 'Ask you to take over',
   tool_close_title: 'Close browser session',
   action_revoke: 'Revoke control',
   action_take_over: 'Take over',

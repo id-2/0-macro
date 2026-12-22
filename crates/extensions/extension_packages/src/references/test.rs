@@ -64,7 +64,11 @@ fn adds_pins_and_lists_references() {
     assert_eq!(added["reference"]["pinned"], false);
     assert_eq!(items[0].tags, vec!["grid", "layout"]);
 
-    let pinned = tool_pin(&mut items, &json!({ "referenceId": "ref-1", "pinned": true })).unwrap();
+    let pinned = tool_pin(
+        &mut items,
+        &json!({ "referenceId": "ref-1", "pinned": true }),
+    )
+    .unwrap();
     assert_eq!(pinned["reference"]["pinned"], true);
 
     let listed = tool_list(

@@ -29,11 +29,15 @@ fn filters_findings_and_counts_open_blockers() {
         dismissed: false,
     });
 
-    let all = advisor.tool_review(&json!({ "severityFilter": "all" })).unwrap();
+    let all = advisor
+        .tool_review(&json!({ "severityFilter": "all" }))
+        .unwrap();
     assert_eq!(all["openBlockers"], 1);
     assert_eq!(all["findings"].as_array().unwrap().len(), 2);
 
-    let notes = advisor.tool_review(&json!({ "severityFilter": "note" })).unwrap();
+    let notes = advisor
+        .tool_review(&json!({ "severityFilter": "note" }))
+        .unwrap();
     assert_eq!(notes["openBlockers"], 0);
     assert_eq!(notes["findings"].as_array().unwrap().len(), 1);
 }

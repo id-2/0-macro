@@ -43,7 +43,9 @@ impl SlotChoice {
         match raw {
             "auto" => Some(Self::Auto),
             "builtin" => Some(Self::Builtin),
-            other => PackageId::parse(other).ok().map(|id| Self::Package(id.as_str().to_owned())),
+            other => PackageId::parse(other)
+                .ok()
+                .map(|id| Self::Package(id.as_str().to_owned())),
         }
     }
 }

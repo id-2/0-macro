@@ -10,6 +10,54 @@ impl MessageEventPublisher for Delivery {
         Ok(())
     }
 }
+
+/// The one personal bot.
+struct Personal(bot_id::BotId);
+
+#[async_trait]
+impl PersonalBots for Personal {
+    async fn is_personal(&self, bot: bot_id::BotId) -> Result<bool, rootcause::Report> {
+        Ok(bot == self.0)
+    }
+}
+
+/// A publisher over `triggers` for which only [`PERSONAL`] is personal.
+fn local(triggers: tokio::sync::mpsc::UnboundedSender<MessagePostedMetadata>) -> LocalBotPublisher {
+    LocalBotPublisher::new(
+        triggers,
+        Arc::new(Personal(bot_id::BotId::new_from_uuid(PERSONAL))),
+    )
+}
+
+const PERSONAL: uuid::Uuid = uuid::Uuid::from_u128(0xb0);
+
+/// The built-in responder has its owner's access and none of the bot's limits,
+/// so a personal bot's post wakes it only when its owner approved the post.
+#[tokio::test]
+async fn a_personal_bots_post_wakes_the_responder_only_when_approved() {
+    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+    let publisher = local(sender);
+    let other = uuid::Uuid::from_u128(0xb1);
+    for (bot, approved, wakes) in [
+        (PERSONAL, false, false),
+        (PERSONAL, true, true),
+        (other, false, true),
+    ] {
+        let mut event = posted(MessageParent::parse("document", "doc").unwrap(), true);
+        let MessageChange::Posted { message, .. } = &mut event.change else {
+            unreachable!("a post")
+        };
+        message.triggered_by = Some("macro|person@example.com".to_owned());
+        message.sender_id =
+            channel_sender::ChannelSender::new_from_bot(bot_id::BotId::new_from_uuid(bot));
+        event.actor = message.sender_id.as_ref().to_owned();
+        agent_attribution::context::with_owner_approval(approved, publisher.publish(event))
+            .await
+            .unwrap();
+        assert_eq!(receiver.try_recv().is_ok(), wakes, "{bot} {approved}");
+    }
+}
+
 fn posted(parent: MessageParent, bot: bool) -> MessageEvent {
     let mut message = message(1, None, "@macro explain this");
     message.parent = parent.clone();
@@ -33,7 +81,7 @@ async fn user_posts_dispatch_once_and_unattributed_bot_responses_never_reenter()
     let delivery = Delivery::default();
     let publisher = messages_core::effects::MessageEffects::new(
         messages_core::ports::NoMessageEventPublisher,
-        LocalBotPublisher::new(sender),
+        local(sender),
         delivery.clone(),
     );
     for parent in [
@@ -59,7 +107,7 @@ async fn closed_agent_receiver_does_not_suppress_realtime_and_notification_deliv
     let delivery = Delivery::default();
     let publisher = messages_core::effects::MessageEffects::new(
         messages_core::ports::NoMessageEventPublisher,
-        LocalBotPublisher::new(sender),
+        local(sender),
         delivery.clone(),
     );
     assert!(
@@ -80,7 +128,7 @@ async fn attributed_posts_and_completed_replies_reach_the_local_detector() {
         messages_core::models::PatchMessageNotificationPolicy, messages_core::models::SimpleMention,
     };
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
-    let publisher = LocalBotPublisher::new(sender);
+    let publisher = local(sender);
     let mut message = message(2, Some(uuid::Uuid::from_u128(1)), "@macro help");
     message.triggered_by = Some(message.sender_id.as_ref().to_owned());
     message.sender_id = channel_sender::ChannelSender::new_from_bot(bot_id::CURSOR_BOT_ID);

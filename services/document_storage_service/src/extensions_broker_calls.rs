@@ -237,9 +237,8 @@ async fn handle_messages_read(
         backends.verify_proof_current(&proof).await?;
         let entries = load_projected_journal(pool, session_id).await?;
         let bounded: Vec<_> = entries.into_iter().take(limit as usize).collect();
-        return serde_json::to_value(bounded).map_err(|_| {
-            RuntimeError::new(StatusCode::INTERNAL_SERVER_ERROR, "host_unavailable")
-        });
+        return serde_json::to_value(bounded)
+            .map_err(|_| RuntimeError::new(StatusCode::INTERNAL_SERVER_ERROR, "host_unavailable"));
     }
 
     let channel_id = channel_id_opt
@@ -859,7 +858,9 @@ async fn handle_attachments_read(
     .map_err(RuntimeError::db)?
     .ok_or_else(|| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
 
-    let parent_type: String = row.try_get("parent_entity_type").map_err(RuntimeError::db)?;
+    let parent_type: String = row
+        .try_get("parent_entity_type")
+        .map_err(RuntimeError::db)?;
     let parent_id: String = row.try_get("parent_entity_id").map_err(RuntimeError::db)?;
     let allowed = match parent_type.as_str() {
         "channel" => {
@@ -1159,11 +1160,8 @@ async fn handle_network_connect(
     let actor = build_actor(user_id)?;
     let package = parse_package_id(package_id)?;
     let http = Arc::new(OutboundHttpTls::new());
-    let adapter = NetworkConnectAdapter::new(
-        Arc::new(backends.platform.broker()),
-        http.clone(),
-        http,
-    );
+    let adapter =
+        NetworkConnectAdapter::new(Arc::new(backends.platform.broker()), http.clone(), http);
     let response = adapter
         .send(&actor, &package, request)
         .await

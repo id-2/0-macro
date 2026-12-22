@@ -217,7 +217,10 @@ impl OutboundHttpTls {
                 return Err(ErrorCode::PermissionDenied);
             }
         }
-        Ok(ips.into_iter().map(|ip| SocketAddr::new(ip, port)).collect())
+        Ok(ips
+            .into_iter()
+            .map(|ip| SocketAddr::new(ip, port))
+            .collect())
     }
 
     /// Execute one non-redirecting HTTP/HTTPS request with pinned DNS, bounded timeout, and
@@ -241,11 +244,15 @@ impl OutboundHttpTls {
             .ok_or(ErrorCode::InvalidInput)?
             .trim_start_matches('[')
             .trim_end_matches(']');
-        let effective_timeout =
-            timeout_ms.clamp(MIN_TIMEOUT_MS, self.config.default_timeout_ms.max(MIN_TIMEOUT_MS));
+        let effective_timeout = timeout_ms.clamp(
+            MIN_TIMEOUT_MS,
+            self.config.default_timeout_ms.max(MIN_TIMEOUT_MS),
+        );
         let effective_max_bytes = max_response_bytes.clamp(
             MIN_RESPONSE_BYTES,
-            self.config.default_max_response_bytes.max(MIN_RESPONSE_BYTES),
+            self.config
+                .default_max_response_bytes
+                .max(MIN_RESPONSE_BYTES),
         );
 
         let mut builder = Client::builder()
@@ -616,7 +623,10 @@ mod test {
         let addrs = public_dns.validate_and_resolve(&url).await.unwrap();
         assert_eq!(
             addrs,
-            vec![SocketAddr::new(IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)), 443)]
+            vec![SocketAddr::new(
+                IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)),
+                443
+            )]
         );
     }
 
@@ -638,10 +648,8 @@ mod test {
             IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254)),
             IpAddr::V4(Ipv4Addr::new(10, 0, 0, 2)),
         ] {
-            let blocked = OutboundHttpTls::with_resolver(
-                cfg.clone(),
-                Arc::new(StaticResolver(vec![ip])),
-            );
+            let blocked =
+                OutboundHttpTls::with_resolver(cfg.clone(), Arc::new(StaticResolver(vec![ip])));
             assert_eq!(
                 blocked.validate_and_resolve(&local_url).await,
                 Err(ErrorCode::PermissionDenied)
@@ -676,12 +684,8 @@ mod test {
             ))])),
         ));
         let audit = Arc::new(CaptureAudit(Mutex::new(Vec::new())));
-        let bridge = TrustedSecretsBridge::new(
-            Arc::new(broker(&world, &clock)),
-            vault,
-            http,
-            audit.clone(),
-        );
+        let bridge =
+            TrustedSecretsBridge::new(Arc::new(broker(&world, &clock)), vault, http, audit.clone());
 
         let err = bridge
             .execute(

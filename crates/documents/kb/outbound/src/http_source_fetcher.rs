@@ -41,13 +41,17 @@ impl KbSourceFetcher for HttpKbSourceFetcher {
                         .map_err(map_error)?
                         .into_captured_item(),
                 ],
-                KbExternalSourceKind::Feed => self.client.fetch_feed(url).await.map_err(map_error)?,
+                KbExternalSourceKind::Feed => {
+                    self.client.fetch_feed(url).await.map_err(map_error)?
+                }
                 KbExternalSourceKind::XPost => {
                     vec![self.client.fetch_x_post(url).await.map_err(map_error)?]
                 }
-                KbExternalSourceKind::Arxiv => {
-                    self.client.fetch_arxiv_paper(url).await.map_err(map_error)?
-                }
+                KbExternalSourceKind::Arxiv => self
+                    .client
+                    .fetch_arxiv_paper(url)
+                    .await
+                    .map_err(map_error)?,
                 KbExternalSourceKind::Reddit => vec![
                     self.client
                         .fetch_reddit_thread(url, REDDIT_MAX_COMMENTS)
@@ -71,8 +75,10 @@ impl KbSourceFetcher for HttpKbSourceFetcher {
                     .map_err(map_error)?,
             ],
             // The export is the caller's own payload, so a parse failure is a bad request.
-            KbSourceRequest::TelegramExport { json } => connectors::parse_telegram_export_json(json)
-                .map_err(|err| KbCaptureFailure::InvalidRequest(err.to_string()))?,
+            KbSourceRequest::TelegramExport { json } => {
+                connectors::parse_telegram_export_json(json)
+                    .map_err(|err| KbCaptureFailure::InvalidRequest(err.to_string()))?
+            }
         };
         Ok(items.into_iter().map(to_external_item).collect())
     }

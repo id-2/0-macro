@@ -24,6 +24,7 @@ import {
   createMemo,
   createSignal,
   getOwner,
+  type JSX,
   on,
   Show,
 } from 'solid-js';
@@ -59,6 +60,8 @@ import { useMobileSectionActions } from './use-mobile-section-actions';
 /** Flagged phone composition keeps Home rows, pin circles, and the existing navigation owner. */
 export function MobileSectionsView(props: {
   sources: ChannelsSources;
+  /** Above the favorites, scrolling with the list. */
+  top?: JSX.Element;
   pinned: readonly ChannelEntity[];
   localChannels: Accessor<ChannelEntity[]>;
   openPreview?: (channel: ChannelEntity) => boolean;
@@ -353,6 +356,7 @@ export function MobileSectionsView(props: {
     <div class="flex size-full min-h-0 flex-col">
       <ChannelsMobileView
         source={source}
+        top={props.top}
         pinned={props.pinned}
         openPreview={props.openPreview}
         searchQuery=""

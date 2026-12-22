@@ -40,6 +40,7 @@ model_notifications = { workspace = true, optional = true }
 opentelemetry = {workspace = true, features = ["trace"]}
 permissions_types = { workspace = true }
 properties_types = { workspace = true }
+psl = { workspace = true }
 readonly_pool = {workspace = true}
 rootcause = { workspace = true }
 serde_json = { workspace = true }

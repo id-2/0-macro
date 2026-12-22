@@ -492,7 +492,10 @@ fn real_executor_delegates_when_injected_and_fails_closed_otherwise() {
     let capture = backed
         .capture_window("L1", "W1", 1280, &[])
         .expect("allowed capture");
-    assert_eq!(capture.mode, crate::provider_cli::ExecutionMode::RealRuntime);
+    assert_eq!(
+        capture.mode,
+        crate::provider_cli::ExecutionMode::RealRuntime
+    );
     backed
         .dispatch_input(
             "L1",

@@ -51,6 +51,10 @@ export const agentHarnessExcluded = [
   'completeClaudeSignIn', // Computer account credentials are managed in the app.
   'getClaudeMode', // Computer account credentials are managed in the app.
   'startClaudeSignIn', // Computer account credentials are managed in the app.
+  // Only the owner of a personal bot, signed in to the app, approves what it
+  // asks and takes a standing permission back; every credential is refused.
+  'answerBotActionRequest',
+  'revokeBotActionGrant',
 ] as const satisfies readonly (keyof AgentHarnessSdk)[];
 
 export const agentHarnessBacklog = [
@@ -127,6 +131,13 @@ export const authExcluded = [
   'mergeGithubPullRequest',
   'oauth2Callback',
   'oauthRedirect',
+  // Signing up and signing in with a passkey happen in the app's own pages.
+  'completeRegistration',
+  'passkeyAssert',
+  'passkeyChallenge',
+  'passkeyLookup',
+  'passkeyRegister',
+  'reserveRegistrationHandle',
   'passwordLogin',
   'passwordlessCallback',
   'passwordlessLogin',
@@ -180,6 +191,8 @@ export const authBacklog = [
   'setTeamAgentVoice', // An agent teammate's call voice is an admin app setting for now.
   'getTeamAgentBrowserCountry', // An agent teammate's browser exit country is an admin app setting.
   'setTeamAgentBrowserCountry', // An agent teammate's browser exit country is an admin app setting.
+  'getTeamBotLimits', // The daily limits of a team's bots are a team admin's setting in the app.
+  'setTeamBotLimit', // Set by a team admin in person; no program may raise or lower it.
   'updateTeamAgent', // Renaming or re-describing an agent teammate is an admin app flow in its sidebar for now.
   'getTeamAgentMailbox', // A team admin's read-only view of an agent teammate's mail, in the app's teammate sidebar.
   'listTeamAgentMail', // A team admin's read-only view of an agent teammate's mail, in the app's teammate sidebar.
@@ -282,6 +295,7 @@ export const emailExcluded = [
   'controlMailImport',
   'createMailImport',
   'getMailImport',
+  'getMailImportItem',
   'listMailImports',
   'uploadMailImportItem',
   'cancelBackfillGmail',
@@ -366,6 +380,9 @@ export const scheduledActionExcluded = [
   'recordSuggestionsViewed', // The app records the person opening the feed; an agent's read is not a visit.
   'dismissRoutineSuggestion', // The app's suggestion surfaces.
   'scheduledActionHealth',
+  'getScheduledActionSponsorship', // The routine page's payer consent.
+  'confirmScheduledActionSponsorship', // Only the payer in person consents.
+  'revokeScheduledActionSponsorship', // The routine page's payer consent.
 ] as const satisfies readonly (keyof ScheduledActionSdk)[];
 
 export const scheduledActionBacklog = [
@@ -435,6 +452,37 @@ export const storageExcluded = [
   'bulkWakeupSyncServiceDocuments',
   'callWebhook',
   'createChannelScopedBot',
+  // Only the owner of a personal bot, signed in to the app, lets its browser
+  // visit a site or counts as watching its screen.
+  'addBotBrowserSite',
+  'recordBotBrowserPresence',
+  // A proposal is answered on its card in the bot's chat, never by a program.
+  'applyBotProposal',
+  'rejectBotProposal',
+  // A refused change proposes itself, so nothing needs to ask for a proposal.
+  'proposeBotChange',
+  'ensureDefaultBot', // The app makes everyone's first bot.
+  // Installing extensions and consenting to them is the person's work in the
+  // app; agents have the extension tools.
+  'extensionsAudit',
+  'extensionsCatalog',
+  'extensionsConsent',
+  'extensionsDiagnostics',
+  'extensionsDisable',
+  'extensionsEffective',
+  'extensionsEnable',
+  'extensionsInstall',
+  'extensionsPackage',
+  'extensionsPermissions',
+  'extensionsPlan',
+  'extensionsProfiles',
+  'extensionsRemove',
+  'extensionsRevoke',
+  'extensionsRollback',
+  'extensionsSafeMode',
+  'extensionsSafeModeEnter',
+  'extensionsSafeModeExit',
+  'extensionsUpdate',
   'createCollabSurfaceToken',
   'createInstructionsHandler',
   'createViewHandler',

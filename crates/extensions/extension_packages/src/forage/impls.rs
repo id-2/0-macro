@@ -114,7 +114,9 @@ impl Forage {
         let hits: Vec<Value> = self
             .snapshots
             .values()
-            .filter(|s| s.url.to_lowercase().contains(&needle) || s.body.to_lowercase().contains(&needle))
+            .filter(|s| {
+                s.url.to_lowercase().contains(&needle) || s.body.to_lowercase().contains(&needle)
+            })
             .take(limit)
             .map(|s| {
                 json!({

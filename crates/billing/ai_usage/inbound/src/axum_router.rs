@@ -145,7 +145,7 @@ where
         .with_state(state)
 }
 
-fn error_response(error: UsageError, context: &str) -> Response {
+pub(crate) fn error_response(error: UsageError, context: &str) -> Response {
     let (status, message) = match error {
         UsageError::Forbidden => (StatusCode::FORBIDDEN, "admin access required"),
         UsageError::InvalidPricing => (

@@ -4,6 +4,7 @@
 //! SDK's TypeScript through specta. Every check returns [`Problem`]s with a
 //! stable [`ProblemCode`]; no check reads a database or the network.
 
+mod bot_template;
 mod capability;
 mod catalog;
 mod contribution;
@@ -15,6 +16,7 @@ mod surface;
 mod validate;
 mod version;
 
+pub use bot_template::*;
 pub use capability::*;
 pub use catalog::*;
 pub use contribution::*;

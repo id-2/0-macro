@@ -34,6 +34,11 @@ import {
   RoutineApps,
   RoutineConnectApp,
 } from './routine-apps';
+import {
+  RoutineBotDetails,
+  RoutineDraftLine,
+  RoutineMixedBotNotice,
+} from './routine-bot-details';
 import { RoutineExecutionPicker } from './routine-execution-picker';
 import { RoutinePromptEditor } from './routine-prompt-editor';
 import { createRoutineStepAuthor } from './routine-step-author';
@@ -235,6 +240,9 @@ export function RoutineDetail(props: {
           Triggers: RoutineTriggers,
           Apps: RoutineApps,
           ConnectApp: RoutineConnectApp,
+          BotDetails: RoutineBotDetails,
+          MixedBotNotice: RoutineMixedBotNotice,
+          DraftLine: RoutineDraftLine,
           createConnectedApps: createRoutineConnectedApps,
           createStepAuthor: createRoutineStepAuthor,
           get changeSubRoutineIcon() {

@@ -4,6 +4,7 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
+import type { ExtensionChangeBot } from './extensionChangeBot';
 import type { ExtensionChangeCapabilities } from './extensionChangeCapabilities';
 import type { ExtensionChangeKind } from './extensionChangeKind';
 import type { ExtensionChangeParts } from './extensionChangeParts';
@@ -15,6 +16,7 @@ import type { ExtensionChangeVersion } from './extensionChangeVersion';
  * One requested change of a plan.
  */
 export interface ExtensionChange {
+  bot?: ExtensionChangeBot;
   /** Capabilities for `grant`. */
   capabilities?: ExtensionChangeCapabilities;
   /** What to do. */

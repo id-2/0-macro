@@ -261,6 +261,7 @@ impl ExtensionLifecycle for FakeLifecycle {
                 removal_consequences: vec![],
                 policy_decisions: vec![],
                 blocked_by: vec![],
+                bot: None,
             },
             consent: if widens {
                 ConsentRequirement::Required
@@ -348,7 +349,19 @@ impl ExtensionLifecycle for FakeLifecycle {
             restored: None,
             restart: RestartScope::None,
             active_version: Some("1.1.0".into()),
+            bot_id: None,
         })
+    }
+    async fn template_bots(&self, _: &Caller) -> Result<Vec<TemplateBot>, PortError> {
+        Ok(Vec::new())
+    }
+    async fn update_template_bot(
+        &self,
+        _: &Caller,
+        _: Uuid,
+        _: BotUpdateRequest,
+    ) -> Result<(), PortError> {
+        Ok(())
     }
     async fn diagnostics(
         &self,
@@ -478,6 +491,7 @@ fn item() -> CatalogItem {
             allowed: true,
             code: None,
         },
+        bot: None,
     }
 }
 fn grant(package: &str) -> PermissionView {

@@ -27,26 +27,39 @@ use {
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
     rox_authorization_outbound::RoxAuthJwtValidator,
 };
+mod bot_limit_notices;
 pub mod config;
+mod initiative;
+mod missing_apps;
+mod readers;
+mod release_notice;
 mod routine_analytics;
 mod routine_drafting;
 mod routine_run_notifications;
 pub mod routine_suggestions;
+mod run_results;
 mod task_dates;
+mod waiting_runs;
 use config::Config;
+use scheduled_action_core::bot_limits::{BotLimitGate, BotLimitKeeper};
 use scheduled_action_core::code_upgrade;
 use scheduled_action_core::drafts::finding::DraftFinding;
 use scheduled_action_core::drafts::jobs::DraftJobs;
+use scheduled_action_core::dry_run::{DryRuns, RecordedEvents};
 use scheduled_action_core::event_rollout::FlaggedEventRoutines;
+use scheduled_action_core::initiative::{InitiativeSettings, Initiatives};
 use scheduled_action_core::models::CreatedItem;
 use scheduled_action_core::program_runner::ProgramRunner;
+use scheduled_action_core::run_lifecycle::RunLog;
 use scheduled_action_core::run_stops::RunStops;
 use scheduled_action_core::service::ScheduledActionServiceImpl;
-use scheduled_action_core::target_runner::TargetRunner;
+use scheduled_action_core::target_runner::{SessionContinuations, TargetRunner};
 use scheduled_action_core::target_validation::TargetValidation;
 use scheduled_action_core::templates::RoutineTemplateServiceImpl;
 use scheduled_action_core::usage::RoutineUsageServiceImpl;
+use scheduled_action_inbound::bot_limit_router::{BotLimitRouterState, bot_limit_router};
 use scheduled_action_inbound::event_run_worker::run_event_worker;
+use scheduled_action_inbound::initiative_router::{InitiativeRouterState, initiative_router};
 use scheduled_action_inbound::kafka_consumer::run_scheduled_action_event_consumer;
 use scheduled_action_inbound::swagger::ApiDoc;
 use scheduled_action_inbound::task_dates::RoutineTaskDates;
@@ -57,17 +70,22 @@ use scheduled_action_outbound::event_access::EventAccessAdapter;
 use scheduled_action_outbound::event_content::EventContentAdapter;
 use scheduled_action_outbound::inprocess_executor::InProcessExecutor;
 use scheduled_action_outbound::knob_entities::KnobEntityAccess;
+use scheduled_action_outbound::pg_bot_routines::PgBotRoutines;
+use scheduled_action_outbound::pg_bot_run_ledger::{PgBotRunLedger, listen_for_limit_changes};
 use scheduled_action_outbound::pg_code_upgrades::PgCodeUpgrades;
 use scheduled_action_outbound::pg_draft_hand_backs::PgDraftHandBacks;
 use scheduled_action_outbound::pg_event_run_repo::PgEventRunRepo;
 use scheduled_action_outbound::pg_inbox_delegates::PgInboxDelegates;
+use scheduled_action_outbound::pg_initiatives::PgInitiatives;
 use scheduled_action_outbound::pg_payer_resolver::PgPayerResolver;
 use scheduled_action_outbound::pg_routine_template_repo::PgRoutineTemplateRepo;
 use scheduled_action_outbound::pg_routine_usage::PgRoutineUsage;
+use scheduled_action_outbound::pg_run_log::PgRunLog;
 use scheduled_action_outbound::pg_scheduled_action_repo::PgScheduledActionRepo;
 use scheduled_action_outbound::pg_sponsored_runs::PgSponsoredRuns;
 use scheduled_action_outbound::pg_sponsorship_repo::PgSponsorshipRepo;
 use scheduled_action_outbound::pg_suggestion_repo::PgSuggestionRepo as PgRoutineSuggestionRepo;
+use scheduled_action_outbound::pg_waiting_runs::PgWaitingRuns;
 use scheduled_action_outbound::routine_plans::EntitlementRoutinePlans;
 use suggestion_generation_core::audience::PaidAudience;
 use suggestion_generation_core::model::GenerationAgent;
@@ -102,6 +120,11 @@ use {
     scheduled_action_core::ports::LiveItems, scheduled_action_core::ports::RequestSessions,
     scheduled_action_core::ports::ScheduledActionDispatcher,
     scheduled_action_core::ports::SessionCreations,
+};
+use {
+    scheduled_action_core::ports::FinishedRoutineRun,
+    scheduled_action_core::ports::RoutineRunObserver, scheduled_action_core::ports::RunEnd,
+    scheduled_action_core::ports::WaitingRoutineRun,
 };
 use {
     scheduled_action_core::suggestions::RoutineBriefing,
@@ -164,6 +187,15 @@ const DRAFT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 const HOLD_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 /// Holds forfeited per sweep, so one worker's pass stays bounded.
 const HOLD_SWEEP_LIMIT: i64 = 100;
+/// How often owners whose bots' automations a limit stopped are checked, so
+/// they resume within a minute of midnight UTC.
+const BOT_LIMIT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// How often bots' automations that wait for an app are checked, for how long
+/// one stays stopped after its owner connected it.
+const MISSING_APP_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// How often routines saved without their personal bot are looked for: the
+/// release this one replaces saves them so while both run.
+const UNBOUND_SWEEP_INTERVAL: Duration = Duration::from_secs(5 * 60);
 /// How often the generation sweep marks generations whose process died
 /// interrupted and deletes the sessions left behind.
 const GENERATION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
@@ -238,6 +270,30 @@ impl RequestSessions for CorrelationSessions {
             .await
             .map_err(|error| anyhow::anyhow!("could not read a code-mode invocation: {error}"))?
             .map(|correlation| correlation.session_id))
+    }
+}
+
+/// Leaves out the successful runs of quiet routines: their owner still hears
+/// of every failure and of a routine that stopped.
+struct QuietSuccesses<Observer>(Observer);
+
+impl<Observer: RoutineRunObserver> RoutineRunObserver for QuietSuccesses<Observer> {
+    fn run_finished(&self, run: FinishedRoutineRun) {
+        self.0.run_finished(run);
+    }
+
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        if run.end != RunEnd::Succeeded {
+            self.0.run_finished(run);
+        }
+    }
+
+    fn run_waits(&self, run: WaitingRoutineRun) {
+        self.0.run_waits(run);
+    }
+
+    fn stopped_after_failures(&self, run: FinishedRoutineRun, error: String) {
+        self.0.stopped_after_failures(run, error);
     }
 }
 
@@ -756,10 +812,70 @@ pub struct SchedulingRuntime {
     pub binding_signer: scheduled_action_core::sponsorship::BindingSigner,
     /// Open sponsored runs, which the gateway checks every binding against.
     pub sponsored_runs: Arc<dyn scheduled_action_core::sponsorship::SponsoredRuns>,
+    waiting_runs: waiting_runs::Pass,
+    initiatives: initiative::Compose,
+    result_chats: Arc<std::sync::OnceLock<Arc<dyn run_results::ResultChats>>>,
+    ready: tokio::sync::watch::Receiver<bool>,
     lifecycle: ServiceLifecycle,
 }
 
 impl SchedulingRuntime {
+    /// Go on with bots' runs once their owners answer what they asked, telling
+    /// their sessions through `controls`, and close those nobody answers.
+    /// Without it they wait until their routines' slots lapse.
+    pub fn go_on_with_waiting_runs(
+        &self,
+        controls: impl agent_session_core::ports::AgentSessionNotificationRecipient,
+    ) {
+        let replies: Arc<dyn scheduled_action_core::waiting_runs::SessionReplies> =
+            Arc::new(waiting_runs::ControlledSessions(controls));
+        let pass = Arc::clone(&self.waiting_runs);
+        spawn_ticker(
+            &self.lifecycle,
+            self.ready.clone(),
+            waiting_runs::INTERVAL,
+            move || pass(Arc::clone(&replies)),
+        );
+    }
+
+    /// Let the bots whose owners allow it look around each working morning,
+    /// reading with `tools`, and post what they propose, and what their
+    /// automations found, in their chats through `messages`. Without it none
+    /// does.
+    pub fn bring_proposals(
+        &self,
+        pool: &sqlx::PgPool,
+        tools: agent_tools::ToolServiceContext,
+        messages: Arc<dyn messages_core::api::MessageCommands>,
+    ) -> Result<()> {
+        let chats = Arc::new(initiative::DirectChats {
+            channels: channels_outbound::pg_channels_repo::PgChannelsRepo::new(pool.clone()),
+            messages,
+            access: Arc::new(EntityAccessServiceImpl::new(PgAccessRepository::new(
+                pool.clone(),
+            ))),
+        });
+        let _ = self.result_chats.set(chats.clone());
+        let writer = initiative::ReadingWriter::new(tools)?;
+        let initiatives = Arc::new((self.initiatives)(Arc::new(writer), chats));
+        let stop = self.lifecycle.stop_workers.clone();
+        spawn_ticker(
+            &self.lifecycle,
+            self.ready.clone(),
+            initiative::INTERVAL,
+            move || {
+                let (initiatives, stop) = (Arc::clone(&initiatives), stop.clone());
+                async move {
+                    // Its span records a failure; the next pass tries again.
+                    let _ = stop
+                        .run_until_cancelled(initiatives.run_due(Utc::now()))
+                        .await;
+                }
+            },
+        );
+        Ok(())
+    }
+
     pub fn stop(&self) {
         self.lifecycle.stop();
     }
@@ -915,10 +1031,80 @@ where
     // sponsorship bound to immutable terms plus the active membership
     // generation, re-checked before queue start and before each paid send.
     let sponsorship_repo = Arc::new(PgSponsorshipRepo::new(db.clone(), Arc::clone(&repo)));
+    let sponsorship =
+        scheduled_action_core::sponsorship::RepositorySponsorshipGate::new(sponsorship_repo);
+    // A personal bot's runs need no sponsorship: the same gate holds them to
+    // their owner's daily limit instead, whatever the AI usage switches say.
+    let bot_routines = PgBotRoutines::new(db.clone());
+    let readers: Arc<dyn readers::Readers> = Arc::new(readers::PgReaders(db.clone()));
+    {
+        let routines = bot_routines.clone();
+        spawn_sweep(&lifecycle, UNBOUND_SWEEP_INTERVAL, move || {
+            let routines = routines.clone();
+            async move {
+                if let Ok(bound @ 1..) = routines.bind_unbound().await {
+                    tracing::info!(bound, "bound routines to their personal bots");
+                }
+            }
+        });
+    }
+    {
+        let (db, ingress) = (db.clone(), Arc::clone(&notifications));
+        let readers = Arc::clone(&readers);
+        spawn_sweep(&lifecycle, release_notice::INTERVAL, move || {
+            let (db, ingress) = (db.clone(), Arc::clone(&ingress));
+            let readers = Arc::clone(&readers);
+            async move {
+                // Its span records a failure; the next pass tries again.
+                let _ = release_notice::send_due(&db, ingress.as_ref(), &readers).await;
+            }
+        });
+    }
+    let bot_limits = Arc::new(BotLimitKeeper::new(
+        crate::bot_turn_context::bot_limits(&db),
+        Arc::new(PgBotRunLedger::new(db.clone())),
+        Arc::new(bot_routines.clone()),
+        Arc::new(bot_limit_notices::IngressBotLimitNotices {
+            ingress: Arc::clone(&notifications),
+            readers: Arc::clone(&readers),
+        }),
+    ));
     let sponsorship: Arc<dyn scheduled_action_core::sponsorship::ScheduledSponsorshipGate> =
-        Arc::new(
-            scheduled_action_core::sponsorship::RepositorySponsorshipGate::new(sponsorship_repo),
-        );
+        Arc::new(BotLimitGate::new(
+            Arc::new(sponsorship),
+            Arc::clone(&bot_limits),
+        ));
+    // A new day lifts what the last one's limit stopped, and an owner admin's
+    // change of a limit applies at once.
+    {
+        let bot_limits = Arc::clone(&bot_limits);
+        spawn_sweep(&lifecycle, BOT_LIMIT_SWEEP_INTERVAL, move || {
+            let bot_limits = Arc::clone(&bot_limits);
+            async move {
+                let _ = bot_limits.review_owners(true).await;
+            }
+        });
+    }
+    listen_for_limit_changes(
+        db.clone(),
+        Arc::clone(&bot_limits),
+        &lifecycle.workers,
+        lifecycle.stop_workers.clone(),
+    );
+    {
+        let routines = bot_routines.clone();
+        let apps = crate::routine_sessions::RoutineConnectedApps::new(Arc::clone(&connectors));
+        spawn_sweep(&lifecycle, MISSING_APP_SWEEP_INTERVAL, move || {
+            let (routines, apps) = (routines.clone(), apps.clone());
+            async move {
+                // Its span records a failure; the next pass tries again.
+                let _ = scheduled_action_core::missing_apps::resume_connected(
+                    &routines, &routines, &apps,
+                )
+                .await;
+            }
+        });
+    }
     // Expired holds stop counting toward the payer's ceiling even when the
     // provider send that reserved them never settled or released.
     {
@@ -945,22 +1131,39 @@ where
     let binding_signer = scheduled_action_core::sponsorship::BindingSigner::new(binding_key);
     let sponsored_runs: Arc<dyn scheduled_action_core::sponsorship::SponsoredRuns> =
         Arc::new(PgSponsoredRuns::new(db.clone()));
+    // Every run under what started it, so one firing runs once, and what it
+    // did outside Rox, so a repeat doesn't act twice.
+    let run_log: Arc<dyn RunLog> = Arc::new(PgRunLog::new(db.clone()));
+    // What bots' trials drafted, what switching a routine on allows and what
+    // owners answered runs, by their bots' action modes.
+    let bot_permissions = Arc::new(bots_outbound::action_modes::RoutineActionModes(
+        crate::action_modes::action_modes(&db),
+    ));
+    let dry_runs = DryRuns {
+        records: Arc::new(PgRunLog::new(db.clone())),
+        permissions: bot_permissions.clone(),
+        events: Arc::new(RecordedEvents {
+            events: Arc::clone(&event_repo),
+            access: Arc::clone(&event_access),
+        }),
+    };
+    let target_runner = Arc::new(
+        TargetRunner::new(Arc::clone(&sessions))
+            .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone())
+            .with_run_log(Arc::clone(&run_log))
+            .with_owner_answers(bot_permissions.clone())
+            .with_bot_limits(Arc::clone(&bot_limits))
+            .with_skills(Arc::new(
+                scheduled_action_outbound::registry_routine_skills::RegistryRoutineSkills::new(
+                    agent_tools::build_skills_registry_tool_context(db.clone()).service,
+                ),
+            )),
+    );
     let runner = Arc::new(
-        ProgramRunner::new(
-            Arc::new(
-                TargetRunner::new(Arc::clone(&sessions))
-                    .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone())
-                    .with_skills(Arc::new(
-                        scheduled_action_outbound::registry_routine_skills::RegistryRoutineSkills::new(
-                            agent_tools::build_skills_registry_tool_context(db.clone()).service,
-                        ),
-                    )),
-            ),
-            Arc::clone(&event_content),
-        )
-        .with_code(Arc::clone(&code), Arc::clone(&upgrades))
-        .with_knob_entities(Arc::clone(&knob_entities))
-        .with_sponsorship(Arc::clone(&sponsorship)),
+        ProgramRunner::new(Arc::clone(&target_runner), Arc::clone(&event_content))
+            .with_code(Arc::clone(&code), Arc::clone(&upgrades))
+            .with_knob_entities(Arc::clone(&knob_entities))
+            .with_sponsorship(Arc::clone(&sponsorship)),
     );
     // A stop of a run can reach any instance; every instance hears it through
     // Postgres and the one running the run ends it.
@@ -972,6 +1175,18 @@ where
         lifecycle.stop_workers.clone(),
     )
     .await;
+    let result_chats = Arc::new(std::sync::OnceLock::new());
+    let run_results = run_results::RunResults {
+        answers: Arc::new(run_results::SessionAnswers(
+            agent_session_outbound::postgres::PgAgentSessionRepo::new(
+                db.clone(),
+                registrar.clone(),
+            ),
+        )),
+        readers: Arc::clone(&readers),
+        chats: Arc::clone(&result_chats),
+        tracker: lifecycle.executions.clone(),
+    };
     let dispatcher_executor = InProcessExecutor::new(
         Arc::clone(&repo),
         runner,
@@ -980,23 +1195,72 @@ where
         lifecycle.stop_executions.clone(),
     )
     .with_stops(run_stops.clone())
+    .with_run_log(run_log)
+    .with_permissions(bot_permissions.clone())
+    .with_waiting_runs(Arc::new(PgWaitingRuns::new(db.clone())), bot_permissions)
     .with_admission(Arc::clone(&ai_admission))
     .with_sponsorship(Arc::clone(&sponsorship))
     .with_observer(Arc::new((
-        routine_analytics::RoutineAnalytics(
-            agent_harness_service::product_analytics::ProductAnalytics::new(
-                config.posthog_api_key.value(),
-                config.posthog_host.value(),
-                environment,
-                &db,
+        (
+            routine_analytics::RoutineAnalytics(
+                agent_harness_service::product_analytics::ProductAnalytics::new(
+                    config.posthog_api_key.value(),
+                    config.posthog_host.value(),
+                    environment,
+                    &db,
+                ),
+            ),
+            (
+                bot_limit_notices::ReviewLimitAfterRuns {
+                    limits: Arc::clone(&bot_limits),
+                    tracker: lifecycle.executions.clone(),
+                },
+                missing_apps::HoldUntilConnected {
+                    routines: Arc::new(bot_routines.clone()),
+                    tracker: lifecycle.executions.clone(),
+                },
             ),
         ),
-        routine_run_notifications::RoutineRunNotifications::new(
-            notifications,
-            lifecycle.executions.clone(),
+        (
+            run_results,
+            QuietSuccesses(routine_run_notifications::RoutineRunNotifications::new(
+                notifications,
+                readers,
+                lifecycle.executions.clone(),
+            )),
         ),
     )));
     let service_executor = Arc::new(dispatcher_executor.clone());
+    let waiting_runs: waiting_runs::Pass = {
+        let executor = Arc::clone(&service_executor);
+        Arc::new(move |replies| {
+            let executor = Arc::clone(&executor);
+            let sessions = Arc::new(SessionContinuations {
+                runner: Arc::clone(&target_runner),
+                replies,
+            });
+            Box::pin(async move {
+                // Its span records a failure; the next pass tries again.
+                let _ = executor.take_up_waiting(&sessions).await;
+            })
+        })
+    };
+    let waiting_ready = ready.clone();
+    let initiative_store: Arc<dyn scheduled_action_core::initiative::InitiativeStore> =
+        Arc::new(PgInitiatives::new(db.clone()));
+    let initiatives: initiative::Compose = {
+        let (store, limits) = (Arc::clone(&initiative_store), Arc::clone(&bot_limits));
+        let zones = Arc::new(initiative::CalendarZones(Arc::clone(&owner_zones)));
+        Arc::new(move |writer, chats| {
+            Initiatives::new(
+                Arc::clone(&store),
+                Arc::clone(&limits),
+                Arc::clone(&zones) as _,
+                writer,
+                chats,
+            )
+        })
+    };
 
     let jwt_args = JwtValidationArgs::new_with_secret_manager(environment, &secretsmanager_client)
         .await
@@ -1171,6 +1435,9 @@ where
         )
         .with_draft_hand_backs(Arc::clone(&hand_backs), Arc::clone(&request_sessions))
         .with_run_sessions(Arc::clone(&request_sessions))
+        .with_personal_bots(Arc::new(bot_routines.clone()), Arc::new(bot_routines))
+        .with_dry_runs(dry_runs)
+        .with_bot_limits(Arc::clone(&bot_limits))
         .with_suggestion_origins(Arc::new(StoredSuggestionOrigins(Arc::clone(
             &suggestion_repo,
         ))))
@@ -1528,14 +1795,39 @@ where
         service: draft_jobs,
         authorization_state: authorization_state.clone(),
     };
+    let bot_limit_state = BotLimitRouterState {
+        limits: bot_limits,
+        authorization_state: authorization_state.clone(),
+    };
+    let initiative_state = InitiativeRouterState {
+        settings: InitiativeSettings::new(initiative_store),
+        authorization_state: authorization_state.clone(),
+    };
+    // Skill changes are proposed by the skill routes, not by these.
+    let routine_proposals = bots_core::proposals::BotProposalService::new(
+        bots_core::service::BotServiceImpl::new(
+            PgBotsRepo::new(db.clone()),
+            rox_event_broker_core::NoopMacroEventBroker,
+            crate::computers::harness_service(&db),
+        ),
+        PgBotsRepo::new(db.clone()),
+        Arc::new(bots_core::proposals::SkillChangesUnavailable),
+        Arc::new(bots_outbound::approved_changes::ApprovedRoutines::new(
+            Arc::clone(&service),
+            access.as_ref().clone(),
+        )),
+    );
     let state = ScheduledActionRouterState {
         service,
         access_service: access,
         authorization_state,
+        proposals: Some(Arc::new(routine_proposals)),
     };
     let authed_routes = scheduled_action_router::<_, _, _, ()>(state)
         .merge(routine_template_router::<_, _, _, ()>(template_state))
         .merge(routine_usage_router::<_, _, _, ()>(usage_state))
+        .merge(bot_limit_router::<_, ()>(bot_limit_state))
+        .merge(initiative_router::<_, ()>(initiative_state))
         .merge(routine_draft_router::<_, _, ()>(draft_state))
         .merge(routine_draft_job_router::<_, _, ()>(draft_job_state))
         .merge(routine_suggestion_router::<_, _, ()>(suggestion_state))
@@ -1550,6 +1842,10 @@ where
         );
     Ok(SchedulingRuntime {
         router,
+        waiting_runs,
+        initiatives,
+        result_chats,
+        ready: waiting_ready,
         lifecycle,
         sponsorship,
         binding_signer,

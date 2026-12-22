@@ -34,6 +34,10 @@ import {
   SplitHeaderRight,
 } from '@components/app/split-layout/components/SplitHeader';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import {
+  enableRoxOverhaulCalendar,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createLabelCollapse } from '@core/signal/create-label-collapse';
@@ -49,6 +53,7 @@ import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button, ButtonGroup, cn } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
 import {
+  type Accessor,
   createMemo,
   createSignal,
   type JSX,
@@ -67,6 +72,7 @@ import {
   CalendarCreateEventItem,
 } from './CalendarCreateItems';
 import { CalendarCreateMenu } from './CalendarCreateMenu';
+import { type CalendarMode, CalendarModeTabs } from './CalendarModeTabs';
 import { CalendarSearch } from './CalendarSearch';
 import { MonthTitleWidth, monthTitlesOfYear } from './month-title-width';
 
@@ -110,6 +116,8 @@ const TODAY_BUTTON_SIZES = {
 export function Header(props: {
   presentation: 'workspace' | 'preview';
   leading?: JSX.Element;
+  mode?: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
 }) {
   const panel = useSplitPanelOrThrow();
   const navigate = useNavigate();
@@ -474,6 +482,18 @@ export function Header(props: {
                   <CalendarViewTabs
                     value={navigation.periodView()}
                     onChange={navigation.changeView}
+                  />
+                </Show>
+                <Show
+                  when={
+                    isFeatureEnabled(enableRoxOverhaulCalendar) &&
+                    props.mode &&
+                    props.onModeChange
+                  }
+                >
+                  <CalendarModeTabs
+                    activeMode={props.mode!()}
+                    onChange={props.onModeChange!}
                   />
                 </Show>
                 <Button

@@ -125,13 +125,15 @@ pub fn aggregate_records(
 
     let project_rows: Vec<ProjectAggregate> = by_project
         .into_iter()
-        .map(|(project_id, (project_name, sessions, minutes))| ProjectAggregate {
-            project_id,
-            project_name,
-            sessions: sessions.len(),
-            minutes,
-            hours: round_hours(minutes),
-        })
+        .map(
+            |(project_id, (project_name, sessions, minutes))| ProjectAggregate {
+                project_id,
+                project_name,
+                sessions: sessions.len(),
+                minutes,
+                hours: round_hours(minutes),
+            },
+        )
         .collect();
 
     let day_rows: Vec<DayAggregate> = by_day

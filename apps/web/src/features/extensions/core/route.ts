@@ -4,6 +4,7 @@ import { ACCESS_LEVELS, EXTENSION_PLATFORMS } from './types';
 /** `extensions/:tab?/:packageId?` */
 export const EXTENSIONS_TABS = [
   'browse',
+  'bots',
   'installed',
   'updates',
   'profiles',

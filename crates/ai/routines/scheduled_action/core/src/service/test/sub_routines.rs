@@ -24,6 +24,7 @@ fn from_code(routine: &ScheduledAction) -> RunCaller {
     RunCaller {
         routine: routine.id,
         correlation: None,
+        agent: None,
         requester: Requester::Program,
     }
 }
@@ -45,19 +46,10 @@ async fn create(
 }
 
 async fn top_level(service: &TestService, name: &str) -> ScheduledAction {
-    create(
-        service,
-        name,
-        RunCaller {
-            routine: None,
-            correlation: None,
-            requester: Requester::Person,
-        },
-        None,
-    )
-    .await
-    .unwrap()
-    .into_action()
+    create(service, name, Requester::Person.into(), None)
+        .await
+        .unwrap()
+        .into_action()
 }
 
 async fn names(service: &TestService, scope: ListScope) -> Vec<String> {
@@ -153,6 +145,7 @@ async fn an_agent_steps_session_creates_its_runs_sub_routines() {
     let from_session = RunCaller {
         routine: None,
         correlation: Some(id(CORRELATION)),
+        agent: None,
         requester: Requester::Program,
     };
     let child = create(&service, "child", from_session, None)
@@ -165,6 +158,7 @@ async fn an_agent_steps_session_creates_its_runs_sub_routines() {
     let elsewhere = RunCaller {
         routine: None,
         correlation: Some(id(CHILD_RUN)),
+        agent: None,
         requester: Requester::Program,
     };
     let own = create(&service, "own", elsewhere, None)
@@ -254,17 +248,7 @@ async fn a_run_creating_a_sub_routine_that_holds_a_nul_is_told_where_it_is() {
 async fn a_key_outside_a_routines_run_is_refused() {
     let service = service(false);
 
-    let refused = create(
-        &service,
-        "keyed",
-        RunCaller {
-            routine: None,
-            correlation: None,
-            requester: Requester::Person,
-        },
-        Some("task-1"),
-    )
-    .await;
+    let refused = create(&service, "keyed", Requester::Person.into(), Some("task-1")).await;
 
     assert_policy(refused, ActionPolicyError::KeyOutsideRun);
     assert!(stored_actions(&service).is_empty());

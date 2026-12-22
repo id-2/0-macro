@@ -10,12 +10,15 @@ use axum::{
     },
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post, put},
+    routing::{get, post},
 };
 use chrono::Datelike;
 use email_core::mail_import::{
     ImportError, MAX_IMPORT_MANIFEST_BYTES, MAX_IMPORT_MESSAGE_BYTES,
-    models::{CreateImport, ImportControl, ImportCursor, ImportJob},
+    models::{
+        CreateImport, ImportControl, ImportCursor, ImportItemReceipt, ImportJob, ImportReceiptKind,
+        ImportUploadReceipt,
+    },
 };
 use pagination_types::Base64Str;
 use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOnly};
@@ -31,7 +34,9 @@ pub(crate) fn router() -> Router<ApiContext> {
         .layer(DefaultBodyLimit::max(MAX_IMPORT_MANIFEST_BYTES))
         .route(
             "/{id}/items/{key}",
-            put(upload).layer(DefaultBodyLimit::max(MAX_IMPORT_MESSAGE_BYTES)),
+            get(get_item)
+                .put(upload)
+                .layer(DefaultBodyLimit::max(MAX_IMPORT_MESSAGE_BYTES)),
         )
 }
 
@@ -299,16 +304,65 @@ pub(crate) async fn control(
     ))
 }
 
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum UploadReceipt {
+    Item,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct UploadQuery {
+    /// Omit for the legacy full job. Use `item` for the compact ImportItemReceipt.
+    #[param(inline)]
+    receipt: Option<UploadReceipt>,
+}
+
+/// Read one durable occurrence without downloading the rest of its manifest.
+#[utoipa::path(
+    get, tag = "Mail imports", path = "/email/imports/{id}/items/{key}", operation_id = "get_mail_import_item",
+    params(
+        ("id" = Uuid, Path, description = "Import ID"),
+        ("key" = String, Path, description = "Occurrence key from the frozen manifest")
+    ),
+    responses(
+        (status = 200, body = ImportItemReceipt),
+        (status = 400, body = ImportErrorResponse),
+        (status = 401, description = "A signed-in user session is required"),
+        (status = 403, description = "The mailbox owner must use an interactive user session"),
+        (status = 404, body = ImportErrorResponse),
+        (status = 409, body = ImportErrorResponse),
+        (status = 503, body = ImportErrorResponse)
+    )
+)]
+#[tracing::instrument(skip_all, fields(import_id))]
+pub(crate) async fn get_item(
+    State(ctx): State<ApiContext>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
+    headers: HeaderMap,
+    path: Result<Path<(Uuid, String)>, PathRejection>,
+) -> Result<Json<ImportItemReceipt>, ImportApiError> {
+    require_owner_session(&authorization.authorization, &headers)?;
+    let Path((id, key)) = path?;
+    tracing::Span::current().record("import_id", tracing::field::display(id));
+    Ok(Json(
+        ctx.mail_imports
+            .get_item(&authorization.authorization.rox_user_id, id, &key)
+            .await?,
+    ))
+}
+
 /// Upload one exact RFC 822 occurrence. Retries use its immutable manifest key.
 #[utoipa::path(
     put, tag = "Mail imports", path = "/email/imports/{id}/items/{key}", operation_id = "upload_mail_import_item",
     params(
         ("id" = Uuid, Path, description = "Import ID"),
-        ("key" = String, Path, description = "Occurrence key from the frozen manifest")
+        ("key" = String, Path, description = "Occurrence key from the frozen manifest"),
+        UploadQuery
     ),
     request_body(content = super::messages::eml::EmlFile, content_type = "application/octet-stream"),
     responses(
-        (status = 200, body = ImportJob),
+        (status = 200, body = ImportJob, description = "Full job by default. With receipt=item, returns ImportItemReceipt (the keyed GET response)."),
         (status = 400, body = ImportErrorResponse),
         (status = 401, description = "A signed-in user session is required"),
         (status = 403, description = "The mailbox owner must use an interactive user session"),
@@ -324,11 +378,17 @@ pub(crate) async fn upload(
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
     headers: HeaderMap,
     path: Result<Path<(Uuid, String)>, PathRejection>,
+    query: Result<Query<UploadQuery>, QueryRejection>,
     body: Result<Bytes, BytesRejection>,
-) -> Result<Json<ImportJob>, ImportApiError> {
+) -> Result<Json<ImportUploadReceipt>, ImportApiError> {
     require_owner_session(&authorization.authorization, &headers)?;
     let Path((id, key)) = path?;
+    let Query(query) = query?;
     let body = body?;
+    let receipt = match query.receipt {
+        Some(UploadReceipt::Item) => ImportReceiptKind::Item,
+        None => ImportReceiptKind::Job,
+    };
     tracing::Span::current().record("import_id", tracing::field::display(id));
     tracing::Span::current().record("import_bytes", body.len());
     Ok(Json(
@@ -338,6 +398,7 @@ pub(crate) async fn upload(
                 id,
                 &key,
                 Vec::from(body),
+                receipt,
             )
             .await?,
     ))

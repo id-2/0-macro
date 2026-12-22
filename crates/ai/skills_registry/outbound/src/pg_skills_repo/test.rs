@@ -5,6 +5,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::PgSkillsRegistryRepo;
+use skills_core::service::test::FakeSkillSets;
 use skills_registry_core::{
     models::{
         CreateRegisteredSkillCommand, CreateSkillBindingCommand, ListRegisteredSkillsQuery,
@@ -97,9 +98,11 @@ async fn starter_seeding_is_idempotent_and_appends_changed_bodies(pool: PgPool) 
     let mut seeds = builtin_starter_skills();
 
     repo.ensure_starter_skills(&seeds).await.expect("seed once");
-    repo.ensure_starter_skills(&seeds).await.expect("seed twice");
+    repo.ensure_starter_skills(&seeds)
+        .await
+        .expect("seed twice");
 
-    let svc = SkillsRegistryServiceImpl::new(repo.clone());
+    let svc = SkillsRegistryServiceImpl::new(repo.clone(), FakeSkillSets::empty());
     let catalog = svc
         .list_skills(ALICE, ListRegisteredSkillsQuery::default())
         .await
@@ -122,7 +125,9 @@ async fn starter_seeding_is_idempotent_and_appends_changed_bodies(pool: PgPool) 
     seed.content_sha256 = compute_markdown_sha256(&seed.markdown_body);
     seed.revision_id = Uuid::now_v7();
     repo.ensure_starter_skills(&seeds).await.expect("reseed");
-    repo.ensure_starter_skills(&seeds).await.expect("reseed again");
+    repo.ensure_starter_skills(&seeds)
+        .await
+        .expect("reseed again");
 
     assert_eq!(revision_count(&pool, skill_id).await, 2);
     let detail = svc.get_skill(ALICE, skill_id).await.expect("detail");
@@ -136,7 +141,10 @@ async fn scopes_toggles_and_routing_follow_visibility(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     insert_user(&pool, BOB).await;
     let team_id = insert_team(&pool, ALICE).await;
-    let svc = SkillsRegistryServiceImpl::new(PgSkillsRegistryRepo::new(pool.clone()));
+    let svc = SkillsRegistryServiceImpl::new(
+        PgSkillsRegistryRepo::new(pool.clone()),
+        FakeSkillSets::empty(),
+    );
 
     let personal = svc
         .create_skill(
@@ -214,7 +222,10 @@ async fn scopes_toggles_and_routing_follow_visibility(pool: PgPool) {
     assert_eq!(state.journal[0].request_index, Some(3));
 
     let runtime = svc.read_runtime_skill(ALICE, team.id).await.expect("read");
-    assert_eq!(runtime.markdown_body, "# Team triage\nLabel incoming issues.");
+    assert_eq!(
+        runtime.markdown_body,
+        "# Team triage\nLabel incoming issues."
+    );
 
     let state = svc
         .unload_session_skill(
@@ -237,7 +248,10 @@ async fn bindings_pin_revisions_and_require_target_ownership(pool: PgPool) {
     insert_user(&pool, BOB).await;
     let bot_id = insert_owned_bot(&pool, ALICE).await.to_string();
     let routine_id = insert_routine(&pool, ALICE).await.to_string();
-    let svc = SkillsRegistryServiceImpl::new(PgSkillsRegistryRepo::new(pool.clone()));
+    let svc = SkillsRegistryServiceImpl::new(
+        PgSkillsRegistryRepo::new(pool.clone()),
+        FakeSkillSets::empty(),
+    );
 
     let v1 = "# Escalation\nPage the on-call owner.";
     let skill = svc
@@ -361,13 +375,18 @@ async fn drive_skill_documents_import_once_under_their_ids(pool: PgPool) {
         .execute(&pool)
         .await
         .expect("sub type should insert");
-    sqlx::query("INSERT INTO skill_description (document_id, description) VALUES ($1, 'Friday report')")
-        .bind(document_id.to_string())
-        .execute(&pool)
-        .await
-        .expect("description should insert");
+    sqlx::query(
+        "INSERT INTO skill_description (document_id, description) VALUES ($1, 'Friday report')",
+    )
+    .bind(document_id.to_string())
+    .execute(&pool)
+    .await
+    .expect("description should insert");
     // A personal skill already holds the title's slug.
-    let svc = SkillsRegistryServiceImpl::new(PgSkillsRegistryRepo::new(pool.clone()));
+    let svc = SkillsRegistryServiceImpl::new(
+        PgSkillsRegistryRepo::new(pool.clone()),
+        FakeSkillSets::empty(),
+    );
     svc.create_skill(
         ALICE,
         CreateRegisteredSkillCommand {
@@ -394,9 +413,13 @@ async fn drive_skill_documents_import_once_under_their_ids(pool: PgPool) {
     assert_eq!(pending[0].description, "Friday report");
 
     for _ in 0..2 {
-        svc.import_legacy_skill(ALICE, pending[0].clone(), "# Weekly\nSummarize.".to_string())
-            .await
-            .expect("import");
+        svc.import_legacy_skill(
+            ALICE,
+            pending[0].clone(),
+            "# Weekly\nSummarize.".to_string(),
+        )
+        .await
+        .expect("import");
     }
     assert!(
         svc.list_unimported_legacy_skills(ALICE)

@@ -13,7 +13,13 @@ use crate::{
         self, CalEventTypeContentNamesKey, CalWebhookSecretKey, Config, Environment,
         MetaAccessToken, MetaPixelId, MetaTestEventCode,
     },
-    db_pools, outbound,
+    db_pools,
+    outbound::{
+        self,
+        bot_automations::RoutineAutomations,
+        bot_routines::{approved_routines, event_routine_rollout, routine_repo},
+        bot_template_installer::BotServicesInstaller,
+    },
     service::{self, s3::S3},
 };
 use analytics_client::{AnalyticsClient, AnalyticsClientConfig, MetaConfig};
@@ -170,11 +176,6 @@ use {
     kb_outbound::pg_kb_repo::PgKbRepo,
 };
 use {
-    skills_registry_core::service::SkillsRegistryServiceImpl,
-    skills_registry_inbound::axum_router::SkillsRegistryRouterState,
-    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
-};
-use {
     notification_core::service::NotificationReaderService,
     notification_core::service::PlatformArnConfig,
     notification_core::service::SqsNotificationIngress,
@@ -214,6 +215,11 @@ use {
 use {
     rox_event_broker_core::RoxEventBrokerService,
     rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
+};
+use {
+    skills_registry_core::service::SkillsRegistryServiceImpl,
+    skills_registry_inbound::axum_router::SkillsRegistryRouterState,
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
 };
 use {
     soup_core::service::SoupImpl, soup_inbound::axum_router::SoupRouterState,
@@ -1400,43 +1406,6 @@ async fn run_server() -> anyhow::Result<()> {
         }),
         authorization: authorization_state.clone(),
     };
-    // Extension management API (R3 + M4B v0.2): lifecycle, authority, curator draft queue, dictation adapter.
-    let extensions_catalog = load_extensions_catalog(config.environment)?;
-    let extensions_platform = Arc::new(extensions::compose::Platform::postgres(
-        db.clone(),
-        extensions_catalog,
-        Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
-            db.clone(),
-        )),
-    ));
-    let extensions_state = extensions_platform.router_state(authorization_state.clone());
-    let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
-        db.clone(),
-        extensions_platform.catalog(),
-    );
-    let extensions_advisors = Arc::new(
-        crate::extensions_events_scheduler::BeforeToolCallAdvisorRegistry::new(db.clone(), None),
-    )
-    .as_advisor_source();
-    let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
-        extensions_platform.management_with_tools(extensions_tools),
-        extensions_platform.tool_decision_with_advisor_source(extensions_advisors),
-        dss_auth_key.as_ref(),
-    );
-    let extensions_curator_queue_state =
-        extensions::inbound::http::curator_queue::CuratorQueueRouterState {
-            queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
-                Arc::new(extensions_platform.broker()),
-                Arc::new(
-                    extensions::outbound::curator_queue_pg::PgCuratorDraftQueueStore::new(
-                        db.clone(),
-                    ),
-                ),
-                curator_accepted_domains(config.environment),
-                Arc::new(chrono::Utc::now),
-            )),
-            authorization: authorization_state.clone(),
-        };
     let extensions_dictation_state = extensions::inbound::http::dictation::DictationRouterState {
         transcriber: Arc::new(
             extensions::inbound::http::dictation::UnconfiguredDictationTranscriber,
@@ -1447,17 +1416,6 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         config.kafka_brokers.as_ref().to_string(),
         consumer_cancellation_token.clone(),
-    ));
-    consumer_tracker.spawn(
-        crate::extensions_events_scheduler::run_background_task_scheduler(
-            db.clone(),
-            Arc::new(crate::extensions_events_scheduler::BackgroundTaskScheduler::new()),
-            consumer_cancellation_token.clone(),
-        ),
-    );
-    consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
-        extensions_platform.clone(),
-        consumer_cancellation_token.clone().cancelled_owned(),
     ));
     consumer_tracker.spawn(crate::passwords_cleanup::run(
         passwords_state.service.clone(),
@@ -1913,17 +1871,19 @@ async fn run_server() -> anyhow::Result<()> {
     )
     .with_macro_event_broker(rox_event_broker.clone());
 
+    let agent_direct_messages: Arc<dyn channels_core::agent_dm::AgentDirectMessages> =
+        Arc::new(channels_core::agent_dm::AgentDmService::new(
+            channels_repo.clone(),
+            bots_core::service::BotServiceDmAuthorizer(bots_service.clone()),
+            SpawnedChannelEventDispatcher::new(channel_side_effects.clone()),
+        ));
     let channels_service = Arc::new(
         ChannelServiceImpl::with_dependencies(
-            channels_repo.clone(),
+            channels_repo,
             SpawnedChannelEventDispatcher::new(channel_side_effects.clone()),
             PgChannelReferenceSharePermissions::new(db.clone(), entity_access_service.clone()),
         )
-        .with_agent_direct_messages(Arc::new(channels_core::agent_dm::AgentDmService::new(
-            channels_repo,
-            outbound::agent_dm_authorizer::BotServiceDmAuthorizer(bots_service.clone()),
-            SpawnedChannelEventDispatcher::new(channel_side_effects.clone()),
-        )))
+        .with_agent_direct_messages(agent_direct_messages.clone())
         .with_comment_parent_access(Arc::new(
             channels_outbound::entity_access_comment_parents::EntityAccessCommentParents::new(
                 entity_access_service.clone(),
@@ -1986,7 +1946,12 @@ async fn run_server() -> anyhow::Result<()> {
                 .with_crm(crm_outbound::lookup::PgCrmParentReader::new(db.clone())),
             messages_core::effects::MessageEffects::new(
                 messages_outbound::broker::BrokerMessagePublisher::new(rox_event_broker.clone()),
-                channel_bots_outbound::conversation::LocalBotPublisher::new(bot_trigger_sender),
+                channel_bots_outbound::conversation::LocalBotPublisher::new(
+                    bot_trigger_sender,
+                    Arc::new(crate::bot_changes::PersonalBotLookup(PgBotsRepo::new(
+                        db.clone(),
+                    ))),
+                ),
                 messages_core::delivery::ParentMessagePublisher::new(
                     channel_delivery,
                     discussion_delivery,
@@ -2162,6 +2127,32 @@ async fn run_server() -> anyhow::Result<()> {
             )),
             message_service.clone(),
         );
+    let bot_changes = crate::bot_changes::compose(
+        &db,
+        bots_service.clone(),
+        rox_agent_tool_context.skill_tool_context.service.clone(),
+        approved_routines(
+            &db,
+            entity_access_service.clone(),
+            event_routine_rollout(flags.clone(), config.environment),
+            connectors
+                .as_ref()
+                .map(|composed| composed.connectors.clone()),
+        ),
+        rox_agent_tool_context
+            .coding_agent_tool_context
+            .sessions
+            .clone(),
+    );
+    consumer_tracker.spawn(crate::bot_changes::finish_deletions(
+        bot_changes.lifecycle.clone(),
+        consumer_cancellation_token.clone(),
+    ));
+    let bot_browsers = crate::bot_browsers::compose(
+        &db,
+        rox_kms::AwsKms::new(&aws_config),
+        config.bot_browser_login_kms_key_id.value(),
+    )?;
     let rox_agent_tools = agent_tools::tools_for(agent_tools::AiHost::ChannelBot);
     let conversation_access = Arc::new(
         channel_bots_outbound::conversation::EntityAccessConversation(
@@ -2255,27 +2246,6 @@ async fn run_server() -> anyhow::Result<()> {
         document_files.clone(),
         config.document_permission_jwt.as_ref().to_string(),
     ));
-    // Extension host calls act through the same document, task, message and
-    // model services the app uses, with the caller's own access.
-    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
-        pool: db.clone(),
-        authorization: authorization_state.clone(),
-        host_calls: Arc::new(crate::extensions_host_calls::HostCallBackends {
-            workspace: Arc::new(crate::extensions_host_calls::ServiceWorkspace {
-                documents: document_service.clone(),
-                access: entity_access_service.clone(),
-                editing_worker: editing_worker.clone(),
-                document_permission_jwt: config.document_permission_jwt.as_ref().to_string(),
-                properties: system_properties_service.clone(),
-                messages: message_service.clone(),
-            }),
-            platform: extensions_platform.clone(),
-            recorder: ai_usage_outbound::composition::pg_recorder_with_enforcement(
-                db.clone(),
-                config.enable_ai_usage_enforcement,
-            ),
-        }),
-    };
     let bot_trigger_router = channel_bots_inbound::BotTriggerRouter::new_with_admission(
         message_service.clone(),
         conversation_access.clone(),
@@ -2587,6 +2557,101 @@ async fn run_server() -> anyhow::Result<()> {
     );
 
     let favorites_service = Arc::new(FavoritesServiceImpl::new(PgFavoritesRepo::new(db.clone())));
+    // Extension management API (R3 + M4B v0.2): lifecycle, authority, curator draft queue, dictation adapter.
+    let extensions_catalog = load_extensions_catalog(config.environment)?;
+    let extensions_platform = Arc::new(
+        extensions::compose::Platform::postgres(
+            db.clone(),
+            extensions_catalog,
+            Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
+                db.clone(),
+            )),
+        )
+        .with_bot_templates(Arc::new(BotServicesInstaller::new(
+            bots_service.clone(),
+            Arc::new(skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(
+                db.clone(),
+            )),
+            connectors
+                .as_ref()
+                .map(|composed| composed.connectors.clone()),
+            Arc::new(RoutineAutomations::new(
+                routine_repo(&db),
+                Arc::new(
+                    scheduled_action_outbound::pg_bot_routines::PgBotRoutines::new(db.clone()),
+                ),
+            )),
+            Arc::new(bots_core::default_bot::PinnedBotChats::new(
+                agent_direct_messages.clone(),
+                favorites_service.clone(),
+            )),
+        ))),
+    );
+    // Extension host calls act through the same document, task, message and
+    // model services the app uses, with the caller's own access.
+    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
+        pool: db.clone(),
+        authorization: authorization_state.clone(),
+        host_calls: Arc::new(crate::extensions_host_calls::HostCallBackends {
+            workspace: Arc::new(crate::extensions_host_calls::ServiceWorkspace {
+                documents: document_service.clone(),
+                access: entity_access_service.clone(),
+                editing_worker: editing_worker.clone(),
+                document_permission_jwt: config.document_permission_jwt.as_ref().to_string(),
+                properties: system_properties_service.clone(),
+                messages: message_service.clone(),
+            }),
+            platform: extensions_platform.clone(),
+            recorder: ai_usage_outbound::composition::pg_recorder_with_enforcement(
+                db.clone(),
+                config.enable_ai_usage_enforcement,
+            ),
+        }),
+    };
+    let extensions_state = extensions_platform.router_state(authorization_state.clone());
+    let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
+        db.clone(),
+        extensions_platform.catalog(),
+    );
+    let extensions_advisors = Arc::new(
+        crate::extensions_events_scheduler::BeforeToolCallAdvisorRegistry::new(db.clone(), None),
+    )
+    .as_advisor_source();
+    let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
+        extensions_platform.management_with_tools(extensions_tools),
+        extensions_platform.tool_decision_with_advisor_source(extensions_advisors),
+        dss_auth_key.as_ref(),
+    );
+    let extensions_curator_queue_state =
+        extensions::inbound::http::curator_queue::CuratorQueueRouterState {
+            queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
+                Arc::new(extensions_platform.broker()),
+                Arc::new(
+                    extensions::outbound::curator_queue_pg::PgCuratorDraftQueueStore::new(
+                        db.clone(),
+                    ),
+                ),
+                curator_accepted_domains(config.environment),
+                Arc::new(chrono::Utc::now),
+            )),
+            authorization: authorization_state.clone(),
+        };
+    consumer_tracker.spawn(
+        crate::extensions_events_scheduler::run_background_task_scheduler(
+            db.clone(),
+            Arc::new(crate::extensions_events_scheduler::BackgroundTaskScheduler::new()),
+            consumer_cancellation_token.clone(),
+        ),
+    );
+    consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
+        extensions_platform.clone(),
+        consumer_cancellation_token.clone().cancelled_owned(),
+    ));
+    let default_bots = Arc::new(bots_core::default_bot::DefaultBotSetup::new(
+        bots_service.clone(),
+        agent_direct_messages,
+        favorites_service.clone(),
+    ));
 
     // REST and GraphQL lists share this reader. CRM email eligibility must
     // observe committed withdrawals/exclusions immediately; only that preview
@@ -3357,9 +3422,12 @@ async fn run_server() -> anyhow::Result<()> {
             authorization_state.clone(),
         ),
         skills_registry_state: SkillsRegistryRouterState::new(
-            Arc::new(SkillsRegistryServiceImpl::new(PgSkillsRegistryRepo::new(
-                db.clone(),
-            ))),
+            Arc::new(SkillsRegistryServiceImpl::new(
+                PgSkillsRegistryRepo::new(db.clone()),
+                Arc::new(skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(
+                    db.clone(),
+                )),
+            )),
             authorization_state.clone(),
         ),
         favorites_service,
@@ -3691,7 +3759,17 @@ async fn run_server() -> anyhow::Result<()> {
         annotation_service,
         bots_state: bots_inbound::axum_router::BotsRouterState::new(
             bots_service.clone(),
+            default_bots,
             (*entity_access_service).clone(),
+            authorization_state.clone(),
+        ),
+        bot_changes_state: bots_inbound::axum_router::BotChangesRouterState::new(
+            bot_changes.proposals,
+            bot_changes.lifecycle,
+            authorization_state.clone(),
+        ),
+        bot_browser_access_state: bots_inbound::browser_access::BrowserAccessRouterState::new(
+            bot_browsers.access,
             authorization_state.clone(),
         ),
         harnesses_state: harnesses_inbound::axum_router::HarnessesRouterState::new(
@@ -3805,22 +3883,22 @@ mod extensions_wiring_test {
     use extension_catalog::model::TrustDomain;
 
     #[tokio::test]
-    async fn local_and_non_local_environments_load_97_signed_packages() {
+    async fn local_and_non_local_environments_load_every_signed_package() {
         for env in [
             Environment::Local,
             Environment::Develop,
             Environment::Production,
         ] {
             let catalog = load_extensions_catalog(env)
-                .expect("every environment must verify and load the 97-package catalog");
+                .expect("every environment must verify and load the catalog");
             assert!(
-                catalog.package_count() >= 97,
-                "expected at least 97 packages, got {}",
+                catalog.package_count() >= 121,
+                "expected at least 121 packages, got {}",
                 catalog.package_count()
             );
             assert!(
-                catalog.releases().len() >= 274,
-                "expected at least 274 releases, got {}",
+                catalog.releases().len() >= 298,
+                "expected at least 298 releases, got {}",
                 catalog.releases().len()
             );
             for release in catalog.releases().iter().filter(|rel| rel.current) {

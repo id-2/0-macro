@@ -21,11 +21,19 @@ impl ModalSandboxExecutor for FakeExecutor {
         })
     }
 
-    fn start(&self, _sandbox_id: &str, _secret_ref: &SecretRef) -> Result<SandboxStatus, PackageError> {
+    fn start(
+        &self,
+        _sandbox_id: &str,
+        _secret_ref: &SecretRef,
+    ) -> Result<SandboxStatus, PackageError> {
         Ok(SandboxStatus::Running)
     }
 
-    fn stop(&self, _sandbox_id: &str, _secret_ref: &SecretRef) -> Result<SandboxStatus, PackageError> {
+    fn stop(
+        &self,
+        _sandbox_id: &str,
+        _secret_ref: &SecretRef,
+    ) -> Result<SandboxStatus, PackageError> {
         Ok(SandboxStatus::Stopped)
     }
 

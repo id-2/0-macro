@@ -158,7 +158,7 @@ describe('rox.forage', () => {
     expect(isSafeHttpsUrl('https://docs.rs/serde')).toBe(true);
     expect(isSafeHttpsUrl('http://docs.rs/serde')).toBe(false);
     expect(isSafeHttpsUrl('javascript:alert(1)')).toBe(false);
-    expect(isSafeHttpsUrl('https://user@docs.rs/serde')).toBe(false);
+    expect(isSafeHttpsUrl('https://user@example.com/serde')).toBe(false);
 
     const diff = buildSnapshotDiff(
       DEFAULT_SNAPSHOTS[0]!,

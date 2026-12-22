@@ -1187,6 +1187,12 @@ async fn create_company_rejects_malformed_domains() {
         "user@acme.example.com",
         "acme.example.com:8080",
         "acme .com",
+        "acme.example.com\\about",
+        "acme.example.com%5Cabout",
+        "<acme>.example.com",
+        "acme_1.example.com",
+        "-acme.example.com",
+        "192.0.2.1",
     ] {
         let err = service()
             .create_company(&access, "Acme", Some(domain))

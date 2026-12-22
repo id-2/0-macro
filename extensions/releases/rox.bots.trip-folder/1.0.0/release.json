@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "6bc69dbdfaa3734ac862066c4438b2697d336528eef52bbe6ec28a88be81e405",
+    "size": 6184,
+    "unpackedSize": 9751
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:e97cfd9b36bb0f373b8686dcec28ba62116a268bebad54b8a9e9b17e2e1a35be",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-trip-folder.json",
+      "sha256": "5cda78845cf54f8fff60b0bd5889af05d821f137de5fe5737d5b3bdf98d21170",
+      "size": 249
+    },
+    {
+      "path": "locale/ru/ext-bots-trip-folder.json",
+      "sha256": "8ad0f43e5f550d105a2be29cb1e8ae4c8be48d06503592c9ed86404278b2c325",
+      "size": 393
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a88a07fc8055534e468047b351e8dd8628384bea2f6180e6d5b1bea8d2eafd85",
+      "size": 9109
+    }
+  ],
+  "id": "rox.bots.trip-folder",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 #[cfg(feature = "admission")]
 use ai_billing_core::{AiAdmissionService, DisabledAiAdmissionService};
@@ -58,6 +58,10 @@ pub trait AgentBotLookup: Send + Sync + 'static {
 
     /// Get an active bot, including a fixed system bot, by id.
     fn get_bot(&self, bot_id: BotId) -> impl Future<Output = Result<Option<Bot>>> + Send;
+
+    /// Whether a bot is a person's own, deleted or not. None when nothing is
+    /// known of the id.
+    fn is_personal(&self, bot_id: BotId) -> impl Future<Output = Result<Option<bool>>> + Send;
 }
 
 /// Team-membership facts, for agents shared with their owning team.
@@ -292,6 +296,11 @@ where
             if !agent.bot.has_agent {
                 return Ok(false);
             }
+            // Being in a channel shares a team agent with its members, but a
+            // personal bot answers only its owner, wherever it was added.
+            if agent.personal {
+                return self.owner_allows(caller, agent.bot.owner.as_ref()).await;
+            }
             // Channel selection restricts channel placement. Other conversations,
             // including call chat, require ownership or team membership and are
             // bounded by the invoking user's parent access at execution time.
@@ -342,6 +351,13 @@ where
                 | MessageParent::Call(_) => self.owner_allows(caller, bot.owner.as_ref()).await,
             },
         }
+    }
+
+    /// Whether `bot_id` is held to the limits a person set for their own bot.
+    /// What such a bot did before it was deleted still is, and so is a bot
+    /// nothing is known of.
+    pub async fn is_personal_bot(&self, bot_id: BotId) -> Result<bool> {
+        Ok(self.bots.is_personal(bot_id).await?.unwrap_or(true))
     }
 
     /// Recheck task access and agent ownership before an assignment starts work.

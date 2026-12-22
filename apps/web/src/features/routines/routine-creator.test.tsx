@@ -764,7 +764,7 @@ describe('routine composer execution selection', () => {
 
   it('saves the labels an Email labeled trigger watches', async () => {
     host.create.mockImplementation(async (body) => created(body));
-    host.flags.add('enable-email-labeled-trigger');
+    host.flags.add('enable-email-labeled-trigger-v2');
     await mount();
     inputPrompt();
     chooseTrigger('Email', 'Email labeled');

@@ -1,7 +1,7 @@
 {
   "catalogId": "rox",
-  "expiresAt": "2027-12-21T23:02:02Z",
-  "generatedAt": "2026-12-21T23:02:02Z",
+  "expiresAt": "2027-01-21T01:41:28Z",
+  "generatedAt": "2026-12-22T01:41:28Z",
   "packages": [
     {
       "card": {
@@ -42,8 +42,8 @@
           "contentHash": "sha256:8db1cac8dbb619f97faba8a92d029ffb73ac4c8ff6d0ad6167d7906ac87e7516",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -57,7 +57,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -242,8 +242,8 @@
           "contentHash": "sha256:2d7d5a3664ac96a6279d54e9bb0d4da2a1f5a34245f0a756ce263125e1be2dcc",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -255,7 +255,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -303,8 +303,8 @@
           "contentHash": "sha256:d414cec4723ce317a5d2acad2d48dda3b4c51684e744e4819a2f73dcf02658fe",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -316,7 +316,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -361,11 +361,11 @@
               "min": "0.2.0"
             }
           },
-          "contentHash": "sha256:df3a9fbb32c7a780851b1c59c78846af3d1c36bdd7b71f592a8a1583ab9cfd98",
+          "contentHash": "sha256:d77c0cdd148ac4bed70bcb2c448160fcc2afeee81622c175d3fbea758da3bf64",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -381,7 +381,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -575,8 +575,8 @@
           "contentHash": "sha256:e04a5083efb667e4ac4c62ed22b5c326f35f545712ea10a01202330462db07a5",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -588,7 +588,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -636,8 +636,8 @@
           "contentHash": "sha256:9b7622cdb5722250ca36d1acf8495ab68562533f55794eb1a752d52fad315b46",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -649,7 +649,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -697,8 +697,8 @@
           "contentHash": "sha256:301249eb85256c30408a13ddb476ab01e3e1174c49f375f9ff06997c0cbbbac6",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -711,7 +711,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -892,8 +892,8 @@
           "contentHash": "sha256:e8642421b315fe7190cfb99cff9ddc311d4e1929bbd9b5fa97b8f5b80273330e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -903,7 +903,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -951,8 +951,8 @@
           "contentHash": "sha256:a3a3c5b8376c24b3faa2c19204ea97017be586dd9b732b7a52b3a8e73c03b39e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -964,7 +964,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -1142,8 +1142,8 @@
           "contentHash": "sha256:3c4e81101887874e619f1e658aa6c038cc0b1871449447e6aa363a6815a9d1ce",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -1156,7 +1156,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -1338,8 +1338,8 @@
           "contentHash": "sha256:7d7f8183b9c645a7713f2d0907655d6f32f56818f85e6a418814148edffcbe61",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -1352,7 +1352,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -1534,8 +1534,8 @@
           "contentHash": "sha256:ddba93153262bd471e89e054df1ecd312f57a29a2ae3be4837c569b6e10c1fef",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -1548,7 +1548,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -1898,8 +1898,8 @@
           "contentHash": "sha256:67fba63597c921bea8e102e135b4e884eaadd56355fc5fc0c34ede327ef9d40c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -1912,7 +1912,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -2094,8 +2094,8 @@
           "contentHash": "sha256:8bdaa392825b291ef27d0e24ff7ec7e0a98a96d623b61ed5f83befa4fb2136d5",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2108,7 +2108,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2156,8 +2156,8 @@
           "contentHash": "sha256:c735a2c40b4473ef813d8b93e72f94c214578f47a3e83af6fed2ecb13d8f1012",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2170,7 +2170,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2218,8 +2218,8 @@
           "contentHash": "sha256:4ed8e9ce265dca658acdb3b4e1e292a0d89cb19b7fdab57f6782dc17a2b3caa8",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2231,7 +2231,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2279,8 +2279,8 @@
           "contentHash": "sha256:1b401cf29d07d65224ba99cce73a031ff6640ac164d8fdb79c4482b10d64bd27",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2292,7 +2292,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2340,8 +2340,8 @@
           "contentHash": "sha256:904d7c822feee003195791dea90b0756a4bfe94f282fa68ec5bbc4e5afe57fd9",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2351,7 +2351,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2399,8 +2399,8 @@
           "contentHash": "sha256:2585375bc71514a64bd168f9d9720b36b0629eabb7bd2cd42728ae863a8ff70e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2412,9 +2412,1449 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Calendar Keeper",
+            "summary": "Notices overlaps, days without a break and meetings that have lost their purpose."
+          },
+          "ru": {
+            "name": "Порядок в календаре",
+            "summary": "Замечает накладки, дни без перерыва и встречи, которые потеряли смысл."
+          }
+        }
+      },
+      "id": "rox.bots.calendar-keeper",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:69c31491c7f70557cf56ab4eed7735126f3f88627adc541b8f5bab3a6d6bac22",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Change Notes",
+            "summary": "Tells you what colleagues changed in shared documents and why it matters."
+          },
+          "ru": {
+            "name": "Что изменилось",
+            "summary": "Рассказывает, что коллеги поменяли в общих документах и почему это важно."
+          }
+        }
+      },
+      "id": "rox.bots.change-notes",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:c58f59b5cf237c67d200ec22bc73de0bb25dc6ca5828fc32363605e6e747051b",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Channel Echo",
+            "summary": "Retells what happened in your channels and where people are waiting for you."
+          },
+          "ru": {
+            "name": "Эхо каналов",
+            "summary": "Пересказывает, что было в каналах, и показывает, где ждут именно вас."
+          }
+        }
+      },
+      "id": "rox.bots.channel-echo",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:68a2c343a4e13dc8f0e233c7bea9eb96b9f409c7771bbc294ff2e4d94841653f",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Client Care",
+            "summary": "Reminds you about clients you have not talked to for a while and suggests a good reason to write."
+          },
+          "ru": {
+            "name": "После сделки",
+            "summary": "Напоминает о клиентах, с которыми вы давно не общались, и предлагает хороший повод написать."
+          }
+        }
+      },
+      "id": "rox.bots.client-care",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:77d29d2ff13552a05db60904821869bc47219017d4d0f0514b02748f945a9f5c",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Client File",
+            "summary": "Puts everything you know about a client on one page before you talk to them."
+          },
+          "ru": {
+            "name": "Досье клиента",
+            "summary": "Собирает на одной странице всё, что вы знаете о клиенте, перед разговором с ним."
+          }
+        }
+      },
+      "id": "rox.bots.client-file",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:49137ae0cc566fabf1cfb7e6fd93708b71e46393630ecbf13365d0d568d5999c",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Day Outline",
+            "summary": "Makes a realistic plan for the day from your meetings, tasks and mail."
+          },
+          "ru": {
+            "name": "План дня",
+            "summary": "Составляет выполнимый план дня из встреч, задач и писем."
+          }
+        }
+      },
+      "id": "rox.bots.day-outline",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:281aa48bb5cc3c5b092dab779ef9a3b708194c37841b0af0ea60ee3c42ffef48",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Deadline Guard",
+            "summary": "Warns about deadlines in time and helps you decide: finish, move or drop."
+          },
+          "ru": {
+            "name": "Страж сроков",
+            "summary": "Вовремя предупреждает о сроках и помогает решить: сделать, перенести или снять."
+          }
+        }
+      },
+      "id": "rox.bots.deadline-guard",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:4233c3a98a0e2686d28acc9fb0195105cd256e9e04e41202947f0b2b989eb07a",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Deal Radar",
+            "summary": "Shows deals that have gone quiet and suggests how to move each one."
+          },
+          "ru": {
+            "name": "Радар сделок",
+            "summary": "Показывает сделки, которые затихли, и подсказывает, как сдвинуть каждую."
+          }
+        }
+      },
+      "id": "rox.bots.deal-radar",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:5aac9a125172d8355435b4a3e3e9b538aecb704b8cbfd5990bc9a342d9cb3609",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Document Digest",
+            "summary": "Reads a long document and gives you the point, the numbers and the catches."
+          },
+          "ru": {
+            "name": "Суть документа",
+            "summary": "Читает длинный документ и выписывает главное: суть, цифры и подводные камни."
+          }
+        }
+      },
+      "id": "rox.bots.document-digest",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:b1b5781f8329ce34622c9771e0f431464ea3a0ec3ff7dd0cb396c76f1dc2c8ec",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Evening Wrap",
+            "summary": "Helps you close the working day: what got done and what to carry over to tomorrow."
+          },
+          "ru": {
+            "name": "Итог дня",
+            "summary": "Помогает закончить рабочий день: что сделано и что перенести на завтра."
+          }
+        }
+      },
+      "id": "rox.bots.evening-wrap",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3dd970cc8847483c2e6cba0832cae877606a53f0ccaa71420e1e37a64c1b5527",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Fact Checker",
+            "summary": "Checks names, numbers and claims in your text before other people see them."
+          },
+          "ru": {
+            "name": "Сверка фактов",
+            "summary": "Проверяет имена, цифры и утверждения в вашем тексте, пока его не увидели другие."
+          }
+        }
+      },
+      "id": "rox.bots.fact-checker",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f9e86141acc0474ec76b6e3a2f18ce8bc8b51a52439ae8f0129f552faf6a9662",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Home Errands",
+            "summary": "Keeps bills, shopping and household chores in one list and reminds you in time."
+          },
+          "ru": {
+            "name": "Домашние дела",
+            "summary": "Держит счета, покупки и домашние дела в одном списке и вовремя о них напоминает."
+          }
+        }
+      },
+      "id": "rox.bots.home-errands",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:953f37d22ba464e86114de560cb0d78a7f0bb11754d0cd21099eca851d539e8a",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Knowledge Keeper",
+            "summary": "Finds outdated and duplicate pages in your notes and answers questions from them."
+          },
+          "ru": {
+            "name": "Хранитель знаний",
+            "summary": "Находит в заметках устаревшее и повторы и отвечает на вопросы по вашим записям."
+          }
+        }
+      },
+      "id": "rox.bots.knowledge-keeper",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:39aa3a399cff91c70bc4846b77fd3006e81ac8de5f062d6041f2306c5864122f",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Lead Greeter",
+            "summary": "Meets a new enquiry: finds out who wrote and prepares the first reply."
+          },
+          "ru": {
+            "name": "Первый ответ",
+            "summary": "Встречает новое обращение: выясняет, кто пишет, и готовит первый ответ."
+          }
+        }
+      },
+      "id": "rox.bots.lead-greeter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:23e9f1b35e4c484b511ac9920c31df040bc46333278c3497ac38ca62322d961f",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Letter Sorter",
+            "summary": "Sorts new mail into what needs an answer today, what can wait and what needs nothing."
+          },
+          "ru": {
+            "name": "Разборщик писем",
+            "summary": "Раскладывает новую почту: что требует ответа сегодня, что подождёт, а что можно не открывать."
+          }
+        }
+      },
+      "id": "rox.bots.letter-sorter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:225f762cbe3cb431e00220a0874c82eced36000ab38ab1253a33507bf8bdab2e",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Meeting Brief",
+            "summary": "Collects who you are meeting, what you agreed last time and what to decide now."
+          },
+          "ru": {
+            "name": "Справка к встрече",
+            "summary": "Собирает к встрече главное: кто придёт, о чём договорились в прошлый раз и что решить сейчас."
+          }
+        }
+      },
+      "id": "rox.bots.meeting-brief",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:04422bc67e63d7429623104ff9de3ec8b50ee7a978f59338c84ad7360cdae133",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Minute Taker",
+            "summary": "Turns a finished call into decisions, assignments and open questions."
+          },
+          "ru": {
+            "name": "Протокол",
+            "summary": "Превращает завершённый звонок в решения, поручения и открытые вопросы."
+          }
+        }
+      },
+      "id": "rox.bots.minute-taker",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:78b39d4cd40f1484750cf37249d7ca45a4595acd2cd5041f2e0ebec24c805b98",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Project Pulse",
+            "summary": "Writes an honest weekly status of a project: done, stuck and next."
+          },
+          "ru": {
+            "name": "Пульс проекта",
+            "summary": "Пишет честный недельный отчёт о проекте: что сделано, что застряло и что дальше."
+          }
+        }
+      },
+      "id": "rox.bots.project-pulse",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3fe0bd0b3ec35e72a6364999b07cf9abf20c16453920e91743dde99b0520a7dc",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Reply Drafter",
+            "summary": "Prepares a draft reply in your own style for letters that expect one. You send it."
+          },
+          "ru": {
+            "name": "Черновик ответа",
+            "summary": "Готовит черновик ответа в вашем стиле на письма, которые его ждут. Отправляете вы сами."
+          }
+        }
+      },
+      "id": "rox.bots.reply-drafter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:d840427d8ee00d1044108f82cfedac8bcc12f4d489f632bcdf341ea1e1336051",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Silence Watcher",
+            "summary": "Finds letters you sent that nobody answered and suggests a polite reminder."
+          },
+          "ru": {
+            "name": "Кто не ответил",
+            "summary": "Находит ваши письма, на которые никто не ответил, и предлагает вежливое напоминание."
+          }
+        }
+      },
+      "id": "rox.bots.silence-watcher",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:80a409d4de166b4d1a1f6f18b293ed414273e35849877c3bf6412b9f98fa2149",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Step Splitter",
+            "summary": "Breaks a big or vague task into clear steps, starting with one you can do now."
+          },
+          "ru": {
+            "name": "По шагам",
+            "summary": "Разбивает большую или неясную задачу на понятные шаги, и первый можно сделать сразу."
+          }
+        }
+      },
+      "id": "rox.bots.step-splitter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:49ccb54a47d5a0f18bfb7c8fd890fac4f07e2fb1e48e996b615e30f7433dd199",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Task Catcher",
+            "summary": "Finds promises and requests in mail, channels and calls and offers to make them tasks."
+          },
+          "ru": {
+            "name": "Ловец поручений",
+            "summary": "Находит просьбы и обещания в письмах, каналах и звонках и предлагает завести по ним задачи."
+          }
+        }
+      },
+      "id": "rox.bots.task-catcher",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:0a77a6545cf0005c46c627096fea2b1d901e3a01e515b37a484760c0308b16e9",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Time Finder",
+            "summary": "Finds a time that suits everyone and prepares the invitation."
+          },
+          "ru": {
+            "name": "Свободное окно",
+            "summary": "Находит время, которое подходит всем, и готовит приглашение."
+          }
+        }
+      },
+      "id": "rox.bots.time-finder",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:239b172db4da9e0a60efdd32c69a298e03893b90f36d4d12560fe178444c2506",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Trip Folder",
+            "summary": "Collects tickets, bookings and addresses for a trip and checks that nothing clashes."
+          },
+          "ru": {
+            "name": "Папка поездки",
+            "summary": "Собирает билеты, брони и адреса для поездки и проверяет, что ничего не расходится."
+          }
+        }
+      },
+      "id": "rox.bots.trip-folder",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:e97cfd9b36bb0f373b8686dcec28ba62116a268bebad54b8a9e9b17e2e1a35be",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
         }
       ],
       "source": {
@@ -2460,8 +3900,8 @@
           "contentHash": "sha256:bcab7be454448a7b3daa998465801a652955093517e8f65af959deefa8058a48",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2474,7 +3914,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2522,8 +3962,8 @@
           "contentHash": "sha256:267a12a41595504afcd07eaab0c1650d119cb6ed6e9761138cdbeabd591bbd0b",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2535,7 +3975,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -2712,8 +4152,8 @@
           "contentHash": "sha256:15db94167af243cc288a6804fb326fe5ff2638e428baca651c690ab5695b0700",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -2726,7 +4166,7 @@
           "platforms": [
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -3906,8 +5346,8 @@
           "contentHash": "sha256:d6e08f7612fcf14705f3ad8d0d7e7f9e370dfb18b6664dc4137551ea15b31e9d",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -3921,7 +5361,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -4106,8 +5546,8 @@
           "contentHash": "sha256:edfc7e5f58edab6bd8a7132e89f455884579a58076f24db9306d7e30883ab796",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -4117,7 +5557,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4165,8 +5605,8 @@
           "contentHash": "sha256:7162b9e8e1b4a60840e36b81cec43a2326b16d54a820dfec90de197252986792",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -4180,7 +5620,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4228,8 +5668,8 @@
           "contentHash": "sha256:df1f32036f21167a78e32f6131148e824bcbb5c2adc0bfca5b4a167f7223550b",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -4243,7 +5683,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4291,8 +5731,8 @@
           "contentHash": "sha256:d4267b5c0d895cb573c8e0281b8106e9041e2a1dbe3a03a12d1e97677f11d671",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -4305,7 +5745,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4353,8 +5793,8 @@
           "contentHash": "sha256:b0b74c0e3ade190138e7060f5ad0995e86f95487347adeea228427b6176733a9",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -4368,7 +5808,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4416,8 +5856,8 @@
           "contentHash": "sha256:61519858456549303c8951824c4708fbd05d994847ba2c0d7ebef26d22e1c053",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -4430,7 +5870,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4990,8 +6430,8 @@
           "contentHash": "sha256:03b090f2aed7f07b8d91f021c8df2507c716ea9c7ca6b7d60fc3f1136d46775d",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -5005,7 +6445,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -5359,8 +6799,8 @@
           "contentHash": "sha256:202563ed1c86a9a60856cb9c2e69fb4ecc47561f41e2962a4c28a0303e61d294",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -5375,7 +6815,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -5565,8 +7005,8 @@
           "contentHash": "sha256:fccad5a20a2f237247a45f40dc55db3ceb0c4901fdf957539125a5c4fde15224",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -5579,7 +7019,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -5627,8 +7067,8 @@
           "contentHash": "sha256:af3e18c7e9ad6f4f2169ca5c2a4c47c383369452ebff62384394061729cdb0e1",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -5638,7 +7078,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -5683,11 +7123,11 @@
               "min": "0.2.0"
             }
           },
-          "contentHash": "sha256:c43633f1a067e8e9c0dfae29fbd8c781ebaf788596d1997dbc522af0b2adba62",
+          "contentHash": "sha256:f3929c6595c3b008e9a454c2b690b2cd6054f24a3905157989814fa34d5bf7d4",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -5701,7 +7141,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -5749,8 +7189,8 @@
           "contentHash": "sha256:b3e9d31555ec07a34992015447c439f697c760f2e80d3f379458b13c86559450",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -5765,7 +7205,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -5955,8 +7395,8 @@
           "contentHash": "sha256:4c326be533ff0f942a36a03ece7a68fb2bb8c3681f08987d48b923942b6c7db1",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -5971,7 +7411,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -6019,8 +7459,8 @@
           "contentHash": "sha256:5d7fe89f1ca6c7d7a10d1815bd2f239d95ae67acc3c59cda39b0609537f419e2",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -6035,7 +7475,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -6433,8 +7873,8 @@
           "contentHash": "sha256:5f6530b3fe0d605a549412407d34a437f3f98f41a043d7366149ec79537ec234",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -6446,7 +7886,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -6494,8 +7934,8 @@
           "contentHash": "sha256:ee54c3f822c31ad79f8bdfc886f66865c32272cb9e6d0ff67a31fc46bfdaa4a0",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -6508,7 +7948,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -6725,8 +8165,8 @@
           "contentHash": "sha256:2f2a53bb1e996a574dc9a8d259981195e2ee4d96ee7640c654c441a531652b0f",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -6740,7 +8180,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -6921,8 +8361,8 @@
           "contentHash": "sha256:5549b83df935e4a44ff79d1425d2543f53bcc39c7559b90345b896cb52f72855",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -6935,7 +8375,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -6983,8 +8423,8 @@
           "contentHash": "sha256:ab5f9d8afe4d9daa5ca93c7c4099cdb506cefb05ed1f5563fedd0783af81cb20",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -6997,7 +8437,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -7045,8 +8485,8 @@
           "contentHash": "sha256:c47500caacd8b19bd7b16f2c928012e2ac72f5fe39244e3e7ecbbb82dafe183c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7056,7 +8496,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -7276,8 +8716,8 @@
           "contentHash": "sha256:a297b2ef831d79e712f5af13a1a8ae79360438127b883c9b8bda475b5d4d850f",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7290,7 +8730,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -7510,8 +8950,8 @@
           "contentHash": "sha256:587901017bde1124fc668c68298d07049156eb502d9b4c92d4b9c1398146de03",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7525,7 +8965,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -7573,8 +9013,8 @@
           "contentHash": "sha256:9159c11ec61601f71c28fbf3d60d41874f2d6207af235754d9a9b4d1051aeb2f",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7587,7 +9027,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -7635,8 +9075,8 @@
           "contentHash": "sha256:e73362dbc64628693e3414b4a308d2a3c9e00c5ef871dfc0dbe9e5192f71bca4",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7649,7 +9089,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -7697,8 +9137,8 @@
           "contentHash": "sha256:3d75e5865b4793f40f6866e359f2cacf7d03412d2f54563ff8686656918e08e5",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7712,7 +9152,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -7898,8 +9338,8 @@
           "contentHash": "sha256:488a180898a1256e680ed1c5fcbfbcb0e3168bfc06961a774da154fc10097f1c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7911,7 +9351,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -7959,8 +9399,8 @@
           "contentHash": "sha256:6d4aa512da826deb82c612258ce86e8e6c64b5f4f683235201cd16153d0b33fb",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -7972,7 +9412,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -8020,8 +9460,8 @@
           "contentHash": "sha256:1f2e40ccf41afc66dfeef22a991ffa828a5c822fa7472d8361302331ae9e45a8",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -8035,7 +9475,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -8083,8 +9523,8 @@
           "contentHash": "sha256:94ee2912c782ba415c39f4a27d3aaebb7f7115f9ae3a4c2f9df077ec64b7fe4c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -8098,7 +9538,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -8146,8 +9586,8 @@
           "contentHash": "sha256:a5a17f1aab5d1fd75ecc82ea87aade8bcd785de270670e0ae0f38664f755b650",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -8161,7 +9601,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -8347,8 +9787,8 @@
           "contentHash": "sha256:e7602b8039096537e4150125fc0b5a973f7368cb821f263ca9ac44f701ff734d",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -8362,7 +9802,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -8754,8 +10194,8 @@
           "contentHash": "sha256:7adc8a3e8d96af040ab43b6648a20948f1731442db7ee63f43ae5711b13e56ae",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -8768,7 +10208,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -8975,8 +10415,8 @@
           "contentHash": "sha256:5dfb52e1689926ada9b4c7d24c404fa09c8cd9de41acbb9cea8eb9b8fac2ff86",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -8986,7 +10426,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -9533,8 +10973,8 @@
           "contentHash": "sha256:16724107266c063abebc489581f214397f66d5810ed437995eb40dd5d2fff392",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -9551,7 +10991,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -9749,8 +11189,8 @@
           "contentHash": "sha256:4c83c79d5f3289286fb38d7bfa96fc154f4884631ea5dc5f7f6c38a8463218e9",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -9765,7 +11205,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -9813,8 +11253,8 @@
           "contentHash": "sha256:8e100ff31b36a6fa2c16408ec9e7d1170c340e6873d95104fc70551f8780bb06",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -9828,7 +11268,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -10014,8 +11454,8 @@
           "contentHash": "sha256:2a2040f925ff3a028323cd02036e08d0f7d6b990c9b550c2b08e6bf8fb0c61fc",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -10025,7 +11465,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -10073,8 +11513,8 @@
           "contentHash": "sha256:f952096efe12ec77aa7c169ca2318dd6207b29ca3ae70dea0b73b18677e0c21c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -10084,7 +11524,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -10132,8 +11572,8 @@
           "contentHash": "sha256:52efb6b10e6cc94c87b27981394d1dd7d667530da6db5ea4ac6f83da08886ce2",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -10148,7 +11588,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -10332,8 +11772,8 @@
           "contentHash": "sha256:9bcca7d548f08a968deda358480db909f49ef6b23fbe8b3cb4cee5e2fbb35e15",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -10346,7 +11786,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -10394,8 +11834,8 @@
           "contentHash": "sha256:cf05b11ce9a729da7ee3ca3b0a6de720a25cfc6d349493ed421c37e8d1433378",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -10409,7 +11849,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -10595,8 +12035,8 @@
           "contentHash": "sha256:660fee09e056493e894478620f7d8531b2c75b7e2c30396d260a3445f79d19f6",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -10610,7 +12050,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -10796,8 +12236,8 @@
           "contentHash": "sha256:5207a101cf1272219f8aad3a78716d92cfde08bdcd1ebe6ceeac2a81c266efeb",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -10814,7 +12254,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -10998,8 +12438,8 @@
           "contentHash": "sha256:ff5e1147d3bfbc99177a9de48a09e6ab08967740d64bbb93847ce8a3ceb9ba35",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -11011,7 +12451,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -11188,8 +12628,8 @@
           "contentHash": "sha256:7b209aa0e5f092110f1b713d143c409fa5f82b9e1f281a40e15ab801470c3b63",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -11199,7 +12639,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -11246,8 +12686,8 @@
           "contentHash": "sha256:3665557d8fbe1d977756d549a8dfffde966e9558869696ac53312fa0963ab4b6",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -11257,7 +12697,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -11305,8 +12745,8 @@
           "contentHash": "sha256:4134f97b480ccc11c0480e801f816b33a1e76b20bd7d40d7038b739bcf218c2e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -11318,7 +12758,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -11538,8 +12978,8 @@
           "contentHash": "sha256:563ee9e7728e0a7f10e1d01ab9cd65eba704e38919c5dc60748192bb4ae82560",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -11553,7 +12993,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -11898,8 +13338,8 @@
           "contentHash": "sha256:3ab78572cf2c109094f17755be39bcdb679272e71374d783fb4e6b2455fb7bca",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -11913,7 +13353,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.2.0"
         },
@@ -12098,8 +13538,8 @@
           "contentHash": "sha256:96bd764e814266e5ce7687da5d61618268345b71635431085f24f9cae77bb6e1",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -12113,7 +13553,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -12161,8 +13601,8 @@
           "contentHash": "sha256:6e17787094015ed3fa2d8c31ad336ecf5aea5afa5ef664171e928f029f02f2e9",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-21T23:02:02Z",
-            "evidenceSha256": "33a675dba1c771776453de17807eb7b57360a9779ba2c3ae3abaca3390fb1a41"
+            "decidedAt": "2026-12-22T01:41:28Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
           },
           "dependencies": [],
           "execution": "bundled",
@@ -12176,7 +13616,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-21T23:02:02Z",
+          "publishedAt": "2026-12-22T01:41:28Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -12186,8 +13626,8 @@
       }
     }
   ],
-  "previousSha256": "a4d692614d5176bede6ee4901cb2fc09c0c23f88e92c6cf8357ca6538c1bf7d7",
+  "previousSha256": "72f4ccf385efd18661f1261b7be05163bc76264dd8a3ea9f31a3521cdab5147b",
   "schemaVersion": 1,
-  "sequence": 4,
+  "sequence": 6,
   "trustDomain": "production"
 }

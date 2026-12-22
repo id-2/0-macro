@@ -184,10 +184,7 @@ pub fn validate_emulator_serial(raw: &str) -> Result<String, AndroidEmuError> {
             "only emulator-* serials are permitted; physical USB and TCP devices are refused",
         ));
     };
-    if port_str.is_empty()
-        || port_str.len() > 5
-        || !port_str.bytes().all(|b| b.is_ascii_digit())
-    {
+    if port_str.is_empty() || port_str.len() > 5 || !port_str.bytes().all(|b| b.is_ascii_digit()) {
         return Err(AndroidEmuError::physical_device_refused(
             "emulator serial port must be numeric digits only",
         ));
@@ -237,10 +234,16 @@ pub fn validate_avd_name(raw: &str) -> Result<String, AndroidEmuError> {
 fn preview_adb_command(request: &EmulatorActionRequest) -> String {
     match request.kind {
         EmulatorActionKind::Back => {
-            format!("adb -s {} shell input keyevent KEYCODE_BACK", request.serial)
+            format!(
+                "adb -s {} shell input keyevent KEYCODE_BACK",
+                request.serial
+            )
         }
         EmulatorActionKind::Home => {
-            format!("adb -s {} shell input keyevent KEYCODE_HOME", request.serial)
+            format!(
+                "adb -s {} shell input keyevent KEYCODE_HOME",
+                request.serial
+            )
         }
         EmulatorActionKind::Recent => format!(
             "adb -s {} shell input keyevent KEYCODE_APP_SWITCH",
@@ -462,7 +465,9 @@ impl<E: AndroidEmulatorExecutor> AndroidEmulatorService<E> {
                 return Err(AndroidEmuError::invalid_input("text exceeds 512 bytes"));
             }
             Some(s) if s.contains('\0') => {
-                return Err(AndroidEmuError::invalid_input("text must not contain NUL bytes"));
+                return Err(AndroidEmuError::invalid_input(
+                    "text must not contain NUL bytes",
+                ));
             }
             Some(s) => Some(s.to_owned()),
             None => None,
@@ -473,8 +478,14 @@ impl<E: AndroidEmulatorExecutor> AndroidEmulatorService<E> {
         let request = EmulatorActionRequest {
             serial: serial.clone(),
             kind,
-            x: input.get("x").and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok()),
-            y: input.get("y").and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok()),
+            x: input
+                .get("x")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok()),
+            y: input
+                .get("y")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok()),
             text,
         };
         let preview = preview_adb_command(&request);

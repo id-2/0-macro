@@ -2,12 +2,16 @@
 
 use super::models::{
     Agent, AuthenticatedBot, Bot, BotChannel, BotChannelListCaller, BotId, BotOwner,
-    BotOwnerProfile, BotProfile, BotToken, BotTokenCandidate, CreateAgentRequest, CreateBotRequest,
-    CreateBotTokenRequest, CreateBotTokenResponse, CreateChannelScopedBotRequest,
-    CreateChannelScopedBotResponse, DeletedHarnessAgents, HarnessFacts, HarnessId,
-    PatchAgentRequest, PatchBotRequest, ReplacedAgent, UpdateAgentRequest,
+    BotOwnerProfile, BotProfile, BotToken, BotTokenCandidate, ChannelBot, CreateAgentRequest,
+    CreateBotRequest, CreateBotTokenRequest, CreateBotTokenResponse, CreateChannelScopedBotRequest,
+    CreateChannelScopedBotResponse, DefaultBotClaim, DefaultBotStatus, DeletedHarnessAgents,
+    HarnessFacts, HarnessId, MAX_PERSONAL_BOTS, PatchAgentRequest, PatchBotRequest, ReplacedAgent,
+    UpdateAgentRequest,
 };
+use crate::proposals::{NewPersonalBot, ProposalRefusal};
+use ai_toolset::action_policy::Wording;
 use bearer_token::HashedBotToken;
+use chrono::{DateTime, Utc};
 use entity_access_core::models::{EntityAccessReceipt, MemberParticipantRole};
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -21,7 +25,8 @@ pub trait BotRepo: Send + Sync + 'static {
     type Err: Into<anyhow::Error> + Send;
 
     /// Create an owned agent and its selected channel memberships atomically,
-    /// with `has_agent` enabled.
+    /// with `has_agent` enabled. A personal bot past its owner's limit, or
+    /// with a handle that is taken, fails with [`PersonalBotRefusal`].
     fn create_agent(
         &self,
         owner: BotOwner,
@@ -30,15 +35,55 @@ pub trait BotRepo: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Agent, Self::Err>> + Send;
 
     /// Replace an owned agent and its selected channel memberships atomically,
-    /// enabling `has_agent` even if it was previously disabled.
+    /// enabling `has_agent` even if it was previously disabled. Making it a
+    /// personal bot, or giving a personal bot a new handle, is checked as
+    /// [`Self::create_agent`] is.
     /// The direct agent conversations it takes part in are not among them and
     /// are left as they are.
+    ///
+    /// With `expected`, the bot's `updated_at` must still be that, or the
+    /// update fails with [`BotError::ChangedSince`].
     fn update_agent(
         &self,
         bot_id: BotId,
         owner: BotOwner,
         req: UpdateAgentRequest,
+        expected: Option<DateTime<Utc>>,
     ) -> impl Future<Output = Result<Option<ReplacedAgent>, Self::Err>> + Send;
+
+    /// Create a personal bot of `user_id` under the id `bot_id`, checked as
+    /// [`Self::create_agent`] is, unless that id is in use. Concurrent
+    /// requests create one.
+    fn create_personal_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        bot_id: BotId,
+        req: CreateAgentRequest,
+    ) -> impl Future<Output = Result<KeyedCreation, Self::Err>> + Send;
+
+    /// Give `user_id` their default bot, created from `req` for the language
+    /// they read, with a free handle, unless they were given one before or
+    /// already have a personal bot. Concurrent requests create one.
+    fn claim_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        req: fn(Wording) -> CreateAgentRequest,
+    ) -> impl Future<Output = Result<DefaultBotClaim, Self::Err>> + Send;
+
+    /// Record that nothing is left to do for the user's default bot.
+    fn complete_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<(), Self::Err>> + Send;
+
+    /// Name `user_id`'s default bot `name`, unless anything about it was
+    /// changed since it was created. Returns the bot, and when it was renamed,
+    /// if it was.
+    fn rename_untouched_default_bot(
+        &self,
+        user_id: &RoxUserIdStr<'static>,
+        name: &str,
+    ) -> impl Future<Output = Result<Option<(BotId, DateTime<Utc>)>, Self::Err>> + Send;
 
     /// List active agents the caller can manage or start a managed session as.
     ///
@@ -116,6 +161,13 @@ pub trait BotRepo: Send + Sync + 'static {
         bot_id: BotId,
     ) -> impl Future<Output = Result<Option<Agent>, Self::Err>> + Send;
 
+    /// Whether a persisted bot is a personal one, soft-deleted bots included.
+    /// None when no bot has the id.
+    fn is_personal(
+        &self,
+        bot_id: BotId,
+    ) -> impl Future<Output = Result<Option<bool>, Self::Err>> + Send;
+
     /// Check team membership.
     fn user_has_team(
         &self,
@@ -186,7 +238,8 @@ pub trait BotRepo: Send + Sync + 'static {
         team_id: Uuid,
     ) -> impl Future<Output = Result<bool, Self::Err>> + Send;
 
-    /// Patch an active bot.
+    /// Patch an active bot. A personal bot's new handle is checked as
+    /// [`Self::create_agent`] does.
     fn patch_bot(
         &self,
         bot_id: BotId,
@@ -194,7 +247,9 @@ pub trait BotRepo: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<Bot>, Self::Err>> + Send;
 
     /// Soft-delete an active bot and take it out of its channels, returning
-    /// the channels it left, or `None` when no active bot has that id.
+    /// the channels it left, or `None` when no active bot has that id. A
+    /// user's own bot is recorded as being deleted until what it kept
+    /// elsewhere is removed; its proposals go at once.
     fn delete_bot(
         &self,
         bot_id: BotId,
@@ -240,7 +295,7 @@ pub trait BotRepo: Send + Sync + 'static {
     fn list_channel_bots(
         &self,
         channel_id: Uuid,
-    ) -> impl Future<Output = Result<Vec<Bot>, Self::Err>> + Send;
+    ) -> impl Future<Output = Result<Vec<ChannelBot>, Self::Err>> + Send;
 
     /// Persist a hashed token. The raw secret must not be passed here.
     fn create_token(
@@ -280,6 +335,69 @@ pub trait BotRepo: Send + Sync + 'static {
     /// Mark a token as used.
     fn mark_token_used(&self, token_id: Uuid)
     -> impl Future<Output = Result<(), Self::Err>> + Send;
+}
+
+/// What became of creating a personal bot under an id its caller chose.
+#[derive(Debug, Clone)]
+pub enum KeyedCreation {
+    /// It was created now.
+    Created(Agent),
+    /// The user's live bot already had the id.
+    Existing(Agent),
+    /// The id belongs to a deleted bot or to one that is not the user's.
+    IdTaken,
+}
+
+/// Creating a personal bot under an id its caller chose, so that repeating an
+/// operation finds the bot it already made.
+///
+/// Trusted in-process callers only: no route may take the id from a request.
+pub trait KeyedPersonalBots: Send + Sync + 'static {
+    /// The user's personal bot `bot_id`, created from `bot` when there is
+    /// none. A bot that exists is returned as it is now. An id that was used
+    /// for another bot, or for one since deleted, is [`BotError::NotFound`].
+    fn create_personal_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        bot_id: BotId,
+        bot: NewPersonalBot,
+    ) -> impl Future<Output = Result<Agent, BotError>> + Send;
+}
+
+/// Durable record of who has been given their default bot.
+pub trait DefaultBotRecords: Send + Sync + 'static {
+    /// Give the user their default bot unless they were given one before or
+    /// already have a personal bot, and say what is left to finish.
+    fn claim_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<DefaultBotClaim, BotError>> + Send;
+
+    /// Record that nothing is left to do for the user's default bot.
+    fn complete_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<(), BotError>> + Send;
+
+    /// Name the user's default bot in `language`, a BCP 47 tag. One its owner
+    /// renamed or edited stays as it is, and so does the handle of any.
+    fn name_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        language: &str,
+    ) -> impl Future<Output = Result<(), BotError>> + Send;
+}
+
+/// Gives every user a personal bot to start with.
+#[async_trait::async_trait]
+pub trait DefaultBots: Send + Sync + 'static {
+    /// Make sure the user was given their default bot and that each of their
+    /// personal bots has a pinned direct chat. Safe to repeat: it finishes
+    /// what an earlier call left undone, and never recreates a deleted bot.
+    async fn ensure_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+    ) -> Result<DefaultBotStatus, BotError>;
 }
 
 /// Eligibility for private conversations with an agent persona.
@@ -413,7 +531,7 @@ pub trait BotService: Send + Sync + 'static {
     fn list_channel_bots(
         &self,
         channel_id: Uuid,
-    ) -> impl Future<Output = Result<Vec<Bot>, BotError>> + Send;
+    ) -> impl Future<Output = Result<Vec<ChannelBot>, BotError>> + Send;
 
     /// Create a token for a manageable bot.
     fn create_token(
@@ -513,6 +631,19 @@ pub trait BotProfilePublisher: Send + Sync + 'static {
 #[error("that runtime was removed; choose another one")]
 pub struct HarnessRemoved;
 
+/// Why a personal bot was not saved. Repositories return it inside their error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PersonalBotRefusal {
+    /// The owner has as many personal bots as one person may.
+    #[error(
+        "you already have {MAX_PERSONAL_BOTS} or more personal bots; delete one to create another"
+    )]
+    LimitReached,
+    /// Another personal bot of the owner, or a bot of their team, has it.
+    #[error("that handle is already taken")]
+    HandleTaken,
+}
+
 /// Bot service error.
 #[derive(Debug, thiserror::Error)]
 pub enum BotError {
@@ -529,6 +660,19 @@ pub enum BotError {
     /// no other agent runs there.
     #[error("This computer belongs to an agent teammate. Message them instead.")]
     AgentTeammateComputer,
+    /// A personal bot broke its owner's limit or took a handle in use.
+    #[error(transparent)]
+    PersonalBotRefused(PersonalBotRefusal),
+    /// Only the bot's owner in person may do this, and it cannot be proposed.
+    #[error("{0}")]
+    OwnerOnly(&'static str),
+    /// The bot, skill or routine is no longer what the change was made for.
+    /// Repositories return it inside their error.
+    #[error("this was changed in the meantime")]
+    ChangedSince,
+    /// A proposal cannot be answered.
+    #[error(transparent)]
+    Proposal(Box<ProposalRefusal>),
     /// The MCP app directory could not answer, so a slug was not stored.
     #[error("{0}")]
     Unavailable(String),

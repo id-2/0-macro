@@ -4,8 +4,9 @@
  * agent_harness_service
  * OpenAPI spec version: 0.1.0
  */
-import type { PromptAttachment } from './promptAttachment';
+
 import type { AgentPromptActionTurnOptions } from './agentPromptActionTurnOptions';
+import type { PromptAttachment } from './promptAttachment';
 
 /**
  * Ask the agent to work on something.

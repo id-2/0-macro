@@ -66,6 +66,7 @@ import {
   teammateRows,
   teammateSectionState,
 } from '../../core/teammate-agents';
+import { MyBotsSection } from './my-bots-section';
 
 function presenceLabel(presence: TeammatePresence): string {
   return match(presence)
@@ -302,7 +303,7 @@ export function useInvitesTeammates(): () => boolean {
  * people: face with a status badge, name, and what they are doing or last
  * said. A row opens the teammate's DM; + opens the agent creator.
  */
-export function TeammateAgentsSection(props: TeammateAgentsSectionProps) {
+function OwnedTeammatesSection(props: TeammateAgentsSectionProps) {
   const {
     enabled,
     team,
@@ -596,5 +597,22 @@ export function TeammateAgentsSection(props: TeammateAgentsSectionProps) {
         onClose={() => setToRemove(undefined)}
       />
     </Show>
+  );
+}
+
+/**
+ * Whom the viewer talks to in the Agents workspace: their own bots first, then
+ * their agent teammates.
+ */
+export function TeammateAgentsSection(props: TeammateAgentsSectionProps) {
+  return (
+    <>
+      <MyBotsSection
+        search={props.search}
+        activeChannelId={props.activeChannelId}
+        onOpenChannel={props.onOpenChannel}
+      />
+      <OwnedTeammatesSection {...props} />
+    </>
   );
 }

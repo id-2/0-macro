@@ -5,6 +5,7 @@ use super::{
     model::*,
     ports::{Caller, ErrorCode, ExtensionAuthority, ExtensionLifecycle, PortError},
 };
+use crate::domain::bot_template::TemplateBot;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, FromRef, Path, Query, State},
@@ -24,6 +25,8 @@ pub const CSRF_HEADER: &str = "x-rox-extensions";
 const BODY_LIMIT: usize = 64 * 1024;
 /// Longest accepted package id, digest or capability name.
 const MAX_TOKEN_LEN: usize = 128;
+/// Most bot parts one update may name: every automation, the instructions and the skills.
+const MAX_BOT_PARTS: usize = extension_manifest::MAX_TEMPLATE_AUTOMATIONS + 2;
 
 /// Composition-owned services and the shared credential boundary.
 pub struct ExtensionRouterState<A> {
@@ -60,6 +63,8 @@ pub fn router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
         .route("/effective", get(effective::<A>))
         .route("/safe-mode", get(safe_mode::<A>).post(enter_safe_mode::<A>))
         .route("/safe-mode/exit", post(exit_safe_mode::<A>))
+        .route("/bots", get(template_bots::<A>))
+        .route("/bots/{bot}/update", post(update_template_bot::<A>))
         .route("/profiles", get(profiles::<A>))
         .route("/profiles/{profile}/plans", post(plan::<A>))
         .route(
@@ -248,6 +253,7 @@ impl ApiError {
             | RoxTooOld
             | RoxTooNew
             | PlatformUnsupported
+            | BotLimitReached
             | Cancelled => (StatusCode::CONFLICT, code),
         }
     }
@@ -399,6 +405,37 @@ pub async fn exit_safe_mode<A: RoxAuthorizationService>(
 ) -> Result<Json<SafeModeState>, ApiError> {
     let caller = caller(user, ErrorCode::ProgramCannotConsent)?;
     Ok(Json(state.lifecycle.exit_safe_mode(&caller).await?))
+}
+
+#[utoipa::path(operation_id = "extensions_bots", get, path = "/extensions/bots", responses((status = 200, body = Vec<TemplateBot>), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// List the caller's bots made from templates, with the parts a newer template release offers.
+#[tracing::instrument(skip_all, err, name = "extensions.bots", fields(count = tracing::field::Empty))]
+pub async fn template_bots<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+) -> Result<Json<Vec<TemplateBot>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    let bots = state.lifecycle.template_bots(&caller).await?;
+    tracing::Span::current().record("count", bots.len());
+    Ok(Json(bots))
+}
+
+#[utoipa::path(operation_id = "extensions_bot_update", post, path = "/extensions/bots/{bot}/update", params(("bot" = Uuid, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = BotUpdateRequest, responses((status = 204), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Take the chosen parts of a newer template release into a bot. Programs get `program_cannot_consent`.
+#[tracing::instrument(skip_all, err, name = "extensions.bot_update", fields(bot_id = %bot, parts = body.parts.len()))]
+pub async fn update_template_bot<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(bot): Path<Uuid>,
+    Json(body): Json<BotUpdateRequest>,
+) -> Result<StatusCode, ApiError> {
+    let caller = caller(user, ErrorCode::ProgramCannotConsent)?;
+    check(valid_token(&body.version) && body.parts.len() <= MAX_BOT_PARTS)?;
+    state
+        .lifecycle
+        .update_template_bot(&caller, bot, body)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[utoipa::path(operation_id = "extensions_profiles", get, path = "/extensions/profiles", responses((status = 200, body = Vec<ProfileView>), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]

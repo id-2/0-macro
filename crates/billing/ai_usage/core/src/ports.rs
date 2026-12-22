@@ -95,6 +95,10 @@ pub enum AiFeature {
     EmailDraftReply,
     /// A reply draft written by the free model. Recorded, never billed.
     EmailDraftReplyFree,
+    /// What a user-owned bot does without its owner asking turn by turn: a
+    /// routine run's agent step. Held to the owner's daily limit for bots, so
+    /// it never counts toward the allowance their conversations use.
+    BotBackground,
 }
 
 /// Strip a provider prefix from a routing id, yielding the bare model api id
@@ -289,6 +293,8 @@ pub struct CompletionUsage {
     /// The agent teammate that made the call, when it is billed to `user`
     /// (its creator), if any.
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
+    /// The user-owned bot the completion was made for, if any.
+    pub bot_id: Option<Uuid>,
     /// The routine run the completion was part of, if any.
     pub routine: Option<RoutineUsage>,
     /// The sponsorship hold that reserved funds for this completion, if any.
@@ -350,6 +356,8 @@ pub struct UsageEvent {
     pub agent_session_id: Option<Uuid>,
     /// The agent teammate that made the call, if any.
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
+    /// The user-owned bot the completion was made for, if any.
+    pub bot_id: Option<Uuid>,
     /// The routine run the completion was part of, if any.
     pub routine: Option<RoutineUsage>,
     /// The sponsorship hold that reserved funds for this completion, if any.
@@ -396,6 +404,9 @@ pub struct UsageContext {
     /// The agent teammate that made the call, when it is billed to `user`
     /// (its creator).
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
+    /// The user-owned bot the completion is for, outside a session of its
+    /// own: a session's bot is looked up when its usage is recorded.
+    pub bot_id: Option<Uuid>,
     /// The routine run the completion is part of.
     pub routine: Option<RoutineUsage>,
     /// The sponsorship hold that reserved funds for this completion, if any.
@@ -412,6 +423,7 @@ impl UsageContext {
             agent_api_key_id: None,
             agent_session_id: None,
             agent_user_id: None,
+            bot_id: None,
             routine: None,
             sponsorship_hold_id: None,
         }
@@ -426,6 +438,7 @@ impl UsageContext {
             agent_api_key_id: None,
             agent_session_id: None,
             agent_user_id: None,
+            bot_id: None,
             routine: None,
             sponsorship_hold_id: None,
         }
@@ -447,6 +460,12 @@ impl UsageContext {
     /// agent that made it.
     pub fn with_agent_user(mut self, agent: RoxUserIdStr<'static>) -> Self {
         self.agent_user_id = Some(agent);
+        self
+    }
+
+    /// Attribute the completion to a user-owned bot.
+    pub fn with_bot(mut self, bot_id: Option<Uuid>) -> Self {
+        self.bot_id = bot_id;
         self
     }
 
@@ -483,6 +502,7 @@ impl UsageContext {
             agent_api_key_id: self.agent_api_key_id,
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
+            bot_id: self.bot_id,
             routine: self.routine,
             sponsorship_hold_id: self.sponsorship_hold_id,
         }
@@ -499,6 +519,7 @@ impl UsageContext {
             agent_api_key_id: self.agent_api_key_id,
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
+            bot_id: self.bot_id,
             routine: self.routine,
             sponsorship_hold_id: self.sponsorship_hold_id,
         }
@@ -515,6 +536,7 @@ impl UsageContext {
             agent_api_key_id: self.agent_api_key_id,
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
+            bot_id: self.bot_id,
             routine: self.routine,
             sponsorship_hold_id: self.sponsorship_hold_id,
         }

@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "5a7c01a6fad8df327eb019912339279b0c6631789f8de235ef2a8a37eb9b4e95",
+    "size": 6228,
+    "unpackedSize": 9531
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:5aac9a125172d8355435b4a3e3e9b538aecb704b8cbfd5990bc9a342d9cb3609",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-deal-radar.json",
+      "sha256": "b33ab93bae9fad5fc1aec9c7276045814a8055b77da423305b03ef40be02da82",
+      "size": 214
+    },
+    {
+      "path": "locale/ru/ext-bots-deal-radar.json",
+      "sha256": "819de8d78598b75661586d3d916d347d31b2abd9177a06986f0aaf0814decdc3",
+      "size": 357
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a57567e98869d934ce85084801b7308f5bb7122169a9cf85072b9c26447adb2e",
+      "size": 8960
+    }
+  ],
+  "id": "rox.bots.deal-radar",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

@@ -633,7 +633,9 @@ impl AsyncTool<ExtensionAgentToolContext> for SetExtensionSafeMode {
 )]
 pub struct DraftExtension {
     /// Declarative-only manifest JSON.
-    #[schemars(description = "Manifest JSON with execution.kind set to declarative and no handler fields")]
+    #[schemars(
+        description = "Manifest JSON with execution.kind set to declarative and no handler fields"
+    )]
     pub manifest: serde_json::Value,
     /// Optional lifetime in hours (1 to 24).
     #[schemars(description = "Draft lifetime in hours (1 to 24; defaults to 24)")]

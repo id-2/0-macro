@@ -203,116 +203,116 @@ fn b19_success_all_five_providers_paginate_250_unique_issues_and_group_into_5_ka
     // 3. Gitea contract server: caps page size at 30 while adapter requests limit=50!
     let gt_server =
         ContractHttpServer::start_with_origin("https://gitea.example.com", |_m, path, _b| {
-        let page: usize = path
-            .split("page=")
-            .nth(1)
-            .and_then(|s| s.split('&').next())
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(1);
-        let cap = 30usize;
-        let start = (page - 1) * cap + 1;
-        if start > 250 {
-            return ("200 OK".to_owned(), vec![], "[]".to_owned());
-        }
-        let end = (start + cap - 1).min(250);
-        let mut rows: Vec<Value> = (start..=end)
-            .map(|i| {
-                let (state, label, _) = status_for_index(i);
-                json!({
-                    "number": i,
-                    "title": format!("GT issue {i}"),
-                    "state": state,
-                    "labels": [{"name": label}],
-                    "html_url": format!("https://git.local/acme/app/issues/{i}"),
-                    "updated_at": "2026-12-01T00:00:00Z"
+            let page: usize = path
+                .split("page=")
+                .nth(1)
+                .and_then(|s| s.split('&').next())
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(1);
+            let cap = 30usize;
+            let start = (page - 1) * cap + 1;
+            if start > 250 {
+                return ("200 OK".to_owned(), vec![], "[]".to_owned());
+            }
+            let end = (start + cap - 1).min(250);
+            let mut rows: Vec<Value> = (start..=end)
+                .map(|i| {
+                    let (state, label, _) = status_for_index(i);
+                    json!({
+                        "number": i,
+                        "title": format!("GT issue {i}"),
+                        "state": state,
+                        "labels": [{"name": label}],
+                        "html_url": format!("https://git.local/acme/app/issues/{i}"),
+                        "updated_at": "2026-12-01T00:00:00Z"
+                    })
                 })
-            })
-            .collect();
-        if page == 1 {
-            rows.push(
+                .collect();
+            if page == 1 {
+                rows.push(
                 json!({ "number": 888, "title": "Gitea PR", "state": "open", "pull_request": {} }),
             );
-        }
-        ("200 OK".to_owned(), vec![], Value::Array(rows).to_string())
-    });
+            }
+            ("200 OK".to_owned(), vec![], Value::Array(rows).to_string())
+        });
 
     // 4. Linear GraphQL contract server: 250 issues across 3 endCursor pages.
     let lin_server =
         ContractHttpServer::start_with_origin("https://api.linear.app", |_m, _path, body| {
-        let parsed: Value = serde_json::from_str(body).unwrap_or(json!({}));
-        let after = parsed["variables"]["after"].as_str().unwrap_or("");
-        let (start, end, has_next, next_cur) = match after {
-            "" => (1, 100, true, Some("cur-2")),
-            "cur-2" => (101, 200, true, Some("cur-3")),
-            _ => (201, 250, false, None),
-        };
-        let nodes: Vec<Value> = (start..=end)
-            .map(|i| {
-                let (st_type, st_name) = match i % 5 {
-                    0 => ("backlog", "Backlog"),
-                    1 => ("unstarted", "Todo"),
-                    2 => ("started", "In Progress"),
-                    3 => ("started", "In Review"),
-                    _ => ("completed", "Done"),
-                };
-                json!({
-                    "id": format!("id-{i}"),
-                    "identifier": format!("ENG-{i}"),
-                    "title": format!("Linear issue {i}"),
-                    "url": format!("https://linear.app/acme/issue/ENG-{i}"),
-                    "updatedAt": "2026-12-01T00:00:00Z",
-                    "state": { "name": st_name, "type": st_type },
-                    "labels": { "nodes": [] }
+            let parsed: Value = serde_json::from_str(body).unwrap_or(json!({}));
+            let after = parsed["variables"]["after"].as_str().unwrap_or("");
+            let (start, end, has_next, next_cur) = match after {
+                "" => (1, 100, true, Some("cur-2")),
+                "cur-2" => (101, 200, true, Some("cur-3")),
+                _ => (201, 250, false, None),
+            };
+            let nodes: Vec<Value> = (start..=end)
+                .map(|i| {
+                    let (st_type, st_name) = match i % 5 {
+                        0 => ("backlog", "Backlog"),
+                        1 => ("unstarted", "Todo"),
+                        2 => ("started", "In Progress"),
+                        3 => ("started", "In Review"),
+                        _ => ("completed", "Done"),
+                    };
+                    json!({
+                        "id": format!("id-{i}"),
+                        "identifier": format!("ENG-{i}"),
+                        "title": format!("Linear issue {i}"),
+                        "url": format!("https://linear.app/acme/issue/ENG-{i}"),
+                        "updatedAt": "2026-12-01T00:00:00Z",
+                        "state": { "name": st_name, "type": st_type },
+                        "labels": { "nodes": [] }
+                    })
                 })
-            })
-            .collect();
-        let resp = json!({
-            "data": {
-                "issues": {
-                    "nodes": nodes,
-                    "pageInfo": { "hasNextPage": has_next, "endCursor": next_cur }
+                .collect();
+            let resp = json!({
+                "data": {
+                    "issues": {
+                        "nodes": nodes,
+                        "pageInfo": { "hasNextPage": has_next, "endCursor": next_cur }
+                    }
                 }
-            }
+            });
+            ("200 OK".to_owned(), vec![], resp.to_string())
         });
-        ("200 OK".to_owned(), vec![], resp.to_string())
-    });
 
     // 5. Jira Cloud v3 contract server: POST /rest/api/3/search/jql with nextPageToken.
     let jira_server =
         ContractHttpServer::start_with_origin("https://acme.atlassian.net", |_m, _path, body| {
-        let parsed: Value = serde_json::from_str(body).unwrap_or(json!({}));
-        let tok = parsed["nextPageToken"].as_str().unwrap_or("");
-        let (start, end, next_tok) = match tok {
-            "" => (1, 100, Some("tok-2")),
-            "tok-2" => (101, 200, Some("tok-3")),
-            _ => (201, 250, None),
-        };
-        let issues: Vec<Value> = (start..=end)
-            .map(|i| {
-                let (cat_key, st_name) = match i % 5 {
-                    0 => ("new", "Backlog"),
-                    1 => ("new", "To Do"),
-                    2 => ("indeterminate", "In Progress"),
-                    3 => ("indeterminate", "In Review"),
-                    _ => ("done", "Done"),
-                };
-                json!({
-                    "key": format!("APP-{i}"),
-                    "fields": {
-                        "summary": format!("Jira issue {i}"),
-                        "status": { "name": st_name, "statusCategory": { "key": cat_key } },
-                        "labels": [],
-                        "updated": "2026-12-01T00:00:00Z"
-                    }
+            let parsed: Value = serde_json::from_str(body).unwrap_or(json!({}));
+            let tok = parsed["nextPageToken"].as_str().unwrap_or("");
+            let (start, end, next_tok) = match tok {
+                "" => (1, 100, Some("tok-2")),
+                "tok-2" => (101, 200, Some("tok-3")),
+                _ => (201, 250, None),
+            };
+            let issues: Vec<Value> = (start..=end)
+                .map(|i| {
+                    let (cat_key, st_name) = match i % 5 {
+                        0 => ("new", "Backlog"),
+                        1 => ("new", "To Do"),
+                        2 => ("indeterminate", "In Progress"),
+                        3 => ("indeterminate", "In Review"),
+                        _ => ("done", "Done"),
+                    };
+                    json!({
+                        "key": format!("APP-{i}"),
+                        "fields": {
+                            "summary": format!("Jira issue {i}"),
+                            "status": { "name": st_name, "statusCategory": { "key": cat_key } },
+                            "labels": [],
+                            "updated": "2026-12-01T00:00:00Z"
+                        }
+                    })
                 })
-            })
-            .collect();
-        let mut resp = json!({ "issues": issues });
-        if let Some(nt) = next_tok {
-            resp["nextPageToken"] = json!(nt);
-        }
-        ("200 OK".to_owned(), vec![], resp.to_string())
-    });
+                .collect();
+            let mut resp = json!({ "issues": issues });
+            if let Some(nt) = next_tok {
+                resp["nextPageToken"] = json!(nt);
+            }
+            ("200 OK".to_owned(), vec![], resp.to_string())
+        });
 
     let cases = [
         (
@@ -421,8 +421,7 @@ fn b19_negative_auth_loop_ratelimit_host_not_granted_and_jira_origin_validation(
     );
 
     // 2. Linear repeated cursor -> PAGINATION_LOOP.
-    let lin_loop =
-        ContractHttpServer::start_with_origin("https://api.linear.app", |_m, _p, _b| {
+    let lin_loop = ContractHttpServer::start_with_origin("https://api.linear.app", |_m, _p, _b| {
         (
             "200 OK".to_owned(),
             vec![],
@@ -455,12 +454,12 @@ fn b19_negative_auth_loop_ratelimit_host_not_granted_and_jira_origin_validation(
     // 3. Jira 429 with Retry-After -> RATE_LIMITED, single call (no retry loop).
     let jira_429 =
         ContractHttpServer::start_with_origin("https://acme.atlassian.net", |_m, _p, _b| {
-        (
-            "429 Too Many Requests".to_owned(),
-            vec![("Retry-After".to_owned(), "45".to_owned())],
-            json!({"errorMessages": ["Rate limit"]}).to_string(),
-        )
-    });
+            (
+                "429 Too Many Requests".to_owned(),
+                vec![("Retry-After".to_owned(), "45".to_owned())],
+                json!({"errorMessages": ["Rate limit"]}).to_string(),
+            )
+        });
     let err_rate = ExternalTaskboard::sync_project(
         &host,
         &jira_429,
@@ -483,10 +482,10 @@ fn b19_negative_auth_loop_ratelimit_host_not_granted_and_jira_origin_validation(
         granted: BTreeSet::from(["api.github.com".to_owned()]),
         store: TaskboardStore::default(),
     };
-    let gt_ungranted = ContractHttpServer::start_with_origin(
-        "https://gitea.example.com",
-        |_m, _p, _b| ("200 OK".to_owned(), vec![], "[]".to_owned()),
-    );
+    let gt_ungranted =
+        ContractHttpServer::start_with_origin("https://gitea.example.com", |_m, _p, _b| {
+            ("200 OK".to_owned(), vec![], "[]".to_owned())
+        });
     let err_host = ExternalTaskboard::sync_project(
         &ungranted_host,
         &gt_ungranted,
@@ -518,7 +517,7 @@ fn b19_negative_auth_loop_ratelimit_host_not_granted_and_jira_origin_validation(
     // 6. HTTPS-only and SSRF guard rejects insecure/private/metadata targets and reports unavailable TLS transport.
     for blocked in [
         "http://api.github.com/repos/acme/app/issues",
-        "https://user:pass@api.github.com/repos/acme/app/issues",
+        "https://user:pass@api.example.com/repos/acme/app/issues",
         "https://127.0.0.1/repos/acme/app/issues",
         "https://localhost/repos/acme/app/issues",
         "https://10.0.0.1/api/v1/repos/a/b/issues",

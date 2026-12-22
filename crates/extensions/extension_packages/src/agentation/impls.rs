@@ -154,10 +154,7 @@ pub fn validate_component_path(raw: &str) -> Result<&str, AgentationError> {
 }
 
 /// Filter annotations by optional status, route prefix, and limit (`toolListPending`).
-pub fn tool_list_pending(
-    items: &[UiAnnotation],
-    input: &Value,
-) -> Result<Value, AgentationError> {
+pub fn tool_list_pending(items: &[UiAnnotation], input: &Value) -> Result<Value, AgentationError> {
     let status = match input.get("status").and_then(Value::as_str) {
         Some("pending") => Some(AnnotationStatus::Pending),
         Some("acknowledged") => Some(AnnotationStatus::Acknowledged),

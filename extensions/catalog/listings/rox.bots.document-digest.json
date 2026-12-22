@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.document-digest",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Document Digest",
+        "summary": "Reads a long document and gives you the point, the numbers and the catches."
+      },
+      "ru": {
+        "name": "Суть документа",
+        "summary": "Читает длинный документ и выписывает главное: суть, цифры и подводные камни."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "documents"
+    ]
+  }
+}

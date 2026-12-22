@@ -314,8 +314,7 @@ impl HostToolDecision for ToolGate {
                     if dynamic.is_empty() {
                         narrow(facts, allowed.package, &self.advisors).await
                     } else {
-                        let mut combined =
-                            Vec::with_capacity(self.advisors.len() + dynamic.len());
+                        let mut combined = Vec::with_capacity(self.advisors.len() + dynamic.len());
                         combined.extend(self.advisors.iter().cloned());
                         combined.extend(dynamic);
                         narrow(facts, allowed.package, &combined).await

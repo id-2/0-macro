@@ -6,6 +6,6 @@
  */
 
 /**
- * Replacement model.
+ * Replacement model. Refused for a personal bot.
  */
 export type PatchAgentRequestDefaultModel = string | null;

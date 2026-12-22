@@ -5,6 +5,7 @@ import {
   type ParentProps,
   useContext,
 } from 'solid-js';
+import type { BotPart, BotTemplate, OwnBot, TemplateBot } from '../core/bots';
 import type {
   ActiveTheme,
   ApplyOutcome,
@@ -100,8 +101,33 @@ export type ExtensionsSource = {
   ): ExtensionResult<ContributionToggle>;
 };
 
+/** Bots made from catalog templates, and what installing one needs. */
+export type BotsSource = {
+  /** Every template the catalog offers. */
+  templates(): Loadable<BotTemplate[]>;
+  /** The person's bots made from templates, with what a newer release offers. */
+  installed(): Loadable<TemplateBot[]>;
+  /** All personal bots of the person: each takes one of their slots. */
+  own(): Loadable<OwnBot[]>;
+  /** One bot as the service has it now, past any cached list. */
+  read(botId: string): Promise<OwnBot | undefined>;
+  /** Takes `parts` of the offered release; the rest is not offered again. */
+  update(
+    botId: string,
+    version: string,
+    parts: BotPart[]
+  ): ExtensionResult<void>;
+  /** Starts connecting an app. Call it inside the click: it may open a tab. */
+  connect(app: string): Promise<'connected' | 'closed' | 'failed'>;
+  /** Whether an automation can start on the day a task is due. */
+  taskDates: Accessor<boolean>;
+  /** Zone the schedules of a new bot run in. */
+  timeZone: Accessor<string>;
+};
+
 export type ExtensionsCapabilities = {
   source: ExtensionsSource;
+  bots: BotsSource;
   /** Interface language; package texts pick it, then English. */
   language: Accessor<string>;
   /** Platform of this device, for the "unsupported" state. */

@@ -74,6 +74,7 @@ export function PresentedReviewPart(props: {
       session?.sessionId() === props.sessionId &&
         session.userId() &&
         session.session()?.canEdit &&
+        !session.ownerOnly() &&
         !isSessionArchived(session.session())
     );
   return (

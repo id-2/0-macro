@@ -18,8 +18,17 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
+use bot_id::BotId;
+use bots_core::browser_access::{
+    self, BrowserAccessError, BrowserLogins, RoxHosts,
+    models::LoginSecret,
+    ports::{BrowserAccessRepo, BrowserNotices},
+};
 use chrono::{DateTime, Utc};
 use extension_packages::activity_board::{ActivityBoardHost, BoardEngine, GroupBy};
+use extension_packages::agent_browser::{
+    self, ACCESS_CHANGED, LoginState, OWNER_AWAY, ROX_HOST, SessionAccess, Visit,
+};
 use extension_packages::agent_graph::{
     AgentGraph, EventDelivery as GraphEventDelivery, Host as AgentGraphHost,
     SessionSnapshot as GraphSessionSnapshot, Stored as GraphStored,
@@ -1223,28 +1232,23 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
             let sid = Uuid::parse_str(sid_str)
                 .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
             let target = resolve_session_target(&state.pool, profile, sid).await?;
-            let proof = match authorize_call(
-                platform,
-                &user_id,
-                &package,
-                Capability::UsageRead,
-                &target,
-            )
-            .await
-            {
-                Ok(proof) => proof,
-                Err(err) if err.code == "permission_denied" => {
-                    authorize_call(
-                        platform,
-                        &user_id,
-                        &package,
-                        Capability::SessionsRead,
-                        &target,
-                    )
-                    .await?
-                }
-                Err(err) => return Err(err),
-            };
+            let proof =
+                match authorize_call(platform, &user_id, &package, Capability::UsageRead, &target)
+                    .await
+                {
+                    Ok(proof) => proof,
+                    Err(err) if err.code == "permission_denied" => {
+                        authorize_call(
+                            platform,
+                            &user_id,
+                            &package,
+                            Capability::SessionsRead,
+                            &target,
+                        )
+                        .await?
+                    }
+                    Err(err) => return Err(err),
+                };
             state.host_calls.verify_proof_current(&proof).await?;
             let row = sqlx::query(
                 "SELECT COALESCE(SUM(total), 0)::double precision AS total, COUNT(*)::bigint AS rows
@@ -2519,6 +2523,168 @@ impl AgentTracesHost for PgTracesHost {
         _payload: Value,
     ) -> Result<(), extension_packages::agent_traces::PackageError> {
         Ok(())
+    }
+}
+
+/// The hosts a bot's browser never visits: Rox's web app, sign-in and APIs in
+/// this environment. A session of the owner there would act as the person.
+pub(crate) fn rox_hosts() -> anyhow::Result<RoxHosts> {
+    let urls = [
+        service_urls::AppServiceUrl::new()?.to_string(),
+        service_urls::AuthServiceUrl::new()?.to_string(),
+        service_urls::ApiGatewayUrl::new()?.to_string(),
+        service_urls::DocumentStorageServiceUrl::new()?.to_string(),
+        service_urls::AgentHarnessServiceUrl::new()?.to_string(),
+        service_urls::CognitionPublicUrl::new()?.to_string(),
+        service_urls::ConnectorIssuerUrl::new()?.to_string(),
+        service_urls::ConnectorApiUrl::new()?.to_string(),
+        service_urls::McpPublicUrl::new()?.to_string(),
+        service_urls::McpChatgptServiceUrl::new()?.to_string(),
+        service_urls::SyncServiceUrl::new()?.to_string(),
+    ];
+    let hosts = urls
+        .iter()
+        .map(|url| {
+            service_urls::Url::parse(url)?
+                .host_str()
+                .map(str::to_owned)
+                .ok_or_else(|| anyhow::anyhow!("a Rox service URL names no host"))
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    Ok(RoxHosts::new(hosts))
+}
+
+/// One personal bot's rules for the browser package: the sites and logins its
+/// owner keeps with the bot. The package's own settings are not read.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no browser runtime is connected yet")
+)]
+pub(crate) struct BotBrowser<Repo> {
+    pub(crate) bot: BotId,
+    pub(crate) access: std::sync::Arc<browser_access::BrowserAccess<Repo>>,
+    pub(crate) logins: BrowserLogins<Repo>,
+    pub(crate) notices: std::sync::Arc<dyn BrowserNotices>,
+    /// The names of the services the bot reaches without a browser.
+    pub(crate) connected_services: Vec<String>,
+}
+
+type BrowserPackageError = agent_browser::PackageError;
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no browser runtime is connected yet")
+)]
+fn browser_refusal(error: BrowserAccessError) -> BrowserPackageError {
+    let code = match &error {
+        BrowserAccessError::RoxSite => ROX_HOST,
+        // A bot that is gone has no access left.
+        BrowserAccessError::AccessChanged | BrowserAccessError::NotFound => ACCESS_CHANGED,
+        BrowserAccessError::OwnerAway => OWNER_AWAY,
+        BrowserAccessError::Paused => "bot_paused",
+        BrowserAccessError::NotAllowed
+        | BrowserAccessError::InvalidSite(_)
+        | BrowserAccessError::TooManySites
+        | BrowserAccessError::PersonOnly => "host_not_allowed",
+        BrowserAccessError::Internal(report) => {
+            tracing::error!(error = ?report, "a bot's browser access failed");
+            "host_unavailable"
+        }
+    };
+    BrowserPackageError::new(code, error.to_string())
+}
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no browser runtime is connected yet")
+)]
+fn bot_visit(visit: Visit<'_>) -> browser_access::Visit<'_> {
+    browser_access::Visit {
+        host: visit.host,
+        browser_session: visit.browser_session_id,
+        revision: visit.revision,
+    }
+}
+
+impl<Repo: BrowserAccessRepo> agent_browser::BrowserAccess for BotBrowser<Repo> {
+    async fn for_new_session(&self) -> Result<SessionAccess, BrowserPackageError> {
+        // The revision is read first: a login revoked in between stops the
+        // browser at its first step.
+        let current = self
+            .access
+            .for_new_session(self.bot)
+            .await
+            .map_err(browser_refusal)?;
+        let logins = self.logins.load(self.bot).await.map_err(browser_refusal)?;
+        Ok(SessionAccess {
+            allowed_hosts: current
+                .sites
+                .iter()
+                .flat_map(|site| [site.as_str().to_owned(), format!("*.{}", site.as_str())])
+                .collect(),
+            revision: current.revision,
+            // Without a login that can't be read, its site asks to sign in.
+            logins: logins
+                .iter()
+                .filter_map(|login| {
+                    LoginState::from_secret_bytes(login.expose())
+                        .inspect_err(|error| {
+                            tracing::error!(code = error.code, "a bot's saved login is unreadable");
+                        })
+                        .ok()
+                })
+                .collect(),
+        })
+    }
+
+    async fn connected_services(&self) -> Result<Vec<String>, BrowserPackageError> {
+        Ok(self.connected_services.clone())
+    }
+
+    async fn check(&self, visit: Visit<'_>) -> Result<(), BrowserPackageError> {
+        self.access
+            .check(self.bot, bot_visit(visit))
+            .await
+            .map_err(browser_refusal)
+    }
+
+    async fn login_site(&self, visit: Visit<'_>) -> Result<Option<String>, BrowserPackageError> {
+        self.access
+            .listed_site(self.bot, bot_visit(visit))
+            .await
+            .map(|site| Some(site.as_str().to_owned()))
+            .map_err(browser_refusal)
+    }
+
+    async fn save_login(
+        &self,
+        visit: Visit<'_>,
+        login: &LoginState,
+    ) -> Result<(), BrowserPackageError> {
+        let expires_at = login
+            .expires_at_secs()
+            .and_then(|secs| i64::try_from(secs).ok())
+            .and_then(|secs| DateTime::from_timestamp(secs, 0));
+        let secret = LoginSecret::new(login.to_secret_bytes()?);
+        self.logins
+            .save(self.bot, bot_visit(visit), &secret, expires_at)
+            .await
+            .map(drop)
+            .map_err(browser_refusal)
+    }
+
+    async fn call_owner(&self, visit: Visit<'_>) -> Result<(), BrowserPackageError> {
+        let Some(browser_session) = visit.browser_session_id else {
+            return Ok(());
+        };
+        self.access
+            .call_owner(self.notices.as_ref(), self.bot, visit.host, browser_session)
+            .await
+            .map_err(browser_refusal)
+    }
+
+    fn allows_scripts(&self) -> bool {
+        false
     }
 }
 

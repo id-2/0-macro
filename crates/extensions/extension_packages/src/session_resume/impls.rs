@@ -376,7 +376,10 @@ impl SessionResume {
                 host.storage_delete(&qkey).await?;
                 continue;
             };
-            if matches!(marker.status, ResumeStatus::Paused | ResumeStatus::Cancelled) {
+            if matches!(
+                marker.status,
+                ResumeStatus::Paused | ResumeStatus::Cancelled
+            ) {
                 host.storage_delete(&qkey).await?;
                 continue;
             }
