@@ -6,7 +6,7 @@
 
 import type { ChatCardProps, Host, ObjectRef } from '@rox-one/extension-sdk';
 import { createResource, createSignal, Show } from 'solid-js';
-import { type TemplatePick, TemplateGallery } from './template-gallery';
+import { TemplateGallery, type TemplatePick } from './template-gallery';
 import { loadTemplateDeck } from './templates';
 
 export const DECK_FILE_TYPE = 'oddeck';
@@ -64,32 +64,52 @@ export function TemplatePickerCard(
 }
 
 type Deck = { ref: ObjectRef<'document'>; opened: boolean };
+/** A stored deck record: a claim while one card creates the deck, then the deck. */
+type StoredDeck = Partial<Deck> & { claimedAt?: number };
+
+/** How long a card waits for the deck another card is creating. */
+const CLAIM_WAIT_MS = 30_000;
+const CLAIM_POLL_MS = 1000;
 
 /**
- * The deck of one `create-deck` call, created on the first showing of its
- * card and remembered by call id, so a reload or a second tab shows the same
- * document instead of making another.
+ * The deck of one `create-deck` call, stored under `key`. The first card to
+ * claim the key (the claim's write is revision 1) creates the document; any
+ * other showing, in this tab or another, waits for that deck instead of
+ * making a second one.
  */
 async function deckOf(
   host: Host,
-  callId: string,
+  key: string,
   request: CreateResult
 ): Promise<Deck> {
-  const key = `decks/${callId}`;
-  const known = (await host.storage.get(key)) as Deck | undefined;
-  if (known) return known;
-  if (!host.documents) throw new Error('documentCreate is not available');
-  const html = await loadTemplateDeck(request.templateId);
-  if (html === undefined) throw new Error('unknown template');
-  const ref = await host.documents.create({
-    name: request.title,
-    fileType: DECK_FILE_TYPE,
-    bytes: new TextEncoder().encode(html),
-  });
-  const deck = { ref, opened: false };
-  await host.storage.set(key, deck);
-  return deck;
+  const known = (await host.storage.get<StoredDeck>(key))?.value;
+  if (known?.ref) return { ref: known.ref, opened: known.opened === true };
+  if (!known) {
+    const claim = await host.storage.set(key, { claimedAt: Date.now() });
+    if (claim.revision === 1) {
+      if (!host.documents) throw new Error('documentCreate is not available');
+      const html = await loadTemplateDeck(request.templateId);
+      if (html === undefined) throw new Error('unknown template');
+      const ref = await host.documents.create({
+        name: request.title,
+        fileType: DECK_FILE_TYPE,
+        bytes: new TextEncoder().encode(html),
+      });
+      // Unconditional: a later claim by another card (revision 2 and on) only waits.
+      await host.storage.set(key, { ref, opened: false });
+      return { ref, opened: false };
+    }
+  }
+  for (let waited = 0; waited < CLAIM_WAIT_MS; waited += CLAIM_POLL_MS) {
+    await sleep(CLAIM_POLL_MS);
+    const stored = (await host.storage.get<StoredDeck>(key))?.value;
+    if (stored?.ref) return { ref: stored.ref, opened: stored.opened === true };
+  }
+  throw new Error('the deck was not created');
 }
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * The created deck. Rox opens it beside the chat the first time; once that
@@ -110,14 +130,13 @@ export function DeckCard(props: ChatCardProps<unknown>) {
       setOpenFailed(true);
     }
   };
+  // `taskKey` is unique across chats; `callId` only within one.
+  const key = () => `decks/${props.taskKey ?? props.callId}`;
   const [deck] = createResource(async () => {
     try {
-      const made = await deckOf(props.host, props.callId, request());
+      const made = await deckOf(props.host, key(), request());
       if (!made.opened) {
-        await props.host.storage.set(`decks/${props.callId}`, {
-          ...made,
-          opened: true,
-        });
+        await props.host.storage.set(key(), { ...made, opened: true });
         await open(made.ref);
       }
       return made;

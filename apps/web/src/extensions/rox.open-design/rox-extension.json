@@ -75,7 +75,7 @@
     {
       "kind": "agentTool",
       "id": "choose-template",
-      "titleKey": "tool_choose-template_title",
+      "titleKey": "tool_choose_template_title",
       "description": "Show the person a gallery of Open Design presentation templates in the chat when they ask for a new presentation (slides, deck) and have not named a template or asked you to pick one yourself. The person picks one; the pick arrives once as the next input of this session with the template id and the topic. Then call create-deck with that template id. Do not call it to change an existing deck.",
       "hint": "readonly",
       "idempotent": true,
@@ -164,7 +164,7 @@
     {
       "kind": "agentTool",
       "id": "create-deck",
-      "titleKey": "tool_create-deck_title",
+      "titleKey": "tool_create_deck_title",
       "description": "Create a new Open Design presentation (an .oddeck document) from a template and open it in the editor beside this chat. Use the template id the person picked in the gallery, or one you chose when they asked you to pick. The deck starts as the template's example slides. The result holds the document id.",
       "hint": "write",
       "inputSchema": {
@@ -220,9 +220,7 @@
         ],
         "additionalProperties": false
       },
-      "requires": [
-        "documents.write"
-      ],
+      "requires": [],
       "limits": {
         "timeoutMs": 30000,
         "maxResultBytes": 4096

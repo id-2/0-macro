@@ -17,10 +17,7 @@ import type {
   RuntimeExtensionEntry,
 } from '../core/types';
 import type { BrokerTransport, PackagePolicy } from '../primitives/broker';
-import type {
-  DocumentCreator,
-  SplitOpener,
-} from '../primitives/package-host';
+import type { DocumentCreator, SplitOpener } from '../primitives/package-host';
 import type { StyleTargetSurface } from '../primitives/style-slots';
 
 /**

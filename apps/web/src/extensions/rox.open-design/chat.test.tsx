@@ -5,7 +5,8 @@ import { DeckCard, TemplatePickerCard } from './chat';
 import { loadTemplateDeck } from './templates';
 
 function fakeHost() {
-  const stored = new Map<string, unknown>();
+  // Host.storage as the SDK: values with revisions, a conditional set.
+  const stored = new Map<string, { value: unknown; revision: number }>();
   const openBeside = vi.fn(async () => {});
   const create = vi.fn(
     async (request: {
@@ -22,8 +23,20 @@ function fakeHost() {
     ui: { t: (key: string) => key, openBeside },
     storage: {
       get: async (key: string) => stored.get(key),
-      set: async (key: string, value: unknown) => {
-        stored.set(key, value);
+      set: async (
+        key: string,
+        value: unknown,
+        options?: { ifRevision?: number }
+      ) => {
+        const current = stored.get(key)?.revision ?? 0;
+        if (
+          options?.ifRevision !== undefined &&
+          options.ifRevision !== current
+        ) {
+          throw new Error('invalid_input');
+        }
+        stored.set(key, { value, revision: current + 1 });
+        return { revision: current + 1 };
       },
     },
     documents: { create },
@@ -98,6 +111,23 @@ describe('DeckCard', () => {
     fireEvent.click(button);
     await waitFor(() => expect(openBeside).toHaveBeenCalledTimes(2));
     expect(openBeside).toHaveBeenLastCalledWith(deckRef, session);
+  }, 60_000);
+
+  it('makes one deck when two cards of the same call show at once', async () => {
+    const { host, openBeside, create } = fakeHost();
+    const views = [1, 2].map(() =>
+      render(() => (
+        <DeckCard host={host} callId="c" result={created} target={session} />
+      ))
+    );
+    for (const view of views) {
+      await waitFor(
+        () => view.getByRole('button', { name: 'card_open_editor' }),
+        { timeout: 30_000 }
+      );
+    }
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(openBeside).toHaveBeenCalledTimes(1);
   }, 60_000);
 
   it('reports a deck it could not create', async () => {
