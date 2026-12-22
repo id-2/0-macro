@@ -1,15 +1,16 @@
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { getWebOrigin } from '@core/util/webOrigin';
 import Down from '@icon/system/regular/arrow-down.svg';
 import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg';
 import Up from '@icon/system/regular/arrow-up.svg';
 import Permalink from '@icon/system/regular/link.svg';
 import Link from '@icon/system/regular/link-simple.svg';
+import ListChecks from '@icon/system/regular/list-checks.svg';
 import Pencil from '@icon/system/regular/pencil-simple.svg';
 import Plus from '@icon/system/regular/plus.svg';
 import Indent from '@icon/system/regular/text-indent.svg';
 import Outdent from '@icon/system/regular/text-outdent.svg';
-import { storageServiceClient } from '@service-storage/client';
 import { useNavigate } from '@solidjs/router';
 import { Button, Input } from '@ui';
 import type { LexicalEditor } from 'lexical';
@@ -17,11 +18,18 @@ import { createMemo, createSignal, onMount, Show } from 'solid-js';
 import { BlockNoteEditor } from './BlockNotes';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockPropertiesButton } from './BlockWorkspace';
+import {
+  $canConvertToTask,
+  convertBlockToTask,
+  registerBlockObject,
+  registerTask,
+} from './block-object-commands';
 import type { OutlineBlock } from './block-outline';
 import {
   $outlineLink,
   $outlineObject,
   $outlineOptions,
+  $uniqueTarget,
   applyOutlineChange,
   type OutlineMove,
 } from './outline-edit';
@@ -98,6 +106,13 @@ export function OutlineActions(props: {
     const row = props.row;
     return props.editor.getEditorState().read(() => $outlineObject(row));
   });
+  const convertible = createMemo(() => {
+    const row = props.row;
+    return props.editor.getEditorState().read(() => {
+      const node = $uniqueTarget(row);
+      return !!node && $canConvertToTask(node);
+    });
+  });
   let editButton: HTMLButtonElement | undefined;
   let insertButton: HTMLButtonElement | undefined;
   const options = createMemo(() => {
@@ -130,10 +145,7 @@ export function OutlineActions(props: {
       props.onMissing();
       return;
     }
-    const result = await storageServiceClient.registerDocumentObject({
-      documentId: props.documentId,
-      ...target,
-    });
+    const result = await registerBlockObject(props.documentId, target);
     if (result.isOk()) return result.value.objectId;
     setCopy('failed');
   }
@@ -147,6 +159,19 @@ export function OutlineActions(props: {
     } catch {
       setCopy({ url });
     }
+  }
+  function convertToTask() {
+    const row = props.row;
+    // The row must still name its block; a stale row converts nothing.
+    const key = props.editor
+      .getEditorState()
+      .read(() => $uniqueTarget(row)?.getKey());
+    const nodeId = key && convertBlockToTask(props.editor, key);
+    if (!nodeId) return props.onMissing();
+    fireAndForget(
+      registerTask(props.documentId, nodeId),
+      'block-object-convert'
+    );
   }
   async function openAsPage() {
     const id = await objectId();
@@ -272,6 +297,17 @@ export function OutlineActions(props: {
                 >
                   <Permalink />
                 </Button>
+                <Show when={convertible()}>
+                  <Button
+                    size="icon-md"
+                    variant="ghost"
+                    aria-label={t('markdownEditor.convertToTask')}
+                    tooltip={t('markdownEditor.convertToTask')}
+                    onClick={convertToTask}
+                  >
+                    <ListChecks />
+                  </Button>
+                </Show>
                 <Button
                   size="icon-md"
                   variant="ghost"

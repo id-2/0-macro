@@ -69,6 +69,36 @@ export async function writeClipboardData(
     .catch(() => false);
 }
 
+async function textBlob(text: Promise<string>) {
+  return new Blob([await text], { type: 'text/plain' });
+}
+
+/**
+ * Copies text that is still loading. The clipboard write starts before the
+ * text resolves so it keeps the gesture's user activation. Nothing is copied
+ * when `text` rejects.
+ */
+export async function copyPendingText(text: Promise<string>): Promise<boolean> {
+  const clipboard = navigator.clipboard;
+  if (!clipboard) return false;
+  if (typeof ClipboardItem !== 'undefined' && clipboard.write) {
+    const write = clipboard.write([
+      new ClipboardItem({ 'text/plain': textBlob(text) }),
+    ]);
+    try {
+      await write;
+      return true;
+    } catch {
+      // Fall through to writeText once the text is known.
+    }
+  }
+  try {
+    return await writeClipboardData({ 'text/plain': await text });
+  } catch {
+    return false;
+  }
+}
+
 const EMPTY_RESULT: ExtractedEntries = {
   fileEntries: [],
   directoryEntries: [],

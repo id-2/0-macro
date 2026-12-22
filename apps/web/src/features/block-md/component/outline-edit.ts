@@ -46,7 +46,7 @@ type Change =
 
 /** The row's node when its id names only that block, so a link to the id
  * still finds it after reload. */
-function $uniqueTarget(row: OutlineBlock) {
+export function $uniqueTarget(row: OutlineBlock) {
   if (!row.id || !$isOutlineTarget(row)) return;
   for (const { node } of $dfsIterator()) {
     if ($getId(node) === row.id && node.getKey() !== row.key) return;
