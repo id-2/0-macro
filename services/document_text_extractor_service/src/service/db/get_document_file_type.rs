@@ -16,10 +16,7 @@ pub async fn get_document_file_type(
     .fetch_one(db)
     .await?;
 
-    match file_type {
-        None => Ok(None),
-        Some(ft) => FileType::from_str(&ft)
-            .map(Some)
-            .map_err(|e| anyhow::anyhow!("invalid fileType value '{}': {}", ft, e)),
-    }
+    // A file type only an extension knows has no text to extract, like a
+    // document without a type.
+    Ok(file_type.and_then(|ft| FileType::from_str(&ft).ok()))
 }

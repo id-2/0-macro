@@ -39,6 +39,17 @@ pub struct Visit<'a> {
     pub revision: i64,
 }
 
+/// The agent asks its owner to take the browser over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OwnerAsk<'a> {
+    /// Names the request; the same in its reminder.
+    pub request_id: &'a str,
+    /// What the owner is asked to do, in the agent's words.
+    pub reason: &'a str,
+    /// Whether they were asked before and have not come.
+    pub reminder: bool,
+}
+
 /// The rules of one caller's sessions. Asked anew before every step.
 pub trait BrowserAccess: Send + Sync {
     /// What a session opened now may load.
@@ -68,6 +79,13 @@ pub trait BrowserAccess: Send + Sync {
     /// Tell the owner a session waits for them to watch.
     fn call_owner(&self, visit: Visit<'_>)
     -> impl Future<Output = Result<(), PackageError>> + Send;
+
+    /// Tell the owner the agent asks them to take the browser over.
+    fn ask_owner(
+        &self,
+        visit: Visit<'_>,
+        ask: OwnerAsk<'_>,
+    ) -> impl Future<Output = Result<(), PackageError>> + Send;
 
     /// Whether the agent may run scripts of its own. A script reads the logins
     /// a page keeps in storage, and changes a site however it is asked about.
@@ -109,6 +127,10 @@ impl BrowserAccess for ListedHosts {
     }
 
     async fn call_owner(&self, _: Visit<'_>) -> Result<(), PackageError> {
+        Ok(())
+    }
+
+    async fn ask_owner(&self, _: Visit<'_>, _: OwnerAsk<'_>) -> Result<(), PackageError> {
         Ok(())
     }
 

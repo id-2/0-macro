@@ -1,0 +1,56 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.open-design",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "file-code",
+    "categories": ["documents", "editor"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.2", "below": "0.3.0" },
+    "requires": ["documentProvider"]
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extOpenDesign", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "documentProvider",
+      "id": "deck",
+      "titleKey": "provider_deck",
+      "formats": [{ "fileType": "oddeck", "version": 1 }],
+      "capabilities": ["preview", "edit", "export", "templates"],
+      "handler": "deckEditor"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "optional": false,
+      "scope": { "kind": "entities", "objectTypes": ["document"] }
+    },
+    {
+      "capability": "documents.write",
+      "reasonKey": "perm_documents_write_reason",
+      "optional": true,
+      "scope": { "kind": "entities", "objectTypes": ["document"] }
+    }
+  ],
+  "license": "Apache-2.0",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/nexu-io/open-design",
+      "commit": "ed27ee546ea8a3a99e8842dbf118c4ecce8073e1",
+      "path": "apps/web/src/edit-mode",
+      "license": "Apache-2.0"
+    }
+  }
+}

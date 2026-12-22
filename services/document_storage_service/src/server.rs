@@ -2127,6 +2127,39 @@ async fn run_server() -> anyhow::Result<()> {
             )),
             message_service.clone(),
         );
+    // Bots' browsers, where Cloudflare's are configured. Sessions, requests and
+    // charges are in the database, so any instance answers for any browser.
+    let bot_browsers = crate::bot_browsers::compose(
+        &db,
+        rox_kms::AwsKms::new(&aws_config),
+        config.bot_browser_login_kms_key_id.value(),
+    )?;
+    let browser_runtime = crate::bot_browsers::cloudflare(
+        config.bot_browser_cloudflare_account_id.value(),
+        config.bot_browser_cloudflare_api_token.value(),
+    );
+    let browser_service = browser_runtime.map(|runtime| {
+        crate::bot_browsers::connect(
+            &db,
+            &bot_browsers,
+            runtime,
+            notification_ingress_service.clone(),
+            connectors
+                .as_ref()
+                .map(|composed| composed.connectors.clone()),
+            config.bot_browser_price_per_hour_micros,
+        )
+    });
+    if let Some(service) = &browser_service {
+        consumer_tracker.spawn(
+            service
+                .clone()
+                .look_after(consumer_cancellation_token.clone()),
+        );
+    }
+    let open_browsers = browser_service
+        .clone()
+        .map(|service| -> Arc<dyn bots_core::browser_access::ports::OpenBrowsers> { service });
     let bot_changes = crate::bot_changes::compose(
         &db,
         bots_service.clone(),
@@ -2143,16 +2176,12 @@ async fn run_server() -> anyhow::Result<()> {
             .coding_agent_tool_context
             .sessions
             .clone(),
+        open_browsers.clone(),
     );
     consumer_tracker.spawn(crate::bot_changes::finish_deletions(
         bot_changes.lifecycle.clone(),
         consumer_cancellation_token.clone(),
     ));
-    let bot_browsers = crate::bot_browsers::compose(
-        &db,
-        rox_kms::AwsKms::new(&aws_config),
-        config.bot_browser_login_kms_key_id.value(),
-    )?;
     let rox_agent_tools = agent_tools::tools_for(agent_tools::AiHost::ChannelBot);
     let conversation_access = Arc::new(
         channel_bots_outbound::conversation::EntityAccessConversation(
@@ -2613,11 +2642,29 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         extensions_platform.catalog(),
     );
-    let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
-        extensions_platform.management_with_tools(extensions_tools),
-        extensions_platform.tool_decision(),
-        dss_auth_key.as_ref(),
-    );
+    let extensions_management = extensions_platform.management_with_tools(extensions_tools);
+    let extensions_decision = extensions_platform.tool_decision();
+    // The agents that run elsewhere, bots' turns and routines' runs among them,
+    // get a personal bot's browser through the same link.
+    let extensions_agent_link = match &browser_service {
+        Some(service) => {
+            let with_browser = Arc::new(crate::bot_browsers::WithBrowser {
+                extensions: extensions_management,
+                decision: extensions_decision,
+                browser: Arc::new(crate::bot_browsers::BrowserTools::new(service.clone())),
+            });
+            extensions::inbound::agent_link::agent_link_router(
+                with_browser.clone(),
+                with_browser,
+                dss_auth_key.as_ref(),
+            )
+        }
+        None => extensions::inbound::agent_link::agent_link_router(
+            extensions_management,
+            extensions_decision,
+            dss_auth_key.as_ref(),
+        ),
+    };
     let extensions_curator_queue_state =
         extensions::inbound::http::curator_queue::CuratorQueueRouterState {
             queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
@@ -3705,6 +3752,9 @@ async fn run_server() -> anyhow::Result<()> {
             authorization_state: authorization_state.clone(),
             pool: db.clone(),
             task_dedup_service,
+            document_objects: Arc::new(
+                documents_outbound::pg_document_objects::PgDocumentObjects::new(db.clone()),
+            ),
             lexical_client: lexical_client.clone(),
             creator: document_creator,
             ai_editing: document_ai_editing,
@@ -3758,7 +3808,16 @@ async fn run_server() -> anyhow::Result<()> {
             authorization_state.clone(),
         ),
         bot_browser_access_state: bots_inbound::browser_access::BrowserAccessRouterState::new(
-            bot_browsers.access,
+            crate::bot_browsers::owners_access(&db, open_browsers)?,
+            authorization_state.clone(),
+        ),
+        bot_browser_screens_state: bots_inbound::browser_screens::BrowserScreensRouterState::new(
+            Arc::new(bots_core::browser_screens::BrowserScreens::new(
+                bot_browsers.access,
+                browser_service.map(
+                    |service| -> Arc<dyn bots_core::browser_screens::BrowserControl> { service },
+                ),
+            )),
             authorization_state.clone(),
         ),
         harnesses_state: harnesses_inbound::axum_router::HarnessesRouterState::new(

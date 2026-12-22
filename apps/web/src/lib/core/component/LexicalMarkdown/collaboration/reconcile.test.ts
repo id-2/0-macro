@@ -1,7 +1,17 @@
 import { loroSyncState } from '@core/component/LexicalMarkdown/utils';
 import {
+  $createListItemNode,
+  $createListNode,
+  $isListItemNode,
+  $isListNode,
+  type ListItemNode,
+  type ListNode,
+} from '@lexical/list';
+import {
   $createDocumentCardNode,
+  $getId,
   $isDocumentCardNode,
+  $setId,
   $updateAllNodeIds,
   DocumentCardNode,
   type NodeIdMappings,
@@ -14,6 +24,7 @@ import {
   $isElementNode,
   $parseSerializedNode,
   createEditor,
+  type LexicalEditor,
   type SerializedEditorState,
   type SerializedLexicalNode,
 } from 'lexical';
@@ -462,4 +473,142 @@ describe('$reconcileLexicalState', () => {
       });
     }
   );
+});
+
+describe('$reconcileLexicalState with a block that changed type', () => {
+  function editorWith(build: () => void) {
+    const editor = createEditor({
+      namespace: 'reconcile-kind',
+      nodes: SupportedNodeTypes,
+      onError: (error) => {
+        throw error;
+      },
+    });
+    const mappings: NodeIdMappings = {
+      idToNodeKeyMap: new Map(),
+      nodeKeyToIdMap: new Map(),
+    };
+    editor.update(
+      () => {
+        build();
+        $updateAllNodeIds(mappings);
+      },
+      { discrete: true }
+    );
+    return { editor, mappings };
+  }
+
+  /** What a peer holding the same document writes after `edit`. */
+  function peerEdit(editor: LexicalEditor, edit: () => void) {
+    const peer = createEditor({
+      namespace: 'reconcile-kind-peer',
+      nodes: SupportedNodeTypes,
+      onError: (error) => {
+        throw error;
+      },
+    });
+    peer.setEditorState(
+      peer.parseEditorState(editor.getEditorState().toJSON())
+    );
+    peer.update(edit, { discrete: true });
+    return structuredClone(
+      loroSyncState(peer.getEditorState())
+    ) as SerializedEditorState;
+  }
+
+  function receive(
+    editor: LexicalEditor,
+    mappings: NodeIdMappings,
+    remote: SerializedEditorState
+  ) {
+    editor.update(
+      () =>
+        $reconcileLexicalState(
+          editor.getEditorState().toJSON(),
+          remote,
+          mappings,
+          () => '1'
+        ),
+      { discrete: true }
+    );
+  }
+
+  function outline(editor: LexicalEditor) {
+    return editor.read(() =>
+      $getRoot()
+        .getChildren()
+        .map((block) =>
+          $isListNode(block)
+            ? block.getChildren().map((item) => item.getTextContent())
+            : `${block.getType()}:${block.getTextContent()}`
+        )
+    );
+  }
+
+  it('moves a paragraph converted to a task into the checklist once', () => {
+    const { editor, mappings } = editorWith(() => {
+      $getRoot().append(
+        $createParagraphNode().append($createTextNode('a')),
+        $createListNode('check').append(
+          $createListItemNode(false).append($createTextNode('b'))
+        )
+      );
+    });
+    const id = editor.read(() => $getId($getRoot().getFirstChildOrThrow()));
+
+    receive(
+      editor,
+      mappings,
+      peerEdit(editor, () => {
+        const paragraph = $getRoot().getFirstChildOrThrow();
+        const list = paragraph.getNextSibling();
+        if (!$isElementNode(paragraph) || !$isListNode(list)) throw new Error();
+        const item = $createListItemNode(false).append(
+          ...paragraph.getChildren()
+        );
+        $setId(item, id!);
+        list.getFirstChildOrThrow().insertBefore(item);
+        paragraph.remove();
+      })
+    );
+
+    expect(outline(editor)).toEqual([['a', 'b']]);
+    editor.read(() => {
+      const item = $getRoot().getFirstChildOrThrow<ListNode>().getFirstChild();
+      expect($isListItemNode(item)).toBe(true);
+      expect($getId(item!)).toBe(id);
+    });
+  });
+
+  it('turns a task converted back into a paragraph out of its checklist', () => {
+    const { editor, mappings } = editorWith(() => {
+      $getRoot().append(
+        $createListNode('check').append(
+          $createListItemNode(false).append($createTextNode('a')),
+          $createListItemNode(false).append($createTextNode('b'))
+        )
+      );
+    });
+    const id = editor.read(() =>
+      $getId($getRoot().getFirstChildOrThrow<ListNode>().getFirstChildOrThrow())
+    );
+
+    receive(
+      editor,
+      mappings,
+      peerEdit(editor, () => {
+        const list = $getRoot().getFirstChildOrThrow<ListNode>();
+        const item = list.getFirstChildOrThrow<ListItemNode>();
+        const paragraph = $createParagraphNode().append(...item.getChildren());
+        $setId(paragraph, id!);
+        list.insertBefore(paragraph);
+        item.remove();
+      })
+    );
+
+    expect(outline(editor)).toEqual(['paragraph:a', ['b']]);
+    expect(editor.read(() => $getId($getRoot().getFirstChildOrThrow()))).toBe(
+      id
+    );
+  });
 });

@@ -12,7 +12,7 @@ use std::str::FromStr;
 /// The SDK version this build implements. A new host feature is an additive
 /// bump inside 0.2, so every release pinned `below 0.3.0` stays compatible;
 /// the feature itself is announced in [`HOST_FEATURES`].
-pub const SDK_VERSION: &str = "0.2.1";
+pub const SDK_VERSION: &str = "0.2.3";
 
 /// The newest manifest format this build reads, versioned apart from the SDK.
 /// A manifest without `compatibility.manifestFormat` is format 1, the format
@@ -21,7 +21,16 @@ pub const MANIFEST_FORMAT: u32 = 1;
 
 /// The host features this build provides. A release names the ones it needs
 /// in `compatibility.requires`; any other name refuses it.
-pub const HOST_FEATURES: &[&str] = &[];
+pub const HOST_FEATURES: &[&str] = &[DOCUMENT_PROVIDER_FEATURE, TASK_RUNS_FEATURE];
+
+/// The host feature of the `documentProvider` contribution kind. A manifest
+/// that declares one names it in `compatibility.requires`, so an older host
+/// refuses the release from the signed index instead of failing to decode it.
+pub const DOCUMENT_PROVIDER_FEATURE: &str = "documentProvider";
+
+/// The host feature of `Host.tasks`: a `backgroundTask` started on demand,
+/// with progress and cancel, that outlives the view that started it.
+pub const TASK_RUNS_FEATURE: &str = "taskRuns";
 
 /// An exact semantic version, such as `0.1.0` or `1.2.3-beta.1`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Type)]

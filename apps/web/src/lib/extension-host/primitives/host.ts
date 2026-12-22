@@ -8,12 +8,15 @@
  */
 import { fireAndForget } from '@core/util/fireAndForget';
 import type {
+  BackgroundTaskHandler,
   ComposerRole,
   ComposerSourceRequest,
   ComposerSourceRow,
+  DocumentFormat,
   ObjectRef,
   SidebarGroupProjection,
   SidebarTarget,
+  TaskRun,
 } from '@rox-one/extension-sdk';
 import {
   type Component,
@@ -36,6 +39,7 @@ import {
   missingGrants,
   missingHandlers,
   sameEnabledParts,
+  TASK_RUN_CAP_MS,
 } from '../core/rules';
 import type {
   ContributionKind,
@@ -76,6 +80,7 @@ import { settle } from './settle';
 import { createSidebarGroupRegistry } from './sidebar-groups';
 import { createSlotRuntime, type SlotRuntime } from './slots';
 import { createStyleSlotManager } from './style-slots';
+import { createTaskRuns, type TaskExecutor } from './task-runs';
 
 export type { CardAnswerRequest } from './card-answers';
 export type { PackageHost } from './registration';
@@ -98,6 +103,14 @@ export type SidebarGroupResult = {
 };
 
 const EMPTY_PROJECTION: SidebarGroupProjection = { groups: [] };
+
+/** The `documentProvider` that opens one file type. */
+export type DocumentProviderMatch = {
+  row: RegistryRow<'documentProvider'>;
+  format: DocumentFormat;
+  /** The package holds `documents.write`. */
+  canWrite: boolean;
+};
 
 export type ExtensionHost = {
   health(id: PackageId): ExtensionHealth | undefined;
@@ -144,6 +157,12 @@ export type ExtensionHost = {
   ): Promise<SidebarGroupResult>;
   /** `slot` places and `contentTransform` lists; empty while the surfaces flag is off. */
   slots: SlotRuntime;
+  /**
+   * The live `documentProvider` declaring `fileType`, the format it matched
+   * and whether its package holds `documents.write`. Independent of the
+   * surfaces flag: an enabled provider opens its documents with the flag off.
+   */
+  documentProviderFor(fileType: string): DocumentProviderMatch | undefined;
   /** Live `composerSource` rows of one menu, in key order; empty while the surfaces flag is off. */
   composerSourcesFor(
     role: ComposerRole
@@ -163,6 +182,14 @@ export type ExtensionHost = {
   registerRuntimeEntry(entry: RuntimeExtensionEntry): Promise<void>;
   /** Unregisters a runtime extension entry and hot-unloads it if currently enabled. */
   unregisterRuntimeEntry(id: PackageId, version?: string): Promise<void>;
+  /** The on-demand `backgroundTask` run a package started under `key`. */
+  taskRun(packageId: PackageId, key: string): TaskRun | undefined;
+  watchTaskRun(
+    packageId: PackageId,
+    key: string,
+    listener: (run: TaskRun) => void
+  ): () => void;
+  cancelTaskRun(packageId: PackageId, key: string): void;
   /** Test and diagnostics only: listeners on the in-tab bus. */
   busListeners(): number;
   dispose(): Promise<void>;
@@ -183,6 +210,7 @@ export function createExtensionHost(
   const healthState = health.state;
   const setHealth = health.set;
   const fail = health.fail;
+  const taskRuns = createTaskRuns();
   const styleSlots = services.styleSurface
     ? createStyleSlotManager(services.styleSurface)
     : undefined;
@@ -324,6 +352,8 @@ export function createExtensionHost(
     setHealth(record.manifest.id, record.manifest.version, {
       state: 'deactivating',
     });
+    // Runs stop first: one that ends during `deactivate` must not count as done.
+    taskRuns.cancelPackage(record.manifest.id);
     const deactivate = active.module.deactivate;
     if (deactivate) {
       const result = await settle(
@@ -454,6 +484,7 @@ export function createExtensionHost(
         ? (key, value) => services.settings!.set!(id, key, value)
         : undefined,
       onDispose: (key, dispose) => scope.add(key, dispose),
+      tasks: taskRuns.forPackage(id, executeTask(id), scope.signal),
     });
 
     const activateFn = module.activate;
@@ -525,6 +556,56 @@ export function createExtensionHost(
     if (!limitReached) return;
     await disable(record.manifest.id, 'error-limit', 'suspended');
   };
+
+  /**
+   * Runs one on-demand `backgroundTask` of an active package. Not under
+   * `HOST_TIME_CAP_MS`: a run may take up to `TASK_RUN_CAP_MS`. A cancel is
+   * not a package error; a timeout or a throw counts like any handler's.
+   */
+  const executeTask =
+    (packageId: PackageId): TaskExecutor =>
+    async (taskId, run) => {
+      const record = records.get(packageId);
+      const active = record?.active;
+      const contribution = record?.manifest.contributions.find(
+        (c) => c.kind === 'backgroundTask' && c.id === taskId
+      );
+      if (
+        !record ||
+        !active ||
+        contribution?.kind !== 'backgroundTask' ||
+        contribution.runsOn !== 'web' ||
+        !isContributionEnabled(contribution, record.enabled, services.platform)
+      )
+        return { ok: false, reason: 'not_found' };
+      // The grant and the local package policy, as for any host call.
+      if (!contribution.requires.every((c) => active.host.permissions.has(c)))
+        return { ok: false, reason: 'forbidden' };
+      const handler = active.module.handlers[contribution.handler];
+      if (typeof handler !== 'function')
+        return { ok: false, reason: 'not_found' };
+      const result = await settle(
+        () => (handler as unknown as BackgroundTaskHandler)(active.host, run),
+        Math.min(
+          record.manifest.limits?.backgroundTaskTimeoutMs ?? TASK_RUN_CAP_MS,
+          TASK_RUN_CAP_MS
+        )
+      );
+      if (result.ok) return { ok: true, result: result.value };
+      const reason = result.timeout ? 'timeout' : 'threw';
+      if (run.signal.aborted || record.active !== active)
+        return { ok: false, reason };
+      await suspendIfNeeded(
+        record,
+        fail(
+          record,
+          result.timeout ? 'HANDLER_TIMEOUT' : 'HANDLER_THREW',
+          result.error,
+          taskId
+        )
+      );
+      return { ok: false, reason };
+    };
 
   /** Runs one handler of an active package in isolation. */
   const runHandler = async <A extends unknown[]>(
@@ -885,6 +966,27 @@ export function createExtensionHost(
         (row) =>
           agentToolName(row.packageId, row.contribution.tool) === toolName
       ),
+    documentProviderFor: (fileType) => {
+      // Not behind `surfacesEnabled`: a document provider is a stable surface.
+      // The manifest check keeps one provider per file type in a profile.
+      for (const row of sortedRows('documentProvider')) {
+        const format = row.contribution.formats.find(
+          (f) => f.fileType === fileType
+        );
+        if (
+          !format ||
+          !['enabled', 'loading', 'active'].includes(
+            healthState[row.packageId]?.state ?? ''
+          ) ||
+          slotRuntime.isOff(row.key)
+        )
+          continue;
+        const granted =
+          records.get(row.packageId)?.enabled.grantedCapabilities ?? [];
+        return { row, format, canWrite: granted.includes('documents.write') };
+      }
+      return undefined;
+    },
     composerSourcesFor: (role) => {
       if (!surfacesEnabled()) return [];
       return sortedRows('composerSource')
@@ -970,6 +1072,10 @@ export function createExtensionHost(
         await disable(id, 'disabled');
       });
     },
+    taskRun: (packageId, key) => taskRuns.get(packageId, key),
+    watchTaskRun: (packageId, key, listener) =>
+      taskRuns.watch(packageId, key, listener),
+    cancelTaskRun: (packageId, key) => taskRuns.cancel(packageId, key),
     busListeners: () => bus.listenerCount(),
     dispose: async () => {
       await applying;

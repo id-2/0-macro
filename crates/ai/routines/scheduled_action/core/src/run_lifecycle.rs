@@ -116,7 +116,7 @@ impl RunStatus {
         };
         if let Some(halt) = error.downcast_ref::<RunHalted>() {
             return match halt {
-                RunHalted::ApprovalExpired => Self::Expired,
+                RunHalted::ApprovalExpired | RunHalted::NeedsLogin => Self::Expired,
                 RunHalted::SpendCapReached => Self::LimitReached,
                 RunHalted::BotPaused => Self::Cancelled,
             };
@@ -164,6 +164,9 @@ impl RunStatus {
 pub enum RunHalted {
     #[error("An approval this run asked for wasn't given in time.")]
     ApprovalExpired,
+    /// Nobody came to the browser its bot asked for help in.
+    #[error("Sign-in needed: nobody signed in to the website this run's bot was on in time.")]
+    NeedsLogin,
     #[error("This run reached its spending cap.")]
     SpendCapReached,
     #[error("This run stopped because its bot was paused.")]

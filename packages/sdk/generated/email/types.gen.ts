@@ -120,7 +120,7 @@ export type AgentMailboxErrorBody = {
 /**
  * Why a request was refused, stable for callers to match on.
  */
-export type AgentMailboxErrorCode = 'not_found' | 'not_an_agent' | 'not_in_channel' | 'send_queue_full' | 'send_in_progress' | 'too_many_expectations' | 'invalid' | 'provider_rejected' | 'provider_unavailable' | 'internal';
+export type AgentMailboxErrorCode = 'not_found' | 'not_an_agent' | 'not_in_channel' | 'send_queue_full' | 'send_in_progress' | 'too_many_expectations' | 'address_revoked' | 'invalid' | 'provider_rejected' | 'provider_unavailable' | 'internal';
 
 /**
  * The caller's mailbox, with the fake-provider notice when there is one.
@@ -134,6 +134,11 @@ export type AgentMailboxResponse = {
      * `"fake vendor, not live"` when a fake provider serves this deployment.
      */
     notice?: string | null;
+    /**
+     * When the address was revoked: its mail stays readable, but it sends
+     * nothing and takes no new mail. Absent while it is active.
+     */
+    revokedAt?: string | null;
     /**
      * Whether the provider behind it is real.
      */

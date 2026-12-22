@@ -1045,13 +1045,20 @@ const ATTEMPT_FIELDS: [&str; 6] = [
 ];
 
 /// The hash of everything `action` does. What a connected app means by a field
-/// is its own business, so all of its arguments count.
+/// is its own business, so all of its arguments count. A step in the bot's
+/// browser counts by its site and what it names there, so that reading the page
+/// again doesn't undo its approval.
 fn digest(action: &Action) -> String {
     let mut content = action.content.clone();
     if !action.connected {
         drop_attempt_fields(&mut content);
         if let Some(body) = content.get_mut("body") {
             drop_attempt_fields(body);
+        }
+    }
+    if let Some(fields) = content.as_object_mut() {
+        for place in action.place_fields() {
+            fields.remove(*place);
         }
     }
 

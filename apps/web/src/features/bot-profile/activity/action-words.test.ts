@@ -68,6 +68,26 @@ it('names the website a page is on, not as somebody it reaches', () => {
   ).toBe('Open a web page · Website: a.example');
 });
 
+it('says where, on what and with what a bot acts on a website', () => {
+  setInterfaceLanguage('en');
+  const step: KeptAction = {
+    actionType: 'act_on_website',
+    summary: 'Act on a website at web:a.example: fill textbox "City" = "Oslo"',
+    details: { subject: 'fill textbox "City" = "Oslo"' },
+    recipients: ['web:a.example'],
+  };
+  expect(actionLine(step, name)).toBe(
+    'Act on a website · Website: a.example · fill textbox "City" = "Oslo"'
+  );
+  const fields = ['host', 'role', 'name', 'value'];
+  expect(fields.map((field) => fieldLabel([field], { content: {} }))).toEqual([
+    'Website',
+    'Role',
+    'Name',
+    'Value',
+  ]);
+});
+
 describe('fieldLabel', () => {
   it.each([
     ['en', 'Subject', 'Mailbox', 'Address'],

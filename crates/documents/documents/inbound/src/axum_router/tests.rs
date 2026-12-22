@@ -58,6 +58,7 @@ use super::{
 
 #[cfg(feature = "ai_tools")]
 mod design_files;
+mod document_objects;
 #[cfg(feature = "ai_tools")]
 mod presentation;
 mod sync_content;
@@ -1252,8 +1253,11 @@ fn test_state(
         service: document_service.clone(),
         access_service: Arc::new(access_service.clone()),
         authorization_state: RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
-        pool,
+        pool: pool.clone(),
         task_dedup_service: Arc::new(UnexpectedTaskDedup),
+        document_objects: Arc::new(
+            documents_outbound::pg_document_objects::PgDocumentObjects::new(pool.clone()),
+        ),
         lexical_client,
         creator,
         #[cfg(feature = "ai_tools")]

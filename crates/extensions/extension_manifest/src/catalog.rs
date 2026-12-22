@@ -157,7 +157,7 @@ pub struct SafeModeCatalogSurface {
     pub summary: String,
 }
 
-const ALL_CONTRIBUTION_KINDS: [ContributionKind; 18] = [
+const ALL_CONTRIBUTION_KINDS: [ContributionKind; 19] = [
     ContributionKind::Panel,
     ContributionKind::ObjectAction,
     ContributionKind::Command,
@@ -176,6 +176,7 @@ const ALL_CONTRIBUTION_KINDS: [ContributionKind; 18] = [
     ContributionKind::AgentSkill,
     ContributionKind::AgentInstructions,
     ContributionKind::McpServer,
+    ContributionKind::DocumentProvider,
 ];
 
 const ALL_COMPOSER_ROLES: [ComposerRole; 4] = [
@@ -263,7 +264,7 @@ fn contribution_surface(kind: ContributionKind) -> ContributionKindSurface {
         ),
         ContributionKind::BackgroundTask => (
             "server",
-            "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities.",
+            "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities; with runsOn web, a task the package starts on demand through Host.tasks.",
             &["id", "everySeconds", "requires", "handler"][..],
             "Stopped immediately on disable, revocation, expiry, or safe mode.",
             r##"{"kind":"backgroundTask","id":"refresh","everySeconds":300,"requires":["sessions.read"],"handler":"runRefresh"}"##,
@@ -343,6 +344,13 @@ fn contribution_surface(kind: ContributionKind) -> ContributionKindSurface {
             &["id", "titleKey", "url", "connection"][..],
             "Requires HTTPS and an enabled connection grant; disconnected servers are skipped.",
             r##"{"kind":"mcpServer","id":"docs-mcp","titleKey":"docsServer","url":"https://mcp.example.com/sse","connection":"docs"}"##,
+        ),
+        ContributionKind::DocumentProvider => (
+            "web",
+            "Editor or viewer for documents of declared file types, opened in the file pane of Chat, Drive and split layout (needs compatibility.requires documentProvider).",
+            &["id", "titleKey", "formats", "capabilities", "handler"][..],
+            "Edit mode needs the person's edit access and documents.write; otherwise preview. When off or disabled, the document opens in the built-in file view with its original download.",
+            r##"{"kind":"documentProvider","id":"deck","titleKey":"deckEditor","formats":[{"fileType":"html","version":1}],"capabilities":["preview","edit"],"handler":"deckEditor"}"##,
         ),
     };
     ContributionKindSurface {

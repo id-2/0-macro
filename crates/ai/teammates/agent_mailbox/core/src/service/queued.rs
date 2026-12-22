@@ -141,6 +141,10 @@ where
                 return self.put_off(due, retry_at, due.attempts).await;
             }
             SendReservation::KeyExpired => return self.fail(due, SendFailure::KeyExpired).await,
+            // Revoked after it was claimed, or queued as the revoke ran.
+            SendReservation::Revoked => {
+                return self.fail(due, SendFailure::AddressRevoked).await;
+            }
         }
 
         let sent = match &due.message {

@@ -382,6 +382,16 @@ children or change its indent. A heading moves with its section among peers
 of the same level. Edit mixed formatting and embedded content in the source.
 **Copy block link** uses the unique stored block ID. Opening a copied link
 still requires document access.
+**Copy permanent link** and **Open as page** (editors only; paragraphs,
+headings, list items, checklist items, quotes and tables) register the block
+as an object and use `/app/block/{objectId}`. The link opens whichever
+document holds the block, at the block; anyone who cannot view that document
+sees "Block not found".
+**Convert block to task** (block actions, or `Option+Cmd+T` at the caret) turns
+a top-level paragraph or list item into a checklist item that keeps its block
+ID, tags and fields, so its permanent link, references and discussions stay
+attached; a list item takes its nested items along. `Option+Cmd+L` copies the
+permanent link of the block at the caret.
 
 ## Block properties and views
 
@@ -421,7 +431,12 @@ Choose **Save view** to share a named layout, including its search and
 filters. Select the tab to return to it. Update the tab explicitly or save
 a new one. Removing a view leaves its blocks intact. Readers may explore
 and open blocks but cannot save shared changes. People and agent counts
-come from other active cursors. A participant without a cursor may be absent.
+include everyone else with the document open and visible, with or without a
+cursor; a hidden tab drops out within about five seconds. **Participants**
+lists each person as reading, editing (for five seconds after their last
+change) or commenting (while a comment or new comment is open), and each agent
+as editing or thinking (holding the document between edits). A person open in
+several tabs, or agents sharing a name, show once with the busiest activity.
 A document accepts at most 64 named views. At that limit, update an existing
 view or remove one before saving another.
 
@@ -525,6 +540,41 @@ storage URL or stack configuration; hard-refresh after updating the stack.
 Markdown also needs a successful `/sync/document/.../connect` WebSocket upgrade.
 A 403 there indicates the sync origin check, which the local proxy handles for
 HTTPS machine hostnames; verify the proxy configuration before retrying.
+
+## Guide reading mode and books
+
+The title menu of an ordinary Markdown document has **Turn on guide mode**
+(desktop and tablet only; tasks, snippets and skills keep their layout). The
+pane shows three columns: contents on the left (248px), the standard 768px
+reading column in the centre, and the document's margin notes on the right in
+a 320px column. The contents list the document's headings, highlight the
+sections in view and jump to a heading when chosen. Like wide mode it is the
+viewer's own setting, saved in this browser for every document, and it
+replaces wide mode and the heading tick rail while on. Toggling keeps the same
+editor, so the cursor, selection, undo history and reading position stay.
+The contents dock beside the text in panes at least 1064px wide (contents
+plus the full column); in narrower panes they open from the button at the top
+left over the text, taking keyboard focus, and Escape or a choice closes
+them. Margin notes sit beside the text only where the pane also fits their
+column (about 1400px with docked contents); otherwise they follow the text.
+Opening **Document structure** hides the contents until it closes. The menu
+item then reads **Turn off guide mode**.
+
+In Drive, a folder's menu has **Read as a book** (not on phones). It turns
+guide mode on and opens the folder's first chapter. Chapters are the plain
+Markdown documents
+of the folder and its subfolders, read in natural name order (`2 Setup`
+before `10 Deploy`; subfolders sort among documents by name and read depth
+first). The left column then shows the book's chapter tree with the open
+chapter's headings under it, a search box that narrows chapter titles at once
+and lists matches in the chapters' text below, and **Previous** and **Next**
+links under the text. The book is part of the pane's location, so back,
+forward and copied links return to the same book and turn guide mode on. A
+tree with more than 200 subfolders shows the first 200 and says so. Each
+chapter shows the book only after checking every page's own access when it
+opens: a page whose sharing was revoked, or that
+was deleted or moved out, disappears from the tree, the search and the
+previous/next links, and folders left without readable pages are hidden.
 
 ## Collapsible sections
 
@@ -3258,6 +3308,36 @@ open preview. A previously saved canvas view supplies the initial position.
 When verifying, check a canvas embed, a metadata-only
 reference, and an editable task, including resize, menu actions, and keyboard
 access to the title and property controls.
+
+## Synced blocks
+
+Type `/Synced block` to insert an empty synced block with a picker: search
+documents, choose one, then search its blocks (headings, paragraphs, quotes,
+tables, list items and tasks) and pick one. Picking registers the block as an
+object, which needs edit access to its document; otherwise the picker says so.
+Viewers of the host see `No block chosen for this synced block yet.` until a
+block is picked. Pasting a block's permanent link (`/app/block/<id>`, from
+**Copy permanent link**) on an empty selection also embeds that block. The
+host document stores only the block's object id, never a copy: the embed reads
+the source block live and edits it in place through the source document's
+sync, so a change in either place shows everywhere. The embed has an accent
+border, a `Synced block` label, **Open source** (opens the source document at
+the block) and, when the host is editable, a remove button.
+
+Inside the embed, Enter adds a line break, Backspace or Delete at the edge of
+the block does not merge it with its hidden neighbours, select-all selects the
+block, and pasted text stays in the block as plain text. Files cannot be
+dropped on an embed.
+
+Access always follows the source. A viewer who cannot read the source document
+sees `You don't have access to this synced block.` with the object id only;
+host access never grants source access, and the host API returns no source
+content. Only people who can edit the source can edit the embed. A visible
+embed rechecks access every 30 seconds and reconnects when the viewer's access
+level changed or its first sync failed. A source block
+that was deleted or moved out of its document reads as unavailable. Downloading
+or copying the host as Markdown exports the source content the viewer could
+read, and the placeholder `> Synced block unavailable (<id>)` otherwise.
 
 ## AI edit
 

@@ -1,3 +1,4 @@
+import { openFolderAsBook } from '@app/features/block-md/guide/open-book';
 import { openBulkEditModal } from '@app/features/entity/bulk-edit/BulkEditEntityModal';
 import { toastMovedToFolder } from '@app/features/entity/bulk-edit/moved-to-folder-toast';
 import {
@@ -11,6 +12,7 @@ import {
 } from '@app/features/next-soup/actions';
 import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
+import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
   CopyMenuItem,
   MenuItem,
@@ -18,10 +20,12 @@ import {
 } from '@core/component/ContextMenu';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
+import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ProjectEntity } from '@entity';
 import ShareIcon from '@icon/share.svg';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import FolderIcon from '@icon/system/regular/folder.svg';
 import FolderPlusIcon from '@icon/system/regular/folder-plus.svg';
@@ -39,6 +43,7 @@ import type { DriveFolderMetadata } from './context/drive-source';
 export function DriveFolderActions(props: { folder: DriveFolderMetadata }) {
   const userId = useUserId();
   const redesign = useOptionalDriveRedesign();
+  const layout = useSplitLayout();
 
   const entity = (): ProjectEntity => ({
     type: 'project',
@@ -99,6 +104,21 @@ export function DriveFolderActions(props: { folder: DriveFolderMetadata }) {
             const id = initiativeId();
             if (id) redesign?.host.openInProjects?.(id);
           }}
+        />
+      </Show>
+      {/* Phones have no guide layout to read a book in. */}
+      <Show when={!isMobile()}>
+        <MenuItem
+          text={t('drive.readAsBook')}
+          icon={BookOpenIcon}
+          onClick={() =>
+            fireAndForget(
+              openFolderAsBook(props.folder.id, (content) =>
+                layout.replaceSplit({ content })
+              ),
+              'drive-view'
+            )
+          }
         />
       </Show>
       <Show when={redesign && entity().ownerId === userId()}>

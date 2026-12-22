@@ -12,6 +12,7 @@ fn only_a_run_whose_work_failed_counts_as_failed() {
     assert_eq!(ended(AlreadyActed(Vec::new()).into()), RunStatus::Failed);
 
     assert_eq!(ended(RunHalted::ApprovalExpired.into()), RunStatus::Expired);
+    assert_eq!(ended(RunHalted::NeedsLogin.into()), RunStatus::Expired);
     assert_eq!(
         ended(RunHalted::SpendCapReached.into()),
         RunStatus::LimitReached

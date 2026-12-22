@@ -17,6 +17,7 @@ import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
 import bookingPage from './en/booking-page';
+import botBrowser from './en/bot-browser';
 import botProfile from './en/bot-profile';
 import botProposals from './en/bot-proposals';
 import botScenarios from './en/bot-scenarios';
@@ -87,6 +88,7 @@ import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
+import extOpenDesign from './en/extOpenDesign';
 import extProjectMemory from './en/extProjectMemory';
 import extProviderLimits from './en/extProviderLimits';
 import extRalphLoops from './en/extRalphLoops';
@@ -151,6 +153,7 @@ import skills from './en/skills';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
+import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
 import teamAgents from './en/team-agents';
@@ -191,6 +194,7 @@ export default {
   aiUsage,
   appearance,
   bookingPage,
+  botBrowser,
   botProfile,
   botProposals,
   botScenarios,
@@ -254,6 +258,7 @@ export default {
   extMachineFiles,
   extNotion,
   extOfficeReadonly,
+  extOpenDesign,
   extProjectMemory,
   extProviderLimits,
   extRalphLoops,
@@ -288,6 +293,7 @@ export default {
   mobile,
   myBots,
   nav,
+  syncedBlock,
   notificationsInbox,
   passwords,
   planRaise,

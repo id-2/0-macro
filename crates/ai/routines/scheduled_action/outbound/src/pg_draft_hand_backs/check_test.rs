@@ -250,6 +250,7 @@ async fn a_check_made_on_one_replica_answers_a_draft_waiting_on_another(pool: Pg
                 agent_model: "anthropic/claude-sonnet-5-5".into(),
                 code: true,
                 conditions: false,
+                extension_tools: Vec::new(),
                 ignored_workspace: serde::de::IgnoredAny,
             },
         )

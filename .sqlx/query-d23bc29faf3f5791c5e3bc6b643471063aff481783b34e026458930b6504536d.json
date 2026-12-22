@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT user_id, address AS \"address!\"\n            FROM agent_mailboxes\n            WHERE user_id = ANY($1::text[])\n              AND ready\n              AND address IS NOT NULL\n              AND revoked_at IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "address!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "d23bc29faf3f5791c5e3bc6b643471063aff481783b34e026458930b6504536d"
+}

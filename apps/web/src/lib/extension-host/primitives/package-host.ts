@@ -10,6 +10,7 @@ import type {
   Capability,
   Host,
   HostData,
+  HostTasks,
   ObjectRef,
   Settings,
   SettingValue,
@@ -31,10 +32,14 @@ import { HostCallError } from './host-call-error';
 
 export { HostCallError } from './host-call-error';
 
-/** Opens `target` in a split next to the pane of `beside`. */
+/**
+ * Opens `target` in a split next to the pane of `beside`. `signal` is the
+ * package's activation signal: an opener that awaits must not open once it aborts.
+ */
 export type SplitOpener = (
   target: ObjectRef,
-  beside: ObjectRef
+  beside: ObjectRef,
+  signal: AbortSignal
 ) => void | Promise<void>;
 
 export type PackageHostInput = {
@@ -62,6 +67,8 @@ export type PackageHostInput = {
   saveSetting?: (key: string, value: SettingValue) => Promise<void>;
   /** Registers a disposer on the activation scope. */
   onDispose: (key: string, dispose: Disposer) => void;
+  /** On-demand `backgroundTask` runs of this package (host feature `taskRuns`). */
+  tasks?: HostTasks;
 };
 
 function unavailable(): never {
@@ -186,7 +193,8 @@ export function createPackageHost(input: PackageHostInput): Host {
     if (!input.openBeside) throw new HostCallError('host_unavailable');
     await input.openBeside(
       { type: target.type, id: target.id, title: target.title },
-      { type: beside.type, id: beside.id, title: beside.title }
+      { type: beside.type, id: beside.id, title: beside.title },
+      scope.context.signal
     );
   };
   return {
@@ -208,5 +216,6 @@ export function createPackageHost(input: PackageHostInput): Host {
     },
     settings: manifestSettings(input, scope),
     log: { info: log('info'), warn: log('warn'), error: log('error') },
+    tasks: input.tasks,
   };
 }

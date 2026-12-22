@@ -57,6 +57,14 @@ export const searchableNodeSchema = z.object({
   nodeId: z.string(),
   content: z.string(),
   rawContent: z.string(),
+  blocks: z.array(
+    z.object({
+      nodeId: z.string(),
+      type: z.string(),
+      text: z.string(),
+      records: z.record(z.string(), z.string()),
+    })
+  ),
 });
 
 export const cognitionNodeSchema = z.object({

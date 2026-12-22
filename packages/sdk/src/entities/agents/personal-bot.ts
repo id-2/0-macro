@@ -14,6 +14,8 @@ import type {
   Initiative,
 } from '../../../generated/scheduled-action/types.gen';
 import type {
+  BotBrowserRequest as BotBrowserRequestRecord,
+  BotBrowserSession as BotBrowserSessionRecord,
   BotPause as BotPauseRecord,
   BotProposal as BotProposalRecord,
 } from '../../../generated/storage/types.gen';
@@ -82,6 +84,17 @@ export type BotExternalAction = Pick<
   /** What allowed it: a standing permission or an approval of its owner. */
   allowedBy: 'grant' | 'approval' | undefined;
 };
+
+/** Whether a personal bot can have a browser, and the one it has open. */
+export type BotBrowser = {
+  /** `false` where bots can't open browsers at all. */
+  available: boolean;
+  /** One that waits for its owner, or else the newest. */
+  session: BotBrowserSession | undefined;
+};
+
+/** What a bot asked its owner to do in its browser, and where that stands. */
+export type BotBrowserRequest = Omit<BotBrowserRequestRecord, 'id'>;
 
 /** The daily limit all of the user's bots share. Amounts are micro-dollars. */
 export type BotDailyLimit = Omit<BotLimit, 'bots'> & {
@@ -210,6 +223,83 @@ export class BotProposal {
 }
 
 /**
+ * A browser a personal bot has open. Only its owner, in the app, sees its screen
+ * or takes it over.
+ *
+ * @mcp-exclude Built from a listing record; no id-only reference an MCP call can pass.
+ */
+export class BotBrowserSession {
+  constructor(
+    private readonly client: RoxClient,
+    /** The bot. */
+    readonly bot: Agent,
+    private readonly record: BotBrowserSessionRecord,
+  ) {}
+
+  /** The browser's id. */
+  get id(): string {
+    return this.record.id;
+  }
+
+  /** The host of the page it is on; absent on a blank one. */
+  get host(): string | undefined {
+    return this.record.host ?? undefined;
+  }
+
+  /** The page's address, without what follows its path. */
+  get url(): string | undefined {
+    return this.record.url ?? undefined;
+  }
+
+  /**
+   * A mark that changes when another tab comes on screen, such as the window of
+   * a sign-in; absent while it isn't known. It names and opens nothing.
+   */
+  get tab(): string | undefined {
+    return this.record.tab ?? undefined;
+  }
+
+  /** When it was opened. */
+  get openedAt(): string {
+    return this.record.openedAt;
+  }
+
+  /**
+   * Whose turn it is: `working` (the bot's), `waiting` (the bot asked its owner
+   * to take over) or `taken` (its owner's).
+   */
+  get state(): BotBrowserSessionRecord['state'] {
+    return this.record.state;
+  }
+
+  /** What the bot asked its owner last; absent when it asked nothing. */
+  get request(): BotBrowserRequest | undefined {
+    if (!this.record.request) return undefined;
+    const { id: _, ...request } = this.record.request;
+    return request;
+  }
+
+  /**
+   * Close the browser. What its owner was asked to do in it is over too.
+   *
+   * @destructive
+   * @idempotent
+   */
+  async close(): Promise<void> {
+    unwrap(
+      await this.client.storage.closeBotBrowser({
+        path: { bot_id: this.bot.id, browser_session_id: this.id },
+      }),
+    );
+  }
+
+  /** Serialize without the authenticated client. */
+  toJSON() {
+    return this.record;
+  }
+}
+
+/**
  * A site a personal bot's browser may visit, with everything under it.
  *
  * @mcp-exclude Built from a listing record; no id-only reference an MCP call can pass.
@@ -226,8 +316,8 @@ export class BotBrowserSite {
   ) {}
 
   /**
-   * Take the site off the list and forget the bot's login there. A browser the
-   * bot has open stops before its next step. Only the owner can add it back.
+   * Take the site off the list and forget the bot's login there. Browsers the
+   * bot has open are closed. Only the owner can add it back.
    *
    * @destructive
    * @idempotent
@@ -265,8 +355,8 @@ export class BotBrowserLogin {
   ) {}
 
   /**
-   * Forget the login. A browser the bot has open stops before its next step,
-   * and its owner has to sign in there again.
+   * Forget the login. Browsers the bot has open are closed, and its owner has to
+   * sign in there again.
    *
    * @destructive
    * @idempotent

@@ -80,7 +80,62 @@ pub(super) fn recipients(name: &str, arguments: &Value) -> Recipients {
             .map_or(Recipients::Unknown, |channel| {
                 Recipients::Known(vec![normalize_recipient(&format!("channel:{channel}"))])
             }),
+        BROWSER_STEP => {
+            WebStep::of(name, arguments).map_or(Recipients::Unknown, |step| step.site())
+        }
         _ => Recipients::Unknown,
+    }
+}
+
+/// The tool a bot types, clicks and submits with in its browser.
+const BROWSER_STEP: &str = "ext__rox_agent_browser__browser_run";
+
+/// Fields of [`BROWSER_STEP`] that say where the element was when the bot read
+/// the page, not what it is. They change with every reading.
+const PLACE_FIELDS: &[&str] = &["browserSessionId", "ref"];
+
+/// A step in the browser as its owner reads it. The browser takes it only on
+/// an element that is this one by then.
+pub(super) struct WebStep<'a> {
+    pub(super) action: &'a str,
+    pub(super) role: &'a str,
+    pub(super) name: &'a str,
+    /// What it types or chooses.
+    pub(super) value: Option<&'a str>,
+    host: &'a str,
+}
+
+impl<'a> WebStep<'a> {
+    /// The step a call to the tool `name` takes; `None` for another tool, and
+    /// for a call that doesn't say where or on what.
+    pub(super) fn of(name: &str, arguments: &'a Value) -> Option<Self> {
+        let text = |field: &str| arguments.get(field).and_then(Value::as_str);
+        if name != BROWSER_STEP {
+            return None;
+        }
+        let step = Self {
+            action: text("action")?,
+            role: text("role")?,
+            name: text("name")?,
+            value: text("value"),
+            host: text("host")?,
+        };
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || "-._:".contains(letter);
+        (!step.host.is_empty() && step.host.chars().all(plain)).then_some(step)
+    }
+
+    /// The site it is taken on, which is what a grant for it names.
+    fn site(&self) -> Recipients {
+        Recipients::Known(vec![normalize_recipient(&format!("web:{}", self.host))])
+    }
+}
+
+/// The fields of a call to the tool `name` that an approval of it does not go
+/// by. An element without a name is told from others by its place alone.
+pub(super) fn place_fields(name: &str, arguments: &Value) -> &'static [&'static str] {
+    match WebStep::of(name, arguments) {
+        Some(step) if !step.name.trim().is_empty() => PLACE_FIELDS,
+        _ => &[],
     }
 }
 
@@ -92,6 +147,9 @@ pub(super) fn opened_address<'a>(name: &str, arguments: &'a Value) -> Option<&'a
         "SetCompanyLogo" => arguments["logo"].get("url"),
         "AddCompanyDomain" => Some(&arguments["domain"]),
         "CreateCompany" => arguments.get("domain").filter(|domain| !domain.is_null()),
+        "ext__rox_agent_browser__browser_open" => Some(&arguments["url"]),
+        // Without one it reads the page that is open.
+        "ext__rox_agent_browser__browser_read" => arguments.get("url"),
         _ => None,
     }
 }
@@ -192,7 +250,7 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
     ),
     (
         ActionClass::Typed(ActionType::ActOnWebsite),
-        &["ext__rox_agent_browser__browser_run"],
+        &[BROWSER_STEP],
     ),
     (
         ActionClass::Typed(ActionType::ChangeSettings),

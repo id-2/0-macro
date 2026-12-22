@@ -8,6 +8,8 @@ import type {
   ComposerRole,
   ContributionKind,
   CssTokenName,
+  DocumentCapability,
+  DocumentFormat,
   ExtensionManifest,
   ObjectType,
   PackageId,
@@ -496,6 +498,60 @@ export interface Host {
   readonly permissions: Permissions;
   readonly settings: Settings;
   readonly log: Log;
+  /**
+   * Host feature `taskRuns`: runs of this package's `backgroundTask`s started
+   * on demand. Present in the app's in-process host; a Worker sandbox host and
+   * the test host leave it out.
+   */
+  readonly tasks?: HostTasks;
+}
+
+/** Where one on-demand `backgroundTask` run is. `progress` is 0 to 1. */
+export type TaskRunState =
+  | {
+      readonly status: 'running';
+      readonly progress?: number;
+      readonly label?: string;
+    }
+  | { readonly status: 'done'; readonly result: unknown }
+  | { readonly status: 'failed'; readonly reason: TaskRunFailure }
+  | { readonly status: 'cancelled' };
+
+/** Why a run failed: no such task or handler, a missing grant, its time limit, or a throw. */
+export type TaskRunFailure = 'not_found' | 'forbidden' | 'timeout' | 'threw';
+
+export interface TaskRun {
+  readonly runId: string;
+  /** The caller's key, such as a chat card's `callId`. */
+  readonly key: string;
+  readonly taskId: string;
+  readonly state: TaskRunState;
+}
+
+/**
+ * On-demand runs of the package's `backgroundTask` contributions. A run lives
+ * in the app, not in the view that started it: a chat card that unmounts and
+ * mounts again with the same key finds its run, still running or finished.
+ * A run is limited by `limits.backgroundTaskTimeoutMs` (at most 120 s), not by
+ * the tool-call limit. Only a task declared with `runsOn: "web"` (and the
+ * `taskRuns` host feature) starts; its handler is in the web module. Any other
+ * task fails with `not_found`.
+ * Turning the package off cancels its runs and forgets their results. Runs are
+ * kept in the open tab only: a reload loses them. Cancel aborts `signal`; host
+ * calls already sent are not recalled, so a handler checks `signal` between steps.
+ */
+export interface HostTasks {
+  /**
+   * Starts `taskId` with `input` once per `key`. While a run of `key` is
+   * running or done, returns it instead; a failed or cancelled one starts again.
+   * Throws `deactivated` once the package is off.
+   */
+  start(taskId: string, key: string, input?: unknown): TaskRun;
+  get(key: string): TaskRun | undefined;
+  /** Called on every state change of `key`, including a later start. Returns the unsubscribe. */
+  watch(key: string, listener: (run: TaskRun) => void): () => void;
+  /** Aborts the run's `signal` and marks it cancelled. */
+  cancel(key: string): void;
 }
 
 /** Delivered at least once. `eventId` is stable across redelivery: a handler must be safe to repeat. */
@@ -519,6 +575,12 @@ export type Component<Props> = (props: Props) => unknown;
 export interface ChatCardProps<Result = unknown, Answer = unknown>
   extends ComponentProps {
   readonly callId: string;
+  /**
+   * The key for this card's `Host.tasks` runs: unique across chats, while
+   * `callId` is unique within one chat only. The host's progress line follows
+   * the run under this key. Set by hosts with the `taskRuns` feature.
+   */
+  readonly taskKey?: string;
   readonly result: Result;
   /** Present when the card declares `answerSchema`. The host validates and delivers the value once. */
   readonly submit?: (answer: Answer) => Promise<void>;
@@ -658,6 +720,45 @@ export interface ComposerSourceRequest {
   readonly sessionId?: string;
 }
 
+/** The stored file of the document a `documentProvider` opens. */
+export interface DocumentFile {
+  /** The latest version's bytes and its version id. */
+  read(): Promise<{ readonly bytes: ArrayBuffer; readonly version: number }>;
+}
+
+/** What a write did: the new version id, or the latest one when nothing was written. */
+export type DocumentFileWrite =
+  | { readonly saved: number }
+  | { readonly conflict: number };
+
+/** The stored file of a document opened in `edit` mode. */
+export interface WritableDocumentFile extends DocumentFile {
+  /**
+   * Stores `bytes` as the document's newest version only while the document
+   * is still at `expectedVersion`. Otherwise nothing is written and the
+   * result names the latest version: read it, bring the changes in, write again.
+   */
+  write(bytes: Uint8Array, expectedVersion: number): Promise<DocumentFileWrite>;
+}
+
+/**
+ * What a `documentProvider` component receives. The host keeps the document's
+ * id, name, sharing and the download of its original; the component shows the
+ * content, and in `edit` mode saves it.
+ */
+export type DocumentProviderProps = ComponentProps & {
+  readonly target: ObjectRef<'document'>;
+  readonly name: string;
+  /** The declared format the document matched. */
+  readonly format: DocumentFormat;
+  /** Every capability the contribution declares. */
+  readonly capabilities: readonly DocumentCapability[];
+} & (
+    | { readonly mode: 'preview'; readonly file: DocumentFile }
+    /** Only when the person may edit the document and the package holds `documents.write`. */
+    | { readonly mode: 'edit'; readonly file: WritableDocumentFile }
+  );
+
 /** What a `slot` component receives for its place. */
 export type SlotProps<S extends SlotId = SlotId> = ComponentProps & {
   readonly slot: S;
@@ -668,6 +769,7 @@ export type PanelHandler = Component<ComponentProps>;
 export type SlotHandler = Component<SlotProps>;
 export type SettingsPageHandler = Component<ComponentProps>;
 export type ChatCardHandler = Component<ChatCardProps>;
+export type DocumentProviderHandler = Component<DocumentProviderProps>;
 export type CommandHandler = (host: Host) => void | Promise<void>;
 export type ObjectActionHandler = (
   host: Host,
@@ -682,10 +784,19 @@ export type AgentToolHandler<Input = unknown, Output = unknown> = (
   host: Host,
   call: { callId: string; input: Input; signal: AbortSignal }
 ) => Promise<Output>;
+/**
+ * A scheduled run has no `input`; an on-demand run (`Host.tasks.start`) has the
+ * caller's input and `progress`, and its resolved value is the run's result.
+ */
 export type BackgroundTaskHandler = (
   host: Host,
-  run: { runId: string; signal: AbortSignal }
-) => Promise<void>;
+  run: {
+    runId: string;
+    signal: AbortSignal;
+    input?: unknown;
+    progress?: (fraction: number, label?: string) => void;
+  }
+) => Promise<unknown>;
 export type MigrationHandler = (
   host: Host,
   step: { fromDataVersion: number; toDataVersion: number }
@@ -725,7 +836,8 @@ export type Handler =
   | StyleSlotHandler
   | SidebarGroupHandler
   | SlotHandler
-  | ComposerSourceHandler;
+  | ComposerSourceHandler
+  | DocumentProviderHandler;
 
 /** The handler type a contribution kind takes. */
 export type HandlerFor<C> = C extends { kind: 'panel' }
@@ -754,7 +866,9 @@ export type HandlerFor<C> = C extends { kind: 'panel' }
                         ? SlotHandler
                         : C extends { kind: 'composerSource' }
                           ? ComposerSourceHandler
-                          : Handler;
+                          : C extends { kind: 'documentProvider' }
+                            ? DocumentProviderHandler
+                            : Handler;
 
 export type ModuleSide = 'web' | 'server' | 'all';
 
@@ -774,13 +888,15 @@ type WebContributionOf<C> = C extends
   | { kind: 'sidebarGroup' }
   | { kind: 'slot' }
   | { kind: 'composerSource' }
+  | { kind: 'documentProvider' }
   | { kind: 'eventHandler'; runsOn: 'web' }
+  | { kind: 'backgroundTask'; runsOn: 'web' }
   ? C
   : never;
 
 type ServerContributionOf<C> = C extends
   | { kind: 'agentTool' }
-  | { kind: 'backgroundTask' }
+  | { kind: 'backgroundTask'; runsOn?: 'server' }
   | { kind: 'executorAdapter' }
   | { kind: 'beforeToolCallAdvisor' }
   | { kind: 'eventHandler'; runsOn: 'server' | 'executor' }

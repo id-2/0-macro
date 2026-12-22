@@ -10571,6 +10571,7 @@ dependencies = [
  "sha2 0.10.9",
  "shared_entity_registry",
  "shared_types",
+ "strum 0.27.2",
  "thiserror 2.0.18",
  "tokio",
  "tokio-retry",
@@ -12534,17 +12535,26 @@ dependencies = [
 name = "extension_packages"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "base64 0.22.1",
+ "chrono",
  "dynamic_ui",
  "ed25519-dalek 2.2.0",
  "flate2",
+ "futures",
  "hex",
  "lazy-regex",
  "regex",
+ "reqwest 0.13.4",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 

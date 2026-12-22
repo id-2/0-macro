@@ -13,6 +13,7 @@ import { useOptionalExtensionHost } from '../context/extension-host-context';
 import type { ChatCardProps } from '../core/types';
 import type { ExtensionHost } from '../primitives/host';
 import { RenderedContribution } from './rendered-contribution';
+import { TaskRunStatus } from './task-run-status';
 
 /** What a tool call part gives the hook. */
 export type ExtensionChatCardInput = {
@@ -111,11 +112,17 @@ function ExtensionViewCardBody(props: {
  *
  * While the call runs, or when it failed, or when the package is disabled, the
  * caller's generic fallback renders so old transcripts remain readable.
+ * A component card may start a long operation with `host.tasks.start(…,
+ * callId, …)`; the host shows its progress and Cancel under the card.
  */
 export function ExtensionChatCard(
   props: ExtensionChatCardInput & { toolName: string; fallback: JSX.Element }
 ) {
   const host = useOptionalExtensionHost();
+  const taskKey = () =>
+    props.sessionId === undefined
+      ? props.callId
+      : `${props.sessionId}/${props.callId}`;
   const row = () => {
     if (props.running || props.error != null) return undefined;
     return host?.chatCardFor(props.toolName);
@@ -131,6 +138,7 @@ export function ExtensionChatCard(
                 contributionKey={found.key}
                 props={{
                   callId: props.callId,
+                  taskKey: taskKey(),
                   result: props.output,
                   ...(found.contribution.answerSchema !== undefined &&
                   props.sessionId !== undefined
@@ -146,6 +154,11 @@ export function ExtensionChatCard(
                     : {}),
                 }}
                 fallback={props.fallback}
+              />
+              <TaskRunStatus
+                host={host}
+                packageId={found.packageId}
+                runKey={taskKey()}
               />
             </Match>
             <Match

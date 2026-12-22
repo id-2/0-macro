@@ -29,6 +29,8 @@ pub enum SearchIndex {
     Projects,
     /// The calendar events alias
     CalendarEvents,
+    /// The alias of document blocks that carry tags or fields
+    Blocks,
 }
 
 /// All searchable entity types — the tag on a unified `SearchHit`,

@@ -337,7 +337,8 @@ export type ContributionKind =
   | 'composerSource'
   | 'agentSkill'
   | 'agentInstructions'
-  | 'mcpServer';
+  | 'mcpServer'
+  | 'documentProvider';
 
 /**
  *  One declared extension point entry, addressed as `<package id>/<id>`.
@@ -363,14 +364,17 @@ export type Contribution_Deserialize =
       /**  A dynamic-UI view, decoded by `dynamic_ui::decode_view`. */
       view?: View_Deserialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       idempotent?: never;
       inputSchema?: never;
@@ -413,13 +417,16 @@ export type Contribution_Deserialize =
       icon?: IconName;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       idempotent?: never;
       inputSchema?: never;
@@ -460,14 +467,17 @@ export type Contribution_Deserialize =
       keywordKeys?: MessageKey[];
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -509,14 +519,17 @@ export type Contribution_Deserialize =
       titleKey: MessageKey;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -564,13 +577,16 @@ export type Contribution_Deserialize =
       /**  The JSON Schema of the one answer the card submits. */
       answerSchema?: unknown;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -613,13 +629,16 @@ export type Contribution_Deserialize =
       runsOn: HandlerSide;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -675,12 +694,15 @@ export type Contribution_Deserialize =
       limits?: ToolLimits_Deserialize;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       icon?: never;
       keywordKeys?: never;
       markdown?: never;
@@ -707,23 +729,33 @@ export type Contribution_Deserialize =
       view?: never;
       when?: never;
     })
-  /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
+  /**
+   *  A server task the scheduler runs every `everySeconds` (60 to 86400), or
+   *  with `runsOn: "web"` a web task the package starts on demand through
+   *  `Host.tasks` (no `everySeconds`).
+   */
   | ({
       kind: 'backgroundTask';
       id: LocalId;
       part?: LocalId;
       platforms?: Platform[];
-      everySeconds: number;
+      /**  `server` when left out. */
+      runsOn?: HandlerSide;
+      /**  Required on the server, left out on the web. */
+      everySeconds?: number;
       requires: Capability[];
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -741,7 +773,6 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       role?: never;
-      runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
@@ -767,14 +798,17 @@ export type Contribution_Deserialize =
       scheme: LocalId;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -823,14 +857,17 @@ export type Contribution_Deserialize =
       timeoutMs?: number;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -880,13 +917,16 @@ export type Contribution_Deserialize =
       /**  Static declarative token values (mutually exclusive with `handler`). */
       tokens?: { [key in CssTokenName]: string };
     } & {
+      agentTools?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -929,14 +969,17 @@ export type Contribution_Deserialize =
       supportsBulkActions?: boolean;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -992,14 +1035,17 @@ export type Contribution_Deserialize =
       handler?: HandlerName;
       view?: View_Deserialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1041,14 +1087,17 @@ export type Contribution_Deserialize =
       target: TransformTarget;
       ops: TransformOp_Deserialize[];
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -1095,14 +1144,17 @@ export type Contribution_Deserialize =
       role: ComposerRole;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1150,13 +1202,16 @@ export type Contribution_Deserialize =
       markdown: string;
       when?: AgentWhen_Deserialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -1199,14 +1254,17 @@ export type Contribution_Deserialize =
       text: string;
       when?: AgentWhen_Deserialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -1252,13 +1310,16 @@ export type Contribution_Deserialize =
       connection: LocalId;
       when?: AgentWhen_Deserialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -1290,6 +1351,71 @@ export type Contribution_Deserialize =
       tool?: never;
       toolFilters?: never;
       view?: never;
+    })
+  /**
+   *  The editor or viewer of documents of the declared file types (host
+   *  feature `documentProvider`). The host opens such a document in the
+   *  `handler` component: in `edit` mode when the person may edit it and
+   *  the package holds `documents.write`, otherwise in `preview` mode.
+   */
+  | ({
+      kind: 'documentProvider';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  The formats it opens. A profile holds one provider per file type. */
+      formats: DocumentFormat[];
+      /**  The operations it supports: at least one of `preview` and `edit`. */
+      capabilities: DocumentCapability[];
+      /**
+       *  The `agentTool`s of this package that act on its documents.
+       *  Required with the `agentTools` capability, and only with it.
+       */
+      agentTools?: LocalId[];
+      /**  The component that shows, and in `edit` mode edits, a document. */
+      handler: HandlerName;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+      when?: never;
     });
 
 /**
@@ -1316,14 +1442,17 @@ export type Contribution_Serialize =
       /**  A dynamic-UI view, decoded by `dynamic_ui::decode_view`. */
       view?: View_Serialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       idempotent?: never;
       inputSchema?: never;
@@ -1366,13 +1495,16 @@ export type Contribution_Serialize =
       icon?: IconName;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       idempotent?: never;
       inputSchema?: never;
@@ -1413,14 +1545,17 @@ export type Contribution_Serialize =
       keywordKeys?: MessageKey[];
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1462,14 +1597,17 @@ export type Contribution_Serialize =
       titleKey: MessageKey;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1517,13 +1655,16 @@ export type Contribution_Serialize =
       /**  The JSON Schema of the one answer the card submits. */
       answerSchema?: unknown;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1566,13 +1707,16 @@ export type Contribution_Serialize =
       runsOn: HandlerSide;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1628,12 +1772,15 @@ export type Contribution_Serialize =
       limits?: ToolLimits_Serialize;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       icon?: never;
       keywordKeys?: never;
       markdown?: never;
@@ -1660,23 +1807,33 @@ export type Contribution_Serialize =
       view?: never;
       when?: never;
     })
-  /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
+  /**
+   *  A server task the scheduler runs every `everySeconds` (60 to 86400), or
+   *  with `runsOn: "web"` a web task the package starts on demand through
+   *  `Host.tasks` (no `everySeconds`).
+   */
   | ({
       kind: 'backgroundTask';
       id: LocalId;
       part?: LocalId;
       platforms?: Platform[];
-      everySeconds: number;
+      /**  `server` when left out. */
+      runsOn?: HandlerSide;
+      /**  Required on the server, left out on the web. */
+      everySeconds?: number;
       requires: Capability[];
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1694,7 +1851,6 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       role?: never;
-      runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
@@ -1720,14 +1876,17 @@ export type Contribution_Serialize =
       scheme: LocalId;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1776,14 +1935,17 @@ export type Contribution_Serialize =
       timeoutMs?: number;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1833,13 +1995,16 @@ export type Contribution_Serialize =
       /**  Static declarative token values (mutually exclusive with `handler`). */
       tokens?: { [key in CssTokenName]: string };
     } & {
+      agentTools?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1882,14 +2047,17 @@ export type Contribution_Serialize =
       supportsBulkActions?: boolean;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1945,14 +2113,17 @@ export type Contribution_Serialize =
       handler?: HandlerName;
       view?: View_Serialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -1994,14 +2165,17 @@ export type Contribution_Serialize =
       target: TransformTarget;
       ops: TransformOp_Serialize[];
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -2048,14 +2222,17 @@ export type Contribution_Serialize =
       role: ComposerRole;
       handler: HandlerName;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       hint?: never;
       icon?: never;
       idempotent?: never;
@@ -2103,13 +2280,16 @@ export type Contribution_Serialize =
       markdown: string;
       when?: AgentWhen_Serialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -2152,14 +2332,17 @@ export type Contribution_Serialize =
       text: string;
       when?: AgentWhen_Serialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -2205,13 +2388,16 @@ export type Contribution_Serialize =
       connection: LocalId;
       when?: AgentWhen_Serialize;
     } & {
+      agentTools?: never;
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      capabilities?: never;
       description?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
+      formats?: never;
       handler?: never;
       hint?: never;
       icon?: never;
@@ -2243,6 +2429,71 @@ export type Contribution_Serialize =
       tool?: never;
       toolFilters?: never;
       view?: never;
+    })
+  /**
+   *  The editor or viewer of documents of the declared file types (host
+   *  feature `documentProvider`). The host opens such a document in the
+   *  `handler` component: in `edit` mode when the person may edit it and
+   *  the package holds `documents.write`, otherwise in `preview` mode.
+   */
+  | ({
+      kind: 'documentProvider';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  The formats it opens. A profile holds one provider per file type. */
+      formats: DocumentFormat[];
+      /**  The operations it supports: at least one of `preview` and `edit`. */
+      capabilities: DocumentCapability[];
+      /**
+       *  The `agentTool`s of this package that act on its documents.
+       *  Required with the `agentTools` capability, and only with it.
+       */
+      agentTools?: LocalId[];
+      /**  The component that shows, and in `edit` mode edits, a document. */
+      handler: HandlerName;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+      when?: never;
     });
 
 /**  A cron expression as routines store it. */
@@ -2320,6 +2571,23 @@ export type Display_Serialize = {
   categories?: CategoryId[];
 };
 
+/**  An operation a `documentProvider` supports. */
+export type DocumentCapability =
+  /**  Show a document. */
+  | 'preview'
+  /**  Edit a document in place. */
+  | 'edit'
+  /**  Create a new document. */
+  | 'create'
+  /**  Turn an uploaded file into a document. */
+  | 'import'
+  /**  Export a document to another format. */
+  | 'export'
+  /**  Offer templates to start a document from. */
+  | 'templates'
+  /**  Act on documents through the listed `agentTools`. */
+  | 'agentTools';
+
 /**  The filters that apply to documents. */
 export type DocumentFieldFilters =
   | DocumentFieldFilters_Serialize
@@ -2358,6 +2626,12 @@ export type DocumentFieldFilters_Serialize = {
   documentCreatedAt?: DateRangeFilter_Serialize;
   documentUpdatedAt?: DateRangeFilter_Serialize;
 };
+
+/**
+ *  A document file type as Rox stores it: the lower-case extension
+ *  without the leading dot, such as `html`, `css.map` or `c++`.
+ */
+export type DocumentFileType = string;
 
 /**  Documents to include and exclude. */
 export type DocumentFilterClause =
@@ -2419,6 +2693,17 @@ export type DocumentFilterExpression_Deserialize =
 export type DocumentFilterExpression_Serialize =
   | DocumentFilterCombination_Serialize
   | DocumentFilterClause_Serialize;
+
+/**  One document format a `documentProvider` opens. */
+export type DocumentFormat = {
+  /**  The file type of the document as Rox stores it, such as `html`. */
+  fileType: DocumentFileType;
+  /**
+   *  The version of the content format the provider reads and writes,
+   *  from 1. The host hands it to the handler; it is not the SDK version.
+   */
+  version: number;
+};
 
 /**
  *  Several document filter expressions that all apply, or one. Several comes

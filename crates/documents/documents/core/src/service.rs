@@ -1131,7 +1131,10 @@ impl<
                 presigned_url,
             },
             content_type: mime_type,
-            file_type: file_type.map(|f| f.to_string()),
+            // Also a type only an extension knows, as stored.
+            file_type: file_type
+                .map(|f| f.to_string())
+                .or_else(|| document_metadata.file_type.clone()),
         })
     }
 
@@ -1639,15 +1642,34 @@ impl<
         }
 
         let get_converted_docx_url = params.get_converted_docx_url.unwrap_or(false);
-        let response_data = self
-            .get_presigned_url_by_type(
-                &document_context.owner,
-                &document_id,
-                file_type,
-                params.document_version_id,
-                get_converted_docx_url,
-            )
-            .await
+        // A file type only an extension knows is saved whole, version by
+        // version: serve the requested or latest version, like an editable file.
+        let provider_file_type = document_context
+            .file_type
+            .as_deref()
+            .filter(|_| file_type.is_none());
+        let response_data = match provider_file_type {
+            Some(provider_file_type) => {
+                self.get_editable_url(
+                    &document_context.owner,
+                    &document_id,
+                    params.document_version_id,
+                    provider_file_type,
+                )
+                .await
+            }
+            None => {
+                self.get_presigned_url_by_type(
+                    &document_context.owner,
+                    &document_id,
+                    file_type,
+                    params.document_version_id,
+                    get_converted_docx_url,
+                )
+                .await
+            }
+        };
+        let response_data = response_data
             .map(|response| match response {
                 LocationResponseData::PresignedUrl(url) => {
                     let content =

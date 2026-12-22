@@ -425,7 +425,7 @@ impl ScheduledAgentRunner for Runner {
         });
         self.finish.cancelled().await;
         if let Some(until) = self.waits {
-            return Err(WaitsForOwner { until }.into());
+            return Err(WaitsForOwner::until(until).into());
         }
         anyhow::ensure!(!self.fail_run, "agent stream failed");
         Ok(())

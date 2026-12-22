@@ -1,15 +1,17 @@
-//! What a browser runtime has to do for `rox.agent-browser`.
+//! What `rox.agent-browser` needs from outside: a browser runtime
+//! ([`BrowserRuntime`]), and a place for its records ([`BrowserStorage`]).
 //!
-//! The port is shaped by what hosted runtimes offer: the list of addresses is
-//! fixed when a session opens and holds at most [`MAX_ALLOWED_HOSTS`]; an idle
-//! session closes by itself within [`IDLE_LIMIT_SECS`]; a person takes over for
-//! a while and hands back or does not; and cookies can be read out of one
-//! session and put into the next.
+//! The runtime port is shaped by what hosted runtimes offer: the list of
+//! addresses is fixed when a session opens and holds at most
+//! [`MAX_ALLOWED_HOSTS`]; an idle session closes by itself within
+//! [`IDLE_LIMIT_SECS`]; and cookies can be read out of one session and put into
+//! the next.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::future::Future;
+use std::time::Duration;
 
 /// The most address patterns a session may be opened with.
 pub const MAX_ALLOWED_HOSTS: usize = 50;
@@ -18,12 +20,21 @@ pub const MAX_ALLOWED_HOSTS: usize = 50;
 /// whatever they are asked.
 pub const IDLE_LIMIT_SECS: u64 = 20 * 60;
 
-/// The error code of [`BrowserHost`] calls on a session the runtime has closed.
+/// The error code of [`BrowserRuntime`] calls on a session the runtime has
+/// closed.
 pub const SESSION_CLOSED: &str = "session_closed";
 
-/// The error code of [`BrowserHost::storage_set`] when the value was changed
+/// The error code of [`BrowserStorage::storage_set`] when the value was changed
 /// since it was read.
 pub const REVISION_CONFLICT: &str = "revision_conflict";
+
+/// The error code of a step that is the owner's alone: anything with a
+/// password, a one-time code or a payment.
+pub const OWNER_STEP: &str = "owner_step";
+
+/// The error code of a step meant for a page on another host than the browser
+/// is on.
+pub const PAGE_MOVED: &str = "page_moved";
 
 /// Why something was not done: a stable code and one line of detail.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,22 +59,25 @@ impl PackageError {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewFrame {
+    /// Grows with every picture of a session.
     pub sequence: u64,
     pub url: String,
     pub mime_type: String,
+    /// Empty when there is no picture.
     pub jpeg_base64: String,
     pub captured_at_secs: u64,
 }
 
 /// One kind of step in a browser.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum BrowserAction {
     /// Open an address.
     Navigate,
     /// Read the page's text.
+    #[default]
     Read,
-    /// Type into a field.
+    /// Type into a field, in place of what it holds.
     Fill,
     /// Click something.
     Click,
@@ -85,10 +99,23 @@ impl BrowserAction {
 }
 
 /// A step to take.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserActionRequest {
     pub action: BrowserAction,
+    /// The element, as the newest reading of the page names it.
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub element_ref: Option<String>,
+    /// Where the element is and what it is, as that reading says. Whoever
+    /// approves the step reads these, so the step is not taken when the page
+    /// says otherwise by then. A step by ref needs all three.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The element as a CSS selector, from callers that know no refs.
     pub selector: Option<String>,
     pub value: Option<String>,
     pub url: Option<String>,
@@ -101,6 +128,7 @@ pub struct BrowserActionOutcome {
     /// Where the page is after the step, redirects included. The agent gets it
     /// without what follows the path.
     pub url: String,
+    /// The page as it is now, with refs for what can be used on it.
     pub output_text: String,
     pub frame: PreviewFrame,
 }
@@ -123,8 +151,10 @@ pub struct OpenSession<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenedSession {
     pub id: String,
-    /// Where the runtime keeps the session's pictures.
+    /// Where the runtime keeps the session's pictures; empty when it keeps none.
     pub capture_dir: String,
+    /// The first page, as [`BrowserActionOutcome::output_text`] gives one.
+    pub output_text: String,
     pub frame: PreviewFrame,
 }
 
@@ -230,26 +260,6 @@ impl std::fmt::Debug for LiveScreenLink {
     }
 }
 
-/// Asks a person to use the browser themselves.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TakeoverRequest {
-    /// What they are asked to do, in the bot's words.
-    pub instructions: String,
-    /// How long to wait for them.
-    pub timeout_secs: u64,
-}
-
-/// How a takeover ended.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TakeoverOutcome {
-    /// They did it and handed the browser back.
-    Done,
-    /// They, or the runtime, gave up.
-    Failed { reason: String },
-    /// Nobody finished in time.
-    TimedOut,
-}
-
 /// A stored value and the revision it was read at.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stored {
@@ -257,15 +267,8 @@ pub struct Stored {
     pub revision: u64,
 }
 
-/// The storage and the browser runtime behind the package.
-///
-/// A runtime blocks every address outside the session's list: pages, the
-/// redirects they answer with and what they fetch. The request then answers
-/// 403, and a step whose own page was blocked fails with `host_not_allowed`.
-/// Text and pictures it returns never show what is typed in password fields.
-pub trait BrowserHost: Send + Sync {
-    fn now_secs(&self) -> u64;
-
+/// The records and permissions of the package, for one owner of sessions.
+pub trait BrowserStorage: Send + Sync {
     fn has_permission(&self, capability: &str) -> bool;
 
     fn storage_get(
@@ -288,22 +291,45 @@ pub trait BrowserHost: Send + Sync {
         &self,
         prefix: &str,
     ) -> impl Future<Output = Result<Vec<String>, PackageError>> + Send;
+}
 
-    /// Open an isolated session, without the user's app being open.
+/// The browsers behind the package.
+///
+/// A runtime blocks every address outside the session's list: pages, the
+/// redirects they answer with and what they fetch. The request then answers
+/// 403, and a step whose own page was blocked fails with `host_not_allowed`.
+/// Text and pictures it returns never show what is typed in password fields.
+/// Every call ends within the time a tool call has, and one on a session that
+/// is gone fails with [`SESSION_CLOSED`].
+pub trait BrowserRuntime: Send + Sync {
+    /// Open an isolated session, without the user's app being open. One that
+    /// fails leaves no session behind.
     fn open_session(
         &self,
         request: OpenSession<'_>,
     ) -> impl Future<Output = Result<OpenedSession, PackageError>> + Send;
 
-    /// Take one step.
+    /// Take one step. One on a password, one-time code or payment is not
+    /// taken: it fails with [`OWNER_STEP`].
+    ///
+    /// `may_act` is awaited when nothing is left to wait for but the step
+    /// itself. Its error is the answer, and nothing is done then.
     fn act(
         &self,
         browser_session_id: &str,
         request: &BrowserActionRequest,
+        may_act: impl Future<Output = Result<(), PackageError>> + Send,
     ) -> impl Future<Output = Result<BrowserActionOutcome, PackageError>> + Send;
 
     /// Where the page is now. It may have moved by itself since the last step.
     fn current_url(
+        &self,
+        browser_session_id: &str,
+    ) -> impl Future<Output = Result<String, PackageError>> + Send;
+
+    /// A mark of the tab on screen: another one once another tab is, and
+    /// nothing that opens or names the tab. Answers soon or not at all.
+    fn tab_mark(
         &self,
         browser_session_id: &str,
     ) -> impl Future<Output = Result<String, PackageError>> + Send;
@@ -314,13 +340,13 @@ pub trait BrowserHost: Send + Sync {
         browser_session_id: &str,
     ) -> impl Future<Output = Result<PreviewFrame, PackageError>> + Send;
 
-    /// Ask a person to take over and wait until they finish or the time runs
-    /// out, keeping the session alive meanwhile.
-    fn request_takeover(
+    /// How long ago a person last used the page. The first call starts the
+    /// clock. Every call waits for a step that is being taken, and makes the
+    /// refs the agent has read invalid.
+    fn owner_idle_secs(
         &self,
         browser_session_id: &str,
-        request: &TakeoverRequest,
-    ) -> impl Future<Output = Result<TakeoverOutcome, PackageError>> + Send;
+    ) -> impl Future<Output = Result<u64, PackageError>> + Send;
 
     /// Make a new link to the live screen.
     fn live_screen(
@@ -342,13 +368,6 @@ pub trait BrowserHost: Send + Sync {
         browser_session_id: &str,
     ) -> impl Future<Output = Result<(), PackageError>> + Send;
 
-    /// How long the session has run, as the runtime bills it. Also answers for
-    /// a closed session.
-    fn billed_secs(
-        &self,
-        browser_session_id: &str,
-    ) -> impl Future<Output = Result<u64, PackageError>> + Send;
-
     /// Close the session and remove its pictures. Closing one that is closed,
     /// or that the runtime closed, succeeds.
     fn close_session(
@@ -356,4 +375,12 @@ pub trait BrowserHost: Send + Sync {
         browser_session_id: &str,
         capture_dir: &str,
     ) -> impl Future<Output = Result<(), PackageError>> + Send;
+}
+
+/// Everything the package runs on: storage, a runtime and a clock.
+pub trait BrowserHost: BrowserStorage + BrowserRuntime {
+    fn now_secs(&self) -> u64;
+
+    /// Let `time` pass.
+    fn pause(&self, time: Duration) -> impl Future<Output = ()> + Send;
 }

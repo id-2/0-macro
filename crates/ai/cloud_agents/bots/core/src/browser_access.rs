@@ -31,7 +31,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use models::{
     AddedSite, BotLogin, BotSite, CurrentAccess, InvalidSite, LoginSecret, Site, is_under,
 };
-use ports::{BrowserAccessRepo, BrowserNotices, LoginCipher, NewLogin};
+use ports::{BrowserAccessRepo, BrowserNotices, LoginCipher, NewLogin, OpenBrowsers, TakeoverAsk};
 use rootcause::Report;
 use std::sync::Arc;
 use thiserror::Error;
@@ -136,12 +136,25 @@ pub struct Visit<'a> {
 pub struct BrowserAccess<Repo> {
     repo: Repo,
     rox: RoxHosts,
+    open: Option<Arc<dyn OpenBrowsers>>,
 }
 
 impl<Repo: BrowserAccessRepo> BrowserAccess<Repo> {
     /// Browser access over its store, with the hosts no bot may visit.
     pub fn new(repo: Repo, rox: RoxHosts) -> Self {
-        Self { repo, rox }
+        Self {
+            repo,
+            rox,
+            open: None,
+        }
+    }
+
+    /// Close a bot's `open` browsers at once when a site or a login is taken
+    /// away, instead of at their next step.
+    #[must_use]
+    pub fn closing(mut self, open: Arc<dyn OpenBrowsers>) -> Self {
+        self.open = Some(open);
+        self
     }
 
     /// The sites the bot may visit.
@@ -171,11 +184,13 @@ impl<Repo: BrowserAccessRepo> BrowserAccess<Repo> {
         }
     }
 
-    /// Take a site off the list and revoke its login. A browser that is open
-    /// stops at its next step. A program may do this.
+    /// Take a site off the list and revoke its login. Browsers that are open
+    /// are closed. A program may do this.
     pub async fn remove_site(&self, caller: &Caller, bot: BotId, host: &str) -> Result<()> {
         self.require_owner(caller, bot).await?;
-        found(self.repo.remove_site(bot, &Site::parse(host)?).await?)
+        found(self.repo.remove_site(bot, &Site::parse(host)?).await?)?;
+        self.close_open(bot).await;
+        Ok(())
     }
 
     /// The sites the bot is signed in to.
@@ -184,12 +199,35 @@ impl<Repo: BrowserAccessRepo> BrowserAccess<Repo> {
         Ok(self.repo.logins(bot, Utc::now()).await?)
     }
 
-    /// Forget the bot's login for a site. A browser that is open stops at its
-    /// next step. The site itself may keep the session until it ends there. A
-    /// program may do this.
+    /// Forget the bot's login for a site. Browsers that are open are closed.
+    /// The site itself may keep the session until it ends there. A program may
+    /// do this.
     pub async fn revoke_login(&self, caller: &Caller, bot: BotId, host: &str) -> Result<()> {
         self.require_owner(caller, bot).await?;
-        found(self.repo.revoke_login(bot, &Site::parse(host)?).await?)
+        found(self.repo.revoke_login(bot, &Site::parse(host)?).await?)?;
+        self.close_open(bot).await;
+        Ok(())
+    }
+
+    /// Close what the bot has open. What was taken away is gone already, and a
+    /// browser that can't be closed now is refused its next step.
+    async fn close_open(&self, bot: BotId) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        if let Err(error) = open.close_all(bot).await {
+            tracing::warn!(error = ?error, %bot, "a bot's browsers could not be closed");
+        }
+    }
+
+    /// Whether `caller` may see the bot's browsers, or use one when `in_person`:
+    /// that takes its owner in their own session.
+    pub async fn admit(&self, caller: &Caller, bot: BotId, in_person: bool) -> Result<()> {
+        self.require_owner(caller, bot).await?;
+        if in_person && caller.is_program {
+            return Err(BrowserAccessError::PersonOnly);
+        }
+        Ok(())
     }
 
     /// The owner has the screen of `browser_session` open. The app says so
@@ -226,15 +264,21 @@ impl<Repo: BrowserAccessRepo> BrowserAccess<Repo> {
         if !is_protected(&Site::parse(visit.host)?) {
             return Ok(());
         }
-        let last = match visit.browser_session {
-            Some(session) => self.repo.last_presence(bot, session).await?,
-            None => None,
+        let watched = match visit.browser_session {
+            Some(session) => self.is_watched(bot, session).await?,
+            None => false,
         };
-        if is_watching(last, Utc::now()) {
+        if watched {
             Ok(())
         } else {
             Err(BrowserAccessError::OwnerAway)
         }
+    }
+
+    /// Whether the owner has the screen of `browser_session` open now.
+    pub async fn is_watched(&self, bot: BotId, browser_session: &str) -> Result<bool> {
+        let last = self.repo.last_presence(bot, browser_session).await?;
+        Ok(is_watching(last, Utc::now()))
     }
 
     /// The listed site a page belongs to, whoever is watching: where the owner
@@ -248,12 +292,7 @@ impl<Repo: BrowserAccessRepo> BrowserAccess<Repo> {
         if access.revision != visit.revision {
             return Err(BrowserAccessError::AccessChanged);
         }
-        access
-            .sites
-            .into_iter()
-            .filter(|site| site.covers(&page))
-            .max_by_key(|site| site.as_str().len())
-            .ok_or(BrowserAccessError::NotAllowed)
+        most_specific(access.sites, &page).ok_or(BrowserAccessError::NotAllowed)
     }
 
     /// Tell the owner their bot waits for them to watch.
@@ -269,6 +308,42 @@ impl<Repo: BrowserAccessRepo> BrowserAccess<Repo> {
             .ready_to_start(&access.user_id, bot, &Site::parse(host)?, browser_session)
             .await?;
         Ok(())
+    }
+
+    /// Tell the owner their bot asks them to take its browser over.
+    pub async fn ask_owner(
+        &self,
+        notices: &dyn BrowserNotices,
+        bot: BotId,
+        host: &str,
+        ask: TakeoverAsk<'_>,
+    ) -> Result<()> {
+        let access = self.live(bot).await?;
+        notices
+            .takeover_wanted(&access.user_id, bot, &Site::parse(host)?, ask)
+            .await?;
+        Ok(())
+    }
+
+    /// Tell the owner that nobody signed the bot in to `site` in time.
+    pub async fn say_sign_in_needed(
+        &self,
+        notices: &dyn BrowserNotices,
+        bot: BotId,
+        site: &Site,
+        browser_session: &str,
+    ) -> Result<()> {
+        let access = self.live(bot).await?;
+        notices
+            .sign_in_needed(&access.user_id, bot, site, browser_session)
+            .await?;
+        Ok(())
+    }
+
+    /// The site on the bot's list that covers `host`, whatever browser is open.
+    pub async fn site_covering(&self, bot: BotId, host: &str) -> Result<Site> {
+        let page = Site::parse(host).map_err(|_| BrowserAccessError::NotAllowed)?;
+        most_specific(self.live(bot).await?.sites, &page).ok_or(BrowserAccessError::NotAllowed)
     }
 
     async fn live(&self, bot: BotId) -> Result<CurrentAccess> {
@@ -293,6 +368,15 @@ impl<Repo: BrowserAccessRepo> BrowserAccess<Repo> {
 pub struct BrowserLogins<Repo> {
     access: Arc<BrowserAccess<Repo>>,
     cipher: Arc<dyn LoginCipher>,
+}
+
+impl<Repo> Clone for BrowserLogins<Repo> {
+    fn clone(&self) -> Self {
+        Self {
+            access: Arc::clone(&self.access),
+            cipher: Arc::clone(&self.cipher),
+        }
+    }
 }
 
 impl<Repo: BrowserAccessRepo> BrowserLogins<Repo> {
@@ -342,6 +426,14 @@ impl<Repo: BrowserAccessRepo> BrowserLogins<Repo> {
             Err(BrowserAccessError::AccessChanged)
         }
     }
+}
+
+/// The closest of `sites` that covers `page`.
+fn most_specific(sites: Vec<Site>, page: &Site) -> Option<Site> {
+    sites
+        .into_iter()
+        .filter(|site| site.covers(page))
+        .max_by_key(|site| site.as_str().len())
 }
 
 fn found(found: bool) -> Result<()> {

@@ -27,11 +27,13 @@ async fn test_generate_upsert() {
         MarkdownParseResult {
             node_id: "node1".to_string(),
             raw_content: "# Test Header".to_string(),
+            blocks: None,
             content: "Test Header".to_string(),
         },
         MarkdownParseResult {
             node_id: "node2".to_string(),
             raw_content: "This is test content.".to_string(),
+            blocks: None,
             content: "This is test content.".to_string(),
         },
     ];
@@ -72,6 +74,7 @@ async fn test_generate_upsert_with_sub_type() {
     let markdown_result = vec![MarkdownParseResult {
         node_id: "node1".to_string(),
         raw_content: "# Task content".to_string(),
+        blocks: None,
         content: "Task content".to_string(),
     }];
 
@@ -114,6 +117,7 @@ fn generate_upserts_preserves_a_bot_owner_principal() {
     let markdown_result = vec![MarkdownParseResult {
         node_id: "node1".to_string(),
         raw_content: "# Bot document".to_string(),
+        blocks: None,
         content: "Bot document".to_string(),
     }];
 
@@ -156,11 +160,13 @@ fn every_markdown_chunk_carries_the_email_attachment_flag() {
         MarkdownParseResult {
             node_id: "node1".to_string(),
             raw_content: "# Forwarded".to_string(),
+            blocks: None,
             content: "Forwarded".to_string(),
         },
         MarkdownParseResult {
             node_id: "node2".to_string(),
             raw_content: "Body".to_string(),
+            blocks: None,
             content: "Body".to_string(),
         },
     ];
@@ -925,6 +931,7 @@ async fn a_shorter_pdf_deletes_the_pages_it_no_longer_has() {
     let pages = ["1", "2"].map(|page| MarkdownParseResult {
         node_id: page.to_string(),
         raw_content: format!("page {page}"),
+        blocks: None,
         content: format!("page {page}"),
     });
     let upserts = generate_upserts(

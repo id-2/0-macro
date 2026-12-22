@@ -12,9 +12,15 @@ import {
   $isListNode,
   type ListItemNode,
 } from '@lexical/list';
-import { $isHeadingNode, type HeadingNode } from '@lexical/rich-text';
+import {
+  $isHeadingNode,
+  $isQuoteNode,
+  type HeadingNode,
+} from '@lexical/rich-text';
+import { $isTableNode } from '@lexical/table';
 import { $dfsIterator } from '@lexical/utils';
 import { $getId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
+import type { DocumentObjectKind } from '@service-storage/client';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -38,12 +44,38 @@ type Change =
   | { type: 'edit'; row: OutlineBlock; before: string; text: string }
   | { type: 'move'; row: OutlineBlock; direction: OutlineMove };
 
-export function $outlineLink(row: OutlineBlock, documentId: string) {
-  if (!row.id || !documentId || !$isOutlineTarget(row)) return;
-  // An ephemeral key or duplicate id cannot identify a block after reload.
+/** The row's node when its id names only that block, so a link to the id
+ * still finds it after reload. */
+export function $uniqueTarget(row: OutlineBlock) {
+  if (!row.id || !$isOutlineTarget(row)) return;
   for (const { node } of $dfsIterator()) {
     if ($getId(node) === row.id && node.getKey() !== row.key) return;
   }
+  return $getNodeByKey(row.key) ?? undefined;
+}
+
+export function $blockObjectKind(
+  node: LexicalNode
+): DocumentObjectKind | undefined {
+  if ($isHeadingNode(node)) return 'heading';
+  if ($isListItemNode(node))
+    return node.getChecked() === undefined ? 'list_item' : 'task';
+  if ($isParagraphNode(node)) return 'paragraph';
+  if ($isQuoteNode(node)) return 'quote';
+  if ($isTableNode(node)) return 'table';
+  return undefined;
+}
+
+/** The block a permanent link can name: its id and object kind. */
+export function $outlineObject(row: OutlineBlock) {
+  const node = $uniqueTarget(row);
+  const kind = node && $blockObjectKind(node);
+  if (!node || !kind || !row.id) return;
+  return { nodeId: row.id, kind };
+}
+
+export function $outlineLink(row: OutlineBlock, documentId: string) {
+  if (!row.id || !documentId || !$uniqueTarget(row)) return;
   return buildSimpleEntityUrl(
     { type: 'md', id: documentId },
     { [URL_PARAMS.nodeId]: row.id }

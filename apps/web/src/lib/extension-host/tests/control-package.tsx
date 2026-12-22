@@ -3,11 +3,14 @@
  * `CONTRIBUTION_KINDS`; `test.throwing` fails in `activate`. Neither
  * is one of the shipped packages, and no host file names them.
  */
-import { createSignal } from 'solid-js';
+
 import type {
+  ChatCardProps,
   ComposerSourceRequest,
   ComposerSourceRow,
+  TaskRun,
 } from '@rox-one/extension-sdk';
+import { createSignal, onCleanup } from 'solid-js';
 import { vi } from 'vitest';
 import type {
   CommandRow,
@@ -57,6 +60,16 @@ export const CONTROL_MANIFEST: HostManifest = {
     {
       capability: 'sessions.write',
       reasonKey: 'sessionsWriteReason',
+      optional: true,
+    },
+    {
+      capability: 'documents.read',
+      reasonKey: 'documentsReadReason',
+      optional: true,
+    },
+    {
+      capability: 'documents.write',
+      reasonKey: 'documentsWriteReason',
       optional: true,
     },
   ],
@@ -127,7 +140,7 @@ export const CONTROL_MANIFEST: HostManifest = {
     {
       kind: 'backgroundTask',
       id: 'control-task',
-      everySeconds: 60,
+      runsOn: 'web',
       requires: ['tasks.read'],
       handler: 'controlTask',
     },
@@ -189,6 +202,14 @@ export const CONTROL_MANIFEST: HostManifest = {
       handler: 'controlPlus',
     },
     {
+      kind: 'documentProvider',
+      id: 'control-documents',
+      titleKey: 'documentsTitle',
+      formats: [{ fileType: 'od-design', version: 1 }],
+      capabilities: ['preview', 'edit'],
+      handler: 'controlDocument',
+    },
+    {
       kind: 'agentSkill',
       id: 'control-skill',
       titleKey: 'skillTitle',
@@ -236,6 +257,7 @@ export function createControlSpies() {
     action: vi.fn(),
     notification: vi.fn(),
     renderPanel: vi.fn(),
+    task: vi.fn(),
   };
 }
 
@@ -253,10 +275,32 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       controlAction: spies.action,
       controlCommand: spies.command,
       controlSettings: () => <p data-testid="control-settings">settings</p>,
-      controlCard: () => <p data-testid="control-card">card</p>,
+      // With `{ task: true }` as its result, the card starts `control-task`
+      // under its taskKey and shows the run's result once it is done.
+      controlCard: (props: ChatCardProps) => {
+        const tasks = props.host.tasks;
+        const asked = (props.result as { task?: boolean } | undefined)?.task;
+        const [run, setRun] = createSignal<TaskRun | undefined>();
+        if (tasks && asked && props.taskKey) {
+          onCleanup(tasks.watch(props.taskKey, setRun));
+          setRun(tasks.start('control-task', props.taskKey, props.result));
+        }
+        return (
+          <p data-testid="control-card">
+            {(() => {
+              const state = run()?.state;
+              return state?.status === 'done' ? String(state.result) : 'card';
+            })()}
+          </p>
+        );
+      },
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
       controlTaskCard: () => <p data-testid="control-task-card">card</p>,
+      controlTask: (host: unknown, run: unknown) => spies.task(host, run),
+      controlDocument: (props: { mode: string }) => (
+        <p data-testid="control-document">{props.mode}</p>
+      ),
       // `bad` lacks a label on purpose: the host must drop it.
       controlPlus: (_host: unknown, request: ComposerSourceRequest) =>
         [

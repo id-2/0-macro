@@ -141,8 +141,10 @@ export function MarkdownDetailBreadcrumbItem(props: {
               ops={fileOperations}
               tools={[
                 // Drive and CRM details also open on phones, which offer
-                // neither version history nor wide mode.
-                ...(isMobile() ? [] : [actions.history, actions.wideMode]),
+                // neither version history nor wide or guide mode.
+                ...(isMobile()
+                  ? []
+                  : [actions.history, actions.wideMode, actions.guideMode]),
                 actions.blockOutline,
                 actions.askMacro,
                 actions.codeActions,

@@ -83,6 +83,10 @@ import type {
   SnapshotNode,
 } from './nodes/SnapshotNode';
 import type {
+  SyncedBlockDecoratorProps,
+  SyncedBlockNode,
+} from './nodes/SyncedBlockNode';
+import type {
   TagMentionDecoratorProps,
   TagMentionNode,
 } from './nodes/TagMentionNode';
@@ -142,6 +146,10 @@ export interface NodeDecoratorMap {
   DocumentCardNode: {
     klass: typeof DocumentCardNode;
     props: DocumentCardDecoratorProps;
+  };
+  SyncedBlockNode: {
+    klass: typeof SyncedBlockNode;
+    props: SyncedBlockDecoratorProps;
   };
   PasteNode: {
     klass: typeof PasteNode;

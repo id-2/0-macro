@@ -875,6 +875,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/browser-automation",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -1223,6 +1226,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/browser-automation",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -1420,6 +1426,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "da50e63e063a147aa57041aa9e4664cc4e2f6406",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "eventHandlerTimeoutMs": 5000,
+      "storageBytes": 1048576
     }
   },
   {
@@ -1609,6 +1619,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "da50e63e063a147aa57041aa9e4664cc4e2f6406",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "eventHandlerTimeoutMs": 5000,
+      "storageBytes": 1048576
     }
   },
   {
@@ -1797,6 +1811,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/inspector-profile",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "eventHandlerTimeoutMs": 5000,
+      "storageBytes": 524288
     }
   },
   {
@@ -1982,6 +2000,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/inspector-profile",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "eventHandlerTimeoutMs": 5000,
+      "storageBytes": 524288
     }
   },
   {
@@ -2912,6 +2934,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/agent-traces",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "eventHandlerTimeoutMs": 5000,
+      "storageBytes": 2097152
     }
   },
   {
@@ -3129,6 +3155,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/agent-traces",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "eventHandlerTimeoutMs": 5000,
+      "storageBytes": 2097152
     }
   },
   {
@@ -3327,6 +3357,11 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/auto-review",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 240,
+      "storageBytes": 2097152,
+      "eventHandlerTimeoutMs": 10000
     }
   },
   {
@@ -3506,6 +3541,11 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/auto-review",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 240,
+      "storageBytes": 2097152,
+      "eventHandlerTimeoutMs": 10000
     }
   },
   {
@@ -3719,6 +3759,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/liveshare",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -3923,6 +3966,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/liveshare",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -4156,6 +4202,12 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/session-auto-resume",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152,
+      "eventHandlerTimeoutMs": 10000,
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -4366,6 +4418,12 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/session-auto-resume",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152,
+      "eventHandlerTimeoutMs": 10000,
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -4529,6 +4587,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "5921e7c3c655af132ffcd99761bc8a048ee7ef77",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 262144
     }
   },
   {
@@ -4686,6 +4747,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "5921e7c3c655af132ffcd99761bc8a048ee7ef77",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 262144
     }
   },
   {
@@ -4933,6 +4997,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/cua-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -5149,6 +5216,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/cua-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -5358,6 +5428,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/client-ui-connectors",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 300,
+      "storageBytes": 2097152
     }
   },
   {
@@ -5567,6 +5641,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/client-ui-connectors",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 300,
+      "storageBytes": 2097152
     }
   },
   {
@@ -6442,6 +6520,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/connector/tencent-docs",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 524288
     }
   },
   {
@@ -6648,6 +6730,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/connector/tencent-docs",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 524288
     }
   },
   {
@@ -7445,6 +7531,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     "license": "MIT",
     "source": {
       "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 60
     }
   },
   {
@@ -7632,6 +7721,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "d4c2ce223a195a09336f41cfdd501d14696bf806",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 1048576
     }
   },
   {
@@ -7813,6 +7905,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "d4c2ce223a195a09336f41cfdd501d14696bf806",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 1048576
     }
   },
   {
@@ -8007,6 +8102,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/plugin-market-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -8201,6 +8299,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/plugin-market-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -8417,6 +8518,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/session-titles-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -8624,6 +8728,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/session-titles-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -8801,6 +8908,11 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/deepseek-chat-import",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 4194304,
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -8978,6 +9090,11 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/deepseek-chat-import",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 4194304,
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -9138,6 +9255,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/connector/linear",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 524288
     }
   },
   {
@@ -9298,6 +9419,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/connector/linear",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 524288
     }
   },
   {
@@ -9477,6 +9602,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/connector/notion",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 524288
     }
   },
   {
@@ -9656,6 +9785,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/connector/notion",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 524288
     }
   },
   {
@@ -9955,6 +10088,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/taskboard",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -10246,6 +10382,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/taskboard",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -10434,6 +10573,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/tool-worktree",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -10936,6 +11078,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/github",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -11241,6 +11386,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/github",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -11439,6 +11587,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/forge-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -11631,6 +11782,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/forge-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -11843,6 +11997,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/im-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -12034,6 +12191,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/im-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -12550,6 +12710,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/file-manager",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -12728,6 +12891,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/file-manager",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -13105,6 +13271,104 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
         "path": "packages/experimental/office-frame-forwarding-bundle",
         "license": "MIT"
+      }
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.open-design",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "file-code",
+      "categories": [
+        "documents",
+        "editor"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.2",
+        "below": "0.3.0"
+      },
+      "requires": [
+        "documentProvider"
+      ]
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extOpenDesign",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "documentProvider",
+        "id": "deck",
+        "titleKey": "provider_deck",
+        "formats": [
+          {
+            "fileType": "oddeck",
+            "version": 1
+          }
+        ],
+        "capabilities": [
+          "preview",
+          "edit",
+          "export",
+          "templates"
+        ],
+        "handler": "deckEditor"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "optional": false,
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document"
+          ]
+        }
+      },
+      {
+        "capability": "documents.write",
+        "reasonKey": "perm_documents_write_reason",
+        "optional": true,
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document"
+          ]
+        }
+      }
+    ],
+    "license": "Apache-2.0",
+    "source": {
+      "kind": "adaptation",
+      "upstream": {
+        "repository": "https://github.com/nexu-io/open-design",
+        "commit": "ed27ee546ea8a3a99e8842dbf118c4ecce8073e1",
+        "path": "apps/web/src/edit-mode",
+        "license": "Apache-2.0"
       }
     }
   },
@@ -13930,6 +14194,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/usage-tracker",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -14087,6 +14354,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/usage-tracker",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -14377,6 +14647,11 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/ralph-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 4194304,
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -14644,6 +14919,11 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/ralph-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 4194304,
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -15152,6 +15432,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "ca7f08af5457563211f6957dab65e36d0bf519c0",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 2097152
     }
   },
   {
@@ -15306,6 +15589,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "ca7f08af5457563211f6957dab65e36d0bf519c0",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 2097152
     }
   },
   {
@@ -16443,6 +16729,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/session-search",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -16689,6 +16978,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/session-search",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -17000,6 +17292,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/docs",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 5242880
     }
   },
   {
@@ -17303,6 +17598,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/docs",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 5242880
     }
   },
   {
@@ -17519,6 +17817,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/client-ui-sidechat",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -17719,6 +18020,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/client-ui-sidechat",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -17950,6 +18254,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     "license": "AGPL-3.0-only",
     "source": {
       "kind": "clean-room"
+    },
+    "limits": {
+      "storageBytes": 2097152,
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -18173,6 +18481,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     "license": "AGPL-3.0-only",
     "source": {
       "kind": "clean-room"
+    },
+    "limits": {
+      "storageBytes": 2097152,
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -18391,6 +18703,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/subagent/subagent-claude-code",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
     }
   },
   {
@@ -18586,6 +18902,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/subagent/subagent-claude-code",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
     }
   },
   {
@@ -18796,6 +19116,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/subagent/subagent-codex",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
     }
   },
   {
@@ -18983,6 +19307,10 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/subagent/subagent-codex",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
     }
   },
   {
@@ -19162,6 +19490,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     "license": "MIT",
     "source": {
       "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -19341,6 +19672,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     "license": "MIT",
     "source": {
       "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120
     }
   },
   {
@@ -19461,6 +19795,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/theme-preview",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 524288
     }
   },
   {
@@ -19575,6 +19912,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "plugins/theme-preview",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "storageBytes": 524288
     }
   },
   {
@@ -19752,6 +20092,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/voice-input-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -19929,6 +20272,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/voice-input-bundle",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -20727,6 +21073,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/timeline",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {
@@ -21051,6 +21400,9 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "path": "packages/experimental/timeline",
         "license": "MIT"
       }
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
     }
   },
   {

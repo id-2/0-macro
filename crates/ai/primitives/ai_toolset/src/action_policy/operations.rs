@@ -100,6 +100,10 @@ const SESSION: Operations = &[
     ("POST", "/agent-sessions/{session_id}/views"),
     ("PUT", "/bots/{bot_id}/action-modes/{action_type}"),
     ("DELETE", "/bots/{bot_id}/browser/logins/{site}"),
+    (
+        "DELETE",
+        "/bots/{bot_id}/browser/sessions/{browser_session_id}",
+    ),
     ("DELETE", "/bots/{bot_id}/browser/sites/{site}"),
 ];
 
@@ -227,6 +231,7 @@ const EDIT_WORKSPACE: Operations = &[
     ("POST", "/documents/{document_id}/canvas/ai-edit"),
     ("POST", "/documents/{document_id}/canvas/edits"),
     ("POST", "/documents/{document_id}/copy"),
+    ("PUT", "/documents/{document_id}/file"),
     ("PUT", "/documents/{document_id}/markdown"),
     ("POST", "/documents/{document_id}/presentation/copy"),
     ("POST", "/documents/{document_id}/presentation/edits"),
@@ -926,8 +931,20 @@ const OWNER_ONLY: Operations = &[
     ("DELETE", "/bots/{bot_id}/action-grants/{grant_id}"),
     ("POST", "/bots/{bot_id}/action-requests/{request_id}"),
     (
+        "POST",
+        "/bots/{bot_id}/browser/sessions/{browser_session_id}/handback",
+    ),
+    (
         "PUT",
         "/bots/{bot_id}/browser/sessions/{browser_session_id}/presence",
+    ),
+    (
+        "POST",
+        "/bots/{bot_id}/browser/sessions/{browser_session_id}/screen",
+    ),
+    (
+        "POST",
+        "/bots/{bot_id}/browser/sessions/{browser_session_id}/takeover",
     ),
     ("PUT", "/bots/{bot_id}/browser/sites/{site}"),
     ("POST", "/bots/{bot_id}/tokens"),

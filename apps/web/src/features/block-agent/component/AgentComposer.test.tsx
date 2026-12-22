@@ -20,6 +20,7 @@ import {
   vi,
 } from 'vitest';
 import type { UnifiedModelSelectorState } from '../../agents-view/components/unified-model-selector/root';
+import { compileRequestOptions } from '../../request-builder/request-options';
 import type { SelectSessionConfigOption } from '../state/session-config';
 import type { AgentInputProps } from '../ui/AgentInput';
 import type { QueuedPromptsProps } from '../ui/QueuedPrompts';
@@ -648,3 +649,74 @@ it.each([
     expect(mocks.selectModel).not.toHaveBeenCalled();
   }
 );
+
+describe('a message configured in the Options panel', () => {
+  it('queues behind a running turn with its options and leaves the session model alone', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.turn = () => 'running';
+    const request = compileRequestOptions(
+      {
+        instructions: 'Cite sources',
+        format: 'table',
+        keep: false,
+        template: null,
+      },
+      {
+        prompt: 'Compare plans',
+        attachments: [],
+        highEffort: true,
+        language: 'en',
+      }
+    );
+    render(() => <AgentComposer />);
+    expect(mocks.input?.busy).toBe(true);
+    await expect(
+      mocks.input?.onSend(
+        request.prompt,
+        request.attachments,
+        request.turnOptions
+      )
+    ).resolves.toBe(true);
+    expect(mocks.issue).toHaveBeenCalledWith({
+      type: 'prompt',
+      prompt:
+        'Compare plans\n\nAdditional instructions:\nCite sources\n\nAnswer format: a Markdown table.',
+      turnOptions: { reasoningEffort: 'high' },
+    });
+    expect(mocks.selectModel).not.toHaveBeenCalled();
+  });
+
+  it('rides only its own message, and leaves with it when withdrawn', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.turn = () => 'running';
+    mocks.removeQueued.mockResolvedValue(undefined);
+    render(() => <AgentComposer />);
+    await mocks.input?.onSend('Think this through', [], {
+      reasoningEffort: 'high',
+    });
+    await mocks.input?.onSend('Then summarize', []);
+    expect(mocks.issue.mock.calls).toEqual([
+      [
+        {
+          type: 'prompt',
+          prompt: 'Think this through',
+          turnOptions: { reasoningEffort: 'high' },
+        },
+      ],
+      [{ type: 'prompt', prompt: 'Then summarize' }],
+    ]);
+    // Withdrawing a waiting message is one removal by its id: nothing is
+    // resent, and no session setting changes.
+    mocks.queued?.onRemove('queued-1');
+    expect(mocks.removeQueued).toHaveBeenCalledExactlyOnceWith('queued-1');
+    expect(mocks.issue).toHaveBeenCalledTimes(2);
+    expect(mocks.selectModel).not.toHaveBeenCalled();
+  });
+
+  it('hands the agent editor link to the composer', () => {
+    const openSettings = vi.fn();
+    render(() => <AgentComposer onOpenAgentSettings={openSettings} />);
+    mocks.input?.onOpenAgentSettings?.();
+    expect(openSettings).toHaveBeenCalledOnce();
+  });
+});

@@ -40,6 +40,10 @@ authentication_service. Design: [agent mailboxes](../../../../docs/design/agent-
   `ADDRESS_TAKEN_CODES`; other conflicts retry under the same key.
 - Display names become the From phrase: an allowlist checked on the NFKC form.
 - Rollout is the creator's `enable-agent-teammates`; release is never gated.
+- A revoked address (`revoked_at`) is enforced by Macro alone; the provider
+  mailbox stays. Every send path checks it under the mailbox row lock
+  (`reserve_send`, `queue_send`) or after `send_by_key`; mail after
+  `revoked_at` never enters the index or a list. Never clear it.
 - `core/src/admin.rs` runs the control plane's `mail` area at `POST
   /internal/admin/mail`: it checks each destructive command's typed `confirm`,
   refuses releasing a seated agent's mailbox, and never names the user id.

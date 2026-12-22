@@ -957,12 +957,16 @@
         },
         {
           "additionalProperties": false,
-          "description": "A server task the scheduler runs every `everySeconds` (60 to 86400).",
+          "description": "A server task the scheduler runs every `everySeconds` (60 to 86400), or\nwith `runsOn: \"web\"` a web task the package starts on demand through\n`Host.tasks` (no `everySeconds`).",
           "properties": {
             "everySeconds": {
+              "description": "Required on the server, left out on the web.",
               "format": "uint32",
               "minimum": 0,
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "handler": {
               "$ref": "#/$defs/HandlerName"
@@ -995,12 +999,22 @@
                 "$ref": "#/$defs/Capability"
               },
               "type": "array"
+            },
+            "runsOn": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HandlerSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`server` when left out."
             }
           },
           "required": [
             "kind",
             "id",
-            "everySeconds",
             "requires",
             "handler"
           ],
@@ -1558,6 +1572,72 @@
             "connection"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The editor or viewer of documents of the declared file types (host\nfeature `documentProvider`). The host opens such a document in the\n`handler` component: in `edit` mode when the person may edit it and\nthe package holds `documents.write`, otherwise in `preview` mode.",
+          "properties": {
+            "agentTools": {
+              "description": "The `agentTool`s of this package that act on its documents.\nRequired with the `agentTools` capability, and only with it.",
+              "items": {
+                "$ref": "#/$defs/LocalId"
+              },
+              "type": "array"
+            },
+            "capabilities": {
+              "description": "The operations it supports: at least one of `preview` and `edit`.",
+              "items": {
+                "$ref": "#/$defs/DocumentCapability"
+              },
+              "type": "array"
+            },
+            "formats": {
+              "description": "The formats it opens. A profile holds one provider per file type.",
+              "items": {
+                "$ref": "#/$defs/DocumentFormat"
+              },
+              "type": "array"
+            },
+            "handler": {
+              "$ref": "#/$defs/HandlerName",
+              "description": "The component that shows, and in `edit` mode edits, a document."
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "documentProvider",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "formats",
+            "capabilities",
+            "handler"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1677,6 +1757,46 @@
       ],
       "type": "object"
     },
+    "DocumentCapability": {
+      "description": "An operation a `documentProvider` supports.",
+      "oneOf": [
+        {
+          "const": "preview",
+          "description": "Show a document.",
+          "type": "string"
+        },
+        {
+          "const": "edit",
+          "description": "Edit a document in place.",
+          "type": "string"
+        },
+        {
+          "const": "create",
+          "description": "Create a new document.",
+          "type": "string"
+        },
+        {
+          "const": "import",
+          "description": "Turn an uploaded file into a document.",
+          "type": "string"
+        },
+        {
+          "const": "export",
+          "description": "Export a document to another format.",
+          "type": "string"
+        },
+        {
+          "const": "templates",
+          "description": "Offer templates to start a document from.",
+          "type": "string"
+        },
+        {
+          "const": "agentTools",
+          "description": "Act on documents through the listed `agentTools`.",
+          "type": "string"
+        }
+      ]
+    },
     "DocumentFieldFilters": {
       "description": "The filters that apply to documents.",
       "properties": {
@@ -1782,6 +1902,11 @@
       },
       "type": "object"
     },
+    "DocumentFileType": {
+      "description": "a file type of 1 to 32 lower-case letters, digits and + . _ -, such as html",
+      "pattern": "^[a-z0-9][a-z0-9+._-]{0,31}$",
+      "type": "string"
+    },
     "DocumentFilterClause": {
       "description": "Documents to include and exclude.",
       "properties": {
@@ -1877,6 +2002,27 @@
         }
       ],
       "description": "A document filter: a clause, or clauses combined with `op`."
+    },
+    "DocumentFormat": {
+      "additionalProperties": false,
+      "description": "One document format a `documentProvider` opens.",
+      "properties": {
+        "fileType": {
+          "$ref": "#/$defs/DocumentFileType",
+          "description": "The file type of the document as Rox stores it, such as `html`."
+        },
+        "version": {
+          "description": "The version of the content format the provider reads and writes,\nfrom 1. The host hands it to the handler; it is not the SDK version.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fileType",
+        "version"
+      ],
+      "type": "object"
     },
     "DocumentWhere": {
       "anyOf": [

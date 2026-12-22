@@ -37,6 +37,7 @@ export function markdownHeaderMenu(
   return [
     actions.history,
     actions.wideMode,
+    actions.guideMode,
     actions.blockOutline,
     actions.askMacro,
     actions.codeActions,

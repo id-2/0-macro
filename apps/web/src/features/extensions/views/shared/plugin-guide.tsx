@@ -105,6 +105,11 @@ export const CONTRIBUTION_KIND_SCHEMAS: Record<
     schema:
       '{ kind: "composerSource", id, titleKey, role: "mention" | "slash" | "plus" | "banner", handler }',
   },
+  documentProvider: {
+    label: 'Document Provider',
+    schema:
+      '{ kind: "documentProvider", id, titleKey, formats: { fileType, version }[], capabilities: ("preview" | "edit" | "create" | "import" | "export" | "templates" | "agentTools")[], agentTools?: LocalId[], handler } — needs compatibility.requires ["documentProvider"] and documents.read; edit/create/import need documents.write',
+  },
   agentSkill: {
     label: 'Agent Skill',
     schema:

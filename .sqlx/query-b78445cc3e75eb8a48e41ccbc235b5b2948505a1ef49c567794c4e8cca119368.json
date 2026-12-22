@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_browser_sessions SET finished_at = now()\n            WHERE bot_id = $1 AND browser_session_id = $2 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b78445cc3e75eb8a48e41ccbc235b5b2948505a1ef49c567794c4e8cca119368"
+}

@@ -239,7 +239,7 @@ fn an_empty_range_is_compat_range_empty() {
 #[test]
 fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::SdkTooOld, |value| {
-        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.2", "below": "0.3.0" });
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.4", "below": "0.3.0" });
     });
     fails_with(ProblemCode::SdkTooNew, |value| {
         *at(value, "/compatibility/sdk") = json!({ "min": "0.0.1", "below": "0.1.0" });
@@ -363,17 +363,16 @@ fn a_required_host_feature_is_checked_apart_from_the_sdk() {
         })
     };
 
-    // This build provides no feature yet: the release is refused, typed.
-    let problems = validate_on(HostApi::current()).unwrap_err();
+    // A host without the feature refuses the release, typed.
+    let mut without_documents = HostApi::current();
+    without_documents.features.clear();
+    let problems = validate_on(without_documents).unwrap_err();
     assert_eq!(problems.len(), 1);
     assert_eq!(problems[0].code, ProblemCode::CapabilityUnavailable);
     assert_eq!(problems[0].place, "compatibility.requires[0]");
 
-    let mut with_documents = HostApi::current();
-    with_documents
-        .features
-        .insert("documentProvider".to_owned());
-    assert!(validate_on(with_documents).is_ok());
+    // This build provides it.
+    assert!(validate_on(HostApi::current()).is_ok());
 
     // An unknown name refuses the release too, and a malformed one is a schema problem.
     fails_with(ProblemCode::CapabilityUnavailable, |value| {
@@ -646,6 +645,217 @@ fn set_rules_over_the_profile() {
             .unwrap()
             .push(adapter.clone());
     });
+}
+
+/// The control manifest plus a provider of `html` documents that edits them
+/// and lists the agent tool `runs`, with the feature and permissions it needs.
+fn with_provider(value: &mut Value) {
+    at(value, "/compatibility")["requires"] = json!(["documentProvider"]);
+    let permissions = value["permissions"].as_array_mut().unwrap();
+    permissions
+        .push(json!({ "capability": "documents.read", "reasonKey": "perm_tasks_read_reason" }));
+    permissions.push(json!({ "capability": "documents.write", "reasonKey": "perm_tasks_read_reason", "optional": true }));
+    value["contributions"].as_array_mut().unwrap().push(json!({
+        "kind": "documentProvider",
+        "id": "deck",
+        "titleKey": "deckEditor",
+        "formats": [{ "fileType": "html", "version": 1 }],
+        "capabilities": ["preview", "edit", "agentTools"],
+        "agentTools": ["runs"],
+        "handler": "deckEditor"
+    }));
+}
+
+fn provider_fails_with(code: ProblemCode, change: impl FnOnce(&mut Value)) {
+    fails_with(code, |value| {
+        with_provider(value);
+        change(value);
+    });
+}
+
+const PROVIDER: &str = "/contributions/12";
+
+#[test]
+fn a_document_provider_validates_with_its_feature() {
+    let mut value = fixture(TEAM_TASKS);
+    with_provider(&mut value);
+    assert_eq!(
+        *at(&mut value, &format!("{PROVIDER}/kind")),
+        "documentProvider"
+    );
+    assert_eq!(codes_with(&value, &[]), vec![]);
+    let manifest = decode_manifest(&value).unwrap();
+    assert!(
+        manifest
+            .handlers_on(RunsOn::Web)
+            .iter()
+            .any(|name| name.as_str() == "deckEditor")
+    );
+
+    // Without the feature an older host could not tell why it fails to decode.
+    let mut without = value.clone();
+    at(&mut without, "/compatibility")["requires"] = json!([]);
+    let problems = decode_manifest(&without).unwrap_err();
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::SchemaInvalid);
+    assert_eq!(problems[0].place, "compatibility.requires");
+}
+
+#[test]
+fn a_web_background_task_runs_on_demand_with_its_feature() {
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["requires"] = json!(["taskRuns"]);
+    value["contributions"].as_array_mut().unwrap().push(json!({
+        "kind": "backgroundTask",
+        "id": "export-deck",
+        "runsOn": "web",
+        "requires": ["tasks.read"],
+        "handler": "exportDeck"
+    }));
+    assert_eq!(codes_with(&value, &[]), vec![]);
+    let manifest = decode_manifest(&value).unwrap();
+    assert!(manifest.handlers_on(RunsOn::Web).iter().any(|name| name.as_str() == "exportDeck"));
+    assert!(!manifest.handlers_on(RunsOn::Server).iter().any(|name| name.as_str() == "exportDeck"));
+
+    let place = |value: &Value| decode_manifest(value).unwrap_err()[0].place.clone();
+    let mut without = value.clone();
+    at(&mut without, "/compatibility")["requires"] = json!([]);
+    assert_eq!(place(&without), "compatibility.requires");
+    // A web task is never scheduled.
+    let mut scheduled = value.clone();
+    let task = value["contributions"].as_array().unwrap().len() - 1;
+    at(&mut scheduled, &format!("/contributions/{task}"))["everySeconds"] = json!(300);
+    assert_eq!(place(&scheduled), format!("contributions[{task}].everySeconds"));
+}
+
+#[test]
+fn document_provider_shape_rules() {
+    let shape = |change: fn(&mut Value)| provider_fails_with(ProblemCode::SchemaInvalid, change);
+    shape(|value| *at(value, &format!("{PROVIDER}/formats")) = json!([]));
+    shape(|value| *at(value, &format!("{PROVIDER}/formats/0/fileType")) = json!("HTML"));
+    shape(|value| *at(value, &format!("{PROVIDER}/formats/0/version")) = json!(0));
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/formats")) =
+            json!([{ "fileType": "html", "version": 1 }, { "fileType": "html", "version": 2 }]);
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) = json!(["export", "agentTools"])
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) =
+            json!(["preview", "preview", "agentTools"])
+    });
+    shape(|value| {
+        *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "print", "agentTools"])
+    });
+    // `agentTools` lists tools exactly when the capability is declared, and
+    // only tools of this package.
+    shape(|value| *at(value, &format!("{PROVIDER}/capabilities")) = json!(["preview", "edit"]));
+    shape(|value| {
+        at(value, PROVIDER)
+            .as_object_mut()
+            .unwrap()
+            .remove("agentTools");
+    });
+    shape(|value| *at(value, &format!("{PROVIDER}/agentTools")) = json!(["nope"]));
+    shape(|value| {
+        at(value, PROVIDER)
+            .as_object_mut()
+            .unwrap()
+            .remove("handler");
+    });
+}
+
+fn without(value: &mut Value, capability: &str) {
+    value["permissions"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|permission| permission["capability"] != capability);
+}
+
+#[test]
+fn document_provider_permissions() {
+    let undeclared =
+        |change: fn(&mut Value)| provider_fails_with(ProblemCode::ToolRequiresUndeclared, change);
+    // Every provider reads the documents it opens: a required permission.
+    undeclared(|value| without(value, "documents.read"));
+    undeclared(|value| {
+        let permissions = value["permissions"].as_array_mut().unwrap();
+        let read = permissions
+            .iter_mut()
+            .find(|p| p["capability"] == "documents.read")
+            .unwrap();
+        read["optional"] = json!(true);
+    });
+    // Editing, creating or importing writes: the permission must be declared,
+    // and it may stay optional, so a person can grant view only.
+    undeclared(|value| without(value, "documents.write"));
+    for writes in ["create", "import"] {
+        let mut value = fixture(TEAM_TASKS);
+        with_provider(&mut value);
+        without(&mut value, "documents.write");
+        *at(&mut value, &format!("{PROVIDER}/capabilities")) =
+            json!(["preview", writes, "agentTools"]);
+        assert_eq!(
+            codes_with(&value, &[]),
+            vec![ProblemCode::ToolRequiresUndeclared],
+            "{writes}"
+        );
+    }
+    let mut viewer = fixture(TEAM_TASKS);
+    with_provider(&mut viewer);
+    without(&mut viewer, "documents.write");
+    *at(&mut viewer, &format!("{PROVIDER}/capabilities")) =
+        json!(["preview", "export", "templates", "agentTools"]);
+    assert_eq!(codes_with(&viewer, &[]), vec![]);
+}
+
+#[test]
+fn one_provider_opens_each_file_type() {
+    let provider = |file_type: &str| {
+        json!({
+            "kind": "documentProvider", "id": "viewer", "titleKey": "card_name",
+            "formats": [{ "fileType": file_type, "version": 1 }],
+            "capabilities": ["preview"], "handler": "viewer"
+        })
+    };
+    let holder = |file_type: &str| {
+        let contribution = provider(file_type);
+        other("rox.helper", move |value| {
+            at(value, "/compatibility")["requires"] = json!(["documentProvider"]);
+            value["contributions"]
+                .as_array_mut()
+                .unwrap()
+                .push(contribution);
+        })
+    };
+    let mut value = fixture(TEAM_TASKS);
+    with_provider(&mut value);
+    let problems = {
+        let manifest = decode_manifest(&value).unwrap();
+        let (exports, messages) = module_for(&manifest);
+        validate(ValidationInput {
+            manifest: &value,
+            host: &host(),
+            exports: &exports,
+            messages: &messages,
+            profile: &[holder("html")],
+        })
+        .unwrap_err()
+    };
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::RegistrationSlotTaken);
+    assert_eq!(problems[0].place, "contributions[12].formats[0].fileType");
+    assert_eq!(codes_with(&value, &[holder("md")]), vec![]);
+    // Two providers of one package may not share a type either.
+    value["contributions"]
+        .as_array_mut()
+        .unwrap()
+        .push(provider("html"));
+    assert_eq!(
+        codes_with(&value, &[]),
+        vec![ProblemCode::RegistrationSlotTaken]
+    );
 }
 
 #[test]
