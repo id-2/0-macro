@@ -231,7 +231,25 @@ export function validateBlockData(data: BlockData, existing?: BlockData) {
   return parsed;
 }
 
-export function validateWorkspace(value: Workspace) {
+/** Whether a template extends itself, directly or through its ancestors. */
+function extendsItself(
+  templates: Workspace['templates'],
+  template: Workspace['templates'][number]
+) {
+  return (
+    template.extends !== undefined &&
+    (template.extends === template.tag ||
+      templateAncestors(templates, template.extends).includes(template.tag))
+  );
+}
+
+/**
+ * The workspace when it is valid. A template may not start extending a tag
+ * that leads back to it; a loop that concurrent edits already merged into
+ * `current` does not block other writes, and is repaired by changing a
+ * template's parent.
+ */
+export function validateWorkspace(value: Workspace, current?: Workspace) {
   const parsed = workspace.safeParse(value).data;
   if (
     !parsed ||
@@ -243,12 +261,9 @@ export function validateWorkspace(value: Workspace) {
       (template) =>
         new Set(template.columns.map((column) => column.name)).size !==
           template.columns.length ||
-        // A tag cannot extend itself, directly or through its ancestors.
-        (template.extends !== undefined &&
-          (template.extends === template.tag ||
-            templateAncestors(parsed.templates, template.extends).includes(
-              template.tag
-            )))
+        (extendsItself(parsed.templates, template) &&
+          current?.templates.find((t) => t.tag === template.tag)?.extends !==
+            template.extends)
     )
   )
     return;
@@ -272,7 +287,7 @@ type Change =
 
 function $changeWorkspace(before: Workspace, value: Workspace) {
   const current = $readWorkspace();
-  const checked = validateWorkspace(value);
+  const checked = validateWorkspace(value, current);
   if (
     !current ||
     !checked ||

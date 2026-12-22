@@ -9,6 +9,7 @@ import {
   MAX_TAG_TEMPLATES,
   splitTags,
   templateAncestors,
+  templateColumns,
   validateBlockData,
   validFieldValue,
   type Workspace,
@@ -32,9 +33,13 @@ export function BlockProperties(props: {
   const [names, setNames] = createSignal(data.tags.join(', '));
   const [fields, setFields] = createSignal(data.fields);
   const [remember, setRemember] = createSignal(false);
-  const [parent, setParent] = createSignal(
-    workspace.templates.find((t) => t.tag === data.tags[0])?.extends ?? ''
-  );
+  const savedParent = (tag: string | undefined) =>
+    workspace.templates.find((t) => t.tag === tag)?.extends ?? '';
+  const [parent, setParent] = createSignal(savedParent(data.tags[0]));
+  // Whether the parent was typed here, rather than taken from the first tag.
+  let parentTyped = false;
+  // The parent whose fields the draft holds, so changing it can drop them.
+  let appliedParent = parent();
   const [error, setError] = createSignal<
     | 'markdownEditor.wsChanged'
     | 'markdownEditor.wsInvalid'
@@ -63,6 +68,10 @@ export function BlockProperties(props: {
     }
     setFields(next.fields);
     setError(undefined);
+    if (!parentTyped) {
+      setParent(savedParent(tags[0]));
+      appliedParent = splitTags(parent())[0] ?? '';
+    }
     return true;
   }
   function patch(index: number, values: Partial<Field>) {
@@ -105,22 +114,48 @@ export function BlockProperties(props: {
       setError('markdownEditor.wsExtendsCycle');
       return;
     }
+    if (remember() && base !== undefined) {
+      // The tag's fields with its parent's must fit on one block.
+      const names = new Set(
+        templateColumns(workspace.templates, base).map((c) => c.name)
+      );
+      for (const f of value.fields) names.add(f.name);
+      if (names.size > MAX_BLOCK_FIELDS) {
+        setError('markdownEditor.wsFieldLimit');
+        return;
+      }
+    }
     if (!props.onSave(value, remember(), remember() ? base : undefined))
       setError('markdownEditor.wsChanged');
   }
-  /** Apply a type's fields, its parents' included, to the block. */
-  function addParentFields(value: string) {
-    const base = splitTags(value)[0];
-    if (!base) return;
-    const next = withTemplates(
-      { tags: [base], fields: fields() },
-      workspace.templates
+  /** Swap the empty fields the previous parent added for the new parent's
+   * fields, its own parents' included. */
+  function applyParent(value: string) {
+    const base = splitTags(value)[0] ?? '';
+    if (base === appliedParent) return;
+    const kept = new Set(
+      base ? templateColumns(workspace.templates, base).map((c) => c.name) : []
     );
+    const dropped = new Set(
+      appliedParent
+        ? templateColumns(workspace.templates, appliedParent)
+            .map((c) => c.name)
+            .filter((name) => !kept.has(name))
+        : []
+    );
+    const remaining = fields().filter(
+      (f) => !(dropped.has(f.name) && f.value === '')
+    );
+    const next = base
+      ? withTemplates({ tags: [base], fields: remaining }, workspace.templates)
+      : { fields: remaining };
     if (next.fields.length > Math.max(MAX_BLOCK_FIELDS, data.fields.length)) {
       setError('markdownEditor.wsFieldLimit');
       return;
     }
+    appliedParent = base;
     setFields(next.fields);
+    setError(undefined);
   }
   return (
     <Scroll>
@@ -294,8 +329,11 @@ export function BlockProperties(props: {
             <Input
               value={parent()}
               placeholder={t('markdownEditor.wsExtendsHint')}
-              onInput={(event) => setParent(event.currentTarget.value)}
-              onBlur={() => addParentFields(parent())}
+              onInput={(event) => {
+                parentTyped = true;
+                setParent(event.currentTarget.value);
+              }}
+              onBlur={() => applyParent(parent())}
             />
           </label>
         </Show>

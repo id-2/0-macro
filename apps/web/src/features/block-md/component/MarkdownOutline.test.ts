@@ -930,6 +930,21 @@ describe('document block metadata', () => {
       'b',
       'a',
     ]);
+    // A merged loop does not block other writes, and changing a parent in it
+    // repairs it.
+    const viewAdded = {
+      ...looped,
+      views: [{ name: 'All', config: defaultBlockViewConfig() }],
+    };
+    expect(validateWorkspace(viewAdded, looped)).toEqual(viewAdded);
+    const repaired: Workspace = {
+      views: [],
+      templates: [
+        looped.templates[0],
+        { ...looped.templates[1], extends: undefined },
+      ],
+    };
+    expect(validateWorkspace(repaired, looped)).toBeDefined();
   });
 
   it('applies saved views to another root, handles removal, and keeps text unchanged', () => {
