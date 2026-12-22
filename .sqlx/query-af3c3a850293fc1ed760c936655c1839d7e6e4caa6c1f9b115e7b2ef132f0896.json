@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, request_id, created_at, expires_at\n            FROM agent_object_access_grants\n            WHERE agent_user_id = $1 AND object_kind = $2 AND object_id = $3\n              AND revoked_at IS NULL\n            ORDER BY id\n            LIMIT 500\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "agent_user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "object_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "object_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "fragment: Json<FragmentSelector>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "external_model",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "task_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "request_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "af3c3a850293fc1ed760c936655c1839d7e6e4caa6c1f9b115e7b2ef132f0896"
+}

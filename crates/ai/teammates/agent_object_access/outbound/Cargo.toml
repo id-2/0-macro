@@ -1,0 +1,19 @@
+[package]
+edition = "2024"
+name = "agent_object_access_outbound"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+agent_object_access_core = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+rox_user_id = { workspace = true }
+sqlx = { workspace = true, features = ["json"] }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["serde", "v7"] }
+workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+
+[dev-dependencies]
+rox_db_migrator = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

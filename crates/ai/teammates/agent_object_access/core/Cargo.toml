@@ -1,0 +1,18 @@
+[package]
+edition = "2024"
+name = "agent_object_access_core"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+async-trait = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+rox_user_id = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["serde", "v7"] }
+workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+
+[dev-dependencies]
+serde_json = { workspace = true }

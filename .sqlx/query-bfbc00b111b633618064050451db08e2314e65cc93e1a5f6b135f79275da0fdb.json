@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_object_access_requests\n            SET status = 'expired'\n            WHERE agent_user_id = $1 AND object_kind = $2 AND object_id = $3\n              AND level = $4 AND task_id = $5 AND status = 'open' AND expires_at <= $6\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bfbc00b111b633618064050451db08e2314e65cc93e1a5f6b135f79275da0fdb"
+}
