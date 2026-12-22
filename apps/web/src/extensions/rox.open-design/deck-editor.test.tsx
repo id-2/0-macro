@@ -21,7 +21,9 @@ const h1Id = /<h1 data-od-source-path="([^"]+)"/.exec(
 
 const host = { ui: { t: (key: string) => key } } as unknown as Host;
 
-function renderEditor(write: (bytes: Uint8Array, v: number) => Promise<DocumentFileWrite>) {
+function renderEditor(
+  write: (bytes: Uint8Array, v: number) => Promise<DocumentFileWrite>
+) {
   const props = {
     host,
     target: { type: 'document', id: 'doc-1', title: 'Pitch.oddeck' },
@@ -58,7 +60,10 @@ describe('Open Design deck editor', () => {
     await commitText(view, 'New title');
     fireEvent.click(view.getByText('action_save'));
     await view.findByText('status_saved');
-    const [bytes, expected] = write.mock.calls[0] as unknown as [Uint8Array, number];
+    const [bytes, expected] = write.mock.calls[0] as unknown as [
+      Uint8Array,
+      number,
+    ];
     expect(expected).toBe(7);
     const saved = new TextDecoder().decode(bytes);
     expect(saved).toContain('<h1>New title</h1>');

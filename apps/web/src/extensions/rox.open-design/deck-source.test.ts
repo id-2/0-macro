@@ -14,7 +14,10 @@ describe('Open Design deck source', () => {
     const annotated = annotateSourcePaths(DECK);
     const id = /<h1 data-od-source-path="([^"]+)"/.exec(annotated)?.[1];
     expect(id).toBeDefined();
-    const saved = applyTextCommit(DECK, { id: id as string, value: 'New title' });
+    const saved = applyTextCommit(DECK, {
+      id: id as string,
+      value: 'New title',
+    });
     expect(saved).toContain('<h1>New title</h1>');
     expect(saved).toContain('<p>Body</p>');
     expect(saved).not.toContain('data-od-');
@@ -31,8 +34,12 @@ describe('Open Design deck source', () => {
   });
 
   it('accepts only well-formed text commits', () => {
-    expect(textCommitOf({ type: 'od-edit-text-commit', id: 'a', value: 'b' })).toEqual({ id: 'a', value: 'b' });
-    expect(textCommitOf({ type: 'od-edit-text-commit', id: 1, value: 'b' })).toBeUndefined();
+    expect(
+      textCommitOf({ type: 'od-edit-text-commit', id: 'a', value: 'b' })
+    ).toEqual({ id: 'a', value: 'b' });
+    expect(
+      textCommitOf({ type: 'od-edit-text-commit', id: 1, value: 'b' })
+    ).toBeUndefined();
     expect(textCommitOf({ type: 'od-edit-hover' })).toBeUndefined();
     expect(textCommitOf('od-edit-text-commit')).toBeUndefined();
   });
