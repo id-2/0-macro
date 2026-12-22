@@ -157,7 +157,8 @@ export default {
   viewOutline: 'Outline',
   viewLanes: 'Lanes',
   viewMindMap: 'Mind map',
-  viewMindMapHint: 'Select a branch to move it in the outline. Alt with an arrow key moves it from the keyboard.',
+  viewMindMapHint:
+    'Select a branch to move it in the outline. Alt with an arrow key moves it from the keyboard.',
   viewSearch: 'Search blocks and properties',
   viewTags: 'Tags',
   viewAllTags: 'All tags',
