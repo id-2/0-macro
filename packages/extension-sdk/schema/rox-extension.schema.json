@@ -1653,6 +1653,16 @@
             "null"
           ]
         },
+        "state": {
+          "description": "Optional initial values for reactive state bindings referenced by widgets.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/StateValue"
+          }
+        },
         "widgets": {
           "type": "array",
           "items": {
@@ -1662,6 +1672,27 @@
       },
       "required": [
         "widgets"
+      ]
+    },
+    "StateValue": {
+      "description": "A scalar or string-list value stored in `View.state` and set by controls.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       ]
     },
     "Widget": {
@@ -2057,6 +2088,751 @@
           "required": [
             "type",
             "children"
+          ]
+        },
+        {
+          "description": "A single highlighted key figure with optional delta, note and state binding.",
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "delta": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Tone"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "metric"
+            }
+          },
+          "required": [
+            "type",
+            "label",
+            "value"
+          ]
+        },
+        {
+          "description": "A structured table of plain-text cells.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "maxItems": 200
+            },
+            "caption": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "table"
+            }
+          },
+          "required": [
+            "type",
+            "columns",
+            "rows"
+          ]
+        },
+        {
+          "description": "A horizontal progress bar with optional max (default 100) and state binding.",
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "type": "number",
+              "format": "double"
+            },
+            "max": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "tone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Tone"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "progress"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        },
+        {
+          "description": "A circular meter showing a value within a min..max range (default 0..100).",
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "type": "number",
+              "format": "double"
+            },
+            "min": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "max": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Tone"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "gauge"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        },
+        {
+          "description": "An emphasized notice box with an optional title and semantic tone.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "body": {
+              "type": "string"
+            },
+            "tone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Tone"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "callout"
+            }
+          },
+          "required": [
+            "type",
+            "body"
+          ]
+        },
+        {
+          "description": "Tabbed panels holding nested widgets, optionally bound to a state key.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "active": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TabPanel"
+              },
+              "minItems": 1,
+              "maxItems": 12
+            },
+            "type": {
+              "type": "string",
+              "const": "tabs"
+            }
+          },
+          "required": [
+            "type",
+            "items"
+          ]
+        },
+        {
+          "description": "A collapsible disclosure section holding nested widgets.",
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string"
+            },
+            "open": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Widget"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "details"
+            }
+          },
+          "required": [
+            "type",
+            "summary",
+            "children"
+          ]
+        },
+        {
+          "description": "A numbered sequence of steps with status indicators.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/StepItem"
+              },
+              "minItems": 1,
+              "maxItems": 30
+            },
+            "type": {
+              "type": "string",
+              "const": "steps"
+            }
+          },
+          "required": [
+            "type",
+            "items"
+          ]
+        },
+        {
+          "description": "A read-only source code block with an optional language and title.",
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "code"
+            }
+          },
+          "required": [
+            "type",
+            "code"
+          ]
+        },
+        {
+          "description": "A declarative unified diff viewer block.",
+          "type": "object",
+          "properties": {
+            "patch": {
+              "type": "string"
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DiffMode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "diff"
+            }
+          },
+          "required": [
+            "type",
+            "patch"
+          ]
+        },
+        {
+          "description": "A compact list of key/value pairs.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/KeyValueEntry"
+              },
+              "minItems": 1,
+              "maxItems": 60
+            },
+            "type": {
+              "type": "string",
+              "const": "keyValue"
+            }
+          },
+          "required": [
+            "type",
+            "entries"
+          ]
+        },
+        {
+          "description": "A short non-interactive status pill.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "tone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Tone"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "badge"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "description": "A horizontal visual divider with an optional label.",
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "divider"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "A button that performs a declarative state, choice, or https link action.",
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "variant": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ButtonTone"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ButtonAction"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "button"
+            }
+          },
+          "required": [
+            "type",
+            "label"
+          ]
+        },
+        {
+          "description": "A text input bound to a key in `View.state`.",
+          "type": "object",
+          "properties": {
+            "bind": {
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "placeholder": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "input"
+            }
+          },
+          "required": [
+            "type",
+            "bind"
+          ]
+        },
+        {
+          "description": "A select dropdown bound to a key in `View.state`.",
+          "type": "object",
+          "properties": {
+            "bind": {
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "placeholder": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ControlOption"
+              },
+              "minItems": 1,
+              "maxItems": 50
+            },
+            "type": {
+              "type": "string",
+              "const": "select"
+            }
+          },
+          "required": [
+            "type",
+            "bind",
+            "options"
+          ]
+        },
+        {
+          "description": "A boolean switch bound to a key in `View.state`.",
+          "type": "object",
+          "properties": {
+            "bind": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "toggle"
+            }
+          },
+          "required": [
+            "type",
+            "bind",
+            "label"
+          ]
+        },
+        {
+          "description": "A numeric range slider bound to a key in `View.state`.",
+          "type": "object",
+          "properties": {
+            "bind": {
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "min": {
+              "type": "number",
+              "format": "double"
+            },
+            "max": {
+              "type": "number",
+              "format": "double"
+            },
+            "step": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "slider"
+            }
+          },
+          "required": [
+            "type",
+            "bind",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "description": "An https-only image with alt text and an optional caption.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "alt": {
+              "type": "string"
+            },
+            "caption": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "image"
+            }
+          },
+          "required": [
+            "type",
+            "url",
+            "alt"
+          ]
+        },
+        {
+          "description": "A proportional horizontal bar split into labeled parts.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SegmentPart"
+              },
+              "minItems": 1,
+              "maxItems": 12
+            },
+            "type": {
+              "type": "string",
+              "const": "segmentedBar"
+            }
+          },
+          "required": [
+            "type",
+            "parts"
+          ]
+        },
+        {
+          "description": "A compact inline trend line for a short numeric series.",
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "minItems": 2,
+              "maxItems": 120
+            },
+            "tone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Tone"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "sparkline"
+            }
+          },
+          "required": [
+            "type",
+            "values"
           ]
         }
       ]
@@ -3392,6 +4168,232 @@
         "center",
         "end",
         "between"
+      ]
+    },
+    "Tone": {
+      "description": "Semantic visual tone used across status, callout, metric and progress widgets.",
+      "type": "string",
+      "enum": [
+        "neutral",
+        "good",
+        "warn",
+        "bad",
+        "info"
+      ]
+    },
+    "TabPanel": {
+      "description": "One tab and its nested widgets inside a tabs widget.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Widget"
+          }
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "children"
+      ]
+    },
+    "StepItem": {
+      "description": "One step in a steps widget.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "title"
+      ]
+    },
+    "StepStatus": {
+      "description": "Completion state for one step inside a steps widget.",
+      "type": "string",
+      "enum": [
+        "pending",
+        "current",
+        "done",
+        "blocked"
+      ]
+    },
+    "DiffMode": {
+      "description": "Layout mode for a unified diff widget.",
+      "type": "string",
+      "enum": [
+        "unified",
+        "split"
+      ]
+    },
+    "KeyValueEntry": {
+      "description": "One label/value row inside a keyValue widget.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ]
+    },
+    "ButtonTone": {
+      "description": "Visual emphasis for a declarative button widget.",
+      "type": "string",
+      "enum": [
+        "primary",
+        "secondary",
+        "outline",
+        "ghost",
+        "danger"
+      ]
+    },
+    "ButtonAction": {
+      "description": "Declarative action executed when a button widget is pressed.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/StateValue"
+            },
+            "kind": {
+              "type": "string",
+              "const": "setState"
+            }
+          },
+          "required": [
+            "kind",
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "resetState"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "choiceId": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "submitChoice"
+            }
+          },
+          "required": [
+            "kind",
+            "choiceId",
+            "values"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "openUrl"
+            }
+          },
+          "required": [
+            "kind",
+            "url"
+          ]
+        }
+      ]
+    },
+    "ControlOption": {
+      "description": "One option inside a select widget.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "SegmentPart": {
+      "description": "One segment inside a segmentedBar widget.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        },
+        "tone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "value"
       ]
     },
     "Selection": {

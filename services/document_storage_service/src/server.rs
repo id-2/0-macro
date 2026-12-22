@@ -3805,22 +3805,22 @@ mod extensions_wiring_test {
     use extension_catalog::model::TrustDomain;
 
     #[tokio::test]
-    async fn local_and_non_local_environments_load_50_signed_packages() {
+    async fn local_and_non_local_environments_load_97_signed_packages() {
         for env in [
             Environment::Local,
             Environment::Develop,
             Environment::Production,
         ] {
             let catalog = load_extensions_catalog(env)
-                .expect("every environment must verify and load the 50-package catalog");
+                .expect("every environment must verify and load the 97-package catalog");
             assert!(
-                catalog.package_count() >= 50,
-                "expected at least 50 packages, got {}",
+                catalog.package_count() >= 97,
+                "expected at least 97 packages, got {}",
                 catalog.package_count()
             );
             assert!(
-                catalog.releases().len() >= 200,
-                "expected at least 200 releases, got {}",
+                catalog.releases().len() >= 274,
+                "expected at least 274 releases, got {}",
                 catalog.releases().len()
             );
             for release in catalog.releases().iter().filter(|rel| rel.current) {

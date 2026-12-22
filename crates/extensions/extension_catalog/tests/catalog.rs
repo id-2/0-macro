@@ -1161,7 +1161,7 @@ fn keygen_then_renew_gives_a_production_catalog_that_verifies() {
 }
 
 #[test]
-fn repository_extensions_catalog_verifies_in_production_mode_with_all_50_packages() {
+fn repository_extensions_catalog_verifies_in_production_mode_with_all_97_packages() {
     let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let ext_dir = repo_root.join("extensions");
 
@@ -1200,8 +1200,8 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_50_package
     assert_eq!(verified_index.trust_domain, TrustDomain::Production);
     assert_eq!(
         verified_index.packages.len(),
-        50,
-        "expected all 50 first-party packages in production index"
+        97,
+        "expected all 97 first-party packages in production index"
     );
     assert!(
         verified_index
@@ -1235,7 +1235,7 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_50_package
     );
 
     // Local mode (Production + Test domains with both roots.json and test-trust-root.json)
-    // must also verify the same 50-package catalog cleanly.
+    // must also verify the same 97-package catalog cleanly.
     let mut local_anchors = anchors.clone();
     let test_root_bytes = std::fs::read(ext_dir.join("trust/test-trust-root.json"))
         .expect("extensions/trust/test-trust-root.json");
@@ -1252,7 +1252,7 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_50_package
     };
     let local_index = verify::verify_signed_index(&index_bytes, &index_sig, &local_context)
         .expect("local mode must verify production index");
-    assert_eq!(local_index.packages.len(), 50);
+    assert_eq!(local_index.packages.len(), 97);
     verify::verify_signed_revocations(&rev_bytes, &rev_sig, &local_index, &local_context, 1)
         .expect("local mode must verify production revocations");
 
@@ -1313,7 +1313,7 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_all_50_package
             }
         }
     }
-    assert_eq!(total_releases, 200);
+    assert_eq!(total_releases, 274);
 }
 
 // The catalog after one more release of the same package: the next sequence, chained to

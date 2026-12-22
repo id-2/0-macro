@@ -143,7 +143,7 @@ function makeFakeHost(
     store,
     context: {
       packageId: 'rox.agent-browser',
-      version: '0.1.3',
+      version: '0.2.0',
       profileId: 'p1',
       installId: 'i1',
       locale: 'en',
@@ -368,7 +368,7 @@ describe('rox.agent-browser web', () => {
 
   it('cleanup: disable leaves 0 registrations and 0 listeners; delete-data purges records; previous rollback loads', async () => {
     expect(manifest.manifestVersion).toBe('0.2');
-    expect(manifest.version).toBe('0.1.3');
+    expect(manifest.version).toBe('0.2.0');
 
     const th = createTestHost({
       manifest: webManifest,

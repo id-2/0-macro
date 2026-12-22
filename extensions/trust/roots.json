@@ -8,6 +8,15 @@
       "publicKey": "Lve8dS4nmxrDRWOxP3FuhomdW5b7kq5WBAq0Py/QMZo=",
       "status": "active",
       "trustDomain": "production"
+    },
+    {
+      "algorithm": "ed25519",
+      "catalogId": "rox",
+      "keyId": "9561d8beaae6fea7",
+      "notBefore": "2026-12-15T00:00:00Z",
+      "publicKey": "R4FKFhUe0CygYdjBg5Zd1KEkLz7K0xly2zId2/kTkOU=",
+      "status": "active",
+      "trustDomain": "production"
     }
   ],
   "schemaVersion": 1

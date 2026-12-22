@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.doc-review",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Document Review",
+        "summary": "Manage anchored review threads across Markdown, PDF, Office, and HTML files."
+      },
+      "ru": {
+        "name": "Ревью документов",
+        "summary": "Управление комментариями с привязкой к фрагментам Markdown, PDF, Office и HTML."
+      }
+    },
+    "icon": "file-text",
+    "categories": [
+      "documents",
+      "review"
+    ]
+  }
+}

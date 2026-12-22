@@ -1,0 +1,88 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.prompt-library",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "bookmark",
+    "categories": [
+      "chat",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extPromptLibrary",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "composerSource",
+      "id": "slash-prompts",
+      "titleKey": "source_slash_prompts_title",
+      "role": "slash",
+      "handler": "querySlashPrompts"
+    },
+    {
+      "kind": "panel",
+      "id": "library-panel",
+      "titleKey": "panel_library_title",
+      "placement": "side-panel",
+      "objectTypes": [
+        "agent-session"
+      ],
+      "icon": "bookmark",
+      "handler": "libraryPanel"
+    },
+    {
+      "kind": "command",
+      "id": "open",
+      "titleKey": "command_open_title",
+      "handler": "openLibrary"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "limits": {
+    "storageBytes": 262144
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

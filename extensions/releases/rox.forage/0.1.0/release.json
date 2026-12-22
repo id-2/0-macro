@@ -1,0 +1,73 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "c0d0be56b6aca36607954271b7c85916e3de72fee1bc2c99cee94d72c76fbe0c",
+    "size": 7769,
+    "unpackedSize": 26312
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:c43633f1a067e8e9c0dfae29fbd8c781ebaf788596d1997dbc522af0b2adba62",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extForage.ts",
+      "sha256": "4e5ae001c7a9fa687a990f1fa1d2a24ffafc51aef27965b18a50e15de0728b2f",
+      "size": 1654
+    },
+    {
+      "path": "locale/ru/ext-forage.json",
+      "sha256": "2572292e17b2dfef586b7478bf4ec4ef7c78875160adce342ddf35bf83334815",
+      "size": 2447
+    },
+    {
+      "path": "web/forage.test.tsx",
+      "sha256": "01ffcc0a11c77b13ae9075daaf1b083812cf79b623d0d1125f118b376a6d35e2",
+      "size": 5583
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "87cc4635af50162478a1e76283aefdeb2f9731a106ff1d22e3e29dbb5d5e8101",
+      "size": 1126
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "cad50df9fe8dc05befebbfa9f6bb459fd0f35d77f93e3157c01938afda5393ba",
+      "size": 3652
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "822a4079326006005590fdf5b65b5485ead532876fcaee57d5ba448e2fbe252a",
+      "size": 4310
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "eb2dcc8b951833ae670174a9126a232bc31ab9c3196a2889d5780a81b478f664",
+      "size": 7540
+    }
+  ],
+  "id": "rox.forage",
+  "permissions": [
+    "documents.read",
+    "messages.read",
+    "network.connect"
+  ],
+  "permissionsSha256": "f25760bc69e98bf64d5556efc5b325c60402271210cddb088828f83356074f67",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

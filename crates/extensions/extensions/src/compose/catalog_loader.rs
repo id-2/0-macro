@@ -1108,19 +1108,37 @@ mod test {
 
     #[test]
     fn releases_built_for_sdk_0_1_are_incompatible_and_the_new_pair_is_allowed() {
-        let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
-            &repo_extensions_dir(),
-            test_options(true),
-            valid_now(),
+        let dir = repo_extensions_dir();
+        let index: Index = from_json(
+            &std::fs::read(dir.join("index/index.json")).expect("index.json"),
+            "index.json",
         )
-        .expect("signed catalog verifies");
+        .expect("parse index.json");
+        let sdk_0_1_releases: BTreeSet<(String, String)> = index
+            .packages
+            .iter()
+            .flat_map(|pkg| {
+                pkg.releases
+                    .iter()
+                    .filter(|rel| rel.compatibility.sdk.below == "0.2.0")
+                    .map(|rel| (pkg.id.clone(), rel.version.clone()))
+            })
+            .collect();
+
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(true), valid_now())
+                .expect("signed catalog verifies");
 
         for release in catalog.releases() {
             let facts = &release.facts;
-            let expected = match facts.version.as_str() {
-                "0.1.0" if facts.package_id.as_str() == "rox.control-package" => Admission::Allowed,
-                "0.1.0" | "0.1.1" => Admission::Incompatible(ErrorCode::SdkTooNew),
-                _ => Admission::Allowed,
+            let key = (
+                facts.package_id.as_str().to_owned(),
+                facts.version.as_str().to_owned(),
+            );
+            let expected = if sdk_0_1_releases.contains(&key) {
+                Admission::Incompatible(ErrorCode::SdkTooNew)
+            } else {
+                Admission::Allowed
             };
             assert_eq!(
                 facts.admission, expected,
@@ -1131,7 +1149,7 @@ mod test {
     }
 
     #[test]
-    fn loads_all_50_signed_packages_with_both_versions_and_excludes_control_by_default() {
+    fn loads_all_97_signed_packages_with_history_and_excludes_control_by_default() {
         let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
             &repo_extensions_dir(),
             CatalogLoadOptions {
@@ -1141,14 +1159,14 @@ mod test {
             },
             valid_now(),
         )
-        .expect("signed 50-package catalog must verify cleanly");
+        .expect("signed 97-package catalog must verify cleanly");
 
         let current_count = catalog.releases().iter().filter(|rel| rel.current).count();
-        assert_eq!(current_count, 50, "expected exactly 50 published packages");
+        assert_eq!(current_count, 97, "expected exactly 97 published packages");
         assert_eq!(
             catalog.releases().len(),
-            200,
-            "expected 0.1.0 to 0.1.3 for all 50 packages"
+            274,
+            "expected all 274 published releases across 97 packages"
         );
 
         let control = PackageId::parse("rox.control-package").unwrap();
@@ -1161,11 +1179,11 @@ mod test {
         let current = catalog
             .current_of(&board)
             .expect("rox.activity-board present");
-        assert_eq!(current.version.as_str(), "0.1.3");
+        assert_eq!(current.version.as_str(), "0.2.0");
         assert_eq!(current.admission, Admission::Allowed);
         assert_eq!(
             catalog.versions_of(&board),
-            vec!["0.1.3", "0.1.2", "0.1.1", "0.1.0"]
+            vec!["0.2.0", "0.1.3", "0.1.2", "0.1.1", "0.1.0"]
         );
         assert!(
             catalog
@@ -1304,7 +1322,7 @@ mod test {
         .expect("catalog with control package must load in test domain");
 
         let current_count = catalog.releases().iter().filter(|rel| rel.current).count();
-        assert_eq!(current_count, 51);
+        assert_eq!(current_count, 98);
         let control = PackageId::parse("rox.control-package").unwrap();
         assert_eq!(
             catalog.current_of(&control).unwrap().version.as_str(),
@@ -1527,7 +1545,7 @@ mod test {
     }
 
     #[test]
-    fn production_mode_loads_all_50_repo_packages_and_excludes_control() {
+    fn production_mode_loads_all_97_repo_packages_and_excludes_control() {
         for now in [valid_now(), Utc::now()] {
             let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
                 &repo_extensions_dir(),
@@ -1539,8 +1557,8 @@ mod test {
                 now,
             )
             .expect("committed production catalog must verify in non-local mode");
-            assert_eq!(catalog.package_count(), 50);
-            assert_eq!(catalog.releases().len(), 200);
+            assert_eq!(catalog.package_count(), 97);
+            assert_eq!(catalog.releases().len(), 274);
             let control = PackageId::parse("rox.control-package").unwrap();
             assert!(
                 catalog.current_of(&control).is_none(),

@@ -15,10 +15,12 @@
  */
 import { expect, test } from '@playwright/test';
 import {
-  CATALOG_50,
+  assertNoRawHtmlControlsInExtensionPanels,
+  CATALOG_ALL,
   type CatalogEntrySpec,
   CONTROL_PACKAGE_ID,
   ExtensionsApiClient,
+  LEGACY_RAW_HTML_EXEMPT_IDS,
   loadStackEnv,
   openPersonaSession,
   personaDssBaseUrl,
@@ -38,17 +40,17 @@ const selectedIds = process.env.ROX_MATRIX_FILTER
   : null;
 
 const ACTIVE_CATALOG: readonly CatalogEntrySpec[] = selectedIds
-  ? CATALOG_50.filter((e) => selectedIds.has(e.id) || selectedIds.has(e.roxId))
-  : CATALOG_50;
+  ? CATALOG_ALL.filter((e) => selectedIds.has(e.id) || selectedIds.has(e.roxId))
+  : CATALOG_ALL;
 
 test.describe
-  .serial('Curated Catalog — Exact 50-ID Parity & Full Lifecycle Matrix', () => {
+  .serial('Curated Catalog: Dynamic Full Parity & Lifecycle Matrix', () => {
     test.skip(
       !env.localE2E,
       'Requires isolated local stack (`LOCAL_E2E=true` on `--instance rox-plugins`).'
     );
 
-    test('Parity gate: API and UI expose the exact 50 curated IDs with external hosts blocked', async ({
+    test('Parity gate: API and UI expose all curated IDs dynamically with external hosts blocked', async ({
       browser,
     }) => {
       const ada = await openPersonaSession(browser, env, 'ada', {
@@ -64,12 +66,12 @@ test.describe
         const apiIds = catalogPage.items.map((item) => item.packageId);
         const uniqueApiIds = new Set(apiIds);
 
-        // Derive expected count from CATALOG_50 so catalog additions stay synchronized.
-        expect(uniqueApiIds.size).toBe(CATALOG_50.length);
-        expect(catalogPage.total).toBe(CATALOG_50.length);
+        // Derive expected count dynamically from signed index.json.
+        expect(uniqueApiIds.size).toBe(CATALOG_ALL.length);
+        expect(catalogPage.total).toBe(CATALOG_ALL.length);
         expect(uniqueApiIds.has(CONTROL_PACKAGE_ID)).toBe(false);
 
-        const expectedIds = new Set(CATALOG_50.map((entry) => entry.roxId));
+        const expectedIds = new Set(CATALOG_ALL.map((entry) => entry.roxId));
         const missingInApi = [...expectedIds].filter(
           (id) => !uniqueApiIds.has(id)
         );
@@ -82,7 +84,7 @@ test.describe
           'Unexpected extra package IDs in API catalog'
         ).toEqual([]);
 
-        // Verify Marketplace UI in Russian renders all 50 unique tiles without hitting external hosts.
+        // Verify Marketplace UI in Russian renders all curated unique tiles without hitting external hosts.
         await ada.page.goto('/app/extensions/browse', {
           waitUntil: 'domcontentloaded',
         });
@@ -93,8 +95,7 @@ test.describe
         await expect(results).toBeVisible();
 
         const tileCount = await ada.page.getByTestId('extension-tile').count();
-        // Keep UI tile count tied to CATALOG_50 instead of a literal count.
-        expect(tileCount).toBe(CATALOG_50.length);
+        expect(tileCount).toBe(CATALOG_ALL.length);
 
         // Verify zero requests needed external marketplace hosts.
         expect(
@@ -102,9 +103,9 @@ test.describe
           'Catalog browse must not require external marketplace hosts'
         ).toEqual([]);
 
-        writeEvidence(env, 'matrix/parity-50.json', {
+        writeEvidence(env, 'matrix/parity-all.json', {
           headSha: env.headSha,
-          expectedCount: CATALOG_50.length,
+          expectedCount: CATALOG_ALL.length,
           apiCount: uniqueApiIds.size,
           uiTileCount: tileCount,
           blockedExternalAttempts: ada.blockedExternalUrls.length,
@@ -201,7 +202,7 @@ test.describe
             bundledVersions: string[];
             permissions: Array<{ capability: string; granted: boolean }>;
           };
-          expect(detail.bundledVersions.length).toBeGreaterThanOrEqual(2);
+          expect(detail.bundledVersions.length).toBeGreaterThanOrEqual(1);
           expect(detail.permissions.every((p) => !p.granted)).toBe(true);
 
           const profilesAfterRead = await api.profiles();
@@ -211,17 +212,19 @@ test.describe
           expect(revAfterRead).toBe(initialRevision);
           stepResults.C04 = 'confirmed';
 
-          // C05: Install v0.1.0 (plan -> consent -> apply -> diagnostics & audit).
+          // C05: Install initial version (plan -> consent -> apply -> diagnostics & audit).
+          const initialVersion =
+            entry.initialVersion ?? detail.bundledVersions.at(-1) ?? '0.1.0';
           const installRes = await api.planConsentAndApply(
             profileId,
             entry.roxId,
             'install',
-            { version: '0.1.0' }
+            { version: initialVersion }
           );
           expect(['applied', 'restart_pending']).toContain(
             installRes.outcome.application
           );
-          expect(installRes.outcome.activeVersion).toBe('0.1.0');
+          expect(installRes.outcome.activeVersion).toBe(initialVersion);
 
           const afterInstallDiag = await api.diagnostics(
             profileId,
@@ -271,6 +274,9 @@ test.describe
           expect(activeDiag[0]!.enabled).toBe(true);
           expect(['ok', 'degraded']).toContain(activeDiag[0]!.status);
           const activeRegistrations = activeDiag[0]!.registrations;
+          if (!LEGACY_RAW_HTML_EXEMPT_IDS.has(entry.roxId)) {
+            await assertNoRawHtmlControlsInExtensionPanels(ada.page);
+          }
           stepResults.C07 = `confirmed(${entry.acceptanceProbe})`;
 
           // C08: Negative / denial check — cross-profile access refused identically to unknown,
@@ -338,37 +344,47 @@ test.describe
           expect(reenabledDiag[0]!.registrations).toEqual(activeRegistrations);
           stepResults.C10 = 'confirmed';
 
-          // C11: Update 0.1.0 -> 0.1.1 (bounds checked, snapshot saved, health verified).
-          const updateRes = await api.planConsentAndApply(
-            profileId,
-            entry.roxId,
-            'update',
-            { version: '0.1.1' }
-          );
-          expect(['applied', 'restart_pending']).toContain(
-            updateRes.outcome.application
-          );
-          expect(updateRes.outcome.activeVersion).toBe('0.1.1');
+          // C11 & C12: Update and rollback when package ships at least two bundled versions.
+          if (detail.bundledVersions.length >= 2) {
+            const upgradeVersion =
+              detail.bundledVersions.find((v) => v !== initialVersion) ??
+              '0.1.1';
+            const updateRes = await api.planConsentAndApply(
+              profileId,
+              entry.roxId,
+              'update',
+              { version: upgradeVersion }
+            );
+            expect(['applied', 'restart_pending']).toContain(
+              updateRes.outcome.application
+            );
+            expect(updateRes.outcome.activeVersion).toBe(upgradeVersion);
 
-          const updatedDiag = await api.diagnostics(profileId, entry.roxId);
-          expect(updatedDiag[0]!.activeVersion).toBe('0.1.1');
-          expect(updatedDiag[0]!.previousVersion).toBe('0.1.0');
-          stepResults.C11 = 'confirmed';
+            const updatedDiag = await api.diagnostics(profileId, entry.roxId);
+            expect(updatedDiag[0]!.activeVersion).toBe(upgradeVersion);
+            expect(updatedDiag[0]!.previousVersion).toBe(initialVersion);
+            stepResults.C11 = 'confirmed';
 
-          // C12: Rollback 0.1.1 -> 0.1.0 (previous version & snapshot restored).
-          const rollbackRes = await api.planConsentAndApply(
-            profileId,
-            entry.roxId,
-            'rollback'
-          );
-          expect(['applied', 'restart_pending']).toContain(
-            rollbackRes.outcome.application
-          );
-          expect(rollbackRes.outcome.activeVersion).toBe('0.1.0');
+            const rollbackRes = await api.planConsentAndApply(
+              profileId,
+              entry.roxId,
+              'rollback'
+            );
+            expect(['applied', 'restart_pending']).toContain(
+              rollbackRes.outcome.application
+            );
+            expect(rollbackRes.outcome.activeVersion).toBe(initialVersion);
 
-          const rolledBackDiag = await api.diagnostics(profileId, entry.roxId);
-          expect(rolledBackDiag[0]!.activeVersion).toBe('0.1.0');
-          stepResults.C12 = 'confirmed';
+            const rolledBackDiag = await api.diagnostics(
+              profileId,
+              entry.roxId
+            );
+            expect(rolledBackDiag[0]!.activeVersion).toBe(initialVersion);
+            stepResults.C12 = 'confirmed';
+          } else {
+            stepResults.C11 = 'skipped(single-version)';
+            stepResults.C12 = 'skipped(single-version)';
+          }
 
           // C13: Remove package (install tombstone, 0 grants, separate data deletion).
           const removeRes = await api.planConsentAndApply(

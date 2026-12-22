@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.advisor",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Advisor",
+        "summary": "Independent review findings and approval risk notes."
+      },
+      "ru": {
+        "name": "Советник",
+        "summary": "Независимые замечания ревью и заметки о рисках подтверждения."
+      }
+    },
+    "icon": "shield-check",
+    "categories": [
+      "agents",
+      "review"
+    ]
+  }
+}

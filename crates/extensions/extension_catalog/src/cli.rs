@@ -721,7 +721,18 @@ fn pack(
     for id in ids {
         let mut sources = Vec::new();
         if layout.previous_manifest(id).is_file() {
-            sources.push((layout.previous_dir(id), false));
+            let skip_packed_previous = read_optional(&layout.previous_manifest(id))?
+                .and_then(|bytes| ManifestFacts::parse(&bytes).ok())
+                .and_then(|prev_manifest| {
+                    read_optional(&layout.release_record(id, &prev_manifest.version))
+                        .ok()
+                        .flatten()
+                })
+                .and_then(|bytes| from_json::<ReleaseRecord>(&bytes, "release.json").ok())
+                .is_some_and(|record| !record.content_hash.is_placeholder());
+            if !skip_packed_previous {
+                sources.push((layout.previous_dir(id), false));
+            }
         }
         sources.push((layout.web_sources().join(id), true));
 

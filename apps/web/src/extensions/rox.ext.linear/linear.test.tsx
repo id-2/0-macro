@@ -209,7 +209,7 @@ describe('rox.ext.linear (D17)', () => {
   it('manifest v0.2 declares all 11 agent tools with at most 2 alwaysListed', () => {
     const m = rawManifest as unknown as ExtensionManifest;
     expect(m.manifestVersion).toBe('0.2');
-    expect(m.version).toBe('0.1.3');
+    expect(m.version).toBe('0.2.0');
     const tools = m.contributions.filter((c) => c.kind === 'agentTool');
     expect(tools).toHaveLength(11);
     expect(
@@ -252,7 +252,7 @@ describe('rox.ext.linear (D17)', () => {
     const fakeHost: Host = {
       context: {
         packageId: 'rox.ext.linear',
-        version: '0.1.3',
+        version: '0.2.0',
         profileId: 'p1',
         installId: 'i1',
         locale: 'en',

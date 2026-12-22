@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.theme-ocean-dark",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Ocean Dark Theme",
+        "summary": "Deep oceanic dark palette using safe --rox-* CSS tokens with verified WCAG AA contrast."
+      },
+      "ru": {
+        "name": "Тема Ocean Dark",
+        "summary": "Глубокая океаническая темная палитра на безопасных CSS-токенах --rox-* с проверенным контрастом WCAG AA."
+      }
+    },
+    "icon": "palette",
+    "categories": [
+      "appearance"
+    ]
+  }
+}

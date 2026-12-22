@@ -416,7 +416,7 @@ describe('bundled Theme Check Worker', () => {
         manifests: [themeCheckManifest as unknown as HostManifest],
         openPanel,
         settings: {
-          get: (_id, key) => key === 'threshold' ? threshold : undefined,
+          get: (_id, key) => (key === 'threshold' ? threshold : undefined),
           set: async (_id, key, value) => {
             if (key === 'threshold') threshold = String(value);
           },
@@ -463,7 +463,9 @@ describe('bundled Theme Check Worker', () => {
         props={{}}
       />
     ));
-    const panel = { name: 'extThemeCheck.panel_theme_check: Rox Light Sample' };
+    const panel = {
+      name: 'extThemeCheck.panel_theme_check: Rox Default Theme',
+    };
     expect(await screen.findByRole('heading', panel)).toBeTruthy();
     await nativeHost.settings.set('threshold', 'aa-45');
     enablement.setEffectiveSet(
@@ -475,8 +477,9 @@ describe('bundled Theme Check Worker', () => {
       expect(nativeHost.permissions.has('profile.read')).toBe(false)
     );
     expect(nativeHost.settings.get('threshold')).toBe('aa-45');
-    expect(messages.some((message) => message.kind === 'updateState'))
-      .toBe(false);
+    expect(messages.some((message) => message.kind === 'updateState')).toBe(
+      false
+    );
 
     enablement.setEffectiveSet(profileSet('profile-1', []));
     await vi.waitFor(() =>

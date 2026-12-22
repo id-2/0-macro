@@ -10,7 +10,7 @@ import type { ExtensionEntry } from './core/types';
 export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   {
     id: 'rox.activity-board',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.activity-board'),
   },
   {
@@ -30,7 +30,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent-browser',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-browser'),
   },
   {
@@ -50,7 +50,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent-graph',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-graph'),
   },
   {
@@ -65,7 +65,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent-session-inspector',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-session-inspector'),
   },
   {
@@ -75,7 +75,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent-terminals',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-terminals'),
   },
   {
@@ -85,7 +85,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent-traces',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-traces'),
   },
   {
@@ -95,7 +95,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent.action-review',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent.action-review'),
   },
   {
@@ -115,7 +115,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent.session-resume',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent.session-resume'),
   },
   {
@@ -160,7 +160,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.chat-styling',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.chat-styling'),
   },
   {
@@ -170,7 +170,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.computer-control',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.computer-control'),
   },
   {
@@ -245,7 +245,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.conversation-groups',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.conversation-groups'),
   },
   {
@@ -315,7 +315,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.ext.linear',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.ext.linear'),
   },
   {
@@ -335,7 +335,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.external-taskboard',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.external-taskboard'),
   },
   {
@@ -360,7 +360,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.git-worktrees',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.git-worktrees'),
   },
   {
@@ -375,7 +375,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.github-agent',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.github-agent'),
   },
   {
@@ -480,7 +480,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.project-memory',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.project-memory'),
   },
   {
@@ -510,7 +510,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.provider-limits',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.provider-limits'),
   },
   {
@@ -595,7 +595,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.shared-notes',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.shared-notes'),
   },
   {
@@ -610,7 +610,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.side-chat',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.side-chat'),
   },
   {
@@ -630,7 +630,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.specialists',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.specialists'),
   },
   {
@@ -645,7 +645,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.subagent-claude-code',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.subagent-claude-code'),
   },
   {
@@ -655,7 +655,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.subagent-codex',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.subagent-codex'),
   },
   {
@@ -675,7 +675,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.theme-check',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.theme-check'),
   },
   {
@@ -730,7 +730,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.workspace-editor',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.workspace-editor'),
   },
   {

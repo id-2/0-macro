@@ -329,7 +329,7 @@ describe('rox.external-taskboard web (B19)', () => {
     });
     await prevHost.activate();
     expect(prevManifest.version).toBe('0.1.2');
-    expect(manifest.version).toBe('0.1.3');
+    expect(manifest.version).toBe('0.2.0');
     expect(manifest.manifestVersion).toBe('0.2');
     await prevHost.deactivate();
   });

@@ -1,0 +1,76 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "61cd734745440ac70d87b4aff85ae6eff576f7ec600871e6c12f697baf634297",
+    "size": 17135,
+    "unpackedSize": 78441
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:16724107266c063abebc489581f214397f66d5810ed437995eb40dd5d2fff392",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSharedNotes.ts",
+      "sha256": "4f5932f56597eb0919a3208752386ef7bb137ef254d034d62f0e20d5acf1a68f",
+      "size": 3469
+    },
+    {
+      "path": "locale/ru/ext-shared-notes.json",
+      "sha256": "05d500a40e04d52783d5b8ab1bdcba52ea8393071c74172090321aa44c1df23c",
+      "size": 5510
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "6b074789e41e7f357084d7d6934a5c36aded45d0cc7e6748477d383d193997c5",
+      "size": 2101
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "0e2afc61783c8153b9121866d85ca6c2433d95d29be210e8379bae51ccd8d508",
+      "size": 14905
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "e457f6f1bef17cfc6c25a35120cf76e0349a7fd2771d0edd391b18872048344c",
+      "size": 7421
+    },
+    {
+      "path": "web/shared-notes.test.tsx",
+      "sha256": "34bb94ce1b3a401f67e3377ac3ebc04557e8f55e3cd8154dca6e7d87f1401976",
+      "size": 17094
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "68bd0afc26db295e57408c8dd659857df2db8d844a3cf4fbdd5b97323b05b109",
+      "size": 27941
+    }
+  ],
+  "id": "rox.shared-notes",
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "messages.write",
+    "sessions.read"
+  ],
+  "permissionsSha256": "c48fdb4cde65abad3c2c58caabb163e4854a4952802b900d2dbdc2c090588ea0",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.2.0"
+}

@@ -292,7 +292,7 @@ describe('rox.computer-control web', () => {
 
   it('cleanup: stop command revokes, disable leaves 0 registrations and 0 listeners, diagnose works, delete-data clears storage', async () => {
     expect(manifest.manifestVersion).toBe('0.2');
-    expect(manifest.version).toBe('0.1.3');
+    expect(manifest.version).toBe('0.2.0');
 
     const th = createTestHost({
       manifest: webOnly(manifest),

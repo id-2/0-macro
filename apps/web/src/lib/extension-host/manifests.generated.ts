@@ -14,7 +14,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -770,7 +770,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -1723,7 +1723,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -2225,7 +2225,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -2598,7 +2598,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3298,7 +3298,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3745,7 +3745,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4555,7 +4555,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6174,7 +6174,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6518,7 +6518,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -9277,7 +9277,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11896,7 +11896,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -12955,7 +12955,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14080,7 +14080,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14715,7 +14715,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18985,7 +18985,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -20218,7 +20218,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -23700,7 +23700,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -24521,7 +24521,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -25153,7 +25153,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -25850,7 +25850,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -26276,7 +26276,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -27072,7 +27072,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -29127,7 +29127,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
