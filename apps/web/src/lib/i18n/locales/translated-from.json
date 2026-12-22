@@ -8013,6 +8013,7 @@
     "markdownEditor.bookPager": "cd4db7bf44",
     "markdownEditor.bookPrevious": "a57b08a480",
     "markdownEditor.bookNext": "1ff57a29d7",
+    "markdownEditor.bookTruncated": "c1c7db7960",
     "messageActions.copyLink": "dbf362d4f2",
     "messageActions.copyLinkFailed": "61102a30f8",
     "messageActions.copyText": "b0ac9cea86",

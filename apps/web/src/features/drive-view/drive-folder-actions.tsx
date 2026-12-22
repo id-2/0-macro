@@ -20,6 +20,7 @@ import {
 } from '@core/component/ContextMenu';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
+import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ProjectEntity } from '@entity';
 import ShareIcon from '@icon/share.svg';
@@ -105,18 +106,21 @@ export function DriveFolderActions(props: { folder: DriveFolderMetadata }) {
           }}
         />
       </Show>
-      <MenuItem
-        text={t('drive.readAsBook')}
-        icon={BookOpenIcon}
-        onClick={() =>
-          fireAndForget(
-            openFolderAsBook(props.folder.id, (content) =>
-              layout.replaceSplit({ content })
-            ),
-            'drive-view'
-          )
-        }
-      />
+      {/* Phones have no guide layout to read a book in. */}
+      <Show when={!isMobile()}>
+        <MenuItem
+          text={t('drive.readAsBook')}
+          icon={BookOpenIcon}
+          onClick={() =>
+            fireAndForget(
+              openFolderAsBook(props.folder.id, (content) =>
+                layout.replaceSplit({ content })
+              ),
+              'drive-view'
+            )
+          }
+        />
+      </Show>
       <Show when={redesign && entity().ownerId === userId()}>
         <MenuItem
           text={t('drive.newSubfolder')}

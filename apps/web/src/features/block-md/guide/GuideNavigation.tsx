@@ -22,7 +22,7 @@ import {
   useMarkdownOutline,
 } from '../component/MarkdownOutline';
 import { type BookNode, filterBook, readingOrder, sectionPath } from './book';
-import { bookQueryOptions, bookSearchQueryOptions } from './book-query';
+import { bookSearchQueryOptions, useCurrentBook } from './book-query';
 import { bookChapterContent } from './book-route';
 
 type GuideNavigationProps = {
@@ -118,14 +118,14 @@ function DocumentContents(props: GuideNavigationProps) {
 
 function BookNavigation(props: GuideNavigationProps) {
   const layout = useSplitLayout();
-  const book = useQuery(() => bookQueryOptions(props.folderId));
+  const { query: bookQuery, book } = useCurrentBook(() => props.folderId);
   const [query, setQuery] = createSignal('');
   const [searched, setSearched] = createSignal('');
   const updateSearched = debounce((value: string) => setSearched(value), 250);
   onCleanup(() => updateSearched.clear());
 
   const chapterIds = createMemo(
-    () => readingOrder(book.data?.children ?? []).map((chapter) => chapter.id),
+    () => readingOrder(book()?.children ?? []).map((chapter) => chapter.id),
     [],
     {
       equals: (a, b) =>
@@ -135,9 +135,14 @@ function BookNavigation(props: GuideNavigationProps) {
   const contentHits = useQuery(() =>
     bookSearchQueryOptions(props.folderId, searched().trim(), chapterIds())
   );
-  const tree = createMemo(() => filterBook(book.data?.children ?? [], query()));
+  // Hits are cached per set of chapters; keep only chapters still readable.
+  const hits = () =>
+    (contentHits.data ?? []).filter((hit) =>
+      chapterIds().includes(hit.chapterId)
+    );
+  const tree = createMemo(() => filterBook(book()?.children ?? [], query()));
   const currentPath = createMemo(
-    () => new Set(sectionPath(book.data?.children ?? [], props.documentId))
+    () => new Set(sectionPath(book()?.children ?? [], props.documentId))
   );
   const inBook = () => chapterIds().includes(props.documentId);
 
@@ -151,17 +156,17 @@ function BookNavigation(props: GuideNavigationProps) {
 
   return (
     <Switch>
-      <Match when={book.isPending}>
-        <p class="px-2 text-ink-muted" aria-busy="true">
-          {t('markdownEditor.bookLoading')}
-        </p>
-      </Match>
-      <Match when={book.isError || !book.data}>
+      <Match when={bookQuery.isError}>
         <p class="px-2 text-failure-ink">
           {t('markdownEditor.bookUnavailable')}
         </p>
       </Match>
-      <Match when={book.data}>
+      <Match when={!book()}>
+        <p class="px-2 text-ink-muted" aria-busy="true">
+          {t('markdownEditor.bookLoading')}
+        </p>
+      </Match>
+      <Match when={book()}>
         {(data) => (
           <>
             <header class="flex items-center gap-2 px-2 font-semibold text-ink">
@@ -191,6 +196,11 @@ function BookNavigation(props: GuideNavigationProps) {
                 {t('markdownEditor.bookNotInBook')}
               </p>
             </Show>
+            <Show when={data().truncated}>
+              <p class="px-2 text-ink-muted">
+                {t('markdownEditor.bookTruncated')}
+              </p>
+            </Show>
             <section class="flex flex-col gap-1">
               <h2 class="px-2 text-xs font-medium uppercase text-ink-muted">
                 {t('markdownEditor.bookChapters')}
@@ -216,13 +226,13 @@ function BookNavigation(props: GuideNavigationProps) {
                 />
               </Show>
             </section>
-            <Show when={searched().trim() && (contentHits.data?.length ?? 0)}>
+            <Show when={searched().trim() && hits().length > 0}>
               <section class="flex flex-col gap-1">
                 <h2 class="px-2 text-xs font-medium uppercase text-ink-muted">
                   {t('markdownEditor.bookSearchInText')}
                 </h2>
                 <ul class="flex flex-col gap-1">
-                  <For each={contentHits.data}>
+                  <For each={hits()}>
                     {(hit) => (
                       <li>
                         <button

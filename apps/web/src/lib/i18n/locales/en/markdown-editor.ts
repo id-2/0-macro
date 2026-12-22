@@ -69,6 +69,8 @@ export default {
   bookUnavailable: 'Could not open this folder as a book.',
   bookEmpty: 'This folder has no documents you can open.',
   bookNotInBook: 'This page is no longer part of the book.',
+  bookTruncated:
+    'This folder has too many subfolders; only the first 200 are shown.',
   bookPager: 'Chapters of the book',
   bookPrevious: 'Previous',
   bookNext: 'Next',

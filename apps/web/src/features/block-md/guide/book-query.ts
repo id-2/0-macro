@@ -2,11 +2,17 @@ import { QUERY_FILTERS_BASE } from '@app/features/next-soup/filters/query-filter
 import { throwOnErr } from '@core/util/result';
 import { searchClient } from '@service-search/client';
 import { storageServiceClient } from '@service-storage/client';
-import { queryOptions } from '@tanstack/solid-query';
+import { queryOptions, useQuery } from '@tanstack/solid-query';
+import type { Accessor } from 'solid-js';
 import { type Book, type BookEntry, buildBook } from './book';
 
-/** Folders read per book; deeper or wider trees are cut off, not paged. */
+/**
+ * Folders read per book. A larger tree is cut off and the book says so,
+ * rather than issuing an unbounded number of reads on every chapter.
+ */
 const MAX_SECTIONS = 200;
+/** Folder listings requested at once. */
+const CONTENT_CONCURRENCY = 8;
 /** Documents whose access is checked in one preview request. */
 const PREVIEW_BATCH = 100;
 
@@ -32,11 +38,18 @@ export async function fetchBook(folderId: string): Promise<Book> {
   const entries: BookEntry[] = [];
   let level = [folderId];
   const seen = new Set(level);
-  // One request per folder, all folders of a level at once.
+  let truncated = false;
+  // Level by level, a few folder listings at a time.
   while (level.length > 0) {
-    const contents = await Promise.all(
-      level.map((id) => storageServiceClient.projects.getContent({ id }))
-    );
+    const contents = [];
+    for (let start = 0; start < level.length; start += CONTENT_CONCURRENCY)
+      contents.push(
+        ...(await Promise.all(
+          level
+            .slice(start, start + CONTENT_CONCURRENCY)
+            .map((id) => storageServiceClient.projects.getContent({ id }))
+        ))
+      );
     const next: string[] = [];
     contents.forEach((content, index) => {
       // A subfolder the reader cannot list contributes nothing; the root
@@ -46,7 +59,10 @@ export async function fetchBook(folderId: string): Promise<Book> {
       for (const { item } of content.value.data) {
         if (item.type === 'project') {
           if (item.deletedAt || seen.has(item.id)) continue;
-          if (seen.size >= MAX_SECTIONS) continue;
+          if (seen.size >= MAX_SECTIONS) {
+            truncated = true;
+            continue;
+          }
           seen.add(item.id);
           next.push(item.id);
           entries.push({
@@ -94,11 +110,14 @@ export async function fetchBook(folderId: string): Promise<Book> {
     )
   );
 
-  return buildBook(
-    { id: folderId, name: folder.projectMetadata.name },
-    entries,
-    (id) => readable.has(id)
-  );
+  return {
+    ...buildBook(
+      { id: folderId, name: folder.projectMetadata.name },
+      entries,
+      (id) => readable.has(id)
+    ),
+    truncated,
+  };
 }
 
 /**
@@ -114,6 +133,20 @@ export function bookQueryOptions(folderId: string) {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+}
+
+/**
+ * The book as read since this chapter mounted. A cached read from an earlier
+ * chapter may still list a page whose access has since been revoked, and a
+ * failed refresh keeps that read, so neither is ever shown.
+ */
+export function useCurrentBook(folderId: Accessor<string>) {
+  const query = useQuery(() => bookQueryOptions(folderId()));
+  return {
+    query,
+    book: () =>
+      query.isFetchedAfterMount && !query.isError ? query.data : undefined,
+  };
 }
 
 export type BookSearchHit = {

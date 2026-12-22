@@ -34,10 +34,11 @@ import type { DocumentEntity } from '@entity';
 import { DocumentNotificationReadMarker } from '@notifications';
 import { Property } from '@property';
 import { AssigneeEditorProvider } from '@property/agent-assignee/assignee-editor-context';
-import { Show, Suspense } from 'solid-js';
+import { createEffect, on, Show, Suspense } from 'solid-js';
 import { createMarkdownDocumentState } from '../context/markdown-document-state';
 import type { MarkdownData } from '../definition';
 import { markdownBookSearch } from '../guide/book-route';
+import { setMarkdownGuideMode } from '../guide-mode';
 import { leaveDeletedMarkdownBlock } from '../leave-deleted-markdown-block';
 import { createMarkdownRouteNavigation } from '../primitives/create-markdown-route-navigation';
 import { loadMarkdownCachedSnapshot } from '../queries/markdown-document-operations';
@@ -99,6 +100,16 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
   const [bookSearch] = isNested
     ? [undefined]
     : createSearchParams(markdownBookSearch);
+  // A book is read in the guide layout: a copied book link or a history
+  // entry opens it as one even if the reader had turned guide mode off.
+  createEffect(
+    on(
+      () => bookSearch?.folderId,
+      (folderId) => {
+        if (folderId) setMarkdownGuideMode(true);
+      }
+    )
+  );
   createMethodRegistration(blockHandleSignal.get, {
     goToLocationFromParams: markdownState.params.navigate,
   });

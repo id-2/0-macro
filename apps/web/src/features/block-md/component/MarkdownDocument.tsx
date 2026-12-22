@@ -313,10 +313,12 @@ export type MarkdownDocumentContentProps = MarkdownSnapshotIngestOptions & {
 /** Width of the guide layout's contents column (the reference's 248px). */
 const GUIDE_NAV_WIDTH = 248;
 /**
- * The narrowest pane that docks the contents beside the text; narrower panes
- * open it over the text from a button so the reading column keeps its room.
+ * The narrowest pane that docks the contents beside the full 768px reading
+ * column and its 24px side padding; narrower panes open the contents over the
+ * text from a button so the column keeps its room. Margin notes move beside
+ * the text only where the rest of the pane also fits their column.
  */
-const GUIDE_DOCK_MIN_WIDTH = 1200;
+const GUIDE_DOCK_MIN_WIDTH = GUIDE_NAV_WIDTH + 768 + 48;
 
 export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   const {
@@ -351,9 +353,10 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   const guideDocked = () =>
     guideActive() && (size.width ?? 0) >= GUIDE_DOCK_MIN_WIDTH;
   const [guideOverlay, setGuideOverlay] = createSignal(false);
-  const closeGuideOverlay = () => {
+  let guideToggle: HTMLButtonElement | undefined;
+  const closeGuideOverlay = (returnFocus: HTMLElement | undefined) => {
     setGuideOverlay(false);
-    element()?.focus({ preventScroll: true });
+    returnFocus?.focus({ preventScroll: true });
   };
   const outline = createMemo(
     () => {
@@ -448,6 +451,9 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
           fallback={
             <>
               <Button
+                ref={(button: HTMLButtonElement) => {
+                  guideToggle = button;
+                }}
                 variant="ghost"
                 size="icon-md"
                 class="absolute left-2 top-2 z-2"
@@ -460,12 +466,21 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
               </Button>
               <Show when={guideOverlay()}>
                 <aside
+                  ref={(aside) =>
+                    // Move focus into the contents once they are rendered,
+                    // so Escape and the keyboard work in them at once.
+                    queueMicrotask(() =>
+                      aside
+                        .querySelector<HTMLElement>('input, button')
+                        ?.focus({ preventScroll: true })
+                    )
+                  }
                   class="absolute inset-y-0 left-0 z-3 max-w-[85%] border-r border-edge-muted bg-panel shadow-lg"
                   style={{ width: GUIDE_NAV_WIDTH + 'px' }}
                   onKeyDown={(event) => {
                     if (event.key !== 'Escape') return;
                     event.stopPropagation();
-                    closeGuideOverlay();
+                    closeGuideOverlay(guideToggle);
                   }}
                 >
                   <GuideNavigation
@@ -473,7 +488,7 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                     folderId={props.bookFolderId ?? ''}
                     editor={md.editor}
                     scrollContainer={md.scrollContainer}
-                    onNavigate={closeGuideOverlay}
+                    onNavigate={() => closeGuideOverlay(element())}
                   />
                 </aside>
               </Show>

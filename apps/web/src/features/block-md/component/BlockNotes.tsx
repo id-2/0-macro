@@ -390,7 +390,11 @@ export function MarginReader(props: ParentProps<ReaderProps>) {
   const [notes, setNotes] = createSignal<NoteRow[]>([]);
   const [container, setContainer] = createSignal<HTMLDivElement>();
   const size = createElementSize(container);
-  const beside = () => notes().length > 0 && (size.width ?? 0) >= 860;
+  // The guide layout keeps its full 768px column (plus padding) beside the
+  // wider 320px notes; elsewhere the notes take room from the text sooner.
+  const beside = () =>
+    notes().length > 0 &&
+    (size.width ?? 0) >= (props.guide ? 768 + 48 + 320 + 16 : 860);
   const [marks, setMarks] = createSignal<DOMRect[]>([]);
   let timeout: number | undefined;
   let rail: HTMLElement | undefined;

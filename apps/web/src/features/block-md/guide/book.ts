@@ -23,6 +23,8 @@ export type Book = {
   id: string;
   name: string;
   children: BookNode[];
+  /** Whether the folder tree was too large to read in full. */
+  truncated?: boolean;
 };
 
 /** One entry of a folder listing, already reduced to what a book needs. */

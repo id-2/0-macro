@@ -2,18 +2,17 @@ import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import ArrowLeft from '@icon/system/regular/arrow-left.svg';
 import ArrowRight from '@icon/system/regular/arrow-right.svg';
-import { useQuery } from '@tanstack/solid-query';
 import { createMemo, Show } from 'solid-js';
 import { chapterNeighbours, readingOrder } from './book';
-import { bookQueryOptions } from './book-query';
+import { useCurrentBook } from './book-query';
 import { bookChapterContent } from './book-route';
 
 /** Previous and next chapter links under a chapter read as part of a book. */
 export function GuidePager(props: { folderId: string; documentId: string }) {
   const layout = useSplitLayout();
-  const book = useQuery(() => bookQueryOptions(props.folderId));
+  const { book } = useCurrentBook(() => props.folderId);
   const neighbours = createMemo(() =>
-    chapterNeighbours(readingOrder(book.data?.children ?? []), props.documentId)
+    chapterNeighbours(readingOrder(book()?.children ?? []), props.documentId)
   );
   const open = (chapterId: string) =>
     layout.replaceSplit({
