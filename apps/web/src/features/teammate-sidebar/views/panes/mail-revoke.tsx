@@ -57,7 +57,7 @@ export function RevokedNotice(props: {
 export function RevokeAddressButton(props: {
   agentUserId: string;
   name: string;
-  onRevoked: (revokedAt: string) => void;
+  onRevoked: () => void;
 }) {
   const [open, setOpen] = createSignal(false);
   let trigger: HTMLButtonElement | undefined;
@@ -92,17 +92,34 @@ export function RevokeAddressButton(props: {
   );
 }
 
+// Revokes made in this session, by agent. A revoke can't be undone, so this
+// holds even when the mailbox reread after it fails or comes from a cache.
+const [revokedHere, setRevokedHere] = createSignal<ReadonlyMap<string, string>>(
+  new Map()
+);
+
+/** When this session revoked the agent's address, if it did. */
+export function revokedInSession(agentUserId: string): string | undefined {
+  return revokedHere().get(agentUserId);
+}
+
+let dialogsOpened = 0;
+
 function RevokeDialog(props: {
   agentUserId: string;
   name: string;
   onClose: () => void;
-  onRevoked: (revokedAt: string) => void;
+  onRevoked: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
-  // Never from a cache: the revoke is confirmed against what depends on the
-  // address now.
+  // Never from a cache or an earlier opening: the revoke is confirmed against
+  // what depends on the address now.
+  const opening = ++dialogsOpened;
   const dependents = useQuery(() => ({
-    queryKey: teamAgentKeys.mailboxDependents(props.agentUserId).queryKey,
+    queryKey: [
+      ...teamAgentKeys.mailboxDependents(props.agentUserId).queryKey,
+      opening,
+    ],
     queryFn: () =>
       throwOnErr(() => teamAgentsClient.mailboxDependents(props.agentUserId)),
     staleTime: 0,
@@ -133,9 +150,12 @@ function RevokeDialog(props: {
       const revoked = await throwOnErr(() =>
         teamAgentsClient.revokeMailbox(props.agentUserId)
       );
-      if (disposed) return;
-      props.onRevoked(revoked.revokedAt);
-      props.onClose();
+      if (!disposed) props.onRevoked();
+      // Swaps the pane to the revoked notice; this dialog goes with the button.
+      setRevokedHere((current) =>
+        new Map(current).set(props.agentUserId, revoked.revokedAt)
+      );
+      if (!disposed) props.onClose();
     } catch {
       if (!disposed) setFailed(true);
     } finally {

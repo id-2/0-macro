@@ -21,7 +21,11 @@ import { match } from 'ts-pattern';
 import { MailBody } from '../../components/mail-body';
 import type { MailBodyContent } from '../../core/mail-body';
 import { retryWhen } from '../../core/mailbox-setup';
-import { RevokeAddressButton, RevokedNotice } from './mail-revoke';
+import {
+  RevokeAddressButton,
+  RevokedNotice,
+  revokedInSession,
+} from './mail-revoke';
 import {
   PaneError,
   PaneHeading,
@@ -100,11 +104,8 @@ export function MailPane(props: { agent: TeamAgent }) {
   // The address and the first page of mail come in one read.
   const { query: mailbox } = useTeamAgentMailbox(() => props.agent.userId);
   const [openId, setOpenId] = createSignal<string>();
-  // The revoke's own answer, shown at once even if the reread fails.
-  const [revokedNow, setRevokedNow] = createSignal<{
-    agent: string;
-    at: string;
-  }>();
+  // The agent whose address was just revoked here, to move the focus.
+  const [justRevoked, setJustRevoked] = createSignal<string>();
   const current = () => mailbox.data ?? undefined;
   const address = () => current()?.address ?? undefined;
   const failedSetup = () => {
@@ -179,20 +180,14 @@ export function MailPane(props: { agent: TeamAgent }) {
               </Show>
               <Show
                 when={
-                  current()?.revokedAt ??
-                  (revokedNow()?.agent === props.agent.userId
-                    ? revokedNow()?.at
-                    : undefined)
+                  current()?.revokedAt ?? revokedInSession(props.agent.userId)
                 }
                 fallback={
                   <RevokeAddressButton
                     agentUserId={props.agent.userId}
                     name={props.agent.name}
-                    onRevoked={(revokedAt) => {
-                      setRevokedNow({
-                        agent: props.agent.userId,
-                        at: revokedAt,
-                      });
+                    onRevoked={() => {
+                      setJustRevoked(props.agent.userId);
                       fireAndForget(
                         mailbox.refetch({ requestPolicy: 'network-only' }),
                         'team-agent-mail-revoked'
@@ -204,7 +199,7 @@ export function MailPane(props: { agent: TeamAgent }) {
                 {(revokedAt) => (
                   <RevokedNotice
                     revokedAt={revokedAt()}
-                    focusOnMount={revokedNow()?.agent === props.agent.userId}
+                    focusOnMount={justRevoked() === props.agent.userId}
                   />
                 )}
               </Show>

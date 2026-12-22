@@ -82,7 +82,7 @@ export default {
   mailRevoke: 'Revoke address',
   mailRevokeTitle: "Revoke {{name}}'s mail address?",
   mailRevokeBody:
-    "Its mail stays readable here, but the address sends nothing and takes in no new mail. This can't be undone: to give the agent mail again, add it again.",
+    "Its mail stays readable here, but the address takes in no new mail and starts no new sends; a send already under way may still go out. This can't be undone: to give the agent mail again, add it again.",
   mailRevokeChecking: 'Checking what uses this address…',
   mailRevokeCheckFailed: 'Could not check what uses this address.',
   mailRevokeNothing: 'Nothing else uses this address.',
