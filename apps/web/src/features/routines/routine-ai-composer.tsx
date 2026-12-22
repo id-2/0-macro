@@ -6,6 +6,7 @@ import {
   type ComposerContext,
   composeRoutine,
 } from './queries/compose-routine';
+import { useExtensionToolChoices } from './routine-extension-tools';
 
 /** What the composer tells AI when it drafts: what it may write. */
 export function useComposerContext(options: {
@@ -13,11 +14,13 @@ export function useComposerContext(options: {
   decisionsEnabled: Accessor<boolean>;
 }): () => ComposerContext {
   const defaultTimeZone = useDefaultTimeZone();
+  const extensionTools = useExtensionToolChoices();
   return () => ({
     timezone: defaultTimeZone(),
     defaultModel: options.defaultModel(),
     decisions: options.decisionsEnabled(),
     codeSteps: true,
+    extensionTools: extensionTools(),
   });
 }
 

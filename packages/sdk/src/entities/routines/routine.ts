@@ -197,6 +197,13 @@ export type RoutineStepOptions =
       model?: RoutineModelId;
       /** Agent to run the step. Set `model`, `agent`, or both. */
       agent?: Agent;
+      /**
+       * Tools of the owner's extensions the step may call, by their agent
+       * tool names (`ext__<package>__<tool>`); it gets no other extension
+       * tool. Each must be installed, enabled and granted when the step
+       * runs, or the step fails before its agent starts.
+       */
+      tools?: string[];
     };
 
 /** An app outside Macro that a routine's Ask AI step uses. */
