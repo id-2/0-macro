@@ -88,6 +88,21 @@ fn replace_text_changes_only_text_runs() {
 }
 
 #[test]
+fn text_is_read_and_quoted_with_whitespace_collapsed() {
+    let deck = "<h2>\n      Quarterly\n      results&nbsp;2026\n    </h2>";
+    assert_eq!(deck_text(deck, 1024), "Quarterly results 2026\n");
+    let edited = replace_text(
+        deck,
+        &[Replacement {
+            find: "Quarterly results".into(),
+            replace: "Annual results".into(),
+        }],
+    )
+    .unwrap();
+    assert_eq!(edited, "<h2>\n      Annual results&nbsp;2026\n    </h2>");
+}
+
+#[test]
 fn replace_text_refuses_missing_ambiguous_and_overlapping_finds() {
     let one = |find: &str| Replacement {
         find: find.into(),

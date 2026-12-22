@@ -9,8 +9,9 @@ use std::ops::Range;
 /// Elements whose content is not visible text.
 const RAW_TEXT: &[&str] = &["script", "style", "template", "noscript", "title"];
 
-/// One text run between tags: the raw byte range in the deck and its decoded
-/// characters, each with the raw range it came from.
+/// One text run between tags: its decoded characters with whitespace
+/// collapsed to single spaces and trimmed, as `deck_text` shows them, each
+/// with the raw range it came from.
 struct TextRun {
     decoded: String,
     /// For each byte of `decoded`, the raw range of the character it is part of.
@@ -36,6 +37,8 @@ fn entity(raw: &str) -> Option<(char, usize)> {
 fn decode_run(html: &str, range: Range<usize>) -> TextRun {
     let mut decoded = String::new();
     let mut raw_of = Vec::new();
+    // Raw range of the whitespace since the last visible character.
+    let mut space: Option<Range<usize>> = None;
     let mut at = range.start;
     while at < range.end {
         let rest = &html[at..range.end];
@@ -47,11 +50,21 @@ fn decode_run(html: &str, range: Range<usize>) -> TextRun {
             }
         };
         let raw = at..at + len;
+        at += len;
+        if ch.is_whitespace() {
+            space = Some(space.map_or(raw.clone(), |run| run.start..raw.end));
+            continue;
+        }
+        if let Some(run) = space.take()
+            && !decoded.is_empty()
+        {
+            decoded.push(' ');
+            raw_of.push(run);
+        }
         for _ in 0..ch.len_utf8() {
             raw_of.push(raw.clone());
         }
         decoded.push(ch);
-        at += len;
     }
     TextRun { decoded, raw_of }
 }
@@ -112,7 +125,7 @@ fn text_runs(html: &str) -> Vec<(Range<usize>, TextRun)> {
 pub fn deck_text(html: &str, max_bytes: usize) -> String {
     let mut text = String::new();
     for (_, run) in text_runs(html) {
-        let line = run.decoded.split_whitespace().collect::<Vec<_>>().join(" ");
+        let line = run.decoded;
         if line.is_empty() {
             continue;
         }
@@ -134,7 +147,8 @@ pub fn deck_text(html: &str, max_bytes: usize) -> String {
 /// One exact text change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replacement {
-    /// Text as shown, within one text run.
+    /// Text as shown, within one text run; runs of whitespace match any
+    /// whitespace of the deck.
     pub find: String,
     /// Its new text, plain (it is escaped).
     pub replace: String,
@@ -163,16 +177,21 @@ pub fn replace_text(html: &str, replacements: &[Replacement]) -> Result<String, 
     let runs = text_runs(html);
     let mut edits: Vec<(Range<usize>, String)> = Vec::new();
     for (index, replacement) in replacements.iter().enumerate() {
-        if replacement.find.is_empty() {
+        let find = replacement
+            .find
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if find.is_empty() {
             return Err(EditError::Empty(index));
         }
         let mut found = None;
         for (_, run) in &runs {
-            for (start, _) in run.decoded.match_indices(&replacement.find) {
+            for (start, _) in run.decoded.match_indices(&find) {
                 if found.is_some() {
                     return Err(EditError::Ambiguous(index));
                 }
-                let end = start + replacement.find.len();
+                let end = start + find.len();
                 found = Some(run.raw_of[start].start..run.raw_of[end - 1].end);
             }
         }
