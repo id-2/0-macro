@@ -2,7 +2,7 @@
 use super::EmailPgRepo;
 use chrono::{DateTime, Utc};
 use email_core::mail_import::{models::*, *};
-use email_types::service::{message::Message, thread::Thread};
+use email_types::service::{label::Label, message::Message, thread::Thread};
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::collections::{HashMap, HashSet};
@@ -626,6 +626,62 @@ impl ImportRepository for EmailPgRepo {
                     ImportError::Infrastructure
                 }
             })?;
+        // Reconstruct the source folders with the message: system roles use
+        // the mailbox's system labels and other paths become user labels named
+        // by the whole path. Archive needs no label. Manifests frozen before
+        // folders were applied may name another system label ID; that path
+        // stays provenance only.
+        let mut labels: Vec<(&str, &str)> = before
+            .item
+            .entry
+            .folders
+            .iter()
+            .filter_map(|folder| match import_destination(folder)? {
+                ImportDestination::System(id) => Some((id, "System")),
+                ImportDestination::User(name) => Some((name, "User")),
+                ImportDestination::Archive => None,
+            })
+            .collect();
+        labels.sort_unstable();
+        labels.dedup();
+        if !labels.is_empty() {
+            let ids: Vec<Uuid> = labels.iter().map(|_| Uuid::now_v7()).collect();
+            let names: Vec<String> = labels.iter().map(|(name, _)| (*name).into()).collect();
+            let kinds: Vec<String> = labels.iter().map(|(_, kind)| (*kind).into()).collect();
+            // Sorted inserts keep concurrent imports into one mailbox in the
+            // same unique-index order; an existing label is reused as is.
+            sqlx::query!(
+                r#"
+                INSERT INTO email_labels (id, link_id, provider_label_id, name, type)
+                SELECT id, $2, label, label, kind::email_label_type_enum
+                FROM UNNEST($1::uuid[], $3::text[], $4::text[]) AS t(id, label, kind)
+                ORDER BY label
+                ON CONFLICT (link_id, provider_label_id) DO NOTHING
+            "#,
+                &ids,
+                job.target_link_id,
+                &names,
+                &kinds
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(database)?;
+        }
+        // Historical mail from Sent is sent mail; it is never queued again.
+        message.is_sent = labels.iter().any(|(id, _)| *id == "SENT");
+        message.labels = labels
+            .iter()
+            .map(|(name, _)| Label {
+                id: None,
+                link_id: job.target_link_id,
+                provider_label_id: (*name).into(),
+                name: Some((*name).into()),
+                created_at: message.created_at,
+                message_list_visibility: None,
+                label_list_visibility: None,
+                type_: None,
+            })
+            .collect();
         let thread = Thread {
             db_id: message.thread_db_id,
             provider_id: Some(identity),
