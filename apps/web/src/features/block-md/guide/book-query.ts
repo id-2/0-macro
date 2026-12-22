@@ -30,56 +30,69 @@ export async function fetchBook(folderId: string): Promise<Book> {
   );
 
   const entries: BookEntry[] = [];
-  const queue = [folderId];
-  const seen = new Set(queue);
-  while (queue.length > 0 && seen.size <= MAX_SECTIONS) {
-    const parentId = queue.shift()!;
-    const content = await storageServiceClient.projects.getContent({
-      id: parentId,
-    });
-    // A subfolder the reader cannot list contributes nothing; the root
-    // failing is reported by the folder read above.
-    if (content.isErr()) continue;
-    for (const { item } of content.value.data) {
-      if (item.type === 'project') {
-        if (item.deletedAt || seen.has(item.id)) continue;
-        seen.add(item.id);
-        queue.push(item.id);
-        entries.push({
-          kind: 'section',
-          id: item.id,
-          name: item.name,
-          parentId,
-        });
-      } else if (
-        item.type === 'document' &&
-        item.fileType === 'md' &&
-        !item.subType &&
-        !item.deletedAt
-      ) {
-        entries.push({
-          kind: 'chapter',
-          id: item.id,
-          name: item.name,
-          parentId,
-        });
+  let level = [folderId];
+  const seen = new Set(level);
+  // One request per folder, all folders of a level at once.
+  while (level.length > 0) {
+    const contents = await Promise.all(
+      level.map((id) => storageServiceClient.projects.getContent({ id }))
+    );
+    const next: string[] = [];
+    contents.forEach((content, index) => {
+      // A subfolder the reader cannot list contributes nothing; the root
+      // failing is reported by the folder read above.
+      if (content.isErr()) return;
+      const parentId = level[index];
+      for (const { item } of content.value.data) {
+        if (item.type === 'project') {
+          if (item.deletedAt || seen.has(item.id)) continue;
+          if (seen.size >= MAX_SECTIONS) continue;
+          seen.add(item.id);
+          next.push(item.id);
+          entries.push({
+            kind: 'section',
+            id: item.id,
+            name: item.name,
+            parentId,
+          });
+        } else if (
+          item.type === 'document' &&
+          item.fileType === 'md' &&
+          !item.subType &&
+          !item.deletedAt
+        ) {
+          entries.push({
+            kind: 'chapter',
+            id: item.id,
+            name: item.name,
+            parentId,
+          });
+        }
       }
-    }
+    });
+    level = next;
   }
 
   const chapterIds = entries.flatMap((entry) =>
     entry.kind === 'chapter' ? [entry.id] : []
   );
-  const readable = new Set<string>();
-  for (let start = 0; start < chapterIds.length; start += PREVIEW_BATCH) {
-    const { previews } = await throwOnErr(() =>
-      storageServiceClient.getBatchDocumentPreviews({
-        document_ids: chapterIds.slice(start, start + PREVIEW_BATCH),
-      })
-    );
-    for (const preview of previews)
-      if (preview.type === 'access') readable.add(preview.document_id);
-  }
+  const batches: string[][] = [];
+  for (let start = 0; start < chapterIds.length; start += PREVIEW_BATCH)
+    batches.push(chapterIds.slice(start, start + PREVIEW_BATCH));
+  const previews = await Promise.all(
+    batches.map((document_ids) =>
+      throwOnErr(() =>
+        storageServiceClient.getBatchDocumentPreviews({ document_ids })
+      )
+    )
+  );
+  const readable = new Set(
+    previews.flatMap((batch) =>
+      batch.previews.flatMap((preview) =>
+        preview.type === 'access' ? [preview.document_id] : []
+      )
+    )
+  );
 
   return buildBook(
     { id: folderId, name: folder.projectMetadata.name },
