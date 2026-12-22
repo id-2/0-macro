@@ -150,6 +150,7 @@ describe('convertBlockToTask', () => {
     const editor = editorWith(() => {
       const node = paragraph('para1', 'Call back')();
       $setState(node, tags, ['sales']);
+      node.setFormat('center');
       return node;
     });
 
@@ -160,6 +161,11 @@ describe('convertBlockToTask', () => {
         .getEditorState()
         .read(() => $getState($getNodeByKeyOrThrow(task), tags))
     ).toEqual(['sales']);
+    expect(
+      editor
+        .getEditorState()
+        .read(() => $getNodeByKeyOrThrow<ListItemNode>(task).getFormatType())
+    ).toBe('center');
   });
 
   it('does not convert a read-only editor', () => {

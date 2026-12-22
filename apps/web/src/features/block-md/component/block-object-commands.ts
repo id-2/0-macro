@@ -3,6 +3,7 @@ import { $collectNestedGroup } from '@core/component/LexicalMarkdown/plugins/dra
 import { toast } from '@core/component/Toast/Toast';
 import { createHotkeyGroup, registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
+import { copyPendingText } from '@core/util/dataTransfer';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getWebOrigin } from '@core/util/webOrigin';
 import Permalink from '@icon/system/regular/link.svg';
@@ -117,6 +118,8 @@ export function convertBlockToTask(editor: LexicalEditor, key: NodeKey) {
         const item = $createListItemNode(false);
         // Tags, fields, board position and the id live in the node's state.
         item.updateFromJSON({ ...item.exportJSON(), $: node.exportJSON().$ });
+        item.setFormat(node.getFormatType());
+        item.setDirection(node.getDirection());
         item.append(...node.getChildren());
         node.replace($createListNode('check').append(item));
         itemKey = item.getKey();
@@ -147,13 +150,18 @@ export function registerBlockObject(
   target: { nodeId: string; kind: DocumentObjectKind }
 ) {
   const key = `${documentId}\n${target.nodeId}`;
-  const request = (registrations.get(key) ?? Promise.resolve()).then(() =>
-    storageServiceClient.registerDocumentObject({ documentId, ...target })
+  const send = () =>
+    storageServiceClient.registerDocumentObject({ documentId, ...target });
+  // A request that threw must not hold back the ones after it.
+  const request = (registrations.get(key) ?? Promise.resolve()).then(
+    send,
+    send
   );
   registrations.set(key, request);
-  void request.finally(() => {
+  const settle = () => {
     if (registrations.get(key) === request) registrations.delete(key);
-  });
+  };
+  request.then(settle, settle);
   return request;
 }
 
@@ -166,24 +174,34 @@ export async function registerTask(documentId: string, nodeId: string) {
   if (result.isErr()) toast.failure(t('markdownEditor.convertToTaskFailed'));
 }
 
+let latestCopy = 0;
+
 /** Register a block as an object and copy its permanent link, saying when
- * either fails. */
+ * either fails. The copy starts at once, to keep the keypress's permission to
+ * write the clipboard; a later copy supersedes one still waiting for its id. */
 export async function copyBlockPermalink(
   documentId: string,
   target: { nodeId: string; kind: DocumentObjectKind }
 ) {
-  const result = await registerBlockObject(documentId, target);
-  if (result.isErr()) {
+  const copy = ++latestCopy;
+  let registered = true;
+  const url = registerBlockObject(documentId, target).then((result) => {
+    if (result.isErr()) {
+      registered = false;
+      throw result.error;
+    }
+    if (copy !== latestCopy) throw new Error('superseded');
+    return `${getWebOrigin()}/app/block/${result.value.objectId}`;
+  });
+  // Handled here too, for when no clipboard waits on it.
+  const settled = url.catch(() => undefined);
+  const copied = await copyPendingText(url);
+  await settled;
+  if (copy !== latestCopy) return;
+  if (copied) toast.success(t('common.copied'));
+  else if (!registered)
     toast.failure(t('markdownEditor.outlinePermalinkFailed'));
-    return;
-  }
-  const url = `${getWebOrigin()}/app/block/${result.value.objectId}`;
-  try {
-    await navigator.clipboard.writeText(url);
-    toast.success(t('common.copied'));
-  } catch {
-    toast.failure(t('markdownEditor.outlinePermalinkCopyFailed'));
-  }
+  else toast.failure(t('markdownEditor.outlinePermalinkCopyFailed'));
 }
 
 /**
