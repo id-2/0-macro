@@ -42,7 +42,7 @@ uuid = { workspace = true }
 entity_registry_core = {workspace = true, default-features = false}
 rox_event_broker_core = {workspace = true, default-features = false}
 system_properties_core = {workspace = true, default-features = false}
-documents_core = {workspace = true, default-features = false}
+documents_core = {workspace = true, default-features = false, features = ["document_create"]}
 
 [dev-dependencies]
 entity_access_management_core = {workspace = true, default-features = false }

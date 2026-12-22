@@ -228,6 +228,13 @@ mod test {
                 None,
                 Some("oddeck"),
             ),
+            (
+                "Pitch.acme.deckpack",
+                Some("acme.deckpack"),
+                "Pitch",
+                None,
+                Some("acme.deckpack"),
+            ),
             ("notes.md", None, "notes", Some(FileType::Md), None),
             ("Plan", Some("md"), "Plan", Some(FileType::Md), None),
             ("README", None, "README", None, None),
