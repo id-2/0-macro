@@ -1,5 +1,16 @@
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  createEditor,
+} from 'lexical';
 import { describe, expect, it } from 'vitest';
-import { validateWorkspace, type Workspace } from './block-data';
+import {
+  $readWorkspace,
+  editBlockData,
+  validateWorkspace,
+  type Workspace,
+} from './block-data';
 import {
   calendarMonth,
   dateFields,
@@ -62,6 +73,53 @@ describe('layout registry', () => {
     expect(validateWorkspace(before)).toEqual(before);
   });
 
+  it('keeps a view saved by a newer version while saving another', () => {
+    const editor = createEditor();
+    editor.update(
+      () => {
+        $getRoot().append(
+          $createParagraphNode().append($createTextNode('Block'))
+        );
+      },
+      { discrete: true }
+    );
+    const snapshot = editor.getEditorState().toJSON();
+    const key = (name: string) =>
+      'blockView-' + encodeURIComponent(JSON.stringify(name));
+    const table = { name: 'Table', config: defaultBlockViewConfig() };
+    const newer = { name: 'Globe', config: { layout: 'globe', zoom: 3 } };
+    snapshot.root.$ = {
+      [key('Table')]: JSON.stringify([0, table]),
+      [key('Globe')]: JSON.stringify([1, newer]),
+    };
+    editor.setEditorState(editor.parseEditorState(snapshot));
+    const before = editor.getEditorState().read($readWorkspace);
+    expect(before).toEqual({ views: [table], later: [newer], templates: [] });
+    if (!before) return;
+    const value: Workspace = {
+      ...before,
+      views: [
+        ...before.views,
+        {
+          name: 'Board',
+          config: { ...defaultBlockViewConfig(), layout: 'kanban' },
+        },
+      ],
+    };
+    expect(
+      validateWorkspace({
+        ...value,
+        views: [...value.views, { ...table, name: 'Globe' }],
+      })
+    ).toBeUndefined();
+    expect(
+      editBlockData(editor, () => true, { kind: 'workspace', before, value })
+    ).toBe(true);
+    expect(editor.getEditorState().read($readWorkspace)?.later).toEqual([
+      newer,
+    ]);
+  });
+
   it('saves a calendar and a timeline with their date properties', () => {
     const value: Workspace = {
       views: [
@@ -108,11 +166,13 @@ describe('date layouts', () => {
 
   it('lays a month out in whole weeks from Monday with each day’s blocks', () => {
     const rows = [
-      row('a', { Due: '2026-12-22' }),
-      row('b', { Due: '2026-12-22' }),
-      row('c', { Due: '2026-11-30' }),
-      row('d', { Due: '2027-03-01' }),
+      row('a', { Due: '2026-12-22' }, { Due: 'date' }),
+      row('b', { Due: '2026-12-22' }, { Due: 'date' }),
+      row('c', { Due: '2026-11-30' }, { Due: 'date' }),
+      row('d', { Due: '2027-03-01' }, { Due: 'date' }),
       row('e', {}),
+      // Text that looks like a date is not one.
+      row('f', { Due: '2026-12-22' }, { Due: 'text' }),
     ];
     const { days, undated } = calendarMonth(rows, 'Due', 2026, 11);
     expect(days.length % 7).toBe(0);
@@ -125,14 +185,26 @@ describe('date layouts', () => {
     expect(day?.inMonth).toBe(true);
     expect(day?.rows.map((r) => r.key)).toEqual(['a', 'b']);
     expect(days.flatMap((d) => d.rows).map((r) => r.key)).not.toContain('d');
-    expect(undated).toBe(1);
+    expect(undated).toBe(2);
+  });
+
+  it('keeps early years as written', () => {
+    expect(dayNumber('0099-12-31')).toBeLessThan(dayNumber('0100-01-01') ?? 0);
+    const { days } = calendarMonth(
+      [row('a', { Due: '0099-12-31' }, { Due: 'date' })],
+      'Due',
+      99,
+      11
+    );
+    expect(days.find((d) => d.rows.length)?.value).toBe('0099-12-31');
   });
 
   it('places timeline bars on one axis ordered by start', () => {
+    const types = { Start: 'date', End: 'date' } as const;
     const rows = [
-      row('late', { Start: '2026-01-05', End: '2026-01-10' }),
-      row('first', { Start: '2026-01-01' }),
-      row('backwards', { Start: '2026-01-03', End: '2026-01-02' }),
+      row('late', { Start: '2026-01-05', End: '2026-01-10' }, types),
+      row('first', { Start: '2026-01-01' }, types),
+      row('backwards', { Start: '2026-01-03', End: '2026-01-02' }, types),
       row('none', {}),
     ];
     const { bars, days, undated } = timelineBars(rows, 'Start', 'End');

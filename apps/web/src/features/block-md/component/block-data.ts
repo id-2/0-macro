@@ -56,10 +56,17 @@ const saved = z.strictObject({
     end: z.string().max(80).optional(),
   }),
 });
+// A view a newer version saved, such as one with a layout this version does
+// not have. It is not shown, and is written back unchanged.
+const later = z.looseObject({
+  name,
+  config: z.looseObject({ layout: z.string() }),
+});
 // Independent additions can cross the authoring limit after synchronization.
 // Keep the merged set readable and allow it to shrink back below the limit.
 const workspace = z.strictObject({
   views: z.array(saved),
+  later: z.array(later).optional(),
   // A template may extend another tag's: blocks with the tag get the parent's
   // columns first, then their own. Templates saved before this have no
   // parent and read as they did.
@@ -93,8 +100,12 @@ const location = createState('blockPosition', {
 
 export function $readWorkspace(): Workspace | undefined {
   const bag = $getRoot().exportJSON().$ ?? {};
+  const records = readRecords(bag, 'blockView');
+  const known = records?.filter((view) => saved.safeParse(view).success);
+  const newer = records?.filter((view) => !saved.safeParse(view).success);
   return workspace.safeParse({
-    views: readRecords(bag, 'blockView'),
+    views: known,
+    ...(newer?.length ? { later: newer } : {}),
     templates: readRecords(bag, 'blockTemplate'),
   }).data;
 }
@@ -258,10 +269,12 @@ function extendsItself(
  */
 export function validateWorkspace(value: Workspace, current?: Workspace) {
   const parsed = workspace.safeParse(value).data;
+  const names = [...(parsed?.views ?? []), ...(parsed?.later ?? [])].map(
+    (view) => view.name
+  );
   if (
     !parsed ||
-    new Set(parsed.views.map((view) => view.name)).size !==
-      parsed.views.length ||
+    new Set(names).size !== names.length ||
     new Set(parsed.templates.map((template) => template.tag)).size !==
       parsed.templates.length ||
     parsed.templates.some(
@@ -298,13 +311,22 @@ function $changeWorkspace(before: Workspace, value: Workspace) {
   if (
     !current ||
     !checked ||
-    checked.views.length > Math.max(MAX_SAVED_VIEWS, current.views.length) ||
+    checked.views.length + (checked.later?.length ?? 0) >
+      Math.max(
+        MAX_SAVED_VIEWS,
+        current.views.length + (current.later?.length ?? 0)
+      ) ||
     checked.templates.length >
       Math.max(MAX_TAG_TEMPLATES, current.templates.length) ||
     JSON.stringify(before) !== JSON.stringify(current)
   )
     return false;
-  $writeRecords($getRoot(), 'blockView', checked.views, (v) => v.name);
+  $writeRecords(
+    $getRoot(),
+    'blockView',
+    [...checked.views, ...(checked.later ?? [])],
+    (v) => v.name
+  );
   $writeRecords($getRoot(), 'blockTemplate', checked.templates, (t) => t.tag);
   return true;
 }

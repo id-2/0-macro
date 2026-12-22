@@ -25,6 +25,7 @@ import {
   outlineLanes,
   outlineTree,
   timelineBars,
+  utcDay,
 } from './block-layouts';
 import type { BlockViewRow } from './block-views';
 import type { OutlineMove } from './outline-edit';
@@ -56,7 +57,12 @@ function formatDay(day: number, options: Intl.DateTimeFormatOptions) {
 
 /** Moves a block into a drop target by setting one of its properties. */
 function createDrag(props: LayoutProps, field: () => string | undefined) {
-  const [dragged, setDragged] = createSignal<BlockViewRow>();
+  // The property is fixed when the drag starts, so a view that changes its
+  // grouping mid-drag cannot write the value into another property.
+  const [dragged, setDragged] = createSignal<{
+    row: BlockViewRow;
+    name: string;
+  }>();
   const [over, setOver] = createSignal<string>();
   const movable = (row: BlockViewRow) =>
     !!field() && !!props.onField && !!row.id && !row.source;
@@ -64,8 +70,9 @@ function createDrag(props: LayoutProps, field: () => string | undefined) {
     return {
       draggable: movable(row),
       onDragStart: (event) => {
-        if (!movable(row)) return;
-        setDragged(row);
+        const name = field();
+        if (!movable(row) || !name) return;
+        setDragged({ row, name });
         event.dataTransfer?.setData('text/plain', row.text);
         if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
       },
@@ -88,12 +95,12 @@ function createDrag(props: LayoutProps, field: () => string | undefined) {
           setOver((current) => (current === value ? undefined : current));
       },
       onDrop: (event) => {
-        const row = dragged();
-        const name = field();
+        const drag = dragged();
         setDragged(undefined);
         setOver(undefined);
-        if (!row || !name) return;
+        if (!drag || drag.name !== field()) return;
         event.preventDefault();
+        const { row, name } = drag;
         if ((row.fields[name] ?? '') !== value)
           props.onField?.(row, name, value);
       },
@@ -119,8 +126,22 @@ export function BlockKanban(
   }
 ) {
   const drag = createDrag(props, () => kanbanField(props.group));
-  const [limits, setLimits] = createSignal<Record<string, number>>({});
-  const limit = (column: string) => limits()[column] ?? COLUMN_PAGE;
+  const [limits, setLimits] = createSignal<ReadonlyMap<string, number>>(
+    new Map()
+  );
+  const limit = (column: string) => limits().get(column) ?? COLUMN_PAGE;
+  // A column stays a drop target after its last card leaves it, and a
+  // property's columns always include one that clears it.
+  const columns = createMemo(
+    (previous: { group: string; columns: string[] }) => {
+      const kept = previous.group === props.group ? previous.columns : [];
+      const next = new Set(kept);
+      for (const column of props.groups.keys()) next.add(column);
+      if (kanbanField(props.group)) next.add('');
+      return { group: props.group, columns: [...next] };
+    },
+    { group: props.group, columns: [] }
+  );
   return (
     <Show
       when={props.group}
@@ -135,7 +156,7 @@ export function BlockKanban(
     >
       <Scroll orientation="both">
         <div class="flex min-h-full items-start gap-3 p-4">
-          <For each={Array.from(props.groups.keys())}>
+          <For each={columns().columns}>
             {(column) => {
               const rows = () => props.groups.get(column) ?? [];
               return (
@@ -167,10 +188,12 @@ export function BlockKanban(
                       size="sm"
                       variant="ghost"
                       onClick={() =>
-                        setLimits((current) => ({
-                          ...current,
-                          [column]: limit(column) + COLUMN_PAGE,
-                        }))
+                        setLimits((current) =>
+                          new Map(current).set(
+                            column,
+                            limit(column) + COLUMN_PAGE
+                          )
+                        )
                       }
                     >
                       {t('common.showMore')}
@@ -231,11 +254,11 @@ export function BlockCalendar(
   const drag = createDrag(props, () => props.field || undefined);
   const shift = (by: number) =>
     setCursor(({ year, month }) => {
-      const next = new Date(Date.UTC(year, month + by, 1));
+      const next = new Date(utcDay(year, month + by, 1) * 86_400_000);
       return { year: next.getUTCFullYear(), month: next.getUTCMonth() };
     });
   const today = dayValue(
-    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000
+    utcDay(now.getFullYear(), now.getMonth(), now.getDate())
   );
   return (
     <DateNotice field={props.field}>
@@ -250,12 +273,9 @@ export function BlockCalendar(
           <CaretLeft class="size-4 touch:size-5" />
         </Button>
         <h3 class="min-w-36 text-center text-sm font-medium" aria-live="polite">
-          {new Date(
-            Date.UTC(cursor().year, cursor().month, 1)
-          ).toLocaleDateString(formatLocale(), {
+          {formatDay(utcDay(cursor().year, cursor().month, 1), {
             month: 'long',
             year: 'numeric',
-            timeZone: 'UTC',
           })}
         </h3>
         <Button
@@ -291,27 +311,28 @@ export function BlockCalendar(
               </div>
             )}
           </For>
-          <For each={month().days}>
+          <Key each={month().days} by="value">
             {(day) => (
               <section
-                aria-label={formatDay(day.day, { dateStyle: 'full' })}
+                aria-label={formatDay(day().day, { dateStyle: 'full' })}
                 class="flex min-h-24 flex-col gap-1 bg-surface p-1"
                 classList={{
-                  'bg-inset/50 text-ink-muted': !day.inMonth,
+                  'bg-inset/50 text-ink-muted': !day().inMonth,
                   'outline-2 -outline-offset-2 outline-edge-focus':
-                    drag.over() === day.value,
+                    drag.over() === day().value,
                 }}
-                {...drag.target(day.value)}
+                {...drag.target(day().value)}
               >
                 <span
                   class="self-end px-1 text-xs tabular-nums"
                   classList={{
-                    'rounded-full bg-accent text-surface': day.value === today,
+                    'rounded-full bg-accent text-surface':
+                      day().value === today,
                   }}
                 >
-                  {formatDay(day.day, { day: 'numeric' })}
+                  {formatDay(day().day, { day: 'numeric' })}
                 </span>
-                <Key each={day.rows} by="key">
+                <Key each={day().rows} by="key">
                   {(row) => (
                     <div {...drag.source(row())}>
                       <CompactBlock
@@ -324,7 +345,7 @@ export function BlockCalendar(
                 </Key>
               </section>
             )}
-          </For>
+          </Key>
         </div>
       </Scroll>
     </DateNotice>
@@ -362,23 +383,26 @@ export function BlockTimeline(
           <Key each={data().bars} by={(bar) => bar.row.key}>
             {(bar) => (
               <li class="grid grid-cols-[minmax(10rem,16rem)_1fr] items-center gap-2 border-b border-edge-muted last:border-0">
-                <CompactBlock
-                  row={bar().row}
-                  onOpen={props.onOpen}
-                  onEdit={props.onEdit}
-                />
+                <div class="min-w-0">
+                  <CompactBlock
+                    row={bar().row}
+                    onOpen={props.onOpen}
+                    onEdit={props.onEdit}
+                  />
+                  <span class="px-2 text-xs text-ink-muted tabular-nums">
+                    {bar().start === bar().end
+                      ? formatDay(bar().start, { dateStyle: 'medium' })
+                      : `${formatDay(bar().start, { dateStyle: 'medium' })} – ${formatDay(bar().end, { dateStyle: 'medium' })}`}
+                  </span>
+                </div>
                 <div class="relative h-6">
+                  {/* A one-day bar keeps a visible width without leaving the axis. */}
                   <div
                     class="absolute inset-y-1 min-w-1.5 rounded-sm bg-accent"
                     style={{
-                      left: `${bar().left * 100}%`,
+                      left: `min(${bar().left * 100}%, 100% - 0.375rem)`,
                       width: `${bar().width * 100}%`,
                     }}
-                    title={
-                      bar().start === bar().end
-                        ? formatDay(bar().start, { dateStyle: 'medium' })
-                        : `${formatDay(bar().start, { dateStyle: 'medium' })} – ${formatDay(bar().end, { dateStyle: 'medium' })}`
-                    }
                   />
                 </div>
               </li>

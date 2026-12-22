@@ -2,17 +2,23 @@ import type { BlockViewConfig, BlockViewRow } from './block-views';
 
 const DAY = 86_400_000;
 
+/** Days since 1970-01-01 of a UTC calendar date; `month` is 0-based and
+ * may overflow into the next or previous year. Years below 100 stay as
+ * given, unlike `Date.UTC`. */
+export function utcDay(year: number, month: number, date: number) {
+  const time = new Date(0).setUTCFullYear(year, month, date);
+  return time / DAY;
+}
+
 /** Days since 1970-01-01 for a `YYYY-MM-DD` value, or undefined. */
 export function dayNumber(value: string | undefined) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-  const time = Date.UTC(
+  const day = utcDay(
     Number(value.slice(0, 4)),
     Number(value.slice(5, 7)) - 1,
     Number(value.slice(8, 10))
   );
-  if (!Number.isFinite(time)) return;
-  const day = time / DAY;
-  return dayValue(day) === value ? day : undefined;
+  return Number.isFinite(day) && dayValue(day) === value ? day : undefined;
 }
 
 export function dayValue(day: number) {
@@ -27,6 +33,15 @@ export function dateFields(rows: readonly BlockViewRow[]) {
       if (type === 'date') names.add(name);
   }
   return [...names];
+}
+
+/** The row's date in a property it stores as a date. A text property of the
+ * same name on another block does not count, so moving a block never
+ * rewrites text. */
+export function dateOf(row: BlockViewRow, field: string) {
+  return row.fieldTypes?.[field] === 'date'
+    ? dayNumber(row.fields[field])
+    : undefined;
 }
 
 /** The date property a calendar or timeline uses: the saved one, else the
@@ -55,8 +70,8 @@ export function calendarMonth(
   year: number,
   month: number
 ) {
-  const first = Date.UTC(year, month, 1) / DAY;
-  const last = Date.UTC(year, month + 1, 0) / DAY;
+  const first = utcDay(year, month, 1);
+  const last = utcDay(year, month + 1, 0);
   // 1970-01-01 was a Thursday; shift so Monday is 0.
   const weekday = (day: number) => (((day + 3) % 7) + 7) % 7;
   const start = first - weekday(first);
@@ -64,7 +79,7 @@ export function calendarMonth(
   const byDay = new Map<number, BlockViewRow[]>();
   let undated = 0;
   for (const row of rows) {
-    const day = dayNumber(row.fields[field]);
+    const day = dateOf(row, field);
     if (day === undefined) {
       undated++;
       continue;
@@ -109,12 +124,12 @@ export function timelineBars(
   let from = Infinity;
   let to = -Infinity;
   for (const row of rows) {
-    const start = dayNumber(row.fields[field]);
+    const start = dateOf(row, field);
     if (start === undefined) {
       undated++;
       continue;
     }
-    const finish = endField ? dayNumber(row.fields[endField]) : undefined;
+    const finish = endField ? dateOf(row, endField) : undefined;
     const end = finish !== undefined && finish >= start ? finish : start;
     dated.push({ row, start, end });
     from = Math.min(from, start);

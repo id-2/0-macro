@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockCalendar, BlockKanban, BlockMindMap } from './BlockLayouts';
@@ -71,6 +72,12 @@ describe('layouts that move blocks', () => {
     if (!column || !card) return;
     expect(drag(card, column)).toBe(true);
     expect(onField).toHaveBeenCalledWith(open, 'Status', 'Done');
+    // Every card has a status, yet a column clears it.
+    expect(
+      document.querySelector(
+        `section[aria-label="${t('markdownEditor.viewNoValue')}"]`
+      )
+    ).not.toBeNull();
   });
 
   it('does not offer to move cards grouped by tag or read from other documents', () => {
@@ -105,7 +112,10 @@ describe('layouts that move blocks', () => {
     const now = new Date();
     const first = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
     const second = `${first.slice(0, 8)}02`;
-    const block = row('a', { Due: first });
+    const block = {
+      ...row('a', { Due: first }),
+      fieldTypes: { Due: 'date' as const },
+    };
     const onField = vi.fn();
     dispose = render(
       () => (
