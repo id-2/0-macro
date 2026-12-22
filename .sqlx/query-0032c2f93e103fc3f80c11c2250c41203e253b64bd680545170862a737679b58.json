@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO bot_browser_login_holds (bot_id, site)\n                SELECT bot_id, site FROM bot_browser_sites WHERE bot_id = $1 AND site = $2\n                ON CONFLICT (bot_id, site) DO NOTHING\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0032c2f93e103fc3f80c11c2250c41203e253b64bd680545170862a737679b58"
+}

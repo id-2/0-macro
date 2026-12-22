@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_browser_requests SET status = $2, ended_at = now()\n            WHERE id = $1 AND status = 'waiting'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "88962a2b0fa59897e699e1dd6231d327473de04a822e7a28f5ac31277ecc2f85"
+}

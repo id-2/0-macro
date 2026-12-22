@@ -2204,6 +2204,106 @@ export type Bot = {
 };
 
 /**
+ * Whether a bot can have a browser, and the one it has open.
+ */
+export type BotBrowser = {
+    /**
+     * Whether bots here can open browsers at all.
+     */
+    available: boolean;
+    session?: null | BotBrowserSession;
+};
+
+/**
+ * How the owner gives the browser back.
+ */
+export type BotBrowserHandBack = 'done' | 'cancelled';
+
+/**
+ * A bot's request that its owner takes its browser over.
+ */
+export type BotBrowserRequest = {
+    /**
+     * When the bot asked.
+     */
+    createdAt: string;
+    /**
+     * When the wait, or the owner's time in the browser, is up.
+     */
+    expiresAt: string;
+    /**
+     * Its id.
+     */
+    id: string;
+    /**
+     * What the owner is asked to do, in the bot's words.
+     */
+    reason: string;
+    /**
+     * Where it stands.
+     */
+    status: BotBrowserRequestStatus;
+};
+
+/**
+ * Where a request stands.
+ */
+export type BotBrowserRequestStatus = 'waiting' | 'taken' | 'completed' | 'cancelled' | 'expired' | 'interrupted';
+
+/**
+ * A link to a browser's live screen. A secret: don't store or log it.
+ */
+export type BotBrowserScreen = {
+    /**
+     * Where the screen is, for a frame.
+     */
+    url: string;
+};
+
+/**
+ * Whether the owner only looks at the screen or also uses it.
+ */
+export type BotBrowserScreenMode = 'view' | 'control';
+
+/**
+ * An open browser of a bot.
+ */
+export type BotBrowserSession = {
+    /**
+     * The host of the page it is on; absent on a blank one.
+     */
+    host?: string | null;
+    /**
+     * Its id.
+     */
+    id: string;
+    /**
+     * When it was opened.
+     */
+    openedAt: string;
+    request?: null | BotBrowserRequest;
+    /**
+     * Whose turn it is.
+     */
+    state: BotBrowserState;
+    /**
+     * Changes when another tab comes on screen, as when a sign-in opens in a
+     * window of its own: a screen's link shows one tab, so ask for a new one
+     * then. Absent while it isn't known. It names and opens nothing.
+     */
+    tab?: string | null;
+    /**
+     * The page's address, without what follows its path.
+     */
+    url?: string | null;
+};
+
+/**
+ * Whose turn it is in a bot's browser.
+ */
+export type BotBrowserState = 'working' | 'waiting' | 'taken';
+
+/**
  * How a route answers a program that asked for a change only the bot's owner
  * can make. Nothing changed; the change waits as a proposal.
  */
@@ -17073,6 +17173,16 @@ export type GuideSpec = {
 };
 
 /**
+ * How the owner gives a browser back.
+ */
+export type HandBackBotBrowser = {
+    /**
+     * Whether they did what was needed.
+     */
+    outcome: BotBrowserHandBack;
+};
+
+/**
  * A registered user-run harness.
  *
  * Clients deserialize this, so both derives are used.
@@ -21241,6 +21351,16 @@ export type OpResult = {
      * committed.
      */
     tables: Array<VersionedTable>;
+};
+
+/**
+ * How to open a browser's screen.
+ */
+export type OpenBotBrowserScreen = {
+    /**
+     * Whether to look or also to use it.
+     */
+    mode: BotBrowserScreenMode;
 };
 
 /**
@@ -34882,6 +35002,30 @@ export type PatchBotResponses = {
 
 export type PatchBotResponse = PatchBotResponses[keyof PatchBotResponses];
 
+export type GetBotBrowserData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser';
+};
+
+export type GetBotBrowserErrors = {
+    404: ErrorResponse;
+};
+
+export type GetBotBrowserError = GetBotBrowserErrors[keyof GetBotBrowserErrors];
+
+export type GetBotBrowserResponses = {
+    200: BotBrowser;
+};
+
+export type GetBotBrowserResponse = GetBotBrowserResponses[keyof GetBotBrowserResponses];
+
 export type ListBotBrowserLoginsData = {
     body?: never;
     path: {
@@ -34935,6 +35079,72 @@ export type RevokeBotBrowserLoginResponses = {
 
 export type RevokeBotBrowserLoginResponse = RevokeBotBrowserLoginResponses[keyof RevokeBotBrowserLoginResponses];
 
+export type CloseBotBrowserData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The browser
+         */
+        browser_session_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sessions/{browser_session_id}';
+};
+
+export type CloseBotBrowserErrors = {
+    404: ErrorResponse;
+    503: ErrorResponse;
+};
+
+export type CloseBotBrowserError = CloseBotBrowserErrors[keyof CloseBotBrowserErrors];
+
+export type CloseBotBrowserResponses = {
+    204: void;
+};
+
+export type CloseBotBrowserResponse = CloseBotBrowserResponses[keyof CloseBotBrowserResponses];
+
+export type HandBackBotBrowserData = {
+    body: HandBackBotBrowser;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The browser
+         */
+        browser_session_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sessions/{browser_session_id}/handback';
+};
+
+export type HandBackBotBrowserErrors = {
+    /**
+     * Not the person in their own session
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * Not taken over, closed, or on a page off the list
+     */
+    409: ErrorResponse;
+    503: ErrorResponse;
+};
+
+export type HandBackBotBrowserError = HandBackBotBrowserErrors[keyof HandBackBotBrowserErrors];
+
+export type HandBackBotBrowserResponses = {
+    204: void;
+};
+
+export type HandBackBotBrowserResponse = HandBackBotBrowserResponses[keyof HandBackBotBrowserResponses];
+
 export type RecordBotBrowserPresenceData = {
     body?: never;
     path: {
@@ -34966,6 +35176,80 @@ export type RecordBotBrowserPresenceResponses = {
 };
 
 export type RecordBotBrowserPresenceResponse = RecordBotBrowserPresenceResponses[keyof RecordBotBrowserPresenceResponses];
+
+export type OpenBotBrowserScreenData = {
+    body: OpenBotBrowserScreen;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The browser
+         */
+        browser_session_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sessions/{browser_session_id}/screen';
+};
+
+export type OpenBotBrowserScreenErrors = {
+    /**
+     * Not the person in their own session
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * Closed, or not taken over yet
+     */
+    409: ErrorResponse;
+    503: ErrorResponse;
+};
+
+export type OpenBotBrowserScreenError = OpenBotBrowserScreenErrors[keyof OpenBotBrowserScreenErrors];
+
+export type OpenBotBrowserScreenResponses = {
+    200: BotBrowserScreen;
+};
+
+export type OpenBotBrowserScreenResponse = OpenBotBrowserScreenResponses[keyof OpenBotBrowserScreenResponses];
+
+export type TakeOverBotBrowserData = {
+    body?: never;
+    path: {
+        /**
+         * The personal bot
+         */
+        bot_id: string;
+        /**
+         * The browser
+         */
+        browser_session_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/browser/sessions/{browser_session_id}/takeover';
+};
+
+export type TakeOverBotBrowserErrors = {
+    /**
+     * Not the person in their own session
+     */
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The browser is closed
+     */
+    409: ErrorResponse;
+    503: ErrorResponse;
+};
+
+export type TakeOverBotBrowserError = TakeOverBotBrowserErrors[keyof TakeOverBotBrowserErrors];
+
+export type TakeOverBotBrowserResponses = {
+    204: void;
+};
+
+export type TakeOverBotBrowserResponse = TakeOverBotBrowserResponses[keyof TakeOverBotBrowserResponses];
 
 export type ListBotBrowserSitesData = {
     body?: never;
