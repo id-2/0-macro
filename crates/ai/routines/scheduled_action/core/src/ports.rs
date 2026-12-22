@@ -96,6 +96,22 @@ pub trait RoutineSkills: Send + Sync + 'static {
     ) -> Result<Option<String>>;
 }
 
+/// The extension tools a routine's agent steps may call. A step names its
+/// tools; each must be among those its owner has now, and its session gets
+/// exactly those. `async_trait` keeps it object-safe; the runner holds it as
+/// `Arc<dyn RoutineExtensionTools>`.
+#[async_trait::async_trait]
+pub trait RoutineExtensionTools: Send + Sync + 'static {
+    /// The agent tool names (`ext__<package>__<tool>`) of the tools of
+    /// `owner`'s installed and enabled extensions whose permissions are
+    /// granted, as listed for them now.
+    async fn available(&self, owner: &RoxUserIdStr<'static>) -> Result<Vec<String>>;
+
+    /// Bind the prepared agent session `session` to `tools`: its turns are
+    /// offered these extension tools and no other.
+    async fn bind(&self, session: Uuid, tools: &[String]) -> Result<()>;
+}
+
 /// Whether a person is a Macro user, for entity knobs that name a person.
 pub trait KnownPeople: Send + Sync + 'static {
     fn exists(&self, user: &RoxUserIdStr<'_>) -> impl Future<Output = Result<bool, Report>> + Send;

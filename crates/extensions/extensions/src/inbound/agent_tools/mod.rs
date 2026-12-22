@@ -28,8 +28,8 @@ pub use management::{
     ExtensionAgentToolContext, MANAGEMENT_TOOLS, UnavailableExtensions, management_toolset,
 };
 pub use package_tools::{
-    ExtensionToolSet, PACKAGE_TOOL_PREFIX, PackageToolSource, WithPackageTools, is_package_tool,
-    package_tool_name,
+    ExtensionToolSet, PACKAGE_TOOL_PREFIX, PackageToolSource, SessionToolScope, SessionToolScopes,
+    WithPackageTools, is_package_tool, package_tool_name,
 };
 pub use ports::{Caller, CallerKind, ExtensionManagement, HostToolDecision};
 

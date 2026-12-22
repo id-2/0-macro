@@ -277,6 +277,100 @@ fn step(action: &ScheduledAction) -> AgentStep {
         .clone()
 }
 
+/// The owner's extension tools as listed now, and what was bound.
+#[derive(Default)]
+struct Tools {
+    available: Vec<String>,
+    bound: Mutex<Vec<(Uuid, Vec<String>)>>,
+}
+
+#[async_trait::async_trait]
+impl RoutineExtensionTools for Tools {
+    async fn available(&self, user: &RoxUserIdStr<'static>) -> Result<Vec<String>> {
+        assert_eq!(user, &owner());
+        Ok(self.available.clone())
+    }
+
+    async fn bind(&self, session: Uuid, tools: &[String]) -> Result<()> {
+        self.bound.lock().unwrap().push((session, tools.to_vec()));
+        Ok(())
+    }
+}
+
+/// A routine whose agent step names `tools`.
+fn action_with_tools(tools: &[&str]) -> ScheduledAction {
+    ScheduledAction {
+        task: json!({"steps": [{
+            "type": "agent",
+            "agent": {"bot_id": generate_uuid_v7()},
+            "model": "runtime/model",
+            "instructions": "Do this task",
+            "tools": tools,
+        }]}),
+        ..action()
+    }
+}
+
+#[tokio::test]
+async fn a_step_gets_exactly_the_extension_tools_it_names_when_its_owner_has_them() {
+    let tools = Arc::new(Tools {
+        available: vec![
+            "ext__acme__weekly_report".to_owned(),
+            "ext__acme__other".to_owned(),
+        ],
+        ..Default::default()
+    });
+    let runner = runner(Sessions::default()).with_extension_tools(tools.clone());
+    let action = action_with_tools(&["ext__acme__weekly_report"]);
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+    assert_eq!(
+        *tools.bound.lock().unwrap(),
+        [(handle.session_id, vec!["ext__acme__weekly_report".to_owned()])]
+    );
+}
+
+#[tokio::test]
+async fn a_step_whose_extension_tool_was_turned_off_or_revoked_fails_before_its_session() {
+    let tools = Arc::new(Tools {
+        available: vec!["ext__acme__other".to_owned()],
+        ..Default::default()
+    });
+    let action = action_with_tools(&["ext__acme__other", "ext__acme__weekly_report"]);
+    for runner in [
+        runner(Sessions::default()).with_extension_tools(tools.clone()),
+        // A host that composes no extension platform has none to give.
+        runner(Sessions::default()),
+    ] {
+        let mut handle = ExecutionHandle::default();
+        let error = runner
+            .prepare(&action, &step(&action), &[], &mut handle)
+            .await
+            .unwrap_err();
+        let refusal = error.downcast_ref::<RoutineToolsUnavailable>().unwrap();
+        assert!(refusal.0.contains(&"ext__acme__weekly_report".to_owned()));
+        assert!(refusal.to_string().starts_with("Permission denied"));
+        assert!(runner.sessions.preparations.lock().unwrap().is_empty());
+        assert!(handle.resource.is_none() && handle.agent.is_none());
+    }
+    assert!(tools.bound.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_step_naming_no_extension_tool_binds_none() {
+    let tools = Arc::new(Tools::default());
+    let runner = runner(Sessions::default()).with_extension_tools(tools.clone());
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action(), &step(&action()), &[], &mut handle)
+        .await
+        .unwrap();
+    assert!(tools.bound.lock().unwrap().is_empty());
+}
+
 const PROMPT: &str = "Routine instructions\nDo this task";
 
 fn assert_identity(

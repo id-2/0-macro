@@ -52,6 +52,7 @@ mod preview;
 mod public_mcp;
 mod pull_request_archive;
 mod routine_code;
+mod routine_extension_tools;
 mod routine_sessions;
 mod runtime_commands;
 mod runtime_gauges;
@@ -786,6 +787,12 @@ pub async fn run() -> anyhow::Result<()> {
         config.document_storage_service_auth_key.clone(),
     ));
     let tool_context = tool_context.with_extensions(extension_link.clone());
+    // A routine's agent step is offered only the extension tools it names,
+    // checked against the owner's before its session opens.
+    let routine_extension_tools = Arc::new(routine_extension_tools::RoutineExtensionTools::new(
+        extension_link.clone(),
+        pool.clone(),
+    ));
     let cognition_runtime = agent_harness_service::cognition::build(
         cognition_config,
         pool.clone(),
@@ -1182,7 +1189,8 @@ pub async fn run() -> anyhow::Result<()> {
         .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
             extension_link.clone(),
             extension_link,
-        ));
+        )
+        .with_session_scopes(routine_extension_tools.clone()));
     let gemini_4_key = config.gemini_4_api_key();
     if let Some(key) = gemini_4_key {
         let carbon_enabled =
@@ -2519,6 +2527,7 @@ pub async fn run() -> anyhow::Result<()> {
         Arc::clone(&connectors_service),
         owner_zones,
         Arc::clone(&routine_sessions),
+        routine_extension_tools,
     )
     .await?;
     scheduling_runtime.go_on_with_waiting_runs((*harness).clone());

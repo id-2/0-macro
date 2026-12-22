@@ -21,7 +21,7 @@
 //! 6. Quota, 7. handler and 9. audit (`ExtensionManagement::run_package_tool`).
 //! 8. Cut the result: `text` to 4 KiB, `data` to `maxResultBytes`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ai_toolset::{
@@ -150,6 +150,11 @@ impl ExtensionToolSet {
     /// Names listed, in order.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.tools.keys().map(String::as_str)
+    }
+
+    /// Keep only the listed tools named in `names`.
+    fn retain(&mut self, names: &BTreeSet<String>) {
+        self.tools.retain(|name, _| names.contains(name));
     }
 
     fn schema_of(registration: &PackageToolRegistration) -> schemars::Schema {
@@ -419,12 +424,31 @@ impl<Context: Send + Sync + 'static> ToolSet<Context> for WithPackageTools<Conte
     }
 }
 
+/// Which of its owner's package tools one session's turns are offered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionToolScope {
+    /// Every tool listed for the owner: a conversation the owner drives.
+    All,
+    /// Only these names, each still listed for the owner: an unattended
+    /// session, such as a routine's step, offered what it was set up with.
+    Only(BTreeSet<String>),
+}
+
+/// Says which package tools each session may be offered.
+#[async_trait::async_trait]
+pub trait SessionToolScopes: Send + Sync {
+    /// The scope of `session_id`. An error offers the session no package
+    /// tool.
+    async fn scope(&self, session_id: Uuid) -> Result<SessionToolScope, ManagementError>;
+}
+
 /// Builds the package tools of a turn. A host holds one and calls it per turn,
 /// so a package disabled between turns is absent from the next listing.
 #[derive(Clone)]
 pub struct PackageToolSource {
     management: Arc<dyn ExtensionManagement>,
     decision: Arc<dyn HostToolDecision>,
+    scopes: Option<Arc<dyn SessionToolScopes>>,
 }
 
 impl PackageToolSource {
@@ -437,18 +461,41 @@ impl PackageToolSource {
         Self {
             management,
             decision,
+            scopes: None,
         }
     }
 
-    /// The package tools of `user_id` for one turn. `None` when the user has
-    /// none, or when the listing failed: a failed listing offers no package
-    /// tool and fails no turn.
+    /// Offer each session's turns only the tools `scopes` allows it.
+    #[must_use]
+    pub fn with_session_scopes(mut self, scopes: Arc<dyn SessionToolScopes>) -> Self {
+        self.scopes = Some(scopes);
+        self
+    }
+
+    /// The package tools of `user_id` for one turn, within the session's
+    /// scope. `None` when the user has none the session may be offered, or
+    /// when the listing or the scope failed: that offers no package tool and
+    /// fails no turn.
     pub async fn for_turn(
         &self,
         user_id: RoxUserIdStr<'static>,
         session_id: Option<Uuid>,
     ) -> Option<ExtensionToolSet> {
-        match ExtensionToolSet::for_caller(
+        let scope = match (&self.scopes, session_id) {
+            (Some(scopes), Some(session)) => match scopes.scope(session).await {
+                Ok(SessionToolScope::Only(names)) if names.is_empty() => return None,
+                Ok(scope) => scope,
+                Err(error) => {
+                    tracing::warn!(
+                        code = error.code.as_str(),
+                        "package tool scope was not read"
+                    );
+                    return None;
+                }
+            },
+            _ => SessionToolScope::All,
+        };
+        let mut tools = match ExtensionToolSet::for_caller(
             Arc::clone(&self.management),
             Arc::clone(&self.decision),
             user_id,
@@ -456,12 +503,15 @@ impl PackageToolSource {
         )
         .await
         {
-            Ok(tools) if !tools.is_empty() => Some(tools),
-            Ok(_) => None,
+            Ok(tools) => tools,
             Err(error) => {
                 tracing::warn!(code = error.code.as_str(), "package tools were not listed");
-                None
+                return None;
             }
+        };
+        if let SessionToolScope::Only(names) = &scope {
+            tools.retain(names);
         }
+        (!tools.is_empty()).then_some(tools)
     }
 }

@@ -905,6 +905,7 @@ pub async fn build<Ingress, S, Sessions>(
     connectors: Arc<S>,
     owner_zones: Arc<dyn crate::routine_code::OwnerTimeZones>,
     sessions: Arc<Sessions>,
+    extension_tools: Arc<dyn scheduled_action_core::ports::RoutineExtensionTools>,
 ) -> Result<SchedulingRuntime>
 where
     Ingress: notification_core::service::NotificationIngress,
@@ -1153,6 +1154,7 @@ where
             .with_run_log(Arc::clone(&run_log))
             .with_owner_answers(bot_permissions.clone())
             .with_bot_limits(Arc::clone(&bot_limits))
+            .with_extension_tools(extension_tools)
             .with_skills(Arc::new(
                 scheduled_action_outbound::registry_routine_skills::RegistryRoutineSkills::new(
                     agent_tools::build_skills_registry_tool_context(db.clone()).service,
