@@ -6,8 +6,11 @@ import Lanes from '@icon/system/regular/columns.svg';
 import EndIcon from '@icon/system/regular/flag.svg';
 import Board from '@icon/system/regular/frame-corners.svg';
 import Funnel from '@icon/system/regular/funnel.svg';
+import GraphIcon from '@icon/system/regular/graph.svg';
+import PivotIcon from '@icon/system/regular/grid-four.svg';
 import Kanban from '@icon/system/regular/kanban.svg';
 import OutlineIcon from '@icon/system/regular/list-bullets.svg';
+import Sum from '@icon/system/regular/sigma.svg';
 import Adjust from '@icon/system/regular/sliders-horizontal.svg';
 import Ascending from '@icon/system/regular/sort-ascending.svg';
 import Descending from '@icon/system/regular/sort-descending.svg';
@@ -37,6 +40,7 @@ import {
   EditBlock,
   OpenBlock,
 } from './BlockCard';
+import { BlockGraph } from './BlockGraph';
 import {
   BlockCalendar,
   BlockKanban,
@@ -46,10 +50,11 @@ import {
   BlockTimeline,
   type LayoutProps,
 } from './BlockLayouts';
+import { BlockPivot } from './BlockPivot';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockRuleEditor } from './BlockRuleEditor';
 import { BlockWhiteboard } from './BlockWhiteboard';
-import { dateFields, viewDateField } from './block-layouts';
+import { fieldsOfType, viewDateField } from './block-layouts';
 import {
   BLOCK_LAYOUTS,
   type BlockLayout,
@@ -88,9 +93,11 @@ const LAYOUTS: Record<
     icon: CalendarIcon,
   },
   timeline: { label: () => t('markdownEditor.viewTimeline'), icon: Timeline },
+  graph: { label: () => t('markdownEditor.viewGraph'), icon: GraphIcon },
   board: { label: () => t('markdownEditor.viewBoard'), icon: Board },
   lanes: { label: () => t('markdownEditor.viewLanes'), icon: Lanes },
   mindmap: { label: () => t('markdownEditor.viewMindMap'), icon: MindMap },
+  pivot: { label: () => t('markdownEditor.viewPivot'), icon: PivotIcon },
 };
 
 type Choice = { id: string; label: string };
@@ -141,6 +148,7 @@ function Toolbar(
   props: Pick<ViewProps, 'config' | 'onConfig'> & {
     fields: string[];
     dates: string[];
+    numbers: string[];
     tags: string[];
     onRules: () => void;
   }
@@ -273,14 +281,17 @@ function Toolbar(
           when={
             layout() === 'table' ||
             layout() === 'gallery' ||
-            layout() === 'kanban'
+            layout() === 'kanban' ||
+            layout() === 'pivot'
           }
         >
           <Options
             label={
               layout() === 'kanban'
                 ? t('markdownEditor.viewColumns')
-                : t('markdownEditor.viewGroup')
+                : layout() === 'pivot'
+                  ? t('markdownEditor.viewPivotRows')
+                  : t('markdownEditor.viewGroup')
             }
             icon={<Stack class="size-4 touch:size-5" />}
             choices={[
@@ -289,6 +300,31 @@ function Toolbar(
             ]}
             value={props.config.group}
             onChange={(group) => update({ group })}
+          />
+        </Show>
+        <Show when={layout() === 'pivot'}>
+          <Options
+            label={t('markdownEditor.viewColumns')}
+            icon={<Lanes class="size-4 touch:size-5" />}
+            choices={[
+              { id: '', label: t('markdownEditor.viewNoGroup') },
+              ...propertyChoices(),
+            ]}
+            value={props.config.columns ?? ''}
+            onChange={(columns) => update({ columns: columns || undefined })}
+          />
+          <Options
+            label={t('markdownEditor.viewPivotValues')}
+            icon={<Sum class="size-4 touch:size-5" />}
+            choices={[
+              { id: '', label: t('markdownEditor.viewPivotCount') },
+              ...props.numbers.map((name) => ({
+                id: name,
+                label: t('markdownEditor.viewPivotSum', { name }),
+              })),
+            ]}
+            value={props.config.measure ?? ''}
+            onChange={(measure) => update({ measure: measure || undefined })}
           />
         </Show>
         <Show
@@ -505,7 +541,8 @@ export function BlockViews(props: ViewProps) {
     }
     return groups;
   });
-  const dateNames = createMemo(() => dateFields(props.rows));
+  const dateNames = createMemo(() => fieldsOfType(props.rows, 'date'));
+  const numberNames = createMemo(() => fieldsOfType(props.rows, 'number'));
   const fields = createMemo(() =>
     Array.from(new Set(props.rows.flatMap((row) => Object.keys(row.fields))))
   );
@@ -582,6 +619,7 @@ export function BlockViews(props: ViewProps) {
           onConfig={props.onConfig}
           fields={fields()}
           dates={dateNames()}
+          numbers={numberNames()}
           tags={tags()}
         />
         <Show
@@ -710,6 +748,17 @@ export function BlockViews(props: ViewProps) {
               onOpen={props.onOpen}
               onEdit={props.onEdit}
               outline={props.outline}
+            />
+          </Match>
+          <Match when={props.config.layout === 'graph'}>
+            <BlockGraph rows={projection().visible} onOpen={props.onOpen} />
+          </Match>
+          <Match when={props.config.layout === 'pivot'}>
+            <BlockPivot
+              rows={projection().visible}
+              rowBy={props.config.group}
+              columnBy={props.config.columns ?? ''}
+              measure={props.config.measure}
             />
           </Match>
           <Match when={props.config.layout === 'kanban'}>
