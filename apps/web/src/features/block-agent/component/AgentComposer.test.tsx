@@ -686,6 +686,33 @@ describe('a message configured in the Options panel', () => {
     expect(mocks.selectModel).not.toHaveBeenCalled();
   });
 
+  it('rides only its own message, and leaves with it when withdrawn', async () => {
+    mocks.session = () => ({ canEdit: true });
+    mocks.turn = () => 'running';
+    mocks.removeQueued.mockResolvedValue(undefined);
+    render(() => <AgentComposer />);
+    await mocks.input?.onSend('Think this through', [], {
+      reasoningEffort: 'high',
+    });
+    await mocks.input?.onSend('Then summarize', []);
+    expect(mocks.issue.mock.calls).toEqual([
+      [
+        {
+          type: 'prompt',
+          prompt: 'Think this through',
+          turnOptions: { reasoningEffort: 'high' },
+        },
+      ],
+      [{ type: 'prompt', prompt: 'Then summarize' }],
+    ]);
+    // Withdrawing a waiting message is one removal by its id: nothing is
+    // resent, and no session setting changes.
+    mocks.queued?.onRemove('queued-1');
+    expect(mocks.removeQueued).toHaveBeenCalledExactlyOnceWith('queued-1');
+    expect(mocks.issue).toHaveBeenCalledTimes(2);
+    expect(mocks.selectModel).not.toHaveBeenCalled();
+  });
+
   it('hands the agent editor link to the composer', () => {
     const openSettings = vi.fn();
     render(() => <AgentComposer onOpenAgentSettings={openSettings} />);
