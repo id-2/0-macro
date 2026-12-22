@@ -1,6 +1,8 @@
 //! Handlers for document objects: blocks registered under a stable id.
 //!
 //! - `PUT /documents/{document_id}/objects/{node_id}` registers a block.
+//! - `POST /documents/{document_id}/objects/{node_id}/move` records that a
+//!   block moved to another document, so its object follows it.
 //! - `GET /documents/objects/{object_id}` resolves a block's permanent link
 //!   to where it lives now, for callers who can view that document.
 
@@ -16,10 +18,14 @@ use documents_core::adapters::DocumentAdapters;
 use documents_core::document_object::{DocumentObject, DocumentObjectKind, NodeId};
 use documents_core::models::DocumentError;
 use documents_core::ports::DocumentService;
+use entity_access_core::models::EntityType;
 use entity_access_core::ports::EntityAccessService;
-use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use entity_access_inbound::axum_extractors::{
+    DocumentAccessExtractor, principal_entity_access_receipt,
+};
 use permissions_types::share_permission::access_level::{EditAccessLevel, ViewAccessLevel};
 use rox_authorization_core::ports::RoxAuthorizationService;
+use rox_authorization_inbound::{AnyPrincipal, RoxAuthorizationExtractor};
 use serde::Deserialize;
 
 use super::{DocumentRejection, DocumentRouterState};
@@ -61,6 +67,25 @@ pub struct RegisterDocumentObjectRequest {
 #[derive(Debug, Deserialize)]
 pub struct DocumentNodePath {
     node_id: String,
+}
+
+/// Body of `POST /documents/{document_id}/objects/{node_id}/move`.
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveDocumentObjectRequest {
+    /// The document the block now lives in.
+    pub to_document_id: String,
+    /// The block's id in that document, as it committed there: the same id
+    /// unless the document already held a block with it.
+    pub to_node_id: String,
+}
+
+/// What a move did to the block's object.
+#[derive(Debug, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct MoveDocumentObjectResponse {
+    /// The object, now in the new document; `null` when the block was never
+    /// registered, so there was nothing to move.
+    pub object: Option<DocumentObjectResponse>,
 }
 
 /// Path of a document object.
@@ -109,6 +134,78 @@ pub async fn register_document_object_handler<
             .register(document_id, &node_id, request.kind)
             .await?;
         Ok(Json(object.into()))
+    }
+    .await;
+    result.map_err(DocumentRejection)
+}
+
+/// Record that a block moved, under the same node id, to another document the
+/// caller can edit. Its object keeps its id and permanent link, which now open
+/// the new document. Call it once the block is in the new document.
+#[utoipa::path(
+    tag = "document",
+    post,
+    path = "/documents/{document_id}/objects/{node_id}/move",
+    operation_id = "move_document_object",
+    params(
+        ("document_id" = String, Path, description = "The document the block left"),
+        ("node_id" = String, Path, description = "The block's id in the document it left")
+    ),
+    request_body = MoveDocumentObjectRequest,
+    responses(
+        (status = 200, body = MoveDocumentObjectResponse),
+        (status = 400, body = model_error_response::ErrorResponse),
+        (status = 401, body = model_error_response::ErrorResponse),
+        (status = 404, description = "Either document is missing or the caller cannot edit it", body = model_error_response::ErrorResponse),
+        (status = 409, description = "The block was registered in the new document meanwhile; retry", body = model_error_response::ErrorResponse),
+        (status = 500, body = model_error_response::ErrorResponse),
+    )
+)]
+#[tracing::instrument(skip(state, access, caller), err)]
+pub async fn move_document_object_handler<
+    T: DocumentService,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+    Adapters: DocumentAdapters,
+>(
+    State(state): State<DocumentRouterState<T, Svc, Auth, Adapters>>,
+    access: DocumentAccessExtractor<EditAccessLevel, Svc, Auth>,
+    caller: RoxAuthorizationExtractor<Auth, AnyPrincipal>,
+    Path(DocumentNodePath { node_id }): Path<DocumentNodePath>,
+    Json(request): Json<MoveDocumentObjectRequest>,
+) -> Result<Json<MoveDocumentObjectResponse>, DocumentRejection<DocumentError>> {
+    let result: Result<_, DocumentError> = async move {
+        let node_id = NodeId::parse(&node_id)?;
+        let to_node_id = NodeId::parse(&request.to_node_id)?;
+        let from = &access.entity_access_receipt.entity().entity_id;
+        let to = request.to_document_id;
+        // A destination the caller cannot edit answers like a missing one.
+        principal_entity_access_receipt::<EditAccessLevel>(
+            state.access_service.as_ref(),
+            &caller.authorization,
+            &to,
+            EntityType::Document,
+        )
+        .await
+        .map_err(|error| {
+            tracing::info!(error = ?error, "block move destination denied");
+            DocumentError::NotFound(to.clone())
+        })?;
+        // Nothing moves into a deleted document, whoever owns it.
+        match state.service.internal_get_basic_document(&to).await {
+            Ok(document) if document.deleted_at.is_none() => {}
+            Ok(_) | Err(DocumentError::NotFound(_)) => {
+                return Err(DocumentError::NotFound(to));
+            }
+            Err(error) => return Err(error),
+        }
+        let object = state
+            .document_objects
+            .relocate(from, &node_id, &to, &to_node_id)
+            .await?;
+        Ok(Json(MoveDocumentObjectResponse {
+            object: object.map(Into::into),
+        }))
     }
     .await;
     result.map_err(DocumentRejection)
