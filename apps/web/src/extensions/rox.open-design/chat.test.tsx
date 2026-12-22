@@ -82,12 +82,21 @@ describe('TemplatePickerCard', () => {
 describe('DeckCard', () => {
   it('creates the deck once, opens it beside the chat once, then on request', async () => {
     const { host, openBeside, create } = fakeHost();
+    const submit = vi.fn(async (_answer: { documentId: string }) => {});
     const first = render(() => (
-      <DeckCard host={host} callId="c" result={created} target={session} />
+      <DeckCard
+        host={host}
+        callId="c"
+        result={created}
+        target={session}
+        submit={submit}
+      />
     ));
-    await waitFor(() => expect(openBeside).toHaveBeenCalledTimes(1), {
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1), {
       timeout: 30_000,
     });
+    expect(submit).toHaveBeenCalledWith({ documentId: deckRef.id });
+    expect(openBeside).toHaveBeenCalledTimes(1);
     expect(openBeside).toHaveBeenCalledWith(deckRef, session);
     expect(create).toHaveBeenCalledTimes(1);
     const request = create.mock.calls[0]![0];
@@ -100,13 +109,20 @@ describe('DeckCard', () => {
 
     // Shown again after the person closed the editor: same deck, stays closed.
     const again = render(() => (
-      <DeckCard host={host} callId="c" result={created} target={session} />
+      <DeckCard
+        host={host}
+        callId="c"
+        result={created}
+        target={session}
+        submit={submit}
+      />
     ));
     const button = await waitFor(() =>
       again.getByRole('button', { name: 'card_open_editor' })
     );
     expect(create).toHaveBeenCalledTimes(1);
     expect(openBeside).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledTimes(1);
 
     fireEvent.click(button);
     await waitFor(() => expect(openBeside).toHaveBeenCalledTimes(2));

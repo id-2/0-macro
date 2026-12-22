@@ -2,7 +2,8 @@
 // (crates/extensions/extension_packages/src/open_design) and only check their
 // input: `choose-template` shows the gallery card, whose pick reaches the
 // agent once as the next input; `create-deck` shows the deck card, which
-// creates the deck document once per call and opens it beside the chat.
+// creates the deck document once per call, opens it beside the chat and
+// hands its document id to the agent once as the next input.
 
 import type { ChatCardProps, Host, ObjectRef } from '@rox-one/extension-sdk';
 import { createResource, createSignal, Show } from 'solid-js';
@@ -14,6 +15,7 @@ export const DECK_FILE_TYPE = 'oddeck';
 export type ChooseResult = { topic: string };
 export type TemplateAnswer = { templateId: string; topic: string };
 export type CreateResult = { templateId: string; title: string };
+export type DeckAnswer = { documentId: string };
 
 /** The card data of a tool result: the host may hand `{ text, data }` or the data. */
 export function cardData<T>(result: unknown): T {
@@ -116,7 +118,7 @@ const sleep = (ms: number) =>
  * happened, closing the editor keeps it closed, and the card reopens the
  * same document on request.
  */
-export function DeckCard(props: ChatCardProps<unknown>) {
+export function DeckCard(props: ChatCardProps<unknown, DeckAnswer>) {
   const t = (key: string, values?: Record<string, string | number>) =>
     props.host.ui.t(key, values);
   const request = () => cardData<CreateResult>(props.result);
@@ -138,6 +140,9 @@ export function DeckCard(props: ChatCardProps<unknown>) {
       if (!made.opened) {
         await props.host.storage.set(key(), { ...made, opened: true });
         await open(made.ref);
+        // The agent learns the id once, so it can fill the deck with
+        // read-deck and edit-deck; a failed send leaves the deck as it is.
+        await props.submit?.({ documentId: made.ref.id }).catch(() => {});
       }
       return made;
     } catch {
