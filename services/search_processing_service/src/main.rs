@@ -268,6 +268,10 @@ async fn run() -> anyhow::Result<()> {
         tracing::error!(error=?e, "error connecting to opensearch");
         return Err(e);
     }
+    opensearch_client
+        .ensure_block_index()
+        .await
+        .context("unable to create the block index")?;
 
     // Global backfills use the replica when available. Explicit channel scopes
     // and queue workers use the primary so replica lag cannot hide imports.

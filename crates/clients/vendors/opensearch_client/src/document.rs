@@ -77,7 +77,12 @@ impl OpensearchClient {
         resend_on_lost_connection(|| {
             delete::document::delete_document_by_id(&self.inner, document_id, index_override)
         })
-        .await
+        .await?;
+        // A rebuild into another documents index leaves the live blocks be.
+        if index_override.is_none() {
+            self.delete_document_blocks(document_id).await?;
+        }
+        Ok(())
     }
 
     #[tracing::instrument(skip(self))]
@@ -135,6 +140,7 @@ impl OpensearchClient {
         resend_on_lost_connection(|| {
             delete::document::delete_document_by_owner_id(&self.inner, owner_id)
         })
-        .await
+        .await?;
+        self.delete_blocks_by_owner_id(owner_id).await
     }
 }

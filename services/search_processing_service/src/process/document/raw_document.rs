@@ -6,7 +6,8 @@ use document_sub_type::DocumentSubType;
 use lexical_client::types::MarkdownParseResult;
 use model_owner::Owner;
 use opensearch_client::{
-    OpensearchClient, date_format::EpochMillis, upsert::document::UpsertDocumentArgs,
+    OpensearchClient, block::BlockDocument, date_format::EpochMillis,
+    upsert::document::UpsertDocumentArgs,
 };
 use properties_outbound::entity_properties_get_query::get_entity_properties_for_index;
 use properties_types::EntityType;
@@ -22,7 +23,8 @@ use shared_types::document::{DocumentMetadata, FileType};
 use crate::parsers::pdf::parse_pdf_pages;
 use crate::{
     parsers::{
-        ai::parse_ai_text, fig::parse_fig_pages, markdown::parse_markdown_legacy,
+        ai::parse_ai_text, blocks::extract_blocks, fig::parse_fig_pages,
+        markdown::parse_markdown_legacy,
         psd::parse_psd_text, text::decode_text,
     },
     process::document::document_info::{DocumentInfo, IndexableDocument, get_document_info},
@@ -130,9 +132,41 @@ async fn upsert_document(
         .await
         .context("unable to delete stale search results")?;
 
+    if matches!(
+        search_extractor_message.file_type.rox_app_path(),
+        model_file_type::FileAssociation::Md(_)
+    ) {
+        index_blocks(opensearch_client, search_extractor_message, &upserts).await?;
+    }
+
     tracing::trace!("upserted document");
 
     Ok(())
+}
+
+/// Replace the indexed blocks of a markdown document with the blocks with
+/// tags or fields in its freshly indexed nodes.
+async fn index_blocks(
+    opensearch_client: &OpensearchClient,
+    search_extractor_message: &SearchExtractorMessage,
+    upserts: &[UpsertDocumentArgs],
+) -> anyhow::Result<()> {
+    let blocks: Vec<_> = upserts
+        .iter()
+        .filter_map(|upsert| upsert.raw_content.as_deref())
+        .flat_map(extract_blocks)
+        .collect();
+    let first = upserts.first();
+    let document = BlockDocument {
+        document_id: &search_extractor_message.document_id,
+        owner_id: first.map_or("", |upsert| upsert.owner_id.as_str()),
+        document_name: first.map_or("", |upsert| upsert.document_name.as_str()),
+        updated_at_millis: first.map_or(0, |upsert| upsert.updated_at_millis.get()),
+    };
+    opensearch_client
+        .replace_document_blocks(document, &blocks)
+        .await
+        .context("unable to index the document's blocks")
 }
 
 /// Properties are keyed under the task entity type for tasks, otherwise the
