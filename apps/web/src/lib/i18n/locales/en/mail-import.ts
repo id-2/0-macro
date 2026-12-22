@@ -96,4 +96,29 @@ export default {
     'The request could not be confirmed. Refresh the saved import before continuing; a message may already have been stored.',
   filesMissing:
     'Select the remaining EML files. Their sizes and contents must match the saved plan.',
+  sourceProvider: 'Move from another mailbox',
+  sourceDescription:
+    'Your computer reads the old mailbox without changing it and uploads the mail here. Gmail messages arrive once with all their labels; folders keep their tree. Drafts are filed under Drafts and never sent.',
+  sourceGmail: 'Gmail or Google Workspace',
+  sourceOutlook: 'Outlook or Microsoft 365',
+  sourceImap: 'Another IMAP server',
+  sourceServer: 'Server: {{server}}',
+  sourceHost: 'IMAP server',
+  sourcePort: 'Port',
+  sourceUsername: 'Mailbox address',
+  sourceLabels: 'Labels (empty: all mail)',
+  sourceFolders: 'Folders (empty: all folders)',
+  sourceScopeHint: 'One name per line or separated by commas',
+  sourceInvalidHost: 'Enter the IMAP server name.',
+  sourceInvalidPort: 'Enter a port from 1 to 65535.',
+  sourceInvalidUsername: 'Enter the mailbox address.',
+  sourceInvalidScope:
+    'A folder or label name is too long or contains control characters.',
+  sourceStepCredentials:
+    '1. Create an app password at the old provider. Save this as ~/rox-mail-import/source-credentials.json with your app password, then run chmod 600 on it:',
+  sourceStepSession:
+    '2. Save {"bearer":"<your session token>"} as ~/rox-mail-import/session.json, also with chmod 600.',
+  sourceStepRun: '3. Run these commands from a copy of the Rox repository:',
+  sourceStepResult:
+    'The import appears in the history below. Rerun the same commands after an interruption; nothing is imported twice.',
 };

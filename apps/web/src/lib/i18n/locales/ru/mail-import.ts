@@ -116,4 +116,29 @@ export default {
     'Не удалось подтвердить запрос. Обновите сохранённый импорт перед продолжением — возможно, письмо уже сохранено.',
   filesMissing:
     'Выберите оставшиеся файлы EML. Их размеры и содержимое должны совпадать с сохранённым планом.',
+  sourceProvider: 'Перенос из другого ящика',
+  sourceDescription:
+    'Ваш компьютер читает старый ящик, ничего в нём не меняя, и загружает почту сюда. Письмо Gmail приходит один раз со всеми ярлыками, папки сохраняют вложенность. Черновики попадают в «Черновики» и не отправляются.',
+  sourceGmail: 'Gmail или Google Workspace',
+  sourceOutlook: 'Outlook или Microsoft 365',
+  sourceImap: 'Другой сервер IMAP',
+  sourceServer: 'Сервер: {{server}}',
+  sourceHost: 'Сервер IMAP',
+  sourcePort: 'Порт',
+  sourceUsername: 'Адрес ящика',
+  sourceLabels: 'Ярлыки (пусто — вся почта)',
+  sourceFolders: 'Папки (пусто — все папки)',
+  sourceScopeHint: 'По одному имени в строке или через запятую',
+  sourceInvalidHost: 'Укажите имя сервера IMAP.',
+  sourceInvalidPort: 'Укажите порт от 1 до 65535.',
+  sourceInvalidUsername: 'Укажите адрес ящика.',
+  sourceInvalidScope:
+    'Имя папки или ярлыка слишком длинное или содержит управляющие символы.',
+  sourceStepCredentials:
+    '1. Создайте пароль приложения у старого провайдера. Сохраните это как ~/rox-mail-import/source-credentials.json со своим паролем приложения и выполните для файла chmod 600:',
+  sourceStepSession:
+    '2. Сохраните {"bearer":"<токен вашей сессии>"} как ~/rox-mail-import/session.json, тоже с chmod 600.',
+  sourceStepRun: '3. Выполните эти команды в копии репозитория Rox:',
+  sourceStepResult:
+    'Импорт появится в истории ниже. После прерывания повторите те же команды — ничего не импортируется дважды.',
 };
