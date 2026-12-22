@@ -702,6 +702,33 @@ fn a_document_provider_validates_with_its_feature() {
 }
 
 #[test]
+fn a_web_background_task_runs_on_demand_with_its_feature() {
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["requires"] = json!(["taskRuns"]);
+    value["contributions"].as_array_mut().unwrap().push(json!({
+        "kind": "backgroundTask",
+        "id": "export-deck",
+        "runsOn": "web",
+        "requires": ["tasks.read"],
+        "handler": "exportDeck"
+    }));
+    assert_eq!(codes_with(&value, &[]), vec![]);
+    let manifest = decode_manifest(&value).unwrap();
+    assert!(manifest.handlers_on(RunsOn::Web).iter().any(|name| name.as_str() == "exportDeck"));
+    assert!(!manifest.handlers_on(RunsOn::Server).iter().any(|name| name.as_str() == "exportDeck"));
+
+    let place = |value: &Value| decode_manifest(value).unwrap_err()[0].place.clone();
+    let mut without = value.clone();
+    at(&mut without, "/compatibility")["requires"] = json!([]);
+    assert_eq!(place(&without), "compatibility.requires");
+    // A web task is never scheduled.
+    let mut scheduled = value.clone();
+    let task = value["contributions"].as_array().unwrap().len() - 1;
+    at(&mut scheduled, &format!("/contributions/{task}"))["everySeconds"] = json!(300);
+    assert_eq!(place(&scheduled), format!("contributions[{task}].everySeconds"));
+}
+
+#[test]
 fn document_provider_shape_rules() {
     let shape = |change: fn(&mut Value)| provider_fails_with(ProblemCode::SchemaInvalid, change);
     shape(|value| *at(value, &format!("{PROVIDER}/formats")) = json!([]));

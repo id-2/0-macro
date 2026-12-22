@@ -729,7 +729,11 @@ export type Contribution_Deserialize =
       view?: never;
       when?: never;
     })
-  /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
+  /**
+   *  A server task the scheduler runs every `everySeconds` (60 to 86400), or
+   *  with `runsOn: "web"` a web task the package starts on demand through
+   *  `Host.tasks` (no `everySeconds`).
+   */
   | ({
       kind: 'backgroundTask';
       id: LocalId;
@@ -1803,7 +1807,11 @@ export type Contribution_Serialize =
       view?: never;
       when?: never;
     })
-  /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
+  /**
+   *  A server task the scheduler runs every `everySeconds` (60 to 86400), or
+   *  with `runsOn: "web"` a web task the package starts on demand through
+   *  `Host.tasks` (no `everySeconds`).
+   */
   | ({
       kind: 'backgroundTask';
       id: LocalId;
