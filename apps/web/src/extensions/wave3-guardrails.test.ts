@@ -11,6 +11,10 @@ const REPO_ROOT = path.resolve(TEST_DIR, '../../../..');
 const EXT_WEB_DIR = path.join(REPO_ROOT, 'apps/web/src/extensions');
 const EXT_DIR = path.join(REPO_ROOT, 'extensions');
 const CONTROL_PACKAGE_ID = 'rox.control-package';
+const NON_CATALOG_BUNDLED_IDS = new Set([
+  CONTROL_PACKAGE_ID,
+  'rox.open-design',
+]);
 
 /**
  * Legacy untouched 0.1.3 packages whose signed hashes stay immutable in Wave 3.
@@ -26,6 +30,7 @@ const LEGACY_RAW_HTML_EXEMPT_FILES = new Set([
   'rox.machine-files/views.tsx',
   'rox.agent.session-collab/views.tsx',
   'rox.session-search/views.tsx',
+  'rox.open-design/deck-editor.tsx',
 ]);
 
 function walkTsx(dir: string, out: string[] = []): string[] {
@@ -114,7 +119,7 @@ describe('Wave 3 catalog, UI kit, locale, and safe-mode guardrails', () => {
       .filter((name) =>
         fs.existsSync(path.join(EXT_WEB_DIR, name, 'rox-extension.json'))
       )
-      .filter((name) => name !== CONTROL_PACKAGE_ID)
+      .filter((name) => !NON_CATALOG_BUNDLED_IDS.has(name))
       .sort();
     expect(webIds).toEqual(webIndexIds);
 

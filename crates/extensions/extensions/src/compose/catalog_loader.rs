@@ -1138,7 +1138,7 @@ mod test {
         control["compatibility"]["sdk"] = serde_json::json!({ "min": "0.3.0", "below": "0.4.0" });
         let dir = resigned_catalog(
             |index| {
-                set_sdk(index, "rox.team-tasks", "0.1.3", "0.2.2", "0.3.0");
+                set_sdk(index, "rox.team-tasks", "0.1.3", "0.3.0", "0.4.0");
                 set_sdk(index, "rox.side-chat", "0.1.3", "0.1.0", "0.2.0");
             },
             &control,
@@ -1259,7 +1259,7 @@ mod test {
                 extensions += 1;
             }
         }
-        assert_eq!(extensions, 50);
+        assert_eq!(extensions, 97);
     }
 
     #[test]

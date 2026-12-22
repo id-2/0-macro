@@ -115,6 +115,7 @@ import extMachineFiles from './en/extMachineFiles';
 import extMachinesGlance from './en/extMachinesGlance';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
+import extOpenDesign from './en/extOpenDesign';
 import extOpenspecReview from './en/extOpenspecReview';
 import extParquetViewer from './en/extParquetViewer';
 import extPostgresViewer from './en/extPostgresViewer';
@@ -301,6 +302,7 @@ export default {
   extMachineFiles,
   extNotion,
   extOfficeReadonly,
+  extOpenDesign,
   extProjectMemory,
   extProviderLimits,
   extRalphLoops,

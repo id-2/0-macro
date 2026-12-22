@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT user_id, address AS \"address!\"\n            FROM agent_mailboxes\n            WHERE user_id = ANY($1::text[])\n              AND ready\n              AND address IS NOT NULL\n            ",
+  "query": "\n            SELECT user_id, address AS \"address!\"\n            FROM agent_mailboxes\n            WHERE user_id = ANY($1::text[])\n              AND ready\n              AND address IS NOT NULL\n              AND revoked_at IS NULL\n            ",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       true
     ]
   },
-  "hash": "9536bc76483aabd4d3dd9e4b105200acf2b94a650057fee8fbd5b2efbca887b9"
+  "hash": "d23bc29faf3f5791c5e3bc6b643471063aff481783b34e026458930b6504536d"
 }

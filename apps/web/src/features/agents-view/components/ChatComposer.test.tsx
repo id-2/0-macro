@@ -5,6 +5,7 @@ import type { RestoreFocusDefault } from '@core/component/LexicalMarkdown/plugin
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { setVirtualKeyboardVisible } from '@core/mobile/virtualKeyboard';
 import { $createQuoteNode, QuoteNode } from '@lexical/rich-text';
+import { ws } from '@service-connection/websocket';
 import {
   fireEvent,
   render,
@@ -560,6 +561,120 @@ describe('Chat session input', () => {
     await vi.waitFor(() =>
       expect(effort.getAttribute('aria-pressed')).toBe('true')
     );
+  });
+
+  it('gives Think harder back only in the session whose send failed', async () => {
+    const sent = Promise.withResolvers<boolean>();
+    const send = vi.fn().mockReturnValue(sent.promise);
+    const [session, setSession] = createSignal('first');
+    render(() => (
+      <ChatSessionInput turnOptionsSessionId={session()} onSend={send} />
+    ));
+    type('Fails later');
+    const effort = screen.getByRole('button', { name: 'Глубже' });
+    fireEvent.click(effort);
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    setSession('second');
+    sent.resolve(false);
+    await sent.promise;
+    await Promise.resolve();
+    expect(effort.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('keeps the draft and files while toggled, without a request of its own', () => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response());
+    onTestFinished(() => fetch.mockRestore());
+    localStorage.clear();
+    const file: InputAttachmentData = {
+      id: 'file-id',
+      name: 'notes.pdf',
+      kind: 'document',
+    };
+    const send = vi.fn();
+    const removeAttachment = vi.fn();
+    render(() => (
+      <ChatSessionInput
+        turnOptionsSessionId="session"
+        attachments={[file]}
+        onRemoveAttachment={removeAttachment}
+        onSend={send}
+      />
+    ));
+    type('Keep this draft');
+    const effort = screen.getByRole('button', { name: 'Глубже' });
+    for (const pressed of ['true', 'false', 'true']) {
+      fireEvent.click(effort);
+      expect(effort.getAttribute('aria-pressed')).toBe(pressed);
+    }
+    expect(editor.clear).not.toHaveBeenCalled();
+    expect(editor.setMarkdown).not.toHaveBeenCalled();
+    expect(removeAttachment).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(ws.send).not.toHaveBeenCalled();
+    // Nothing is stored where another tab could read it.
+    expect(localStorage.length).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenCalledExactlyOnceWith('Keep this draft', [file], {
+      reasoningEffort: 'high',
+    });
+    // Sending is the host's one call; the composer adds no request to it.
+    expect(fetch).not.toHaveBeenCalled();
+    expect(ws.send).not.toHaveBeenCalled();
+  });
+
+  it('keeps Think harder to the composer it was chosen in', () => {
+    const elsewhere = vi.fn();
+    const send = vi.fn();
+    render(() => (
+      <>
+        <ChatSessionInput
+          sessionId="shared"
+          turnOptionsSessionId="shared"
+          onSend={elsewhere}
+        />
+        {/* The editor mock types into the composer built last. */}
+        <ChatSessionInput
+          sessionId="shared"
+          turnOptionsSessionId="shared"
+          onSend={send}
+        />
+      </>
+    ));
+    const [chosen, other] = screen.getAllByRole('button', { name: 'Глубже' });
+    fireEvent.click(chosen);
+    expect(other.getAttribute('aria-pressed')).toBe('false');
+    type('Plain question');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Отправить' })[1]);
+    expect(send).toHaveBeenCalledExactlyOnceWith('Plain question', []);
+    expect(elsewhere).not.toHaveBeenCalled();
+    expect(chosen.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps Think harder for the next message when the running turn is stopped', () => {
+    const send = vi.fn();
+    const stop = vi.fn();
+    render(() => (
+      <ChatSessionInput
+        busy
+        turnOptionsSessionId="session"
+        onSend={send}
+        onStop={stop}
+      />
+    ));
+    const effort = screen.getByRole('button', { name: 'Глубже' });
+    fireEvent.click(effort);
+    fireEvent.click(screen.getByRole('button', { name: 'Остановить' }));
+    expect(stop).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+    expect(effort.getAttribute('aria-pressed')).toBe('true');
+    type('Next request');
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenCalledExactlyOnceWith('Next request', [], {
+      reasoningEffort: 'high',
+    });
   });
 
   it('restores an unsent session message after the composer remounts', () => {

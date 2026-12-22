@@ -118,6 +118,7 @@ impl TeamAgentOversight for Oversight {
             address: Some("ada@example.net".to_owned()),
             notice: None,
             setup: TeamAgentMailboxSetup::Ready,
+            revoked_at: None,
         })
     }
     async fn mail(
@@ -188,6 +189,20 @@ impl TeamAgentOversight for Oversight {
         _: &RoxUserIdStr<'_>,
         _: Option<CostMonth>,
     ) -> Result<TeamAgentCosts, TeamAgentError> {
+        unreachable!("not read here")
+    }
+    async fn mailbox_dependents(
+        &self,
+        _: EntityAccessReceipt<AdminTeamRole>,
+        _: &RoxUserIdStr<'_>,
+    ) -> Result<team_agents_core::oversight::TeamAgentMailboxDependents, TeamAgentError> {
+        unreachable!("not read here")
+    }
+    async fn revoke_mailbox(
+        &self,
+        _: EntityAccessReceipt<AdminTeamRole>,
+        _: &RoxUserIdStr<'_>,
+    ) -> Result<team_agents_core::oversight::TeamAgentMailboxRevocation, TeamAgentError> {
         unreachable!("not read here")
     }
 }

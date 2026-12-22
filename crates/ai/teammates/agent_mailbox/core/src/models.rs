@@ -140,6 +140,9 @@ pub struct AgentMailbox {
     pub provider: Option<ProvisionedMailbox>,
     /// Whether its hourly send cap is set and the agent can use it.
     pub ready: bool,
+    /// When its address was revoked: it keeps its mail but sends nothing and
+    /// takes no new mail. `None` while the address is active.
+    pub revoked_at: Option<DateTime<Utc>>,
 }
 
 /// A mailbox the provider created.
@@ -364,6 +367,19 @@ pub enum SendReservation {
     /// The key was counted more than a day ago: past the provider's replay
     /// window, so sending under it again could send twice.
     KeyExpired,
+    /// The mailbox's address is revoked: nothing is counted or sent.
+    Revoked,
+}
+
+/// What queueing a send decided.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QueueSend {
+    /// Queued now, or a send already made under its key, as it stands.
+    Recorded(SendRecord),
+    /// The mailbox's queue is full.
+    Full,
+    /// The mailbox's address is revoked: nothing is queued.
+    Revoked,
 }
 
 /// How many sends a mailbox makes in each window.
@@ -405,6 +421,90 @@ pub enum SendFailure {
     KeyExpired,
     /// The agent is no longer a seated teammate with teammates on.
     NotAnAgent,
+    /// The mailbox's address was revoked before it went out.
+    AddressRevoked,
+}
+
+/// A revoked address, as the revoke that set it or a repeat answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Serialize, serde::Deserialize))]
+#[derive(utoipa::ToSchema)]
+#[cfg_attr(feature = "wire", serde(rename_all = "camelCase"))]
+pub struct AddressRevocation {
+    /// When the address was revoked: the first revoke's time on a repeat.
+    pub revoked_at: DateTime<Utc>,
+    /// Queued sends this revoke failed; none on a repeat.
+    pub failed_sends: u32,
+}
+
+/// What a revoke did: the revocation, and the queued sends it failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RevokedAddress {
+    /// The revocation; `failed_sends` counts `failed`.
+    pub revocation: AddressRevocation,
+    /// The ids of the sends it failed; none on a repeat.
+    pub failed: Vec<ProviderMessageId>,
+}
+
+/// What depends on an agent's address, listed to its team admins before
+/// they revoke it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Serialize, serde::Deserialize))]
+#[derive(utoipa::ToSchema)]
+#[cfg_attr(feature = "wire", serde(rename_all = "camelCase"))]
+pub struct AddressDependents {
+    /// Sends waiting past a cap (or being sent now), soonest first. A revoke
+    /// fails every one not yet handed to the provider.
+    pub queued_sends: Vec<DependentSend>,
+    /// Open mail expectations: domains whose automated mail would wake the
+    /// agent. A revoked address takes no new mail.
+    pub expectations: Vec<DependentExpectation>,
+    /// Routines the agent owns, which may send from the address.
+    pub routines: Vec<DependentRoutine>,
+}
+
+/// A send that has not gone out yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Serialize, serde::Deserialize))]
+#[derive(utoipa::ToSchema)]
+#[cfg_attr(feature = "wire", serde(rename_all = "camelCase"))]
+pub struct DependentSend {
+    /// Its id (`queued-…`).
+    pub id: ProviderMessageId,
+    /// Its subject line.
+    pub subject: String,
+    /// Its recipients, `to` then `cc`.
+    pub recipients: Vec<String>,
+    /// `queued`, or `sending` when the relay holds it.
+    pub send_state: SendState,
+    /// When it is due to go out.
+    pub send_at: Option<DateTime<Utc>>,
+}
+
+/// An open mail expectation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Serialize, serde::Deserialize))]
+#[derive(utoipa::ToSchema)]
+#[cfg_attr(feature = "wire", serde(rename_all = "camelCase"))]
+pub struct DependentExpectation {
+    /// The domain, subdomains included.
+    pub from_domain: String,
+    /// When it closes.
+    pub until: DateTime<Utc>,
+}
+
+/// A routine the agent owns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Serialize, serde::Deserialize))]
+#[derive(utoipa::ToSchema)]
+#[cfg_attr(feature = "wire", serde(rename_all = "camelCase"))]
+pub struct DependentRoutine {
+    /// Its id.
+    pub id: Uuid,
+    /// Its name.
+    pub name: String,
+    /// Whether it is on.
+    pub enabled: bool,
 }
 
 /// A send past a cap, accepted and queued.
@@ -577,6 +677,10 @@ pub enum AgentMailboxError {
     /// The agent holds as many open mail expectations as it may.
     #[error("too many open mail expectations; wait for one to close")]
     TooManyExpectations,
+    /// The mailbox's address is revoked: it keeps its mail but sends nothing
+    /// and takes no new mail.
+    #[error("this mailbox's address is revoked: it can no longer send or receive mail")]
+    AddressRevoked,
     /// The request is malformed.
     #[error("{0}")]
     Invalid(String),
@@ -779,6 +883,9 @@ pub struct MailboxWalk {
     pub agent: RoxUserIdStr<'static>,
     /// The provider mailbox to list.
     pub mailbox: ProviderMailboxId,
+    /// When its address was revoked: mail received after it stays out of
+    /// the index.
+    pub revoked_at: Option<DateTime<Utc>>,
 }
 
 /// What one walk of a mailbox came to, as its span records it.
@@ -852,6 +959,9 @@ pub enum Arrival {
     Duplicate,
     /// No agent mailbox has that provider mailbox.
     UnknownMailbox,
+    /// The mailbox's address is revoked: the mail is never read, recorded
+    /// or woken on.
+    RevokedAddress,
     /// Not inbound mail in that mailbox (an outbound copy, or the provider
     /// reported another mailbox).
     Ignored,

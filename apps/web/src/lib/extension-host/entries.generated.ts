@@ -464,6 +464,11 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.office-readonly/previous'),
   },
   {
+    id: 'rox.open-design',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.open-design'),
+  },
+  {
     id: 'rox.openspec-review',
     version: '0.1.0',
     load: () => import('@app/extensions/rox.openspec-review'),

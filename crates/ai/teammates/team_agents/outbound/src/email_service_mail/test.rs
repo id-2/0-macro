@@ -268,3 +268,105 @@ async fn an_index_entry_outside_the_mailbox_is_none() {
 
     assert_eq!(entry, None);
 }
+
+#[tokio::test]
+async fn a_revoke_sends_the_admin_and_a_missing_mailbox_has_nothing_to_revoke() {
+    let server = MockServer::start().await;
+    let revoke_path = "/internal/agent-mailboxes/user/macro%7Cada-1%40agents.macro.invalid/revoke";
+    Mock::given(method("POST"))
+        .and(path(revoke_path))
+        .and(header(INTERNAL_API_KEY_HEADER, "internal-key"))
+        .and(wiremock::matchers::body_json(serde_json::json!({
+            "revokedBy": "macro|grace@example.com",
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "revokedAt": "2026-12-22T10:00:00Z",
+            "failedSends": 3,
+        })))
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mailboxes = mailboxes(&server).await;
+    let grace = RoxUserIdStr::parse_from_str("macro|grace@example.com").unwrap();
+
+    let revoked = mailboxes.revoke(&ada(), &grace).await.unwrap();
+    Mock::given(method("POST"))
+        .and(path(revoke_path))
+        .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
+            "code": "not_found",
+            "message": "not found",
+        })))
+        .mount(&server)
+        .await;
+    let missing = mailboxes.revoke(&ada(), &grace).await.unwrap();
+
+    assert_eq!(
+        revoked,
+        Some(TeamAgentMailboxRevocation {
+            revoked_at: "2026-12-22T10:00:00Z".parse().unwrap(),
+            failed_sends: 3,
+        })
+    );
+    assert_eq!(missing, None);
+}
+
+#[tokio::test]
+async fn the_dependents_read_as_the_admins_see_them_and_an_outage_is_no_empty_list() {
+    let server = MockServer::start().await;
+    let dependents_path =
+        "/internal/agent-mailboxes/user/macro%7Cada-1%40agents.macro.invalid/dependents";
+    Mock::given(method("GET"))
+        .and(path(dependents_path))
+        .and(header(INTERNAL_API_KEY_HEADER, "internal-key"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "queuedSends": [{
+                "id": "queued-1",
+                "subject": "Hello",
+                "recipients": ["grace@example.com"],
+                "sendState": "sending",
+                "sendAt": "2026-12-22T11:00:00Z",
+            }],
+            "expectations": [{ "fromDomain": "example.com", "until": "2026-12-22T12:00:00Z" }],
+            "routines": [{
+                "id": "0193f5d0-0000-7000-8000-000000000001",
+                "name": "Weekly digest",
+                "enabled": false,
+            }],
+        })))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    let mailboxes = mailboxes(&server).await;
+
+    let found = mailboxes.dependents(&ada()).await.unwrap();
+    Mock::given(method("GET"))
+        .and(path(dependents_path))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    let outage = mailboxes.dependents(&ada()).await;
+
+    assert_eq!(
+        found,
+        TeamAgentMailboxDependents {
+            queued_sends: vec![TeamAgentDependentSend {
+                id: "queued-1".to_owned(),
+                subject: "Hello".to_owned(),
+                recipients: vec!["grace@example.com".to_owned()],
+                send_state: TeamAgentMailSendState::Sending,
+                send_at: Some("2026-12-22T11:00:00Z".parse().unwrap()),
+            }],
+            expectations: vec![TeamAgentDependentExpectation {
+                from_domain: "example.com".to_owned(),
+                until: "2026-12-22T12:00:00Z".parse().unwrap(),
+            }],
+            routines: vec![TeamAgentDependentRoutine {
+                id: "0193f5d0-0000-7000-8000-000000000001".parse().unwrap(),
+                name: "Weekly digest".to_owned(),
+                enabled: false,
+            }],
+        }
+    );
+    assert!(matches!(outage, Err(TeamAgentError::MailUnavailable(_))));
+}
