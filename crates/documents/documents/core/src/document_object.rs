@@ -129,4 +129,17 @@ pub trait DocumentObjectRegistry: Send + Sync + 'static {
 
     /// The object with this id and where it lives now, if it exists.
     async fn get(&self, id: uuid::Uuid) -> Result<Option<DocumentObject>, DocumentError>;
+
+    /// Record that block `node_id` moved, under the same node id, from
+    /// `from_document_id` to `to_document_id`: its object keeps its id, kind
+    /// and permanent link and now resolves to the new document. An object the
+    /// new document already registered under that node id named a block that
+    /// is gone, since the moved block holds the id there now; it is removed.
+    /// `None` when the block was never registered, so nothing moves.
+    async fn relocate(
+        &self,
+        from_document_id: &str,
+        node_id: &NodeId,
+        to_document_id: &str,
+    ) -> Result<Option<DocumentObject>, DocumentError>;
 }

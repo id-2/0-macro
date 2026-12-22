@@ -82,3 +82,52 @@ async fn objects_go_with_a_deleted_document(pool: Pool<Postgres>) -> anyhow::Res
     assert_eq!(registry.get(Uuid::now_v7()).await?, None);
     Ok(())
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_moved_block_keeps_its_object_and_replaces_a_deleted_blocks_object(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    seed(&pool).await?;
+    let registry = PgDocumentObjects::new(pool);
+    let moving = registry
+        .register(DOCUMENT, &node("block1"), DocumentObjectKind::Task)
+        .await?;
+    let stale = registry
+        .register(OTHER_DOCUMENT, &node("block1"), DocumentObjectKind::Quote)
+        .await?;
+
+    let moved = registry
+        .relocate(DOCUMENT, &node("block1"), OTHER_DOCUMENT)
+        .await?
+        .expect("the block was registered");
+
+    assert_eq!(moved.id, moving.id);
+    assert_eq!(moved.document_id, OTHER_DOCUMENT);
+    assert_eq!(moved.kind, DocumentObjectKind::Task);
+    assert_eq!(registry.get(moving.id).await?, Some(moved));
+    assert_eq!(registry.get(stale.id).await?, None);
+    // Registering the moved block in its new document finds the same object.
+    let again = registry
+        .register(OTHER_DOCUMENT, &node("block1"), DocumentObjectKind::Task)
+        .await?;
+    assert_eq!(again.id, moving.id);
+    Ok(())
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn moving_an_unregistered_block_changes_nothing(pool: Pool<Postgres>) -> anyhow::Result<()> {
+    seed(&pool).await?;
+    let registry = PgDocumentObjects::new(pool);
+    let other = registry
+        .register(OTHER_DOCUMENT, &node("block1"), DocumentObjectKind::Quote)
+        .await?;
+
+    assert_eq!(
+        registry
+            .relocate(DOCUMENT, &node("block1"), OTHER_DOCUMENT)
+            .await?,
+        None
+    );
+    assert_eq!(registry.get(other.id).await?, Some(other));
+    Ok(())
+}
