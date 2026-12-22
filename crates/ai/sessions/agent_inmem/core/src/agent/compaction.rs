@@ -638,13 +638,6 @@ async fn complete(
     limit: usize,
     cancel: &CancellationToken,
 ) -> Result<String, SummaryError> {
-    // A session pinned while its summary ran sends nothing more to a model it
-    // no longer allows; the summary is written again on its own model.
-    if !state.processing().allows_helpers() && model != summary_model(state, funding) {
-        return Err(SummaryError::Failed(
-            "the session was pinned to its model".to_owned(),
-        ));
-    }
     // Its own token, so a call stopped for overrunning stops alone.
     let call = cancel.child_token();
     let _stop = call.clone().drop_guard();

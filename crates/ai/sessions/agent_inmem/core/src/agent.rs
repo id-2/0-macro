@@ -438,14 +438,16 @@ impl AgentState {
             session.reasoning_effort,
             session.speed,
         );
+        // A bot whose model Rox chose names no model, so it offers no pin.
         if session.fixed_model.is_some() {
             options.retain(|option| option.id.to_string() != MODEL_CONFIG_ID);
+        } else {
+            options.push(crate::processing::processing_config_option(
+                session.processing,
+                &session.model,
+                access.agent_key().is_some(),
+            ));
         }
-        options.push(crate::processing::processing_config_option(
-            session.processing,
-            &session.model,
-            access.agent_key().is_some(),
-        ));
         options
     }
 
@@ -1074,6 +1076,12 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                                 .store
                                 .get_mut(&state.session_id)
                                 .expect("active session exists");
+                            if session.fixed_model.is_some() {
+                                return responder
+                                    .respond_with_error(AcpError::invalid_params().data(
+                                        "Rox chooses this bot's model; it can't be pinned.",
+                                    ));
+                            }
                             if processing == Processing::Pinned
                                 && (!Processing::can_pin(&session.model)
                                     || !access.allows(&session.model))
@@ -1082,6 +1090,15 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                                     .respond_with_error(AcpError::invalid_params().data(
                                         "Choose a specific model before pinning processing.",
                                     ));
+                            }
+                            // A summary a helper model is writing stops before
+                            // the pin is confirmed; the next turn writes it again
+                            // on the pinned model.
+                            if processing == Processing::Pinned
+                                && let Some(summary) = session.summarizing.pending.take()
+                            {
+                                summary.cancel.cancel();
+                                session.summarizing.failed_at = None;
                             }
                             session.processing = processing;
                         }
@@ -1175,13 +1192,16 @@ async fn run_turn(
         return Err(AcpError::invalid_params()
             .data("This model does not support the requested one-turn reasoning effort."));
     }
-    let frontier_plan = if agent_loop::requires_gemini_4_client(&session_model) {
+    let gemini_4 = agent_loop::requires_gemini_4_client(&session_model);
+    // A pinned session summarizes on its own model, so the model is checked
+    // (below, with the turn's funding) before a summary may run on it.
+    let frontier_plan = if gemini_4 || !state.processing().allows_helpers() {
         let access = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Ok(StopReason::Cancelled),
             result = state.model_access.access(&state.owner) => result.map_err(model_access_error)?,
         };
-        if !access.allows(&session_model) {
+        if gemini_4 && !access.allows(&session_model) {
             return Err(model_access_error(ModelAccessError::Forbidden));
         }
         Some(access)
@@ -1202,6 +1222,13 @@ async fn run_turn(
         "agent.turn.admission_wait_ms",
         elapsed_ms(admission_started),
     );
+    if let Some(plan) = frontier_plan
+        && !state.processing().allows_helpers()
+        && state.fixed_model().is_none()
+        && !SessionModels::new(plan, funding.provider()).allows(&session_model)
+    {
+        return Err(model_access_error(ModelAccessError::Forbidden));
+    }
     if compaction::too_long(&prompt, &session_model) {
         return Err(AcpError::invalid_params().data(
             "This message is too long. Split it into smaller messages or attach it as a file.",

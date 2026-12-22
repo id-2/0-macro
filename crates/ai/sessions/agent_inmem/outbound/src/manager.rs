@@ -344,6 +344,12 @@ fn rebuilt_state(
         (Processing::Pinned, Some(model), None) => model,
         _ => facts.fixed_model.unwrap_or(&facts.model),
     };
+    // A bot whose model Rox chose cannot be pinned.
+    let processing = if facts.fixed_model.is_some() {
+        Processing::Helpers
+    } else {
+        processing
+    };
     let model = current_model(stored, CHAT_MODELS);
     let restored_effort = replay_reasoning_effort(&frames);
     let reasoning_effort =
