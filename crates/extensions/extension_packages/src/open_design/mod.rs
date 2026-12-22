@@ -139,7 +139,7 @@ pub fn create_deck(input: &Value) -> Result<ToolOutput, InvalidInput> {
     let title = text_field(input, "title", MAX_TITLE_CHARS)?;
     Ok(ToolOutput {
         text: format!(
-            "The deck \"{title}\" from template {template_id} is created in the chat card and opens in the editor beside the chat."
+            "The deck \"{title}\" from template {template_id} is created in the chat card and opens in the editor beside the chat. Its document id arrives as the next input once it exists."
         ),
         data: json!({ "templateId": template_id, "title": title }),
     })

@@ -46,6 +46,10 @@ export { FoldedOutput } from './FoldedOutput';
 export { FoldedPathList } from './FoldedPathList';
 export { FoldedTerminal } from './FoldedTerminal';
 export { PierreDiff } from './PierreDiff';
+export {
+  ProcessingPlacement,
+  type ProcessingPlacementProps,
+} from './ProcessingPlacement';
 export { QuestionAnswers, type QuestionAnswersProps } from './QuestionAnswers';
 export {
   type QueuedPromptItem,

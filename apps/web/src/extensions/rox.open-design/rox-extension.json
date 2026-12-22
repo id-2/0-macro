@@ -167,7 +167,7 @@
       "kind": "agentTool",
       "id": "create-deck",
       "titleKey": "tool_create_deck_title",
-      "description": "Create a new Open Design presentation (an .oddeck document) from a template and open it in the editor beside this chat. Use the template id the person picked in the gallery, or one you chose when they asked you to pick. The deck starts as the template's example slides, named by the title. To change its text afterwards, find the document by that title and use read-deck and edit-deck.",
+      "description": "Create a new Open Design presentation (an .oddeck document) from a template and open it in the editor beside this chat. Use the template id the person picked in the gallery, or one you chose when they asked you to pick. The deck starts as the template's example slides, named by the title. Once the deck exists, its document id arrives once as the next input of this session; then use read-deck and edit-deck to put the person's content into it.",
       "hint": "write",
       "inputSchema": {
         "type": "object",
@@ -234,7 +234,21 @@
       "id": "deck-card",
       "tool": "create-deck",
       "render": "component",
-      "handler": "deckCard"
+      "handler": "deckCard",
+      "answerSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      }
     },
     {
       "kind": "agentTool",
@@ -325,7 +339,7 @@
         "documents.write"
       ],
       "limits": {
-        "timeoutMs": 15000,
+        "timeoutMs": 30000,
         "maxResultBytes": 4096
       },
       "handler": "toolEditDeck"

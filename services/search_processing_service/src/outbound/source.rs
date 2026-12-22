@@ -249,7 +249,7 @@ impl BackfillSource for PgBackfillSource {
         cursor: Option<DocumentBackfillCursor>,
     ) -> Result<(SourcePage, Option<DocumentBackfillCursor>), BackfillError> {
         let db_cursor = cursor.map(|c| (c.updated_at, c.document_id));
-        let batch = rox_db_client::document::get_documents_search::get_documents_for_search(
+        let page = rox_db_client::document::get_documents_search::get_documents_for_search(
             &self.db,
             self.page_sizes.documents as i64,
             db_cursor,
@@ -262,21 +262,21 @@ impl BackfillSource for PgBackfillSource {
         .await
         .map_err(BackfillError::Source)?;
 
-        // Build the next cursor from the last row before we move the
-        // batch into the messages mapper. The query sorts ascending so
-        // the last row carries the sort-tuple that resumes the scan.
+        // The query sorts ascending, so the last row read (also one of a type
+        // search skips) carries the sort-tuple that resumes the scan, and the
+        // rows read, not the documents kept, decide whether the scan ended.
         // `updated_at` is NOT NULL in the schema but sqlx types it as
-        // Option because of the timestamptz cast; if it ever did come
-        // back None we'd rather stop pagination than build a bogus
-        // cursor — `and_then` does exactly that.
-        let next_cursor = batch.last().and_then(|d| {
-            d.updated_at.map(|updated_at| DocumentBackfillCursor {
+        // Option because of the timestamptz cast; if it ever did come back
+        // None the page has no cursor and pagination stops.
+        let next_cursor = page
+            .last
+            .map(|(updated_at, document_id)| DocumentBackfillCursor {
                 updated_at,
-                document_id: d.document_id.clone(),
-            })
-        });
-        let rows_consumed = batch.len();
-        let messages: Vec<SearchQueueMessage> = batch
+                document_id,
+            });
+        let rows_consumed = page.scanned;
+        let messages: Vec<SearchQueueMessage> = page
+            .documents
             .iter()
             .map(|d| {
                 let mut msg: sqs_client::search::document::SearchExtractorMessage = d.into();

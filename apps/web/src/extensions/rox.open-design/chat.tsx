@@ -2,7 +2,8 @@
 // (crates/extensions/extension_packages/src/open_design) and only check their
 // input: `choose-template` shows the gallery card, whose pick reaches the
 // agent once as the next input; `create-deck` shows the deck card, which
-// creates the deck document once per call and opens it beside the chat.
+// creates the deck document once per call, opens it beside the chat and
+// hands its document id to the agent once as the next input.
 
 import type { ChatCardProps, Host, ObjectRef } from '@rox-one/extension-sdk';
 import { createResource, createSignal, Show } from 'solid-js';
@@ -14,6 +15,7 @@ export const DECK_FILE_TYPE = 'oddeck';
 export type ChooseResult = { topic: string };
 export type TemplateAnswer = { templateId: string; topic: string };
 export type CreateResult = { templateId: string; title: string };
+export type DeckAnswer = { documentId: string };
 
 /** The card data of a tool result: the host may hand `{ text, data }` or the data. */
 export function cardData<T>(result: unknown): T {
@@ -63,7 +65,12 @@ export function TemplatePickerCard(
   );
 }
 
-type Deck = { ref: ObjectRef<'document'>; opened: boolean };
+type Deck = {
+  ref: ObjectRef<'document'>;
+  opened: boolean;
+  /** The agent got the deck's id. */
+  reported?: boolean;
+};
 /** A stored deck record: a claim while one card creates the deck, then the deck. */
 type StoredDeck = Partial<Deck> & { claimedAt?: number };
 
@@ -83,7 +90,8 @@ async function deckOf(
   request: CreateResult
 ): Promise<Deck> {
   const known = (await host.storage.get<StoredDeck>(key))?.value;
-  if (known?.ref) return { ref: known.ref, opened: known.opened === true };
+  if (known?.ref)
+    return { ...known, ref: known.ref, opened: known.opened === true };
   if (!known) {
     const claim = await host.storage.set(key, { claimedAt: Date.now() });
     if (claim.revision === 1) {
@@ -103,7 +111,8 @@ async function deckOf(
   for (let waited = 0; waited < CLAIM_WAIT_MS; waited += CLAIM_POLL_MS) {
     await sleep(CLAIM_POLL_MS);
     const stored = (await host.storage.get<StoredDeck>(key))?.value;
-    if (stored?.ref) return { ref: stored.ref, opened: stored.opened === true };
+    if (stored?.ref)
+      return { ...stored, ref: stored.ref, opened: stored.opened === true };
   }
   throw new Error('the deck was not created');
 }
@@ -116,7 +125,7 @@ const sleep = (ms: number) =>
  * happened, closing the editor keeps it closed, and the card reopens the
  * same document on request.
  */
-export function DeckCard(props: ChatCardProps<unknown>) {
+export function DeckCard(props: ChatCardProps<unknown, DeckAnswer>) {
   const t = (key: string, values?: Record<string, string | number>) =>
     props.host.ui.t(key, values);
   const request = () => cardData<CreateResult>(props.result);
@@ -138,6 +147,20 @@ export function DeckCard(props: ChatCardProps<unknown>) {
       if (!made.opened) {
         await props.host.storage.set(key(), { ...made, opened: true });
         await open(made.ref);
+      }
+      // The agent learns the id once, so it can fill the deck with read-deck
+      // and edit-deck; a failed send is tried again when the card shows next.
+      if (!made.reported && props.submit) {
+        try {
+          await props.submit({ documentId: made.ref.id });
+          await props.host.storage.set(key(), {
+            ...made,
+            opened: true,
+            reported: true,
+          });
+        } catch {
+          // The deck stays usable; the agent can be told its title.
+        }
       }
       return made;
     } catch {

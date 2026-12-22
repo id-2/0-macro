@@ -58,8 +58,11 @@ import { AgentUpdatesStack } from '../../agent-updates/views/AgentUpdatesStack';
 import {
   type EffortChoice,
   effortConfigOption,
+  PINNED_PROCESSING,
+  processingConfigOption,
   selectConfigOption,
 } from '../../block-agent/state/session-config';
+import { ProcessingPlacement } from '../../block-agent/ui/ProcessingPlacement';
 import { requestOptionsKey } from '../../request-builder/request-options-draft';
 import { requestAgentDetail } from '../../settings/agentSettingsState';
 import { createChatUsage } from '../../usage/chat-usage';
@@ -124,6 +127,8 @@ export type StartConversation = {
   modelFallback?: boolean;
   effortOverride?: { configId: string; value: string };
   speedOverride?: { configId: string; value: string };
+  /** Pins the conversation to the selected model before the first prompt. */
+  processingOverride?: { configId: string; value: string };
   onDelivered?: () => void;
   onFailure?: () => void;
 };
@@ -446,6 +451,46 @@ export function NewChatPage(props: {
       value: resolveSpeed(preferredSpeed(), tiers.offered),
     };
   };
+  /** Where Macro's agent processes the selected model's conversation. Auto
+   * mode reads the prompt to choose an agent first, so it offers no pin. */
+  const processingOption = () =>
+    !auto() && capabilityTarget()?.harness === 'in-memory'
+      ? processingConfigOption(
+          capabilities.isSuccess ? capabilities.data.configOptions : []
+        )
+      : undefined;
+  const [pinProcessing, setPinProcessing] = createSignal(false);
+  /** Pinning, confirmed before the first prompt while the model offers it. */
+  const processingOverride = () => {
+    const option = processingOption();
+    return pinProcessing() &&
+      option?.options.some((choice) => choice.value === PINNED_PROCESSING)
+      ? { configId: option.id, value: PINNED_PROCESSING }
+      : undefined;
+  };
+  /** What the user reads before the run: the placement the choice leads to. */
+  const placementNotice = () => {
+    const option = processingOption();
+    if (!option) return;
+    const value = processingOverride()?.value ?? option.currentValue;
+    const description =
+      option.options.find((choice) => choice.value === value)?.description ??
+      option.description;
+    if (!description) return;
+    return (
+      <ProcessingPlacement
+        description={description}
+        pinned={pinProcessing()}
+        canToggle={
+          pinProcessing() ||
+          option.options.some((choice) => choice.value === PINNED_PROCESSING)
+        }
+        changing={false}
+        disabled={false}
+        onToggle={() => setPinProcessing(!pinProcessing())}
+      />
+    );
+  };
   /** The last effort picked for the selected runtime and model, while it is still offered. */
   const selectedEffort = () => {
     const target = capabilityTarget();
@@ -672,6 +717,21 @@ export function NewChatPage(props: {
       : modelChannel(model);
     const inMemory =
       persona.harness === 'macro-inmem' || persona.harness === 'in-memory';
+    // A pin the selected model does not offer yet (its settings still
+    // loading, or it cannot be pinned) never quietly starts unpinned.
+    if (
+      inMemory &&
+      !coder &&
+      !auto() &&
+      pinProcessing() &&
+      !processingOverride()
+    ) {
+      if (!draft()) setDraft(prompt);
+      toast.failure(
+        'This model cannot be pinned yet. Wait for its settings or allow helper models.'
+      );
+      return;
+    }
     const submittedTracker = attachmentTracker();
     const submittedUserId = userId();
     props.onStart({
@@ -705,6 +765,9 @@ export function NewChatPage(props: {
       effortOverride: coder ? undefined : effortOverride(),
       ...(inMemory && speedOverride()
         ? { speedOverride: speedOverride() }
+        : {}),
+      ...(inMemory && !coder && !auto() && processingOverride()
+        ? { processingOverride: processingOverride() }
         : {}),
     });
     // Clear only the one-shot choices; account-scoped kept models and effort
@@ -1216,6 +1279,7 @@ export function NewChatPage(props: {
       fallback={
         <>
           {usage.notice()}
+          {placementNotice()}
           {composer()}
         </>
       }
@@ -1257,6 +1321,7 @@ export function NewChatPage(props: {
               class="agents-view-portal agents-scope touch:px-(--mobile-chrome-gutter) pointer-events-auto min-w-0"
             >
               {usage.notice()}
+              {placementNotice()}
               {composer()}
             </div>
           </FloatRegionOrInline>

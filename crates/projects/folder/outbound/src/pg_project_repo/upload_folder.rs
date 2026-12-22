@@ -204,8 +204,26 @@ async fn create_empty_document<B: BotFacts>(
     item: &shared_types::folder::FolderItem,
     project: &Project,
 ) -> Result<DocumentMetadata, sqlx::Error> {
-    let document_name =
-        FileType::clean_document_name(&item.name).unwrap_or_else(|| item.name.clone());
+    // A file type Rox does not know is kept, so the extension that declares
+    // it as a document provider file type opens the file. An extension Rox
+    // does know (such as `A.DOCX`) is that type.
+    let extension = item
+        .file_type
+        .is_none()
+        .then(|| documents_core::create::extension_file_type(&item.full_name))
+        .flatten();
+    let file_type = item.file_type.or_else(|| {
+        extension
+            .as_ref()
+            .and_then(|(_, extension): &(&str, String)| extension.parse::<FileType>().ok())
+    });
+    let document_name = match &extension {
+        Some((name, _)) => (*name).to_owned(),
+        None => FileType::clean_document_name(&item.name).unwrap_or_else(|| item.name.clone()),
+    };
+    let stored_file_type = file_type
+        .map(|file_type| file_type.as_str().to_owned())
+        .or_else(|| extension.as_ref().map(|(_, file_type)| file_type.clone()));
     let document = sqlx::query!(
         r#"
         INSERT INTO "Document" (owner, name, "fileType", "projectId", "createdAt", "updatedAt")
@@ -214,14 +232,13 @@ async fn create_empty_document<B: BotFacts>(
         "#,
         user_id.as_ref(),
         document_name,
-        item.file_type
-            .map(|file_type| file_type.as_str().to_owned()),
+        stored_file_type.as_deref(),
         project.id,
     )
     .fetch_one(transaction.as_mut())
     .await?;
 
-    let (version_id, created_at, updated_at) = if item.file_type == Some(FileType::Docx) {
+    let (version_id, created_at, updated_at) = if file_type == Some(FileType::Docx) {
         let version = sqlx::query!(
             r#"
             INSERT INTO "DocumentBom" ("documentId", "createdAt", "updatedAt")
@@ -258,7 +275,7 @@ async fn create_empty_document<B: BotFacts>(
     )
     .await?;
 
-    Ok(DocumentMetadata::new_document(
+    let mut metadata = DocumentMetadata::new_document(
         &document.id,
         version_id,
         Owner::User(user_id),
@@ -273,7 +290,9 @@ async fn create_empty_document<B: BotFacts>(
         created_at,
         updated_at,
         None,
-    ))
+    );
+    metadata.file_type = stored_file_type;
+    Ok(metadata)
 }
 
 async fn create_document_share_permission(

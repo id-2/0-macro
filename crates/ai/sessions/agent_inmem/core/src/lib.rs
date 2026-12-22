@@ -41,6 +41,8 @@ pub mod model_access;
 pub mod model_options;
 /// Models this runtime advertises, including routed Fireworks and Gemini ids.
 pub mod models;
+/// Where a session's conversation is processed, and pinning it there.
+pub mod processing;
 pub mod replay;
 pub mod session;
 /// Which of the user's skills a turn loads on its own, and where they sit.

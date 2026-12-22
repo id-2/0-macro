@@ -190,6 +190,18 @@ export default {
   outlineIndent: 'Увеличить вложенность',
   outlineOutdent: 'Уменьшить вложенность',
   outlineCopy: 'Скопировать ссылку на блок',
+  moveToDocument: 'Перенести в документ',
+  moveToDocumentCancel: 'Отменить перенос',
+  moveToDocumentMoving: 'Переносим блок…',
+  moveToDocumentDone: 'Блок перенесён',
+  moveToDocumentOpen: 'Открыть документ',
+  moveToDocumentFailed: 'Не удалось перенести блок. Попробуйте ещё раз.',
+  moveToDocumentReadonly: 'Вы не можете редактировать этот документ.',
+  moveToDocumentLost:
+    'Не удалось перенести блок, а его документ закрылся раньше, чем блок удалось вернуть.',
+  moveToDocumentLostCopied: 'Его текст скопирован в буфер обмена.',
+  moveToDocumentLinkFailed:
+    'Блок перенесён, но его постоянная ссылка всё ещё ведёт сюда.',
   outlineChanged:
     'Блок изменился. Скопируйте черновик и откройте блок снова, чтобы сравнить варианты.',
   outlineManualCopy: 'Выделите и скопируйте ссылку.',
