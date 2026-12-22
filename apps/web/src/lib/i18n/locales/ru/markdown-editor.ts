@@ -127,6 +127,12 @@ export default {
   wsDraft: 'Вид изменён',
   wsReset: 'Вернуть сохранённый вид',
   viewLayout: 'Вид',
+  viewScope: 'Источник блоков',
+  viewScopeDocument: 'Этот документ',
+  viewScopeWorkspace: 'Все документы',
+  viewScopeFailed: 'Не удалось загрузить блоки из других документов',
+  viewScopeTruncated:
+    'Показаны первые {{count}} подходящих блоков. Выберите тег, чтобы сузить список.',
   viewPreviousFields: 'Предыдущие поля',
   viewNextFields: 'Следующие поля',
   viewFieldPage: 'Поля {{start}}–{{end}} из {{total}}',

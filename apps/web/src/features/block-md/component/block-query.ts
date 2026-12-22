@@ -1,7 +1,4 @@
-import type {
-  BlockQueryItem,
-  BlockQueryRequest,
-} from '@service-search/client';
+import type { BlockQueryItem, BlockQueryRequest } from '@service-search/client';
 import type { Field } from './block-data';
 import type { BlockViewConfig, BlockViewRow } from './block-views';
 
