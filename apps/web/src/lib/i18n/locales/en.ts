@@ -86,6 +86,7 @@ import extGitWorktrees from './en/extGitWorktrees';
 import extImBots from './en/extImBots';
 import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
+import extMarkdown from './en/extMarkdown';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
 import extOpenDesign from './en/extOpenDesign';
@@ -256,6 +257,7 @@ export default {
   extInteractiveAnswers,
   extLinear,
   extMachineFiles,
+  extMarkdown,
   extNotion,
   extOfficeReadonly,
   extOpenDesign,

@@ -1,4 +1,5 @@
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { DocumentProviderHost } from '@app/lib/extension-host/views/document-provider';
 import { FileSidePanelSections, SidePanel } from '@components/app/side-panel';
 import { useBlockId, useIsNestedBlock } from '@core/block';
 import { DocumentBlockContainer } from '@core/component/DocumentBlockContainer';
@@ -8,6 +9,7 @@ import {
   blockTextSignal,
   blockUserAccessSignal,
 } from '@core/signal/load';
+import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
 import { lazy } from '@core/util/lazy';
 import {
   createEffect,
@@ -18,6 +20,7 @@ import {
   Suspense,
 } from 'solid-js';
 import { SpreadsheetSkeleton } from '../../block-spreadsheet/components/SpreadsheetSkeleton';
+import { documentFile } from '../../block-unknown/queries/document-file';
 import { saveCodeDocument } from '../queries/code-document';
 import { isHtmlFileType } from '../util/fileMode';
 import { CodeHeader } from '../views/code-header';
@@ -46,6 +49,8 @@ export default function BlockCode() {
     () => blockUserAccess() !== 'owner' && blockUserAccess() !== 'edit'
   );
   const [mode, setMode] = createSignal<CodeBlockMode>('code');
+  const fileName = useBlockDocumentName();
+  const file = documentFile(documentId);
 
   createEffect(
     on(isHtmlFile, (htmlFile) => {
@@ -77,23 +82,33 @@ export default function BlockCode() {
                 />
               </Show>
               <div class="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden">
-                <Show
-                  when={spreadsheet()}
-                  fallback={
-                    <CodeContent
-                      text={blockText() ?? ''}
-                      fileType={blockMetadata()?.fileType}
-                      readOnly={readOnly()}
-                      mode={mode()}
-                      onTextChange={setBlockText}
-                      onSave={(text) => saveCodeDocument(documentId, text)}
-                    />
-                  }
-                >
-                  <Suspense fallback={<SpreadsheetSkeleton />}>
-                    <UploadedWorkbook />
-                  </Suspense>
-                </Show>
+                {/* A provider declaring this text file type shows it instead. */}
+                <DocumentProviderHost
+                  documentId={documentId}
+                  name={fileName() ?? ''}
+                  fileType={blockMetadata()?.fileType ?? undefined}
+                  canEdit={!readOnly()}
+                  file={file}
+                  builtin={() => (
+                    <Show
+                      when={spreadsheet()}
+                      fallback={
+                        <CodeContent
+                          text={blockText() ?? ''}
+                          fileType={blockMetadata()?.fileType}
+                          readOnly={readOnly()}
+                          mode={mode()}
+                          onTextChange={setBlockText}
+                          onSave={(text) => saveCodeDocument(documentId, text)}
+                        />
+                      }
+                    >
+                      <Suspense fallback={<SpreadsheetSkeleton />}>
+                        <UploadedWorkbook />
+                      </Suspense>
+                    </Show>
+                  )}
+                />
               </div>
             </div>
           </SidePanel.Layout>

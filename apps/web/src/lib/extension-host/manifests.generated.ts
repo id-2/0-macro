@@ -12897,6 +12897,120 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
+    "manifestVersion": "0.2",
+    "id": "rox.markdown",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "file-text",
+      "categories": [
+        "documents",
+        "editor"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.4",
+        "below": "0.3.0"
+      },
+      "requires": [
+        "documentProvider"
+      ]
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extMarkdown",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "documentProvider",
+        "id": "markdown",
+        "titleKey": "provider_markdown",
+        "formats": [
+          {
+            "fileType": "markdown",
+            "version": 1
+          },
+          {
+            "fileType": "mdown",
+            "version": 1
+          },
+          {
+            "fileType": "mkd",
+            "version": 1
+          },
+          {
+            "fileType": "mdwn",
+            "version": 1
+          },
+          {
+            "fileType": "markdn",
+            "version": 1
+          },
+          {
+            "fileType": "mdtxt",
+            "version": 1
+          },
+          {
+            "fileType": "mdtext",
+            "version": 1
+          }
+        ],
+        "capabilities": [
+          "preview",
+          "edit"
+        ],
+        "handler": "markdownEditor"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "optional": false,
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document"
+          ]
+        }
+      },
+      {
+        "capability": "documents.write",
+        "reasonKey": "perm_documents_write_reason",
+        "optional": true,
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document"
+          ]
+        }
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
     "manifestVersion": "0.1",
     "id": "rox.office-readonly",
     "publisher": {

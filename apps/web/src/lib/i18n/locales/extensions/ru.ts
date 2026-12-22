@@ -1410,6 +1410,28 @@ export const ruExtensionNamespaces = {
     error_block_too_large: 'Блок превышает допустимый размер.',
     error_upstream_unavailable: 'MCP-сервер Notion сейчас недоступен.',
   },
+  extMarkdown: {
+    card_name: 'Файлы Markdown',
+    card_summary:
+      'Открывает и редактирует файлы Markdown в редакторе Markdown.',
+    card_description:
+      'Открывает файлы Markdown (.markdown, .mdown, .mkd и похожие) из Диска и чата в редакторе Markdown и сохраняет правки в тот же документ с проверкой версии.',
+    help_overview:
+      'Сохранение никогда не затирает более новую версию: если файл сохранили в другом месте, загрузите последнюю версию и повторите правку.',
+    provider_markdown: 'Файл Markdown',
+    perm_documents_read_reason: 'Читать открытый файл Markdown.',
+    perm_documents_write_reason: 'Сохранять ваши правки в файл Markdown.',
+    action_save: 'Сохранить',
+    action_reload: 'Загрузить последнюю версию',
+    status_loading: 'Загружаем файл…',
+    status_load_error: 'Не удалось загрузить файл.',
+    status_saving: 'Сохраняем…',
+    status_saved: 'Сохранено',
+    status_unsaved: 'Есть несохранённые правки',
+    status_error: 'Не удалось сохранить файл.',
+    status_conflict:
+      'Файл сохранили в другом месте. Загрузите последнюю версию и повторите правку.',
+  },
   extOfficeReadonly: {
     card_name: 'Документы Office (только чтение)',
     card_summary:
