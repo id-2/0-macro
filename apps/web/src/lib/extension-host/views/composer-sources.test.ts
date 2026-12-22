@@ -62,11 +62,7 @@ describe('parseComposerRows', () => {
         { id: 'ok', label: 'Ok' },
         { id: 'ok', label: 'Duplicate' },
         { id: 'no-label' },
-        {
-          id: 'js',
-          label: 'Bad',
-          insert: { kind: 'link', href: 'javascript:alert(1)' },
-        },
+        { id: 'js', label: 'Bad', insert: { kind: 'link', href: 'javascript:alert(1)' } },
         { id: 'x', label: 'Unknown', insert: { kind: 'html', html: '<b>' } },
       ])
     ).toEqual([{ id: 'ok', label: 'Ok' }]);
