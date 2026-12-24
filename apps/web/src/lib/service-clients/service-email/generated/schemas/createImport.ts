@@ -4,6 +4,8 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
+
+import type { CreateImportSource } from './createImportSource';
 import type { ImportEntry } from './importEntry';
 
 export interface CreateImport {
@@ -15,5 +17,6 @@ export interface CreateImport {
   fallback_received_at: string;
   /** Client-generated UUID. Retrying the same immutable manifest is safe. */
   id: string;
+  source?: CreateImportSource;
   target_link_id: string;
 }

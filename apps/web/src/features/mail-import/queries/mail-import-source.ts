@@ -9,6 +9,7 @@ import type {
   ImportItem,
   ImportItemReceipt,
   ImportJob,
+  ImportRollbackReport,
   ImportState,
 } from '@service-email/generated/schemas';
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/query-core';
@@ -22,6 +23,7 @@ import {
   type MailImportItemReceipt,
   type MailImportJob,
   type MailImportPlan,
+  type MailImportRollback,
   type MailImportState,
 } from '../core/mail-import';
 import { mailImportKeys, mailImportMutationKeys } from './keys';
@@ -45,6 +47,8 @@ type MailImportSourceDependencies = {
     | 'controlMailImport'
     | 'uploadMailImportItem'
     | 'getMailImportItem'
+    | 'previewMailImportRollback'
+    | 'rollbackMailImport'
   >;
   queryClient: QueryClient;
   isCurrentAccount: (account: QueryAccount) => boolean;
@@ -54,7 +58,13 @@ type MailImportSourceDependencies = {
 type MailImportWrite =
   | { operation: 'create'; args: Parameters<MailImportSource['create']> }
   | { operation: 'control'; args: Parameters<MailImportSource['control']> }
-  | { operation: 'upload'; args: Parameters<MailImportSource['upload']> };
+  | { operation: 'upload'; args: Parameters<MailImportSource['upload']> }
+  | { operation: 'rollback'; args: Parameters<MailImportSource['rollBack']> };
+
+type MailImportWritten =
+  | MailImportJob
+  | MailImportItemReceipt
+  | MailImportRollback;
 
 async function receiveMailImport<E>(
   { account, queryClient, isCurrentAccount }: MailImportSourceDependencies,
@@ -108,6 +118,23 @@ async function receiveMailImportReceipt<E>(
   return ok(receipt);
 }
 
+/** The job itself is read afterwards, so a report never patches history. */
+async function receiveMailImportRollback<E>(
+  { account, isCurrentAccount }: MailImportSourceDependencies,
+  id: string,
+  signal: AbortSignal,
+  request: () => PromiseLike<Result<ImportRollbackReport, E>>
+): Promise<Result<MailImportRollback, MailImportFailure>> {
+  if (signal.aborted || !isCurrentAccount(account))
+    return err('request-failed');
+  const result = await request();
+  if (signal.aborted || !isCurrentAccount(account))
+    return err('request-failed');
+  if (result.isErr() || result.value.job_id !== id)
+    return err('request-failed');
+  return ok(toMailImportRollback(result.value));
+}
+
 function mailImportMutationOptions(
   dependencies: MailImportSourceDependencies,
   operation: MailImportWrite['operation']
@@ -133,11 +160,7 @@ function mailImportMutationOptions(
       trace.run(() =>
         throwOnErr(async () => {
           const result = await match(write)
-            .returnType<
-              Promise<
-                Result<MailImportJob | MailImportItemReceipt, MailImportFailure>
-              >
-            >()
+            .returnType<Promise<Result<MailImportWritten, MailImportFailure>>>()
             .with({ operation: 'create' }, ({ args: [plan, signal] }) =>
               receiveMailImport(dependencies, signal, () =>
                 client.createMailImport(toMailImportRequest(plan), signal)
@@ -157,6 +180,11 @@ function mailImportMutationOptions(
                   signal,
                   () => client.uploadMailImportItem(id, key, file, signal)
                 )
+            )
+            .with({ operation: 'rollback' }, ({ args: [id, signal] }) =>
+              receiveMailImportRollback(dependencies, id, signal, () =>
+                client.rollbackMailImport(id, signal)
+              )
             )
             // A write this build doesn't know fails like a refused request.
             .exhaustive(async () => err('request-failed' as const));
@@ -222,11 +250,14 @@ export function createMailImportSource(
     operation: Extract<MailImportWrite, { operation: 'upload' }>
   ): Promise<Result<MailImportItemReceipt, 'request-failed'>>;
   function write(
-    operation: Exclude<MailImportWrite, { operation: 'upload' }>
+    operation: Extract<MailImportWrite, { operation: 'rollback' }>
+  ): Promise<Result<MailImportRollback, 'request-failed'>>;
+  function write(
+    operation: Extract<MailImportWrite, { operation: 'create' | 'control' }>
   ): Promise<Result<MailImportJob, 'request-failed'>>;
   async function write(
     operation: MailImportWrite
-  ): Promise<Result<MailImportJob | MailImportItemReceipt, 'request-failed'>> {
+  ): Promise<Result<MailImportWritten, 'request-failed'>> {
     // Mutation execution yields before its request; keep the caller's phase.
     const trace = dependencies.captureTrace();
     const cache = queryClient.getMutationCache();
@@ -278,6 +309,13 @@ export function createMailImportSource(
     control: (...args) => write({ operation: 'control', args }),
     upload: (...args) => write({ operation: 'upload', args }),
     item,
+    async previewRollback(id, signal) {
+      const trace = dependencies.captureTrace();
+      return receiveMailImportRollback(dependencies, id, signal, () =>
+        trace.run(() => client.previewMailImportRollback(id, signal))
+      );
+    },
+    rollBack: (...args) => write({ operation: 'rollback', args }),
   };
 }
 
@@ -377,6 +415,14 @@ function toMailImportItem(item: ImportItem): MailImportItem {
       .exhaustive(() => 'unavailable'),
     threadId: item.thread_id ?? undefined,
     deleted: item.deleted,
+    alreadyPresent: item.already_present,
+    rollback:
+      item.rollback == null
+        ? undefined
+        : match(item.rollback)
+            .returnType<MailImportItem['rollback']>()
+            .with('removed', 'kept', (outcome) => outcome)
+            .exhaustive(() => 'unavailable'),
     error: item.error ?? undefined,
   };
 }
@@ -389,6 +435,26 @@ export function toMailImportJob(job: ImportJob): MailImportJob {
     items: job.entries.map(toMailImportItem),
     fallbackReceivedAt: job.fallback_received_at,
     createdAt: job.created_at,
+    origin:
+      job.source == null
+        ? undefined
+        : match(job.source.kind)
+            .returnType<MailImportJob['origin']>()
+            .with('gmail', 'imap', (kind) => kind)
+            .exhaustive(() => undefined),
+    rolledBackAt: job.rolled_back_at ?? undefined,
+  };
+}
+
+export function toMailImportRollback(
+  report: ImportRollbackReport
+): MailImportRollback {
+  return {
+    jobId: report.job_id,
+    removable: report.removable,
+    alreadyDeleted: report.already_deleted,
+    alreadyPresent: report.already_present,
+    kept: report.kept.map(({ key, filename }) => ({ key, filename })),
   };
 }
 

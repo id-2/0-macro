@@ -287,6 +287,7 @@ describe('historical mail import planning', () => {
           size: 12,
           state: state as 'imported' | 'failed' | 'pending',
           deleted: index === 0,
+          alreadyPresent: false,
         })
       ),
     };
@@ -307,6 +308,9 @@ describe('historical mail import planning', () => {
       total: 4,
       imported: 1,
       failed: 1,
+      alreadyPresent: 0,
+      removed: 0,
+      kept: 0,
       pending: 2,
       bytes: 48,
     });
@@ -327,6 +331,7 @@ describe('historical mail import planning', () => {
         size: 12,
         state: 'pending' as const,
         deleted: false,
+        alreadyPresent: false,
       })),
     };
     const receipt = {
@@ -366,6 +371,7 @@ describe('historical mail import planning', () => {
       state: 'imported' as const,
       threadId: 'thread',
       deleted: true,
+      alreadyPresent: false,
     };
     const job: MailImportJob = {
       id: 'job',

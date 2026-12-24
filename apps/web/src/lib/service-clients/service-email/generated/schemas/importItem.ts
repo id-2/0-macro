@@ -7,10 +7,14 @@
 import type { ImportEntry } from './importEntry';
 import type { ImportItemError } from './importItemError';
 import type { ImportItemMessageId } from './importItemMessageId';
+import type { ImportItemRollback } from './importItemRollback';
 import type { ImportItemState } from './importItemState';
 import type { ImportItemThreadId } from './importItemThreadId';
 
 export interface ImportItem {
+  /** An earlier import of this inbox created the message; this job only
+refers to it, so its rollback never touches the message. */
+  already_present: boolean;
   /** A committed occurrence stays imported after its message is deleted.
 Retrying never recreates it. */
   deleted: boolean;
@@ -18,6 +22,7 @@ Retrying never recreates it. */
   /** Stable, bounded error code; no MIME, credentials or provider diagnostics. */
   error?: ImportItemError;
   message_id?: ImportItemMessageId;
+  rollback?: ImportItemRollback;
   state: ImportItemState;
   thread_id?: ImportItemThreadId;
 }

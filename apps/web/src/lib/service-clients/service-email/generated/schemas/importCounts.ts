@@ -7,8 +7,13 @@
 
 export interface ImportCounts {
   /** @minimum 0 */
-  failed: number;
+  already_present: number;
   /** @minimum 0 */
+  failed: number;
+  /**
+   * Occurrences now in the inbox, including `already_present` ones.
+   * @minimum 0
+   */
   imported: number;
   /** @minimum 0 */
   imported_bytes: number;

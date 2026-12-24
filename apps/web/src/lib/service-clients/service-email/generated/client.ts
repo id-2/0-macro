@@ -67,6 +67,7 @@ import type {
   ImportErrorResponse,
   ImportItemReceipt,
   ImportJob,
+  ImportRollbackReport,
   InitConflictResponse,
   InitErrorCodeResponse,
   InitResponse,
@@ -3592,6 +3593,163 @@ export const uploadMailImportItem = async (
     status: res.status,
     headers: res.headers,
   } as uploadMailImportItemResponse;
+};
+
+/**
+ * @summary Count what a rollback would remove and list what it would keep.
+ */
+export type previewMailImportRollbackResponse200 = {
+  data: ImportRollbackReport;
+  status: 200;
+};
+
+export type previewMailImportRollbackResponse400 = {
+  data: ImportErrorResponse;
+  status: 400;
+};
+
+export type previewMailImportRollbackResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type previewMailImportRollbackResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type previewMailImportRollbackResponse404 = {
+  data: ImportErrorResponse;
+  status: 404;
+};
+
+export type previewMailImportRollbackResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type previewMailImportRollbackResponseSuccess =
+  previewMailImportRollbackResponse200 & {
+    headers: Headers;
+  };
+export type previewMailImportRollbackResponseError = (
+  | previewMailImportRollbackResponse400
+  | previewMailImportRollbackResponse401
+  | previewMailImportRollbackResponse403
+  | previewMailImportRollbackResponse404
+  | previewMailImportRollbackResponse503
+) & {
+  headers: Headers;
+};
+
+export type previewMailImportRollbackResponse =
+  | previewMailImportRollbackResponseSuccess
+  | previewMailImportRollbackResponseError;
+
+export const getPreviewMailImportRollbackUrl = (id: string) => {
+  return `/email/imports/${id}/rollback`;
+};
+
+export const previewMailImportRollback = async (
+  id: string,
+  options?: RequestInit
+): Promise<previewMailImportRollbackResponse> => {
+  const res = await fetch(getPreviewMailImportRollbackUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: previewMailImportRollbackResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as previewMailImportRollbackResponse;
+};
+
+/**
+ * @summary Remove the unchanged messages a finished import created. Messages that were
+moved, starred, answered or used since stay and are listed. Repeating is safe.
+ */
+export type rollbackMailImportResponse200 = {
+  data: ImportRollbackReport;
+  status: 200;
+};
+
+export type rollbackMailImportResponse400 = {
+  data: ImportErrorResponse;
+  status: 400;
+};
+
+export type rollbackMailImportResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type rollbackMailImportResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type rollbackMailImportResponse404 = {
+  data: ImportErrorResponse;
+  status: 404;
+};
+
+export type rollbackMailImportResponse409 = {
+  data: ImportErrorResponse;
+  status: 409;
+};
+
+export type rollbackMailImportResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type rollbackMailImportResponseSuccess =
+  rollbackMailImportResponse200 & {
+    headers: Headers;
+  };
+export type rollbackMailImportResponseError = (
+  | rollbackMailImportResponse400
+  | rollbackMailImportResponse401
+  | rollbackMailImportResponse403
+  | rollbackMailImportResponse404
+  | rollbackMailImportResponse409
+  | rollbackMailImportResponse503
+) & {
+  headers: Headers;
+};
+
+export type rollbackMailImportResponse =
+  | rollbackMailImportResponseSuccess
+  | rollbackMailImportResponseError;
+
+export const getRollbackMailImportUrl = (id: string) => {
+  return `/email/imports/${id}/rollback`;
+};
+
+export const rollbackMailImport = async (
+  id: string,
+  options?: RequestInit
+): Promise<rollbackMailImportResponse> => {
+  const res = await fetch(getRollbackMailImportUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: rollbackMailImportResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as rollbackMailImportResponse;
 };
 
 /**
