@@ -390,12 +390,14 @@ function MobileDrawerHandle<T extends ValidComponent = 'div'>(
  * `document.body` and, while modal, sets `pointer-events: none` there. A
  * pointer aimed at the menu's backdrop therefore lands on `<html>`, which
  * corvu reads as a pointer outside the drawer — so dismissing the menu would
- * tear down the whole drawer with it. Leave those to the menu's own layer;
- * the next pointer, with no menu open, reaches the overlay and closes the
- * drawer as usual.
+ * tear down the whole drawer with it. Corvu gives the drawer's overlay its own
+ * `pointer-events: auto`, so a tap on the dimmed area lands there instead, with
+ * the menu still open. Leave both to the menu's own layer; the next pointer,
+ * with no menu open, closes the drawer as usual.
  */
 function dismissesDrawer(event: PointerEvent) {
   if (event.target === document.documentElement) return false;
+  if (document.querySelector('[role="menu"][data-expanded]')) return false;
   // A nested picker can remove its selected option during pointerup, before
   // Corvu checks containment. The original event path still identifies the
   // drawer that contained the tap; selecting an option must not dismiss it.

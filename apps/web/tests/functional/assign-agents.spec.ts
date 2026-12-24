@@ -76,3 +76,37 @@ test('assigns several agents to one new comment', async ({ page }) => {
     { entity_type: 'bot', entity_id: `bot|${reviewer}` },
   ]);
 });
+
+test('starts a mention as its own word', async ({ page }) => {
+  const editor = page.locator('[contenteditable="true"]');
+  await editor.click();
+  await page.keyboard.type('hello');
+  await page.getByRole('button', { name: 'Assign agents' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Analyst' }).click();
+  await page.keyboard.press('Escape');
+  await expect(editor).toContainText(/hello\s@Analyst/);
+});
+
+test.describe('on touch', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('closing the menu over the sheet keeps the draft', async ({ page }) => {
+    const editor = page.locator('[contenteditable="true"]');
+    await editor.tap();
+    await page.keyboard.type('hello');
+    await page.getByRole('button', { name: 'Assign agents' }).tap();
+    await page.getByRole('menuitemcheckbox', { name: 'Analyst' }).tap();
+    await page.touchscreen.tap(200, 60);
+
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(editor).toContainText(/hello\s@Analyst/);
+
+    // With no menu open, the same tap dismisses the sheet.
+    await page.touchscreen.tap(200, 60);
+    await expect(editor).toHaveCount(0);
+  });
+});

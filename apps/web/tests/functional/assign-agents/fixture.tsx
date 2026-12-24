@@ -1,23 +1,25 @@
 import '@app/index.css';
 import { AnalyticsContextProvider } from '@app/lib/analytics/analytics-context';
 import { PosthogProvider } from '@app/lib/analytics/posthog';
+import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import {
   DRAFT_THREAD_ID,
   type MessageCommentOperations,
   type Root,
 } from '@core/comments/commentType';
-import { CommentsContext, ThreadCard } from '@core/comments/Thread';
+import { CommentsContext, ThreadBody, ThreadCard } from '@core/comments/Thread';
 import { initializeLexical } from '@core/component/LexicalMarkdown/init';
 import { ChannelDirectoryProvider } from '@core/context/channels';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { QuickAccessProvider } from '@core/context/quickAccess/QuickAccessProvider';
 import { UserContextProvider } from '@core/context/user';
 import { attachGlobalDOMScope, useHotKeyRoot } from '@core/hotkey/hotkeys';
+import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { EntityProvider } from '@entity';
 import { staticChannelDirectory } from '@queries/channel/directory';
 import { Route, Router } from '@solidjs/router';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
-import { createSignal } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 
 const draft: Root = {
@@ -35,6 +37,31 @@ const draft: Root = {
 };
 
 type PostedComment = Parameters<MessageCommentOperations['createComment']>[0];
+
+/** The document's comment sheet: closing it discards the draft. */
+function DraftSheet() {
+  const [open, setOpen] = createSignal(true);
+  return (
+    <MobileDrawer
+      side="bottom"
+      open={open()}
+      onOpenChange={setOpen}
+      closeOnOutsidePointerStrategy="pointerdown"
+      preventScroll={false}
+      preventScrollbarShift={false}
+    >
+      <MobileDrawer.Portal>
+        <MobileDrawer.Overlay />
+        <MobileDrawer.Content aria-label="Comments">
+          <MobileDrawer.Handle class="pb-1" />
+          <MobileDrawer.ScrollBody class="px-3">
+            <ThreadBody comment={draft} isActive hideReplyInput />
+          </MobileDrawer.ScrollBody>
+        </MobileDrawer.Content>
+      </MobileDrawer.Portal>
+    </MobileDrawer>
+  );
+}
 
 function Fixture() {
   useHotKeyRoot();
@@ -70,7 +97,14 @@ function Fixture() {
                           },
                         }}
                       >
-                        <ThreadCard comment={draft} isActive width={320} />
+                        <Show
+                          when={isTouchDevice()}
+                          fallback={
+                            <ThreadCard comment={draft} isActive width={320} />
+                          }
+                        >
+                          <DraftSheet />
+                        </Show>
                       </CommentsContext.Provider>
                       <output hidden data-testid="posted">
                         {JSON.stringify(posted())}

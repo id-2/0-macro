@@ -19,19 +19,15 @@ export function AssignAgentsMenu(props: {
   input: ChannelInputHandle;
 }) {
   const [open, setOpen] = createSignal(false);
-  const [mentioned, setMentioned] = createSignal<ReadonlySet<string>>(
-    new Set()
-  );
-  const [picked, setPicked] = createSignal<ReadonlySet<string>>(new Set());
+  const [mentioned, setMentioned] = createSignal<readonly string[]>([]);
+  const [picked, setPicked] = createSignal<readonly string[]>([]);
   const bots = useMessageBotMentionUsers(() => props.parent, open);
   const agents = useAgentMentionUsers(bots);
 
   const togglePicked = (id: string, checked: boolean) =>
     setPicked((current) => {
-      const next = new Set(current);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
+      const others = current.filter((other) => other !== id);
+      return checked ? [...others, id] : others;
     });
 
   // Mentions go in once the menu closes: inserting one moves focus into the
@@ -39,10 +35,10 @@ export function AssignAgentsMenu(props: {
   const handleOpenChange = (next: boolean) => {
     if (next) {
       const mentions = props.input.snapshot().mentions;
-      setMentioned(new Set(mentions.map((mention) => mention.itemId)));
-      setPicked(new Set<string>());
+      setMentioned(mentions.map((mention) => mention.itemId));
+      setPicked([]);
     } else {
-      const chosen = agents().filter((agent) => picked().has(agent.id));
+      const chosen = agents().filter((agent) => picked().includes(agent.id));
       fireAndForget(props.input.insertUserMentions(chosen), 'assign-agents');
     }
     setOpen(next);
@@ -65,8 +61,8 @@ export function AssignAgentsMenu(props: {
           <For each={agents()}>
             {(agent) => (
               <Dropdown.CheckboxItem
-                checked={mentioned().has(agent.id) || picked().has(agent.id)}
-                disabled={mentioned().has(agent.id) || agent.offline}
+                checked={[...mentioned(), ...picked()].includes(agent.id)}
+                disabled={mentioned().includes(agent.id) || agent.offline}
                 closeOnSelect={false}
                 onChange={(checked) => togglePicked(agent.id, checked)}
               >

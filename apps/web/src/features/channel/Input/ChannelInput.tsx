@@ -494,8 +494,8 @@ export function ChannelInput(props: ChannelInputProps) {
     if (options.focus) focusEditor();
     queueMicrotask(() => run(lexicalEditor()));
   };
-  const openMentionTypeahead = (editor: LexicalEditor) => {
-    // The typeahead opens at a word start; step past a preceding word.
+  /** Adds a space after a preceding word, so a mention starts its own word. */
+  const stepPastWord = (editor: LexicalEditor) =>
     editor.update(
       () => {
         if (!$isRangeSelection($getSelection())) $getRoot().selectEnd();
@@ -510,10 +510,14 @@ export function ChannelInput(props: ChannelInputProps) {
       },
       { discrete: true }
     );
+  const openMentionTypeahead = (editor: LexicalEditor) => {
+    stepPastWord(editor);
     editor.dispatchCommand(TYPE_AT_SYMBOL_COMMAND, undefined);
   };
   const insertUserMentions = async (users: readonly IUser[]) => {
+    if (users.length === 0) return;
     const editor = lexicalEditor();
+    stepPastWord(editor);
     for (const user of users) {
       await handleUserMention(user, {
         editor,
