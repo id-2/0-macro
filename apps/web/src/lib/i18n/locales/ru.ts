@@ -113,6 +113,7 @@ import timeTracking from './ru/time-tracking';
 import tutorials from './ru/tutorials';
 import video from './ru/video';
 import viewMenus from './ru/view-menus';
+import workspaceLayouts from './ru/workspace-layouts';
 export default {
   agentUi,
   channelUi,
@@ -227,5 +228,6 @@ export default {
   tutorials,
   video,
   viewMenus,
+  workspaceLayouts,
   ...ruExtensionNamespaces,
 } satisfies PartialDictionary;
