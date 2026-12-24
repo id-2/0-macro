@@ -31,6 +31,7 @@ export { createSplitRouter } from './router/create-router';
 export type {
   LayoutPane,
   LayoutSnapshot,
+  PortableLayout,
   RestoreLayoutOptions,
   ShowLayoutOptions,
 } from './router/layout';

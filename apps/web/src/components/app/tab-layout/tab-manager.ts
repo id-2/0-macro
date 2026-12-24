@@ -2,6 +2,7 @@ import type {
   Entry,
   LayoutSnapshot,
   PaneId,
+  PortableLayout,
   ShowLayoutOptions,
   SplitRouter,
 } from '@app/lib/split-router';
@@ -47,7 +48,19 @@ type StoredLayout =
       activeSplit: SplitId | undefined;
       href: string;
     }
-  | { kind: 'url'; url: string };
+  | { kind: 'url'; url: string; sizes?: PortableLayout['sizes'] };
+
+/** A tab as plain data, which another window or device can open. */
+export type PortableTab = {
+  title: string | undefined;
+  paneCount: number;
+  layout: PortableLayout;
+};
+
+export type PortableTabs = {
+  active: number;
+  tabs: readonly PortableTab[];
+};
 
 export type DesktopTab = {
   readonly id: DesktopTabId;
@@ -203,6 +216,24 @@ export function createTabManager(options: TabManagerOptions) {
       )
       .exhaustive();
 
+  const portableLayoutOf = (tab: DesktopTab): PortableLayout => {
+    if (tab.id === activeTabId() && router.panes().length > 0) {
+      return router.portableLayout(router.layoutSnapshot());
+    }
+
+    return match(tab.stored)
+      .with({ kind: 'url' }, (stored) =>
+        router.portableLayout(router.layoutFromHref(stored.url, stored.sizes))
+      )
+      .with({ kind: 'snapshot' }, (stored) =>
+        router.portableLayout(stored.layout)
+      )
+      .with({ kind: 'parked' }, (stored) =>
+        router.portableLayout(router.layoutSnapshot(stored.panes))
+      )
+      .exhaustive();
+  };
+
   /** Mounts a captured layout as `tab`'s panes. */
   const openLayout = (
     tab: DesktopTab,
@@ -233,7 +264,11 @@ export function createTabManager(options: TabManagerOptions) {
         openLayout(tab, stored.layout, showOptions)
       )
       .with({ kind: 'url' }, (stored) =>
-        openLayout(tab, router.layoutFromHref(stored.url), showOptions)
+        openLayout(
+          tab,
+          router.layoutFromHref(stored.url, stored.sizes),
+          showOptions
+        )
       )
       .exhaustive();
 
@@ -332,6 +367,49 @@ export function createTabManager(options: TabManagerOptions) {
       focusStoredSplit(target);
     } finally {
       switching = false;
+    }
+  }
+
+  /**
+   * Closes every tab and opens `next` instead. Only its active tab mounts now.
+   * False when a leave guard of the active tab refused, or a switch is running.
+   */
+  async function replaceTabs(next: PortableTabs): Promise<boolean> {
+    const opened = next.tabs.map(
+      ({ title, paneCount, layout }): DesktopTab => ({
+        id: newTabId(),
+        title,
+        paneCount,
+        stored: { kind: 'url', url: layout.href, sizes: layout.sizes },
+      })
+    );
+    const target = opened[next.active] ?? opened[0];
+    if (switching || !target) return false;
+
+    switching = true;
+    const span = Telemetry.span('tabs.replace_all');
+    try {
+      span.setAttr('tabs.count', opened.length);
+      span.setAttr('tabs.target_pane_count', target.paneCount);
+      const closing = untrack(router.panes);
+      const shown = await show(target, { closeOpen: true });
+      span.setAttr('tabs.outcome', shown ? 'committed' : 'cancelled');
+      if (!shown) return false;
+
+      const parked = untrack(tabs).flatMap(parkedPanes);
+      batch(() => {
+        setTabs(opened);
+        setActiveTabId(target.id);
+        router.discardPanes(parked);
+        dropOwners([...closing, ...parked]);
+      });
+      lastUsed.clear();
+      touch(target.id);
+      focusStoredSplit(target);
+      return true;
+    } finally {
+      switching = false;
+      span.end();
     }
   }
 
@@ -441,6 +519,20 @@ export function createTabManager(options: TabManagerOptions) {
       const live = router.panes().length;
       return live > 0 ? live : tab.paneCount;
     },
+
+    /** Every tab with its panes and their sizes, as they are now. */
+    portableTabs(): PortableTabs {
+      return untrack(() => ({
+        active: Math.max(0, activeIndex()),
+        tabs: tabs().map((tab) => ({
+          title: this.tabTitle(tab),
+          paneCount: this.tabPaneCount(tab),
+          layout: portableLayoutOf(tab),
+        })),
+      }));
+    },
+
+    replaceTabs,
 
     activateTab(id: DesktopTabId): void {
       fireAndForget(activateTab(id), SURFACE);

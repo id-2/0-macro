@@ -189,6 +189,44 @@ describe('stacked panes', () => {
     expect(lastUrl(history)).toBe('/home/~/drive');
   });
 
+  it('opens nested tiles and their sizes in another session', async () => {
+    const saved = track(setup('/home/~/drive/~/mail?layout=r2pc2pp'));
+    saved.router.resizeLayout([], [0.7, 0.3]);
+    saved.router.resizeLayout([1], [0.2, 0.8]);
+    const portable = saved.router.portableLayout(saved.router.layoutSnapshot());
+    saved.dispose();
+
+    const { router } = track(setup('/home'));
+    await router.restoreLayout(
+      router.layoutFromHref(portable.href, portable.sizes)
+    );
+
+    expect(router.portableLayout(router.layoutSnapshot())).toEqual(portable);
+    expect(router.layout()).toMatchObject({
+      axis: 'row',
+      shares: [0.7, 0.3],
+      children: [{ type: 'pane' }, { axis: 'column', shares: [0.2, 0.8] }],
+    });
+  });
+
+  it('keeps equal sizes where stored ones do not fit the tiles', () => {
+    const { router } = track(setup('/home'));
+    const sharesOf = (sizes: number[][]) =>
+      router.layoutFromHref('/home/~/drive', sizes).layout;
+
+    expect(sharesOf([[0.2, 0.3, 0.5]])).toMatchObject({ shares: [0.5, 0.5] });
+    expect(sharesOf([[0, 1]])).toMatchObject({ shares: [0.5, 0.5] });
+    expect(sharesOf([[0.25, 0.75]])).toMatchObject({ shares: [0.25, 0.75] });
+  });
+
+  it('leaves query keys no pane owns out of a portable layout', () => {
+    const { router } = track(setup('/home/~/drive?referral_code=a1'));
+    const captured = router.layoutSnapshot();
+
+    expect(router.layoutHref(captured)).toBe('/home/~/drive?referral_code=a1');
+    expect(router.portableLayout(captured).href).toBe('/home/~/drive');
+  });
+
   it('restores captured tiles with their sizes', async () => {
     const { router, history } = track(setup('/home/~/drive?layout=c2pp'));
     router.resizeLayout([], [0.7, 0.3]);
