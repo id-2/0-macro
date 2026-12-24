@@ -3,12 +3,16 @@ pr: 271
 title: "fix(web): make the web app and marketing site build again"
 date: 2026-12-24
 area: "web"
+crates:
+  - "@coparse/web"
+  - "@rox-one/website"
 paths:
   - "apps/marketing/src/features/marketing/components/email/EmailProvidersGraphic.tsx"
   - "apps/web/src/components/app/section-quick-bar/SectionQuickBar.tsx"
   - "apps/web/src/components/app/sidebar-next/top-nav-bar.tsx"
   - "apps/web/src/components/app/sidebar-next/use-sidebar-prefs.ts"
   - "apps/web/src/features/home/home-view.tsx"
+  - "apps/web/src/features/home/queries/home-bento-query.ts"
   - "apps/web/src/features/settings/TeamSidebarAction.tsx"
   - "apps/web/src/lib/service-clients/service-scheduled-action/openapi.json"
 severity: user-facing
