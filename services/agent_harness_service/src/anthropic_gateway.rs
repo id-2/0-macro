@@ -28,6 +28,7 @@ use axum_extra::headers::{Authorization, HeaderMapExt, authorization::Bearer};
 use bot_id::BotId;
 use computer_id::ComputerId;
 use futures::StreamExt;
+use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::sponsorship::{
     ScheduledSponsorshipGate, SponsorshipDenied, SponsorshipGrant, SponsorshipPauseReason,
 };
@@ -48,9 +49,11 @@ use {
 };
 use {brain_gateway_core::rejection::REFUSAL_HEADER, brain_gateway_core::rejection::RefusalCode};
 
+use held_send::{HeldSend, Settlement};
 use usage::{SseUsage, TokenUsage};
 
 pub(crate) mod brain;
+mod held_send;
 pub(crate) mod screen_notices;
 mod usage;
 
@@ -429,6 +432,17 @@ async fn messages<Sessions: AgentSessionRepo, Computers: BotComputers>(
         gen_ai.usage.output_tokens = Empty,
         anthropic_gateway.cache_read_tokens = Empty,
         anthropic_gateway.cache_write_tokens = Empty,
+        billing.initiator.kind = Empty,
+        billing.initiator.id = Empty,
+        billing.entitlement = Empty,
+        billing.payer.id = Empty,
+        billing.settlement = Empty,
+        sponsorship.action_id = Empty,
+        sponsorship.terms_version = Empty,
+        sponsorship.membership_generation = Empty,
+        sponsorship.invocation_id = Empty,
+        sponsorship.hold_id = Empty,
+        sponsorship.hold_micro_usd = Empty,
         otel.status_code = Empty,
     );
     // The agent's wake sends its trace context, so the call is in the wake's trace.
@@ -503,6 +517,34 @@ struct RequestShape {
     model: String,
 }
 
+/// Who or what set a paid call off, which need not be who pays for it.
+enum Initiator<'a> {
+    /// The person a run or session proved sent this turn.
+    User(&'a RoxUserIdStr<'static>),
+    /// The sponsored schedule that started the run.
+    Schedule(uuid::Uuid),
+    /// The agent itself: a bare key never proves who sent the turn.
+    Agent(&'a RoxUserIdStr<'static>),
+    /// The session's owner, with no sender recorded for the turn.
+    SessionOwner(&'a RoxUserIdStr<'static>),
+}
+
+impl Initiator<'_> {
+    fn record_on(&self, span: &Span) {
+        let (kind, id) = match self {
+            Self::User(user) => ("user", agent_credentials::telemetry_id(user.as_ref())),
+            Self::Schedule(action) => ("schedule", action.to_string()),
+            Self::Agent(agent) => ("agent", agent_credentials::telemetry_id(agent.as_ref())),
+            Self::SessionOwner(owner) => (
+                "session_owner",
+                agent_credentials::telemetry_id(owner.as_ref()),
+            ),
+        };
+        span.record("billing.initiator.kind", kind);
+        span.record("billing.initiator.id", id);
+    }
+}
+
 async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
     state: &GatewayState<Sessions, Computers>,
     request: Request,
@@ -562,7 +604,18 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         {
             span.record("sponsorship.membership_generation", generation);
         }
-        sponsorship_grant = identity.and_then(|identity| identity.sponsorship);
+        // A bound run's identity names the payer as its initiator; what set
+        // the call off is the schedule.
+        let (proven, sponsorship) = identity
+            .map(|identity| (identity.initiator, identity.sponsorship))
+            .unwrap_or_default();
+        match (&sponsorship, &proven) {
+            (Some(grant), _) => Initiator::Schedule(grant.job_id),
+            (None, Some(user)) => Initiator::User(user),
+            (None, None) => Initiator::Agent(&brain.user_id),
+        }
+        .record_on(span);
+        sponsorship_grant = sponsorship;
         (payer, None)
     } else {
         let session = authenticate(state.sessions.as_ref(), &parts.headers).await?;
@@ -578,7 +631,7 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         // or a bot acting for them), else the session owner. The harness
         // already admitted this turn under the same identity at dispatch;
         // this is the atomic per-request check before the paid send.
-        let owner = state
+        let prompter = state
             .sessions
             .turn_prompter(session.id)
             .await
@@ -588,8 +641,13 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
                 (prompter.kind == PrompterKind::User)
                     .then(|| prompter.user)
                     .flatten()
-            })
-            .unwrap_or(session_owner);
+            });
+        match &prompter {
+            Some(user) => Initiator::User(user),
+            None => Initiator::SessionOwner(&session_owner),
+        }
+        .record_on(span);
+        let owner = prompter.unwrap_or(session_owner);
         // The sandboxed coder runs in a sandbox Macro provisions, on Macro
         // credits. Otherwise the computer is the gate: the rollout limits
         // selling computers, not using them, so a teammate outside it, or
@@ -608,6 +666,19 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         }
         (owner, Some(session.id.as_uuid()))
     };
+
+    span.record(
+        "billing.payer.id",
+        agent_credentials::telemetry_id(owner.as_ref()),
+    );
+    span.record(
+        "billing.entitlement",
+        if sponsorship_grant.is_some() {
+            "sponsorship"
+        } else {
+            "credits"
+        },
+    );
 
     let mut body = to_bytes(body, MAX_REQUEST_BYTES)
         .await
@@ -659,10 +730,13 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
     // screen notices are claimed or anything reaches the provider. No path
     // below may send without a hold; any failure refuses before upstream.
     let mut held = None;
-    let mut sponsorship_hold_id = None;
     if endpoint == Endpoint::Messages
-        && let Some(grant) = sponsorship_grant.as_ref()
+        && let Some(grant) = sponsorship_grant
     {
+        let brains = state
+            .brains
+            .as_ref()
+            .ok_or(Rejection::SPONSORSHIP_UNAVAILABLE)?;
         let gate = state
             .sponsorship
             .as_ref()
@@ -720,11 +794,10 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         })?;
         let amount_micro_usd = picodollars_to_micro_usd_ceil(priced.units())
             .ok_or(Rejection::SPONSORSHIP_UNPRICEABLE)?;
-        let invocation = InvocationId::new();
         let request = scheduled_action_core::sponsorship::SponsorshipHoldRequest {
             action_id: grant.job_id,
             terms_version: grant.terms_version,
-            invocation_id: invocation.as_uuid(),
+            invocation_id: InvocationId::new().as_uuid(),
             amount_micro_usd,
             expires_at: now + chrono::Duration::minutes(15),
         };
@@ -732,21 +805,21 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         // reserved hold and the send or its proven-unsent release.
         let rewritten =
             serde_json::to_vec(&value).map_err(|_| Rejection::SPONSORSHIP_UNPRICEABLE)?;
-        let hold = gate
-            .reserve_paid_send(grant, request)
-            .await
-            .map_err(|error| {
-                tracing::warn!(error = ?error, "sponsored paid send was refused before upstream");
-                Rejection::sponsorship_denied(error)
-            })?
-            .ok_or(Rejection::SPONSORSHIP_UNAVAILABLE)?;
+        let reserved = HeldSend::reserve(
+            Arc::clone(gate),
+            grant,
+            request,
+            brains.tasks.clone(),
+            span.clone(),
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(error = ?error, "sponsored paid send was refused before upstream");
+            Rejection::sponsorship_denied(error)
+        })?
+        .ok_or(Rejection::SPONSORSHIP_UNAVAILABLE)?;
         body = Bytes::from(rewritten);
-        sponsorship_hold_id = Some(hold.id);
-        held = Some(HeldSponsorship {
-            gate: Arc::clone(gate),
-            hold_id: hold.id,
-            invocation_id: invocation.as_uuid(),
-        });
+        held = Some(reserved);
     }
 
     // Claimed last, so nothing between here and the answer returns early
@@ -757,6 +830,9 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         }
         _ => (body, Vec::new()),
     };
+    if let Some(held) = held.as_mut() {
+        held.sending();
+    }
     let upstream = state
         .client
         .post(format!("{}{}", state.upstream_url, endpoint.path()))
@@ -765,22 +841,13 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         .send()
         .await
         .inspect_err(|error| tracing::warn!(error = ?error, "anthropic request failed"));
-    // Release only when the request provably never went out. Other errors
-    // leave the hold until its expiry so an unknown outcome still counts.
+    // Release only when the request provably never went out. Any other error
+    // leaves the hold until its expiry, so an unknown outcome still counts.
     if let Err(error) = &upstream
         && (error.is_connect() || error.is_builder())
-        && let Some(held) = held.as_ref()
+        && let Some(held) = held.take()
     {
-        if let Err(release_error) = held
-            .gate
-            .release_paid_send(held.hold_id, held.invocation_id)
-            .await
-        {
-            tracing::warn!(
-                error = ?release_error,
-                "could not release sponsorship hold for an unsent request"
-            );
-        }
+        held.never_sent().await;
     }
 
     // The notices count as delivered only once a finished answer was handed
@@ -824,6 +891,7 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.starts_with("text/event-stream"));
 
+    let sponsorship_hold_id = held.map(HeldSend::answered);
     let meter = (endpoint == Endpoint::Messages).then(|| UsageMeter {
         recorder: state.recorder.clone(),
         context: {
@@ -838,6 +906,7 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
                 None => context,
             }
         },
+        held: sponsorship_hold_id.is_some(),
         model: model.pricing_id(),
         usage: TokenUsage::default(),
         span: span.clone(),
@@ -941,13 +1010,6 @@ async fn authenticate_brain(
 
 pub(crate) type UpstreamChunks =
     Pin<Box<dyn futures::Stream<Item = reqwest::Result<axum::body::Bytes>> + Send>>;
-
-/// A reserved sponsorship hold for the paid send in flight.
-struct HeldSponsorship {
-    gate: Arc<dyn ScheduledSponsorshipGate>,
-    hold_id: uuid::Uuid,
-    invocation_id: uuid::Uuid,
-}
 
 /// Picodollars to micro-USD, rounding up so a hold never understates its bound.
 fn picodollars_to_micro_usd_ceil(picodollars: u64) -> Option<i64> {
@@ -1163,6 +1225,8 @@ async fn read_limited(upstream: reqwest::Response) -> Result<axum::body::Bytes, 
 struct UsageMeter {
     recorder: Arc<dyn UsageRecorder>,
     context: UsageContext,
+    /// Whether the call holds sponsored budget, which its usage settles.
+    held: bool,
     model: &'static str,
     usage: TokenUsage,
     /// Kept open until the response is finished.
@@ -1205,6 +1269,12 @@ impl Drop for UsageMeter {
         {
             tasks.spawn(async move { wakes.stamp(stamp).await }.instrument(self.span.clone()));
         }
+        match (usage.is_empty(), self.held) {
+            (false, _) => Settlement::UsageRecorded,
+            (true, true) => Settlement::HoldKept,
+            (true, false) => Settlement::NoUsage,
+        }
+        .record_on(&self.span);
         if usage.is_empty() {
             return;
         }

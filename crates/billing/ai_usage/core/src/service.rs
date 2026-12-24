@@ -68,6 +68,7 @@ where
         model = %event.model,
         user_id = %event.user,
         usage = ?event.amount,
+        sponsorship.hold_id = event.sponsorship_hold_id.map(tracing::field::display),
         usage.cost_usd = tracing::field::Empty,
         usage.priced = tracing::field::Empty,
     ))]
