@@ -114,6 +114,7 @@ import extKeepAwake from './en/extKeepAwake';
 import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
 import extMachinesGlance from './en/extMachinesGlance';
+import extMarkdown from './en/extMarkdown';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
 import extOpenDesign from './en/extOpenDesign';
@@ -303,6 +304,7 @@ export default {
   extInteractiveAnswers,
   extLinear,
   extMachineFiles,
+  extMarkdown,
   extNotion,
   extOfficeReadonly,
   extOpenDesign,

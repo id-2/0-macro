@@ -1,0 +1,80 @@
+import { describeDocumentProviderContract } from '@app/lib/extension-host/tests/document-provider-contract';
+import { screen, waitFor } from '@solidjs/testing-library';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  getNearestEditorFromDOMNode,
+  type LexicalEditor,
+} from 'lexical';
+import { afterEach, beforeEach, vi } from 'vitest';
+
+vi.mock('@core/component/LexicalMarkdown/component/menu/MentionsMenu', () => ({
+  MentionsMenu: () => null,
+}));
+vi.mock('@core/component/LexicalMarkdown/component/menu/EmojiMenu', () => ({
+  EmojiMenu: () => null,
+}));
+vi.mock('@core/component/LexicalMarkdown/component/menu/SnippetsMenu', () => ({
+  SnippetsMenu: () => null,
+}));
+
+/** Reports each observed element once, which is how the editor learns it is mounted. */
+class ResizeObserverStub {
+  constructor(private readonly callback: ResizeObserverCallback) {}
+  observe() {
+    queueMicrotask(() => this.callback([], this));
+  }
+  unobserve() {}
+  disconnect() {}
+}
+class ObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  // jsdom lays nothing out; Lexical measures the caret to keep it in view.
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  vi.stubGlobal('IntersectionObserver', ObserverStub);
+  vi.stubGlobal('scrollTo', vi.fn() as unknown as typeof window.scrollTo);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** The app's Markdown editor the provider mounted for `name`. */
+async function editorOf(name: string): Promise<LexicalEditor> {
+  const field = await screen.findByLabelText(name);
+  return waitFor(() => {
+    const editor = getNearestEditorFromDOMNode(field);
+    if (!editor) throw new Error('editor not mounted');
+    return editor;
+  });
+}
+
+let edits = 0;
+
+describeDocumentProviderContract({
+  packageId: 'rox.markdown',
+  fixture: { fileType: 'markdown', text: '# Notes\n\nFirst line.\n' },
+  opened: async (name) => {
+    await screen.findByText('First line.');
+    await editorOf(name);
+  },
+  // A paragraph typed at the end, through the editor's own update path.
+  edit: async (name) => {
+    const editor = await editorOf(name);
+    edits += 1;
+    editor.update(() => {
+      $getRoot().append(
+        $createParagraphNode().append($createTextNode(`Edit ${edits}`))
+      );
+    });
+    await screen.findByText(`Edit ${edits}`);
+  },
+  edited: 'Edit ',
+});
