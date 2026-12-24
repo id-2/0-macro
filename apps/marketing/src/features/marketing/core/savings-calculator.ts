@@ -1,3 +1,7 @@
+import { PLAN_PRICES } from './plan-catalog';
+
+export { formatUsd } from './format-usd';
+
 /**
  * Shared per-seat prices for the pricing and tour savings calculators. Prices are stored as
  * published (cents per seat per month) and compared as yearly team totals.
@@ -5,9 +9,9 @@
  * Competitor prices are their public per-seat rates billed annually (their
  * lowest advertised price), checked against each pricing page in October
  * 2026. Jira publishes a small-team per-user rate rather than an annual one.
- * Macro is compared at its Pro plan, a flat $40 per seat.
+ * Macro is compared at its Pro plan, priced in `plan-catalog.ts`.
  */
-export const ROX_SEAT_CENTS = 4000;
+export const ROX_SEAT_CENTS = PLAN_PRICES.pro.monthlyCents;
 export const MAX_SEATS = 10_000;
 
 export const PRICES_CHECKED = 'October 2026';
@@ -178,15 +182,4 @@ export function summarizeSavings(
     toolsCents: (perSeatCents + customMonthlyCents * 12) * seats,
     macroCents: macroAnnualCost(seats),
   };
-}
-
-/** `$52.25`, or `$147` when there are no cents. */
-export function formatUsd(cents: number): string {
-  const dollars = cents / 100;
-  return dollars.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: Number.isInteger(dollars) ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
 }

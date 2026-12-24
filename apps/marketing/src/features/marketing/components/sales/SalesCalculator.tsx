@@ -3,6 +3,7 @@ import MinusIcon from '@icon/system/regular/minus.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { createSignal, For, Show } from 'solid-js';
 import { demoHref } from '../../../../app/utils/utilCta';
+import { PLAN_PRICES } from '../../core/plan-catalog';
 import {
   formatWholeUsd,
   SALES_DEFAULT_SEATS,
@@ -170,7 +171,8 @@ export function SalesCalculator(props: {
       </div>
       <p class="sales-calc-note">
         Monthly per-seat prices, billed yearly, from each tool’s pricing page in{' '}
-        {PRICES_CHECKED}. Macro is priced at Pro, $40 a seat per month.
+        {PRICES_CHECKED}. Macro is priced at Pro, {PLAN_PRICES.pro.monthly} a
+        seat per month.
       </p>
     </div>
   );
