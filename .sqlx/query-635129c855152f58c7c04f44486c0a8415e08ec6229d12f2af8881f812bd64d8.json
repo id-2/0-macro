@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT i.job_id, i.key, i.state, i.message_id, i.thread_id, i.error,\n            (i.state = 'imported' AND m.id IS NULL) AS \"deleted!\"\n        FROM email_import_items i\n        LEFT JOIN LATERAL (\n            SELECT id FROM email_messages WHERE id = i.message_id OFFSET 0\n        ) m ON true\n        WHERE i.job_id = ANY($1)\n        ORDER BY i.job_id, i.ordinal\n    ",
+  "query": "\n        SELECT i.job_id, i.key, i.state, i.message_id, i.thread_id, i.error,\n            i.already_present, i.rollback,\n            (i.state = 'imported' AND m.id IS NULL) AS \"deleted!\"\n        FROM email_import_items i\n        LEFT JOIN LATERAL (\n            SELECT id FROM email_messages WHERE id = i.message_id OFFSET 0\n        ) m ON true\n        WHERE i.job_id = ANY($1)\n        ORDER BY i.job_id, i.ordinal\n    ",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,16 @@
       },
       {
         "ordinal": 6,
+        "name": "already_present",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "rollback",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
         "name": "deleted!",
         "type_info": "Bool"
       }
@@ -51,8 +61,10 @@
       true,
       true,
       true,
+      false,
+      true,
       null
     ]
   },
-  "hash": "acbe35351da93c4714ca573525128a22f3a85ce6e47e48d6050aa82217031c96"
+  "hash": "635129c855152f58c7c04f44486c0a8415e08ec6229d12f2af8881f812bd64d8"
 }

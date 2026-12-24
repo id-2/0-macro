@@ -317,6 +317,8 @@ mod historical_import {
     use email_types::service::{address::ContactInfo, attachment::Attachment, message::Message};
     use sha2::{Digest, Sha256};
 
+    mod catch_up;
+
     const RAW: &[u8] = b"Subject: Historical\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nHistorical body\r\n--x\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=bytes.bin\r\nContent-Transfer-Encoding: base64\r\n\r\nAAH/\r\n--x--\r\n";
 
     fn manifest(target: Uuid) -> CreateImport {
@@ -340,6 +342,7 @@ mod historical_import {
                 Utc::now().timestamp_micros(),
             )
             .unwrap(),
+            source: None,
         }
     }
     fn message(manifest: &CreateImport, entry: &ImportEntry) -> Message {
@@ -467,8 +470,14 @@ mod historical_import {
         let mut messages = Vec::new();
         for entry in &input.entries {
             let references = blobs(&input, entry);
-            repo.stage(&owner, input.id, &entry.key, &references, ImportReceiptKind::Item)
-                .await?;
+            repo.stage(
+                &owner,
+                input.id,
+                &entry.key,
+                &references,
+                ImportReceiptKind::Item,
+            )
+            .await?;
             let ImportUploadReceipt::Item(receipt) = repo
                 .commit(
                     &owner,
@@ -548,7 +557,10 @@ mod historical_import {
         )
         .fetch_all(&pool)
         .await?;
-        assert!(views[0].inbox_visible, "an Inbox source message is in the inbox");
+        assert!(
+            views[0].inbox_visible,
+            "an Inbox source message is in the inbox"
+        );
         assert_eq!(views[1].labels, ["DRAFT"]);
         // A source draft is filed under Drafts but never becomes sendable.
         assert!(!views[1].is_draft && !views[1].is_sent && !views[1].inbox_visible);

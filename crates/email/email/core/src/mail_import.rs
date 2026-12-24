@@ -1,10 +1,13 @@
-//! Owner-only historical mail capture. This service has no live-mail, calendar,
-//! CRM, notification, agent or search ports: archive uploads cannot invoke them.
+//! Owner-only historical mail capture. Uploads have no live-mail, calendar,
+//! CRM, notification, agent or search port to invoke; only a rollback reports
+//! the messages it deleted.
 pub mod models;
+pub mod rollback;
 
 use chrono::{DateTime, Utc};
 use email_types::service::message::Message;
 use models::*;
+use rollback::{RemovedMessage, RollbackBatch};
 use rox_user_id::user_id::RoxUserIdStr;
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, future::Future, sync::Arc, time::Duration};
@@ -14,6 +17,7 @@ pub const MAX_IMPORT_ENTRIES: usize = 1000;
 pub const MAX_IMPORT_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_IMPORT_TOTAL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_IMPORT_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_IMPORT_SOURCE_FOLDERS: usize = 1000;
 pub const IMPORT_LIST_LIMIT: i64 = 20;
 const MAX_CONCURRENT_IMPORT_UPLOADS: usize = 2;
 
@@ -87,6 +91,9 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
             "received dates must use at most microsecond precision",
         ));
     }
+    if let Some(source) = &manifest.source {
+        validate_source(source)?;
+    }
     let mut keys = HashSet::new();
     let mut size = 0_u64;
     for entry in &manifest.entries {
@@ -109,12 +116,7 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
         {
             return Err(ImportError::Invalid("invalid filename"));
         }
-        if entry.sha256.len() != 64
-            || !entry
-                .sha256
-                .bytes()
-                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-        {
+        if !is_digest(&entry.sha256) {
             return Err(ImportError::Invalid("sha256 must be lowercase hexadecimal"));
         }
         let entry_size = usize::try_from(entry.size).map_err(|_| ImportError::TooLarge)?;
@@ -138,6 +140,28 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
         > MAX_IMPORT_MANIFEST_BYTES
     {
         return Err(ImportError::TooLarge);
+    }
+    Ok(())
+}
+
+fn is_digest(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
+fn validate_source(source: &ImportSource) -> Result<(), ImportError> {
+    let mut folders = HashSet::new();
+    if !is_digest(&source.key)
+        || source.cursors.len() > MAX_IMPORT_SOURCE_FOLDERS
+        || source.cursors.iter().any(|cursor| {
+            !is_digest(&cursor.folder)
+                || cursor.uid_validity == 0
+                || !folders.insert(&cursor.folder)
+        })
+    {
+        return Err(ImportError::Invalid("invalid import source"));
     }
     Ok(())
 }
@@ -283,6 +307,30 @@ pub trait ImportRepository: Send + Sync + 'static {
         code: &'static str,
         state: ImportItemState,
     ) -> impl Future<Output = Result<(), ImportError>> + Send;
+    /// Current rollback outcome, deciding the undecided messages without
+    /// recording anything.
+    fn rollback_report(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+    ) -> impl Future<Output = Result<ImportRollbackReport, ImportError>> + Send;
+    /// Decide and commit the undecided messages after ordinal `after`.
+    fn rollback_batch(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        after: i32,
+    ) -> impl Future<Output = Result<RollbackBatch, ImportError>> + Send;
+}
+
+/// Readers that copied a message must drop it once a rollback deletes it.
+pub trait ImportRemovals: Send + Sync + 'static {
+    fn removed(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        target_link_id: Uuid,
+        messages: &[RemovedMessage],
+    );
 }
 
 pub trait ImportParser: Send + Sync + 'static {
@@ -299,18 +347,22 @@ pub trait ImportStorage: Send + Sync + 'static {
     fn put(&self, object: &ImportObject) -> impl Future<Output = Result<(), ImportError>> + Send;
 }
 
-pub struct MailImportService<R, P, S> {
+pub struct MailImportService<R, P, S, E> {
     repository: R,
     parser: Arc<P>,
     storage: S,
+    removals: E,
     uploads: Arc<tokio::sync::Semaphore>,
 }
-impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R, P, S> {
-    pub fn new(repository: R, parser: P, storage: S) -> Self {
+impl<R: ImportRepository, P: ImportParser, S: ImportStorage, E: ImportRemovals>
+    MailImportService<R, P, S, E>
+{
+    pub fn new(repository: R, parser: P, storage: S, removals: E) -> Self {
         Self {
             repository,
             parser: Arc::new(parser),
             storage,
+            removals,
             uploads: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_IMPORT_UPLOADS)),
         }
     }
@@ -354,6 +406,45 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
     ) -> Result<ImportJob, ImportError> {
         self.repository.control(actor, id, action).await
     }
+
+    pub async fn rollback_report(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+    ) -> Result<ImportRollbackReport, ImportError> {
+        self.repository.rollback_report(actor, id).await
+    }
+
+    /// Remove the job's untouched messages. Every batch commits by itself, so a
+    /// repeat after a lost reply continues, and a repeat after the end is a no-op.
+    #[tracing::instrument(name = "mail_import.rollback", skip_all, fields(
+        import_id = %id,
+        batches = tracing::field::Empty,
+        removed = tracing::field::Empty,
+        kept = tracing::field::Empty,
+    ))]
+    pub async fn rollback(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+    ) -> Result<ImportRollbackReport, ImportError> {
+        let mut after = Some(0);
+        let mut batches = 0_u32;
+        while let Some(ordinal) = after {
+            let batch = self.repository.rollback_batch(actor, id, ordinal).await?;
+            self.removals
+                .removed(actor, batch.target_link_id, &batch.removed);
+            batches += 1;
+            after = batch.next;
+        }
+        let report = self.repository.rollback_report(actor, id).await?;
+        let span = tracing::Span::current();
+        span.record("batches", batches);
+        span.record("removed", report.removed);
+        span.record("kept", report.kept.len());
+        Ok(report)
+    }
+
     pub async fn upload(
         &self,
         actor: &RoxUserIdStr<'static>,

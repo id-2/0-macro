@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id,owner_id,target_link_id,manifest,state,created_at,updated_at FROM email_import_jobs WHERE id = $1 FOR UPDATE",
+  "query": "SELECT id,owner_id,target_link_id,manifest,state,source,rolled_back_at,created_at,updated_at FROM email_import_jobs WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -30,11 +30,21 @@
       },
       {
         "ordinal": 5,
+        "name": "source",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "rolled_back_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 6,
+        "ordinal": 8,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
@@ -50,9 +60,11 @@
       false,
       false,
       false,
+      true,
+      true,
       false,
       false
     ]
   },
-  "hash": "0db0e3de371d8cf6e1e959896078cafc5c5a42c8f978dc53f8cc4a3ee37d16a9"
+  "hash": "d59084d590dc48e79380691e8d6773652e3f83cc2eca4ac6a1aace5ee77f40d6"
 }

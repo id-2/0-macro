@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT m.id AS \"message_id!\", m.provider_id, m.is_starred AS \"is_starred!\",\n            ARRAY(\n                SELECT l.provider_label_id\n                FROM email_effective_message_labels e\n                CROSS JOIN LATERAL (\n                    SELECT provider_label_id FROM email_labels WHERE id = e.label_id OFFSET 0\n                ) l\n                WHERE e.message_id = m.id\n            ) AS \"labels!\",\n            (\n                m.thread_id <> item.thread_id\n                OR t.project_id IS NOT NULL\n                OR EXISTS (SELECT 1 FROM email_messages o WHERE o.thread_id = t.id AND o.id <> m.id)\n                OR EXISTS (SELECT 1 FROM email_messages o WHERE o.replying_to_id = m.id)\n                OR EXISTS (SELECT 1 FROM email_scheduled_messages s WHERE s.message_id = m.id)\n                OR EXISTS (\n                    SELECT 1 FROM email_attachments a\n                    WHERE a.message_id = m.id AND (\n                        EXISTS (SELECT 1 FROM email_attachments_fwd f WHERE f.attachment_id = a.id)\n                        OR EXISTS (SELECT 1 FROM document_email d WHERE d.email_attachment_id = a.id)\n                    )\n                )\n                OR EXISTS (SELECT 1 FROM entity_access x WHERE x.entity_id IN (t.id, m.id))\n                OR EXISTS (\n                    SELECT 1\n                    FROM UNNEST($3::text[]) AS kind(name)\n                    CROSS JOIN (VALUES (t.id), (m.id)) AS entity(id)\n                    CROSS JOIN LATERAL (\n                        SELECT 1 FROM reminder x\n                        WHERE x.entity_type = kind.name AND x.entity_id = entity.id\n                        UNION ALL\n                        SELECT 1 FROM favorite x\n                        WHERE x.entity_type = kind.name AND x.entity_id = entity.id::text\n                        UNION ALL\n                        SELECT 1 FROM comms_entity_mentions x\n                        WHERE x.entity_type = kind.name AND x.entity_id = entity.id::text\n                        UNION ALL\n                        SELECT 1 FROM comms_attachments x\n                        WHERE x.entity_type = kind.name AND x.entity_id = entity.id::text\n                        UNION ALL\n                        SELECT 1 FROM comms_message_threads x\n                        WHERE x.parent_entity_type = kind.name\n                            AND x.parent_entity_id = entity.id::text\n                        OFFSET 0\n                    ) mentioned\n                )\n                OR EXISTS (\n                    SELECT 1 FROM entity_properties x\n                    WHERE x.entity_id = t.id::text AND x.entity_type = 'THREAD'\n                )\n            ) AS \"in_use!\"\n        FROM UNNEST($1::uuid[], $2::uuid[]) AS item(message_id, thread_id)\n        CROSS JOIN LATERAL (\n            SELECT id, thread_id, provider_id, is_starred\n            FROM email_messages WHERE id = item.message_id OFFSET 0\n        ) m\n        CROSS JOIN LATERAL (\n            SELECT id, project_id FROM email_threads WHERE id = m.thread_id OFFSET 0\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "provider_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "is_starred!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "labels!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "in_use!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "e92d97bb507a5abc4ef184eaad5d8035302ca09b942a6a35ee145c745b89d56d"
+}
