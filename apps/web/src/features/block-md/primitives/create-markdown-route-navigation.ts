@@ -7,6 +7,7 @@ type MarkdownRouteSearch = {
   documentId: string;
   nodeId: string;
   commentId: string;
+  view: string;
 };
 
 /** The editor location a route request names for this document, if any. */
@@ -17,6 +18,7 @@ export function markdownRouteLocation(
   if (search.documentId && search.documentId !== documentId) return;
   if (search.nodeId) return { [URL_PARAMS.nodeId]: search.nodeId };
   if (search.commentId) return { [URL_PARAMS.commentId]: search.commentId };
+  if (search.view) return { [URL_PARAMS.view]: search.view };
 }
 
 /** Deliver route requests to the editor's existing queued location handler. */
@@ -31,6 +33,7 @@ export function createMarkdownRouteNavigation(
         [
           search.nodeId,
           search.commentId,
+          search.view,
           search.seek,
           search.documentId,
           documentId(),

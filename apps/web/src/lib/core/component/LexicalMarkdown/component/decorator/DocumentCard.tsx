@@ -7,6 +7,7 @@ import { openChatWithAgent } from '@app/features/chat/ChatWithAgentButton';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { URL_PARAMS as CHANNEL_PARAMS } from '@block-channel/constants';
+import { embeddedViewName } from '@block-md/block-view-link';
 import { isInBlock, type PreviewState, useMaybeBlockName } from '@core/block';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { useItemPreviewData } from '@core/component/ItemPreview';
@@ -81,6 +82,7 @@ import { UPDATE_DOCUMENT_NAME_COMMAND } from '../../plugins';
 import { removeNodeAndRestoreSelection } from '../../plugins/shared/removeNodeAndRestoreSelection';
 import { dispatchInternalLayoutShift } from '../../plugins/shared/utils';
 import { BlockLink, openDocument } from '../core/BlockLink';
+import { LexicalInteractiveBoundary } from '../core/LexicalInteractiveBoundary';
 import { DatabaseCard } from './DatabaseCard';
 
 false && floatWithElement;
@@ -93,6 +95,11 @@ const ChannelMessageThreadCard = lazyNamed(
 const MessageEntityCard = lazyNamed(
   () => import('@app/features/agent-cards/views/message-card'),
   'MessageEntityCard'
+);
+
+const BlockViewPreview = lazyNamed(
+  () => import('./BlockViewPreview'),
+  'BlockViewPreview'
 );
 
 const stringifyPreviewBox = ([width, height]: PreviewBox): [string, string] => {
@@ -340,6 +347,10 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
     return {};
   };
 
+  // A saved view shows in documents only, as its source loads a whole editor.
+  const viewName = () =>
+    currentBlockName === 'md' ? embeddedViewName(props) : undefined;
+
   const isPreviewable = () => {
     if (!ENABLE_BLOCK_IN_BLOCK) return false;
     const i = item();
@@ -387,7 +398,7 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
     }
 
     const msgId = channelMessageId();
-    const shouldCreateBlockPreview = !msgId && isPreviewable();
+    const shouldCreateBlockPreview = !msgId && !viewName() && isPreviewable();
 
     if (!msgId && !shouldCreateBlockPreview) return;
 
@@ -543,7 +554,8 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
 
   // A form fits its content (a poll is a few rows); other previews keep a
   // resizable box.
-  const resizable = () => isPreviewable() && props.blockName !== 'form';
+  const resizable = () =>
+    !!viewName() || (isPreviewable() && props.blockName !== 'form');
   // A poll's body keeps the height reserved for it until its form loads.
   const pollBody = () =>
     props.blockName === 'form' ? pollBodyHeight(props.previewData) : undefined;
@@ -796,6 +808,32 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
                     />
                   </Suspense>
                 </Card.Body>
+              </Show>
+              <Show when={!wrapper?.skipPreviewFetch && viewName()}>
+                {(name) => (
+                  <Card.Body
+                    class="mx-3 mt-2 mb-3 flex min-h-0 flex-1 flex-col p-0"
+                    data-document-card-controls
+                  >
+                    <p class="pb-1 text-xs text-ink-muted wrap-anywhere">
+                      {name()}
+                    </p>
+                    <Card
+                      variant="filled"
+                      offset={1}
+                      class="min-h-0 w-full flex-1 overflow-hidden rounded-lg"
+                    >
+                      <Suspense>
+                        <LexicalInteractiveBoundary>
+                          <BlockViewPreview
+                            documentId={props.documentId}
+                            name={name()}
+                          />
+                        </LexicalInteractiveBoundary>
+                      </Suspense>
+                    </Card>
+                  </Card.Body>
+                )}
               </Show>
               <Show when={previewComponent()}>
                 <Card.Body

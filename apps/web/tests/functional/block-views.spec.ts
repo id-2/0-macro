@@ -5,7 +5,7 @@ const fixture = '/tests/functional/block-views/index.html';
 // Wide enough for the layout tabs to show their labels.
 test.use({ viewport: { width: 1600, height: 900 } });
 
-async function open(page: Page) {
+async function open(page: Page, search = '') {
   // The app defaults to Russian independently of the browser locale.
   await page.addInitScript(() => {
     localStorage.setItem('interface-language-v1', 'en');
@@ -13,7 +13,7 @@ async function open(page: Page) {
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('https://**', (route) => route.abort());
   await page.route('**/__macro_dev/**', (route) => route.abort());
-  await page.goto(fixture);
+  await page.goto(fixture + search);
 }
 
 test('a pivot of many values mounts one page and keeps full totals', async ({
@@ -72,4 +72,41 @@ test('a graph names the blocks each block links to and opens them', async ({
   await expect(page.getByText('All documents')).toHaveCount(0);
   await page.getByRole('button', { name: 'Block 3', exact: true }).click();
   await expect(page.getByTestId('opened')).toHaveText('Block 3');
+});
+
+test('a link opens its saved view, and an embed of the view follows it', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, '?saved');
+  const panel = page.getByTestId('panel');
+  const embed = page.getByTestId('embed');
+
+  await expect(
+    panel.getByRole('button', { name: 'Shopping', exact: true })
+  ).toHaveAttribute('aria-pressed', 'true');
+  for (const view of [panel, embed]) {
+    await expect(view.getByText('Buy milk')).toBeVisible();
+    await expect(view.getByText('Call the bank')).toHaveCount(0);
+  }
+  // The embed offers no controls that would change the view.
+  await expect(embed.getByRole('searchbox')).toHaveCount(0);
+
+  await panel.getByRole('button', { name: 'Copy link', exact: true }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const url = new URL(link);
+  expect(url.pathname).toBe('/app/md/doc');
+  expect(url.searchParams.get('block_view')).toBe('doc/Shopping');
+
+  await page.getByRole('button', { name: 'Save another search' }).click();
+  for (const view of [panel, embed]) {
+    await expect(view.getByText('Call the bank')).toBeVisible();
+    await expect(view.getByText('Buy milk')).toHaveCount(0);
+  }
+
+  await page.getByRole('button', { name: 'Follow an old link' }).click();
+  await expect(
+    panel.getByText('This document has no saved view named “Gone”.')
+  ).toBeVisible();
 });

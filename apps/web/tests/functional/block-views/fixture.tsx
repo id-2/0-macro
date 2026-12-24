@@ -1,13 +1,27 @@
 import '../../../src/index.css';
 import { BlockReferenceContext } from '@app/features/block-md/component/BlockReferences';
+import { BlockViewEmbed } from '@app/features/block-md/component/BlockViewEmbed';
 import {
   type BlockViewConfig,
   type BlockViewRow,
   BlockViews,
   defaultBlockViewConfig,
 } from '@app/features/block-md/component/BlockViews';
+import { BlockWorkspace } from '@app/features/block-md/component/BlockWorkspace';
+import {
+  $readWorkspace,
+  editBlockData,
+} from '@app/features/block-md/component/block-data';
+import { $readBlockOutline } from '@app/features/block-md/component/block-outline';
 import { indexReferences } from '@app/features/block-md/component/block-references';
-import { createSignal } from 'solid-js';
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  createEditor,
+} from 'lexical';
+import { createSignal, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 
 function row(
@@ -74,5 +88,73 @@ function Fixture() {
   );
 }
 
+/** A document whose saved view a link names, beside an embed of that view. */
+function SavedView() {
+  const editor = createEditor();
+  editor.setRootElement(document.createElement('div'));
+  editor.update(
+    () => {
+      for (const text of ['Buy milk', 'Call the bank', 'Buy bread'])
+        $getRoot().append($createParagraphNode().append($createTextNode(text)));
+    },
+    { discrete: true }
+  );
+  const views = (query: string) => [
+    {
+      name: 'Shopping',
+      config: {
+        ...defaultBlockViewConfig(),
+        layout: 'gallery',
+        query,
+      } as const,
+    },
+  ];
+  const save = (query: string) => {
+    const before = editor.read($readWorkspace);
+    if (before)
+      editBlockData(editor, () => true, {
+        kind: 'workspace',
+        before,
+        value: { ...before, views: views(query) },
+      });
+  };
+  save('buy');
+  const [rows, setRows] = createSignal(editor.read($readBlockOutline));
+  onCleanup(
+    editor.registerUpdateListener(({ editorState }) =>
+      setRows(editorState.read($readBlockOutline))
+    )
+  );
+  const [requested, setRequested] = createSignal({ name: 'Shopping' });
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <button type="button" onClick={() => save('call')}>
+        Save another search
+      </button>
+      <button type="button" onClick={() => setRequested({ name: 'Gone' })}>
+        Follow an old link
+      </button>
+      <div class="flex h-96 w-screen flex-col" data-testid="panel">
+        <BlockWorkspace
+          editor={editor}
+          rows={rows()}
+          onOpen={() => {}}
+          documentId="doc"
+          allowLinks
+          canEdit
+          ready
+          requestedView={requested()}
+        >
+          <p>Outline</p>
+        </BlockWorkspace>
+      </div>
+      <div class="flex h-96 w-screen flex-col" data-testid="embed">
+        <BlockViewEmbed editor={editor} documentId="doc" name="Shopping" />
+      </div>
+    </QueryClientProvider>
+  );
+}
+
 const root = document.getElementById('root');
-if (root) render(() => <Fixture />, root);
+const saved = new URLSearchParams(location.search).has('saved');
+if (root) render(() => (saved ? <SavedView /> : <Fixture />), root);

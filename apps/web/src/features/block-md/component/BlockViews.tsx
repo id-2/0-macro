@@ -74,7 +74,8 @@ export {
 type ViewProps = LayoutProps & {
   rows: readonly BlockViewRow[];
   config: BlockViewConfig;
-  onConfig: (next: BlockViewConfig) => void;
+  /** Changes the view; without it the view is shown without its controls. */
+  onConfig?: (next: BlockViewConfig) => void;
   onEditingRules?: (editing: boolean) => void;
   onMove?: (row: BlockViewRow, point: CardPosition) => void;
 };
@@ -145,7 +146,8 @@ function Options(props: {
 }
 
 function Toolbar(
-  props: Pick<ViewProps, 'config' | 'onConfig'> & {
+  props: Pick<ViewProps, 'config'> & {
+    onConfig: (next: BlockViewConfig) => void;
     fields: string[];
     dates: string[];
     numbers: string[];
@@ -476,7 +478,7 @@ export function BlockViews(props: ViewProps) {
   function editRules(start: boolean, next?: BlockViewConfig) {
     // Avoid following an incoming saved tab between closing and applying a draft.
     batch(() => {
-      if (next) props.onConfig(next);
+      if (next) props.onConfig?.(next);
       setEditing(start ? props.config : undefined);
       props.onEditingRules?.(start);
     });
@@ -620,15 +622,19 @@ export function BlockViews(props: ViewProps) {
           />
         }
       >
-        <Toolbar
-          onRules={() => editRules(true)}
-          config={props.config}
-          onConfig={props.onConfig}
-          fields={fields()}
-          dates={dateNames()}
-          numbers={numberNames()}
-          tags={tags()}
-        />
+        <Show when={props.onConfig}>
+          {(change) => (
+            <Toolbar
+              onRules={() => editRules(true)}
+              config={props.config}
+              onConfig={change()}
+              fields={fields()}
+              dates={dateNames()}
+              numbers={numberNames()}
+              tags={tags()}
+            />
+          )}
+        </Show>
         <Show
           when={
             props.config.layout === 'table' && fields().length > FIELD_PAGE_SIZE
@@ -700,16 +706,17 @@ export function BlockViews(props: ViewProps) {
               {t('markdownEditor.viewNoMatches')}
               <Show
                 when={
-                  props.config.tag ||
-                  props.config.query ||
-                  props.config.rules?.conditions.length
+                  props.onConfig &&
+                  (props.config.tag ||
+                    props.config.query ||
+                    props.config.rules?.conditions.length)
                 }
               >
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() =>
-                    props.onConfig({
+                    props.onConfig?.({
                       ...props.config,
                       tag: '',
                       query: '',

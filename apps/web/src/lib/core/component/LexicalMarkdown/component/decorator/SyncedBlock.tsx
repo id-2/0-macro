@@ -1,27 +1,17 @@
 import { URL_PARAMS } from '@app/features/block-md/constants';
-import {
-  loadMarkdownDocument,
-  type MarkdownDocumentData,
-} from '@app/features/block-md/queries/markdown-document';
 import { t } from '@app/lib/i18n';
 import { useMaybeBlockId } from '@core/block';
 import {
   type CollabMarkdownControls,
   CollabMarkdownEditor,
 } from '@core/collab-surface/CollabMarkdownEditor';
-import type { CollabMarkdownSession } from '@core/collab-surface/types';
-import { fireAndForget } from '@core/util/fireAndForget';
 import Trash from '@icon/system/regular/x.svg';
-import { queryClient } from '@queries/client';
-import { documentLoadKeys } from '@queries/storage/documentLoad/keys';
-import { createLoroManager } from '@rox-one/collaboration/collab/manager';
 import {
   $isSyncedBlockNode,
   DRAFT_OBJECT_ID,
   type SyncedBlockDecoratorProps,
   setSyncedBlockContent,
 } from '@rox-one/lexical-core';
-import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import {
   type DocumentObject,
   storageServiceClient,
@@ -30,7 +20,6 @@ import { Button } from '@ui';
 import { $getNodeByKey } from 'lexical';
 import {
   createContext,
-  createMemo,
   createResource,
   createSignal,
   Match,
@@ -46,16 +35,13 @@ import {
   type SyncedBlockScopeState,
 } from '../../plugins/synced-block/syncedBlockScope';
 import { BlockLink } from '../core/BlockLink';
+import {
+  ACCESS_DENIED,
+  ACCESS_RECHECK_MS,
+  type SourceConnection,
+  SourceDocument,
+} from './SourceDocument';
 import { SyncedBlockPicker } from './SyncedBlockPicker';
-
-/** How often a mounted embed rechecks that its viewer can still read it. */
-const ACCESS_RECHECK_MS = 30_000;
-/**
- * Errors meaning this viewer can no longer open the source document. An
- * UNAUTHORIZED session refresh failure can also appear offline, so it is not
- * one.
- */
-const ACCESS_DENIED: readonly string[] = ['FORBIDDEN', 'NOT_FOUND'];
 
 /** Objects of the synced blocks this one is rendered inside, to stop loops. */
 const SyncedBlockAncestors = createContext<readonly string[]>([]);
@@ -236,180 +222,38 @@ export function SyncedBlock(props: SyncedBlockDecoratorProps) {
   );
 }
 
-/** Load the source document; `null` when this viewer cannot open it. */
-async function loadSource(documentId: string) {
-  try {
-    return await loadMarkdownDocument(documentId);
-  } catch {
-    return null;
-  }
-}
-
 function SyncedBlockSource(props: { object: DocumentObject }) {
   const reader = {};
-  let disposed = false;
-  let loaded: MarkdownDocumentData | null = null;
-  const forget = () => {
-    loaded?.source.cleanup();
-    loaded = null;
-    setSyncedBlockContent(props.object.objectId, reader, undefined);
-  };
-  onCleanup(() => {
-    disposed = true;
-    forget();
-  });
-
-  // Each connection carries the access it was opened with, so a changed
-  // access level or a failed first sync opens a new connection.
-  const [connection, setConnection] = createSignal(0);
-  const [syncFailed, setSyncFailed] = createSignal(false);
-  let generation = 0;
-  // The level the server last confirmed. A reopened connection can still be
-  // given a cached level (native offline contexts), so editing needs both.
-  const [confirmedLevel, setConfirmedLevel] = createSignal<
-    MarkdownDocumentData['userAccessLevel'] | null
-  >();
-  const canEdit = (data: MarkdownDocumentData) => {
-    const level = confirmedLevel();
-    return (
-      data.permissions.canEdit &&
-      (level === undefined || level === 'edit' || level === 'owner')
-    );
-  };
-  // Each access recheck refetches the object; only its document matters here.
-  const documentId = createMemo(() => props.object.documentId);
-  const [document] = createResource(
-    () => [documentId(), connection()] as const,
-    async ([id]) => {
-      const current = ++generation;
-      forget();
-      setSyncFailed(false);
-      const data = await loadSource(id);
-      // A newer load superseded this one; only the newest owns a connection.
-      if (disposed || current !== generation) {
-        data?.source.cleanup();
-        return null;
-      }
-      loaded = data;
-      return data;
-    }
-  );
-  let checking = false;
-  const recheck = setInterval(async () => {
-    if (
-      checking ||
-      window.document.visibilityState !== 'visible' ||
-      document.loading
-    ) {
-      return;
-    }
-    checking = true;
-    try {
-      const id = documentId();
-      // Ask the server: cached open contexts can still carry revoked access.
-      const metadata = await storageServiceClient.getDocumentMetadata({
-        documentId: id,
-      });
-      if (disposed) return;
-      if (
-        metadata.isErr() &&
-        !metadata.error.some((error) => ACCESS_DENIED.includes(error.code))
-      ) {
-        // A network failure says nothing about access; keep the connection.
-        return;
-      }
-      const level = metadata.isOk() ? metadata.value.userAccessLevel : null;
-      setConfirmedLevel(level);
-      if (syncFailed() || level !== loaded?.userAccessLevel) {
-        // The reopened connection must not reuse a token issued for the old
-        // access level.
-        queryClient.removeQueries({
-          queryKey: documentLoadKeys.bundle(id).queryKey,
-        });
-        setConnection((count) => count + 1);
-      }
-    } finally {
-      checking = false;
-    }
-  }, ACCESS_RECHECK_MS);
-  onCleanup(() => clearInterval(recheck));
-
   return (
-    <Switch
-      fallback={
+    <SourceDocument
+      documentId={props.object.documentId}
+      placeholder={(state) => (
         <Placeholder
-          message={t('syncedBlock.loading')}
+          message={t(`syncedBlock.${state}`)}
           objectId={props.object.objectId}
         />
+      )}
+      onForget={() =>
+        setSyncedBlockContent(props.object.objectId, reader, undefined)
       }
     >
-      <Match when={document.loading}>
-        <Placeholder
-          message={t('syncedBlock.loading')}
-          objectId={props.object.objectId}
+      {(source) => (
+        <SourceBlockEditor
+          object={props.object}
+          source={source}
+          reader={reader}
         />
-      </Match>
-      <Match when={document.error || document.latest === null}>
-        <Placeholder
-          message={t('syncedBlock.noAccess')}
-          objectId={props.object.objectId}
-        />
-      </Match>
-      <Match when={document.latest} keyed>
-        {(data) => {
-          const current = generation;
-          return (
-            <SourceBlockEditor
-              object={props.object}
-              data={data}
-              reader={reader}
-              canEdit={() => canEdit(data)}
-              syncFailed={syncFailed()}
-              onSyncFailed={() => {
-                // A newer connection replaced this one; it is not failing.
-                if (current !== generation) return;
-                forget();
-                setSyncFailed(true);
-              }}
-            />
-          );
-        }}
-      </Match>
-    </Switch>
+      )}
+    </SourceDocument>
   );
 }
 
 function SourceBlockEditor(props: {
   object: DocumentObject;
-  data: MarkdownDocumentData;
+  source: SourceConnection;
   reader: object;
-  canEdit: () => boolean;
-  syncFailed: boolean;
-  onSyncFailed: () => void;
 }) {
-  const { object, data, reader } = props;
-  const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
-    documentId: object.documentId,
-  });
-  const session: CollabMarkdownSession = {
-    loroManager,
-    syncSource: () => data.source,
-    connectionError: () => undefined,
-  };
-  fireAndForget(
-    (async () => {
-      const sync = await data.doInitialSync();
-      const ingested =
-        sync.isOk() &&
-        (await loroManager.ingest({
-          kind: 'dss',
-          snapshot: sync.value.snapshot,
-        }));
-      if (!ingested) props.onSyncFailed();
-    })(),
-    'synced-block-initial-sync'
-  );
-
+  const { object, source, reader } = props;
   const [state, setState] = createSignal<SyncedBlockScopeState>();
   const onScope = (next: SyncedBlockScopeState) => {
     setState(next);
@@ -423,15 +267,7 @@ function SourceBlockEditor(props: {
   let controls!: CollabMarkdownControls;
 
   return (
-    <Show
-      when={!props.syncFailed}
-      fallback={
-        <Placeholder
-          message={t('syncedBlock.noAccess')}
-          objectId={object.objectId}
-        />
-      }
-    >
+    <>
       <Show when={state()?.status === 'missing'}>
         <Placeholder
           message={t('syncedBlock.deleted')}
@@ -445,8 +281,8 @@ function SourceBlockEditor(props: {
         <CollabMarkdownEditor
           sourceId={object.documentId}
           sourceBlockName="md"
-          session={session}
-          canEdit={props.canEdit}
+          session={source.session}
+          canEdit={source.canEdit}
           namespace="synced-block"
           label={t('syncedBlock.editorLabel')}
           onControls={(next) => {
@@ -470,6 +306,6 @@ function SourceBlockEditor(props: {
           objectId={object.objectId}
         />
       </Show>
-    </Show>
+    </>
   );
 }

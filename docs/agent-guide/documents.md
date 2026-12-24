@@ -418,6 +418,20 @@ same filtered blocks; switching layouts never changes the text, and a
 property changed in one layout shows in every other. Search includes the entire block text, tags, field names and
 values. Filter by tag or sort and group a table, gallery or kanban.
 
+Select a saved view to share it. **Copy link** copies the document's link with
+`block_view={documentId}/{view name}`; opening it shows the plan on that view
+over the whole pane, and still requires document access. **Open in new tab**
+opens the same view in a desktop tab, or a browser tab where tabs are off. A
+link to a view that was deleted says that the document has no such view. The
+link names the saved version: unsaved changes are not part of it.
+
+To embed a view, paste its link into a document and choose **Convert to Embed**
+in the mention's menu. The embed shows the view live and read-only, under the
+document's name and the view's name; clicking a block opens it in its document.
+It follows later changes to the saved view and to each reader's own access to
+the source document: a reader without access sees no content. In messages and
+chats the same link stays a document card.
+
 **Kanban** shows one column per value of the **Columns by** property. When
 that property is a field, dragging a card to another column sets the field
 to that column's value (the **No value** column clears it). Columns by tag or
