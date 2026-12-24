@@ -5,6 +5,8 @@ it('limits media to images/videos and allows document references', () => {
   expect(canInsertAsset('media', 'image')).toBe(true);
   expect(canInsertAsset('media', 'video')).toBe(true);
   expect(canInsertAsset('media', 'pdf')).toBe(false);
+  expect(canInsertAsset('image', 'image')).toBe(true);
+  expect(canInsertAsset('image', 'video')).toBe(false);
   expect(canInsertAsset('reference', 'pdf')).toBe(true);
 });
 

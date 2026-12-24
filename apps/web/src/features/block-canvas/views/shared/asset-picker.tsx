@@ -27,6 +27,14 @@ false && ctrlJKMenuNavigation;
 
 const ROW_HEIGHT = 36;
 const TOUCH_ROW_HEIGHT = 44;
+const SEARCH_TEXT: Record<
+  CanvasInsertMode,
+  { label: string; placeholder: string }
+> = {
+  media: { label: 'Search media', placeholder: 'Find images or videos…' },
+  image: { label: 'Search images', placeholder: 'Find an image…' },
+  reference: { label: 'Search references', placeholder: 'Find a file…' },
+};
 
 /**
  * Search the workspace for something to put on the canvas: images and videos,
@@ -46,9 +54,9 @@ export function CanvasAssetPicker(props: {
   const searchTerm = debouncedDependent(search, 60);
   const source = useEntityMention({
     buckets:
-      props.mode === 'media'
-        ? ['document']
-        : ['document', 'note', 'task', 'snippet', 'skill'],
+      props.mode === 'reference'
+        ? ['document', 'note', 'task', 'snippet', 'skill']
+        : ['document'],
     searchTerm,
   });
   const items = createMemo(() =>
@@ -119,16 +127,14 @@ export function CanvasAssetPicker(props: {
         <input
           type="search"
           role="combobox"
-          aria-label={`Search ${props.mode === 'media' ? 'media' : 'references'}`}
+          aria-label={SEARCH_TEXT[props.mode].label}
           aria-expanded="true"
           aria-autocomplete="list"
           aria-controls={listId}
           aria-activedescendant={
             selected() >= 0 ? `${listId}-${selected()}` : undefined
           }
-          placeholder={
-            props.mode === 'media' ? 'Find images or videos…' : 'Find a file…'
-          }
+          placeholder={SEARCH_TEXT[props.mode].placeholder}
           class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-placeholder"
           classList={{
             'h-7 text-sm': !props.touch,
