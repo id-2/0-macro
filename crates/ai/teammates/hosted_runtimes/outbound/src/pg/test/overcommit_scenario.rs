@@ -315,7 +315,7 @@ impl Fleets for SimFleets {
 }
 
 /// No computer in this scenario pairs a harness.
-struct NoHarnesses;
+pub(super) struct NoHarnesses;
 
 impl Harnesses for NoHarnesses {
     type Err = FakeStorage;
@@ -376,7 +376,7 @@ impl Harnesses for NoHarnesses {
 
 #[derive(Debug, thiserror::Error)]
 #[error("not part of this scenario")]
-struct FakeStorage;
+pub(super) struct FakeStorage;
 
 /// The computers someone is using.
 #[derive(Default)]
