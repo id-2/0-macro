@@ -94,6 +94,8 @@ export default {
   wsNumber: 'Число',
   wsDate: 'Дата',
   wsCheck: 'Флажок',
+  wsPlace: 'Место',
+  wsPlaceHint: 'Широта, долгота: 48.8584, 2.2945',
   wsAdd: 'Добавить поле',
   wsRemove: 'Убрать поле',
   wsTemplate: 'Запомнить поля для первого тега',
@@ -180,6 +182,22 @@ export default {
   viewGraphLinksTo: 'Ссылается на: {{blocks}}',
   viewGraphEmpty:
     'Между этими блоками нет связей. Свяжите блоки, чтобы увидеть их здесь.',
+  viewMap: 'Карта',
+  viewPlaceField: 'Свойство с местом',
+  viewNoPlaceFields:
+    'Добавьте блокам свойство «Место», чтобы увидеть их на карте',
+  viewUnplaced: 'Без места: {{count}}',
+  viewMapGroup: {
+    one: '{{count}} блок здесь',
+    few: '{{count}} блока здесь',
+    many: '{{count}} блоков здесь',
+    other: '{{count}} блока здесь',
+  },
+  viewMapZoomIn: 'Приблизить',
+  viewMapZoomOut: 'Отдалить',
+  viewMapOffline: 'Фон карты не загрузился. Блоки стоят на своих местах.',
+  viewMapUnsupported:
+    'Это устройство не может показать карту. Выберите другой вид, чтобы увидеть блоки.',
   viewPivot: 'Сводная таблица',
   viewPivotRows: 'Строки по',
   viewPivotValues: 'Значения',

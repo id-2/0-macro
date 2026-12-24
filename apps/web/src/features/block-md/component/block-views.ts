@@ -31,11 +31,12 @@ export const BLOCK_LAYOUTS = [
   'lanes',
   'mindmap',
   'pivot',
+  'map',
 ] as const;
 export type BlockLayout = (typeof BLOCK_LAYOUTS)[number];
 
 /** Layouts whose arrangement is the document's own order and nesting, or
- * saved card positions, so they neither sort nor group. */
+ * saved card positions or places, so they neither sort nor group. */
 export const SOURCE_ORDER_LAYOUTS: ReadonlySet<BlockLayout> = new Set([
   'outline',
   'graph',
@@ -43,6 +44,7 @@ export const SOURCE_ORDER_LAYOUTS: ReadonlySet<BlockLayout> = new Set([
   'lanes',
   'mindmap',
   'pivot',
+  'map',
 ]);
 
 export type BlockViewConfig = {
@@ -63,6 +65,8 @@ export type BlockViewConfig = {
   columns?: string;
   /** The number property a pivot table sums; without it, it counts. */
   measure?: string;
+  /** The location property a map places blocks by. */
+  place?: string;
 };
 
 /**

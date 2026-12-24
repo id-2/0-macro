@@ -18,7 +18,7 @@ const MAX_VALUE_UNITS: usize = 2048;
 const MAX_NODE_ID_CHARS: usize = 64;
 /// `Number.MAX_SAFE_INTEGER`: the editor ignores records placed further out.
 const MAX_SAFE_POSITION: i64 = (1 << 53) - 1;
-const FIELD_TYPES: [&str; 4] = ["text", "number", "date", "checkbox"];
+const FIELD_TYPES: [&str; 5] = ["text", "number", "date", "checkbox", "location"];
 
 /// The block's tags and fields, or `None` when it has neither, its id cannot
 /// name an object, or a record is malformed: the editor then shows the block

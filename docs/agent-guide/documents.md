@@ -396,7 +396,7 @@ permanent link of the block at the caret.
 ## Block properties and views
 
 Use **Edit tags and properties** to enter comma-separated tags and add
-text, number, date or checkbox fields. **Reuse these fields for the first
+text, number, date, checkbox or location fields. **Reuse these fields for the first
 tag** stores the field names and types as a template. Choose that tag on
 another block to add empty fields without copying values. Saving a template
 with no fields removes the template. Existing values on other blocks remain.
@@ -413,10 +413,19 @@ leaves the draft intact and explains the limit. Template names and field
 names must remain unique after trimming.
 
 Open **Views** for a table, gallery, kanban, outline, calendar, timeline,
-graph of links, whiteboard, lanes, mind map or pivot of the same document. Every layout shows the
+graph of links, whiteboard, lanes, mind map, pivot or map of the same document. Every layout shows the
 same filtered blocks; switching layouts never changes the text, and a
 property changed in one layout shows in every other. Search includes the entire block text, tags, field names and
 values. Filter by tag or sort and group a table, gallery or kanban.
+
+**Map** places blocks on a map of the world by a **Location** property, written
+as latitude and longitude in decimal degrees (`48.8584, 2.2945`), which most
+map sites copy. It is offered only when a block has such a property;
+**Location property** picks one of several. Near blocks share a numbered pin:
+clicking it zooms in, or shows the cards when the blocks are at one point. The
+map counts blocks without a location. The background comes from OpenFreeMap,
+free and without a key, so opening a map tells that service which area is
+viewed; block text is never sent. Without a connection the pins still show.
 
 Select a saved view to share it. **Copy link** copies the document's link with
 `block_view={documentId}/{view name}`; opening it shows the plan on that view

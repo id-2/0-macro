@@ -88,6 +88,38 @@ function Fixture() {
   );
 }
 
+const placed = (index: number, text: string, value: string): BlockViewRow => ({
+  ...row(index, text, { Where: value }),
+  fieldTypes: { Where: 'location' },
+});
+const places = [
+  placed(0, 'Tower', '48.8584, 2.2945'),
+  placed(1, 'Louvre', '48.8606, 2.3376'),
+  placed(2, 'Cathedral', '48.853, 2.3499'),
+  placed(3, 'Kremlin', '55.752, 37.6175'),
+  placed(4, 'Kremlin tour', '55.752, 37.6175'),
+  placed(5, 'Undecided', ''),
+];
+
+function PlacesOnMap() {
+  const [config, setConfig] = createSignal<BlockViewConfig>({
+    ...defaultBlockViewConfig(),
+    layout: 'map',
+  });
+  const [opened, setOpened] = createSignal('');
+  return (
+    <div class="flex h-screen w-screen flex-col">
+      <BlockViews
+        rows={places}
+        config={config()}
+        onConfig={setConfig}
+        onOpen={(block) => setOpened(block.text)}
+      />
+      <output data-testid="opened">{opened()}</output>
+    </div>
+  );
+}
+
 /** A document whose saved view a link names, beside an embed of that view. */
 function SavedView() {
   const editor = createEditor();
@@ -156,5 +188,10 @@ function SavedView() {
 }
 
 const root = document.getElementById('root');
-const saved = new URLSearchParams(location.search).has('saved');
-if (root) render(() => (saved ? <SavedView /> : <Fixture />), root);
+const search = new URLSearchParams(location.search);
+if (root)
+  render(() => {
+    if (search.has('saved')) return <SavedView />;
+    if (search.has('map')) return <PlacesOnMap />;
+    return <Fixture />;
+  }, root);

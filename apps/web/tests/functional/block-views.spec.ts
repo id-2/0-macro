@@ -68,6 +68,8 @@ test('a graph names the blocks each block links to and opens them', async ({
     .getByText('Graph of links', { exact: true })
     .click();
   await expect(page.getByText('396 blocks without links')).toBeVisible();
+  // Blocks without a location cannot be placed on a map.
+  await expect(page.getByText('Map', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Links to: Block 1 and Block 2')).toBeAttached();
   await expect(page.getByText('All documents')).toHaveCount(0);
   await page.getByRole('button', { name: 'Block 3', exact: true }).click();
@@ -109,4 +111,48 @@ test('a link opens its saved view, and an embed of the view follows it', async (
   await expect(
     panel.getByText('This document has no saved view named “Gone”.')
   ).toBeVisible();
+});
+
+test('a map groups near blocks, opens them up and shows their cards', async ({
+  page,
+}) => {
+  await open(page, '?map');
+  // The background is out of reach here; the blocks still have their places.
+  await expect(
+    page.getByText('The map background did not load.')
+  ).toBeVisible();
+  await expect(page.getByText('Without a location: 1')).toBeVisible();
+
+  await page.route('https://tiles.openfreemap.org/styles/**', (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: {
+          land: {
+            type: 'geojson',
+            attribution: 'Map credit',
+            data: { type: 'Point', coordinates: [2.3, 48.8] },
+          },
+        },
+        layers: [{ id: 'land', type: 'circle', source: 'land' }],
+      },
+    })
+  );
+  await page.reload();
+  await expect(page.getByText('Map credit')).toBeVisible();
+  await expect(page.getByText('The map background did not load.')).toHaveCount(
+    0
+  );
+
+  // Blocks at one point cannot be told apart by zooming in.
+  await page.getByRole('button', { name: '2 blocks here' }).click();
+  await expect(page.getByText('Kremlin', { exact: true })).toBeVisible();
+  await expect(page.getByText('Kremlin tour', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await page.getByRole('button', { name: '3 blocks here' }).click();
+  await expect(page.getByRole('button', { name: 'Tower' })).toBeVisible();
+  await page.getByRole('button', { name: 'Louvre' }).click();
+  await page.getByRole('button', { name: 'Louvre' }).last().click();
+  await expect(page.getByTestId('opened')).toHaveText('Louvre');
 });

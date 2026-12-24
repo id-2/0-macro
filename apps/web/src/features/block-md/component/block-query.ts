@@ -10,6 +10,7 @@ const FIELD_TYPES: Record<Field['type'], true> = {
   number: true,
   date: true,
   checkbox: true,
+  location: true,
 };
 
 function fieldType(type: string): type is Field['type'] {

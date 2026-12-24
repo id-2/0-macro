@@ -94,6 +94,8 @@ export default {
   wsNumber: 'Number',
   wsDate: 'Date',
   wsCheck: 'Checkbox',
+  wsPlace: 'Location',
+  wsPlaceHint: 'Latitude, longitude: 48.8584, 2.2945',
   wsAdd: 'Add field',
   wsRemove: 'Remove field',
   wsTemplate: 'Reuse these fields for the first tag',
@@ -173,6 +175,19 @@ export default {
   viewGraphLinksTo: 'Links to: {{blocks}}',
   viewGraphEmpty:
     'No links between these blocks. Link blocks to see them here.',
+  viewMap: 'Map',
+  viewPlaceField: 'Location property',
+  viewNoPlaceFields: 'Add a location property to blocks to see them on the map',
+  viewUnplaced: 'Without a location: {{count}}',
+  viewMapGroup: {
+    one: '{{count}} block here',
+    other: '{{count}} blocks here',
+  },
+  viewMapZoomIn: 'Zoom in',
+  viewMapZoomOut: 'Zoom out',
+  viewMapOffline: 'The map background did not load. Blocks keep their places.',
+  viewMapUnsupported:
+    'This device cannot draw the map. Choose another view to see the blocks.',
   viewPivot: 'Pivot',
   viewPivotRows: 'Rows by',
   viewPivotValues: 'Values',

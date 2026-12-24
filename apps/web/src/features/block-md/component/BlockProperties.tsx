@@ -240,7 +240,8 @@ export function BlockProperties(props: {
                       type === 'text' ||
                       type === 'number' ||
                       type === 'date' ||
-                      type === 'checkbox'
+                      type === 'checkbox' ||
+                      type === 'location'
                     ) {
                       const next: Field = { ...field(), type };
                       patch(i, {
@@ -256,6 +257,9 @@ export function BlockProperties(props: {
                   <option value="checkbox">
                     {t('markdownEditor.wsCheck')}
                   </option>
+                  <option value="location">
+                    {t('markdownEditor.wsPlace')}
+                  </option>
                 </select>
               </div>
               <div class="flex flex-wrap items-center gap-1">
@@ -265,7 +269,11 @@ export function BlockProperties(props: {
                     fallback={
                       <Input
                         aria-label={`${t('markdownEditor.wsValue')} ${i + 1}`}
-                        placeholder={t('markdownEditor.wsValue')}
+                        placeholder={
+                          field().type === 'location'
+                            ? t('markdownEditor.wsPlaceHint')
+                            : t('markdownEditor.wsValue')
+                        }
                         type={field().type === 'date' ? 'date' : 'text'}
                         inputMode={
                           field().type === 'number' ? 'decimal' : 'text'

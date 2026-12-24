@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { lazyNamed } from '@core/util/lazyNamed';
 import CalendarIcon from '@icon/system/regular/calendar-dots.svg';
 import Timeline from '@icon/system/regular/chart-gantt.svg';
 import Check from '@icon/system/regular/check.svg';
@@ -10,6 +11,7 @@ import GraphIcon from '@icon/system/regular/graph.svg';
 import PivotIcon from '@icon/system/regular/grid-four.svg';
 import Kanban from '@icon/system/regular/kanban.svg';
 import OutlineIcon from '@icon/system/regular/list-bullets.svg';
+import MapPin from '@icon/system/regular/map-pin.svg';
 import Sum from '@icon/system/regular/sigma.svg';
 import Adjust from '@icon/system/regular/sliders-horizontal.svg';
 import Ascending from '@icon/system/regular/sort-ascending.svg';
@@ -30,6 +32,7 @@ import {
   Match,
   onCleanup,
   Show,
+  Suspense,
   Switch,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -55,6 +58,7 @@ import { BlockReferenceButton } from './BlockReferences';
 import { BlockRuleEditor } from './BlockRuleEditor';
 import { BlockWhiteboard } from './BlockWhiteboard';
 import { fieldsOfType, viewDateField } from './block-layouts';
+import { placedRows, viewPlaceField } from './block-places';
 import {
   BLOCK_LAYOUTS,
   type BlockLayout,
@@ -70,6 +74,9 @@ export {
   type BlockViewRow,
   defaultBlockViewConfig,
 } from './block-views';
+
+// The map library is large, and most readers never open a map.
+const BlockMap = lazyNamed(() => import('./BlockMap'), 'BlockMap');
 
 type ViewProps = LayoutProps & {
   rows: readonly BlockViewRow[];
@@ -99,6 +106,7 @@ const LAYOUTS: Record<
   lanes: { label: () => t('markdownEditor.viewLanes'), icon: Lanes },
   mindmap: { label: () => t('markdownEditor.viewMindMap'), icon: MindMap },
   pivot: { label: () => t('markdownEditor.viewPivot'), icon: PivotIcon },
+  map: { label: () => t('markdownEditor.viewMap'), icon: MapPin },
 };
 
 type Choice = { id: string; label: string };
@@ -151,12 +159,18 @@ function Toolbar(
     fields: string[];
     dates: string[];
     numbers: string[];
+    places: string[];
     tags: string[];
     onRules: () => void;
   }
 ) {
   const layout = () => props.config.layout;
   const dated = () => layout() === 'calendar' || layout() === 'timeline';
+  // A map is offered only for blocks that can be placed on one.
+  const layouts = () =>
+    BLOCK_LAYOUTS.filter(
+      (id) => id !== 'map' || props.places.length > 0 || layout() === 'map'
+    );
   let toolbar!: HTMLDivElement;
   const size = createElementSize(() => toolbar);
   const update = (change: Partial<BlockViewConfig>) =>
@@ -187,7 +201,7 @@ function Toolbar(
                 class="size-4 touch:size-5"
               />
             }
-            choices={BLOCK_LAYOUTS.map((id) => ({
+            choices={layouts().map((id) => ({
               id,
               label: LAYOUTS[id].label(),
             }))}
@@ -204,7 +218,7 @@ function Toolbar(
           touch="grouped"
           iconOnly={(size.width ?? 0) < 1440}
           aria-label={t('markdownEditor.viewLayout')}
-          options={BLOCK_LAYOUTS.map((value) => ({
+          options={layouts().map((value) => ({
             value,
             label: LAYOUTS[value].label(),
             icon: LAYOUTS[value].icon,
@@ -272,6 +286,15 @@ function Toolbar(
             choices={props.dates.map((name) => ({ id: name, label: name }))}
             value={viewDateField(props.config, props.dates)}
             onChange={(date) => update({ date })}
+          />
+        </Show>
+        <Show when={layout() === 'map'}>
+          <Options
+            label={t('markdownEditor.viewPlaceField')}
+            icon={<MapPin class="size-4 touch:size-5" />}
+            choices={props.places.map((name) => ({ id: name, label: name }))}
+            value={viewPlaceField(props.config, props.places)}
+            onChange={(place) => update({ place })}
           />
         </Show>
         <Show when={layout() === 'timeline'}>
@@ -552,6 +575,15 @@ export function BlockViews(props: ViewProps) {
   });
   const dateNames = createMemo(() => fieldsOfType(props.rows, 'date'));
   const numberNames = createMemo(() => fieldsOfType(props.rows, 'number'));
+  const placeNames = createMemo(() => fieldsOfType(props.rows, 'location'));
+  const placed = createMemo(() =>
+    props.config.layout === 'map'
+      ? placedRows(
+          projection().visible,
+          viewPlaceField(props.config, placeNames())
+        )
+      : []
+  );
   const fields = createMemo(() =>
     Array.from(new Set(props.rows.flatMap((row) => Object.keys(row.fields))))
   );
@@ -631,6 +663,7 @@ export function BlockViews(props: ViewProps) {
               fields={fields()}
               dates={dateNames()}
               numbers={numberNames()}
+              places={placeNames()}
               tags={tags()}
             />
           )}
@@ -774,6 +807,32 @@ export function BlockViews(props: ViewProps) {
               columnBy={props.config.columns ?? ''}
               measure={props.config.measure}
             />
+          </Match>
+          <Match when={props.config.layout === 'map'}>
+            <Show
+              when={viewPlaceField(props.config, placeNames())}
+              fallback={
+                <p
+                  role="status"
+                  class="flex grow items-center justify-center p-4 text-sm text-ink-muted"
+                >
+                  {t('markdownEditor.viewNoPlaceFields')}
+                </p>
+              }
+            >
+              <p class="shrink-0 border-b border-edge-muted px-3 py-2 text-xs text-ink-muted">
+                {t('markdownEditor.viewUnplaced', {
+                  count: projection().visible.length - placed().length,
+                })}
+              </p>
+              <Suspense>
+                <BlockMap
+                  points={placed()}
+                  onOpen={props.onOpen}
+                  onEdit={props.onEdit}
+                />
+              </Suspense>
+            </Show>
           </Match>
           <Match when={props.config.layout === 'kanban'}>
             <BlockKanban
