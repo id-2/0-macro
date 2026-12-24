@@ -1,3 +1,4 @@
+import { roxOverview } from '@core/rox-activity';
 import type { CacheGenerationChange } from '@graphql-cache/host/types';
 import { SoupBackfillDocument } from '@service-storage/graphql/generated/graphql';
 import { render } from '@solidjs/testing-library';
@@ -1071,6 +1072,7 @@ describe('runSoupBackfills', () => {
       runSoupBackfill('user-1', mockCacheHost, params)
     );
     await catchUpStarted;
+    expect(roxOverview().stage).toBe('syncing');
 
     expect(
       loadSoupBackfillCheckpoint('user-1', {
@@ -1087,8 +1089,10 @@ describe('runSoupBackfills', () => {
     });
 
     await Effect.runPromise(Fiber.interrupt(fiber));
+    expect(roxOverview().stage).toBe('idle');
     holdCatchUp = false;
     await Effect.runPromise(runSoupBackfill('user-1', mockCacheHost, params));
+    expect(roxOverview().stage).toBe('idle');
 
     expect(fetchPage).toHaveBeenCalledTimes(3);
     expect(fetchPage.mock.calls[2]?.[0]).toMatchObject({

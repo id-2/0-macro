@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   createMemoryHistory,
   createMemoryPaneStore,
@@ -16,7 +17,15 @@ import {
   type ParentProps,
   splitProps,
 } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { ListNav } from './list-nav';
 import { SIDEBAR_NEXT_NAV_ITEMS } from './nav-items';
 import { SidebarPrefsProvider } from './use-sidebar-prefs';
@@ -66,6 +75,13 @@ vi.mock('@ui', async () => ({
   },
   Hotkey: (props: { token: string }) => <span>{props.token}</span>,
 }));
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const home = SIDEBAR_NEXT_NAV_ITEMS.find((item) => item.id === 'home')!;
 const agents = SIDEBAR_NEXT_NAV_ITEMS.find((item) => item.id === 'agents')!;

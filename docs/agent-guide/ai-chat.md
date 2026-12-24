@@ -1,5 +1,29 @@
 # AI Chat (Agents)
 
+## Read the Rox activity mark
+
+The lower-right symbol on Home summarizes agent sessions observed in this
+window. Hover or focus Home for the current state and counts when several
+sessions are busy. Agents shows the focused conversation's step when known.
+Each session counts once as active, even if it is streaming many tool events.
+A queued follow-up is counted separately without hiding a running step.
+
+Microphone capture takes priority, followed by pending approvals, recent
+errors and a held remote computer. Two or more running sessions show parallel
+work. A single running session shows its step. Otherwise the mark shows queued
+work, a paused session, workspace sync, the latest result or idle, in that
+order. Tool names and structured commands help distinguish steps such as
+reading and verifying. Unrecognized tools show the generic tool symbol.
+
+An error stays visible for up to 12 seconds and a completion or cancellation
+for 3.5 seconds. Without fresh events, active steps expire after two minutes
+and pending approvals, pauses and queue entries after 30 minutes. Expiry only
+affects the mark. It never changes the actual work or approves a request.
+
+In Settings → Appearance, choose automatic colors or a fixed palette,
+select an X and set the letter motion to hover, loop or static. Reduced
+motion leaves a still symbol that continues to reflect state changes.
+
 ## Delete an agent conversation
 
 Deleting a conversation from its title menu returns its split to the preceding

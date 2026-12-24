@@ -19,6 +19,7 @@ export const AGENT_SESSION_RENAMED_EVENT = 'agent_session_renamed';
  */
 export const AGENT_SESSION_QUEUE_EVENT = 'agent_session_queue';
 
+import type { TurnState } from '@service-agent-fold/generated/types';
 import type {
   AgentSessionLogEntryDto,
   QueuedActionDto,
@@ -26,14 +27,14 @@ import type {
 
 /**
  * A run of persisted log entries, in log order, addressed by session for
- * realtime delivery. The web app reads only the session id, to mark a session
- * nobody has open as moving; an open session folds its rows from the GraphQL
- * log subscription.
+ * realtime delivery. For an unopened session the server projects the turn
+ * after this batch. An open session folds rows from its GraphQL subscription.
  *
  * This mirrors `AgentSessionLogEvent` in
  * `crates/ai/sessions/agent_session/outbound/src/connection_gateway_realtime.rs`.
  */
 export type AgentSessionLogEvent = {
+  turnState: TurnState | null;
   agentSessionId: string;
   entries: AgentSessionLogEntryDto[];
 };

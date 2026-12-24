@@ -1,3 +1,4 @@
+import { roxOverview } from '@core/rox-activity';
 import { err, ok } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,6 +90,7 @@ describe('createScreenSession', () => {
 
       session.takeOver();
       expect(session.store.takingOver).toBe(true);
+      expect(roxOverview().stage).toBe('idle');
       connections[0].handlers.onState({
         driver: { name: 'Alice', isYou: true },
         agentHeld: true,
@@ -98,6 +100,8 @@ describe('createScreenSession', () => {
       });
       expect(session.store.takingOver).toBe(false);
       expect(session.drivingMe()).toBe(true);
+      expect(roxOverview().stage).toBe('paused');
+      expect(roxOverview().active).toBe(0);
 
       session.sendInput({ kind: 'pointer', x: 1, y: 2, buttons: 0 });
       expect(connections[0].sent).toEqual([
@@ -105,6 +109,7 @@ describe('createScreenSession', () => {
       ]);
       expect(connections[0].controls).toEqual(['takeOver']);
       dispose();
+      expect(roxOverview().stage).toBe('idle');
     });
   });
 

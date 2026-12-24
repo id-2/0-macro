@@ -1,7 +1,12 @@
 import { AgentSession } from '@core/agent-session/AgentSession';
+import { stageFromBackgroundLog } from '@core/agent-session/rox-stage';
 import { publishSessionActivity } from '@core/agent-session/session-activity';
 import { noteSessionActivity } from '@core/agent-session/session-turn';
-import { WebsocketEvent } from '@rox-one/collaboration/websocket';
+import {
+  publishRoxStage,
+  roxSessionStage,
+  setRoxQueue,
+} from '@core/rox-activity';
 import { handleAgentSessionChanges } from '@queries/agent-session/changes-sync';
 import { handleAgentSessionPreview } from '@queries/agent-session/preview';
 import { handleAgentSessionQueue } from '@queries/agent-session/queue-sync';
@@ -53,6 +58,7 @@ import {
   invalidateCurrentSystemStatus,
   SYSTEM_STATUS_MESSAGE_TYPE,
 } from '@queries/system-status/status';
+import { WebsocketEvent } from '@rox-one/collaboration/websocket';
 import { handleRefreshCalendar } from '../calendar/sync';
 // Side-effect import: registers the scheduled-action live-update websocket
 // listener. Must be imported somewhere that always loads on app start — this
@@ -178,16 +184,22 @@ export function useQuerySync(userId: Accessor<string | undefined>): void {
         );
       })
       // Frames appended to an agent session's log. An open session folds
-      // them from its GraphQL log subscription; here they only mark a session
-      // nobody has open as moving, so list rows follow its turn.
+      // them from its GraphQL log subscription. The gateway also covers
+      // sessions nobody has open, without watching additional transcripts.
       .with({ type: AGENT_SESSION_LOG_EVENT }, () => {
         withParsedWebsocketPayload<AgentSessionLogEvent>(
           data.type,
           data.data,
           (event) => {
-            if (!AgentSession.get(event.agentSessionId)) {
-              noteSessionActivity(event.agentSessionId);
+            const session = AgentSession.get(event.agentSessionId);
+            if (!session?.loaded) {
+              const stage = stageFromBackgroundLog(
+                event,
+                roxSessionStage(event.agentSessionId)
+              );
+              if (stage) publishRoxStage(event.agentSessionId, stage);
             }
+            if (!session) noteSessionActivity(event.agentSessionId);
           }
         );
       })
@@ -233,7 +245,10 @@ export function useQuerySync(userId: Accessor<string | undefined>): void {
         withParsedWebsocketPayload<AgentSessionQueueEvent>(
           data.type,
           data.data,
-          handleAgentSessionQueue
+          (event) => {
+            handleAgentSessionQueue(event);
+            setRoxQueue(event.agentSessionId, event.entries.length > 0);
+          }
         );
       })
       .with({ type: 'refresh_email' }, () => {

@@ -1,3 +1,4 @@
+import { roxOverview } from '@core/rox-activity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MAX_RECORDING_BYTES,
@@ -272,6 +273,7 @@ describe('AudioRecorder', () => {
     const media = latest();
     media.onerror?.();
     media.onerror?.();
+    expect(roxOverview().stage).toBe('idle');
     expect(sinks.onError).toHaveBeenCalledOnce();
     expect(sinks.onError.mock.calls[0][0].message).toMatch(/recording failed/i);
     expect(stopTrack).toHaveBeenCalledOnce();
@@ -300,7 +302,9 @@ describe('AudioRecorder', () => {
     const recorder = manager.createSession(sinks);
     await recorder.start();
     latest().chunk('before device disconnected');
+    expect(roxOverview().stage).toBe('listening');
     latest().finish();
+    expect(roxOverview().stage).toBe('idle');
     expect(sinks.onRecording).toHaveBeenCalledOnce();
     expect(stopTrack).toHaveBeenCalledOnce();
     expect(recorder.recording).toBe(false);
@@ -331,6 +335,7 @@ describe('AudioRecorder', () => {
     const first = callbacks();
     const one = manager.createSession(first);
     const starting = one.start();
+    expect(roxOverview().stage).toBe('idle');
     const two = manager.createSession(callbacks());
     await two.start();
     expect(first.onInterrupted).toHaveBeenCalledOnce();
@@ -338,7 +343,9 @@ describe('AudioRecorder', () => {
     await starting;
     expect(one.recording).toBe(false);
     expect(two.recording).toBe(true);
+    expect(roxOverview().stage).toBe('listening');
     two.cancel();
+    expect(roxOverview().stage).toBe('idle');
   });
 
   it('records voice memos as AAC in MP4 where the browser can', async () => {
@@ -347,7 +354,9 @@ describe('AudioRecorder', () => {
         type === 'audio/mp4;codecs=mp4a.40.2' ||
         type === 'audio/webm;codecs=opus'
     );
-    await manager.createSession(callbacks(), VOICE_MEMO_FORMATS).start();
+    const memo = manager.createSession(callbacks(), VOICE_MEMO_FORMATS);
+    await memo.start();
+    memo.cancel();
     expect(latest().mimeType).toBe('audio/mp4;codecs=mp4a.40.2');
   });
 
@@ -356,7 +365,9 @@ describe('AudioRecorder', () => {
       (type: string) => type === 'audio/webm;codecs=opus'
     );
     expect(AudioRecorder.isSupported(VOICE_MEMO_FORMATS)).toBe(true);
-    await manager.createSession(callbacks(), VOICE_MEMO_FORMATS).start();
+    const memo = manager.createSession(callbacks(), VOICE_MEMO_FORMATS);
+    await memo.start();
+    memo.cancel();
     expect(latest().mimeType).toBe('audio/webm;codecs=opus');
   });
 });

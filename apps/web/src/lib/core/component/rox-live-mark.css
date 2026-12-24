@@ -1,0 +1,5 @@
+/* Only the three letters wait for pointer or keyboard focus. */
+.rox-live-mark[data-motion="static"] > g:nth-of-type(-n+3) [class],
+.rox-live-mark[data-motion="hover"]:not(:hover):not(button:is(:hover, :focus-visible) .rox-live-mark) > g:nth-of-type(-n+3) [class] {
+  animation: none !important;
+}
