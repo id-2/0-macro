@@ -92,6 +92,8 @@ use {
 use {
     user_language_core::service::UserLanguageServiceImpl,
     user_language_outbound::pg_user_language_repo::PgUserLanguageRepo,
+    workspace_layouts_core::service::WorkspaceLayoutsServiceImpl,
+    workspace_layouts_outbound::pg_workspace_layouts_repo::PgWorkspaceLayoutsRepo,
 };
 
 use crate::account_link_state::AccountLinkStateKey;
@@ -200,6 +202,7 @@ pub(crate) type ReferralServiceType =
 
 pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
+pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
 pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
     UserLanguageServiceImpl<PgUserLanguageRepo>,
     BotsServiceType,
@@ -529,6 +532,7 @@ pub(crate) struct ApiContext {
     pub referral_service: Arc<ReferralServiceType>,
     pub gtm_invite_service: Arc<GtmInviteServiceType>,
     pub user_language_service: Arc<UserLanguageServiceType>,
+    pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
     pub system_status_service: Arc<SystemStatusServiceType>,
     pub rate_limit_service: RateLimiter,
     /// Publishes user profile events such as `user.picture_changed`.

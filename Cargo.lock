@@ -4184,6 +4184,9 @@ dependencies = [
  "uuid",
  "wiremock",
  "workspace-hack",
+ "workspace_layouts_core",
+ "workspace_layouts_inbound",
+ "workspace_layouts_outbound",
  "zeroize",
 ]
 
@@ -32676,6 +32679,51 @@ dependencies = [
  "zstd 0.14.3",
  "zstd-safe 8.2.0",
  "zstd-sys",
+]
+
+[[package]]
+name = "workspace_layouts_core"
+version = "0.1.0"
+dependencies = [
+ "rootcause",
+ "rox_user_id",
+ "serde",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "workspace_layouts_inbound"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "model_error_response",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "serde",
+ "thiserror 2.0.18",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+ "workspace_layouts_core",
+]
+
+[[package]]
+name = "workspace_layouts_outbound"
+version = "0.1.0"
+dependencies = [
+ "rox_db_migrator",
+ "rox_user_id",
+ "sqlx",
+ "tracing",
+ "uuid",
+ "workspace-hack",
+ "workspace_layouts_core",
 ]
 
 [[package]]

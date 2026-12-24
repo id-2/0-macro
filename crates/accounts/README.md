@@ -49,6 +49,10 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 | [`user_language/core`](user_language/core/AGENTS.md) (package `user_language_core`) | Part of `user_language`: the domain: models, ports and services. No I/O. |
 | [`user_language/inbound`](user_language/inbound/AGENTS.md) (package `user_language_inbound`) | Part of `user_language`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`user_language/outbound`](user_language/outbound/AGENTS.md) (package `user_language_outbound`) | Part of `user_language`: the outbound adapters behind the core's ports: storage, queues and external clients. |
+| [`workspace_layouts`](workspace_layouts/AGENTS.md) | Named workspace layouts: a person's open tabs and tiled panes, saved to restore on any device. |
+| [`workspace_layouts/core`](workspace_layouts/core/AGENTS.md) (package `workspace_layouts_core`) | Part of `workspace_layouts`: the domain: models, ports and services. No I/O. |
+| [`workspace_layouts/inbound`](workspace_layouts/inbound/AGENTS.md) (package `workspace_layouts_inbound`) | Part of `workspace_layouts`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
+| [`workspace_layouts/outbound`](workspace_layouts/outbound/AGENTS.md) (package `workspace_layouts_outbound`) | Part of `workspace_layouts`: the outbound adapters behind the core's ports: storage, queues and external clients. |
 
 ## Recipes
 

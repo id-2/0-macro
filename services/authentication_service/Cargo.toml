@@ -236,6 +236,9 @@ teams_outbound = {workspace = true, features = ["ai_billing"], default-features 
 user_language_core = {workspace = true, features = ["postgres"], default-features = false}
 user_language_inbound = {workspace = true, features = ["postgres"], default-features = false}
 user_language_outbound = {workspace = true, features = ["postgres"], default-features = false}
+workspace_layouts_core = {workspace = true, default-features = false}
+workspace_layouts_inbound = {workspace = true, default-features = false}
+workspace_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}
 agent_mailbox_core = {workspace = true, features = ["wire"], default-features = false}
 codex_cloud_agents_outbound = {workspace = true, default-features = false}
 cursor_cloud_agents_core = {workspace = true, features = ["postgres"], default-features = true}

@@ -45,6 +45,9 @@ members = [
   "crates/accounts/user_language/core",
   "crates/accounts/user_language/inbound",
   "crates/accounts/user_language/outbound",
+  "crates/accounts/workspace_layouts/core",
+  "crates/accounts/workspace_layouts/inbound",
+  "crates/accounts/workspace_layouts/outbound",
   "crates/ai/cloud_agents/bots/core",
   "crates/ai/cloud_agents/bots/inbound",
   "crates/ai/cloud_agents/bots/outbound",
@@ -1622,6 +1625,9 @@ user_events = { path = "crates/platform/events/user_events" }
 user_language_core = { path = "crates/accounts/user_language/core", default-features = false }
 user_language_inbound = { path = "crates/accounts/user_language/inbound", default-features = false }
 user_language_outbound = { path = "crates/accounts/user_language/outbound", default-features = false }
+workspace_layouts_core = { path = "crates/accounts/workspace_layouts/core", default-features = false }
+workspace_layouts_inbound = { path = "crates/accounts/workspace_layouts/inbound", default-features = false }
+workspace_layouts_outbound = { path = "crates/accounts/workspace_layouts/outbound", default-features = false }
 user_quota = { path = "crates/types/models/user_quota" }
 web_search_core = { path = "crates/ai/primitives/web_search/core", default-features = false }
 web_search_inbound = { path = "crates/ai/primitives/web_search/inbound", default-features = false }
