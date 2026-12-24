@@ -3959,6 +3959,82 @@ export type UserTokensResponse = {
     refresh_token: string;
 };
 
+/**
+ * A layout a person saved under a name.
+ */
+export type WorkspaceLayout = {
+    /**
+     * The layout's id, picked by the client that created it.
+     */
+    id: string;
+    /**
+     * The person's name for it, unique among their layouts ignoring case.
+     */
+    name: string;
+    /**
+     * The tabs it restores.
+     */
+    state: WorkspaceLayoutState;
+};
+
+/**
+ * The parts of a layout to change; an absent one stays as it is.
+ */
+export type WorkspaceLayoutPatch = {
+    /**
+     * The new name.
+     */
+    name?: string | null;
+    state?: null | WorkspaceLayoutState;
+};
+
+/**
+ * The tabs a layout restores and the one it shows.
+ */
+export type WorkspaceLayoutState = {
+    /**
+     * The index of the tab to show.
+     */
+    activeTab: number;
+    /**
+     * The tabs, in order. Never empty.
+     */
+    tabs: Array<WorkspaceLayoutTab>;
+};
+
+/**
+ * One tab of a saved layout.
+ */
+export type WorkspaceLayoutTab = {
+    /**
+     * How many panes the tab holds.
+     */
+    paneCount: number;
+    /**
+     * Each split's sizes as fractions of its length, in the depth-first
+     * order of the splits in `url`. Empty for a tab with a single pane.
+     */
+    sizes: Array<Array<number>>;
+    /**
+     * The tab's title when it was saved, shown until the tab is opened.
+     */
+    title?: string | null;
+    /**
+     * The tab's panes and how they tile, as an app-relative URL.
+     */
+    url: string;
+};
+
+/**
+ * The caller's saved layouts.
+ */
+export type WorkspaceLayoutsList = {
+    /**
+     * The layouts, oldest first.
+     */
+    layouts: Array<WorkspaceLayout>;
+};
+
 export type DeleteAgentApiKeyData = {
     body?: never;
     path: {
@@ -7766,3 +7842,107 @@ export type PatchUserTutorialResponses = {
 };
 
 export type PatchUserTutorialResponse = PatchUserTutorialResponses[keyof PatchUserTutorialResponses];
+
+export type ListWorkspaceLayoutsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/workspace-layouts';
+};
+
+export type ListWorkspaceLayoutsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ListWorkspaceLayoutsError = ListWorkspaceLayoutsErrors[keyof ListWorkspaceLayoutsErrors];
+
+export type ListWorkspaceLayoutsResponses = {
+    200: WorkspaceLayoutsList;
+};
+
+export type ListWorkspaceLayoutsResponse = ListWorkspaceLayoutsResponses[keyof ListWorkspaceLayoutsResponses];
+
+export type CreateWorkspaceLayoutData = {
+    body: WorkspaceLayout;
+    path?: never;
+    query?: never;
+    url: '/user/workspace-layouts';
+};
+
+export type CreateWorkspaceLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    /**
+     * The name is taken or the limit is reached
+     */
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type CreateWorkspaceLayoutError = CreateWorkspaceLayoutErrors[keyof CreateWorkspaceLayoutErrors];
+
+export type CreateWorkspaceLayoutResponses = {
+    201: WorkspaceLayout;
+};
+
+export type CreateWorkspaceLayoutResponse = CreateWorkspaceLayoutResponses[keyof CreateWorkspaceLayoutResponses];
+
+export type DeleteWorkspaceLayoutData = {
+    body?: never;
+    path: {
+        /**
+         * The layout's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/user/workspace-layouts/{id}';
+};
+
+export type DeleteWorkspaceLayoutErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type DeleteWorkspaceLayoutError = DeleteWorkspaceLayoutErrors[keyof DeleteWorkspaceLayoutErrors];
+
+export type DeleteWorkspaceLayoutResponses = {
+    /**
+     * Layout deleted
+     */
+    204: void;
+};
+
+export type DeleteWorkspaceLayoutResponse = DeleteWorkspaceLayoutResponses[keyof DeleteWorkspaceLayoutResponses];
+
+export type UpdateWorkspaceLayoutData = {
+    body: WorkspaceLayoutPatch;
+    path: {
+        /**
+         * The layout's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/user/workspace-layouts/{id}';
+};
+
+export type UpdateWorkspaceLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The name is taken
+     */
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type UpdateWorkspaceLayoutError = UpdateWorkspaceLayoutErrors[keyof UpdateWorkspaceLayoutErrors];
+
+export type UpdateWorkspaceLayoutResponses = {
+    200: WorkspaceLayout;
+};
+
+export type UpdateWorkspaceLayoutResponse = UpdateWorkspaceLayoutResponses[keyof UpdateWorkspaceLayoutResponses];
