@@ -49,7 +49,7 @@ fn a_tagged_task_keeps_its_tags_fields_and_text() {
 
 #[test]
 fn every_field_type_the_editor_saves_is_indexed() {
-    for kind in ["text", "number", "date", "checkbox", "location"] {
+    for kind in FIELD_TYPES {
         let typed = block(
             "p1",
             &[(
@@ -60,6 +60,27 @@ fn every_field_type_the_editor_saves_is_indexed() {
         let indexed = index_block(&typed).expect(kind);
         assert_eq!(indexed.fields[0].kind, kind);
     }
+}
+
+#[test]
+fn a_relation_is_indexed_once_per_block_it_names() {
+    let related = block(
+        "p1",
+        &[(
+            "blockField-%22Project%22",
+            record(
+                0,
+                serde_json::json!({ "name": "Project", "type": "relation", "value": "one two" }),
+            ),
+        )],
+    );
+    let values: Vec<String> = index_block(&related)
+        .expect("indexed")
+        .fields
+        .into_iter()
+        .map(|field| field.value)
+        .collect();
+    assert_eq!(values, ["one", "two"]);
 }
 
 #[test]

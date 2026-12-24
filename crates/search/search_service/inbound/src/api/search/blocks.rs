@@ -21,7 +21,7 @@ use axum::{
 };
 use item_filters::DocumentFilters;
 use opensearch_client::block::{
-    BlockFieldFilter, BlockFieldMatch, BlockHit, BlockSearchArgs, MAX_BLOCK_RESULTS,
+    BlockFieldFilter, BlockFieldMatch, BlockHit, BlockSearchArgs, MAX_BLOCK_OFFSET, MAX_BLOCK_RESULTS,
 };
 use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOnly};
 use rox_db_client::document::get_document_history::DocumentHistoryInfo;
@@ -84,6 +84,9 @@ pub struct BlockQueryRequest {
     /// How many blocks to return, 1 to 100; 100 when left out.
     #[serde(default)]
     pub limit: Option<usize>,
+    /// Where to continue: the `nextOffset` of the previous page.
+    #[serde(default)]
+    pub offset: Option<usize>,
 }
 
 /// A field of a block.
@@ -91,7 +94,9 @@ pub struct BlockQueryRequest {
 pub struct BlockFieldValue {
     /// The field's name.
     pub name: String,
-    /// The field's type: `text`, `number`, `date` or `checkbox`.
+    /// The field's type: `text`, `number`, `date`, `checkbox`,
+    /// `location`, `relation` or `rollup`. A relation repeats, once per block
+    /// it names.
     #[serde(rename = "type")]
     pub kind: String,
     /// The field's value; empty when unset.
@@ -122,10 +127,14 @@ pub struct BlockQueryItem {
 
 /// The blocks a query matched.
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct BlockQueryResponse {
     /// The first matching blocks the caller can read, most recently indexed
     /// first.
     pub items: Vec<BlockQueryItem>,
+    /// Where the next page starts, when there may be one. A page can hold
+    /// fewer blocks than asked for and still not be the last.
+    pub next_offset: Option<usize>,
 }
 
 fn trimmed(values: &[String]) -> Vec<String> {
@@ -141,6 +150,10 @@ fn trimmed(values: &[String]) -> Vec<String> {
 pub(super) fn search_args(request: &BlockQueryRequest) -> Result<BlockSearchArgs, SearchError> {
     let limit = request.limit.unwrap_or(MAX_BLOCK_RESULTS);
     if !(1..=MAX_BLOCK_RESULTS).contains(&limit) {
+        return Err(SearchError::InvalidPageSize);
+    }
+    let offset = request.offset.unwrap_or_default();
+    if offset > MAX_BLOCK_OFFSET {
         return Err(SearchError::InvalidPageSize);
     }
     if request.tags.len() > MAX_CONDITIONS
@@ -177,8 +190,16 @@ pub(super) fn search_args(request: &BlockQueryRequest) -> Result<BlockSearchArgs
         fields,
         text: request.text.clone(),
         size: limit,
+        offset,
         ..Default::default()
     })
+}
+
+/// Where the page after `args` starts, given how many hits it had: none after
+/// a short page, or past the results the index can reach.
+pub(super) fn next_offset(args: &BlockSearchArgs, hits: usize) -> Option<usize> {
+    let next = args.offset + args.size;
+    (hits >= args.size && next <= MAX_BLOCK_OFFSET).then_some(next)
 }
 
 /// The hits the caller may see: of documents that exist, are not in the
@@ -260,6 +281,8 @@ pub async fn handler<Adapters: SearchAdapters>(
     args.ids_only = allowed.ids_only;
     let result = ctx.opensearch_client.search_blocks(&args).await?;
 
+    let next_offset = next_offset(&args, result.hits.len());
+
     let mut document_ids: Vec<String> = result
         .hits
         .iter()
@@ -290,5 +313,6 @@ pub async fn handler<Adapters: SearchAdapters>(
     .collect();
     Ok(Json(BlockQueryResponse {
         items: admit(result.hits, user_id, &documents, &shared),
+        next_offset,
     }))
 }

@@ -138,3 +138,30 @@ fn limits_outside_one_to_a_hundred_are_refused() {
         MAX_BLOCK_RESULTS
     );
 }
+
+#[test]
+fn a_full_page_continues_and_a_short_one_ends_the_query() {
+    let request = BlockQueryRequest {
+        limit: Some(50),
+        offset: Some(100),
+        ..Default::default()
+    };
+    let Ok(args) = search_args(&request) else {
+        panic!("a page inside the window is valid");
+    };
+    assert_eq!((args.offset, args.size), (100, 50));
+    assert_eq!(next_offset(&args, 50), Some(150));
+    assert_eq!(next_offset(&args, 49), None);
+    let last = BlockSearchArgs {
+        offset: MAX_BLOCK_OFFSET,
+        ..args
+    };
+    assert_eq!(next_offset(&last, 50), None);
+    assert!(
+        search_args(&BlockQueryRequest {
+            offset: Some(MAX_BLOCK_OFFSET + 1),
+            ..Default::default()
+        })
+        .is_err()
+    );
+}

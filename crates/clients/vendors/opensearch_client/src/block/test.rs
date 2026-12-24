@@ -14,6 +14,16 @@ fn task(node_id: &str) -> IndexedBlock {
     }
 }
 
+#[test]
+fn a_page_starts_after_the_blocks_it_skips_and_inside_the_index_window() {
+    let from = |offset| {
+        search_body(&BlockSearchArgs { offset, ..args() }).expect("body")["from"].clone()
+    };
+    assert_eq!(from(0), 0);
+    assert_eq!(from(200), 200);
+    assert_eq!(from(1_000_000), MAX_BLOCK_OFFSET);
+}
+
 fn args() -> BlockSearchArgs {
     BlockSearchArgs {
         user_id: "user-1".to_owned(),

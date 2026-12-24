@@ -21,13 +21,17 @@ mod test;
 
 /// The most blocks one query returns.
 pub const MAX_BLOCK_RESULTS: usize = 100;
+/// The furthest into the matching blocks a query can start. The index refuses
+/// a page that ends past its first 10,000 results.
+pub const MAX_BLOCK_OFFSET: usize = 10_000 - MAX_BLOCK_RESULTS;
 
 /// A field of a block: a name, its declared type and its value as text.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct IndexedBlockField {
     /// The field's name.
     pub name: String,
-    /// The field's declared type (`text`, `number`, `date`, `checkbox`).
+    /// The field's declared type (`text`, `number`, `date`, `checkbox`,
+    /// `location`, `relation`, `rollup`).
     #[serde(rename = "type")]
     pub kind: String,
     /// The field's value as text; empty when unset.
@@ -101,6 +105,8 @@ pub struct BlockSearchArgs {
     pub text: Option<String>,
     /// How many blocks to return, at most [`MAX_BLOCK_RESULTS`].
     pub size: usize,
+    /// How many matching blocks to skip, at most [`MAX_BLOCK_OFFSET`].
+    pub offset: usize,
 }
 
 /// A block a query matched.
@@ -232,6 +238,7 @@ pub(crate) fn search_body(args: &BlockSearchArgs) -> Option<serde_json::Value> {
     }
     Some(serde_json::json!({
         "size": args.size.min(MAX_BLOCK_RESULTS),
+        "from": args.offset.min(MAX_BLOCK_OFFSET),
         "track_total_hits": true,
         "query": { "bool": query },
         "sort": [

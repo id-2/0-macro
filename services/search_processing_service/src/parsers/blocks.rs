@@ -18,7 +18,11 @@ const MAX_VALUE_UNITS: usize = 2048;
 const MAX_NODE_ID_CHARS: usize = 64;
 /// `Number.MAX_SAFE_INTEGER`: the editor ignores records placed further out.
 const MAX_SAFE_POSITION: i64 = (1 << 53) - 1;
-const FIELD_TYPES: [&str; 5] = ["text", "number", "date", "checkbox", "location"];
+const FIELD_TYPES: [&str; 7] = [
+    "text", "number", "date", "checkbox", "location", "relation", "rollup",
+];
+/// A field naming other blocks: their object ids, separated by spaces.
+const RELATION: &str = "relation";
 
 /// The block's tags and fields, or `None` when it has neither, its id cannot
 /// name an object, or a record is malformed: the editor then shows the block
@@ -34,7 +38,10 @@ pub fn index_block(block: &PropertyBlock) -> Option<IndexedBlock> {
     let fields: Vec<IndexedBlockField> = records(block, FIELD_GROUP)?
         .into_iter()
         .map(field)
-        .collect::<Option<_>>()?;
+        .collect::<Option<Vec<_>>>()?
+        .into_iter()
+        .flat_map(per_related_block)
+        .collect();
     if tags.is_empty() && fields.is_empty() {
         return None;
     }
@@ -81,6 +88,22 @@ fn utf16_len(value: &str) -> usize {
 fn name(value: &str) -> Option<&str> {
     let value = value.trim();
     (!value.is_empty() && utf16_len(value) <= MAX_NAME_UNITS).then_some(value)
+}
+
+/// A relation as one field per block it names, so that a query for one of
+/// them matches. Other fields, and an empty relation, stay as they are.
+fn per_related_block(field: IndexedBlockField) -> Vec<IndexedBlockField> {
+    if field.kind != RELATION || field.value.trim().is_empty() {
+        return vec![field];
+    }
+    field
+        .value
+        .split_whitespace()
+        .map(|target| IndexedBlockField {
+            value: target.to_owned(),
+            ..field.clone()
+        })
+        .collect()
 }
 
 fn field(value: Value) -> Option<IndexedBlockField> {
