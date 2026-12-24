@@ -1,4 +1,5 @@
 export { InputActionButton } from './ActionButton';
+export { AssignAgentsMenu } from './AssignAgentsMenu';
 export { Attachments } from './Attachments';
 export { createInputAttachmentTracker } from './attachment-tracker';
 export { ChannelInput } from './ChannelInput';
@@ -35,6 +36,7 @@ export { Root } from './Root';
 export { SendAction } from './SendAction';
 export { ThreadInput } from './ThreadInput';
 export type {
+  ChannelInputHandle,
   ChannelInputMode,
   InputActionEvent,
   InputAttachmentData,
