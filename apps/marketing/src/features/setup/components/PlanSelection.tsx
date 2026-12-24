@@ -1,5 +1,7 @@
 import type { JSX } from 'solid-js';
 import {
+  canPurchase,
+  catalogPlan,
   catalogRow,
   PLAN_CATALOG,
   PLAN_PRICES,
@@ -42,7 +44,9 @@ export function PlanSelection(props: {
 
       <ContinueButton
         label={`Start ${PRO_TRIAL_DAYS} day trial`}
-        disabled={props.disabled}
+        disabled={
+          props.disabled || !canPurchase(catalogPlan(PLAN_CATALOG, 'pro'))
+        }
         onClick={props.onContinue}
       />
       <p class="mx-auto mt-3 max-w-52 text-center text-xs leading-5 text-ink-extra-muted">

@@ -21,6 +21,11 @@ import {
 function PlanCard(props: { plan: CatalogPlan }) {
   const price = () => planPriceLabel(props.plan);
   const available = () => props.plan.availability === 'available';
+  // A note may name an offer, such as free days, so it needs a known price.
+  const note = () => {
+    if (!available()) return PLAN_UNAVAILABLE;
+    return canPurchase(props.plan) ? props.plan.note : undefined;
+  };
   return (
     <article
       class="pricing-plan"
@@ -29,7 +34,7 @@ function PlanCard(props: { plan: CatalogPlan }) {
     >
       <div class="pricing-plan-name">
         <h2 id={`pricing-plan-${props.plan.id}`}>{props.plan.name}</h2>
-        <p>{available() ? props.plan.note : PLAN_UNAVAILABLE}</p>
+        <Show when={note()}>{(text) => <p>{text()}</p>}</Show>
         <Show when={props.plan.service}>
           {(service) => <p class="pricing-plan-service">{service()}</p>}
         </Show>

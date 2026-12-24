@@ -5,12 +5,6 @@
  * `pricing-comparison.ts`.
  *
  * The website cannot import app modules, so check a change against the app's
- * own definitions: prices and limits in `apps/web/src/features/paywall/plans.ts`
- * and `apps/web/src/features/onboarding/core/plan-comparison.ts`, active
- * routines in `crates/ai/routines/scheduled_action/core/src/routine_limit.rs`,
- * the email footer in `apps/web/src/features/email-compose/core/constants.ts`.
- *
- * The website cannot import app modules, so check a change against the app's
  * own definitions: prices in `apps/web/src/features/paywall/plans.ts`, limits
  * in `apps/web/src/features/onboarding/core/plan-comparison.ts`, active
  * routines in `crates/ai/routines/scheduled_action/core/src/routine_limit.rs`,
@@ -342,7 +336,9 @@ export const PLAN_CATALOG: PlanCatalog<PlanId> = {
 function publishedPrice(id: PlanId) {
   const { price } = catalogPlan(PLAN_CATALOG, id);
   if (price.status !== 'confirmed')
-    throw new Error(`Plan ${id} has no confirmed price to quote`);
+    throw new Error(
+      `Plan ${id} has no confirmed price, but pages quote it: remove those quotes first`
+    );
   return {
     monthly: formatUsd(price.monthlyCents),
     annual: formatUsd(price.annualMonthlyCents ?? price.monthlyCents),
@@ -350,7 +346,11 @@ function publishedPrice(id: PlanId) {
   };
 }
 
-/** Prices quoted in copy and used by the calculators. */
+/**
+ * Prices quoted in sentences and used by the calculators. Those need an amount,
+ * so making one of these plans `unconfirmed` stops the build until its quotes
+ * are removed.
+ */
 export const PLAN_PRICES = {
   pro: publishedPrice('pro'),
   business: publishedPrice('business'),

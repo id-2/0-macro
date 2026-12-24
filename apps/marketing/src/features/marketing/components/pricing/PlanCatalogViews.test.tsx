@@ -33,7 +33,7 @@ const plan = (
 const FIXTURE: PlanCatalog<PlanId> = {
   plans: [
     plan('free', { price: { status: 'free' }, service: null }),
-    plan('pro', { price: { status: 'unconfirmed' } }),
+    plan('pro', { price: { status: 'unconfirmed' }, note: '30 days free' }),
     plan('business', { availability: 'unavailable' }),
     plan('max', {}),
   ],
