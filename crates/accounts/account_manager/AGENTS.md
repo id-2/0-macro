@@ -32,5 +32,8 @@ Not here: authenticating with a manager credential → `rox_authorization`
 - The card carries only the grant id (anyone can type message markup) and
   reads everything it shows from the server, which answers only the two
   accounts.
+- The credential also stops, without being revoked, while the managed person
+  keeps any email or document from the agent
+  (`docs/design/agent-object-access.md`), and with it calendar and the rest.
 - Revocation stops the credential at once but doesn't undo what the manager
   already created (routines, webhooks).
