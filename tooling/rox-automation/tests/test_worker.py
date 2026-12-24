@@ -16,6 +16,7 @@ import threading
 import time
 import unittest
 from contextlib import redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,7 +25,7 @@ if TESTS_DIR not in sys.path:
     sys.path.insert(0, TESTS_DIR)
 
 from rox_automation.config import Config
-from rox_automation.github_client import GitHubClient
+from rox_automation.github_client import GitHubClient, GitHubIssue
 from rox_automation.linear_client import LinearClient
 from rox_automation.review_gate import PRIVACY_CHECK_NAME, evaluate, main as review_gate_main
 from rox_automation.review_queue import main as review_queue_main, release_slot, run_release_command
@@ -759,6 +760,32 @@ class ReviewGateTests(unittest.TestCase):
         github.after_reviews = lambda: github.pull.update(body="edited text")
         self.assertEqual(self._evaluate(github).blockers, ("changed_while_reading",))
 
+    def test_hold_label_added_during_the_read_blocks(self) -> None:
+        github = FakeReviewGitHub()
+        github.after_reviews = lambda: github.pull.update(labels=[{"name": "Needs-Human"}])
+        self.assertEqual(self._evaluate(github).blockers, ("changed_while_reading",))
+
+    def test_privacy_run_started_after_the_merge_can_only_block(self) -> None:
+        later = "2026-01-01T13:00:00Z"
+        github = FakeReviewGitHub()
+        github.merge()
+        in_time = github.run(1, "success")
+        for conclusion, result in (("failure", "failure"), (None, "queued")):
+            with self.subTest(result):
+                github.runs[HEAD_A] = [
+                    github.run(3, "success", at=later),
+                    github.run(2, conclusion, at=later),
+                    in_time,
+                ]
+                self.assertEqual(
+                    self._evaluate(github).blockers,
+                    (f"check:{PRIVACY_CHECK_NAME}:{result}",),
+                )
+        github.runs[HEAD_A] = [github.run(2, "success", at=later), in_time]
+        self.assertTrue(self._evaluate(github).passed)
+        github.runs[HEAD_A] = [github.run(2, "success", at=later), github.run(1, "failure")]
+        self.assertFalse(self._evaluate(github).passed)
+
     def test_evidence_that_appeared_after_the_merge_does_not_count(self) -> None:
         later = "2026-01-01T13:00:00Z"
         github = FakeReviewGitHub()
@@ -889,7 +916,10 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertEqual(self.orch.reconcile_once(), 0)
         self.assertEqual(self.releases, [MERGE_SHA])
         self.assertEqual(self.spawned, self.keys[:2])
-        self.assertEqual(self.store.find_task_by_key(self.keys[0]).status, "released")
+        # The release does not acknowledge the operator's pending Linear update.
+        self.assertEqual(
+            self.store.find_task_by_key(self.keys[0]).status, "linear_sync_required"
+        )
 
     def test_unaccepted_review_states_hold_the_queue(self) -> None:
         self._publish_first()
@@ -949,6 +979,29 @@ class ReviewQueueTests(unittest.TestCase):
         issue["labels"]["nodes"].append(ready)
         self.assertEqual(self._deliver(), "release_started")
 
+    def test_github_task_keeps_needing_its_own_approval(self) -> None:
+        self._publish_first()
+        issue = GitHubIssue(5, "t", "b", "u", "open", ("ready-for-agent",), "id-2", "OWNER")
+        cases = (
+            ("github", {"labels": ()}, False, ["task_approval_withdrawn"]),
+            ("github", {"labels": ()}, True, ["task_approval_withdrawn"]),
+            ("github", {"state": "closed"}, False, ["task_closed"]),
+            ("github", {"state": "closed"}, True, []),
+            ("linear", {"labels": ()}, False, []),
+        )
+        queue, step = self.orch.review_queue, self.store.open_review_step()
+        task = self.store.find_task_by_key(self.keys[0])
+        for source, change, merged, expected in cases:
+            tracked = replace(task, source=source, github_issue_number=5)
+            with (
+                self.subTest(source=source, change=change, merged=merged),
+                patch.object(self.store, "find_task_by_key", return_value=tracked),
+                patch.object(
+                    self.orch.github, "get_issue", return_value=replace(issue, **change)
+                ),
+            ):
+                self.assertEqual(queue._task_blockers(step, merged=merged), expected)
+
     def test_abandoned_publication_can_be_dismissed_after_its_lease(self) -> None:
         self.assertEqual(self.orch.reconcile_once(), 1)
         key = self.keys[0]
@@ -987,7 +1040,11 @@ class ReviewQueueTests(unittest.TestCase):
     def test_one_merge_sha_is_released_for_one_task_only(self) -> None:
         self._publish_first()
         self.assertTrue(self.store.claim_release(self.keys[0], HEAD_A, MERGE_SHA, "{}"))
+        self.store._conn.execute(
+            "UPDATE canonical_tasks SET status = 'in_review' WHERE pr_number = 7"
+        )
         self.assertTrue(self.store.finish_release(self.keys[0], MERGE_SHA, None))
+        self.assertEqual(self.store.find_task_by_key(self.keys[0]).status, "released")
         self.assertEqual(self.orch.reconcile_once(), 1)
         worker = self.store.find_task_by_key(self.keys[1]).worker_id
         self.store.begin_publication(self.keys[1], worker)
@@ -1089,6 +1146,29 @@ class ReleaseCommandTests(unittest.TestCase):
             self._run("import signal; signal.pause()", timeout=1), "release_timed_out"
         )
 
+    def test_timeout_also_kills_a_child_that_outlives_its_wrapper(self) -> None:
+        ready = f"{self.db_path}.child"
+        child = (
+            "import os, signal, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            f"open({ready!r}, 'w').write(str(os.getpid()))\n"
+            "time.sleep(60)\n"
+        )
+        script = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
+        self.assertEqual(self._run(script, timeout=3), "release_timed_out")
+        pid = int(Path(ready).read_text())
+
+        def running() -> bool:
+            state = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
+            ).stdout.strip()
+            return bool(state) and not state.startswith("Z")
+
+        deadline = time.monotonic() + 5
+        while running() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(running())
+
     def test_release_that_outlived_the_daemon_blocks_release_and_dismissal(self) -> None:
         AutomationStore(self.db_path).close()
         with release_slot(Config(db_path=self.db_path)) as slot:
@@ -1114,6 +1194,22 @@ class ReleaseCommandTests(unittest.TestCase):
         started = time.monotonic()
         self.assertEqual(self._run(script), "verification_missing")
         self.assertLess(time.monotonic() - started, 10)
+
+    def test_status_and_dismiss_work_while_the_release_settings_are_broken(self) -> None:
+        AutomationStore(self.db_path).close()
+        env = {
+            "ROX_AUTO_DB_PATH": self.db_path,
+            "ROX_REVIEW_SEQUENCE": "true",
+            "ROX_RELEASE_CMD": "no-such-command",
+        }
+        dismiss = ["dismiss", "--task", "any", "--reason", "test"]
+        with (
+            patch.dict(os.environ, env),
+            patch.object(AutomationStore, "dismiss_review_step", return_value=True),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(review_queue_main(["status"]), 0)
+            self.assertEqual(review_queue_main(dismiss), 0)
 
     def test_status_refuses_a_missing_database(self) -> None:
         with (

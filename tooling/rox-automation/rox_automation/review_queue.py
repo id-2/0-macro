@@ -69,8 +69,13 @@ def run_release_command(config: Config, receipt: GateReceipt) -> str | None:
             try:
                 process.wait(timeout=STOP_GRACE_SECONDS)
             except subprocess.TimeoutExpired:
+                pass
+            # The leader can exit before its children, so kill the whole group regardless.
+            try:
                 os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
+            except ProcessLookupError:
+                pass
+            process.wait()
             return "release_timed_out"
 
         if process.returncode != 0:
@@ -176,7 +181,7 @@ class ReviewQueue:
         if receipt.head_ref != step.branch_name:
             blockers.append("different_branch")
         if not blockers:
-            blockers += self._task_blockers(step)
+            blockers += self._task_blockers(step, merged=receipt.merged)
 
         if blockers:
             self.store.hold_review(step.canonical_key, ",".join(blockers))
@@ -200,15 +205,23 @@ class ReviewQueue:
         )
         return outcome
 
-    def _task_blockers(self, step: ReviewStep) -> list[str]:
+    def _task_blockers(self, step: ReviewStep, *, merged: bool) -> list[str]:
         """A hold set after the PR opened still stops the merge and the release."""
         task = self.store.find_task_by_key(step.canonical_key)
         if task is None:
             return ["task_missing"]
         if task.github_issue_number is not None:
-            issue_labels = {name.lower() for name in self.github.get_issue(task.github_issue_number).labels}
-            if HOLD_LABEL in issue_labels:
+            github_issue = self.github.get_issue(task.github_issue_number)
+            issue_labels = {name.lower() for name in github_issue.labels}
+            if issue_labels & {HOLD_LABEL, self.config.linear_needs_human_label.lower()}:
                 return ["task_needs_human"]
+            # As in the worker, a one-way mirror does not grant or revoke Linear approval.
+            if task.source == "github":
+                if "ready-for-agent" not in issue_labels:
+                    return ["task_approval_withdrawn"]
+                # The merge itself may close the issue.
+                if github_issue.state != "open" and not merged:
+                    return ["task_closed"]
         if task.linear_issue_id is None:
             return []
 
@@ -283,7 +296,8 @@ def main(argv: list[str] | None = None) -> int:
     dismiss.add_argument("--reason", required=True)
     args = parser.parse_args(argv)
 
-    config = Config.from_env()
+    # A held step must stay inspectable while the reviewer or release settings are broken.
+    config = Config.from_env({**os.environ, "ROX_REVIEW_SEQUENCE": "false"})
     if not Path(config.db_path).is_file():
         # Opening a wrong path would create an empty database that reads as a free queue.
         parser.error("no automation database; set ROX_AUTO_DB_PATH to the daemon's file")

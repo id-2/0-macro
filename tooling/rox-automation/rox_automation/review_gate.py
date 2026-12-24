@@ -58,6 +58,10 @@ def _login(raw: dict[str, Any]) -> str:
     return str((raw.get("user") or {}).get("login") or "").lower()
 
 
+def _on_hold(pull: dict[str, Any]) -> bool:
+    return HOLD_LABEL in {str(label.get("name")).lower() for label in pull.get("labels") or []}
+
+
 def _identity(pull: dict[str, Any]) -> tuple[Any, ...]:
     """The fields that must not change while the evidence is being read."""
     return (
@@ -69,6 +73,7 @@ def _identity(pull: dict[str, Any]) -> tuple[Any, ...]:
         pull.get("merged_at"),
         pull.get("title"),
         pull.get("body"),
+        _on_hold(pull),
     )
 
 
@@ -88,7 +93,7 @@ def _pull_blockers(
         blockers.append("foreign_repository")
     if pull["base"]["ref"] != base:
         blockers.append("different_base_branch")
-    if HOLD_LABEL in {str(label.get("name")).lower() for label in pull.get("labels") or []}:
+    if _on_hold(pull):
         blockers.append("needs_human")
     if pull.get("draft") is not False:
         blockers.append("draft")
@@ -133,7 +138,6 @@ def _privacy_receipt(
         if run.get("name") == PRIVACY_CHECK_NAME
         and (run.get("app") or {}).get("slug") == ACTIONS_APP_SLUG
         and run.get("head_sha") == sha
-        and (cutoff is None or not run.get("started_at") or run["started_at"] <= cutoff)
     ]
     if page["total_count"] > len(page["check_runs"]):
         return CheckReceipt(PRIVACY_CHECK_NAME, sha, "too_many_runs", None, None)
@@ -141,7 +145,13 @@ def _privacy_receipt(
         return CheckReceipt(PRIVACY_CHECK_NAME, sha, "missing", None, None)
 
     # Editing the PR text starts another run on the same head, so only the newest one counts.
-    newest = max(runs, key=lambda run: run["id"])
+    # A run that started after the merge may cover an edit made before it: it can block, never pass.
+    late = [run for run in runs if cutoff is not None and (run.get("started_at") or "") > cutoff]
+    late_failures = [run for run in late if run.get("conclusion") != "success"]
+    in_time = [run for run in runs if run not in late]
+    if not late_failures and not in_time:
+        return CheckReceipt(PRIVACY_CHECK_NAME, sha, "missing", None, None)
+    newest = max(late_failures or in_time, key=lambda run: run["id"])
     completed_at = newest.get("completed_at")
     result = (
         newest.get("conclusion")
@@ -211,8 +221,8 @@ def evaluate(
 ) -> GateReceipt:
     """Read the current head and everything that must have passed on it.
 
-    For a merged PR only evidence that existed at the merge counts, so neither a later
-    pass nor a later text edit can change the verdict.
+    For a merged PR only evidence that existed at the merge can pass it. A privacy run that
+    started later still blocks unless it succeeds, because it may cover an earlier edit.
     """
     pull = github.get_pull_request(pr_number)
     head_sha = pull["head"]["sha"]

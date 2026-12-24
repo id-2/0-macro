@@ -72,11 +72,13 @@ All of these must hold on the current head:
 
 A missing, queued, skipped, cancelled or failed check blocks, and so does an
 unreadable answer, or a push or text edit during the read. A text edit just
-before the read can still pass until GitHub lists the check run it started. For a merged PR only evidence from
-before the merge counts. GitHub itself does not enforce this gate unless the
-`main` ruleset requires the checks. A PR that edits `.github/` can change what
-its own checks run, so its reviewer must read those files. The gate does
-not notice a reviewer who pushed to the branch and then approved it.
+before the read can still pass until GitHub lists the check run it started. For a
+merged PR only evidence from before the merge can pass it; a privacy run that
+started later blocks unless it succeeds. Check runs belong to a commit, so a
+second PR with the same head shares them. GitHub itself does not enforce this
+gate unless the `main` ruleset requires the checks. A PR that edits `.github/`
+can change what its own checks run, so its reviewer must read those files. The
+gate does not notice a reviewer who pushed to the branch and then approved it.
 
 ### Review, merge, release, next task
 
@@ -87,10 +89,14 @@ With `ROX_REVIEW_SEQUENCE=true` the daemon runs one task at a time:
 2. When the gate passes, the step becomes `accepted`. A new push, a change
    request or a `needs-human` label on the PR, its GitHub issue or its Linear
    issue withdraws that. So does cancelling the Linear issue or removing its
-   ready label. A person merges the PR; the daemon never does.
+   ready label. For a task that came from GitHub, so does removing that issue's
+   ready label, or closing it before the merge. An edit to the task text does
+   not: the reviewer approves the code, not the task. A person merges the PR;
+   the daemon never does.
 3. After the merge the gate is read again for the merged head. The merge SHA is
    claimed in SQLite, then `ROX_RELEASE_CMD` starts once.
-4. A verified release closes the step and starts one next task.
+4. A verified release closes the step and starts one next task. A task marked
+   `linear_sync_required` keeps that mark: a person still updates Linear.
 
 Webhooks only say that something changed; the verdict always comes from GitHub,
 so a duplicate delivery does nothing. The reconciler repeats the read every

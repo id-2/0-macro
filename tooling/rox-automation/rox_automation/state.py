@@ -568,8 +568,10 @@ class AutomationStore:
                 ("release_failed" if failure else "released", failure, now, canonical_key, merge_sha),
             )
             if cur.rowcount == 1 and failure is None:
+                # "linear_sync_required" stays: a release does not do the operator's Linear update.
                 self._conn.execute(
-                    "UPDATE canonical_tasks SET status = 'released', updated_at = ? WHERE canonical_key = ?",
+                    "UPDATE canonical_tasks SET status = 'released', updated_at = ? "
+                    "WHERE canonical_key = ? AND status = 'in_review'",
                     (now, canonical_key),
                 )
             return cur.rowcount == 1
