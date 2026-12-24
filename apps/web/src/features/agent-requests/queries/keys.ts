@@ -4,4 +4,7 @@ import { createQueryKeys } from '@lukemorales/query-key-factory';
 export const agentRequestKeys = createQueryKeys('agentRequests', {
   state: (scope: string, requestId: string) => [scope, requestId],
   approval: (scope: string, requestId: string) => [scope, requestId],
+  /** The viewer's open object access requests; no team is involved. */
+  objectAccess: (scope: string) => [scope],
+  messageSubject: (scope: string, messageId: string) => [scope, messageId],
 });

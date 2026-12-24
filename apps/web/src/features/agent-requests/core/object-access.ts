@@ -1,4 +1,3 @@
-import { match } from 'ts-pattern';
 import { z } from 'zod';
 
 export type ObjectKind = 'email_message' | 'document';
@@ -90,6 +89,21 @@ export function decodeObjectAccessRequests(
   });
 }
 
+const Answered = z.object({
+  id: z.string(),
+  status: z.enum(['approved', 'denied']),
+});
+
+/** The status an answer to `requestId` left it in. */
+export function decodeAnswerStatus(
+  body: unknown,
+  requestId: string
+): { status: string } | undefined {
+  const parsed = Answered.safeParse(body);
+  if (!parsed.success || parsed.data.id !== requestId) return undefined;
+  return { status: parsed.data.status };
+}
+
 /** A fragment as a translation key and its values. */
 export type FragmentLabel = {
   key: 'fragmentBody' | 'fragmentAttachment' | 'fragmentRange';
@@ -98,20 +112,11 @@ export type FragmentLabel = {
 
 /** The fragment as a translation key and its values. */
 export function fragmentLabel(fragment: ObjectFragment): FragmentLabel {
-  return match(fragment)
-    .returnType<FragmentLabel>()
-    .with({ part: 'body' }, () => ({ key: 'fragmentBody', values: {} }))
-    .with({ part: 'attachment' }, (f) => ({
-      key: 'fragmentAttachment',
-      values: { id: f.attachmentId },
-    }))
-    .otherwise(
-      (f): FragmentLabel =>
-        'range' in f
-          ? {
-              key: 'fragmentRange',
-              values: { start: f.range.start, end: f.range.end },
-            }
-          : { key: 'fragmentBody', values: {} }
-    );
+  if ('range' in fragment) {
+    const { start, end } = fragment.range;
+    return { key: 'fragmentRange', values: { start, end } };
+  }
+  if (fragment.part === 'attachment')
+    return { key: 'fragmentAttachment', values: { id: fragment.attachmentId } };
+  return { key: 'fragmentBody', values: {} };
 }

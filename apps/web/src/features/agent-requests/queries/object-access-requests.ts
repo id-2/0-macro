@@ -1,56 +1,89 @@
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
-import { type ObjectLike, throwOnErr } from '@core/util/result';
-import { createQueryKeys } from '@lukemorales/query-key-factory';
-import { queryClient } from '@queries/client';
-import { useMutation, useQuery } from '@tanstack/solid-query';
-import type { Accessor } from 'solid-js';
+import { throwOnErr } from '@core/util/result';
+import { emailClient } from '@service-email/client';
+import { type QueryClient, queryOptions } from '@tanstack/solid-query';
+import type { Result } from 'neverthrow';
+import type { RequestFailure } from '../context/agent-requests-context';
 import {
+  decodeAnswerStatus,
   decodeObjectAccessRequests,
   type ObjectAccessRequest,
 } from '../core/object-access';
-
-const keys = createQueryKeys('agent-object-access', {
-  /** The viewer's own open requests; their id keeps two accounts apart. */
-  open: (viewer: string) => ({ queryKey: [viewer] }),
-});
+import { agentRequestKeys } from './keys';
+import {
+  createStateRoutes,
+  type RequestScope,
+  requestPath,
+} from './state-routes';
 
 const ROOT = `${SERVER_HOSTS['document-storage-service']}/agent-requests/object-access/requests`;
 
 /** Agents' open asks for access to the viewer's objects, newest first. */
-export function useObjectAccessRequests(viewer: Accessor<string>) {
-  return useQuery(() => ({
-    queryKey: keys.open(viewer()).queryKey,
+export function objectAccessRequestsQueryOptions(scopeKey: string) {
+  return queryOptions({
+    queryKey: agentRequestKeys.objectAccess(scopeKey).queryKey,
     queryFn: async ({ signal }) =>
       decodeObjectAccessRequests(
         await throwOnErr(() =>
           fetchWithToken<unknown[]>(ROOT, { method: 'GET', signal })
         )
       ),
-  }));
+  });
+}
+
+/** The subject of one of the viewer's own messages; `''` when it has none. */
+export function messageSubjectQueryOptions(
+  scopeKey: string,
+  messageId: string
+) {
+  return queryOptions({
+    queryKey: agentRequestKeys.messageSubject(scopeKey, messageId).queryKey,
+    queryFn: async () => {
+      const message = await throwOnErr(() =>
+        emailClient.getMessage({ message_id: messageId })
+      );
+      return message.subject ?? '';
+    },
+    retry: false,
+  });
 }
 
 /**
- * Approves or denies one request. Approval grants what was asked for the
- * request's task only; either way it leaves the list.
+ * Answers one request. An answer the server took, or one it says is already
+ * settled or gone, takes the request off the list; any other failure leaves
+ * it there to answer again.
  */
-export function useAnswerObjectAccessRequest(viewer: Accessor<string>) {
-  return useMutation(() => ({
-    mutationFn: (answer: { id: string; approve: boolean }) =>
-      throwOnErr(() =>
-        fetchWithToken<ObjectLike>(
-          `${ROOT}/${encodeURIComponent(answer.id)}/${answer.approve ? 'approve' : 'deny'}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: answer.approve ? '{}' : undefined,
-          }
-        )
-      ),
-    onSettled: (_, __, answer) =>
-      queryClient.setQueryData<ObjectAccessRequest[]>(
-        keys.open(viewer()).queryKey,
-        (open) => open?.filter((request) => request.id !== answer.id)
-      ),
-  }));
+export async function answerObjectAccessRequest(
+  queryClient: Pick<QueryClient, 'setQueryData'>,
+  scopeKey: string,
+  scope: RequestScope,
+  requestId: string,
+  approve: boolean
+): Promise<Result<{ status: string }, RequestFailure>> {
+  const routes = createStateRoutes({
+    root: ROOT,
+    headers: {},
+    scope,
+    decode: decodeAnswerStatus,
+  });
+  const result = await routes.call(
+    approve
+      ? 'agent_requests.object_access_approve'
+      : 'agent_requests.object_access_deny',
+    requestId,
+    `${requestPath(requestId)}/${approve ? 'approve' : 'deny'}`,
+    'POST',
+    {}
+  );
+
+  const settled =
+    result.isOk() || result.error === 'conflict' || result.error === 'gone';
+  if (settled) {
+    queryClient.setQueryData<ObjectAccessRequest[]>(
+      agentRequestKeys.objectAccess(scopeKey).queryKey,
+      (open) => open?.filter((request) => request.id !== requestId)
+    );
+  }
+  return result;
 }

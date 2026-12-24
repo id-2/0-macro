@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decodeObjectAccessRequests, fragmentLabel } from './object-access';
+import {
+  decodeAnswerStatus,
+  decodeObjectAccessRequests,
+  fragmentLabel,
+} from './object-access';
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: 'r1',
-  agentId: 'macro|agent@example.test',
+  agentId: 'agent-1',
   objectKind: 'email_message',
   objectId: 'm1',
   level: 'read_fragment',
@@ -22,7 +26,7 @@ describe('decodeObjectAccessRequests', () => {
     expect(decodeObjectAccessRequests([row()])).toEqual([
       {
         id: 'r1',
-        agentId: 'macro|agent@example.test',
+        agentId: 'agent-1',
         objectKind: 'email_message',
         objectId: 'm1',
         level: 'read_fragment',
@@ -59,5 +63,17 @@ describe('decodeObjectAccessRequests', () => {
       key: 'fragmentRange',
       values: { start: 3, end: 9 },
     });
+  });
+});
+
+describe('decodeAnswerStatus', () => {
+  it('accepts only an answer to the request that was asked about', () => {
+    expect(decodeAnswerStatus(row({ status: 'approved' }), 'r1')).toEqual({
+      status: 'approved',
+    });
+    expect(decodeAnswerStatus(row({ status: 'approved' }), 'r2')).toBe(
+      undefined
+    );
+    expect(decodeAnswerStatus(row({ status: 'open' }), 'r1')).toBe(undefined);
   });
 });
