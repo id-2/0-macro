@@ -9,10 +9,6 @@ import { createAgentRosterSource } from '@app/features/agents-view/queries/agent
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
 import { FeedDockPanel } from '@app/features/feed/FeedDockPanel';
-import {
-  defineQueryFilters,
-  soupInputFromQuery,
-} from '@app/features/next-soup/filters/filter-store';
 import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
@@ -50,7 +46,6 @@ import {
   QUICK_ACCESS_FEED_OPTIONS,
   useSoupItemsQuery,
 } from '@queries/soup/items';
-import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
 import { Skeleton } from '@ui';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { createMemo, For, onMount, Show, Suspense } from 'solid-js';
@@ -71,6 +66,7 @@ import {
   HomeViewProvider,
   useHomeView,
 } from './home-view-context';
+import { HOME_BENTO_INPUT } from './queries/home-bento-query';
 import { homeTour } from './tour';
 import type { HomeViewStateOptions } from './types';
 
@@ -378,28 +374,6 @@ export function HomeDetailRouteView() {
     </Suspense>
   );
 }
-
-/** The latest items of every kind a Home widget lists. */
-const HOME_BENTO_INPUT: SoupInitialInput = soupInputFromQuery(
-  defineQueryFilters(
-    {},
-    {
-      skipTargets: [
-        'df',
-        'ef',
-        'chanf',
-        'cf',
-        'if',
-        'callf',
-        'calf',
-        'ccf',
-        'crmf',
-        'asf',
-      ],
-    }
-  ),
-  { limit: 100, sort: { method: 'UPDATED_AT' } }
-).initial;
 
 function formatShortAge(value: EntityData['updatedAt']): string | undefined {
   if (!value) return undefined;
