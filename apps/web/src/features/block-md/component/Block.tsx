@@ -1,5 +1,6 @@
 import { markdownEntityFromMetadata } from '@app/features/entity-appearance/queries/document-appearance';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { createSearchParams, useSplitRouter } from '@app/lib/split-router';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { SidePanel } from '@components/app/side-panel';
@@ -220,17 +221,48 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
                   notificationSource={notificationSource}
                   documentId={documentId}
                 />
-                <MarkdownDocumentContent
-                  hotkeyScope={blockHotkeyScopeSignal.get()}
-                  autoFocus={canAutofocus && !navigatedFromJK()}
-                  doInitialSync={data()?.doInitialSync}
-                  optimisticSnapshot={props.optimisticSnapshot}
-                  loadCachedSnapshot={() =>
-                    loadMarkdownCachedSnapshot(documentId)
+                <Show
+                  when={kind === 'document'}
+                  fallback={
+                    <MarkdownDocumentContent
+                      hotkeyScope={blockHotkeyScopeSignal.get()}
+                      autoFocus={canAutofocus && !navigatedFromJK()}
+                      doInitialSync={data()?.doInitialSync}
+                      optimisticSnapshot={props.optimisticSnapshot}
+                      loadCachedSnapshot={() =>
+                        loadMarkdownCachedSnapshot(documentId)
+                      }
+                      onDataReady={() => setLoadError(null)}
+                      bookFolderId={bookSearch?.folderId}
+                    />
                   }
-                  onDataReady={() => setLoadError(null)}
-                  bookFolderId={bookSearch?.folderId}
-                />
+                >
+                  <ExclusiveSlot
+                    slot="document-preview"
+                    qualifier="md"
+                    props={{
+                      target: {
+                        type: 'document',
+                        id: documentId,
+                        title: persistedName() ?? '',
+                      },
+                      documentType: 'md',
+                    }}
+                    builtin={() => (
+                      <MarkdownDocumentContent
+                        hotkeyScope={blockHotkeyScopeSignal.get()}
+                        autoFocus={canAutofocus && !navigatedFromJK()}
+                        doInitialSync={data()?.doInitialSync}
+                        optimisticSnapshot={props.optimisticSnapshot}
+                        loadCachedSnapshot={() =>
+                          loadMarkdownCachedSnapshot(documentId)
+                        }
+                        onDataReady={() => setLoadError(null)}
+                        bookFolderId={bookSearch?.folderId}
+                      />
+                    )}
+                  />
+                </Show>
               </div>
             </SidePanel.Layout>
           </AssigneeEditorProvider>

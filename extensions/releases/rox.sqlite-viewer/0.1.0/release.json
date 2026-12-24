@@ -1,0 +1,72 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "44f3089743dfb0e9b2d5e88b42205269d9f6aeac6b168f34596ce2f99234b3ee",
+    "size": 19910,
+    "unpackedSize": 85722
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:9bcca7d548f08a968deda358480db909f49ef6b23fbe8b3cb4cee5e2fbb35e15",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSqliteViewer.ts",
+      "sha256": "d0152797da96fd6792e97098eef8bf0c3c593cd1cd2f11cbb2e94634b9ef6dd9",
+      "size": 3641
+    },
+    {
+      "path": "locale/ru/ext-sqlite-viewer.json",
+      "sha256": "7962b5b58e750f642c36110e34793093cb36bf0a26db689627094f367695f798",
+      "size": 5362
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "09ddc7a7799e4f72bb2dd0e5eadf5b0548b9bdf9e1b535cda6208c91b9f4f9f0",
+      "size": 1095
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "8f90535e799b5edcf30e62f782f27082fd6b1f0d55be5f58efc7bcd9e510ae9c",
+      "size": 27961
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "f6096d13b93b3c33e0e5e91d93c5837b25d72473a8f11b4dacc5496eff920fce",
+      "size": 4523
+    },
+    {
+      "path": "web/sqlite-viewer.test.tsx",
+      "sha256": "84138959ee8a54d257913b622c6ab36f8308d227af46cf463551e4aee02dae23",
+      "size": 11071
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "c018bcac5022bd559a6fc625c4dbcba0507814e82199d76e77f716332af5186d",
+      "size": 32069
+    }
+  ],
+  "id": "rox.sqlite-viewer",
+  "permissions": [
+    "documents.read",
+    "files.read"
+  ],
+  "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

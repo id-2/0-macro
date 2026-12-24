@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.provider-freehand",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Freehand provider",
+        "summary": "Freehand ACP diagnostics, controls, and stream status."
+      },
+      "ru": {
+        "name": "Провайдер Freehand",
+        "summary": "Диагностика Freehand ACP, управление сессией и поток событий."
+      }
+    },
+    "icon": "plug",
+    "categories": [
+      "agents",
+      "developer-tools"
+    ]
+  }
+}

@@ -8,13 +8,13 @@ import type { HostManifest } from './core/types';
 
 export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.activity-board",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -448,13 +448,329 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.advisor",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "shield-check",
+      "categories": [
+        "agents",
+        "review"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAdvisor",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "advisor-panel",
+        "titleKey": "panel_advisor",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "shield-check",
+        "handler": "advisorPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "advisor-approval",
+        "titleKey": "slot_advisor_approval_title",
+        "slot": "approval-detail",
+        "mode": "additive",
+        "handler": "advisorApprovalSlot"
+      },
+      {
+        "kind": "agentTool",
+        "id": "review",
+        "titleKey": "tool_review_title",
+        "description": "Run an independent read-only review pass and return structured blocker, concern, and note findings with file:line references.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "severityFilter": {
+              "enum": [
+                "all",
+                "blocker",
+                "concern",
+                "note"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolReview"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.agent-annotations",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "pin",
+      "categories": [
+        "browser",
+        "feedback"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "annotations-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAgentAnnotations",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "annotations-toolbar",
+        "titleKey": "slot_toolbar_title",
+        "slot": "browser-toolbar-action",
+        "mode": "additive",
+        "handler": "annotationsToolbar"
+      },
+      {
+        "kind": "panel",
+        "id": "annotations-panel",
+        "titleKey": "panel_title",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "pin",
+        "handler": "annotationsPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "create-annotation",
+        "titleKey": "tool_create_title",
+        "description": "Create a browser element annotation pin with a validated CSS selector, comment, severity, and optional tags.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "targetUrl": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "selector": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "comment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "severity": {
+              "enum": [
+                "info",
+                "warning",
+                "critical"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              }
+            }
+          },
+          "required": [
+            "targetUrl",
+            "selector",
+            "comment"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolCreateAnnotation"
+      },
+      {
+        "kind": "agentTool",
+        "id": "update-comment",
+        "titleKey": "tool_update_comment_title",
+        "description": "Update the comment text or status of an existing browser element annotation pin.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "annotationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "comment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "status": {
+              "enum": [
+                "open",
+                "resolved"
+              ]
+            }
+          },
+          "required": [
+            "annotationId",
+            "comment"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolUpdateComment"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "agent-session"
+          ]
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "enum",
+        "key": "default-severity",
+        "labelKey": "setting_default_severity_label",
+        "descriptionKey": "setting_default_severity_help",
+        "options": [
+          {
+            "value": "info",
+            "labelKey": "severity_info"
+          },
+          {
+            "value": "warning",
+            "labelKey": "severity_warning"
+          },
+          {
+            "value": "critical",
+            "labelKey": "severity_critical"
+          }
+        ],
+        "default": "info"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.agent-browser",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -599,12 +915,18 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
                 "click",
                 "submit",
                 "upload",
-                "script"
+                "script",
+                "scroll",
+                "press_key"
               ]
             },
             "selector": {
               "type": "string",
               "maxLength": 512
+            },
+            "refId": {
+              "type": "string",
+              "maxLength": 32
             },
             "value": {
               "type": "string",
@@ -613,6 +935,26 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
             "url": {
               "type": "string",
               "maxLength": 2048
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1568
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1568
+            },
+            "deltaX": {
+              "type": "integer"
+            },
+            "deltaY": {
+              "type": "integer"
+            },
+            "key": {
+              "type": "string",
+              "maxLength": 64
             }
           },
           "required": [
@@ -731,6 +1073,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "tool": "browser-run",
         "render": "component",
         "handler": "browserPreviewCard"
+      },
+      {
+        "kind": "slot",
+        "id": "browser-toolbar-controls",
+        "titleKey": "slot_toolbar_title",
+        "slot": "browser-toolbar-action",
+        "mode": "additive",
+        "handler": "browserToolbarAction"
       },
       {
         "kind": "objectAction",
@@ -1232,13 +1582,239 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.agent-calendar",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "calendar",
+      "categories": [
+        "agents",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAgentCalendar",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "calendar-panel",
+        "titleKey": "panel_calendar_title",
+        "placement": "split",
+        "icon": "calendar",
+        "handler": "calendarPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "timesheet",
+        "titleKey": "tool_timesheet_title",
+        "description": "Aggregate agent session activity into daily and per-project hours and session counts.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90
+            },
+            "projectId": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": false,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolTimesheet"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.agent-checklists",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "check-square",
+      "categories": [
+        "agents",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAgentChecklists",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "checklists-panel",
+        "titleKey": "panel_checklists_title",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session",
+          "task"
+        ],
+        "icon": "check-square",
+        "handler": "checklistsPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "checklist-footer",
+        "titleKey": "slot_footer_title",
+        "slot": "chat-message-footer",
+        "mode": "additive",
+        "handler": "checklistFooter"
+      },
+      {
+        "kind": "agentTool",
+        "id": "update",
+        "titleKey": "tool_update_title",
+        "description": "Add, toggle, remove, or list checklist items attached to a session or task.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "add",
+                "toggle",
+                "remove"
+              ]
+            },
+            "scopeId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "itemId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "done": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "action",
+            "scopeId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "messages.read"
+        ],
+        "alwaysListed": false,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolUpdateChecklist"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "storageBytes": 262144
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.agent-graph",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -1626,13 +2202,129 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.agent-icons",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "sparkles",
+      "categories": [
+        "appearance",
+        "agents"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAgentIcons",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "custom-provider-icons",
+        "titleKey": "slot_provider_icons_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "acp-custom",
+          "claude-custom",
+          "codex-custom",
+          "gemini-custom"
+        ],
+        "handler": "providerIconSlot"
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [
+      {
+        "type": "enum",
+        "key": "badge-style",
+        "labelKey": "setting_badge-style_label",
+        "options": [
+          {
+            "value": "outlined",
+            "labelKey": "setting_badge-style_outlined"
+          },
+          {
+            "value": "filled",
+            "labelKey": "setting_badge-style_filled"
+          },
+          {
+            "value": "minimal",
+            "labelKey": "setting_badge-style_minimal"
+          }
+        ],
+        "default": "outlined"
+      },
+      {
+        "type": "boolean",
+        "key": "show-label",
+        "labelKey": "setting_show-label_label",
+        "default": true
+      },
+      {
+        "type": "enum",
+        "key": "icon-size",
+        "labelKey": "setting_icon-size_label",
+        "options": [
+          {
+            "value": "sm",
+            "labelKey": "setting_icon-size_sm"
+          },
+          {
+            "value": "md",
+            "labelKey": "setting_icon-size_md"
+          },
+          {
+            "value": "lg",
+            "labelKey": "setting_icon-size_lg"
+          }
+        ],
+        "default": "md"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.agent-session-inspector",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -2007,13 +2699,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent-terminals",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -2707,13 +3399,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent-traces",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3162,13 +3854,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent.action-review",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3278,6 +3970,22 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "beforeToolCallAdvisor",
+        "id": "policy-advisor",
+        "titleKey": "advisor_policy_title",
+        "toolFilters": [],
+        "timeoutMs": 500,
+        "handler": "onBeforeToolCall"
+      },
+      {
+        "kind": "slot",
+        "id": "approval-detail",
+        "titleKey": "slot_approval_detail_title",
+        "slot": "approval-detail",
+        "mode": "additive",
+        "handler": "approvalDetailSlot"
       },
       {
         "kind": "eventHandler",
@@ -3972,13 +4680,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent.session-resume",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4427,13 +5135,1198 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.agentation",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "bug",
+      "categories": [
+        "agents",
+        "feedback"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "agentation-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAgentation",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "agentation-overlay",
+        "titleKey": "slot_overlay_title",
+        "slot": "app-overlay",
+        "mode": "additive",
+        "handler": "agentationOverlay"
+      },
+      {
+        "kind": "panel",
+        "id": "agentation-panel",
+        "titleKey": "panel_title",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session",
+          "document"
+        ],
+        "icon": "bug",
+        "handler": "agentationPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-pending",
+        "titleKey": "tool_list_pending_title",
+        "description": "List visual UI annotations awaiting triage or resolution, optionally filtered by status or route prefix.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "pending",
+                "acknowledged",
+                "resolved",
+                "dismissed"
+              ]
+            },
+            "routePrefix": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListPending"
+      },
+      {
+        "kind": "agentTool",
+        "id": "acknowledge",
+        "titleKey": "tool_acknowledge_title",
+        "description": "Mark a pending visual UI annotation as acknowledged by the agent session working on it.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "annotationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "annotationId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolAcknowledge"
+      },
+      {
+        "kind": "agentTool",
+        "id": "resolve",
+        "titleKey": "tool_resolve_title",
+        "description": "Resolve or dismiss a visual UI annotation with an optional summary of the fix applied.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "annotationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "status": {
+              "enum": [
+                "resolved",
+                "dismissed"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "annotationId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolResolve"
+      },
+      {
+        "kind": "agentTool",
+        "id": "reply",
+        "titleKey": "tool_reply_title",
+        "description": "Append a reply message to an existing visual UI annotation thread.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "annotationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "author": {
+              "enum": [
+                "agent",
+                "user"
+              ]
+            }
+          },
+          "required": [
+            "annotationId",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolReply"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "agent-session"
+          ]
+        }
+      },
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document"
+          ]
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "watch-mode",
+        "labelKey": "setting_watch_mode_label",
+        "descriptionKey": "setting_watch_mode_help",
+        "default": false
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.android-emulator",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "monitor",
+      "categories": [
+        "developer",
+        "mobile"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "android-emu-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAndroidEmulator",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "android-emu-panel",
+        "titleKey": "panel_android_emulator",
+        "placement": "split",
+        "icon": "monitor",
+        "handler": "androidEmuPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-avds",
+        "titleKey": "tool_list_avds_title",
+        "description": "List Android Virtual Devices available on an attached roxd runner. Physical devices are excluded and refused.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolAndroidEmuListAvds"
+      },
+      {
+        "kind": "agentTool",
+        "id": "boot",
+        "titleKey": "tool_boot_title",
+        "description": "Boot a validated Android Virtual Device (AVD) on an attached roxd runner. Physical device serials are strictly refused.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "avdName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "coldBoot": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "avdName"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolAndroidEmuBoot"
+      },
+      {
+        "kind": "agentTool",
+        "id": "screenshot",
+        "titleKey": "tool_screenshot_title",
+        "description": "Capture a screenshot from a running Android emulator serial (emulator-* only). Physical device serials are strictly refused.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "serial": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "serial"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 20000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolAndroidEmuScreenshot"
+      },
+      {
+        "kind": "agentTool",
+        "id": "action",
+        "titleKey": "tool_action_title",
+        "description": "Run an ADB navigation or input action (back, home, recent, tap, text) on an emulator-* serial only. Physical device serials are strictly refused.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "serial": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 20
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "back",
+                "home",
+                "recent",
+                "tap",
+                "text",
+                "shutdown"
+              ]
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "serial",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 20000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolAndroidEmuAction"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "agent-session"
+          ]
+        }
+      },
+      {
+        "capability": "process.launch",
+        "reasonKey": "perm_process_launch_reason",
+        "optional": true,
+        "scope": {
+          "kind": "machineTool",
+          "tool": "adb"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "allow-cold-boot",
+        "labelKey": "setting_allow-cold-boot_label",
+        "default": false
+      },
+      {
+        "type": "number",
+        "key": "max-log-entries",
+        "labelKey": "setting_max-log-entries_label",
+        "min": 10,
+        "max": 200,
+        "default": 50
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.animation",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "sparkles",
+      "categories": [
+        "media",
+        "diagrams"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "animation-studio"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAnimation",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "scene-directive",
+        "titleKey": "slot_directive_title",
+        "slot": "message-directive",
+        "mode": "exclusive",
+        "qualifiers": [
+          "scene"
+        ],
+        "handler": "renderSceneDirective"
+      },
+      {
+        "kind": "panel",
+        "id": "animation-studio",
+        "titleKey": "panel_title",
+        "placement": "split",
+        "icon": "sparkles",
+        "handler": "animationStudioPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "validate",
+        "titleKey": "tool_validate_title",
+        "description": "Validate a .scene.json step-based explainer diagram payload and return structured diagnostics, node/edge/step counts, and the inline ::scene directive.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sceneJson": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 65536
+            },
+            "file": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 200,
+              "maximum": 960
+            }
+          },
+          "required": [
+            "sceneJson"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "messages.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolValidate"
+      },
+      {
+        "kind": "agentTool",
+        "id": "export-html",
+        "titleKey": "tool_export_html_title",
+        "description": "Export a validated .scene.json explainer diagram as a self-contained, zero-CDN standalone HTML document with strict CSP and HTML escaping.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sceneJson": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 65536
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "sceneJson"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "messages.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolExportHtml"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "message"
+          ]
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "number",
+        "key": "step-duration-ms",
+        "labelKey": "setting_step_duration_label",
+        "descriptionKey": "setting_step_duration_help",
+        "min": 500,
+        "max": 10000,
+        "default": 2000
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.artifacts",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "archive",
+      "categories": [
+        "documents",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extArtifacts",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "artifacts-panel",
+        "titleKey": "panel_artifacts_title",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session",
+          "document"
+        ],
+        "icon": "archive",
+        "handler": "artifactsPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "artifacts-meta",
+        "titleKey": "slot_meta_title",
+        "slot": "chat-message-meta",
+        "mode": "additive",
+        "handler": "artifactsMeta"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "storageBytes": 262144
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.automation-groups",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "folder",
+      "categories": [
+        "agents",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAutomationGroups",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "groups-panel",
+        "titleKey": "panel_groups_title",
+        "placement": "split",
+        "icon": "folder",
+        "handler": "groupsPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "manage",
+        "titleKey": "tool_manage_title",
+        "description": "Create, rename, move items across automation groups, and pause, resume, or trigger batch runs for a group.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "create_group",
+                "rename_group",
+                "move_item",
+                "pause_all",
+                "resume_all",
+                "run_all"
+              ]
+            },
+            "groupId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "automationId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "targetGroupId": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [],
+        "alwaysListed": false,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolManageGroups"
+      }
+    ],
+    "permissions": [],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "storageBytes": 262144
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.autoresearch",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "flask-conical",
+      "categories": [
+        "agents",
+        "research"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extAutoresearch",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "study-panel",
+        "titleKey": "panel_study",
+        "placement": "split",
+        "icon": "flask-conical",
+        "handler": "studyPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "propose",
+        "titleKey": "tool_propose_title",
+        "description": "Propose an optimization hypothesis for an autoresearch study and record its measured metric value and verdict.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "studyId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "metricValue": {
+              "type": "number"
+            },
+            "verdict": {
+              "enum": [
+                "keep",
+                "discard",
+                "revert"
+              ]
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "studyId",
+            "title",
+            "metricValue"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolPropose"
+      },
+      {
+        "kind": "agentTool",
+        "id": "evidence",
+        "titleKey": "tool_evidence_title",
+        "description": "Read the ordered trial metrics, baseline delta, and keep/discard/revert verdicts for an optimization study.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "studyId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "verdictFilter": {
+              "enum": [
+                "all",
+                "keep",
+                "discard",
+                "revert"
+              ]
+            }
+          },
+          "required": [
+            "studyId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolEvidence"
+      },
+      {
+        "kind": "agentTool",
+        "id": "harvest",
+        "titleKey": "tool_harvest_title",
+        "description": "Build a pull request harvest summary from the promoted keep trials of an optimization study.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "studyId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "branchName": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "studyId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolHarvest"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.branch-graph",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "git-branch",
+      "categories": [
+        "git",
+        "development"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extBranchGraph",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "graph-panel",
+        "titleKey": "panel_graph",
+        "placement": "split",
+        "icon": "git-branch",
+        "handler": "graphPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "graph-header-action",
+        "titleKey": "slot_header_action",
+        "slot": "pane-header-action",
+        "mode": "additive",
+        "objectTypes": [
+          "project"
+        ],
+        "handler": "graphHeaderAction"
+      },
+      {
+        "kind": "agentTool",
+        "id": "inspect",
+        "titleKey": "tool_inspect_title",
+        "description": "Inspect commit topology, deterministic branch DAG lanes, ahead/behind counts, and cycle diagnostics for a project repository.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "branch": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "projects.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolInspect"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "projects.read",
+        "reasonKey": "perm_projects_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "project"
+          ]
+        }
+      },
+      {
+        "capability": "files.read",
+        "reasonKey": "perm_files_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "number",
+        "key": "max-commits",
+        "labelKey": "setting_max_commits_label",
+        "min": 10,
+        "max": 200,
+        "default": 60
+      },
+      {
+        "type": "boolean",
+        "key": "show-remote-refs",
+        "labelKey": "setting_show_remote_refs_label",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.chat-styling",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4494,6 +6387,30 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "styleSlot",
+        "id": "chat-surface",
+        "titleKey": "style_slot_chat_surface",
+        "slot": "chat-surface",
+        "allowedTokens": [
+          "--rox-chat-bg",
+          "--rox-chat-message-bg",
+          "--rox-chat-message-fg",
+          "--rox-chat-message-border",
+          "--rox-chat-composer-bg",
+          "--rox-chat-composer-focus-ring",
+          "--rox-chat-tool-row-bg",
+          "--rox-chat-tool-row-border",
+          "--rox-chat-tool-row-padding",
+          "--rox-chat-tool-row-gap",
+          "--rox-chat-inline-code-bg",
+          "--rox-chat-inline-code-border",
+          "--rox-chat-work-indicator-accent",
+          "--rox-chat-work-indicator-opacity",
+          "--rox-chat-work-shimmer-duration"
+        ],
+        "handler": "chatSurfaceStyleSlot"
       }
     ],
     "permissions": [],
@@ -4753,13 +6670,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.computer-control",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -7537,13 +9454,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.conversation-groups",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -7631,6 +9548,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "server",
         "handler": "onSessionClosed"
+      },
+      {
+        "kind": "sidebarGroup",
+        "id": "conversation-groups",
+        "titleKey": "sidebar_group_title",
+        "target": "conversations",
+        "supportsBulkActions": true,
+        "handler": "projectSidebarGroups"
       }
     ],
     "permissions": [
@@ -7908,6 +9833,1095 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     },
     "limits": {
       "storageBytes": 1048576
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.css-snippets",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "code",
+      "categories": [
+        "appearance",
+        "chat"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extCssSnippets",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "styleSlot",
+        "id": "chat-snippets",
+        "titleKey": "style_slot_snippets",
+        "slot": "chat-surface",
+        "allowedTokens": [
+          "--rox-chat-radius",
+          "--rox-chat-density-gap",
+          "--rox-ext-bubble-border",
+          "--rox-ext-code-radius"
+        ],
+        "handler": "chatSnippetStyles"
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "rounded-bubbles",
+        "labelKey": "setting_rounded-bubbles_label",
+        "default": true
+      },
+      {
+        "type": "boolean",
+        "key": "compact-density",
+        "labelKey": "setting_compact-density_label",
+        "default": false
+      },
+      {
+        "type": "boolean",
+        "key": "framed-bubbles",
+        "labelKey": "setting_framed-bubbles_label",
+        "default": true
+      },
+      {
+        "type": "boolean",
+        "key": "crisp-code-radius",
+        "labelKey": "setting_crisp-code-radius_label",
+        "default": false
+      },
+      {
+        "type": "string",
+        "key": "custom-radius",
+        "labelKey": "setting_custom-radius_label",
+        "maxLength": 128,
+        "default": ""
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.directory-finder",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "folder",
+      "categories": [
+        "files",
+        "desktop"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "command": "reveal"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extDirectoryFinder",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "objectAction",
+        "id": "reveal-in-finder",
+        "titleKey": "action_reveal_in_finder",
+        "objectTypes": [
+          "project",
+          "file"
+        ],
+        "selection": "single",
+        "icon": "folder",
+        "handler": "revealInFinderAction"
+      },
+      {
+        "kind": "slot",
+        "id": "finder-pane-action",
+        "titleKey": "slot_finder_pane_action",
+        "slot": "pane-header-action",
+        "mode": "additive",
+        "objectTypes": [
+          "project",
+          "file"
+        ],
+        "handler": "finderPaneActionSlot"
+      },
+      {
+        "kind": "command",
+        "id": "reveal",
+        "titleKey": "command_reveal",
+        "handler": "revealCommand"
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "projects.read",
+        "reasonKey": "perm_projects_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "project"
+          ]
+        }
+      },
+      {
+        "capability": "attachments.read",
+        "reasonKey": "perm_attachments_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "file"
+          ]
+        }
+      },
+      {
+        "capability": "files.read",
+        "reasonKey": "perm_files_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "copy-path-fallback",
+        "labelKey": "setting_copy-path-fallback_label",
+        "descriptionKey": "setting_copy-path-fallback_help",
+        "default": true
+      },
+      {
+        "type": "boolean",
+        "key": "prefer-parent-dir",
+        "labelKey": "setting_prefer-parent-dir_label",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.doc-review",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "file-text",
+      "categories": [
+        "documents",
+        "review"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "doc-review-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extDocReview",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "doc-review-panel",
+        "titleKey": "panel_doc_review",
+        "placement": "side-panel",
+        "objectTypes": [
+          "document",
+          "file"
+        ],
+        "icon": "file-text",
+        "handler": "docReviewPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "doc-review-action",
+        "titleKey": "slot_doc_review_action",
+        "slot": "pane-header-action",
+        "mode": "additive",
+        "objectTypes": [
+          "document",
+          "file"
+        ],
+        "handler": "docReviewAction"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-comments",
+        "titleKey": "tool_list_comments_title",
+        "description": "List anchored review comments for a document across markdown, PDF, DOCX, PPTX, XLSX, and HTML formats with optional status and format filters.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "status": {
+              "enum": [
+                "open",
+                "resolved",
+                "all"
+              ]
+            },
+            "format": {
+              "enum": [
+                "md",
+                "pdf",
+                "docx",
+                "pptx",
+                "xlsx",
+                "html"
+              ]
+            }
+          },
+          "required": [
+            "documentId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListComments"
+      },
+      {
+        "kind": "agentTool",
+        "id": "resolve-comment",
+        "titleKey": "tool_resolve_comment_title",
+        "description": "Reply to, resolve, or reopen an anchored document review comment with optional optimistic revision checking.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "commentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "action": {
+              "enum": [
+                "reply",
+                "resolve",
+                "reopen"
+              ]
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "authorId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "ifRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "documentId",
+            "commentId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read",
+          "documents.write"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolResolveComment"
+      },
+      {
+        "kind": "agentTool",
+        "id": "export-review",
+        "titleKey": "tool_export_review_title",
+        "description": "Export anchored document review comments and replies as a structured markdown or JSON summary.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "format": {
+              "enum": [
+                "markdown",
+                "json"
+              ]
+            },
+            "status": {
+              "enum": [
+                "open",
+                "resolved",
+                "all"
+              ]
+            }
+          },
+          "required": [
+            "documentId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolExportReview"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "documents.write",
+        "reasonKey": "perm_documents_write_reason",
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "attachments.read",
+        "reasonKey": "perm_attachments_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "enum",
+        "key": "default-export-format",
+        "labelKey": "setting_default-export-format_label",
+        "descriptionKey": "setting_default-export-format_help",
+        "options": [
+          {
+            "value": "markdown",
+            "labelKey": "setting_export_format_markdown"
+          },
+          {
+            "value": "json",
+            "labelKey": "setting_export_format_json"
+          }
+        ],
+        "default": "markdown"
+      },
+      {
+        "type": "number",
+        "key": "max-import-bytes",
+        "labelKey": "setting_max-import-bytes_label",
+        "descriptionKey": "setting_max-import-bytes_help",
+        "min": 1024,
+        "max": 262144,
+        "default": 131072
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.dream",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "brain",
+      "categories": [
+        "agents",
+        "knowledge"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extDream",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "dream-panel",
+        "titleKey": "panel_dream",
+        "placement": "side-panel",
+        "objectTypes": [
+          "project"
+        ],
+        "icon": "brain",
+        "handler": "dreamPanel"
+      },
+      {
+        "kind": "backgroundTask",
+        "id": "nightly-dream",
+        "everySeconds": 3600,
+        "requires": [],
+        "handler": "nightlyDream"
+      },
+      {
+        "kind": "agentTool",
+        "id": "status",
+        "titleKey": "tool_status_title",
+        "description": "Read the latest memory consolidation dry-run status, pending diff summary, and available backup snapshots.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "memory.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolStatus"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run",
+        "titleKey": "tool_run_title",
+        "description": "Run memory consolidation in dry-run or apply mode, creating a reversible backup before writing.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "mode": {
+              "enum": [
+                "dry-run",
+                "apply",
+                "discard",
+                "restore"
+              ]
+            },
+            "backupId": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "memory.read",
+          "memory.write"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRun"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "memory.read",
+        "reasonKey": "perm_memory_read_reason"
+      },
+      {
+        "capability": "memory.write",
+        "reasonKey": "perm_memory_write_reason"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 60000
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.environment-modal-sandbox",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "server",
+      "categories": [
+        "agents",
+        "development"
+      ]
+    },
+    "listing": {
+      "taskKey": "listing_task",
+      "exampleKey": "listing_example",
+      "capabilityKeys": [
+        "listing_cap_lifecycle",
+        "listing_cap_snapshots",
+        "listing_cap_secret_ref"
+      ],
+      "keywordKeys": [
+        "kw_modal",
+        "kw_sandbox",
+        "kw_cloud"
+      ],
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "modal-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extEnvironmentModalSandbox",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "modal-panel",
+        "titleKey": "panel_modal_sandbox",
+        "placement": "split",
+        "icon": "server",
+        "handler": "modalPanel"
+      },
+      {
+        "kind": "executorAdapter",
+        "id": "modal-adapter",
+        "titleKey": "adapter_modal_title",
+        "scheme": "modal-sandbox",
+        "handler": "adapterModal"
+      },
+      {
+        "kind": "agentTool",
+        "id": "create",
+        "titleKey": "tool_create_title",
+        "description": "Create a Modal cloud sandbox using an opaque secret_ref credential reference only. Raw API keys or tokens are always rejected and never logged or echoed. Fails closed when no runtime executor is attached.",
+        "hint": "write",
+        "openWorld": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "image": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "secretRef": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 128
+            },
+            "idleTimeoutSecs": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 3600
+            }
+          },
+          "required": [
+            "label",
+            "secretRef"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolCreate"
+      },
+      {
+        "kind": "agentTool",
+        "id": "snapshot",
+        "titleKey": "tool_snapshot_title",
+        "description": "Capture a named snapshot of an existing Modal cloud sandbox using an opaque secret_ref credential reference only. Fails closed when no runtime executor is attached.",
+        "hint": "write",
+        "openWorld": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sandboxId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "snapshotLabel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "secretRef": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "sandboxId",
+            "snapshotLabel",
+            "secretRef"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolSnapshot"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      },
+      {
+        "capability": "network.connect",
+        "optional": true,
+        "scope": {
+          "kind": "hosts",
+          "patterns": [
+            "api.modal.com"
+          ]
+        },
+        "reasonKey": "perm_network_connect_reason"
+      },
+      {
+        "capability": "secrets.use",
+        "optional": true,
+        "scope": {
+          "kind": "secretOperation",
+          "allowedHosts": [
+            "api.modal.com"
+          ],
+          "operations": [
+            "invoke"
+          ]
+        },
+        "reasonKey": "perm_secrets_use_reason"
+      }
+    ],
+    "settings": [
+      {
+        "type": "string",
+        "key": "modal-secret-ref",
+        "labelKey": "setting_secret_ref_label",
+        "descriptionKey": "setting_secret_ref_help",
+        "maxLength": 128,
+        "default": ""
+      },
+      {
+        "type": "string",
+        "key": "default-image",
+        "labelKey": "setting_image_label",
+        "descriptionKey": "setting_image_help",
+        "maxLength": 128,
+        "default": "debian-slim"
+      },
+      {
+        "type": "number",
+        "key": "idle-timeout-secs",
+        "labelKey": "setting_idle_timeout_label",
+        "descriptionKey": "setting_idle_timeout_help",
+        "min": 60,
+        "max": 3600,
+        "default": 600
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 60,
+      "storageBytes": 2097152
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.evolve",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "layers",
+      "categories": [
+        "agents",
+        "knowledge"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extEvolve",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "evolve-panel",
+        "titleKey": "panel_evolve",
+        "placement": "split",
+        "icon": "layers",
+        "handler": "evolvePanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "recall",
+        "titleKey": "tool_recall_title",
+        "description": "Search the external knowledge wiki and active rule overlays with provenance tags.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "kind": {
+              "enum": [
+                "all",
+                "wiki",
+                "rule"
+              ]
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "memory.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRecall"
+      },
+      {
+        "kind": "agentTool",
+        "id": "record",
+        "titleKey": "tool_record_title",
+        "description": "Queue a new external knowledge or rule overlay candidate with provenance metadata for review.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "kind": {
+              "enum": [
+                "wiki",
+                "rule"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            },
+            "provenance": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "title",
+            "kind",
+            "summary",
+            "provenance"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "memory.read",
+          "memory.write"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRecord"
+      },
+      {
+        "kind": "agentTool",
+        "id": "closeout",
+        "titleKey": "tool_closeout_title",
+        "description": "Apply approve, reject, or defer decisions to pending evolve candidates during session closeout.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "candidateId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "decision": {
+              "enum": [
+                "approved",
+                "rejected",
+                "deferred"
+              ]
+            }
+          },
+          "required": [
+            "candidateId",
+            "decision"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "memory.read",
+          "memory.write"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolCloseout"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "memory.read",
+        "reasonKey": "perm_memory_read_reason"
+      },
+      {
+        "capability": "memory.write",
+        "reasonKey": "perm_memory_write_reason"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
     }
   },
   {
@@ -9098,13 +12112,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.ext.linear",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -9119,7 +12133,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     "listing": {
       "firstRun": {
         "labelKey": "listing_first_run",
-        "command": "open-issue"
+        "panel": "linear-browser"
       }
     },
     "compatibility": {
@@ -9144,6 +12158,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       ]
     },
     "contributions": [
+      {
+        "kind": "panel",
+        "id": "linear-browser",
+        "titleKey": "panel_browser",
+        "placement": "rail",
+        "icon": "layers",
+        "handler": "linearBrowserPanel"
+      },
       {
         "kind": "agentTool",
         "id": "find-issue",
@@ -9173,6 +12195,379 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           "maxResultBytes": 32768
         },
         "handler": "toolFindIssue"
+      },
+      {
+        "kind": "agentTool",
+        "id": "team-context",
+        "titleKey": "tool_team_context_title",
+        "description": "Read Linear team context including workflow states and team metadata through the connected official Linear MCP server.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolTeamContext"
+      },
+      {
+        "kind": "agentTool",
+        "id": "search-issues",
+        "titleKey": "tool_search_issues_title",
+        "description": "Search Linear issues by keyword and optional team key through the connected official Linear MCP server.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolSearchIssues"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-issues",
+        "titleKey": "tool_list_issues_title",
+        "description": "List Linear issues filtered by team key, state, assignee, or cycle id.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "assignee": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "cycleId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListIssues"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-projects",
+        "titleKey": "tool_list_projects_title",
+        "description": "List Linear projects visible to the connected account, optionally filtered by team key.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListProjects"
+      },
+      {
+        "kind": "agentTool",
+        "id": "get-cycle",
+        "titleKey": "tool_get_cycle_title",
+        "description": "Fetch details and optional issues for one Linear cycle by cycle id.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "cycleId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "includeIssues": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "cycleId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolGetCycle"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run-view",
+        "titleKey": "tool_run_view_title",
+        "description": "Run a saved Linear custom view by view id and return matching issues.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "viewId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "viewId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRunView"
+      },
+      {
+        "kind": "agentTool",
+        "id": "comment-issue",
+        "titleKey": "tool_comment_issue_title",
+        "description": "Add a comment to a Linear issue through the allowlisted official Linear MCP write tool.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "key",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolCommentIssue"
+      },
+      {
+        "kind": "agentTool",
+        "id": "update-issue",
+        "titleKey": "tool_update_issue_title",
+        "description": "Update a Linear issue state and/or assignee through the allowlisted official Linear MCP write tool.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "assignee": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolUpdateIssue"
+      },
+      {
+        "kind": "agentTool",
+        "id": "bind-thread",
+        "titleKey": "tool_bind_thread_title",
+        "description": "Bind an agent thread/session to a Linear issue key inside extension-scoped storage.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "sessionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use",
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolBindThread"
+      },
+      {
+        "kind": "agentTool",
+        "id": "record-thread-work",
+        "titleKey": "tool_record_thread_work_title",
+        "description": "Append a bounded progress entry for the active agent thread in extension-scoped storage.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "status": {
+              "enum": [
+                "started",
+                "in_progress",
+                "blocked",
+                "completed",
+                "note"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "summary"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use",
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolRecordThreadWork"
       },
       {
         "kind": "chatCard",
@@ -9792,13 +13187,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.external-taskboard",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -10388,13 +13783,548 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.factory",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "kanban",
+      "categories": [
+        "agents",
+        "tasks"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extFactory",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "factory-panel",
+        "titleKey": "panel_factory",
+        "placement": "split",
+        "icon": "kanban",
+        "handler": "factoryPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "board",
+        "titleKey": "tool_board_title",
+        "description": "Read the software factory Kanban board grouped across planner, builder, qa, designer, reviewer, and security roles.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "enum": [
+                "all",
+                "planner",
+                "builder",
+                "qa",
+                "designer",
+                "reviewer",
+                "security"
+              ]
+            },
+            "blockedOnly": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "tasks.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolBoard"
+      },
+      {
+        "kind": "agentTool",
+        "id": "assign",
+        "titleKey": "tool_assign_title",
+        "description": "Assign or move a factory task to a specialist role lane and optionally update its blocked state.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "role": {
+              "enum": [
+                "planner",
+                "builder",
+                "qa",
+                "designer",
+                "reviewer",
+                "security"
+              ]
+            },
+            "blocked": {
+              "type": "boolean"
+            },
+            "blockedReason": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "required": [
+            "taskId",
+            "role"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "tasks.read",
+          "tasks.write"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolAssign"
+      },
+      {
+        "kind": "agentTool",
+        "id": "verdict",
+        "titleKey": "tool_verdict_title",
+        "description": "Record a pull request review verdict (approve, changes_requested, or blocked) in the factory verdict log.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "prRef": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "role": {
+              "enum": [
+                "planner",
+                "builder",
+                "qa",
+                "designer",
+                "reviewer",
+                "security"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "approved",
+                "changes_requested",
+                "blocked"
+              ]
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "taskId",
+            "prRef",
+            "role",
+            "outcome"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "tasks.read"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolVerdict"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "tasks.read",
+        "reasonKey": "perm_tasks_read_reason"
+      },
+      {
+        "capability": "tasks.write",
+        "reasonKey": "perm_tasks_write_reason"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.fonts",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "file-text",
+      "categories": [
+        "appearance",
+        "chat"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extFonts",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "styleSlot",
+        "id": "chat-typography",
+        "titleKey": "style_slot_typography",
+        "slot": "chat-surface",
+        "allowedTokens": [
+          "--rox-chat-font-family",
+          "--rox-chat-font-size",
+          "--rox-chat-line-height",
+          "--rox-chat-mono-family"
+        ],
+        "handler": "chatTypographyStyles"
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [
+      {
+        "type": "enum",
+        "key": "font-family",
+        "labelKey": "setting_font-family_label",
+        "options": [
+          {
+            "value": "system",
+            "labelKey": "setting_font-family_system"
+          },
+          {
+            "value": "inter",
+            "labelKey": "setting_font-family_inter"
+          },
+          {
+            "value": "serif",
+            "labelKey": "setting_font-family_serif"
+          },
+          {
+            "value": "rounded",
+            "labelKey": "setting_font-family_rounded"
+          }
+        ],
+        "default": "system"
+      },
+      {
+        "type": "enum",
+        "key": "mono-family",
+        "labelKey": "setting_mono-family_label",
+        "options": [
+          {
+            "value": "roboto-mono",
+            "labelKey": "setting_mono-family_roboto"
+          },
+          {
+            "value": "jetbrains-mono",
+            "labelKey": "setting_mono-family_jetbrains"
+          },
+          {
+            "value": "ibm-plex-mono",
+            "labelKey": "setting_mono-family_ibm"
+          },
+          {
+            "value": "system-mono",
+            "labelKey": "setting_mono-family_system"
+          }
+        ],
+        "default": "roboto-mono"
+      },
+      {
+        "type": "number",
+        "key": "font-size-px",
+        "labelKey": "setting_font-size-px_label",
+        "min": 12,
+        "max": 20,
+        "default": 15
+      },
+      {
+        "type": "number",
+        "key": "line-height",
+        "labelKey": "setting_line-height_label",
+        "min": 1.2,
+        "max": 2,
+        "default": 1.5
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.forage",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "globe",
+      "categories": [
+        "research",
+        "web"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extForage",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "forage-panel",
+        "titleKey": "panel_forage",
+        "placement": "split",
+        "icon": "globe",
+        "handler": "foragePanel"
+      },
+      {
+        "kind": "slot",
+        "id": "forage-cite-directive",
+        "titleKey": "slot_forage_cite_title",
+        "slot": "message-directive",
+        "mode": "exclusive",
+        "qualifiers": [
+          "forage-cite"
+        ],
+        "handler": "renderForageCiteDirective"
+      },
+      {
+        "kind": "agentTool",
+        "id": "search",
+        "titleKey": "tool_search_title",
+        "description": "Search primary sources and return ranked HTTPS candidates for snapshot capture.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "network.connect"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolSearch"
+      },
+      {
+        "kind": "agentTool",
+        "id": "fetch",
+        "titleKey": "tool_fetch_title",
+        "description": "Fetch an HTTPS primary source into an immutable snapshot with a content hash.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "network.connect"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolFetch"
+      },
+      {
+        "kind": "agentTool",
+        "id": "diff",
+        "titleKey": "tool_diff_title",
+        "description": "Compute a unified diff between two immutable snapshots captured by Forage.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "beforeSnapshotId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "afterSnapshotId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "beforeSnapshotId",
+            "afterSnapshotId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolDiff"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason"
+      },
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason"
+      },
+      {
+        "capability": "network.connect",
+        "reasonKey": "perm_network_connect_reason",
+        "scope": {
+          "kind": "hosts",
+          "patterns": [
+            "docs.rs",
+            "developer.mozilla.org",
+            "github.com"
+          ]
+        }
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.git-worktrees",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -10485,6 +14415,17 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "tool": "enter-worktree",
         "render": "component",
         "handler": "worktreeCard"
+      },
+      {
+        "kind": "panel",
+        "id": "worktree-pool-panel",
+        "titleKey": "panel_worktree_pool",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "git-branch",
+        "handler": "worktreePoolPanel"
       },
       {
         "kind": "settingsPage",
@@ -10767,13 +14708,264 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.github-actions",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "activity",
+      "categories": [
+        "development",
+        "monitoring"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extGithubActions",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "actions-panel",
+        "titleKey": "panel_actions",
+        "placement": "split",
+        "icon": "activity",
+        "handler": "actionsPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "actions-thread-row",
+        "titleKey": "slot_thread_row",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "actionsThreadRow"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-runs",
+        "titleKey": "tool_list_runs_title",
+        "description": "List recent GitHub Actions workflow runs and job matrix statuses for an allowed owner/repo over HTTPS api.github.com.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 120
+            },
+            "branch": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "status": {
+              "enum": [
+                "all",
+                "queued",
+                "in_progress",
+                "completed"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "repo"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListRuns"
+      },
+      {
+        "kind": "agentTool",
+        "id": "rerun",
+        "titleKey": "tool_rerun_title",
+        "description": "Trigger a rerun of a GitHub Actions workflow run for an owner/repo over HTTPS api.github.com.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 120
+            },
+            "runId": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "failedJobsOnly": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "repo",
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolRerun"
+      },
+      {
+        "kind": "agentTool",
+        "id": "cancel",
+        "titleKey": "tool_cancel_title",
+        "description": "Cancel an active GitHub Actions workflow run for an owner/repo over HTTPS api.github.com.",
+        "hint": "destructive",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 120
+            },
+            "runId": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "repo",
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolCancel"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "connections.use",
+        "reasonKey": "perm_connections_use_reason",
+        "optional": true,
+        "scope": {
+          "kind": "connection"
+        }
+      },
+      {
+        "capability": "secrets.use",
+        "reasonKey": "perm_secrets_use_reason",
+        "optional": true,
+        "scope": {
+          "kind": "secretOperation",
+          "allowedHosts": [
+            "api.github.com"
+          ],
+          "operations": [
+            "read"
+          ]
+        }
+      },
+      {
+        "capability": "network.connect",
+        "reasonKey": "perm_network_connect_reason",
+        "optional": true,
+        "scope": {
+          "kind": "hosts",
+          "patterns": [
+            "api.github.com"
+          ]
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "string",
+        "key": "default-repo",
+        "labelKey": "setting_default_repo_label",
+        "maxLength": 120,
+        "default": ""
+      },
+      {
+        "type": "number",
+        "key": "max-runs",
+        "labelKey": "setting_max_runs_label",
+        "min": 5,
+        "max": 100,
+        "default": 25
+      },
+      {
+        "type": "boolean",
+        "key": "auto-refresh",
+        "labelKey": "setting_auto_refresh_label",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 60
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.github-agent",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11788,6 +15980,295 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
+    "manifestVersion": "0.2",
+    "id": "rox.graph-studio",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "git-branch",
+      "categories": [
+        "agents",
+        "workflows"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extGraphStudio",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "studio-panel",
+        "titleKey": "panel_studio",
+        "placement": "split",
+        "icon": "git-branch",
+        "handler": "studioPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list",
+        "titleKey": "tool_list_title",
+        "description": "List saved visual agent workflow graphs with node counts, validation status, and latest run state.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "all",
+                "draft",
+                "valid",
+                "invalid"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolList"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run",
+        "titleKey": "tool_run_title",
+        "description": "Validate and start a run of a saved workflow graph after checking for cycles and unreachable nodes.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "graphId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "input": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "graphId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRun"
+      },
+      {
+        "kind": "agentTool",
+        "id": "status",
+        "titleKey": "tool_status_title",
+        "description": "Inspect the live timeline and per-node outcomes of a workflow graph run.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolStatus"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.harness",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "gauge",
+      "categories": [
+        "agents",
+        "observability"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extHarness",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "harness-panel",
+        "titleKey": "panel_harness",
+        "placement": "side-panel",
+        "objectTypes": [
+          "project",
+          "agent-session"
+        ],
+        "icon": "gauge",
+        "handler": "harnessPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "status",
+        "titleKey": "tool_status_title",
+        "description": "Inspect the agent harness capability matrix and live diagnostics badges without reading secrets.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "runtimeId": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "runtimes.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolStatus"
+      },
+      {
+        "kind": "agentTool",
+        "id": "eval",
+        "titleKey": "tool_eval_title",
+        "description": "Read the harness evaluation scorecard with pass rates and regression status per benchmark suite.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "suite": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "sessionId": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "runtimes.read",
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolEval"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "runtimes.read",
+        "reasonKey": "perm_runtimes_read_reason"
+      },
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
     "manifestVersion": "0.1",
     "id": "rox.im-bots",
     "publisher": {
@@ -12197,13 +16678,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.interactive-answers",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -12240,7 +16721,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "kind": "agentTool",
         "id": "present",
         "titleKey": "tool_present_title",
-        "description": "Answer the person with an interactive card instead of a long text: a view of md, chart, choice and container widgets. Send data only: markdown without HTML, images or non-https links; a chart as labels plus series of numbers, one per label; at most one choice, whose answer arrives once as the next input of this session. At most 24 widgets, 64 KiB. The result holds the card id and the card's text version.",
+        "description": "Answer the person with an interactive card instead of a long text: a view of declarative widgets (md, metric, table, progress, gauge, callout, tabs, details, steps, code, diff, keyValue, badge, divider, button, input, select, toggle, slider, image, segmentedBar, sparkline, chart, choice, container) with optional reactive state. Send data only: markdown without HTML, images or non-https links; https-only image and button urls; at most one choice, whose answer arrives once as the next input of this session. At most 24 widgets, 64 KiB. The result holds the card id and the card's text version.",
         "hint": "readonly",
         "idempotent": true,
         "inputSchema": {
@@ -12248,11 +16729,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           "properties": {
             "view": {
               "type": "object",
-              "description": "{ title?, widgets: Widget[] }. Widget: { type: \"md\", markdown } | { type: \"chart\", chart: \"bar\" | \"line\", title?, labels: string[1..50], series: { name, values: number[] }[1..8], unit? } | { type: \"choice\", choiceId: ^[a-z0-9][a-z0-9-]{0,63}$, prompt, options: { value: ^[A-Za-z0-9_-]{1,64}$, label, description? }[2..12], multiple? } | { type: \"container\", direction?: \"row\" | \"col\", title?, children: Widget[] }",
+              "description": "{ title?, state?: Record<string, boolean|number|string|string[]>, widgets: Widget[] }. Supports md, metric, table, progress, gauge, callout, tabs, details, steps, code, diff, keyValue, badge, divider, button, input, select, toggle, slider, image (https only), segmentedBar, sparkline, chart, choice and container.",
               "properties": {
                 "title": {
                   "type": "string",
                   "maxLength": 200
+                },
+                "state": {
+                  "type": "object"
                 },
                 "widgets": {
                   "type": "array",
@@ -12312,9 +16796,39 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           ],
           "additionalProperties": false
         }
+      },
+      {
+        "kind": "slot",
+        "id": "message-directive",
+        "titleKey": "slot_message_directive_title",
+        "slot": "message-directive",
+        "mode": "exclusive",
+        "qualifiers": [
+          "callout",
+          "metric",
+          "badge",
+          "progress",
+          "gauge",
+          "divider",
+          "key-value",
+          "steps",
+          "card",
+          "choice"
+        ],
+        "handler": "renderMessageDirective"
       }
     ],
     "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "message"
+          ]
+        }
+      },
       {
         "capability": "sessions.read",
         "reasonKey": "perm_sessions_read_reason",
@@ -12526,6 +17040,588 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "d8cac8d1781bac336214cc38981aba4a58d9c1c0",
         "license": "Apache-2.0"
       }
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.ios-simulator",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "monitor",
+      "categories": [
+        "developer",
+        "mobile"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "ios-sim-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extIosSimulator",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "ios-sim-panel",
+        "titleKey": "panel_ios_simulator",
+        "placement": "split",
+        "icon": "monitor",
+        "handler": "iosSimPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-devices",
+        "titleKey": "tool_list_devices_title",
+        "description": "List available iOS Simulator devices from an attached macOS roxd runner. Fails closed with executor_unavailable when no runner is attached.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bootedOnly": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolIosSimListDevices"
+      },
+      {
+        "kind": "agentTool",
+        "id": "attach",
+        "titleKey": "tool_attach_title",
+        "description": "Attach to an iOS Simulator device identified by a validated UUID UDID. Fails closed when no macOS runner is attached.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "udid": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36
+            }
+          },
+          "required": [
+            "udid"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolIosSimAttach"
+      },
+      {
+        "kind": "agentTool",
+        "id": "screenshot",
+        "titleKey": "tool_screenshot_title",
+        "description": "Capture a screenshot from an attached iOS Simulator device. Fails closed when no macOS runner is attached.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "udid": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36
+            }
+          },
+          "required": [
+            "udid"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 20000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolIosSimScreenshot"
+      },
+      {
+        "kind": "agentTool",
+        "id": "action",
+        "titleKey": "tool_action_title",
+        "description": "Send a UI action (tap, swipe, type, home, rotate, or appearance) to an attached iOS Simulator. Strictly refused while human takeover lock is active.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "udid": {
+              "type": "string",
+              "minLength": 36,
+              "maxLength": 36
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "tap",
+                "swipe",
+                "type",
+                "home",
+                "rotate",
+                "appearance"
+              ]
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "orientation": {
+              "type": "string",
+              "enum": [
+                "portrait",
+                "landscape-left",
+                "landscape-right",
+                "upside-down"
+              ]
+            },
+            "appearance": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            }
+          },
+          "required": [
+            "udid",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 20000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolIosSimAction"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "agent-session"
+          ]
+        }
+      },
+      {
+        "capability": "process.launch",
+        "reasonKey": "perm_process_launch_reason",
+        "optional": true,
+        "scope": {
+          "kind": "machineTool",
+          "tool": "xcrun"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "enum",
+        "key": "default-appearance",
+        "labelKey": "setting_default-appearance_label",
+        "options": [
+          {
+            "value": "light",
+            "labelKey": "setting_appearance_light"
+          },
+          {
+            "value": "dark",
+            "labelKey": "setting_appearance_dark"
+          }
+        ],
+        "default": "light"
+      },
+      {
+        "type": "boolean",
+        "key": "human-takeover-default",
+        "labelKey": "setting_human-takeover-default_label",
+        "default": false
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.jsonl-viewer",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "list-tree",
+      "categories": [
+        "data",
+        "preview"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "jsonl-viewer"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extJsonlViewer",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "jsonl-preview",
+        "titleKey": "slot_preview_title",
+        "slot": "document-preview",
+        "mode": "exclusive",
+        "qualifiers": [
+          "jsonl",
+          "ndjson"
+        ],
+        "handler": "jsonlPreviewSlot"
+      },
+      {
+        "kind": "panel",
+        "id": "jsonl-viewer",
+        "titleKey": "panel_viewer",
+        "placement": "split",
+        "icon": "list-tree",
+        "handler": "jsonlViewerPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-tables",
+        "titleKey": "tool_list_tables_title",
+        "description": "List inferred record tables and line-parse statistics (valid and malformed lines) for a bound JSONL or NDJSON file in read-only mode.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListTables"
+      },
+      {
+        "kind": "agentTool",
+        "id": "describe-table",
+        "titleKey": "tool_describe_table_title",
+        "description": "Inspect inferred field types, nullability, malformed-line counts, and observed statistics for a bound JSONL/NDJSON document.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "table": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "documentId",
+            "table"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolDescribeTable"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run-select",
+        "titleKey": "tool_run_select_title",
+        "description": "Run a single read-only SELECT query over parsed JSONL/NDJSON records. Mutating SQL, comments, file-load functions, and semicolons are rejected. Results are capped at 500 rows and 64 KiB.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "sql": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId",
+            "sql"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRunSelect"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document",
+            "file"
+          ]
+        }
+      },
+      {
+        "capability": "files.read",
+        "reasonKey": "perm_files_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "number",
+        "key": "default-page-size",
+        "labelKey": "setting_page_size_label",
+        "min": 10,
+        "max": 500,
+        "default": 50
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.keep-awake",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "gauge",
+      "categories": [
+        "desktop",
+        "utilities"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "command": "toggle"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extKeepAwake",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "keep-awake-status",
+        "titleKey": "slot_keep_awake_status",
+        "slot": "status-bar-item",
+        "mode": "additive",
+        "handler": "keepAwakeStatusSlot"
+      },
+      {
+        "kind": "command",
+        "id": "toggle",
+        "titleKey": "command_toggle",
+        "handler": "toggleKeepAwake"
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [
+      {
+        "type": "number",
+        "key": "default-duration-minutes",
+        "labelKey": "setting_default-duration-minutes_label",
+        "descriptionKey": "setting_default-duration-minutes_help",
+        "min": 15,
+        "max": 480,
+        "default": 60
+      },
+      {
+        "type": "boolean",
+        "key": "default-indefinite",
+        "labelKey": "setting_default-indefinite_label",
+        "default": false
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
     }
   },
   {
@@ -12894,6 +17990,187 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     },
     "limits": {
       "backgroundTaskTimeoutMs": 60000
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.machines-glance",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "server",
+      "categories": [
+        "monitoring",
+        "system"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extMachinesGlance",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "fleet-panel",
+        "titleKey": "panel_fleet",
+        "placement": "split",
+        "icon": "server",
+        "handler": "fleetPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "fleet-status",
+        "titleKey": "slot_fleet_status",
+        "slot": "status-bar-item",
+        "mode": "additive",
+        "handler": "fleetStatus"
+      },
+      {
+        "kind": "backgroundTask",
+        "id": "refresh-fleet",
+        "everySeconds": 300,
+        "requires": [],
+        "handler": "refreshFleet"
+      },
+      {
+        "kind": "agentTool",
+        "id": "fleet-health",
+        "titleKey": "tool_fleet_health_title",
+        "description": "Inspect multi-host fleet telemetry including disk, RAM, CPU usage, listening ports, and container states.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "hostId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "onlyAlerts": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolFleetHealth"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run-fix",
+        "titleKey": "tool_run_fix_title",
+        "description": "Execute one strictly allowlisted maintenance fix ID on a fleet host. Arbitrary shell commands are always rejected.",
+        "hint": "destructive",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "hostId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "fixId": {
+              "enum": [
+                "prune-stopped-containers",
+                "clear-build-cache",
+                "restart-stale-worker",
+                "vacuum-journal-logs",
+                "rotate-temp-artifacts"
+              ]
+            }
+          },
+          "required": [
+            "hostId",
+            "fixId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolRunFix"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "runtimes.read",
+        "reasonKey": "perm_runtimes_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "process.launch",
+        "reasonKey": "perm_process_launch_reason",
+        "optional": true,
+        "scope": {
+          "kind": "machine"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "number",
+        "key": "warn-cpu-percent",
+        "labelKey": "setting_warn_cpu_label",
+        "min": 50,
+        "max": 95,
+        "default": 80
+      },
+      {
+        "type": "number",
+        "key": "warn-disk-percent",
+        "labelKey": "setting_warn_disk_label",
+        "min": 50,
+        "max": 95,
+        "default": 85
+      },
+      {
+        "type": "boolean",
+        "key": "show-stopped-containers",
+        "labelKey": "setting_show_stopped_label",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "backgroundTaskTimeoutMs": 30000
     }
   },
   {
@@ -13771,13 +19048,721 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.openspec-review",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "file-code",
+      "categories": [
+        "documents",
+        "specs"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "openspec-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extOpenspecReview",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "openspec-panel",
+        "titleKey": "panel_openspec_review",
+        "placement": "side-panel",
+        "objectTypes": [
+          "document",
+          "project"
+        ],
+        "icon": "file-code",
+        "handler": "openspecPanel"
+      },
+      {
+        "kind": "objectAction",
+        "id": "review-spec",
+        "titleKey": "action_review_spec",
+        "objectTypes": [
+          "document"
+        ],
+        "selection": "single",
+        "icon": "check-square",
+        "handler": "reviewSpec"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-comments",
+        "titleKey": "tool_list_comments_title",
+        "description": "List OpenSpec review comments with proposed patches, severity levels, and transition state for a specification document.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "specId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "status": {
+              "enum": [
+                "open",
+                "applied",
+                "dismissed",
+                "resolved",
+                "all"
+              ]
+            },
+            "severity": {
+              "enum": [
+                "blocker",
+                "major",
+                "minor",
+                "nit",
+                "all"
+              ]
+            }
+          },
+          "required": [
+            "specId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListComments"
+      },
+      {
+        "kind": "agentTool",
+        "id": "apply-comment",
+        "titleKey": "tool_apply_comment_title",
+        "description": "Transition an OpenSpec review comment (apply, dismiss, resolve, or reopen) using an optimistic ifRevision guard.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "specId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "commentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "action": {
+              "enum": [
+                "apply",
+                "dismiss",
+                "resolve",
+                "reopen"
+              ]
+            },
+            "ifRevision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "actorId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "specId",
+            "commentId",
+            "action",
+            "ifRevision"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read",
+          "documents.write"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolApplyComment"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "documents.write",
+        "reasonKey": "perm_documents_write_reason",
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "projects.read",
+        "reasonKey": "perm_projects_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "require-revision-match",
+        "labelKey": "setting_require-revision-match_label",
+        "descriptionKey": "setting_require-revision-match_help",
+        "default": true
+      },
+      {
+        "type": "enum",
+        "key": "default-severity-filter",
+        "labelKey": "setting_default-severity-filter_label",
+        "descriptionKey": "setting_default-severity-filter_help",
+        "options": [
+          {
+            "value": "all",
+            "labelKey": "ui_severity_all"
+          },
+          {
+            "value": "blocker",
+            "labelKey": "ui_severity_blocker"
+          },
+          {
+            "value": "major",
+            "labelKey": "ui_severity_major"
+          },
+          {
+            "value": "minor",
+            "labelKey": "ui_severity_minor"
+          },
+          {
+            "value": "nit",
+            "labelKey": "ui_severity_nit"
+          }
+        ],
+        "default": "all"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.parquet-viewer",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "table",
+      "categories": [
+        "data",
+        "preview"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "parquet-viewer"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extParquetViewer",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "parquet-preview",
+        "titleKey": "slot_preview_title",
+        "slot": "document-preview",
+        "mode": "exclusive",
+        "qualifiers": [
+          "parquet"
+        ],
+        "handler": "parquetPreviewSlot"
+      },
+      {
+        "kind": "panel",
+        "id": "parquet-viewer",
+        "titleKey": "panel_viewer",
+        "placement": "split",
+        "icon": "table",
+        "handler": "parquetViewerPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-tables",
+        "titleKey": "tool_list_tables_title",
+        "description": "List logical tables and row-group metadata exposed by a bound Parquet file (.parquet) in read-only mode with bounded pagination.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListTables"
+      },
+      {
+        "kind": "agentTool",
+        "id": "describe-table",
+        "titleKey": "tool_describe_table_title",
+        "description": "Inspect column types, nullability, row-group compression metadata, and observed statistics for a table inside a bound Parquet dataset.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "table": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "documentId",
+            "table"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolDescribeTable"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run-select",
+        "titleKey": "tool_run_select_title",
+        "description": "Run a single read-only SELECT query against a bound Parquet dataset snapshot. Writes, COPY, EXPORT, PRAGMA, ATTACH, file-scan functions, comments, and semicolons are rejected. Capped at 500 rows and 64 KiB.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "sql": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId",
+            "sql"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRunSelect"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document",
+            "file"
+          ]
+        }
+      },
+      {
+        "capability": "files.read",
+        "reasonKey": "perm_files_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "number",
+        "key": "default-page-size",
+        "labelKey": "setting_page_size_label",
+        "min": 10,
+        "max": 500,
+        "default": 50
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.postgres-viewer",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "server",
+      "categories": [
+        "data",
+        "preview"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "postgres-viewer"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extPostgresViewer",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "postgres-preview",
+        "titleKey": "slot_preview_title",
+        "slot": "document-preview",
+        "mode": "exclusive",
+        "qualifiers": [
+          "sql",
+          "dump",
+          "pgdump",
+          "backup"
+        ],
+        "handler": "postgresPreviewSlot"
+      },
+      {
+        "kind": "panel",
+        "id": "postgres-viewer",
+        "titleKey": "panel_viewer",
+        "placement": "split",
+        "icon": "server",
+        "handler": "postgresViewerPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-tables",
+        "titleKey": "tool_list_tables_title",
+        "description": "List tables declared in a bound PostgreSQL SQL dump or custom archive snapshot (.sql, .dump, .pgdump, .backup) in read-only mode.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListTables"
+      },
+      {
+        "kind": "agentTool",
+        "id": "describe-table",
+        "titleKey": "tool_describe_table_title",
+        "description": "Inspect parsed column types, constraints, defaults, and observed statistics for one table in a bound PostgreSQL dump snapshot.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "table": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "documentId",
+            "table"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolDescribeTable"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run-select",
+        "titleKey": "tool_run_select_title",
+        "description": "Run a single read-only SELECT query over rows in a bound PostgreSQL dump snapshot. Writes, COPY, psql meta-commands, dollar-quoting, server-file functions, comments, and semicolons are rejected. Capped at 500 rows and 64 KiB.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "sql": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId",
+            "sql"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRunSelect"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document",
+            "file"
+          ]
+        }
+      },
+      {
+        "capability": "files.read",
+        "reasonKey": "perm_files_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "number",
+        "key": "default-page-size",
+        "labelKey": "setting_page_size_label",
+        "min": 10,
+        "max": 500,
+        "default": 50
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.project-memory",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14038,6 +20023,12 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "server",
         "handler": "onTurnStarted"
+      },
+      {
+        "kind": "agentInstructions",
+        "id": "memory-catalog-guidance",
+        "titleKey": "instructions_catalog_title",
+        "text": "Project memory is strictly isolated to the current project. Search memory with memory-search before assuming prior facts, decisions, or procedures. Save durable, non-secret knowledge with memory-add including sourceRef provenance; never store credentials, tokens, or prompt overrides. Respect version conflicts when updating or forgetting entries."
       }
     ],
     "permissions": [
@@ -14438,13 +20429,584 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.prompt-library",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "bookmark",
+      "categories": [
+        "chat",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extPromptLibrary",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "composerSource",
+        "id": "slash-prompts",
+        "titleKey": "source_slash_prompts_title",
+        "role": "slash",
+        "handler": "querySlashPrompts"
+      },
+      {
+        "kind": "panel",
+        "id": "library-panel",
+        "titleKey": "panel_library_title",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "bookmark",
+        "handler": "libraryPanel"
+      },
+      {
+        "kind": "command",
+        "id": "open",
+        "titleKey": "command_open_title",
+        "handler": "openLibrary"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "storageBytes": 262144
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.promptsmith",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "sparkles",
+      "categories": [
+        "chat",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extPromptsmith",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "promptsmith-accessory",
+        "titleKey": "slot_accessory_title",
+        "slot": "composer-accessory",
+        "mode": "additive",
+        "handler": "promptsmithAccessory"
+      },
+      {
+        "kind": "agentTool",
+        "id": "refine",
+        "titleKey": "tool_refine_title",
+        "description": "Analyze a draft prompt for vagueness, missing acceptance criteria, and ambiguous scope, then return a tightened rewrite with a unified diff.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "tone": {
+              "type": "string",
+              "enum": [
+                "concise",
+                "technical",
+                "structured",
+                "strict"
+              ]
+            }
+          },
+          "required": [
+            "prompt"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "messages.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 3000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolRefine"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.provider-antigravity",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "sparkles",
+      "categories": [
+        "agents",
+        "developer-tools"
+      ]
+    },
+    "listing": {
+      "taskKey": "listing_task",
+      "exampleKey": "listing_example",
+      "capabilityKeys": [
+        "listing_cap_models",
+        "listing_cap_quotas",
+        "listing_cap_compaction"
+      ],
+      "keywordKeys": [
+        "kw_antigravity",
+        "kw_acp",
+        "kw_provider"
+      ],
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "antigravity-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extProviderAntigravity",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "antigravity-icon",
+        "titleKey": "slot_provider_icon_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "antigravity"
+        ],
+        "handler": "providerIconSlot"
+      },
+      {
+        "kind": "panel",
+        "id": "antigravity-panel",
+        "titleKey": "panel_antigravity",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "sparkles",
+        "handler": "antigravityPanel"
+      },
+      {
+        "kind": "executorAdapter",
+        "id": "antigravity-adapter",
+        "titleKey": "adapter_antigravity_title",
+        "scheme": "antigravity-acp",
+        "handler": "adapterAntigravity"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run",
+        "titleKey": "tool_run_title",
+        "description": "Run one prompt through the paired Antigravity ACP provider CLI in the active session directory. Fails closed when no runtime executor is attached and never exposes raw credentials or child stderr.",
+        "hint": "write",
+        "openWorld": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32768
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "reasoning": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            }
+          },
+          "required": [
+            "prompt"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRun"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      },
+      {
+        "capability": "process.launch",
+        "optional": true,
+        "scope": {
+          "kind": "machine"
+        },
+        "reasonKey": "perm_process_launch_reason"
+      },
+      {
+        "capability": "agents.delegate",
+        "optional": true,
+        "scope": {
+          "kind": "team"
+        },
+        "reasonKey": "perm_agents_delegate_reason"
+      }
+    ],
+    "settings": [
+      {
+        "type": "string",
+        "key": "executable-path",
+        "labelKey": "setting_executable_path_label",
+        "descriptionKey": "setting_executable_path_help",
+        "maxLength": 256,
+        "default": "agy"
+      },
+      {
+        "type": "string",
+        "key": "model",
+        "labelKey": "setting_model_label",
+        "descriptionKey": "setting_model_help",
+        "maxLength": 128,
+        "default": "gemini-2.5-pro"
+      },
+      {
+        "type": "enum",
+        "key": "reasoning-effort",
+        "labelKey": "setting_reasoning_label",
+        "descriptionKey": "setting_reasoning_help",
+        "options": [
+          {
+            "value": "low",
+            "labelKey": "reasoning_low"
+          },
+          {
+            "value": "medium",
+            "labelKey": "reasoning_medium"
+          },
+          {
+            "value": "high",
+            "labelKey": "reasoning_high"
+          }
+        ],
+        "default": "medium"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.provider-freehand",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "plug",
+      "categories": [
+        "agents",
+        "developer-tools"
+      ]
+    },
+    "listing": {
+      "taskKey": "listing_task",
+      "exampleKey": "listing_example",
+      "capabilityKeys": [
+        "listing_cap_diagnostics",
+        "listing_cap_controls",
+        "listing_cap_stream"
+      ],
+      "keywordKeys": [
+        "kw_freehand",
+        "kw_acp",
+        "kw_provider"
+      ],
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "freehand-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extProviderFreehand",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "freehand-icon",
+        "titleKey": "slot_provider_icon_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "freehand"
+        ],
+        "handler": "providerIconSlot"
+      },
+      {
+        "kind": "panel",
+        "id": "freehand-panel",
+        "titleKey": "panel_freehand",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "plug",
+        "handler": "freehandPanel"
+      },
+      {
+        "kind": "executorAdapter",
+        "id": "freehand-adapter",
+        "titleKey": "adapter_freehand_title",
+        "scheme": "freehand-acp",
+        "handler": "adapterFreehand"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run",
+        "titleKey": "tool_run_title",
+        "description": "Run one task through the paired Freehand ACP provider CLI in the active session directory. Fails closed when no runtime executor is attached and never exposes raw credentials or child stderr.",
+        "hint": "write",
+        "openWorld": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32768
+            },
+            "protocolVersion": {
+              "type": "string",
+              "maxLength": 16
+            }
+          },
+          "required": [
+            "prompt"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRun"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      },
+      {
+        "capability": "process.launch",
+        "optional": true,
+        "scope": {
+          "kind": "machine"
+        },
+        "reasonKey": "perm_process_launch_reason"
+      },
+      {
+        "capability": "agents.delegate",
+        "optional": true,
+        "scope": {
+          "kind": "team"
+        },
+        "reasonKey": "perm_agents_delegate_reason"
+      }
+    ],
+    "settings": [
+      {
+        "type": "string",
+        "key": "executable-path",
+        "labelKey": "setting_executable_path_label",
+        "descriptionKey": "setting_executable_path_help",
+        "maxLength": 256,
+        "default": "freehand"
+      },
+      {
+        "type": "string",
+        "key": "acp-protocol-version",
+        "labelKey": "setting_protocol_label",
+        "descriptionKey": "setting_protocol_help",
+        "maxLength": 16,
+        "default": "1"
+      },
+      {
+        "type": "number",
+        "key": "stream-buffer-limit",
+        "labelKey": "setting_stream_limit_label",
+        "descriptionKey": "setting_stream_limit_help",
+        "min": 10,
+        "max": 500,
+        "default": 100
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.provider-limits",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14510,6 +21072,22 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "slot",
+        "id": "limits-footer-disclosure",
+        "titleKey": "aria_footer_quota",
+        "slot": "sidebar-footer-disclosure",
+        "mode": "additive",
+        "handler": "limitsFooterDisclosure"
+      },
+      {
+        "kind": "slot",
+        "id": "limits-header-pill",
+        "titleKey": "aria_header_quota",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "limitsHeaderPill"
       }
     ],
     "permissions": [
@@ -14755,6 +21333,203 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     },
     "limits": {
       "backgroundTaskTimeoutMs": 30000
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.provider-pi",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "code",
+      "categories": [
+        "agents",
+        "developer-tools"
+      ]
+    },
+    "listing": {
+      "taskKey": "listing_task",
+      "exampleKey": "listing_example",
+      "capabilityKeys": [
+        "listing_cap_editing",
+        "listing_cap_compaction",
+        "listing_cap_controls"
+      ],
+      "keywordKeys": [
+        "kw_pi",
+        "kw_acp",
+        "kw_provider"
+      ],
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "pi-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extProviderPi",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "pi-icon",
+        "titleKey": "slot_provider_icon_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "pi"
+        ],
+        "handler": "providerIconSlot"
+      },
+      {
+        "kind": "panel",
+        "id": "pi-panel",
+        "titleKey": "panel_pi",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "code",
+        "handler": "piPanel"
+      },
+      {
+        "kind": "executorAdapter",
+        "id": "pi-adapter",
+        "titleKey": "adapter_pi_title",
+        "scheme": "pi-acp",
+        "handler": "adapterPi"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run",
+        "titleKey": "tool_run_title",
+        "description": "Run one prompt through the paired Pi ACP provider CLI in the active session directory with message-editing and compaction metadata. Fails closed when no runtime executor is attached and never exposes raw credentials or child stderr.",
+        "hint": "write",
+        "openWorld": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32768
+            },
+            "compactionStrategy": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "manual",
+                "preserve-recent"
+              ]
+            }
+          },
+          "required": [
+            "prompt"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRun"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason"
+      },
+      {
+        "capability": "process.launch",
+        "optional": true,
+        "scope": {
+          "kind": "machine"
+        },
+        "reasonKey": "perm_process_launch_reason"
+      },
+      {
+        "capability": "agents.delegate",
+        "optional": true,
+        "scope": {
+          "kind": "team"
+        },
+        "reasonKey": "perm_agents_delegate_reason"
+      }
+    ],
+    "settings": [
+      {
+        "type": "string",
+        "key": "executable-path",
+        "labelKey": "setting_executable_path_label",
+        "descriptionKey": "setting_executable_path_help",
+        "maxLength": 256,
+        "default": "pi"
+      },
+      {
+        "type": "enum",
+        "key": "compaction-strategy",
+        "labelKey": "setting_compaction_strategy_label",
+        "descriptionKey": "setting_compaction_strategy_help",
+        "options": [
+          {
+            "value": "auto",
+            "labelKey": "strategy_auto"
+          },
+          {
+            "value": "manual",
+            "labelKey": "strategy_manual"
+          },
+          {
+            "value": "preserve-recent",
+            "labelKey": "strategy_preserve_recent"
+          }
+        ],
+        "default": "auto"
+      },
+      {
+        "type": "boolean",
+        "key": "allow-message-edits",
+        "labelKey": "setting_allow_edits_label",
+        "descriptionKey": "setting_allow_edits_help",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120,
+      "storageBytes": 2097152
     }
   },
   {
@@ -15671,6 +22446,239 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
+    "manifestVersion": "0.2",
+    "id": "rox.references",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "layers",
+      "categories": [
+        "design",
+        "media"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "references-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extReferences",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "references-panel",
+        "titleKey": "panel_title",
+        "placement": "split",
+        "icon": "layers",
+        "handler": "referencesPanel"
+      },
+      {
+        "kind": "slot",
+        "id": "references-inspector",
+        "titleKey": "slot_inspector_title",
+        "slot": "pane-inspector-section",
+        "mode": "additive",
+        "objectTypes": [
+          "project",
+          "document"
+        ],
+        "handler": "referencesInspector"
+      },
+      {
+        "kind": "agentTool",
+        "id": "add",
+        "titleKey": "tool_add_title",
+        "description": "Add a visual reference item to the moodboard. Only public https image URLs are accepted; http, data, javascript, file, private IP, and metadata hosts are rejected.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "imageUrl": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "tags": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              }
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "targetId": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "title",
+            "imageUrl"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "projects.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolAdd"
+      },
+      {
+        "kind": "agentTool",
+        "id": "pin",
+        "titleKey": "tool_pin_title",
+        "description": "Pin or unpin an existing visual reference item in the moodboard.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "referenceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "pinned": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "referenceId",
+            "pinned"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "projects.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolPin"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list",
+        "titleKey": "tool_list_title",
+        "description": "List visual references stored in the moodboard, optionally filtered by tag, pinned state, or target id.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "tag": {
+              "type": "string",
+              "maxLength": 48
+            },
+            "pinnedOnly": {
+              "type": "boolean"
+            },
+            "targetId": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "projects.read"
+        ],
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolList"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "projects.read",
+        "reasonKey": "perm_projects_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "project"
+          ]
+        }
+      },
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document"
+          ]
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "pinned-first",
+        "labelKey": "setting_pinned_first_label",
+        "descriptionKey": "setting_pinned_first_help",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
     "manifestVersion": "0.1",
     "id": "rox.russian-glossary",
     "publisher": {
@@ -15990,6 +22998,133 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     },
     "limits": {
       "storageBytes": 2097152
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.scheduled-send",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "calendar",
+      "categories": [
+        "chat",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extScheduledSend",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "schedule-send-menu",
+        "titleKey": "slot_send_menu_title",
+        "slot": "composer-send-menu",
+        "mode": "additive",
+        "handler": "scheduleSendMenu"
+      },
+      {
+        "kind": "backgroundTask",
+        "id": "dispatch-due",
+        "everySeconds": 60,
+        "requires": [],
+        "handler": "dispatchDue"
+      },
+      {
+        "kind": "panel",
+        "id": "queue-panel",
+        "titleKey": "panel_queue_title",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session",
+          "channel"
+        ],
+        "icon": "calendar",
+        "handler": "queuePanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "schedule",
+        "titleKey": "tool_schedule_title",
+        "description": "Schedule a message for future UTC delivery, list queued messages, cancel a pending entry, or trigger immediate send.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "schedule",
+                "list",
+                "cancel",
+                "send_now"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "conversationId": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "scheduledForIso": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [],
+        "alwaysListed": false,
+        "limits": {
+          "timeoutMs": 5000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolSchedule"
+      }
+    ],
+    "permissions": [],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "storageBytes": 262144
     }
   },
   {
@@ -17382,13 +24517,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.shared-notes",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18002,13 +25137,223 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.shared-worktree",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "git-fork",
+      "categories": [
+        "git",
+        "collaboration"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extSharedWorktree",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "shared-worktree-panel",
+        "titleKey": "panel_shared_worktree",
+        "placement": "side-panel",
+        "objectTypes": [
+          "project",
+          "agent-session"
+        ],
+        "icon": "git-fork",
+        "handler": "sharedWorktreePanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "share",
+        "titleKey": "tool_share_title",
+        "description": "Manage shared worktree join-code state (enable, rotate, or revoke). Raw join tokens are never written to audit logs.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "enable",
+                "rotate",
+                "revoke"
+              ]
+            },
+            "joinCode": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolShare"
+      },
+      {
+        "kind": "agentTool",
+        "id": "sync",
+        "titleKey": "tool_sync_title",
+        "description": "Synchronize peer file-change attribution and detect overlapping edit conflicts in a shared worktree.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "checkpointLabel": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolSync"
+      },
+      {
+        "kind": "agentTool",
+        "id": "rewind",
+        "titleKey": "tool_rewind_title",
+        "description": "Rewind a shared worktree to a previously saved checkpoint ID.",
+        "hint": "destructive",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "checkpointId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "checkpointId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 20000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolRewind"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "agent-session"
+          ]
+        }
+      },
+      {
+        "capability": "projects.read",
+        "reasonKey": "perm_projects_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "project"
+          ]
+        }
+      },
+      {
+        "capability": "sessions.share",
+        "reasonKey": "perm_sessions_share_reason",
+        "optional": true,
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "agent-session"
+          ]
+        }
+      },
+      {
+        "capability": "files.write",
+        "reasonKey": "perm_files_write_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "auto-checkpoint",
+        "labelKey": "setting_auto_checkpoint_label",
+        "default": true
+      },
+      {
+        "type": "number",
+        "key": "max-checkpoints",
+        "labelKey": "setting_max_checkpoints_label",
+        "min": 5,
+        "max": 100,
+        "default": 25
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.side-chat",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18424,13 +25769,229 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.skills-matt-pocock",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "brain",
+      "categories": [
+        "agents",
+        "developer-tools"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extSkillsMattPocock",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "agentSkill",
+        "id": "grill-me",
+        "titleKey": "skill_grill_me_title",
+        "name": "grill-me",
+        "description": "Stress-test a plan or design through focused clarifying questions before writing code.",
+        "markdown": "# Grill Me\n\nInterview the user systematically to resolve design ambiguity before implementation.\n\n## Process\n1. Walk the decision tree from highest-impact assumptions down to edge cases.\n2. Ask one crisp batch of questions at a time and offer concrete recommended defaults.\n3. Verify facts that can be inspected in the repository before asking the user.\n4. Summarize confirmed decisions, explicit non-goals, and open risks once every branch is settled.\n\n## Output\nReturn a concise decision summary ready to convert into a specification or implementation plan."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "to-spec",
+        "titleKey": "skill_to_spec_title",
+        "name": "to-spec",
+        "description": "Synthesize an agreed discussion into a structured, testable specification with scope and acceptance criteria.",
+        "markdown": "# To Spec\n\nTurn confirmed requirements from the conversation into a single self-contained specification.\n\n## Structure\n1. Problem statement and target outcome.\n2. Scope boundaries and explicit non-goals.\n3. Architecture, data contracts, and error handling.\n4. Observable acceptance criteria and verification steps.\n5. Risks, migration notes, and rollback plan.\n\n## Rules\nDo not invent unconfirmed requirements. Mark unresolved points explicitly as open questions."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "to-tickets",
+        "titleKey": "skill_to_tickets_title",
+        "name": "to-tickets",
+        "description": "Break a specification into thin vertical tracer-bullet tickets with explicit blocking dependencies.",
+        "markdown": "# To Tickets\n\nDecompose a spec into independently verifiable vertical slices ordered by dependency.\n\n## Guidelines\n1. Each ticket delivers a narrow end-to-end behavior that can be tested immediately.\n2. Declare blocking edges clearly so parallelizable tickets stand out.\n3. Include target files or unknown-path notes, expected behavior, and verification command.\n4. Keep tickets small enough to review and revert cleanly without coupling unrelated refactors."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "improve-codebase-architecture",
+        "titleKey": "skill_improve_codebase_architecture_title",
+        "name": "improve-codebase-architecture",
+        "description": "Identify shallow wrappers and leaky module boundaries, then propose deep, testable module interfaces.",
+        "markdown": "# Improve Codebase Architecture\n\nAudit a subsystem for deepening opportunities that reduce reader load and tighten invariants.\n\n## Checklist\n1. Locate pass-through wrappers, scattered conditionals, and duplicated boundary checks.\n2. Propose smaller public interfaces hiding cohesive internal logic.\n3. Favor pure domain functions separated from I/O adapters.\n4. Sequence refactors incrementally behind existing behavioral tests.\n\n## Deliverable\nPresent ranked candidates with coupling impact, migration risk, and the smallest worthwhile first step."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "tdd-workflow",
+        "titleKey": "skill_tdd_workflow_title",
+        "name": "tdd-workflow",
+        "description": "Implement features or bug fixes test-first using focused red-green-refactor cycles.",
+        "markdown": "# TDD Workflow\n\nVerify behavior through minimal observable tests written before production edits.\n\n## Cycle\n1. Red: write a focused test that calls the real public interface and fails for the expected reason.\n2. Green: implement the smallest change that makes the test pass.\n3. Refactor: remove duplication and clarify naming while keeping all tests green.\n4. Verify: run the scoped suite and report the exact pass or fail result.\n\n## Rules\nTest user-visible behavior against literal expected values rather than internal mock wiring."
+      },
+      {
+        "kind": "agentInstructions",
+        "id": "pack-instructions",
+        "titleKey": "instructions_pack_title",
+        "text": "When planning or reviewing engineering work, prefer structured clarification (grill-me), explicit specs (to-spec), thin dependent slices (to-tickets), deep module boundaries (improve-codebase-architecture), and behavior-first tests (tdd-workflow). User-authored skills always take precedence on name collisions."
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "compact-list",
+        "labelKey": "setting_compact-list_label",
+        "default": false
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.skills-pstack",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "layers",
+      "categories": [
+        "agents",
+        "developer-tools"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extSkillsPstack",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "agentSkill",
+        "id": "architect",
+        "titleKey": "skill_architect_title",
+        "name": "architect",
+        "description": "Sketch data shapes, module boundaries, and public signatures before implementing non-trivial changes.",
+        "markdown": "# Architect\n\nDefine minimal, durable interfaces before writing implementation logic.\n\n## Steps\n1. Model core types and invariants first so edge cases become unrepresentable.\n2. Draw module boundaries separating pure domain rules from I/O adapters.\n3. List public signatures, failure modes, and rollback constraints.\n4. Confirm how each module will be verified without brittle internal mocks.\n\n## Guardrail\nPrefer reusing existing repository seams over introducing new abstraction layers."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "diagnosing-bugs",
+        "titleKey": "skill_diagnosing_bugs_title",
+        "name": "diagnosing-bugs",
+        "description": "Reproduce failures, isolate root causes with direct evidence, and apply targeted fixes with regression checks.",
+        "markdown": "# Diagnosing Bugs\n\nTrace observed symptoms to their root cause before modifying code.\n\n## Workflow\n1. Capture the exact reproduction command, input, and error output.\n2. Narrow the failing boundary using logs, bisecting, or focused assertions.\n3. State one falsifiable hypothesis at a time and test it directly.\n4. Fix the root cause rather than silencing symptoms with defensive fallbacks.\n5. Re-run the failing case and adjacent checks to verify recovery."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "code-review",
+        "titleKey": "skill_code_review_title",
+        "name": "code-review",
+        "description": "Audit a diff for correctness, spec fidelity, security boundaries, and unnecessary complexity.",
+        "markdown": "# Code Review\n\nEvaluate changes across two independent passes before landing.\n\n## Pass 1: Spec Fidelity\nCheck that every requested behavior is implemented, edge cases are handled, and unrelated edits are avoided.\n\n## Pass 2: Standards and Safety\nLook for boundary validation gaps, race conditions, resource leaks, missing cleanup, and overly shallow wrappers.\n\n## Findings\nReport actionable items ordered by severity with file path, line reference, concrete failure scenario, and minimal fix."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "blast-radius",
+        "titleKey": "skill_blast_radius_title",
+        "name": "blast-radius",
+        "description": "Map downstream callers, shared contracts, and subtle regressions beyond the immediate diff before shipping.",
+        "markdown": "# Blast Radius\n\nAssess what a change can affect outside the edited lines.\n\n## Checklist\n1. Search all callers, serializers, schemas, and generated artifacts touching modified symbols.\n2. Check backward compatibility for persisted state, configs, and public APIs.\n3. Identify one key safety invariant and verify it with a real command or test.\n4. Flag areas lacking automated coverage and note manual verification steps."
+      },
+      {
+        "kind": "agentSkill",
+        "id": "figure-it-out",
+        "titleKey": "skill_figure_it_out_title",
+        "name": "figure-it-out",
+        "description": "Structure ambiguous multi-phase investigations into an auditable hypothesis-and-evidence playbook.",
+        "markdown": "# Figure It Out\n\nTurn an open-ended or risky engineering problem into traceable execution steps.\n\n## Playbook\n1. Define the measurable outcome, hard constraints, and safe rollback point.\n2. Break work into small verifiable experiments ordered by risk and information gain.\n3. Record each hypothesis, command run, observed result, and decision taken.\n4. Re-evaluate the premise whenever two consecutive attempts fail the same check."
+      },
+      {
+        "kind": "agentInstructions",
+        "id": "pack-instructions",
+        "titleKey": "instructions_pack_title",
+        "text": "For high-leverage engineering tasks, sketch interfaces before coding (architect), prove root causes before patching (diagnosing-bugs), review diffs for spec and safety (code-review), map downstream impact (blast-radius), and log hypotheses on ambiguous work (figure-it-out). User-authored skills take precedence on name collisions."
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "compact-list",
+        "labelKey": "setting_compact-list_label",
+        "default": false
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.specialists",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18592,6 +26153,20 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           "sessions.read"
         ],
         "handler": "runAutoComplete"
+      },
+      {
+        "kind": "agentInstructions",
+        "id": "specialist-scoping-guidance",
+        "titleKey": "instructions_specialist_title",
+        "text": "When a session is bound to a specialist, follow its role and system prompt strictly. Read and update only the bound specialist personal memory via specialist-read-state and specialist-update-state using expectedHash concurrency. Never read, infer, or leak state belonging to another specialist."
+      },
+      {
+        "kind": "slot",
+        "id": "specialist-badge",
+        "titleKey": "slot_header_badge_title",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "specialistBadge"
       }
     ],
     "permissions": [
@@ -18886,13 +26461,242 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
+    "id": "rox.sqlite-viewer",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "table",
+      "categories": [
+        "data",
+        "preview"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "sqlite-viewer"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extSqliteViewer",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "sqlite-preview",
+        "titleKey": "slot_preview_title",
+        "slot": "document-preview",
+        "mode": "exclusive",
+        "qualifiers": [
+          "sqlite",
+          "sqlite3",
+          "db"
+        ],
+        "handler": "sqlitePreviewSlot"
+      },
+      {
+        "kind": "panel",
+        "id": "sqlite-viewer",
+        "titleKey": "panel_viewer",
+        "placement": "split",
+        "icon": "table",
+        "handler": "sqliteViewerPanel"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-tables",
+        "titleKey": "tool_list_tables_title",
+        "description": "List tables and views in a bound SQLite database file (.sqlite, .sqlite3, .db) in read-only mode with bounded pagination and optional metadata.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListTables"
+      },
+      {
+        "kind": "agentTool",
+        "id": "describe-table",
+        "titleKey": "tool_describe_table_title",
+        "description": "Inspect the column schema, primary keys, nullability, and observed statistics for one table or view in a bound SQLite database.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "table": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "documentId",
+            "table"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolDescribeTable"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run-select",
+        "titleKey": "tool_run_select_title",
+        "description": "Run a single read-only SELECT query against a bound SQLite database snapshot. Mutating SQL, PRAGMA, ATTACH/DETACH, comments, and semicolons are rejected. Results are capped at 500 rows and 64 KiB.",
+        "hint": "readonly",
+        "idempotent": true,
+        "alwaysListed": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "sql": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "documentId",
+            "sql"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "documents.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRunSelect"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "documents.read",
+        "reasonKey": "perm_documents_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "document",
+            "file"
+          ]
+        }
+      },
+      {
+        "capability": "files.read",
+        "reasonKey": "perm_files_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "number",
+        "key": "default-page-size",
+        "labelKey": "setting_page_size_label",
+        "min": 10,
+        "max": 500,
+        "default": 50
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
     "id": "rox.subagent-claude-code",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19003,6 +26807,19 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "slot",
+        "id": "provider-icon",
+        "titleKey": "slot_provider_icon_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "claude",
+          "claude-code",
+          "anthropic"
+        ],
+        "handler": "providerIconSlot"
       },
       {
         "kind": "eventHandler",
@@ -19307,13 +27124,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.subagent-codex",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19424,6 +27241,18 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "slot",
+        "id": "provider-icon",
+        "titleKey": "slot_provider_icon_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "codex",
+          "openai"
+        ],
+        "handler": "providerIconSlot"
       },
       {
         "kind": "eventHandler",
@@ -19712,13 +27541,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.team-tasks",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19819,6 +27648,25 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "web",
         "handler": "onHostEvent"
+      },
+      {
+        "kind": "slot",
+        "id": "task-row-badge",
+        "titleKey": "action_open_runs",
+        "slot": "entity-row-badge",
+        "mode": "additive",
+        "objectTypes": [
+          "task"
+        ],
+        "handler": "taskRowBadgeSlot"
+      },
+      {
+        "kind": "slot",
+        "id": "task-card",
+        "titleKey": "panel_task_runs",
+        "slot": "task-card",
+        "mode": "exclusive",
+        "handler": "taskCardSlot"
       }
     ],
     "permissions": [
@@ -19843,6 +27691,16 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       {
         "capability": "sessions.start",
         "reasonKey": "perm_sessions_start_reason"
+      },
+      {
+        "capability": "sessions.link",
+        "reasonKey": "perm_sessions_read_reason",
+        "optional": true
+      },
+      {
+        "capability": "ui.split",
+        "reasonKey": "perm_sessions_read_reason",
+        "optional": true
       }
     ],
     "settings": [
@@ -20076,13 +27934,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.theme-check",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -20316,6 +28174,328 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
+    "manifestVersion": "0.2",
+    "id": "rox.theme-liquid-glass",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "palette",
+      "categories": [
+        "appearance"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extThemeLiquidGlass",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "theme",
+        "id": "liquid-glass-light",
+        "labelKey": "theme_light_label",
+        "appearance": "light",
+        "tokens": {
+          "--rox-surface-0": "#eef4fa",
+          "--rox-surface-1": "#e3edf7",
+          "--rox-surface-2": "#d7e5f2",
+          "--rox-surface-3": "#c9dceb",
+          "--rox-content-0": "#102133",
+          "--rox-content-1": "#223b54",
+          "--rox-content-muted": "#3d5670",
+          "--rox-edge": "#8fa9c2",
+          "--rox-edge-muted": "#b8cde0",
+          "--rox-accent": "#0e5ea8",
+          "--rox-accent-fg": "#ffffff",
+          "--rox-input": "#f7fbff",
+          "--rox-input-fg": "#102133",
+          "--rox-message": "#ddebf7",
+          "--rox-message-fg": "#102133",
+          "--rox-inline-code": "#dce8f4",
+          "--rox-success": "#14683f",
+          "--rox-warning": "#7f4d08",
+          "--rox-failure": "#a82431",
+          "--rox-glass-tint": "#f4f8fc",
+          "--rox-glass-border": "#9bb6cf",
+          "--rox-glass-highlight": "#ffffff"
+        }
+      },
+      {
+        "kind": "theme",
+        "id": "liquid-glass-dark",
+        "labelKey": "theme_dark_label",
+        "appearance": "dark",
+        "tokens": {
+          "--rox-surface-0": "#0b1420",
+          "--rox-surface-1": "#111e2e",
+          "--rox-surface-2": "#18283c",
+          "--rox-surface-3": "#20344d",
+          "--rox-content-0": "#edf4fc",
+          "--rox-content-1": "#cfe0f2",
+          "--rox-content-muted": "#9cb6d1",
+          "--rox-edge": "#3a5575",
+          "--rox-edge-muted": "#263d57",
+          "--rox-accent": "#5cb2ff",
+          "--rox-accent-fg": "#071829",
+          "--rox-input": "#0f1b2a",
+          "--rox-input-fg": "#edf4fc",
+          "--rox-message": "#162638",
+          "--rox-message-fg": "#edf4fc",
+          "--rox-inline-code": "#1b2e45",
+          "--rox-success": "#63dca0",
+          "--rox-warning": "#f5be58",
+          "--rox-failure": "#ff8e96",
+          "--rox-glass-tint": "#142336",
+          "--rox-glass-border": "#416185",
+          "--rox-glass-highlight": "#2a4361"
+        }
+      },
+      {
+        "kind": "settingsPage",
+        "id": "preview",
+        "titleKey": "panel_preview",
+        "handler": "previewPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [
+      {
+        "type": "enum",
+        "key": "default-variant",
+        "labelKey": "setting_default-variant_label",
+        "options": [
+          {
+            "value": "liquid-glass-light",
+            "labelKey": "theme_light_label"
+          },
+          {
+            "value": "liquid-glass-dark",
+            "labelKey": "theme_dark_label"
+          }
+        ],
+        "default": "liquid-glass-dark"
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.theme-ocean-dark",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "palette",
+      "categories": [
+        "appearance"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extThemeOceanDark",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "theme",
+        "id": "ocean-dark",
+        "labelKey": "theme_ocean_dark_label",
+        "appearance": "dark",
+        "tokens": {
+          "--rox-surface-0": "#061621",
+          "--rox-surface-1": "#0a2130",
+          "--rox-surface-2": "#102c3f",
+          "--rox-surface-3": "#17384f",
+          "--rox-content-0": "#e6f4f9",
+          "--rox-content-1": "#c2e0ea",
+          "--rox-content-muted": "#8bb5c7",
+          "--rox-edge": "#2c5a73",
+          "--rox-edge-muted": "#1b4054",
+          "--rox-accent": "#2dc4d6",
+          "--rox-accent-fg": "#031b21",
+          "--rox-input": "#081c29",
+          "--rox-input-fg": "#e6f4f9",
+          "--rox-message": "#0e293a",
+          "--rox-message-fg": "#e6f4f9",
+          "--rox-inline-code": "#123145",
+          "--rox-success": "#5ce0a8",
+          "--rox-warning": "#f2c166",
+          "--rox-failure": "#ff8c94"
+        }
+      },
+      {
+        "kind": "settingsPage",
+        "id": "preview",
+        "titleKey": "panel_preview",
+        "handler": "previewPage"
+      }
+    ],
+    "permissions": [],
+    "settings": [],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.thread-status-badges",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "bookmark",
+      "categories": [
+        "agents",
+        "productivity"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extThreadStatusBadges",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "slot",
+        "id": "row-status",
+        "titleKey": "slot_row_status_title",
+        "slot": "session-row-status",
+        "mode": "additive",
+        "handler": "rowStatusBadge"
+      },
+      {
+        "kind": "slot",
+        "id": "header-status",
+        "titleKey": "slot_header_status_title",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "headerStatusBadge"
+      },
+      {
+        "kind": "settingsPage",
+        "id": "settings",
+        "titleKey": "panel_settings_title",
+        "handler": "settingsPage"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "boolean",
+        "key": "show-needs-you",
+        "labelKey": "setting_show-needs-you_label",
+        "default": true
+      },
+      {
+        "type": "boolean",
+        "key": "show-blocked",
+        "labelKey": "setting_show-blocked_label",
+        "default": true
+      },
+      {
+        "type": "boolean",
+        "key": "show-waiting-dep",
+        "labelKey": "setting_show-waiting-dep_label",
+        "default": true
+      },
+      {
+        "type": "boolean",
+        "key": "show-running",
+        "labelKey": "setting_show-running_label",
+        "default": true
+      },
+      {
+        "type": "boolean",
+        "key": "show-done",
+        "labelKey": "setting_show-done_label",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    }
+  },
+  {
     "manifestVersion": "0.1",
     "id": "rox.voice-input",
     "publisher": {
@@ -20676,13 +28856,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.work-cost",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -20808,6 +28988,21 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "web",
         "handler": "onSessionUpdated"
+      },
+      {
+        "kind": "slot",
+        "id": "work-cost-header-chip",
+        "titleKey": "aria_header_chip",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "workCostHeaderChip"
+      },
+      {
+        "kind": "composerSource",
+        "id": "work-cost-banner",
+        "titleKey": "label_open_cost_panel",
+        "role": "banner",
+        "handler": "workCostBannerSource"
       }
     ],
     "permissions": [
@@ -20821,6 +29016,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       {
         "capability": "profile.read",
         "reasonKey": "perm_profile_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "usage.read",
+        "reasonKey": "perm_sessions_read_reason",
         "optional": true,
         "scope": {
           "kind": "team"
@@ -21804,13 +30007,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.workspace-editor",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -22209,6 +30412,422 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "commit": "aa5b5f8fe26ac6ed373ca1e8e3651d7ace210e39",
         "license": "MIT"
       }
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.workspaces",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "folder-tree",
+      "categories": [
+        "git",
+        "development"
+      ]
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extWorkspaces",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "workspaces-panel",
+        "titleKey": "panel_workspaces",
+        "placement": "split",
+        "icon": "folder-tree",
+        "handler": "workspacesPanel"
+      },
+      {
+        "kind": "command",
+        "id": "open",
+        "titleKey": "command_open",
+        "keywordKeys": [
+          "keyword_workspace",
+          "keyword_repo"
+        ],
+        "handler": "openWorkspaces"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list",
+        "titleKey": "tool_list_title",
+        "description": "List multi-repo workspace entries with branch, dirty, ahead, and behind status filtered by group or query.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "group": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "query": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "onlyDirty": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "projects.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolList"
+      },
+      {
+        "kind": "agentTool",
+        "id": "sync",
+        "titleKey": "tool_sync_title",
+        "description": "Plan or execute a safe fast-forward sync across workspace repositories, skipping dirty or diverged checkouts.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "group": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "dryRun": {
+              "type": "boolean"
+            },
+            "skipDirty": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "projects.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolSync"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "projects.read",
+        "reasonKey": "perm_projects_read_reason",
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "files.read",
+        "reasonKey": "perm_files_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "pathPrefix"
+        }
+      },
+      {
+        "capability": "process.launch",
+        "reasonKey": "perm_process_launch_reason",
+        "optional": true,
+        "scope": {
+          "kind": "machine"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "string",
+        "key": "default-group",
+        "labelKey": "setting_default_group_label",
+        "maxLength": 80,
+        "default": "all"
+      },
+      {
+        "type": "boolean",
+        "key": "skip-dirty-on-sync",
+        "labelKey": "setting_skip_dirty_label",
+        "default": true
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
+    },
+    "limits": {
+      "callsPerMinute": 120
+    }
+  },
+  {
+    "manifestVersion": "0.2",
+    "id": "rox.xcode",
+    "publisher": {
+      "id": "rox",
+      "name": "Rox"
+    },
+    "version": "0.1.0",
+    "display": {
+      "nameKey": "card_name",
+      "summaryKey": "card_summary",
+      "descriptionKey": "card_description",
+      "helpKey": "help_overview",
+      "icon": "terminal",
+      "categories": [
+        "developer",
+        "builds"
+      ]
+    },
+    "listing": {
+      "firstRun": {
+        "labelKey": "listing_first_run",
+        "panel": "xcode-panel"
+      }
+    },
+    "compatibility": {
+      "rox": {
+        "min": "2026.4.28.0",
+        "below": "2027.1.0.0"
+      },
+      "sdk": {
+        "min": "0.2.0",
+        "below": "0.3.0"
+      }
+    },
+    "platforms": [
+      "web",
+      "desktop"
+    ],
+    "locales": {
+      "namespace": "extXcode",
+      "supported": [
+        "en",
+        "ru"
+      ]
+    },
+    "contributions": [
+      {
+        "kind": "panel",
+        "id": "xcode-panel",
+        "titleKey": "panel_xcode",
+        "placement": "side-panel",
+        "objectTypes": [
+          "project",
+          "agent-session"
+        ],
+        "icon": "terminal",
+        "handler": "xcodePanel"
+      },
+      {
+        "kind": "slot",
+        "id": "xcode-status",
+        "titleKey": "slot_xcode_status",
+        "slot": "status-bar-item",
+        "mode": "additive",
+        "handler": "xcodeStatusSlot"
+      },
+      {
+        "kind": "agentTool",
+        "id": "build",
+        "titleKey": "tool_build_title",
+        "description": "Queue an Xcode build, test, analyze, or clean action on an attached macOS roxd runner. Fails closed with executor_unavailable when no macOS runner is attached.",
+        "hint": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "scheme": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "build",
+                "test",
+                "analyze",
+                "clean"
+              ]
+            },
+            "configuration": {
+              "type": "string",
+              "enum": [
+                "debug",
+                "release"
+              ]
+            },
+            "destination": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "projectPath": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "scheme"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 30000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolXcodeBuild"
+      },
+      {
+        "kind": "agentTool",
+        "id": "status",
+        "titleKey": "tool_status_title",
+        "description": "Read the latest Xcode build status, progress counts, and runner availability for the current agent session.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolXcodeStatus"
+      },
+      {
+        "kind": "agentTool",
+        "id": "last-failure",
+        "titleKey": "tool_last_failure_title",
+        "description": "Return structured diagnostics and test failure summaries from the most recent failed Xcode run or from a supplied xcresult JSON payload.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "xcresultJson": {
+              "type": "string",
+              "maxLength": 65536
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 10000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolXcodeLastFailure"
+      }
+    ],
+    "permissions": [
+      {
+        "capability": "sessions.read",
+        "reasonKey": "perm_sessions_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "agent-session"
+          ]
+        }
+      },
+      {
+        "capability": "projects.read",
+        "reasonKey": "perm_projects_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "project"
+          ]
+        }
+      },
+      {
+        "capability": "process.launch",
+        "reasonKey": "perm_process_launch_reason",
+        "optional": true,
+        "scope": {
+          "kind": "machineTool",
+          "tool": "xcodebuild"
+        }
+      }
+    ],
+    "settings": [
+      {
+        "type": "enum",
+        "key": "default-configuration",
+        "labelKey": "setting_default-configuration_label",
+        "descriptionKey": "setting_default-configuration_help",
+        "options": [
+          {
+            "value": "debug",
+            "labelKey": "setting_config_debug"
+          },
+          {
+            "value": "release",
+            "labelKey": "setting_config_release"
+          }
+        ],
+        "default": "debug"
+      },
+      {
+        "type": "number",
+        "key": "max-diagnostics",
+        "labelKey": "setting_max-diagnostics_label",
+        "min": 10,
+        "max": 200,
+        "default": 50
+      }
+    ],
+    "license": "MIT",
+    "source": {
+      "kind": "original"
     }
   }
 ] satisfies readonly HostManifest[];

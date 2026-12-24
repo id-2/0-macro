@@ -1,3 +1,4 @@
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import ClaudeIcon from '@icon/wide-claude.svg';
 import GoogleIcon from '@phosphor-fill/google-logo-fill.svg';
@@ -67,7 +68,20 @@ export function ProviderIcon(props: {
       data-ai-provider={provider()}
     >
       <Show when={provider()}>
-        {(name) => <Dynamic component={icons[name()]} class="size-full" />}
+        {(name) => (
+          <ExclusiveSlot
+            slot="provider-icon"
+            qualifier={name()}
+            props={{
+              provider: name(),
+              model: props.model ?? undefined,
+              class: props.class,
+            }}
+            builtin={() => (
+              <Dynamic component={icons[name()]} class="size-full" />
+            )}
+          />
+        )}
       </Show>
     </span>
   );

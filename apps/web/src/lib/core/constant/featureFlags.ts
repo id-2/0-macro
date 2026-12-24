@@ -1321,17 +1321,16 @@ export const connectV2 = defineFlag({
 });
 
 /**
- * Extension surfaces v2: what enabled extensions declare as `styleSlot` and
- * `sidebarGroup` reaches the screen, and the sidebar rail holds a fixed zone
- * of at most four extension panels with its own overflow menu. When off,
- * those contributions still register but change nothing on screen. Document
- * providers are not behind this flag. Override locally with
- * VITE_ENABLE_EXTENSION_SURFACES_V2=true.
+ * Extension surfaces v2: what enabled extensions declare as `styleSlot`,
+ * `sidebarGroup`, `slot`, `contentTransform`, `composerSource`, and `theme`
+ * reaches the screen, and the sidebar rail holds a fixed zone of at most four
+ * extension panels with its own overflow menu. When off, those contributions
+ * still register but change nothing on screen. Document providers are not
+ * behind this flag. Override locally with VITE_ENABLE_EXTENSION_SURFACES_V2=false.
  */
 export const enableExtensionSurfacesV2 = defineFlag({
   key: 'enable-extension-surfaces-v2',
   env: 'ENABLE_EXTENSION_SURFACES_V2',
-  kind: 'variant',
 });
 
 // ---------------------------------------------------------------------------

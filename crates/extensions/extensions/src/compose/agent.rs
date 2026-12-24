@@ -381,10 +381,41 @@ impl ExtensionManagement for AgentManagement {
                 .await
                 .map_err(|_| refuse(ErrorCode::HostUnavailable))?;
             let tools = self.tools.counts(install.package_id.as_str());
+            let saved_state = install.state.as_str().to_owned();
+            let enabled_packages: std::collections::BTreeSet<String> = view
+                .installs
+                .iter()
+                .filter(|item| item.install.enabled)
+                .map(|item| item.install.package_id.as_str().to_owned())
+                .collect();
+            let deps = self
+                .platform
+                .catalog()
+                .dependencies_of(&install.package_id, &install.active_version);
+            let activation_state = crate::domain::dependencies::activation_state_for(
+                &saved_state,
+                install.enabled,
+                deps,
+                &enabled_packages,
+            )
+            .to_owned();
+            let dependency_edges =
+                crate::domain::dependencies::dependency_edges(deps, &enabled_packages)
+                    .into_iter()
+                    .map(
+                        |edge| crate::inbound::agent_tools::ports::DependencyEdgeView {
+                            to_package: edge.to_package,
+                            optional: edge.optional,
+                            satisfied: edge.satisfied,
+                        },
+                    )
+                    .collect();
             items.push(HealthRecord {
                 install_id: install.id.0,
                 package_id: install.package_id.as_str().to_owned(),
-                state: install.state.as_str().to_owned(),
+                state: saved_state.clone(),
+                saved_state,
+                activation_state,
                 enabled: install.enabled,
                 status: if install.state == InstallState::NeedsAttention {
                     "failed".to_owned()
@@ -393,6 +424,10 @@ impl ExtensionManagement for AgentManagement {
                 },
                 // A declared tool without a live handler is reported, never offered to the agent.
                 last_error_code: (tools.missing > 0).then_some(ErrorCode::HandlerMissing),
+                activation_ms: None,
+                chunk_bytes: None,
+                last_crash_report: None,
+                dependency_edges,
                 registrations: RegistrationCounts {
                     agent_tools: tools.live,
                     ..RegistrationCounts::default()

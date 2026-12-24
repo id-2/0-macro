@@ -103,6 +103,23 @@ vi.mock('@components/app/sidebar-next/use-nav-item-gates', () => ({
     isHidden: () => false,
   }),
 }));
+vi.mock('@components/app/sidebar-next/use-sidebar-prefs', () => ({
+  useSidebarPrefs: () => ({
+    prefs: () => ({
+      position: 'left',
+      density: 'C',
+      iconSet: 'phosphor',
+      order: [],
+      hidden: new Set(),
+    }),
+    setPosition: vi.fn(),
+    setDensity: vi.fn(),
+    setIconSet: vi.fn(),
+    setOrder: vi.fn(),
+    toggleHidden: vi.fn(),
+    reset: vi.fn(),
+  }),
+}));
 vi.mock('@components/app/sidebar-next/nav-items', () => ({
   visibleNavItems: () => [],
 }));

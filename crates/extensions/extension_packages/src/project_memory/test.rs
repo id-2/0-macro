@@ -270,3 +270,134 @@ fn b05_cleanup_deletion_excludes_future_retrieval_and_delete_data_purges_all() {
     assert!(host.store().history_for("P1", &rec_id).is_empty());
     assert_eq!(previous::VERSION, "0.1.0");
 }
+
+#[test]
+fn ranked_search_tag_filter_update_and_provenance_tracking() {
+    let host = FakeMemoryHost::new();
+    let caller = CallerContext {
+        project_id: Some("P1".to_owned()),
+        user_id: "u1".to_owned(),
+        agent_id: "agent-alpha".to_owned(),
+        provider: "provider-x".to_owned(),
+    };
+
+    let weak = ProjectMemory::call_tool(
+        &host,
+        &ToolCall {
+            contribution_id: "memory-add".to_owned(),
+            caller: caller.clone(),
+            input: json!({
+                "name": "misc-notes",
+                "summary": "General team log",
+                "details": "Mentions rollback checklist in passing.",
+                "kind": "episode",
+                "tags": ["ops"],
+                "importance": 40,
+                "pinned": false,
+                "sourceRef": "msg-weak"
+            }),
+        },
+    )
+    .expect("weak record added");
+    let weak_id = weak["record"]["id"].as_str().unwrap().to_owned();
+
+    let strong = ProjectMemory::call_tool(
+        &host,
+        &ToolCall {
+            contribution_id: "memory-add".to_owned(),
+            caller: caller.clone(),
+            input: json!({
+                "name": "rollback",
+                "summary": "Production rollback procedure",
+                "details": "Verify migration state before rolling back.",
+                "kind": "procedure",
+                "tags": ["release", "Release", "rollback"],
+                "importance": 80,
+                "pinned": false,
+                "sourceRef": "msg-strong"
+            }),
+        },
+    )
+    .expect("strong record added");
+    let strong_id = strong["record"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(strong["record"]["tags"], json!(["release", "rollback"]));
+
+    let search = ProjectMemory::call_tool(
+        &host,
+        &ToolCall {
+            contribution_id: "memory-search".to_owned(),
+            caller: caller.clone(),
+            input: json!({ "query": "rollback" }),
+        },
+    )
+    .expect("ranked search ok");
+    assert_eq!(search["count"], 2);
+    assert_eq!(search["records"][0]["id"], strong_id);
+    assert_eq!(search["records"][1]["id"], weak_id);
+    assert!(
+        search["ranked"][0]["score"].as_u64().unwrap()
+            > search["ranked"][1]["score"].as_u64().unwrap()
+    );
+    assert!(
+        search["ranked"][0]["matchedFields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "name")
+    );
+
+    let by_tag = host
+        .store()
+        .search_filtered("P1", "", None, Some("release"), 10);
+    assert_eq!(by_tag.len(), 1);
+    assert_eq!(by_tag[0].record.id, strong_id);
+
+    let updated = host
+        .store()
+        .update(
+            "P1",
+            &strong_id,
+            1,
+            "rollback",
+            "Updated rollback procedure",
+            "Verify schema and backup before reverting.",
+            MemoryKind::Procedure,
+            vec!["release".to_owned(), "sre".to_owned()],
+            95,
+            true,
+            MemorySource {
+                kind: "message".to_owned(),
+                reference: "msg-strong-v2".to_owned(),
+                author_user: "u1".to_owned(),
+                author_agent: "agent-beta".to_owned(),
+                provider: "provider-y".to_owned(),
+            },
+            "u1",
+            1_730_000_001_000,
+        )
+        .expect("update ok");
+    assert_eq!(updated.version, 2);
+    assert!(updated.pinned);
+    let history = host.store().history_for("P1", &strong_id);
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[1].action, "updated");
+    assert_eq!(history[1].source_reference, "msg-strong-v2");
+    assert_eq!(history[1].author_provider, "provider-y");
+
+    let tag_err = ProjectMemory::call_tool(
+        &host,
+        &ToolCall {
+            contribution_id: "memory-add".to_owned(),
+            caller,
+            input: json!({
+                "name": "bad-tag",
+                "summary": "Safe summary",
+                "kind": "fact",
+                "tags": ["ghp_secretvalue123456"],
+                "sourceRef": "msg-bad"
+            }),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(tag_err.code, "secret_detected");
+}

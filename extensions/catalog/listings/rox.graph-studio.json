@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.graph-studio",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Graph studio",
+        "summary": "Visual agent workflow graph builder and run monitor."
+      },
+      "ru": {
+        "name": "Студия графов",
+        "summary": "Визуальный конструктор графов процессов и монитор запусков."
+      }
+    },
+    "icon": "git-branch",
+    "categories": [
+      "agents",
+      "workflows"
+    ]
+  }
+}

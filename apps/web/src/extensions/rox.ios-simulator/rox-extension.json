@@ -1,0 +1,227 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.ios-simulator",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "monitor",
+    "categories": ["developer", "mobile"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "ios-sim-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extIosSimulator",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "ios-sim-panel",
+      "titleKey": "panel_ios_simulator",
+      "placement": "split",
+      "icon": "monitor",
+      "handler": "iosSimPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-devices",
+      "titleKey": "tool_list_devices_title",
+      "description": "List available iOS Simulator devices from an attached macOS roxd runner. Fails closed with executor_unavailable when no runner is attached.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bootedOnly": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 15000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolIosSimListDevices"
+    },
+    {
+      "kind": "agentTool",
+      "id": "attach",
+      "titleKey": "tool_attach_title",
+      "description": "Attach to an iOS Simulator device identified by a validated UUID UDID. Fails closed when no macOS runner is attached.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "udid": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": ["udid"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 15000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolIosSimAttach"
+    },
+    {
+      "kind": "agentTool",
+      "id": "screenshot",
+      "titleKey": "tool_screenshot_title",
+      "description": "Capture a screenshot from an attached iOS Simulator device. Fails closed when no macOS runner is attached.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "udid": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": ["udid"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 20000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolIosSimScreenshot"
+    },
+    {
+      "kind": "agentTool",
+      "id": "action",
+      "titleKey": "tool_action_title",
+      "description": "Send a UI action (tap, swipe, type, home, rotate, or appearance) to an attached iOS Simulator. Strictly refused while human takeover lock is active.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "udid": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["tap", "swipe", "type", "home", "rotate", "appearance"]
+          },
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "orientation": {
+            "type": "string",
+            "enum": ["portrait", "landscape-left", "landscape-right", "upside-down"]
+          },
+          "appearance": {
+            "type": "string",
+            "enum": ["light", "dark"]
+          }
+        },
+        "required": ["udid", "kind"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 20000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolIosSimAction"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["agent-session"]
+      }
+    },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": {
+        "kind": "machineTool",
+        "tool": "xcrun"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-appearance",
+      "labelKey": "setting_default-appearance_label",
+      "options": [
+        {
+          "value": "light",
+          "labelKey": "setting_appearance_light"
+        },
+        {
+          "value": "dark",
+          "labelKey": "setting_appearance_dark"
+        }
+      ],
+      "default": "light"
+    },
+    {
+      "type": "boolean",
+      "key": "human-takeover-default",
+      "labelKey": "setting_human-takeover-default_label",
+      "default": false
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

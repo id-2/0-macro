@@ -161,8 +161,197 @@ function parseOklch(value: string): Rgba | null {
   return [toSrgb(linR), toSrgb(linG), toSrgb(linB), alpha];
 }
 
+function parseColorSrgb(value: string): Rgba | null {
+  const match = /^color\(srgb\s+([^)]+)\)$/i.exec(value.trim());
+  if (!match) return null;
+  const [colorPart, alphaPart] = match[1]!.split('/');
+  const parts = (colorPart ?? '').trim().split(/\s+/);
+  if (parts.length !== 3) return null;
+  const channels = parts.map((p) => {
+    const parsed = p.endsWith('%')
+      ? Number.parseFloat(p) / 100
+      : Number.parseFloat(p);
+    return clampByte(Math.round(Math.max(0, Math.min(1, parsed)) * 255));
+  });
+  const alpha = parseAlpha(alphaPart);
+  if (![...channels, alpha].every(Number.isFinite)) return null;
+  return [channels[0]!, channels[1]!, channels[2]!, alpha];
+}
+
 export function parseColor(value: string): Rgba | null {
-  return parseRgb(value) ?? parseHex(value) ?? parseOklch(value);
+  return (
+    parseRgb(value) ??
+    parseHex(value) ??
+    parseOklch(value) ??
+    parseColorSrgb(value)
+  );
+}
+
+export function rgbaToHex(color: Rgba): string {
+  const toHex = (n: number) =>
+    clampByte(Math.round(n)).toString(16).padStart(2, '0');
+  return `#${toHex(color[0])}${toHex(color[1])}${toHex(color[2])}`;
+}
+
+export const LIVE_TOKEN_NAMES = [
+  'surface-0',
+  'surface-1',
+  'surface-2',
+  'content-0',
+  'content-1',
+  'content-muted',
+  'accent',
+  'accent-fg',
+  'input',
+  'input-fg',
+  'message',
+  'message-fg',
+  'success',
+  'warning',
+  'failure',
+  'edge-muted',
+] as const;
+
+const TOKEN_CSS_VAR_MAP: Readonly<Record<string, readonly string[]>> = {
+  'surface-0': ['--color-surface-0', '--surface-0'],
+  'surface-1': ['--color-surface-1', '--surface-1'],
+  'surface-2': ['--color-surface-2', '--surface-2'],
+  'content-0': ['--color-content-0', '--color-ink'],
+  'content-1': ['--color-content-1', '--color-ink-muted'],
+  'content-muted': ['--color-ink-muted', '--color-content-2'],
+  accent: ['--color-accent'],
+  'accent-fg': ['--color-accent-contrast', '--color-button-accent-ink'],
+  input: ['--color-input-focus', '--color-input'],
+  'input-fg': ['--color-ink', '--color-content-0'],
+  message: ['--color-message', '--color-surface-1'],
+  'message-fg': ['--color-ink', '--color-content-0'],
+  success: ['--color-success'],
+  warning: ['--color-warning'],
+  failure: ['--color-failure'],
+  'edge-muted': ['--color-edge-muted'],
+};
+
+const DEFAULT_FALLBACK_TOKENS: Readonly<Record<string, string>> = {
+  'surface-0': '#fcfcfd',
+  'surface-1': '#f1f3f6',
+  'surface-2': '#e7ebf0',
+  'content-0': '#1c2026',
+  'content-1': '#3d4450',
+  'content-muted': '#5b6370',
+  accent: '#2f63d8',
+  'accent-fg': '#ffffff',
+  input: '#f8f9fb',
+  'input-fg': '#1c2026',
+  message: '#eff2f6',
+  'message-fg': '#1c2026',
+  success: '#1c7c4a',
+  warning: '#9a6310',
+  failure: '#c43232',
+  'edge-muted': '#d8dee6',
+};
+
+export interface LiveThemeSnapshot {
+  readonly theme: ThemeV3;
+  readonly source: 'live' | 'fallback';
+}
+
+export function cssVarForToken(tokenName: string): string {
+  return TOKEN_CSS_VAR_MAP[tokenName]?.[0] ?? `--color-${tokenName}`;
+}
+
+export function readLiveDocumentTheme(
+  doc: Document | undefined = typeof document !== 'undefined'
+    ? document
+    : undefined
+): LiveThemeSnapshot {
+  const tokens: Record<string, string> = {};
+  let resolvedLiveCount = 0;
+
+  if (doc && typeof getComputedStyle === 'function') {
+    const root = doc.documentElement;
+    const style = getComputedStyle(root);
+    for (const token of LIVE_TOKEN_NAMES) {
+      const candidates = TOKEN_CSS_VAR_MAP[token] ?? [`--color-${token}`];
+      let found = '';
+      for (const varName of candidates) {
+        const value = style.getPropertyValue(varName).trim();
+        if (value && parseColor(value) !== null) {
+          found = value;
+          break;
+        }
+      }
+      if (found) {
+        tokens[token] = found;
+        resolvedLiveCount += 1;
+      } else {
+        tokens[token] = DEFAULT_FALLBACK_TOKENS[token]!;
+      }
+    }
+
+    const explicitMode = root.getAttribute('data-theme');
+    const isDarkAttr =
+      explicitMode === 'dark' || root.classList.contains('dark');
+    const isLightAttr = explicitMode === 'light';
+    const bgParsed = parseColor(tokens['surface-0']!);
+    const mode: 'light' | 'dark' = isDarkAttr
+      ? 'dark'
+      : isLightAttr
+        ? 'light'
+        : bgParsed && luminance(bgParsed) < 0.4
+          ? 'dark'
+          : 'light';
+
+    return {
+      source: resolvedLiveCount > 0 ? 'live' : 'fallback',
+      theme: {
+        id: resolvedLiveCount > 0 ? `live-${mode}` : `fallback-${mode}`,
+        name:
+          resolvedLiveCount > 0
+            ? `Active ${mode === 'dark' ? 'Dark' : 'Light'} Theme`
+            : 'Rox Default Theme',
+        mode,
+        tokens,
+      },
+    };
+  }
+
+  return {
+    source: 'fallback',
+    theme: {
+      id: 'fallback-light',
+      name: 'Rox Default Theme',
+      mode: 'light',
+      tokens: { ...DEFAULT_FALLBACK_TOKENS },
+    },
+  };
+}
+
+export function applyPreviewTokensToRoot(
+  root: HTMLElement | undefined,
+  tokens: Readonly<Record<string, string>>
+): Record<string, string> {
+  const previous: Record<string, string> = {};
+  if (!root) return previous;
+  for (const [token, value] of Object.entries(tokens)) {
+    const varName = cssVarForToken(token);
+    previous[varName] = root.style.getPropertyValue(varName);
+    root.style.setProperty(varName, value);
+  }
+  return previous;
+}
+
+export function restorePreviewTokensOnRoot(
+  root: HTMLElement | undefined,
+  previous: Readonly<Record<string, string>>
+): void {
+  if (!root) return;
+  for (const [varName, value] of Object.entries(previous)) {
+    if (value) {
+      root.style.setProperty(varName, value);
+    } else {
+      root.style.removeProperty(varName);
+    }
+  }
 }
 
 export function composite(foreground: Rgba, background: Rgba): Rgba {

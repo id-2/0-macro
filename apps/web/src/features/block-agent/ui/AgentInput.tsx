@@ -508,6 +508,13 @@ export function AgentInput(props: AgentInputProps) {
                       dictation={dictation}
                       disabled={props.disabled || props.readOnly}
                     />
+                    <AdditiveSlot
+                      slot="composer-send-menu"
+                      props={{
+                        sessionId: props.sessionId,
+                        conversation: 'agent',
+                      }}
+                    />
                     <Show
                       when={props.busy && props.onStop && !canSend()}
                       fallback={

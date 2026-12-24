@@ -1448,6 +1448,19 @@ async fn run_server() -> anyhow::Result<()> {
         }),
         authorization: authorization_state.clone(),
     };
+    let agent_object_access_state = agent_object_access_inbound::router::AccessRouterState {
+        service: Arc::new(agent_object_access_core::service::AgentObjectAccess::new(
+            agent_object_access_outbound::PgAccessRepository::new(db.clone()),
+        )),
+        owners: Arc::new(crate::outbound::agent_approvals::AdmittedApprovalAgents {
+            admission: team_agents_core::admission::AgentAdmission::new(
+                team_agents_outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
+                hosted_runtimes_outbound::pg::PgComputerAgents::new(db.clone()),
+                agent_credentials::rollout::PgAgentCreators::new(db.clone()),
+            ),
+        }),
+        authorization: authorization_state.clone(),
+    };
     consumer_tracker.spawn(crate::agent_approvals_delivery::run(
         agent_approvals_state.service.clone(),
         consumer_cancellation_token.clone(),
@@ -2644,8 +2657,13 @@ async fn run_server() -> anyhow::Result<()> {
         s3.clone(),
         entity_access_service.clone(),
     );
+    let extensions_advisors = Arc::new(
+        crate::extensions_events_scheduler::BeforeToolCallAdvisorRegistry::new(db.clone(), None),
+    )
+    .as_advisor_source();
     let extensions_management = extensions_platform.management_with_tools(extensions_tools);
-    let extensions_decision = extensions_platform.tool_decision();
+    let extensions_decision =
+        extensions_platform.tool_decision_with_advisor_source(extensions_advisors);
     // The agents that run elsewhere, bots' turns and routines' runs among them,
     // get a personal bot's browser through the same link.
     let extensions_agent_link = match &browser_service {
@@ -2681,6 +2699,13 @@ async fn run_server() -> anyhow::Result<()> {
             )),
             authorization: authorization_state.clone(),
         };
+    consumer_tracker.spawn(
+        crate::extensions_events_scheduler::run_background_task_scheduler(
+            db.clone(),
+            Arc::new(crate::extensions_events_scheduler::BackgroundTaskScheduler::new()),
+            consumer_cancellation_token.clone(),
+        ),
+    );
     consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
         extensions_platform.clone(),
         consumer_cancellation_token.clone().cancelled_owned(),
@@ -3728,6 +3753,7 @@ async fn run_server() -> anyhow::Result<()> {
         passwords_state,
         passwords_agent_state,
         agent_approvals_state,
+        agent_object_access_state,
         extensions_state,
         extensions_curator_queue_state,
         extensions_dictation_state,
@@ -3932,8 +3958,8 @@ mod extensions_wiring_test {
     use super::*;
     use extension_catalog::model::TrustDomain;
 
-    #[test]
-    fn local_and_non_local_environments_load_every_signed_package() {
+    #[tokio::test]
+    async fn local_and_non_local_environments_load_every_signed_package() {
         for env in [
             Environment::Local,
             Environment::Develop,
@@ -3941,9 +3967,49 @@ mod extensions_wiring_test {
         ] {
             let catalog = load_extensions_catalog(env)
                 .expect("every environment must verify and load the catalog");
-            assert_eq!(catalog.package_count(), 74);
-            assert_eq!(catalog.releases().len(), 224);
+            assert!(
+                catalog.package_count() >= 121,
+                "expected at least 121 packages, got {}",
+                catalog.package_count()
+            );
+            assert!(
+                catalog.releases().len() >= 298,
+                "expected at least 298 releases, got {}",
+                catalog.releases().len()
+            );
+            for release in catalog.releases().iter().filter(|rel| rel.current) {
+                assert!(
+                    catalog
+                        .agent_context_of(&release.facts.package_id, &release.facts.version)
+                        .is_some(),
+                    "missing loaded manifest facts for {}@{}",
+                    release.facts.package_id,
+                    release.facts.version
+                );
+            }
+            assert!(
+                catalog.current_tool_entries().len() >= 60,
+                "expected at least 60 current agentTool entries, got {}",
+                catalog.current_tool_entries().len()
+            );
         }
+
+        let catalog = load_extensions_catalog(Environment::Local)
+            .expect("local environment must verify and load catalog");
+        let pool = PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/rox")
+            .expect("lazy pool creation must succeed without connecting");
+        let (_dispatcher, report) =
+            crate::extensions_dispatcher::build_tool_dispatcher_with_report(pool, &catalog);
+        assert_eq!(
+            report.missing(),
+            Vec::new(),
+            "all LIVE_SERVER_TOOLS must attach: {:?}",
+            report.entries
+        );
+        assert!(report.attached_count() > 0);
+        assert_eq!(report.attached_count(), report.entries.len());
+
         assert_eq!(
             curator_accepted_domains(Environment::Local),
             vec![TrustDomain::Production, TrustDomain::Test]

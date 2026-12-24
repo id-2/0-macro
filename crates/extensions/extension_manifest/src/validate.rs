@@ -292,9 +292,21 @@ pub fn check_entries(manifest: &ExtensionManifest, exports: &ModuleExports) -> V
     problems
 }
 
+/// True when `name` is an allowlisted `--rox-*` CSS custom property for a `theme` contribution.
+pub fn is_valid_theme_token_name(name: &str) -> bool {
+    let Some(suffix) = name.strip_prefix("--rox-") else {
+        return false;
+    };
+    (1..=64).contains(&suffix.len())
+        && suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
 /// Step 4: `registration_duplicate_id`, `registration_unknown_part`,
 /// `chat_card_unknown_tool`, and `schema_invalid` for an icon outside
-/// [`ICON_NAMES`] or a document provider naming no agent tool of the package.
+/// [`ICON_NAMES`], invalid `contentTransform` fields, invalid `theme` tokens,
+/// or a document provider naming no agent tool of the package.
 pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();
@@ -378,6 +390,33 @@ pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
                             format!("names a field {} items do not have", target.as_str()),
                         ));
                     }
+                }
+            }
+        }
+    }
+    for (index, contribution) in manifest.contributions.iter().enumerate() {
+        if let Contribution::Theme { tokens, .. } = contribution {
+            if tokens.is_empty() {
+                problems.push(Problem::new(
+                    ProblemCode::SchemaInvalid,
+                    format!("contributions[{index}].tokens"),
+                    "should declare at least 1 --rox-* CSS custom property",
+                ));
+            }
+            for (name, value) in tokens {
+                if !is_valid_theme_token_name(name) {
+                    problems.push(Problem::new(
+                        ProblemCode::SchemaInvalid,
+                        format!("contributions[{index}].tokens"),
+                        "should only use --rox-* CSS custom property names",
+                    ));
+                }
+                if !crate::decode::is_safe_css_token_value(value) {
+                    problems.push(Problem::new(
+                        ProblemCode::SchemaInvalid,
+                        format!("contributions[{index}].tokens"),
+                        "contains an unsafe CSS value",
+                    ));
                 }
             }
         }

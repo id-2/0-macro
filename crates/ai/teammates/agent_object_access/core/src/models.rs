@@ -18,8 +18,9 @@ pub const MAX_FRAGMENT_CHARS: u32 = 100_000;
 pub const MAX_REASON: usize = 500;
 
 /// The kinds of object graded access covers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = AgentObjectKind)]
 pub enum ObjectKind {
     /// One email message.
     EmailMessage,
@@ -58,8 +59,21 @@ impl ObjectKind {
 /// How far an agent may go with an object, lowest first. Ordering is
 /// monotonic: each level includes the ones below it. Sending content to an
 /// external model is a separate flag, never a level.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    utoipa::ToSchema,
+)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = AgentObjectAccessLevel)]
 pub enum AccessLevel {
     /// The agent does not learn the object exists.
     Hidden,
@@ -107,8 +121,9 @@ impl AccessLevel {
 }
 
 /// Which part of an email message a fragment is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = AgentObjectEmailPart)]
 pub enum EmailPart {
     /// The message body.
     Body,
@@ -117,8 +132,9 @@ pub enum EmailPart {
 }
 
 /// A character range of a document, `start` inclusive, `end` exclusive.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
+#[schema(as = AgentObjectCharRange)]
 pub struct CharRange {
     /// First character.
     pub start: u32,
@@ -127,8 +143,9 @@ pub struct CharRange {
 }
 
 /// The fragment an agent asks for or was granted.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(untagged, deny_unknown_fields)]
+#[schema(as = AgentObjectFragment)]
 pub enum FragmentSelector {
     /// `{part: "body"}` or `{part: "attachment", attachment_id}`.
     Email {
@@ -316,8 +333,9 @@ impl Need {
 }
 
 /// Why a need was refused. Never carries content.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = AgentObjectDenyReason)]
 pub enum DenyReason {
     /// Nothing the agent holds reaches the needed level.
     BelowLevel,
@@ -379,8 +397,9 @@ pub struct Denial {
 }
 
 /// Lifecycle of an access request.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = AgentObjectRequestStatus)]
 pub enum RequestStatus {
     /// Waiting for the person.
     Open,

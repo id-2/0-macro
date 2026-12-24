@@ -31,19 +31,46 @@ use crate::inbound::agent_tools::ports::{
 /// Hold code of a `destructive` package tool call.
 pub const DESTRUCTIVE_HOLD: &str = "destructive_tool";
 
+/// Supplies enabled `beforeToolCallAdvisor` handlers dynamically per caller profile.
+pub trait AdvisorSource: Send + Sync {
+    /// Returns enabled advisors for `profile_id` and `user_id`.
+    fn advisors_for<'a>(
+        &'a self,
+        profile_id: ProfileId,
+        user_id: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Vec<Arc<dyn BeforeToolCallAdvisor>>> + Send + 'a>>;
+}
+
+/// Optional admission hook for [`CapabilityStatus::Executor`] capabilities.
+///
+/// When unset on [`ToolGate`], executor capabilities remain fail-closed with
+/// [`ErrorCode::CapabilityUnavailable`].
+pub trait ExecutorCapabilityGuard: Send + Sync {
+    /// Checks whether `capability` may be admitted for the tool call described by `facts`.
+    fn admit<'a>(
+        &'a self,
+        facts: &'a PackageToolFacts,
+        capability: Capability,
+    ) -> Pin<Box<dyn Future<Output = Result<(), ErrorCode>> + Send + 'a>>;
+}
+
 /// `HostToolDecision` over the platform.
 pub struct ToolGate {
     platform: Arc<Platform>,
     advisors: Vec<Arc<dyn BeforeToolCallAdvisor>>,
+    advisor_source: Option<Arc<dyn AdvisorSource>>,
+    executor_guard: Option<Arc<dyn ExecutorCapabilityGuard>>,
 }
 
 impl ToolGate {
-    /// Over `platform`, with no advisor.
+    /// Over `platform`, with no advisor and fail-closed executor capability handling.
     #[must_use]
     pub fn new(platform: Arc<Platform>) -> Self {
         Self {
             platform,
             advisors: Vec::new(),
+            advisor_source: None,
+            executor_guard: None,
         }
     }
 
@@ -51,6 +78,21 @@ impl ToolGate {
     #[must_use]
     pub fn with_advisors(mut self, advisors: Vec<Arc<dyn BeforeToolCallAdvisor>>) -> Self {
         self.advisors = advisors;
+        self
+    }
+
+    /// Load enabled `beforeToolCallAdvisor` handlers dynamically from `source`.
+    #[must_use]
+    pub fn with_advisor_source(mut self, source: Arc<dyn AdvisorSource>) -> Self {
+        self.advisor_source = Some(source);
+        self
+    }
+
+    /// Admit [`CapabilityStatus::Executor`] capabilities through `guard`.
+    /// Without a guard, executor capabilities remain refused with `capability_unavailable`.
+    #[must_use]
+    pub fn with_executor_guard(mut self, guard: Arc<dyn ExecutorCapabilityGuard>) -> Self {
+        self.executor_guard = Some(guard);
         self
     }
 
@@ -104,9 +146,23 @@ impl ToolGate {
                 refusal.code = ErrorCode::CapabilityUnknown;
                 return Err(refusal);
             };
-            if capability.status() != CapabilityStatus::Enforced {
-                refusal.code = ErrorCode::CapabilityUnavailable;
-                return Err(refusal);
+            match capability.status() {
+                CapabilityStatus::Enforced => {}
+                CapabilityStatus::Executor => {
+                    let Some(guard) = &self.executor_guard else {
+                        refusal.code = ErrorCode::CapabilityUnavailable;
+                        return Err(refusal);
+                    };
+                    if let Err(code) = guard.admit(facts, capability).await {
+                        refusal.code = code;
+                        refusal.capability = Some(capability);
+                        return Err(refusal);
+                    }
+                }
+                CapabilityStatus::Reserved => {
+                    refusal.code = ErrorCode::CapabilityUnavailable;
+                    return Err(refusal);
+                }
             }
             capabilities.push(capability);
         }
@@ -246,7 +302,24 @@ impl HostToolDecision for ToolGate {
                 };
             }
             match outcome {
-                Ok(allowed) => narrow(facts, allowed.package, &self.advisors).await,
+                Ok(allowed) => {
+                    let dynamic = match &self.advisor_source {
+                        Some(source) => {
+                            source
+                                .advisors_for(ProfileId(facts.profile_id), facts.user_id.as_ref())
+                                .await
+                        }
+                        None => Vec::new(),
+                    };
+                    if dynamic.is_empty() {
+                        narrow(facts, allowed.package, &self.advisors).await
+                    } else {
+                        let mut combined = Vec::with_capacity(self.advisors.len() + dynamic.len());
+                        combined.extend(self.advisors.iter().cloned());
+                        combined.extend(dynamic);
+                        narrow(facts, allowed.package, &combined).await
+                    }
+                }
                 Err(refusal) => ToolDecision::Refuse { code: refusal.code },
             }
         })

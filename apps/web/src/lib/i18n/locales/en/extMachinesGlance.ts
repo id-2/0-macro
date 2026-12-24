@@ -1,0 +1,57 @@
+export default {
+  card_name: 'Machines Glance',
+  card_summary:
+    'Monitor fleet CPU, RAM, disk, ports, and containers with allowlisted maintenance fixes.',
+  card_description:
+    'Unifies host health beacons and fleet overview into one panel and status bar pill. Runs strictly allowlisted maintenance fix IDs behind explicit confirmation dialogs and refreshes snapshots every 5 minutes.',
+  help_overview:
+    'Snapshot telemetry refreshes every 5 minutes. Grant process.launch to run allowlisted maintenance actions on paired hosts.',
+  panel_fleet: 'Fleet health',
+  slot_fleet_status: 'Fleet status',
+  tool_fleet_health_title: 'Inspect fleet health',
+  tool_run_fix_title: 'Run allowlisted host fix',
+  perm_runtimes_read_reason:
+    'Read connected runtime status for each host in the fleet.',
+  perm_process_launch_reason:
+    'Execute strictly allowlisted maintenance fixes on a selected host.',
+  setting_warn_cpu_label: 'CPU warning threshold (%)',
+  setting_warn_disk_label: 'Disk warning threshold (%)',
+  setting_show_stopped_label: 'Display stopped containers',
+  action_refresh: 'Refresh',
+  action_run_fix: 'Run fix',
+  action_confirm_fix: 'Execute fix',
+  action_cancel: 'Cancel',
+  filter_all: 'All hosts',
+  filter_alerts: 'Alerts only',
+  label_cpu: 'CPU',
+  label_ram: 'RAM',
+  label_disk: 'Disk',
+  label_ports: 'Listening ports',
+  label_containers: 'Containers',
+  label_maintenance: 'Allowlisted fixes',
+  label_chart_title: 'Host utilization (%)',
+  label_status_pill: 'Fleet {{online}}/{{total}}',
+  label_alert_count: '{{count}} alert(s)',
+  label_empty_title: 'No fleet snapshots yet.',
+  label_empty_description:
+    'Host telemetry appears here after the background beacon records a snapshot.',
+  label_offline: 'Offline',
+  label_online: 'Online',
+  label_level_normal: 'Healthy',
+  label_level_warn: 'Warning',
+  label_level_critical: 'Critical',
+  label_level_offline: 'Offline',
+  label_permission_readonly: 'Read-only (grant process.launch for fixes)',
+  fix_prune_stopped_containers: 'Prune stopped containers',
+  fix_clear_build_cache: 'Clear build cache',
+  fix_restart_stale_worker: 'Restart stale worker',
+  fix_vacuum_journal_logs: 'Vacuum journal logs',
+  fix_rotate_temp_artifacts: 'Rotate temporary artifacts',
+  dialog_fix_title: 'Run maintenance fix?',
+  dialog_fix_description:
+    'Executes allowlisted action "{{fix}}" on host {{host}}. No arbitrary shell input is permitted.',
+  toast_fix_executed: 'Executed {{fix}} on {{host}}.',
+  error_fix_not_allowlisted:
+    'Rejected: only allowlisted maintenance fix IDs may run.',
+  error_fix_failed: 'Failed to execute the maintenance fix.',
+} as const;

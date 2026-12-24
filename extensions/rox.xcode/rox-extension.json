@@ -1,0 +1,215 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.xcode",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "terminal",
+    "categories": ["developer", "builds"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "xcode-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extXcode",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "xcode-panel",
+      "titleKey": "panel_xcode",
+      "placement": "side-panel",
+      "objectTypes": ["project", "agent-session"],
+      "icon": "terminal",
+      "handler": "xcodePanel"
+    },
+    {
+      "kind": "slot",
+      "id": "xcode-status",
+      "titleKey": "slot_xcode_status",
+      "slot": "status-bar-item",
+      "mode": "additive",
+      "handler": "xcodeStatusSlot"
+    },
+    {
+      "kind": "agentTool",
+      "id": "build",
+      "titleKey": "tool_build_title",
+      "description": "Queue an Xcode build, test, analyze, or clean action on an attached macOS roxd runner. Fails closed with executor_unavailable when no macOS runner is attached.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scheme": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "action": {
+            "type": "string",
+            "enum": ["build", "test", "analyze", "clean"]
+          },
+          "configuration": {
+            "type": "string",
+            "enum": ["debug", "release"]
+          },
+          "destination": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "projectPath": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": ["scheme"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 30000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolXcodeBuild"
+    },
+    {
+      "kind": "agentTool",
+      "id": "status",
+      "titleKey": "tool_status_title",
+      "description": "Read the latest Xcode build status, progress counts, and runner availability for the current agent session.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolXcodeStatus"
+    },
+    {
+      "kind": "agentTool",
+      "id": "last-failure",
+      "titleKey": "tool_last_failure_title",
+      "description": "Return structured diagnostics and test failure summaries from the most recent failed Xcode run or from a supplied xcresult JSON payload.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "xcresultJson": {
+            "type": "string",
+            "maxLength": 65536
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolXcodeLastFailure"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["agent-session"]
+      }
+    },
+    {
+      "capability": "projects.read",
+      "reasonKey": "perm_projects_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["project"]
+      }
+    },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": {
+        "kind": "machineTool",
+        "tool": "xcodebuild"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-configuration",
+      "labelKey": "setting_default-configuration_label",
+      "descriptionKey": "setting_default-configuration_help",
+      "options": [
+        {
+          "value": "debug",
+          "labelKey": "setting_config_debug"
+        },
+        {
+          "value": "release",
+          "labelKey": "setting_config_release"
+        }
+      ],
+      "default": "debug"
+    },
+    {
+      "type": "number",
+      "key": "max-diagnostics",
+      "labelKey": "setting_max-diagnostics_label",
+      "min": 10,
+      "max": 200,
+      "default": 50
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

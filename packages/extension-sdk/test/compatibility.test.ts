@@ -65,7 +65,7 @@ describe('checkCompatibility', () => {
     const extensions = index.packages.filter(
       (entry) => !entry.id.startsWith('rox.bots.')
     );
-    expect(extensions).toHaveLength(50);
+    expect(extensions).toHaveLength(97);
     for (const entry of extensions) {
       const newest = entry.releases
         .filter((release) => release.state === 'published')

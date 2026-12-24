@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.directory-finder",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Reveal in Finder",
+        "summary": "Safely validate local paths and reveal projects or files in Finder when available."
+      },
+      "ru": {
+        "name": "Показать в Finder",
+        "summary": "Проверка локальных путей и открытие проектов или файлов в Finder при наличии моста."
+      }
+    },
+    "icon": "folder",
+    "categories": [
+      "files",
+      "desktop"
+    ]
+  }
+}

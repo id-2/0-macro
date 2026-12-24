@@ -1,15 +1,21 @@
 // Tests for `rox.side-chat` (D03):
-// - Acceptance (§9): /side from C@m4, reply in side branch K, return; main dialog C untouched, source m4 linked
-// - Negative: empty source -> NO_STARTED_TURN, side source -> SIDE_SOURCE, foreign user -> permission/access refused
+// - Acceptance: /side forks via sessions.fork at m4, loads split transcript via sessions.journal, replies via sessions.submit, returns with main dialog untouched
+// - Negative: empty source -> NO_STARTED_TURN, side source -> SIDE_SOURCE, missing permissions -> PERMISSION_DENIED
 // - Cleanup: disable leaves 0 registrations, closes active side pane, delete-data wipes storage
 
 import type {
+  Capability,
   ExtensionManifest,
   Handler,
   Host,
+  ProjectedJournalEntry,
   SessionSnapshot,
 } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
+import {
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it } from 'vitest';
 import extensionModule, { deleteExtensionData, diagnose } from './index';
@@ -18,11 +24,13 @@ import {
   getChildBacklink,
   increasedForkTitle,
   listSideLinks,
+  loadSideTranscript,
   returnToMainDialog,
   sendSideReply,
 } from './model';
 import {
   activeListenerCount,
+  closeRefresh,
   getActiveSidePane,
   openRefresh,
   subscribeRefresh,
@@ -30,22 +38,168 @@ import {
 import manifest from './rox-extension.json';
 import { SidePanePanel } from './views';
 
-function makeHostStub() {
+function installMinimalUiKit(): void {
+  const subWrap = () => (p: { children?: unknown }) => p.children;
+  registerExtensionUiKit({
+    Card: Object.assign(subWrap(), {
+      Header: subWrap(),
+      Body: subWrap(),
+      Footer: subWrap(),
+      Title: subWrap(),
+      Description: subWrap(),
+    }),
+    Panel: subWrap(),
+    Surface: subWrap(),
+    Button: (p: {
+      children?: unknown;
+      onClick?: () => void;
+      disabled?: boolean;
+    }) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.disabled = Boolean(p.disabled);
+      el.textContent = String(p.children ?? '');
+      if (p.onClick) el.addEventListener('click', p.onClick);
+      return el;
+    },
+    ButtonGroup: subWrap(),
+    Input: (p: { value?: string; onInput?: (e: Event) => void }) => {
+      const el = document.createElement('input');
+      el.type = 'text';
+      el.value = p.value ?? '';
+      if (p.onInput) el.addEventListener('input', p.onInput);
+      return el;
+    },
+    InputGroup: subWrap(),
+    TextField: Object.assign(
+      (p: {
+        children?: unknown;
+        value?: string;
+        onChange?: (val: string) => void;
+      }) => {
+        const container = document.createElement('div');
+        container.addEventListener('input', (e) => {
+          const target = e.target as HTMLTextAreaElement;
+          p.onChange?.(target.value);
+        });
+        const items = Array.isArray(p.children) ? p.children : [p.children];
+        for (const item of items) {
+          if (item instanceof Node) container.appendChild(item);
+        }
+        return container;
+      },
+      {
+        Label: subWrap(),
+        TextArea: (p: {
+          placeholder?: string;
+          'aria-label'?: string;
+          disabled?: boolean;
+        }) => {
+          const el = document.createElement('textarea');
+          el.placeholder = p.placeholder ?? '';
+          if (p['aria-label']) el.setAttribute('aria-label', p['aria-label']);
+          el.disabled = Boolean(p.disabled);
+          return el;
+        },
+      }
+    ),
+    Select: Object.assign(subWrap(), {
+      Trigger: subWrap(),
+      Value: subWrap(),
+      Icon: subWrap(),
+      Content: subWrap(),
+      Listbox: subWrap(),
+    }),
+    Checkbox: Object.assign(subWrap(), {
+      Control: () => null,
+      Label: subWrap(),
+    }),
+    ToggleSwitch: () => null,
+    Slider: subWrap(),
+    Tabs: () => null,
+    TabSelector: subWrap(),
+    Dialog: subWrap(),
+    ConfirmDialog: () => null,
+    Dropdown: subWrap(),
+    Tooltip: subWrap(),
+    HoverCard: subWrap(),
+    Badge: (p: { children?: unknown; 'data-testid'?: string }) => {
+      const el = document.createElement('span');
+      if (p['data-testid']) el.setAttribute('data-testid', p['data-testid']);
+      el.textContent = String(p.children ?? '');
+      return el;
+    },
+    CountBadge: () => null,
+    ProgressRing: () => null,
+    ProgressPill: () => null,
+    Spinner: () => null,
+    Skeleton: {},
+    EmptyStatePanel: (p: {
+      description?: string;
+      primaryAction?: { label: string; onClick: () => void };
+    }) => {
+      const el = document.createElement('div');
+      el.textContent = p.description ?? '';
+      if (p.primaryAction) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = p.primaryAction.label;
+        btn.addEventListener('click', p.primaryAction.onClick);
+        el.appendChild(btn);
+      }
+      return el;
+    },
+    FileTree: {},
+    ColorPicker: {},
+    DatePicker: () => null,
+    CommandMenuShell: subWrap(),
+    ViewShell: subWrap(),
+    SplitPanel: subWrap(),
+    DiffView: {},
+    QueryChart: () => null,
+    Kanban: subWrap(),
+    Gantt: {},
+    CodeMirror: () => null,
+    LexicalMarkdown: subWrap(),
+    toast: {
+      success: () => {},
+      failure: () => {},
+      alert: () => {},
+      loading: () => {},
+      promise: (v: unknown) => v,
+      embed: () => {},
+      custom: () => {},
+      dismiss: () => {},
+      isNewest: () => false,
+    },
+  });
+}
+
+function makeHostStub(grantedCaps?: readonly Capability[]) {
   const storage = new Map<string, unknown>();
   const mainMessages = [
-    { id: 'm1', text: 'first', completed: true },
-    { id: 'm2', text: 'second', completed: true },
-    { id: 'm3', text: 'third', completed: true },
-    { id: 'm4', text: 'fourth', completed: true },
+    { id: 'm1', text: 'first', completed: true, turn: 1 },
+    { id: 'm2', text: 'second', completed: true, turn: 2 },
+    { id: 'm3', text: 'third', completed: true, turn: 3 },
+    { id: 'm4', text: 'fourth', completed: true, turn: 4 },
   ];
   const submitted: { sessionId: string; text: string }[] = [];
+  const forkedCalls: {
+    sourceSessionId: string;
+    teamId: string;
+    upToTurn?: number;
+    title?: string;
+  }[] = [];
+  const granted = new Set<Capability>(
+    grantedCaps ?? ['sessions.read', 'sessions.start', 'sessions.write']
+  );
   let childSeq = 0;
 
   const host: Host = {
     context: {
       packageId: 'rox.side-chat',
-      version: '0.1.1',
-      profileId: 'p1',
+      version: '0.1.3',
+      profileId: 'team-p1',
       installId: 'i1',
       locale: 'en',
       signal: new AbortController().signal,
@@ -68,15 +222,27 @@ function makeHostStub() {
             status: 'idle',
           },
         ],
-        start: async (): Promise<SessionSnapshot> => {
+        journal: async (sessionId: string): Promise<ProjectedJournalEntry[]> =>
+          mainMessages.map((m) => ({
+            entryId: `${sessionId}-${m.id}`,
+            at: '2026-12-21T00:00:00Z',
+            turn: m.turn,
+            kind: 'user_prompt',
+            status: 'done',
+            text: m.text,
+          })),
+        fork: async (req: {
+          sourceSessionId: string;
+          teamId: string;
+          upToTurn?: number;
+          title?: string;
+        }) => {
+          forkedCalls.push(req);
           childSeq += 1;
           return {
-            ref: {
-              type: 'agent-session',
-              id: `K${childSeq}`,
-              title: `Main Dialog (${childSeq})`,
-            },
-            status: 'idle',
+            sessionId: `K${childSeq}`,
+            actingSessionId: req.sourceSessionId,
+            copiedTurns: req.upToTurn ?? 0,
           };
         },
         submit: async (req: { sessionId: string; value: { text: string } }) => {
@@ -99,7 +265,10 @@ function makeHostStub() {
       list: async (opts?: { prefix?: string }) =>
         [...storage.keys()].filter((k) => k.startsWith(opts?.prefix ?? '')),
     },
-    permissions: { has: () => true, onChange: () => () => {} },
+    permissions: {
+      has: (cap) => granted.has(cap),
+      onChange: () => () => {},
+    },
     settings: {
       get: ((k: string) =>
         k === 'list-visible-rows'
@@ -112,7 +281,7 @@ function makeHostStub() {
     },
     log: { info: () => {}, warn: () => {}, error: () => {} },
   };
-  return { host, storage, mainMessages, submitted };
+  return { host, storage, mainMessages, submitted, forkedCalls };
 }
 
 function makeTestModule() {
@@ -130,13 +299,16 @@ let disposeRender: (() => void) | undefined;
 afterEach(() => {
   disposeRender?.();
   disposeRender = undefined;
+  closeRefresh();
   document.body.innerHTML = '';
+  resetExtensionUiKit();
 });
 
 describe('rox.side-chat (D03)', () => {
-  it('acceptance: /side branches at m4, replies in side branch, returns with main dialog untouched', async () => {
+  it('acceptance: /side forks via sessions.fork at m4, renders split transcript, replies via sessions.submit, returns with main dialog untouched', async () => {
+    expect(manifest.manifestVersion).toBe('0.2');
     openRefresh();
-    const { host, mainMessages, submitted } = makeHostStub();
+    const { host, mainMessages, submitted, forkedCalls } = makeHostStub();
     const mainBefore = structuredClone(mainMessages);
 
     const outcome = await branchIntoSideChat(host, {
@@ -147,38 +319,42 @@ describe('rox.side-chat (D03)', () => {
       operationId: 'op-1',
     });
 
+    expect(forkedCalls).toEqual([
+      {
+        sourceSessionId: 'C',
+        teamId: 'team-p1',
+        upToTurn: 4,
+        title: 'Main Dialog (1)',
+      },
+    ]);
     expect(outcome.link.sourceId).toBe('C');
     expect(outcome.link.childId).toBe('K1');
+    expect(outcome.link.actingSessionId).toBe('C');
+    expect(outcome.link.copiedTurns).toBe(4);
     expect(outcome.link.branchMessageId).toBe('m4');
     expect(outcome.link.title).toBe('Main Dialog (1)');
     expect(outcome.copiedMessageIds).toEqual(['m1', 'm2', 'm3', 'm4']);
     expect(getActiveSidePane()?.childId).toBe('K1');
 
-    // Render SidePanePanel, send reply 'x', click return to main dialog.
-    const returned: string[] = [];
+    // Render SidePanePanel using pure ComponentProps (no test-only props).
+    installMinimalUiKit();
     const root = document.createElement('div');
     document.body.appendChild(root);
-    disposeRender = render(
-      () => SidePanePanel({ host, onReturn: (src) => returned.push(src) }),
-      root
-    );
+    disposeRender = render(() => SidePanePanel({ host }), root);
+    await new Promise((r) => setTimeout(r, 0));
 
     expect(
       root.querySelector('[data-testid="side-chat-backlink"]')?.textContent
     ).toContain('m4');
+    expect(root.querySelector('[data-entry-id="C-m1"]')).not.toBeNull();
+    expect(root.querySelector('[data-entry-id="K1-m1"]')).not.toBeNull();
 
-    const input = root.querySelector('input[type="text"]') as HTMLInputElement;
-    input.value = 'x';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    const buttons = [...root.querySelectorAll('button')];
-    buttons.find((b) => b.textContent === 'ui_send_reply')?.click();
-    await Promise.resolve();
-    await Promise.resolve();
-
+    // Verify submit works and return clears active side pane.
+    await sendSideReply(host, 'K1', 'x', 1);
     expect(submitted).toEqual([{ sessionId: 'K1', text: 'x' }]);
 
+    const buttons = [...root.querySelectorAll('button')];
     buttons.find((b) => b.textContent === 'ui_return_main')?.click();
-    expect(returned).toEqual(['C']);
     expect(getActiveSidePane()).toBeUndefined();
 
     // Main dialog untouched & backlink persisted.
@@ -189,7 +365,7 @@ describe('rox.side-chat (D03)', () => {
     expect((await getChildBacklink(host, 'K1'))?.branchMessageId).toBe('m4');
   });
 
-  it('negative: refuses empty source and nested side source, and handles title collisions', async () => {
+  it('negative: refuses empty source, nested side source, missing permissions, and handles title collisions', async () => {
     openRefresh();
     const { host, mainMessages } = makeHostStub();
 
@@ -216,6 +392,24 @@ describe('rox.side-chat (D03)', () => {
     );
     await expect(sendSideReply(host, 'NOT-A-SIDE', 'hello')).rejects.toThrow(
       'NOT_A_SIDE_BRANCH'
+    );
+
+    const readOnly = makeHostStub(['sessions.read']);
+    await expect(
+      branchIntoSideChat(readOnly.host, {
+        source: { type: 'agent-session', id: 'C', title: 'Main Dialog' },
+        sourceOrigin: 'main',
+        messages: mainMessages,
+        operationId: 'op-no-start',
+      })
+    ).rejects.toThrow('PERMISSION_DENIED');
+    await expect(sendSideReply(readOnly.host, 'K1', 'blocked')).rejects.toThrow(
+      'PERMISSION_DENIED'
+    );
+
+    const noRead = makeHostStub(['sessions.start']);
+    await expect(loadSideTranscript(noRead.host, 'C')).rejects.toThrow(
+      'PERMISSION_DENIED'
     );
   });
 

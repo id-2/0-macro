@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent-annotations",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Element Annotations",
+        "summary": "Pin validated browser element annotations with comments, severity, and tags."
+      },
+      "ru": {
+        "name": "Аннотации элементов",
+        "summary": "Закрепляйте проверенные аннотации элементов браузера с комментариями, важностью и тегами."
+      }
+    },
+    "icon": "pin",
+    "categories": [
+      "browser",
+      "feedback"
+    ]
+  }
+}

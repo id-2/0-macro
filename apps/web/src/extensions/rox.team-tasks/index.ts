@@ -9,13 +9,14 @@ import {
   type HostEvent,
   type ObjectRef,
 } from '@rox-one/extension-sdk';
-import { delegate, latestRun, presetsOf } from './core/delegate';
+import { delegate, latestRun, resolvePresets } from './core/delegate';
 import { ExtensionHostError, teamTasksHost } from './core/host-ports';
 import { runStatusOf } from './core/lifecycle';
 import { runStore } from './core/run-store';
 import manifest from './rox-extension.json';
 import { PresetsPage } from './views/presets-page';
 import { TaskRunsPanel } from './views/task-runs-panel';
+import { TaskCardSlot, TaskRowBadgeSlot } from './views/task-slots';
 
 /** The task the user opened last in this activation; the command and attach act on it. */
 let lastTask: ObjectRef<'task'> | undefined;
@@ -25,7 +26,7 @@ async function delegateWithDefault(
   task: ObjectRef<'task'>,
   key: string
 ) {
-  const preset = presetsOf(host)[0];
+  const preset = (await resolvePresets(host))[0];
   if (!preset) {
     host.ui.toast('error_preset_not_found');
     return;
@@ -106,5 +107,7 @@ export default defineExtension(manifest, {
     },
     taskRunsPanel: TaskRunsPanel,
     presetsPage: PresetsPage,
+    taskRowBadgeSlot: TaskRowBadgeSlot,
+    taskCardSlot: TaskCardSlot,
   },
 });

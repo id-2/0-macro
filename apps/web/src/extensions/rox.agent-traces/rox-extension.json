@@ -1,37 +1,75 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.agent-traces",
-  "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
     "descriptionKey": "card_description",
     "helpKey": "help_overview",
     "icon": "activity",
-    "categories": ["agents", "observability"]
+    "categories": [
+      "agents",
+      "observability"
+    ]
   },
   "listing": {
     "taskKey": "listing_task",
     "exampleKey": "listing_example",
-    "capabilityKeys": ["cap_waterfall", "cap_slowest_call", "cap_redacted_export"],
-    "keywordKeys": ["keyword_traces", "keyword_waterfall", "keyword_otlp"],
-    "firstRun": { "labelKey": "listing_first_run", "panel": "traces-overview" }
+    "capabilityKeys": [
+      "cap_waterfall",
+      "cap_slowest_call",
+      "cap_redacted_export"
+    ],
+    "keywordKeys": [
+      "keyword_traces",
+      "keyword_waterfall",
+      "keyword_otlp"
+    ],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "traces-overview"
+    }
   },
   "compatibility": {
-    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
-    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
   },
-  "platforms": ["web", "desktop"],
-  "locales": { "namespace": "extAgentTraces", "supported": ["en", "ru"] },
-  "execution": { "kind": "bundled", "web": true, "server": true },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAgentTraces",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
   "contributions": [
     {
       "kind": "panel",
       "id": "trace",
       "titleKey": "panel_trace",
       "placement": "side-panel",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "icon": "activity",
       "handler": "tracePanel"
     },
@@ -47,7 +85,9 @@
       "kind": "objectAction",
       "id": "trace-session",
       "titleKey": "action_trace_session",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "selection": "single",
       "icon": "activity",
       "handler": "openTraceAction"
@@ -56,7 +96,10 @@
       "kind": "command",
       "id": "open-agent-traces",
       "titleKey": "command_open_traces",
-      "keywordKeys": ["keyword_traces", "keyword_waterfall"],
+      "keywordKeys": [
+        "keyword_traces",
+        "keyword_waterfall"
+      ],
       "handler": "openTraceCommand"
     },
     {
@@ -75,40 +118,76 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "operation": { "enum": ["show", "turns", "compare"] },
-          "sessionId": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "turnIndex": { "type": "integer", "minimum": 1 },
-          "compareTurnIndex": { "type": "integer", "minimum": 1 }
+          "operation": {
+            "enum": [
+              "show",
+              "turns",
+              "compare"
+            ]
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "turnIndex": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "compareTurnIndex": {
+            "type": "integer",
+            "minimum": 1
+          }
         },
-        "required": ["operation", "sessionId"],
+        "required": [
+          "operation",
+          "sessionId"
+        ],
         "additionalProperties": false
       },
-      "requires": ["sessions.read"],
-      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "requires": [
+        "sessions.read"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
       "handler": "toolAgentTraces"
     },
     {
       "kind": "eventHandler",
       "id": "trace-refresh",
-      "events": ["session.updated"],
+      "events": [
+        "session.updated"
+      ],
       "runsOn": "web",
       "handler": "onSessionUpdated"
     },
     {
       "kind": "eventHandler",
       "id": "turn-finished-export",
-      "events": ["session.turn-finished"],
+      "events": [
+        "session.turn-finished"
+      ],
       "runsOn": "server",
       "handler": "onTurnFinished"
     }
   ],
   "permissions": [
-    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
     {
       "capability": "network.connect",
       "reasonKey": "perm_network_connect_reason",
       "optional": true,
-      "scope": { "kind": "hosts", "patterns": ["*.opentelemetry.local"] }
+      "scope": {
+        "kind": "hosts",
+        "patterns": [
+          "*.opentelemetry.local"
+        ]
+      }
     }
   ],
   "settings": [

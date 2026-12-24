@@ -1,4 +1,5 @@
 import '@entity/composed/ListEntity.css';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import {
   SwipableRow,
   SwipableRowContext,
@@ -180,6 +181,14 @@ export function TaskListEntity(props: TaskListEntityProps) {
           </MaybeEntityRow>
         </Match>
       </Switch>
+
+      <div class="absolute right-3 top-1 flex gap-1 empty:hidden">
+        <AdditiveSlot
+          slot="entity-row-badge"
+          objectType="task"
+          props={{ target: { type: 'task', id: props.entity.id, title: '' } }}
+        />
+      </div>
 
       <Show when={showContentHits()}>
         <div class="flex gap-2 w-full h-full items-center text-sm px-2 pb-1 -mt-2 min-w-0">

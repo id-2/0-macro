@@ -1,0 +1,21 @@
+{
+  "card_name": "Бейджи статусов тредов",
+  "card_summary": "Показывайте бейджи needs-you, blocked, waiting-dep, running и done на сессиях.",
+  "card_description": "Отображайте компактные бейджи статусов в строках сессий боковой панели и в заголовках тредов с настройкой видимости каждого статуса.",
+  "help_overview": "Переключайте отдельные бейджи в настройках, чтобы видеть только нужные статусы тредов.",
+  "slot_row_status_title": "Бейдж статуса в строке сессии",
+  "slot_header_status_title": "Бейдж статуса в заголовке треда",
+  "panel_settings_title": "Бейджи статусов тредов",
+  "perm_sessions_read_reason": "Читать статус сессии для отображения бейджей в строках и заголовках.",
+  "setting_show-needs-you_label": "Показывать бейдж needs-you",
+  "setting_show-blocked_label": "Показывать бейдж blocked",
+  "setting_show-waiting-dep_label": "Показывать бейдж waiting-dep",
+  "setting_show-running_label": "Показывать бейдж running",
+  "setting_show-done_label": "Показывать бейдж done",
+  "status_needs_you": "Нужен ответ",
+  "status_blocked": "Заблокирован",
+  "status_waiting_dep": "Ждёт зависимости",
+  "status_running": "Выполняется",
+  "status_done": "Готово",
+  "error_permission_denied": "Для бейджей статусов требуется разрешение sessions.read."
+}

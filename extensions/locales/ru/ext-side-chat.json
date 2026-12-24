@@ -35,5 +35,15 @@
   "error_subagent_source": "Из беседы подагента нельзя начать боковую беседу.",
   "error_create_failed": "Не удалось создать боковую беседу. Повторите попытку.",
   "error_permission_denied": "Для боковых бесед не хватает разрешений на работу с сессиями.",
-  "error_invalid_settings": "Настройки боковой беседы выходят за допустимые пределы."
+  "error_invalid_settings": "Настройки боковой беседы выходят за допустимые пределы.",
+  "ui_source_transcript": "Основная переписка",
+  "ui_side_transcript": "Боковая ветка",
+  "ui_transcript_empty": "Записи переписки пока не загружены.",
+  "ui_start_branch": "Создать ветку",
+  "ui_copied_turns": "Скопировано ходов: {{count}}",
+  "ui_read_only_notice": "Только чтение: для отправки ответов нужно разрешение sessions.write.",
+  "ui_save_settings": "Сохранить",
+  "error_transcript_failed": "Не удалось загрузить историю диалога.",
+  "error_reply_failed": "Не удалось отправить ответ в боковую ветку.",
+  "error_settings_save_failed": "Не удалось сохранить настройки боковой ветки."
 }

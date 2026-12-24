@@ -1,5 +1,6 @@
 // Client model for `rox.external-taskboard` (B19): list & kanban views,
-// sync state, account-fingerprint purge on switch, and delete-data.
+// filtering, column moves, sync state, account-fingerprint purge on switch,
+// and delete-data.
 
 import type { Host } from '@rox-one/extension-sdk';
 
@@ -41,6 +42,44 @@ export interface SyncStateView {
   readonly accountFingerprint: string;
 }
 
+export interface BoardFilters {
+  readonly query: string;
+  readonly label: string;
+  readonly assignee: string;
+}
+
+export const STATUS_CATEGORIES: readonly StatusCategory[] = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'in_review',
+  'done',
+];
+
+const CATEGORY_STATUS_IDS: Record<StatusCategory, string> = {
+  backlog: 'Backlog',
+  todo: 'Todo',
+  in_progress: 'In Progress',
+  in_review: 'In Review',
+  done: 'Done',
+};
+
+export function isStatusCategory(value: string): value is StatusCategory {
+  return (STATUS_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function safeHttpsUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('https://')) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function groupKanban(
   items: readonly ExternalWorkItem[]
 ): Record<StatusCategory, ExternalWorkItem[]> {
@@ -55,6 +94,70 @@ export function groupKanban(
     columns[item.statusCategory].push(item);
   }
   return columns;
+}
+
+export function collectBoardFacets(items: readonly ExternalWorkItem[]): {
+  labels: string[];
+  assignees: string[];
+} {
+  const labels = new Set<string>();
+  const assignees = new Set<string>();
+  for (const item of items) {
+    for (const label of item.labels) {
+      if (label.trim()) labels.add(label);
+    }
+    if (item.assignee?.trim()) assignees.add(item.assignee);
+  }
+  return {
+    labels: [...labels].sort(),
+    assignees: [...assignees].sort(),
+  };
+}
+
+export function filterBoardItems(
+  items: readonly ExternalWorkItem[],
+  filters: BoardFilters
+): ExternalWorkItem[] {
+  const q = filters.query.trim().toLowerCase();
+  return items.filter((item) => {
+    if (filters.label && !item.labels.includes(filters.label)) return false;
+    if (filters.assignee && item.assignee !== filters.assignee) return false;
+    if (
+      q.length > 0 &&
+      !item.externalId.toLowerCase().includes(q) &&
+      !item.title.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export async function moveItemCategory(
+  host: Host,
+  projectId: string,
+  externalId: string,
+  toCategory: StatusCategory
+): Promise<ExternalWorkItem[]> {
+  const key = `items/${projectId}`;
+  const stored = await host.storage.get<ExternalWorkItem[]>(key);
+  const current = Array.isArray(stored?.value) ? stored.value : [];
+  let changed = false;
+  const next = current.map((item) => {
+    if (item.externalId !== externalId || item.statusCategory === toCategory) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      statusCategory: toCategory,
+      statusId: CATEGORY_STATUS_IDS[toCategory],
+    };
+  });
+  if (changed) {
+    await host.storage.set(key, next);
+  }
+  return next;
 }
 
 export async function switchAccountPurge(

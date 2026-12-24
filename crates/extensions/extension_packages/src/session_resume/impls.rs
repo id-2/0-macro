@@ -5,6 +5,10 @@ use serde_json::{Value, json};
 
 pub const PACKAGE_ID: &str = "rox.agent.session-resume";
 pub const VERSION: &str = "0.1.1";
+pub const QUEUE_CONTROL_KEY: &str = "control/queue";
+pub const DEFAULT_BASE_BACKOFF_MS: u64 = 5_000;
+pub const DEFAULT_MAX_BACKOFF_MS: u64 = 300_000;
+pub const MIN_QUOTA_BACKOFF_MS: u64 = 60_000;
 
 /// Continuation prompt ported from `@deepseek-ai/dsh-session-auto-resume` (MIT)
 /// with "Harness" replaced by "Rox".
@@ -73,6 +77,52 @@ pub enum ResumeStatus {
     Resuming,
     Resumed,
     Failed,
+    Paused,
+    Cancelled,
+    Backoff,
+    QuotaWait,
+}
+
+/// Queue pause and exponential backoff configuration persisted under `control/queue`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueControl {
+    pub paused: bool,
+    pub base_backoff_ms: u64,
+    pub max_backoff_ms: u64,
+    pub quota_reset_at_ms: Option<u64>,
+    pub updated_at_ms: u64,
+}
+
+impl Default for QueueControl {
+    fn default() -> Self {
+        Self {
+            paused: false,
+            base_backoff_ms: DEFAULT_BASE_BACKOFF_MS,
+            max_backoff_ms: DEFAULT_MAX_BACKOFF_MS,
+            quota_reset_at_ms: None,
+            updated_at_ms: 0,
+        }
+    }
+}
+
+/// Computes capped exponential backoff in milliseconds.
+pub fn compute_backoff_ms(attempts: u32, base_ms: u64, max_ms: u64) -> u64 {
+    let safe_base = base_ms.clamp(1_000, 60_000);
+    let safe_max = max_ms.clamp(safe_base, 600_000);
+    let shift = attempts.saturating_sub(1).min(10);
+    let factor = 1u64.checked_shl(shift).unwrap_or(u64::MAX);
+    safe_base.saturating_mul(factor).min(safe_max)
+}
+
+/// Classifies quota or rate-limit failures so retry scheduling waits for reset.
+pub fn is_quota_error(code: &str, detail: &str) -> bool {
+    let combined = format!("{code} {detail}").to_ascii_lowercase();
+    combined.contains("quota")
+        || combined.contains("rate_limit")
+        || combined.contains("rate limit")
+        || combined.contains("resource_exhausted")
+        || combined.contains("429")
 }
 
 /// Durable recovery marker stored per session (`marker/<sessionId>`).
@@ -89,6 +139,12 @@ pub struct ResumeMarker {
     pub status: ResumeStatus,
     pub error_code: Option<String>,
     pub error_detail: Option<String>,
+    #[serde(default)]
+    pub next_retry_at_ms: Option<u64>,
+    #[serde(default)]
+    pub backoff_ms: Option<u64>,
+    #[serde(default)]
+    pub quota_limited: bool,
     pub updated_at_ms: u64,
 }
 
@@ -192,6 +248,9 @@ impl SessionResume {
                 status: ResumeStatus::AwaitingDecision,
                 error_code: None,
                 error_detail: None,
+                next_retry_at_ms: None,
+                backoff_ms: None,
+                quota_limited: false,
                 updated_at_ms: host.now_ms(),
             };
             save_marker(host, &marker).await?;
@@ -210,6 +269,9 @@ impl SessionResume {
                     status: ResumeStatus::AwaitingDecision,
                     error_code: None,
                     error_detail: None,
+                    next_retry_at_ms: None,
+                    backoff_ms: None,
+                    quota_limited: false,
                     updated_at_ms: host.now_ms(),
                 };
                 save_marker(host, &marker).await?;
@@ -280,6 +342,18 @@ impl SessionResume {
             ));
         }
 
+        let control = Self::load_queue_control(host).await?;
+        let now_ms = host.now_ms();
+        if control.paused {
+            return Ok(0);
+        }
+        if control
+            .quota_reset_at_ms
+            .is_some_and(|reset_at| now_ms < reset_at)
+        {
+            return Ok(0);
+        }
+
         let concurrency = host
             .setting("concurrency")
             .and_then(|v| v.as_u64())
@@ -302,6 +376,19 @@ impl SessionResume {
                 host.storage_delete(&qkey).await?;
                 continue;
             };
+            if matches!(
+                marker.status,
+                ResumeStatus::Paused | ResumeStatus::Cancelled
+            ) {
+                host.storage_delete(&qkey).await?;
+                continue;
+            }
+            if marker
+                .next_retry_at_ms
+                .is_some_and(|retry_at| now_ms < retry_at)
+            {
+                continue;
+            }
 
             let state = match host.session_state(sid).await {
                 Ok(s) => s,
@@ -374,21 +461,39 @@ impl SessionResume {
                     status: ResumeStatus::Resumed,
                     error_code: None,
                     error_detail: None,
+                    next_retry_at_ms: None,
+                    backoff_ms: None,
+                    quota_limited: false,
                     updated_at_ms: host.now_ms(),
                 };
                 save_marker(host, &marker).await?;
                 Ok(true)
             }
             Err(err) => {
+                let control = Self::load_queue_control(host).await.unwrap_or_default();
+                let quota = is_quota_error(err.code, &err.detail);
+                let mut wait_ms =
+                    compute_backoff_ms(attempts, control.base_backoff_ms, control.max_backoff_ms);
+                if quota {
+                    wait_ms = wait_ms.max(MIN_QUOTA_BACKOFF_MS);
+                }
+                let now_ms = host.now_ms();
                 let marker = ResumeMarker {
                     session_id: session_id.to_owned(),
                     title: title.to_owned(),
                     turn_action_id: turn_action_id.to_owned(),
                     attempts,
-                    status: ResumeStatus::Failed,
+                    status: if quota {
+                        ResumeStatus::QuotaWait
+                    } else {
+                        ResumeStatus::Backoff
+                    },
                     error_code: Some(err.code.to_owned()),
                     error_detail: Some(err.detail),
-                    updated_at_ms: host.now_ms(),
+                    next_retry_at_ms: Some(now_ms.saturating_add(wait_ms)),
+                    backoff_ms: Some(wait_ms),
+                    quota_limited: quota,
+                    updated_at_ms: now_ms,
                 };
                 save_marker(host, &marker).await?;
                 Ok(false)
@@ -472,10 +577,42 @@ impl SessionResume {
         Ok(drained)
     }
 
+    /// Loads the persisted queue control state, defaulting when unset.
+    pub async fn load_queue_control<H: Host>(host: &H) -> Result<QueueControl, PackageError> {
+        let Some(stored) = host.storage_get(QUEUE_CONTROL_KEY).await? else {
+            return Ok(QueueControl::default());
+        };
+        Ok(serde_json::from_value(stored.value).unwrap_or_default())
+    }
+
+    /// Pauses or resumes the recovery queue without discarding markers.
+    pub async fn set_queue_paused<H: Host>(
+        host: &H,
+        paused: bool,
+    ) -> Result<QueueControl, PackageError> {
+        let mut control = Self::load_queue_control(host).await?;
+        control.paused = paused;
+        control.updated_at_ms = host.now_ms();
+        let val = serde_json::to_value(&control)
+            .map_err(|_| PackageError::invalid("failed to serialize queue control"))?;
+        host.storage_set(QUEUE_CONTROL_KEY, val, None).await?;
+        Ok(control)
+    }
+
+    /// Pauses a single session marker and removes its pending queue entry.
+    pub async fn pause_marker<H: Host>(host: &H, session_id: &str) -> Result<bool, PackageError> {
+        update_marker_status(host, session_id, ResumeStatus::Paused).await
+    }
+
+    /// Cancels a single session marker and removes its pending queue entry.
+    pub async fn cancel_marker<H: Host>(host: &H, session_id: &str) -> Result<bool, PackageError> {
+        update_marker_status(host, session_id, ResumeStatus::Cancelled).await
+    }
+
     /// On explicit delete-data: removes all markers, queue entries, and seen keys.
     pub async fn delete_data<H: Host>(host: &H) -> Result<usize, PackageError> {
         let mut deleted = 0;
-        for prefix in ["marker/", "queue/", "seen/"] {
+        for prefix in ["marker/", "queue/", "seen/", "control/"] {
             let keys = host.storage_list(prefix, 10_000).await?;
             for key in keys {
                 host.storage_delete(&key).await?;
@@ -484,6 +621,26 @@ impl SessionResume {
         }
         Ok(deleted)
     }
+}
+
+async fn update_marker_status<H: Host>(
+    host: &H,
+    session_id: &str,
+    status: ResumeStatus,
+) -> Result<bool, PackageError> {
+    let marker_key = format!("marker/{session_id}");
+    let Some(stored) = host.storage_get(&marker_key).await? else {
+        return Ok(false);
+    };
+    let Ok(mut marker) = serde_json::from_value::<ResumeMarker>(stored.value) else {
+        return Ok(false);
+    };
+    host.storage_delete(&format!("queue/{session_id}")).await?;
+    marker.status = status;
+    marker.next_retry_at_ms = None;
+    marker.updated_at_ms = host.now_ms();
+    save_marker(host, &marker).await?;
+    Ok(true)
 }
 
 async fn save_marker<H: Host>(host: &H, marker: &ResumeMarker) -> Result<(), PackageError> {

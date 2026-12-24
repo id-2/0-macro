@@ -1,0 +1,69 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "0fe4716993e4d492be968f7c7fbb1cc8c94c08541e3c6b001222a7e6f464b18e",
+    "size": 7890,
+    "unpackedSize": 25562
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:2a2040f925ff3a028323cd02036e08d0f7d6b990c9b550c2b08e6bf8fb0c61fc",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSkillsMattPocock.ts",
+      "sha256": "d5fa5cc0d6cf638cb8d17720cff7cb62bd005660c0f4219df0fb5c50ec687850",
+      "size": 1628
+    },
+    {
+      "path": "locale/ru/ext-skills-matt-pocock.json",
+      "sha256": "80595a5c979a0cc198f79f8e1a20779cbdc629738aeab0b2e2992d0a09fdbf3d",
+      "size": 2376
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "0e0c11d6f5d93d08d5b2d819678439d3e9252abf5eea7d2911cff40ef2b4dabb",
+      "size": 354
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "47cfcd2875b820d966cbed70bbde56d15a744b520127d863a52a1ebe2956f702",
+      "size": 1780
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "89fddffc710ce778a32ba80c3df304ee5d8eebd8e186f6a5d4eb1dcc67be71de",
+      "size": 5590
+    },
+    {
+      "path": "web/skills-matt-pocock.test.tsx",
+      "sha256": "35e667c98df67410c90913ba870c8d513ab0f465c6f4384258a22e71eb6bd87f",
+      "size": 6538
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "83853ca7a8d6fbf4ee9c94a9a3665416a4889671542f3f4b98188ab1210074ec",
+      "size": 7296
+    }
+  ],
+  "id": "rox.skills-matt-pocock",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

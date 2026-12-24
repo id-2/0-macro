@@ -1,0 +1,87 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.keep-awake",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "gauge",
+    "categories": ["desktop", "utilities"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "command": "toggle"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extKeepAwake",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "keep-awake-status",
+      "titleKey": "slot_keep_awake_status",
+      "slot": "status-bar-item",
+      "mode": "additive",
+      "handler": "keepAwakeStatusSlot"
+    },
+    {
+      "kind": "command",
+      "id": "toggle",
+      "titleKey": "command_toggle",
+      "handler": "toggleKeepAwake"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "number",
+      "key": "default-duration-minutes",
+      "labelKey": "setting_default-duration-minutes_label",
+      "descriptionKey": "setting_default-duration-minutes_help",
+      "min": 15,
+      "max": 480,
+      "default": 60
+    },
+    {
+      "type": "boolean",
+      "key": "default-indefinite",
+      "labelKey": "setting_default-indefinite_label",
+      "default": false
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

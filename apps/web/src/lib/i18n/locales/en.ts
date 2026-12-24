@@ -60,11 +60,23 @@ import extInteractiveAnswers from './en/ext-interactive-answers';
 import extTeamTasks from './en/ext-team-tasks';
 import extActionReview from './en/extActionReview';
 import extActivityBoard from './en/extActivityBoard';
+import extAdvisor from './en/extAdvisor';
+import extAgentAnnotations from './en/extAgentAnnotations';
+import extAgentation from './en/extAgentation';
 import extAgentBrowser from './en/extAgentBrowser';
+import extAgentCalendar from './en/extAgentCalendar';
+import extAgentChecklists from './en/extAgentChecklists';
 import extAgentGraph from './en/extAgentGraph';
+import extAgentIcons from './en/extAgentIcons';
 import extAgentSessionInspector from './en/extAgentSessionInspector';
 import extAgentTerminals from './en/extAgentTerminals';
 import extAgentTraces from './en/extAgentTraces';
+import extAndroidEmulator from './en/extAndroidEmulator';
+import extAnimation from './en/extAnimation';
+import extArtifacts from './en/extArtifacts';
+import extAutomationGroups from './en/extAutomationGroups';
+import extAutoresearch from './en/extAutoresearch';
+import extBranchGraph from './en/extBranchGraph';
 import extCatalogSources from './en/extCatalogSources';
 import extChatStyling from './en/extChatStyling';
 import extComputerControl from './en/extComputerControl';
@@ -75,42 +87,77 @@ import extConnectorTencentMeeting from './en/extConnectorTencentMeeting';
 import extConnectorWecom from './en/extConnectorWecom';
 import extConversationGroups from './en/extConversationGroups';
 import extConversationTitles from './en/extConversationTitles';
+import extCssSnippets from './en/extCssSnippets';
 import extDeepseekChatImport from './en/extDeepseekChatImport';
+import extDirectoryFinder from './en/extDirectoryFinder';
+import extDocReview from './en/extDocReview';
+import extDream from './en/extDream';
+import extEnvironmentModalSandbox from './en/extEnvironmentModalSandbox';
+import extEvolve from './en/extEvolve';
 import extExternalTaskboard from './en/extExternalTaskboard';
 import extensionHost from './en/extension-host';
 import extensions from './en/extensions';
 import externalChat from './en/external-chat';
+import extFactory from './en/extFactory';
+import extFonts from './en/extFonts';
+import extForage from './en/extForage';
+import extGithubActions from './en/extGithubActions';
 import extGithubAgent from './en/extGithubAgent';
 import extGitlabMergeRequests from './en/extGitlabMergeRequests';
 import extGitWorktrees from './en/extGitWorktrees';
+import extGraphStudio from './en/extGraphStudio';
+import extHarness from './en/extHarness';
 import extImBots from './en/extImBots';
+import extIosSimulator from './en/extIosSimulator';
+import extJsonlViewer from './en/extJsonlViewer';
+import extKeepAwake from './en/extKeepAwake';
 import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
 import extMarkdown from './en/extMarkdown';
+import extMachinesGlance from './en/extMachinesGlance';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
 import extOpenDesign from './en/extOpenDesign';
+import extOpenspecReview from './en/extOpenspecReview';
+import extParquetViewer from './en/extParquetViewer';
+import extPostgresViewer from './en/extPostgresViewer';
 import extProjectMemory from './en/extProjectMemory';
+import extPromptLibrary from './en/extPromptLibrary';
+import extPromptsmith from './en/extPromptsmith';
+import extProviderAntigravity from './en/extProviderAntigravity';
+import extProviderFreehand from './en/extProviderFreehand';
 import extProviderLimits from './en/extProviderLimits';
+import extProviderPi from './en/extProviderPi';
 import extRalphLoops from './en/extRalphLoops';
 import extReadAloud from './en/extReadAloud';
+import extReferences from './en/extReferences';
 import extRussianGlossary from './en/extRussianGlossary';
+import extScheduledSend from './en/extScheduledSend';
 import extSessionCollab from './en/extSessionCollab';
 import extSessionEnvironment from './en/extSessionEnvironment';
 import extSessionHandoff from './en/extSessionHandoff';
 import extSessionResume from './en/extSessionResume';
 import extSessionSearch from './en/extSessionSearch';
 import extSharedNotes from './en/extSharedNotes';
+import extSharedWorktree from './en/extSharedWorktree';
 import extSideChat from './en/extSideChat';
+import extSkillsMattPocock from './en/extSkillsMattPocock';
+import extSkillsPstack from './en/extSkillsPstack';
 import extSpecialists from './en/extSpecialists';
+import extSqliteViewer from './en/extSqliteViewer';
 import extSubagentClaudeCode from './en/extSubagentClaudeCode';
 import extSubagentCodex from './en/extSubagentCodex';
 import extTencentDocs from './en/extTencentDocs';
 import extThemeCheck from './en/extThemeCheck';
+import extThemeLiquidGlass from './en/extThemeLiquidGlass';
+import extThemeOceanDark from './en/extThemeOceanDark';
+import extThreadStatusBadges from './en/extThreadStatusBadges';
 import extVoiceInput from './en/extVoiceInput';
 import extWorkCost from './en/extWorkCost';
 import extWorkProgress from './en/extWorkProgress';
 import extWorkspaceEditor from './en/extWorkspaceEditor';
+import extWorkspaces from './en/extWorkspaces';
+import extXcode from './en/extXcode';
 import githubConnect from './en/github-connect';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
@@ -337,4 +384,51 @@ export default {
   tutorials,
   video,
   viewMenus,
+  extAdvisor,
+  extAgentAnnotations,
+  extAgentCalendar,
+  extAgentChecklists,
+  extAgentIcons,
+  extAgentation,
+  extAndroidEmulator,
+  extAnimation,
+  extArtifacts,
+  extAutomationGroups,
+  extAutoresearch,
+  extBranchGraph,
+  extCssSnippets,
+  extDirectoryFinder,
+  extDocReview,
+  extDream,
+  extEnvironmentModalSandbox,
+  extEvolve,
+  extFactory,
+  extFonts,
+  extForage,
+  extGithubActions,
+  extGraphStudio,
+  extHarness,
+  extIosSimulator,
+  extJsonlViewer,
+  extKeepAwake,
+  extMachinesGlance,
+  extOpenspecReview,
+  extParquetViewer,
+  extPostgresViewer,
+  extPromptLibrary,
+  extPromptsmith,
+  extProviderAntigravity,
+  extProviderFreehand,
+  extProviderPi,
+  extReferences,
+  extScheduledSend,
+  extSharedWorktree,
+  extSkillsMattPocock,
+  extSkillsPstack,
+  extSqliteViewer,
+  extThemeLiquidGlass,
+  extThemeOceanDark,
+  extThreadStatusBadges,
+  extWorkspaces,
+  extXcode,
 };

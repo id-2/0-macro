@@ -11,6 +11,7 @@ import { useBlockEntityCommands } from '@app/features/next-soup/actions';
 import { requestAgentDetail } from '@app/features/settings/agentSettingsState';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import {
   usePaneContext,
   useSplitRouter,
@@ -249,6 +250,16 @@ function AgentBlockContent(props: {
               session={session}
               title={() => metadata()?.title ?? undefined}
             />
+            <div class="empty:hidden">
+              <Show when={sessionId()}>
+                {(id) => (
+                  <AdditiveSlot
+                    slot="thread-header-row"
+                    props={{ conversation: 'agent', conversationId: id() }}
+                  />
+                )}
+              </Show>
+            </div>
             <AgentPreviewBanner />
             <LiveArchiveContext
               sessionId={sessionId()}

@@ -10,7 +10,7 @@ import type { ExtensionEntry } from './core/types';
 export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   {
     id: 'rox.activity-board',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.activity-board'),
   },
   {
@@ -19,8 +19,18 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.activity-board/previous'),
   },
   {
+    id: 'rox.advisor',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.advisor'),
+  },
+  {
+    id: 'rox.agent-annotations',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.agent-annotations'),
+  },
+  {
     id: 'rox.agent-browser',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-browser'),
   },
   {
@@ -29,8 +39,18 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.agent-browser/previous'),
   },
   {
+    id: 'rox.agent-calendar',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.agent-calendar'),
+  },
+  {
+    id: 'rox.agent-checklists',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.agent-checklists'),
+  },
+  {
     id: 'rox.agent-graph',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-graph'),
   },
   {
@@ -39,8 +59,13 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.agent-graph/previous'),
   },
   {
+    id: 'rox.agent-icons',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.agent-icons'),
+  },
+  {
     id: 'rox.agent-session-inspector',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-session-inspector'),
   },
   {
@@ -50,7 +75,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent-terminals',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-terminals'),
   },
   {
@@ -60,7 +85,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent-traces',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent-traces'),
   },
   {
@@ -70,7 +95,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent.action-review',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent.action-review'),
   },
   {
@@ -90,7 +115,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.agent.session-resume',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.agent.session-resume'),
   },
   {
@@ -99,8 +124,43 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.agent.session-resume/previous'),
   },
   {
+    id: 'rox.agentation',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.agentation'),
+  },
+  {
+    id: 'rox.android-emulator',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.android-emulator'),
+  },
+  {
+    id: 'rox.animation',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.animation'),
+  },
+  {
+    id: 'rox.artifacts',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.artifacts'),
+  },
+  {
+    id: 'rox.automation-groups',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.automation-groups'),
+  },
+  {
+    id: 'rox.autoresearch',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.autoresearch'),
+  },
+  {
+    id: 'rox.branch-graph',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.branch-graph'),
+  },
+  {
     id: 'rox.chat-styling',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.chat-styling'),
   },
   {
@@ -110,7 +170,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.computer-control',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.computer-control'),
   },
   {
@@ -185,13 +245,43 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.conversation-groups',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.conversation-groups'),
   },
   {
     id: 'rox.conversation-groups',
     version: '0.1.2',
     load: () => import('@app/extensions/rox.conversation-groups/previous'),
+  },
+  {
+    id: 'rox.css-snippets',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.css-snippets'),
+  },
+  {
+    id: 'rox.directory-finder',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.directory-finder'),
+  },
+  {
+    id: 'rox.doc-review',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.doc-review'),
+  },
+  {
+    id: 'rox.dream',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.dream'),
+  },
+  {
+    id: 'rox.environment-modal-sandbox',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.environment-modal-sandbox'),
+  },
+  {
+    id: 'rox.evolve',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.evolve'),
   },
   {
     id: 'rox.ext-catalog-sources',
@@ -225,7 +315,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.ext.linear',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.ext.linear'),
   },
   {
@@ -245,7 +335,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.external-taskboard',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.external-taskboard'),
   },
   {
@@ -254,8 +344,23 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.external-taskboard/previous'),
   },
   {
+    id: 'rox.factory',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.factory'),
+  },
+  {
+    id: 'rox.fonts',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.fonts'),
+  },
+  {
+    id: 'rox.forage',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.forage'),
+  },
+  {
     id: 'rox.git-worktrees',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.git-worktrees'),
   },
   {
@@ -264,8 +369,13 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.git-worktrees/previous'),
   },
   {
+    id: 'rox.github-actions',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.github-actions'),
+  },
+  {
     id: 'rox.github-agent',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.github-agent'),
   },
   {
@@ -284,6 +394,16 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.gitlab-merge-requests/previous'),
   },
   {
+    id: 'rox.graph-studio',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.graph-studio'),
+  },
+  {
+    id: 'rox.harness',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.harness'),
+  },
+  {
     id: 'rox.im-bots',
     version: '0.1.3',
     load: () => import('@app/extensions/rox.im-bots'),
@@ -295,13 +415,28 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.interactive-answers',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.interactive-answers'),
   },
   {
     id: 'rox.interactive-answers',
     version: '0.1.2',
     load: () => import('@app/extensions/rox.interactive-answers/previous'),
+  },
+  {
+    id: 'rox.ios-simulator',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.ios-simulator'),
+  },
+  {
+    id: 'rox.jsonl-viewer',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.jsonl-viewer'),
+  },
+  {
+    id: 'rox.keep-awake',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.keep-awake'),
   },
   {
     id: 'rox.machine-files',
@@ -312,6 +447,11 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     id: 'rox.machine-files',
     version: '0.1.2',
     load: () => import('@app/extensions/rox.machine-files/previous'),
+  },
+  {
+    id: 'rox.machines-glance',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.machines-glance'),
   },
   {
     id: 'rox.markdown',
@@ -334,8 +474,23 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.open-design'),
   },
   {
+    id: 'rox.openspec-review',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.openspec-review'),
+  },
+  {
+    id: 'rox.parquet-viewer',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.parquet-viewer'),
+  },
+  {
+    id: 'rox.postgres-viewer',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.postgres-viewer'),
+  },
+  {
     id: 'rox.project-memory',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.project-memory'),
   },
   {
@@ -344,14 +499,39 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.project-memory/previous'),
   },
   {
+    id: 'rox.prompt-library',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.prompt-library'),
+  },
+  {
+    id: 'rox.promptsmith',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.promptsmith'),
+  },
+  {
+    id: 'rox.provider-antigravity',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.provider-antigravity'),
+  },
+  {
+    id: 'rox.provider-freehand',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.provider-freehand'),
+  },
+  {
     id: 'rox.provider-limits',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.provider-limits'),
   },
   {
     id: 'rox.provider-limits',
     version: '0.1.2',
     load: () => import('@app/extensions/rox.provider-limits/previous'),
+  },
+  {
+    id: 'rox.provider-pi',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.provider-pi'),
   },
   {
     id: 'rox.ralph-loops',
@@ -374,6 +554,11 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.read-aloud/previous'),
   },
   {
+    id: 'rox.references',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.references'),
+  },
+  {
     id: 'rox.russian-glossary',
     version: '0.1.3',
     load: () => import('@app/extensions/rox.russian-glossary'),
@@ -382,6 +567,11 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     id: 'rox.russian-glossary',
     version: '0.1.2',
     load: () => import('@app/extensions/rox.russian-glossary/previous'),
+  },
+  {
+    id: 'rox.scheduled-send',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.scheduled-send'),
   },
   {
     id: 'rox.session-environment',
@@ -415,7 +605,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.shared-notes',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.shared-notes'),
   },
   {
@@ -424,8 +614,13 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.shared-notes/previous'),
   },
   {
+    id: 'rox.shared-worktree',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.shared-worktree'),
+  },
+  {
     id: 'rox.side-chat',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.side-chat'),
   },
   {
@@ -434,8 +629,18 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.side-chat/previous'),
   },
   {
+    id: 'rox.skills-matt-pocock',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.skills-matt-pocock'),
+  },
+  {
+    id: 'rox.skills-pstack',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.skills-pstack'),
+  },
+  {
     id: 'rox.specialists',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.specialists'),
   },
   {
@@ -444,8 +649,13 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
     load: () => import('@app/extensions/rox.specialists/previous'),
   },
   {
+    id: 'rox.sqlite-viewer',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.sqlite-viewer'),
+  },
+  {
     id: 'rox.subagent-claude-code',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.subagent-claude-code'),
   },
   {
@@ -455,7 +665,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.subagent-codex',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.subagent-codex'),
   },
   {
@@ -465,7 +675,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.team-tasks',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.team-tasks'),
   },
   {
@@ -475,13 +685,28 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.theme-check',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.theme-check'),
   },
   {
     id: 'rox.theme-check',
     version: '0.1.2',
     load: () => import('@app/extensions/rox.theme-check/previous'),
+  },
+  {
+    id: 'rox.theme-liquid-glass',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.theme-liquid-glass'),
+  },
+  {
+    id: 'rox.theme-ocean-dark',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.theme-ocean-dark'),
+  },
+  {
+    id: 'rox.thread-status-badges',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.thread-status-badges'),
   },
   {
     id: 'rox.voice-input',
@@ -495,7 +720,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.work-cost',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.work-cost'),
   },
   {
@@ -515,12 +740,22 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.workspace-editor',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.workspace-editor'),
   },
   {
     id: 'rox.workspace-editor',
     version: '0.1.2',
     load: () => import('@app/extensions/rox.workspace-editor/previous'),
+  },
+  {
+    id: 'rox.workspaces',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.workspaces'),
+  },
+  {
+    id: 'rox.xcode',
+    version: '0.1.0',
+    load: () => import('@app/extensions/rox.xcode'),
   },
 ];

@@ -208,6 +208,7 @@ fn searchable_text_keeps_only_what_the_collapsed_transcript_shows() {
             detail: ToolDetail::View {
                 view: Some(View {
                     title: Some("Search status".to_owned()),
+                    state: Default::default(),
                     widgets: vec![
                         Widget::Md {
                             markdown: "All shards healthy".to_owned(),
@@ -359,6 +360,7 @@ fn searchable_text_leaves_out_what_cards_and_lines_keep_behind_a_disclosure() {
             detail: ToolDetail::View {
                 view: Some(View {
                     title: None,
+                    state: Default::default(),
                     widgets: vec![Widget::Container {
                         direction: None,
                         gap: None,
