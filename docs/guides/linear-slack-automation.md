@@ -30,6 +30,11 @@ Merge to `main` -> optional gated release (off by default) -> Linear commit-link
 
 ## Linear Integration Contracts Implemented
 
+- **Guide 01 (`01-create-issue-with-labels`):** Resolves team UUID via `team(id:)`, resolves workflow states by `state.type`, pre-resolves/creates label groups (`isGroup: true`, e.g., `Source` -> `source:slack` | `source:github` | `source:linear`) enforcing max 1 child per group before calling `issueCreate`.
+- **Guide 02 (`02-update-issue`):** Non-destructive label updates always fetch existing `labels.nodes`, compute set union/difference, and submit the complete `labelIds` array.
+- **Guide 03 (`03-webhooks`):** Verifies raw-body HMAC-SHA256 `Linear-Signature` with `hmac.compare_digest`, deduplicates durably by `webhookId` + `(id, updatedAt)`, and returns HTTP `200` on ignored/duplicate events.
+- **Symphony / `plugins/linear-triage`:** Tracker-as-queue + fresh worktree per issue + Draft PR before verification + `needs-human` escalation on failure.
+
 ### Release boundary
 
 The Python worker finishes at `in_review`, or at `linear_sync_required` for a Linear task. The `linear-release` workflow records
@@ -63,12 +68,14 @@ All of these must hold on the current head:
 - A listed reviewer other than the author approved this head, and nobody with
   write access has an open change request.
 - The PR is ready, targets `main` from this repository, and is open or merged.
+- The PR has no `needs-human` label.
 
 A missing, queued, skipped, cancelled or failed check blocks, and so does an
 unreadable answer or a push during the read. For a merged PR only evidence from
 before the merge counts. GitHub itself does not enforce this gate unless the
 `main` ruleset requires the checks. A PR that edits `.github/` can change what
-its own checks run, so its reviewer must read those files.
+its own checks run, so its reviewer must read those files. The gate does
+not notice a reviewer who pushed to the branch and then approved it.
 
 ### Review, merge, release, next task
 
@@ -77,7 +84,8 @@ With `ROX_REVIEW_SEQUENCE=true` the daemon runs one task at a time:
 1. Before the worker's first remote write, the task takes the only open review
    step. No other task starts while a step is open.
 2. When the gate passes, the step becomes `accepted`. A new push, a change
-   request or a `needs-human` label withdraws that. A person merges the PR; the
+   request or a `needs-human` label on the PR, its GitHub issue or its Linear
+   issue withdraws that. A person merges the PR; the
    daemon never does.
 3. After the merge the gate is read again for the merged head. The merge SHA is
    claimed in SQLite, then `ROX_RELEASE_CMD` starts once.
@@ -92,7 +100,9 @@ webhook to pull requests, pull request reviews, statuses and check runs.
 receives `ROX_RELEASE_SHA` (the merge SHA), `ROX_RELEASE_HEAD_SHA` and
 `ROX_RELEASE_PR`. It must build, publish and verify that SHA, and print the
 `rox_automation.release verify` result as its last line. Any other exit code,
-phase or served SHA is a failed release.
+phase or served SHA is a failed release. A merge can wait behind a hold while
+someone releases a newer version by hand, so the command must also refuse a SHA
+that does not contain the version now being served.
 
 A failed or interrupted release, an unconfirmed publication, and a PR closed
 without a merge all hold the queue. A release is never repeated for the same
@@ -100,17 +110,17 @@ merge SHA. `GET /healthz` shows the open step in `review_step`. Reopening the PR
 resumes it. After resolving anything else by hand, let the next task start:
 
 ```bash
+export PYTHONPATH=tooling/rox-automation ROX_AUTO_DB_PATH=/opt/rox-stack/automation-state.db
 python3 -m rox_automation.review_queue status
 python3 -m rox_automation.review_queue dismiss --task <canonical_key> --reason "<why>"
 ```
 
+`dismiss` is refused while a release command still runs, even after a daemon
+restart. Before enabling the sequence, finish the PRs that are already in review:
+only changes published while it is on hold the queue or get released.
+
 GitHub does not let an author approve their own PR. The account behind
 `GITHUB_TOKEN` must therefore differ from every login in `GITHUB_REVIEWERS`.
-
-- **Guide 01 (`01-create-issue-with-labels`):** Resolves team UUID via `team(id:)`, resolves workflow states by `state.type`, pre-resolves/creates label groups (`isGroup: true`, e.g., `Source` -> `source:slack` | `source:github` | `source:linear`) enforcing max 1 child per group before calling `issueCreate`.
-- **Guide 02 (`02-update-issue`):** Non-destructive label updates always fetch existing `labels.nodes`, compute set union/difference, and submit the complete `labelIds` array.
-- **Guide 03 (`03-webhooks`):** Verifies raw-body HMAC-SHA256 `Linear-Signature` with `hmac.compare_digest`, deduplicates durably by `webhookId` + `(id, updatedAt)`, and returns HTTP `200` on ignored/duplicate events.
-- **Symphony / `plugins/linear-triage`:** Tracker-as-queue + fresh worktree per issue + Draft PR before verification + `needs-human` escalation on failure.
 
 ## Environment Variables (store strictly in root-only `0600` env file; never commit)
 

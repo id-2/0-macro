@@ -575,7 +575,7 @@ class AutomationStore:
             return cur.rowcount == 1
 
     def mark_interrupted_releases(self) -> None:
-        """At startup nothing is running, so an unfinished release has an unknown result."""
+        """After a restart nobody waits for an unfinished release, so its result is unknown."""
         with self._lock, self._conn:
             self._conn.execute(
                 "UPDATE review_steps SET state = 'release_uncertain', reason = 'daemon_restarted', updated_at = ? "
@@ -590,8 +590,9 @@ class AutomationStore:
                 f"UPDATE review_steps SET state = 'dismissed', reason = ?, updated_at = ? "
                 f"WHERE canonical_key = ? AND state NOT IN {CLOSED_REVIEW_STATES} AND state <> 'releasing' "
                 "AND NOT EXISTS (SELECT 1 FROM canonical_tasks AS task "
-                "WHERE task.canonical_key = review_steps.canonical_key AND task.status = 'publishing')",
-                (reason, time.time(), canonical_key),
+                "WHERE task.canonical_key = review_steps.canonical_key AND task.status = 'publishing' "
+                "AND task.lease_expires_at > ?)",
+                (reason, time.time(), canonical_key, time.time()),
             )
             return cur.rowcount == 1
 

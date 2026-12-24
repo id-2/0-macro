@@ -140,7 +140,8 @@ class GitHubClient:
         return self._request("GET", f"/repos/{self.repo}/commits/{sha}/statuses?per_page=100")
 
     def list_check_runs(self, sha: str, name: str) -> dict[str, Any]:
-        query = urllib.parse.urlencode({"check_name": name, "per_page": 100})
+        """Every run of one check, including those a re-run replaced."""
+        query = urllib.parse.urlencode({"check_name": name, "filter": "all", "per_page": 100})
         return self._request("GET", f"/repos/{self.repo}/commits/{sha}/check-runs?{query}")
 
     def update_pull_request(self, pr_number: int, *, title: str | None = None, body: str | None = None) -> GitHubPR:

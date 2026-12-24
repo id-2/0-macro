@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -26,7 +27,7 @@ from rox_automation.config import Config
 from rox_automation.github_client import GitHubClient
 from rox_automation.linear_client import LinearClient
 from rox_automation.review_gate import PRIVACY_CHECK_NAME, evaluate, main as review_gate_main
-from rox_automation.review_queue import run_release_command
+from rox_automation.review_queue import main as review_queue_main, release_slot, run_release_command
 from rox_automation.server import Orchestrator
 from rox_automation.state import AutomationStore
 from rox_automation.worker import (
@@ -796,7 +797,7 @@ class ReviewQueueTests(unittest.TestCase):
             max_concurrent_issues=2,
             review_sequence=True,
             github_reviewers=("reviewer",),
-            release_cmd="unused-in-fixture",
+            release_cmd="true",
         )
         self.orch = Orchestrator(
             config,
@@ -921,7 +922,21 @@ class ReviewQueueTests(unittest.TestCase):
         )
         self.assertEqual(self._deliver(), "review_blocked")
         self.assertEqual(self.store.open_review_step().reason, "task_needs_human")
+
+        self.linear.issues[self.issues[0].id]["labels"]["nodes"].pop()
+        self.github.pull["labels"] = [{"name": "needs-human"}]
+        self.assertEqual(self._deliver(), "review_blocked")
+        self.assertEqual(self.store.open_review_step().reason, "needs_human")
         self.assertEqual(self.releases, [])
+
+    def test_abandoned_publication_can_be_dismissed_after_its_lease(self) -> None:
+        self.assertEqual(self.orch.reconcile_once(), 1)
+        key = self.keys[0]
+        self.store.begin_publication(key, self.store.find_task_by_key(key).worker_id)
+        self.assertFalse(self.store.dismiss_review_step(key, "still publishing"))
+        later = time.time() + 301
+        with patch("rox_automation.state.time.time", return_value=later):
+            self.assertTrue(self.store.dismiss_review_step(key, "worker died"))
 
     def test_failed_release_is_not_repeated_and_waits_for_an_operator(self) -> None:
         self._publish_first()
@@ -990,7 +1005,8 @@ class ReviewQueueTests(unittest.TestCase):
         for env in (
             {},
             {"GITHUB_REVIEWERS": "reviewer"},
-            {"ROX_RELEASE_CMD": "release"},
+            {"ROX_RELEASE_CMD": "true"},
+            {"GITHUB_REVIEWERS": "reviewer", "ROX_RELEASE_CMD": "no-such-command"},
         ):
             with self.subTest(env=env), self.assertRaises(ValueError):
                 Config.from_env({"ROX_REVIEW_SEQUENCE": "true", **env})
@@ -998,8 +1014,14 @@ class ReviewQueueTests(unittest.TestCase):
 
 
 class ReleaseCommandTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.db_path = str(Path(directory.name) / "state.db")
+
     def _run(self, script: str, timeout: int = 30) -> str | None:
         config = Config(
+            db_path=self.db_path,
             release_cmd=shlex.join([sys.executable, "-c", script]),
             release_timeout_seconds=timeout,
         )
@@ -1046,5 +1068,41 @@ class ReleaseCommandTests(unittest.TestCase):
         self.assertEqual(
             self._run("import signal; signal.pause()", timeout=1), "release_timed_out"
         )
+
+    def test_release_that_outlived_the_daemon_blocks_release_and_dismissal(self) -> None:
+        AutomationStore(self.db_path).close()
+        with release_slot(Config(db_path=self.db_path)) as slot:
+            survivor = subprocess.Popen(["cat"], stdin=subprocess.PIPE, pass_fds=(slot,))
+        self.assertEqual(self._run("pass"), "release_still_running")
+        with (
+            patch.dict(os.environ, {"ROX_AUTO_DB_PATH": self.db_path}),
+            patch.object(AutomationStore, "dismiss_review_step") as write,
+            redirect_stdout(io.StringIO()),
+        ):
+            dismiss = ["dismiss", "--task", "any", "--reason", "test"]
+            self.assertEqual(review_queue_main(dismiss), 1)
+            write.assert_not_called()
+
+        survivor.communicate()
+        self.assertEqual(self._run("pass"), "verification_missing")
+
+    def test_leftover_child_holding_stdout_cannot_block_the_result(self) -> None:
+        script = (
+            "import subprocess\n"
+            "subprocess.Popen(['sleep', '20'], start_new_session=True)\n"
+        )
+        started = time.monotonic()
+        self.assertEqual(self._run(script), "verification_missing")
+        self.assertLess(time.monotonic() - started, 10)
+
+    def test_status_refuses_a_missing_database(self) -> None:
+        with (
+            patch.dict(os.environ, {"ROX_AUTO_DB_PATH": self.db_path}),
+            self.assertRaises(SystemExit),
+        ):
+            review_queue_main(["status"])
+        self.assertFalse(Path(self.db_path).exists())
+
+
 if __name__ == "__main__":
     unittest.main()

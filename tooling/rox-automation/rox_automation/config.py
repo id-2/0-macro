@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import shlex
+import shutil
 from dataclasses import dataclass, field
 
 
@@ -89,6 +91,9 @@ class Config:
     def __post_init__(self) -> None:
         if self.review_sequence and not (self.github_reviewers and self.release_cmd):
             raise ValueError("ROX_REVIEW_SEQUENCE requires GITHUB_REVIEWERS and ROX_RELEASE_CMD")
+        # A mistyped command would otherwise use up the only release attempt of a merge SHA.
+        if self.review_sequence and shutil.which(shlex.split(self.release_cmd)[0]) is None:
+            raise ValueError("ROX_RELEASE_CMD does not start with an executable")
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Config":

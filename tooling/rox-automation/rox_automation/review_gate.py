@@ -19,6 +19,7 @@ ACTIONS_APP_SLUG = "github-actions"
 ACTIONS_LOGIN = "github-actions[bot]"
 DECISIVE_REVIEW_STATES = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")
 REPOSITORY_WRITERS = ("OWNER", "MEMBER", "COLLABORATOR")
+HOLD_LABEL = "needs-human"
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -85,6 +86,8 @@ def _pull_blockers(
         blockers.append("foreign_repository")
     if pull["base"]["ref"] != base:
         blockers.append("different_base_branch")
+    if HOLD_LABEL in {str(label.get("name")).lower() for label in pull.get("labels") or []}:
+        blockers.append("needs_human")
     if pull.get("draft") is not False:
         blockers.append("draft")
 

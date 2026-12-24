@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import logging
 import os
@@ -10,60 +11,72 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import asdict
-from typing import Any, Callable, Optional
+from pathlib import Path
+from typing import Any, Callable, Iterator, Optional
 
 from .config import Config
 from .github_client import GitHubClient
 from .linear_client import LinearClient
-from .review_gate import CI_STATUS_CONTEXT, PRIVACY_CHECK_NAME, GateReceipt, evaluate
+from .review_gate import CI_STATUS_CONTEXT, HOLD_LABEL, PRIVACY_CHECK_NAME, GateReceipt, evaluate
 from .state import AutomationStore, ReviewStep
 
 LOG = logging.getLogger("rox_automation.review_queue")
 STOP_GRACE_SECONDS = 60
 
 
+@contextmanager
+def release_slot(config: Config) -> Iterator[int | None]:
+    """Hold the one release slot, or yield None while a release still runs.
+
+    The release command inherits the lock, so it stays held when only the daemon dies.
+    """
+    with open(f"{config.db_path}.release.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield None
+            return
+        yield lock.fileno()
+
+
 def run_release_command(config: Config, receipt: GateReceipt) -> str | None:
     """Run the operator's release command once. Returns why it failed, or None when verified."""
     # The command gets the identity to release, never the daemon's credentials.
-    env = {
-        name: os.environ[name]
-        for name in ("PATH", "HOME", "LANG")
-        if name in os.environ
-    }
-    env.update(
-        {
-            "ROX_RELEASE_SHA": receipt.merge_sha or "",
-            "ROX_RELEASE_HEAD_SHA": receipt.head_sha,
-            "ROX_RELEASE_PR": str(receipt.pr_number),
-        }
-    )
-    process = subprocess.Popen(
-        shlex.split(config.release_cmd),
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-        start_new_session=True,
-    )
-    try:
-        output, _ = process.communicate(timeout=config.release_timeout_seconds)
-    except subprocess.TimeoutExpired:
-        # Let the release adapter stop its own children before the group is killed.
-        os.killpg(process.pid, signal.SIGTERM)
+    env = {name: os.environ[name] for name in ("PATH", "HOME", "LANG") if name in os.environ}
+    env.update({
+        "ROX_RELEASE_SHA": receipt.merge_sha or "",
+        "ROX_RELEASE_HEAD_SHA": receipt.head_sha,
+        "ROX_RELEASE_PR": str(receipt.pr_number),
+    })
+    # A file, because a leftover child that kept a pipe open would block the read forever.
+    with release_slot(config) as slot, tempfile.TemporaryFile("w+") as output:
+        if slot is None:
+            return "release_still_running"
+        process = subprocess.Popen(
+            shlex.split(config.release_cmd), env=env, stdin=subprocess.DEVNULL, stdout=output,
+            stderr=subprocess.DEVNULL, start_new_session=True, pass_fds=(slot,),
+        )
         try:
-            process.communicate(timeout=STOP_GRACE_SECONDS)
+            process.wait(timeout=config.release_timeout_seconds)
         except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.communicate()
-        return "release_timed_out"
+            # Let the release adapter stop its own children before the group is killed.
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(timeout=STOP_GRACE_SECONDS)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+            return "release_timed_out"
 
-    if process.returncode != 0:
-        return f"release_exit_{process.returncode}"
-    return verification_failure(output, receipt.merge_sha)
+        if process.returncode != 0:
+            return f"release_exit_{process.returncode}"
+        output.seek(0)
+        return verification_failure(output.read(), receipt.merge_sha)
 
 
 def verification_failure(output: str, merge_sha: str | None) -> str | None:
@@ -192,6 +205,10 @@ class ReviewQueue:
         task = self.store.find_task_by_key(step.canonical_key)
         if task is None:
             return ["task_missing"]
+        if task.github_issue_number is not None:
+            issue_labels = {name.lower() for name in self.github.get_issue(task.github_issue_number).labels}
+            if HOLD_LABEL in issue_labels:
+                return ["task_needs_human"]
         if task.linear_issue_id is None:
             return []
 
@@ -262,11 +279,18 @@ def main(argv: list[str] | None = None) -> int:
     dismiss.add_argument("--reason", required=True)
     args = parser.parse_args(argv)
 
-    store = AutomationStore(Config.from_env().db_path)
+    config = Config.from_env()
+    if not Path(config.db_path).is_file():
+        # Opening a wrong path would create an empty database that reads as a free queue.
+        parser.error("no automation database; set ROX_AUTO_DB_PATH to the daemon's file")
+    store = AutomationStore(config.db_path)
     try:
         if args.command == "dismiss":
-            dismissed = store.dismiss_review_step(args.task, args.reason)
+            with release_slot(config) as slot:
+                dismissed = slot is not None and store.dismiss_review_step(args.task, args.reason)
             print(json.dumps({"dismissed": dismissed}))
+            if not dismissed:
+                print("Refused: the step is closed or unknown, or its publication or release still runs", file=sys.stderr)
             return 0 if dismissed else 1
         step = store.open_review_step()
         print(json.dumps(asdict(step) if step else None))
