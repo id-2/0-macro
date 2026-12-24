@@ -1,4 +1,12 @@
 import type { JSX } from 'solid-js';
+import {
+  canPurchase,
+  catalogPlan,
+  catalogRow,
+  PLAN_CATALOG,
+  PLAN_PRICES,
+  PRO_TRIAL_DAYS,
+} from '../../marketing/core/plan-catalog';
 import { ContinueButton } from '../flow/shared';
 
 /** Presentation only: the host supplies payment UI and handles completion. */
@@ -14,11 +22,12 @@ export function PlanSelection(props: {
           tabindex="-1"
           class="font-[Roboto_Slab_Variable] text-[clamp(1.75rem,8vw,3rem)] font-[315] leading-[1.12] tracking-tight text-balance outline-none"
         >
-          Free Claude &amp; GPT for 30 days.
+          Free Claude &amp; GPT for {PRO_TRIAL_DAYS} days.
         </h1>
         <p class="mx-auto mt-6 max-w-[400px] text-sm leading-6 text-ink-muted text-balance sm:text-[15px]">
-          Every feature, every AI model and 100 GB of storage. Your first 30
-          days on us then $40/user month.
+          Every AI model and {catalogRow(PLAN_CATALOG, 'storage').values.pro} of
+          storage. Your first {PRO_TRIAL_DAYS} days on us then{' '}
+          {PLAN_PRICES.pro.monthly}/user/month.
         </p>
       </header>
 
@@ -34,12 +43,16 @@ export function PlanSelection(props: {
       </div>
 
       <ContinueButton
-        label="Start 30 day trial"
-        disabled={props.disabled}
+        label={`Start ${PRO_TRIAL_DAYS} day trial`}
+        disabled={
+          props.disabled || !canPurchase(catalogPlan(PLAN_CATALOG, 'pro'))
+        }
         onClick={props.onContinue}
       />
       <p class="mx-auto mt-3 max-w-52 text-center text-xs leading-5 text-ink-extra-muted">
-        <span class="block">$40/user/month, billed monthly</span>
+        <span class="block">
+          {PLAN_PRICES.pro.monthly}/user/month, billed monthly
+        </span>
         <span class="block">after the trial. Cancel anytime.</span>
       </p>
     </section>

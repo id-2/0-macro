@@ -21,6 +21,7 @@ import {
   Show,
 } from 'solid-js';
 import { createStore } from 'solid-js/store';
+import { PLAN_PRICES } from '../../core/plan-catalog';
 import { additionalAppCosts } from '../../core/replacement-app-costs';
 import {
   annualPlanPrice,
@@ -358,7 +359,7 @@ export function SavingsCalculator(
         >
           Estimates use published plans and count bundled apps once.
         </Show>{' '}
-        Macro Pro is $40 per seat per month.
+        Macro Pro is {PLAN_PRICES.pro.monthly} per seat per month.
       </p>
     </div>
   );

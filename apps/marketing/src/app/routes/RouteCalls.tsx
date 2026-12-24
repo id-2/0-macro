@@ -1,4 +1,5 @@
 import { type Component, createSignal, For, type JSX, Show } from 'solid-js';
+import { PLAN_PRICES } from '../../features/marketing/core/plan-catalog';
 import {
   AgentContextGraphic,
   CallStageGraphic,
@@ -396,7 +397,10 @@ const comparisonRows: { feature: string; cells: [Cell, Cell, Cell, Cell] }[] = [
     cells: [true, false, false, 'partial'],
   },
   { feature: 'Open source (AGPLv3)', cells: [true, false, false, false] },
-  { feature: 'Price / seat / month', cells: ['$40', '$16', '$7', '$18'] },
+  {
+    feature: 'Price / seat / month',
+    cells: [PLAN_PRICES.pro.monthly, '$16', '$7', '$18'],
+  },
 ];
 
 function CheckMark() {
