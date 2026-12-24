@@ -1,3 +1,4 @@
+use futures::future::join_all;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Pool, Postgres};
@@ -130,4 +131,31 @@ async fn names_are_unique_per_person_and_the_limit_holds(pool: Pool<Postgres>) {
             .unwrap(),
         StoreOutcome::Stored(layout(SECOND, "Разработка"))
     );
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("layout_users"))
+)]
+async fn concurrent_creates_keep_the_limit_and_agree_on_a_retry(pool: Pool<Postgres>) {
+    let repo = PgWorkspaceLayoutsRepo::new(pool);
+    let owner = user("macro|first@test.com");
+    let retried = layout(FIRST, "Research");
+
+    let same = join_all((0..5).map(|_| repo.create(&owner, &retried, 3))).await;
+    for outcome in same {
+        assert_eq!(outcome.unwrap(), StoreOutcome::Stored(retried.clone()));
+    }
+
+    let others: Vec<_> = (2..10)
+        .map(|n| layout(Uuid::from_u128(n), &format!("Layout {n}")))
+        .collect();
+    let outcomes = join_all(others.iter().map(|new| repo.create(&owner, new, 3))).await;
+    let refused = outcomes
+        .into_iter()
+        .filter(|outcome| matches!(outcome, Ok(StoreOutcome::Refused)))
+        .count();
+
+    assert_eq!(refused, 6);
+    assert_eq!(repo.list(&owner).await.unwrap().len(), 3);
 }

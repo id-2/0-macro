@@ -112,11 +112,16 @@ async fn refuses_names_and_tabs_the_app_could_not_save() {
         sizes: vec![vec![0.0, 1.0]],
         ..tab("/home")
     };
+    let too_many_sizes = WorkspaceLayoutTab {
+        sizes: vec![vec![0.5; 65]; 2],
+        ..tab("/home")
+    };
     for invalid in [
         layout("Research", tab("https://example.com")),
         layout("Research", tab("//example.com")),
         layout("Research", tab("/\\example.com")),
         layout("Research", zero_size),
+        layout("Research", too_many_sizes),
         missing_active,
     ] {
         let result = service.create(&user(), invalid).await;

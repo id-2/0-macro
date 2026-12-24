@@ -13,8 +13,10 @@ pub const MAX_TABS: usize = 50;
 pub const MAX_TITLE_CHARS: usize = 500;
 /// The longest tab URL, in bytes.
 pub const MAX_URL_BYTES: usize = 4096;
-/// The most splits one tab can hold, and the most panes in one split.
+/// The most splits one tab can hold.
 pub const MAX_SPLITS: usize = 64;
+/// The most sizes all splits of one tab can hold together.
+pub const MAX_SIZES: usize = 2 * MAX_SPLITS;
 
 /// One tab of a saved layout.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -125,7 +127,7 @@ fn validate_tab(tab: &WorkspaceLayoutTab) -> Result<(), WorkspaceLayoutError> {
     }
 
     let bounded =
-        tab.sizes.len() <= MAX_SPLITS && tab.sizes.iter().all(|split| split.len() <= MAX_SPLITS);
+        tab.sizes.len() <= MAX_SPLITS && tab.sizes.iter().map(Vec::len).sum::<usize>() <= MAX_SIZES;
     let fractions = tab
         .sizes
         .iter()

@@ -83,6 +83,18 @@ impl WorkspaceLayoutsRepo for PgWorkspaceLayoutsRepo {
         layout: &WorkspaceLayout,
         limit: i64,
     ) -> Result<StoreOutcome, Self::Err> {
+        let mut tx = self.pool.begin().await?;
+        // One create at a time per person: a count doesn't see layouts that
+        // other transactions are still adding, and a retry that overlaps its
+        // first try would find the name taken. A separate statement, so the
+        // insert's snapshot starts after the wait.
+        sqlx::query!(
+            r#"SELECT pg_advisory_xact_lock(hashtextextended('workspace_layout:' || $1::text, 0))"#,
+            user_id.as_ref(),
+        )
+        .execute(&mut *tx)
+        .await?;
+
         let result = sqlx::query_as!(
             LayoutRow,
             r#"
@@ -102,10 +114,14 @@ impl WorkspaceLayoutsRepo for PgWorkspaceLayoutsRepo {
             Json(&layout.state) as _,
             limit,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *tx)
         .await;
 
-        store_outcome(result)
+        let outcome = store_outcome(result)?;
+        if matches!(outcome, StoreOutcome::Stored(_)) {
+            tx.commit().await?;
+        }
+        Ok(outcome)
     }
 
     #[tracing::instrument(err, skip_all)]

@@ -16,4 +16,5 @@ uuid = { workspace = true }
 workspace_layouts_core = { workspace = true, default-features = false }
 
 [dev-dependencies]
+futures = { workspace = true }
 rox_db_migrator = { workspace = true }

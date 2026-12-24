@@ -32717,6 +32717,7 @@ dependencies = [
 name = "workspace_layouts_outbound"
 version = "0.1.0"
 dependencies = [
+ "futures",
  "rox_db_migrator",
  "rox_user_id",
  "sqlx",
