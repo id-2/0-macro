@@ -16,8 +16,16 @@ together. `inbound/src/router.rs`, hosted by document_storage_service:
 responsible human) and `/agent-requests/object-access/{requests,defaults,denials}`
 (the person's session; their own requests and objects only).
 
+Standing levels are enforced outside this crate, by
+`agent_object_floor.rs` in `entity_access_outbound` (opening, lists, search)
+and by `find_key_owner` in `rox_authorization_outbound` (account-manager
+credentials). `AgentObjectAccess::check` has no caller yet, so an approved
+request opens nothing.
+
 ## Gotchas
 
+- `agent_object_floor.rs` restates the standing part of `decide` in SQL;
+  change them together.
 - No default row means `read_content` with `external_model`: existing agents
   keep their access until the person lowers it. Never backfill rows.
 - A storage error from `check` is a refusal, never a fallback to allow.

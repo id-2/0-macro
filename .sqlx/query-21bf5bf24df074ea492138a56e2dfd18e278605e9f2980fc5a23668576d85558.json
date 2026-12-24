@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT document.id AS \"document_id!\",\n               COALESCE(standing.level, preset.level, 'read_content') AS \"level!\"\n        FROM \"Document\" document\n        LEFT JOIN agent_object_access_grants standing\n          ON standing.agent_user_id = $1\n         AND standing.user_id = document.owner\n         AND standing.object_kind = 'document'\n         AND standing.object_id = document.id\n         AND standing.task_id IS NULL\n         AND standing.revoked_at IS NULL\n         AND (standing.expires_at IS NULL OR standing.expires_at > now())\n        LEFT JOIN agent_object_access_defaults preset\n          ON preset.agent_user_id = $1\n         AND preset.user_id = document.owner\n         AND preset.object_kind = 'document'\n        WHERE document.id = ANY($2)\n          AND NOT EXISTS (\n              SELECT 1 FROM document_sub_type\n              WHERE document_sub_type.document_id = document.id\n                AND document_sub_type.sub_type = 'task'\n          )\n        UNION ALL\n        SELECT source.document_id,\n               COALESCE(standing.level, preset.level, 'read_content')\n        FROM document_email source\n        JOIN email_attachments attachment ON attachment.id = source.email_attachment_id\n        JOIN email_messages message ON message.id = attachment.message_id\n        JOIN email_links link ON link.id = message.link_id\n        LEFT JOIN agent_object_access_grants standing\n          ON standing.agent_user_id = $1\n         AND standing.user_id = link.rox_id\n         AND standing.object_kind = 'email_message'\n         AND standing.object_id = message.id::text\n         AND standing.task_id IS NULL\n         AND standing.revoked_at IS NULL\n         AND (standing.expires_at IS NULL OR standing.expires_at > now())\n        LEFT JOIN agent_object_access_defaults preset\n          ON preset.agent_user_id = $1\n         AND preset.user_id = link.rox_id\n         AND preset.object_kind = 'email_message'\n        WHERE source.document_id = ANY($2)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "level!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "21bf5bf24df074ea492138a56e2dfd18e278605e9f2980fc5a23668576d85558"
+}

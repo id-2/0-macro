@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT DISTINCT thread.id AS \"thread_id!\",\n               COALESCE(standing.level, preset.level, 'read_content') AS \"level!\"\n        FROM email_threads thread\n        JOIN email_links link ON link.id = thread.link_id\n        LEFT JOIN email_messages message ON message.thread_id = thread.id\n        LEFT JOIN agent_object_access_grants standing\n          ON standing.agent_user_id = $1\n         AND standing.user_id = link.rox_id\n         AND standing.object_kind = 'email_message'\n         AND standing.object_id = message.id::text\n         AND standing.task_id IS NULL\n         AND standing.revoked_at IS NULL\n         AND (standing.expires_at IS NULL OR standing.expires_at > now())\n        LEFT JOIN agent_object_access_defaults preset\n          ON preset.agent_user_id = $1\n         AND preset.user_id = link.rox_id\n         AND preset.object_kind = 'email_message'\n        WHERE thread.id = ANY($2)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "thread_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "level!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "7600476f223de74bc19be3b09d47d2555f504a69e66c27c817429897cd410274"
+}

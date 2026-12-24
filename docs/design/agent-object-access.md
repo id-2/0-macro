@@ -61,7 +61,8 @@ it.
 2. Task grants: each approved request adds its level, fragment and flag for
    its task only, until it expires or is revoked.
 
-A need is allowed when any one holding allows it. A refusal is logged with
+A need checked through `AgentObjectAccess::check` is allowed when any one
+holding allows it. A refusal is logged with
 the agent, object, need, task and reason (`below_level`, `outside_task`,
 `external_model`) and never any content; if it cannot be logged, or storage
 fails, the caller treats the need as refused.
@@ -81,6 +82,32 @@ agent, object, level and task; unanswered requests lapse after 24 hours.
 Approving records the grant in the same transaction as the answer; only the
 person asked can answer.
 
+## Enforcement
+
+A standing level below `read_content` closes the object to the agent
+wherever a person's share would open it:
+
+| Path | Below `read_content` |
+| --- | --- |
+| Opening a document or email thread (`entity_access_outbound`) | Refused, as if not shared; logged as a trace event with the id and level. |
+| Soup lists | `hidden` is left out. `discover` and up is a placeholder in a plain list by time (the update time only from `read_metadata`), and left out of filtered, grouped, name- or property-sorted, frecency, touched, notified and attention lists, where being listed says something about the content. |
+| Search and block search | Left out: a match reveals content. |
+| An account-manager credential (`rox_authorization_outbound`) | The whole credential stops, because it acts as the person and later checks cannot see the agent. It works again once nothing is kept from the agent. |
+
+An email thread is read whole, so one withheld message withholds its thread.
+A document saved from an attachment follows its message. A mailbox's levels
+are those of the account the mailbox belongs to, not of its delegates. Tasks
+are stored as documents but are another kind of object, so levels leave them
+alone. If levels cannot be read, the read fails.
+
+Not enforced yet:
+
+- An approved request opens nothing: no route reads through it.
+- `external_model` is stored and shown but blocks nothing.
+- Refusals on the paths above are not in the person's denial log.
+- `labels`, `has_attachments` and `size` are not shown at `read_metadata`.
+- Counts of grouped lists still include withheld objects.
+
 ## Rollout
 
 1. Model, storage and policy.
@@ -90,9 +117,11 @@ person asked can answer.
    `PUT …/defaults`, `GET …/denials`). Requests go to the agent's
    responsible human, whose objects the agent works with.
 3. The request card in `apps/web/src/features/agent-requests`.
-4. Enforcement on the agent read paths for email and documents: listing and
-   search filter by `discover`, metadata reads project the allow-list,
-   fragment and content reads check their need.
-5. The `external_model` check in the agent runtime before content enters a
+4. Standing levels on the shared read paths for email and documents (see
+   Enforcement).
+5. Reads through an approved request: a route that serves the granted
+   fragment or content for its task, calls `check`, and records refusals in
+   the person's log.
+6. The `external_model` check in the agent runtime before content enters a
    model call.
-6. The remaining entities, one at a time.
+7. The remaining entities, one at a time.

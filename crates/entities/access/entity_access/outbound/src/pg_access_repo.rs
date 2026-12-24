@@ -3,6 +3,7 @@
 use crate::sql_types::AccessLevel;
 pub(crate) mod queries;
 
+pub use queries::agent_object_floor::{documents_withheld_from_agent, threads_withheld_from_agent};
 pub use queries::agent_session_access::accessible_session_ids;
 pub use queries::email_thread_shares::{
     SharedEmailThread, project_email_threads, project_shared_email_threads, shared_email_threads,
@@ -32,6 +33,9 @@ use uuid::Uuid;
 /// Most documents one batched access statement checks. A project's tasks are
 /// checked together; this bounds the work and the id arrays of each statement.
 const DOCUMENTS_PER_ACCESS_STATEMENT: usize = 1_000;
+
+/// Most email threads one statement checks for an agent's withheld mail.
+const THREADS_PER_AGENT_CHECK: usize = 500;
 
 /// PostgreSQL-backed implementation of [`AccessRepository`].
 ///
@@ -114,6 +118,55 @@ async fn team_scope_source_ids(
     Ok(source_ids)
 }
 
+/// `level`, or nothing when the document's owner withholds its content from
+/// the agent `user_id` names.
+async fn document_level_for_agent(
+    pool: &PgPool,
+    document_id: &str,
+    user_id: Option<&RoxUserId<Lowercase<'_>>>,
+    level: Option<DomainAccessLevel>,
+) -> Result<Option<DomainAccessLevel>, AccessError> {
+    let (Some(user_id), Some(_)) = (user_id, level) else {
+        return Ok(level);
+    };
+    let withheld = documents_withheld_from_agent(pool, user_id, &[document_id.to_owned()])
+        .await
+        .map_err(access_error)?;
+    let Some(agent_level) = withheld.get(document_id) else {
+        return Ok(level);
+    };
+    tracing::info!(
+        document_id,
+        agent_level = agent_level.as_str(),
+        "document withheld from agent"
+    );
+    Ok(None)
+}
+
+/// [`document_level_for_agent`], for an email thread.
+async fn thread_level_for_agent(
+    pool: &PgPool,
+    thread_id: Uuid,
+    user_id: Option<&RoxUserId<Lowercase<'_>>>,
+    level: Option<DomainAccessLevel>,
+) -> Result<Option<DomainAccessLevel>, AccessError> {
+    let (Some(user_id), Some(_)) = (user_id, level) else {
+        return Ok(level);
+    };
+    let withheld = threads_withheld_from_agent(pool, user_id, &[thread_id])
+        .await
+        .map_err(access_error)?;
+    let Some(agent_level) = withheld.get(&thread_id) else {
+        return Ok(level);
+    };
+    tracing::info!(
+        %thread_id,
+        agent_level = agent_level.as_str(),
+        "email thread withheld from agent"
+    );
+    Ok(None)
+}
+
 impl AccessRepository for PgAccessRepository {
     #[tracing::instrument(err, skip(self, user_id), fields(source_id_count = tracing::field::Empty))]
     async fn get_document_access(
@@ -123,23 +176,26 @@ impl AccessRepository for PgAccessRepository {
     ) -> Result<Option<DomainAccessLevel>, AccessError> {
         let source_ids = user_source_ids(&self.pool, user_id).await?;
         let Ok(document_uuid) = document_id.parse::<Uuid>() else {
-            return queries::document_access::get_legacy_document_access(
+            let level = queries::document_access::get_legacy_document_access(
                 &self.pool,
                 document_id,
                 &source_ids,
                 user_id,
             )
             .await
-            .map_err(access_error);
+            .map_err(access_error)?;
+            return document_level_for_agent(&self.pool, document_id, user_id, level).await;
         };
-        queries::document_access::get_document_access(
+        let level = queries::document_access::get_document_access(
             &self.pool,
             &document_uuid,
             &source_ids,
             user_id,
         )
         .await
-        .map_err(access_error)
+        .map_err(access_error)?;
+        // The stored id, whatever spelling the caller used.
+        document_level_for_agent(&self.pool, &document_uuid.to_string(), user_id, level).await
     }
 
     #[tracing::instrument(
@@ -195,6 +251,20 @@ impl AccessRepository for PgAccessRepository {
             .map_err(access_error)?
             {
                 levels.insert(document_id.clone(), level);
+            }
+        }
+        if user_id.is_agent_account() {
+            // The stored id, whatever spelling the caller used.
+            let stored_id = |id: &String| {
+                id.parse::<Uuid>()
+                    .map_or_else(|_| id.clone(), |id| id.to_string())
+            };
+            let reached: Vec<String> = levels.keys().map(stored_id).collect();
+            for batch in reached.chunks(DOCUMENTS_PER_ACCESS_STATEMENT) {
+                let withheld = documents_withheld_from_agent(&self.pool, user_id, batch)
+                    .await
+                    .map_err(access_error)?;
+                levels.retain(|id, _| !withheld.contains_key(&stored_id(id)));
             }
         }
         Ok(levels)
@@ -280,9 +350,15 @@ impl AccessRepository for PgAccessRepository {
             .parse::<Uuid>()
             .map_err(|_| AccessError::BadRequest("Invalid thread ID format"))?;
         let source_ids = user_source_ids(&self.pool, user_id).await?;
-        queries::thread_access::get_thread_access(&self.pool, &thread_uuid, &source_ids, user_id)
-            .await
-            .map_err(access_error)
+        let level = queries::thread_access::get_thread_access(
+            &self.pool,
+            &thread_uuid,
+            &source_ids,
+            user_id,
+        )
+        .await
+        .map_err(access_error)?;
+        thread_level_for_agent(&self.pool, thread_uuid, user_id, level).await
     }
 
     #[tracing::instrument(
@@ -305,13 +381,33 @@ impl AccessRepository for PgAccessRepository {
             return Ok(EmailThreadsAccess::default());
         }
         let source_ids = user_source_ids(&self.pool, Some(user_id)).await?;
-        let access = queries::thread_access::get_threads_access(
+        let mut access = queries::thread_access::get_threads_access(
             &self.pool,
             thread_ids,
             &source_ids,
             user_id,
         )
         .await;
+        if user_id.is_agent_account() {
+            let reached: Vec<Uuid> = access.levels.keys().copied().collect();
+            for batch in reached.chunks(THREADS_PER_AGENT_CHECK) {
+                match threads_withheld_from_agent(&self.pool, user_id, batch).await {
+                    Ok(withheld) => access.levels.retain(|id, _| !withheld.contains_key(id)),
+                    Err(error) => {
+                        tracing::error!(
+                            error = ?error,
+                            thread_count = batch.len(),
+                            "agent level check of email threads failed"
+                        );
+                        let failure = check_failure(&error);
+                        for id in batch {
+                            access.levels.remove(id);
+                            access.failed.insert(*id, failure);
+                        }
+                    }
+                }
+            }
+        }
         let span = tracing::Span::current();
         span.record("allowed_count", span_count(access.levels.len()));
         span.record("failed_count", span_count(access.failed.len()));
@@ -1159,7 +1255,16 @@ impl AccessRepository for PgAccessRepository {
             .await
             .map_err(access_error)?,
         };
-        Ok(level)
+        match entity_type {
+            EntityType::EmailThread => {
+                thread_level_for_agent(&self.pool, *entity_id, Some(user_id), level).await
+            }
+            EntityType::Document => {
+                document_level_for_agent(&self.pool, &entity_id.to_string(), Some(user_id), level)
+                    .await
+            }
+            _ => Ok(level),
+        }
     }
 
     #[tracing::instrument(err, skip(self, user_id))]

@@ -12,8 +12,9 @@ mod sql_types;
 
 pub use pg_access_repo::{
     PgAccessRepository, SharedEmailThread, SourceIds, accessible_session_ids,
-    get_team_scope_source_ids, get_user_source_ids, project_email_threads,
-    project_shared_email_threads, shared_email_threads,
+    documents_withheld_from_agent, get_team_scope_source_ids, get_user_source_ids,
+    project_email_threads, project_shared_email_threads, shared_email_threads,
+    threads_withheld_from_agent,
 };
 #[cfg(feature = "explain_binary")]
 pub use pg_explain_access_repo::PgExplainAccessRepository;
