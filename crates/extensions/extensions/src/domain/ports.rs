@@ -281,6 +281,13 @@ pub trait LifecycleStore: Send + Sync + 'static {
         user_id: &UserId,
     ) -> impl Future<Output = Result<Vec<BotOrigin>, PortError>> + Send;
 
+    /// Serialize the user's installs of bot templates, from any of their profiles, until the transaction ends.
+    fn lock_bot_installs(
+        &self,
+        tx: &mut Self::Tx,
+        user_id: &UserId,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
     /// One bot's origin, locked for update, when the bot is the user's.
     fn bot_origin(
         &self,

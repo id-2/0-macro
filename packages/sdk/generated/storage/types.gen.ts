@@ -13153,7 +13153,7 @@ export type ExtensionApplyOutcome = {
      */
     application: ExtensionApplication;
     /**
-     * The bot the operation created.
+     * The bot created or reused.
      */
     botId?: string | null;
     /**

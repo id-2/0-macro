@@ -318,13 +318,19 @@ Turning it on and off: [bot browsers](../runbooks/bot-browsers.md).
 A release with `botTemplate` in its manifest never becomes an install row.
 Applying its `install` plan creates a bot of the person's own through
 `BotTemplateInstaller` (`src/domain/bot_template.rs`) and records it in
-`bot_template_origin`; each new plan makes another copy.
+`bot_template_origin`. A person has one bot per template: applying another plan
+returns the bot they still have, unchanged (`changed: false`), and takes no
+slot. A deleted bot can be installed again. People may own several copies made
+before this rule; the oldest is returned.
 
 - The plan always needs consent, and `apply` refuses a program with
   `program_cannot_consent` even when the consent row exists.
 - The bot is written in the bot service's own transaction, so a run that did
   not commit deletes it: `apply` at once, `recover` after a crash. Both use the
-  operation id as the bot id.
+  operation id as the bot id. A bot that was there before the run
+  (`Progress::existing_bot`) is never deleted by either.
+- Installs of one person run one at a time (`lock_bot_installs`), whichever of
+  their profiles each plan is for.
 - The origin keeps a digest per part. A part whose digest no longer matches was
   changed by the owner and is never preselected; a listed automation the bot
   lacks was deleted and is never offered again.
