@@ -22,6 +22,13 @@ export type WorkspaceLayout = {
 /** The most characters the server accepts in a layout's name. */
 export const MAX_LAYOUT_NAME_LENGTH = 100;
 
+/** The most characters the server accepts in a tab's title. */
+const MAX_TAB_TITLE_LENGTH = 500;
+
+/** `title` cut to what the server accepts, without splitting a character. */
+export const savedTitle = (title: string | undefined): string | undefined =>
+  title && [...title].slice(0, MAX_TAB_TITLE_LENGTH).join('');
+
 export const activeTabOf = (
   state: WorkspaceLayoutState
 ): WorkspaceLayoutTab | undefined =>

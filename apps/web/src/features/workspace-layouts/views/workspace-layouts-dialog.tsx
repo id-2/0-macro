@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
+import { Telemetry } from '@rox-one/observability';
 import {
   ActionDialogShell,
   Button,
@@ -104,7 +105,20 @@ export function WorkspaceLayoutsDialog(
     if (busy()) return;
     setOpening(true);
     try {
-      if (await props.host.restore(layout.state)) {
+      const restored = await Telemetry.span(
+        'workspace_layout.restore',
+        async (span) => {
+          span.setAttr('workspace_layout.id', layout.id);
+          span.setAttr('workspace_layout.tab_count', layout.state.tabs.length);
+          const done = await props.host.restore(layout.state);
+          span.setAttr(
+            'workspace_layout.outcome',
+            done ? 'restored' : 'refused'
+          );
+          return done;
+        }
+      );
+      if (restored) {
         props.onOpenChange(false);
         return;
       }
@@ -137,7 +151,7 @@ export function WorkspaceLayoutsDialog(
             <LayoutNameForm
               label={t('workspaceLayouts.newName')}
               submitLabel={t('workspaceLayouts.save')}
-              pending={busy() || !query.isSuccess}
+              pending={busy()}
               isTaken={(name) => isNameTaken(layouts(), name)}
               onSubmit={save}
             />
@@ -150,7 +164,7 @@ export function WorkspaceLayoutsDialog(
                   class="-mx-3"
                 />
               </Match>
-              <Match when={query.isError && layouts().length === 0}>
+              <Match when={query.data === undefined}>
                 <div class="flex items-center justify-between gap-2">
                   <p role="alert" class="text-sm text-failure-ink">
                     {t('workspaceLayouts.loadFailed')}

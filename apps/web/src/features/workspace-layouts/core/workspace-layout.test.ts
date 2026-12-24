@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isNameTaken,
+  savedTitle,
   stateSavedOver,
   type WorkspaceLayoutState,
 } from './workspace-layout';
@@ -35,4 +36,9 @@ describe('layout names', () => {
   it('may be kept by the layout that has them', () => {
     expect(isNameTaken(layouts, 'Исследования', 'a')).toBe(false);
   });
+});
+
+it('cuts a long tab title without splitting a character', () => {
+  expect(savedTitle('📄'.repeat(501))).toBe('📄'.repeat(500));
+  expect(savedTitle(undefined)).toBeUndefined();
 });

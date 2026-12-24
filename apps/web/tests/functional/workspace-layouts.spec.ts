@@ -189,3 +189,29 @@ test('renames and deletes a layout, and refuses a name already used', async ({
   await expect(page.getByText('No saved layouts yet.')).toBeVisible();
   expect(account.layouts).toHaveLength(0);
 });
+
+test('a failed refresh keeps the saved layouts and still saves', async ({
+  page,
+}) => {
+  const account: Account = { layouts: [] };
+  await openWindow(page, account, 'url=/home');
+  await saveLayout(page, 'Research');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.route('**/user/workspace-layouts', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 400 })
+      : route.fallback()
+  );
+  const refreshed = page.waitForResponse(
+    (response) => response.status() === 400
+  );
+  await page.getByRole('button', { name: 'Layouts' }).click();
+  await refreshed;
+  await expect(row(page, 'Research')).toBeVisible();
+
+  await page.getByRole('textbox', { name: 'Name for the current' }).fill('New');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => account.layouts.length).toBe(2);
+});

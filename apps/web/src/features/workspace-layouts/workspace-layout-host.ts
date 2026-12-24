@@ -1,7 +1,11 @@
 import type { SplitRouter } from '@app/lib/split-router';
 import type { TabManager } from '@components/app/tab-layout/tab-manager';
 import type { WorkspaceLayoutHost } from './context/workspace-layout-host';
-import { activeTabOf, type WorkspaceLayoutTab } from './core/workspace-layout';
+import {
+  activeTabOf,
+  savedTitle,
+  type WorkspaceLayoutTab,
+} from './core/workspace-layout';
 
 type Portable = ReturnType<TabManager['portableTabs']>['tabs'][number];
 
@@ -10,7 +14,7 @@ const toLayoutTab = ({
   paneCount,
   layout,
 }: Portable): WorkspaceLayoutTab => ({
-  title,
+  title: savedTitle(title),
   paneCount,
   url: layout.href,
   sizes: layout.sizes.map((shares) => [...shares]),
