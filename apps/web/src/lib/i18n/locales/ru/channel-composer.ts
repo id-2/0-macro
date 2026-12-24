@@ -14,6 +14,7 @@ export default {
   newForm: 'Новая форма',
   newDocument: 'Новый документ',
   askMacro: 'Спросить Rox',
+  assignAgents: 'Поручить агентам',
   joinCall: 'Присоединиться к звонку',
   startCall: 'Начать звонок',
   microphone: 'Диктовка или запись',

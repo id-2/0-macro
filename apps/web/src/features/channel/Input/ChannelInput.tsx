@@ -100,11 +100,11 @@ import { FormatButtons } from './FormatButtons';
 import { Input } from './Input';
 import { MicrophoneAction } from './MicrophoneAction';
 import type {
+  ChannelInputHandle,
   EntityMentionInsertCoordinates,
   InputAttachmentTracker,
   InputCallbacks,
   InputData,
-  InputHandle,
   InputPersistenceKey,
   InputSnapshot,
   RestoreSnapshotOptions,
@@ -187,7 +187,7 @@ export type ChannelInputProps = InputCallbacks & {
   onSendError?: (error: unknown) => void;
   /** Dismiss the host after Escape has closed inline menus or dictation. */
   onEscape?: () => void;
-  onReady?: (handle: InputHandle) => void;
+  onReady?: (handle: ChannelInputHandle) => void;
   /** Offers "Start a call" in the add menu; omitted where a call can't start. */
   onStartCall?: () => void;
   /** A call is live in the channel, so the add menu offers to join it. */
@@ -512,6 +512,19 @@ export function ChannelInput(props: ChannelInputProps) {
     );
     editor.dispatchCommand(TYPE_AT_SYMBOL_COMMAND, undefined);
   };
+  const insertUserMentions = async (users: readonly IUser[]) => {
+    const editor = lexicalEditor();
+    for (const user of users) {
+      await handleUserMention(user, {
+        editor,
+        blockName: groupMentions ? 'channel' : undefined,
+      });
+      editor.update(() => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) selection.insertText(' ');
+      });
+    }
+  };
   // Whichever Macro the `@macro` typeahead offers: the classic chat reply or
   // the agent-session bot, depending on rollout.
   const roxUser = () =>
@@ -641,21 +654,11 @@ export function ChannelInput(props: ChannelInputProps) {
                   hint: '@macro',
                   onSelect: () =>
                     runInEditor(
-                      (editor) => {
+                      () =>
                         fireAndForget(
-                          handleUserMention(macro, {
-                            editor,
-                            blockName: groupMentions ? 'channel' : undefined,
-                          }).then(() =>
-                            editor.update(() => {
-                              const selection = $getSelection();
-                              if ($isRangeSelection(selection))
-                                selection.insertText(' ');
-                            })
-                          ),
+                          insertUserMentions([macro]),
                           'channel-input'
-                        );
-                      },
+                        ),
                       { focus: true }
                     ),
                   focusesEditor: true,
@@ -859,6 +862,7 @@ export function ChannelInput(props: ChannelInputProps) {
     attachFiles: async (files) => {
       if (features().attachments) await inputState.commands.attachFiles(files);
     },
+    insertUserMentions,
     insertEntityMention,
     previewEntityMentionInsertion,
     clearEntityMentionInsertionPreview,

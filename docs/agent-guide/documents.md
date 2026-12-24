@@ -3448,6 +3448,14 @@ Cancellation retries unconfirmed highlight cleanup after reconnect or reopening.
 An uncertain message response preserves its highlight rather than risking a saved
 comment becoming invisible.
 
+A new comment has an `Assign agents` button under its input. Its menu lists the
+agents that can be mentioned on the document and stays open while several are
+checked. Closing the menu adds an `@` mention for each checked agent to the
+draft and returns focus to the input; an agent already in the draft is checked
+and disabled, and an offline agent is disabled. Nothing starts until the comment
+is posted. Each mentioned agent then starts its own session and answers in that
+comment's thread. Replies have no button: type `@` to mention more agents.
+
 Discussion and thread loading errors use compact muted text and a separate
 **Retry** button. Retry is disabled while fetching. A missing parent or thread
 shows an unavailable message without Retry; a deleted task cannot load comments
