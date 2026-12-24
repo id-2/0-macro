@@ -161,6 +161,15 @@ export default {
   outlineIndent: 'Indent',
   outlineOutdent: 'Outdent',
   outlineCopy: 'Copy block link',
+  outlinePermalink: 'Copy permanent link',
+  outlineOpenAsPage: 'Open as page',
+  outlinePermalinkFailed: 'Could not create a permanent link. Try again.',
+  blockLinkMissing: 'Block not found',
+  blockLinkMissingDetail:
+    'This block does not exist or you do not have access to its document.',
+  blockLinkHome: 'Go home',
+  blockLinkFailed: 'Unable to open block',
+  blockLinkRetry: 'Try again',
   outlineChanged:
     'The block changed. Copy your draft and reopen the block to compare.',
   outlineManualCopy: 'Select and copy the link.',

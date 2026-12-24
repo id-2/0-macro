@@ -14,6 +14,19 @@ path `plugins/browser-automation`.
 Not reused: `installer.ts`, `runtime-pin.ts` (no third-party `dev-browser` binary download),
 desktop in-app browser cookies backend, Chromium binaries, external marketplace screenshots.
 
+It also ports from OpenBot, https://github.com/CopilotKit/OpenBot at commit `b27a51f0c24d`:
+
+| Rox file | Upstream reference | Mode |
+|---|---|---|
+| `crates/extensions/extension_packages/src/agent_browser/cloudflare/page.mjs` | `extension/src/background/bot-browser/page-script.ts` | adapted |
+| `crates/extensions/extension_packages/src/agent_browser/takeover.rs` | `shared/computer-control.ts` | states, rewritten in Rust |
+
+## MIT License (CopilotKit/OpenBot)
+
+Copyright (c) 2026 CopilotKit
+
+The permission notice and disclaimer are those of the MIT License below.
+
 ## MIT License (get-bb/bb)
 
 Copyright (c) 2026 Michael Yong

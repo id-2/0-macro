@@ -4,7 +4,9 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { BrowserStatus } from '../../browser/browser-status';
 import { LoadFailed } from '../../components/loaded';
+import { useBotProfile } from '../../context/bot-profile-context';
 import type { ProfileScreen } from '../../primitives/profile-screen';
 import { PROFILE_TABS } from './tabs';
 
@@ -119,6 +121,13 @@ function DeletingNotice(props: { screen: ProfileScreen }) {
   );
 }
 
+/** The way to the bot's browser while one is open. */
+function ProfileBrowser(props: { botId: string; name: string }) {
+  const { capabilities } = useBotProfile();
+  const source = capabilities.browser(() => props.botId);
+  return <BrowserStatus source={source} botName={props.name} />;
+}
+
 /** The chosen tab under the bot's notices, or what stands in for the bot. */
 export function ProfileBody(props: { screen: ProfileScreen }) {
   return (
@@ -131,6 +140,9 @@ export function ProfileBody(props: { screen: ProfileScreen }) {
           {(bot) => (
             <>
               <PauseNotice screen={props.screen} name={bot().name} />
+              <Show when={bot().id} keyed>
+                {(botId) => <ProfileBrowser botId={botId} name={bot().name} />}
+              </Show>
               <Dynamic
                 component={PROFILE_TABS[props.screen.location.tab()].Content}
                 bot={bot()}

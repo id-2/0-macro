@@ -1635,6 +1635,11 @@ impl IntoResponse for ScheduledActionApiError {
         if let Some(refusal) = error.downcast_ref::<RoutineAppsError>() {
             return app_refusal::response(refusal);
         }
+        if let Some(refusal) =
+            error.downcast_ref::<scheduled_action_core::models::RoutineToolsUnavailable>()
+        {
+            return (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response();
+        }
         if let Some(session) = error.downcast_ref::<RoutineSessionError>() {
             let (status, message) = match session {
                 RoutineSessionError::Admission(error) => return (*error).into_response(),

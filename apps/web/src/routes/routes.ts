@@ -149,6 +149,13 @@ export const taskSlugRoute = defineRoute({
   externalSearch: '*',
 });
 
+/** A document block's permanent link; resolves to wherever the block lives. */
+export const blockObjectRoute = defineRoute({
+  id: 'block-object',
+  path: 'block/:objectId',
+  externalSearch: '*',
+});
+
 export const signupRoute = defineRoute({
   id: 'signup',
   path: 'signup',

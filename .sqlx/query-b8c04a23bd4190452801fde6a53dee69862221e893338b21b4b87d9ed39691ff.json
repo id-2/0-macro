@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO bot_browser_requests (id, browser_id, agent_session_id, site)\n            SELECT $3, browser.id, browser.agent_session_id, $4\n            FROM bot_browser_sessions AS browser\n            WHERE browser.bot_id = $1 AND browser.browser_session_id = $2\n              AND NOT EXISTS (\n                  SELECT 1 FROM bot_browser_requests AS asked\n                  WHERE asked.browser_id = browser.id AND asked.status = 'waiting'\n                    AND starts_with(asked.id, $5)\n              )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b8c04a23bd4190452801fde6a53dee69862221e893338b21b4b87d9ed39691ff"
+}

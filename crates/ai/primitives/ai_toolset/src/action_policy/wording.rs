@@ -1,8 +1,9 @@
 //! What the owner reads about an action, in the language they use Rox in.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use super::{Action, ActionClass, ActionType};
+use super::{Action, ActionClass, ActionType, tools::WebStep};
 
 /// The languages the server writes to owners in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -120,7 +121,61 @@ impl SpecialAction {
     }
 }
 
+impl WebStep<'_> {
+    /// What it does on the page and to what, such as `click button "Next"`.
+    fn line(&self, wording: Wording) -> String {
+        /// Both parts are the page's or the bot's words, however many.
+        const LONGEST_PART: usize = 80;
+        // Quoted as JSON, so that a name can't pass for the end of itself.
+        let quoted = |text: &str| {
+            let mut part: String = text.chars().take(LONGEST_PART).collect();
+            if part.len() < text.len() {
+                part.push('…');
+            }
+            Value::String(part).to_string()
+        };
+        let mut line = match wording {
+            Wording::English => format!("{} {} ", self.action, self.role),
+            Wording::Russian => {
+                let action = match self.action {
+                    "click" => "нажать",
+                    "fill" => "заполнить",
+                    "submit" => "отправить форму",
+                    other => other,
+                };
+                let role = match self.role {
+                    "button" => "кнопка",
+                    "link" => "ссылка",
+                    "textbox" => "поле",
+                    "searchbox" => "поле поиска",
+                    "checkbox" => "флажок",
+                    "radio" => "переключатель",
+                    "combobox" => "список",
+                    "tab" => "вкладка",
+                    "menuitem" => "пункт меню",
+                    other => other,
+                };
+                format!("{action}, {role} ")
+            }
+        };
+        line.push_str(&quoted(self.name));
+        if let Some(value) = self.value {
+            line.push_str(" = ");
+            line.push_str(&quoted(value));
+        }
+        line
+    }
+}
+
 impl Action {
+    /// The step in the bot's browser it is, if it is one.
+    fn web_step(&self) -> Option<WebStep<'_>> {
+        if self.connected {
+            return None;
+        }
+        WebStep::of(&self.operation, &self.content)
+    }
+
     /// What to say of it besides its type and whom it reaches.
     #[must_use]
     pub fn details(&self) -> ActionDetails {
@@ -141,11 +196,15 @@ impl Action {
             .iter()
             .find_map(|key| body.get(key)?.as_str())
             .map(str::trim)
-            .filter(|subject| !subject.is_empty());
+            .filter(|subject| !subject.is_empty())
+            .map(|subject| subject.chars().take(LONGEST_SUBJECT).collect());
         ActionDetails {
             special,
             tool: uses_app.then(|| self.operation.clone()),
-            subject: subject.map(|subject| subject.chars().take(LONGEST_SUBJECT).collect()),
+            subject: match self.web_step() {
+                Some(step) => Some(step.line(Wording::English)),
+                None => subject,
+            },
         }
     }
 
@@ -163,17 +222,23 @@ impl Action {
             (None, None, Some(action_type)) => action_type.phrase(wording).to_owned(),
             (None, None, None) => self.operation.clone(),
         };
+        let web_step = self.web_step();
         let names = self.recipients.names();
         if !names.is_empty() {
+            let is_at_site = self.opens_address() || web_step.is_some();
             let names = names.join(", ");
             summary.push_str(&match wording {
-                Wording::English if self.opens_address() => format!(" at {names}"),
+                Wording::English if is_at_site => format!(" at {names}"),
                 Wording::English => format!(" to {names}"),
                 // No preposition fits every type and every kind of recipient.
                 Wording::Russian => format!(" ({names})"),
             });
         }
-        if let Some(subject) = details.subject {
+        let subject = match web_step {
+            Some(step) => Some(step.line(wording)),
+            None => details.subject,
+        };
+        if let Some(subject) = subject {
             summary.push_str(": ");
             summary.push_str(&subject);
         }

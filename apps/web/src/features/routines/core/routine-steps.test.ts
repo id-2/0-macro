@@ -49,6 +49,18 @@ describe('routine steps', () => {
     ).toBeUndefined();
   });
 
+  it("keeps an Ask AI step's extension tools through an edit", () => {
+    const wire = [
+      {
+        type: 'agent',
+        model: 'm',
+        instructions: 'Report',
+        tools: ['ext__acme__weekly_report'],
+      },
+    ] as RoutineStep[];
+    expect(stepsToWire(stepsFromWire(wire) ?? [])).toEqual(wire);
+  });
+
   it('keeps agent selections and model overrides on the wire', () => {
     const agentId = '12345678-1234-1234-1234-123456789abc';
     const wire = stepsToWire([

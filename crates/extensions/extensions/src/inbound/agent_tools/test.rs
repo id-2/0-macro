@@ -869,6 +869,48 @@ async fn disable_leaves_zero_tools_and_reenable_lists_one_again() {
     assert_eq!(fake.handler_runs(), 1);
 }
 
+/// A session scope answered from a fixed table.
+struct Scopes(Result<super::SessionToolScope, ManagementError>);
+
+#[async_trait::async_trait]
+impl super::SessionToolScopes for Scopes {
+    async fn scope(
+        &self,
+        _session_id: uuid::Uuid,
+    ) -> Result<super::SessionToolScope, ManagementError> {
+        self.0.clone()
+    }
+}
+
+#[tokio::test]
+async fn a_scoped_session_is_offered_only_the_tools_it_names() {
+    use super::SessionToolScope::{All, Only};
+    let (fake, _) = Fake::with_install(owner());
+    let session = Some(uuid::Uuid::now_v7());
+    let offered = |scope| {
+        PackageToolSource::new(fake.management(), fake.decision())
+            .with_session_scopes(Arc::new(Scopes(scope)))
+    };
+    let named = offered(Ok(Only([TOOL_NAME.to_owned()].into())))
+        .for_turn(owner(), session)
+        .await
+        .unwrap();
+    assert_eq!(named.names().collect::<Vec<_>>(), vec![TOOL_NAME]);
+    assert!(
+        offered(Ok(All))
+            .for_turn(owner(), session)
+            .await
+            .is_some()
+    );
+    for scope in [
+        Ok(Only(Default::default())),
+        Ok(Only(["ext__other__tool".to_owned()].into())),
+        Err(ManagementError::new(codes::HOST_UNAVAILABLE, "down")),
+    ] {
+        assert!(offered(scope).for_turn(owner(), session).await.is_none());
+    }
+}
+
 #[tokio::test]
 async fn cancelled_turn_runs_no_handler() {
     let (fake, _) = Fake::with_install(owner());

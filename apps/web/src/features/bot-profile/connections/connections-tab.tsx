@@ -7,6 +7,7 @@ import { SaveForm } from '../components/save-form';
 import { useBotProfile } from '../context/bot-profile-context';
 import type { BotApp } from '../core/profile-bot';
 import type { ProfileTabProps } from '../views/shared/tabs';
+import { SitesSection } from './sites-section';
 
 function sameItems(a: readonly string[], b: readonly string[]): boolean {
   const known = new Set(b);
@@ -183,11 +184,13 @@ function ReachForm(props: ProfileTabProps) {
   );
 }
 
-/** The apps the bot may use, and the channels it answers in. */
+/** The apps the bot may use, the sites its browser may visit, and the channels
+ *  it answers in. */
 export function ConnectionsTab(props: ProfileTabProps) {
   return (
     <>
       <AppsForm {...props} />
+      <SitesSection {...props} />
       <ReachForm {...props} />
     </>
   );

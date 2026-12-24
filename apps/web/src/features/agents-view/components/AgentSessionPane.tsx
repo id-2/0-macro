@@ -477,6 +477,7 @@ function SessionContent(props: {
                           </Show>
                           <SessionBotRequests
                             botId={ownBot()?.id}
+                            botName={ownBot()?.name}
                             sessionId={sessionId()}
                             turn={turn()}
                           />

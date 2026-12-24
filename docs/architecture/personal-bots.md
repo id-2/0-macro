@@ -93,7 +93,8 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - An address Rox opens for a bot (`Action::opens_address`) can carry out what it
   read. In a turn the owner did not start it is asked about, unless the
   automation's trial opened that site (`web:host` in its grant). A company's
-  domain is such an address: Rox looks the company up on its site. A new tool or
+  domain is such an address: Rox looks the company up on its site. So is one the
+  bot's browser opens or goes to; reading the page it is on is not. A new tool or
   route that takes an address needs an entry in `opened_address` or
   `requested_address`.
 - A host that serves documents gives its action modes the bots' skill sets
@@ -101,7 +102,8 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   and changes or copies any other without asking.
 - Never cache modes or grants: a revoked grant stops the next action. An approval
   is for one digest, one time, 24 hours. The digest leaves out retry keys of
-  Rox's own requests only: a connected app's arguments all count. `Permit`s must
+  Rox's own requests, and where a named element was on a page
+  (`Action::place_fields`): a connected app's arguments all count. `Permit`s must
   pass `begin`, which records the action first.
 - Only the owner in person widens a mode, revokes a grant or answers what a bot
   asks: an approval, a permission request, a question or a review. A route that
@@ -118,9 +120,77 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - What the profile shows its owner, the bot can read: a new setting goes into
   `ListAgents` (`core/src/personal_settings.rs`) or gets an SDK method. The
   model never does.
-- No browser runtime is connected. The browser tools of `rox.agent-browser` stay
-  unlisted until one is attached to the platform's `ToolDispatcher`, and logins
-  are stored only when document storage has `BOT_BROWSER_LOGIN_KMS_KEY_ID`.
+
+## Its browser
+
+`crates/extensions/extension_packages/src/agent_browser` (the engine),
+`services/document_storage_service/src/bot_browsers`,
+`bots_core::{browser_access, browser_screens}`, `bots_outbound::browser_sessions`.
+Turning it on and off: [bot browsers](../runbooks/bot-browsers.md).
+
+- Without a Cloudflare account and token there is no runtime: no browser tools
+  are listed and `GET /bots/{bot_id}/browser` says `available: false`. Logins
+  are stored only with `BOT_BROWSER_LOGIN_KMS_KEY_ID`.
+- The tools are the bot's own, not an extension's: `WithBrowser` adds them on
+  the internal link agents get package tools through, for a session of a
+  personal bot that isn't paused, whether or not its owner has
+  `rox.agent-browser` installed. Never attach that package's tools to the
+  platform's `ToolDispatcher`: they would go by an extension's grants, not by
+  the bot's sites.
+- Everything about an open browser is in Postgres, so any replica answers for
+  it. The engine's record (`bot_browser_sessions.record`) is its own: other
+  releases add fields to it, so write back what you read. Nothing else decides
+  by its content.
+- A browser gets its row, and money set aside under the lock runs are admitted
+  under (`BotLimitKeeper::admit_browser`), before it opens. One a run opens
+  takes from what that run's share has left after its spending and its other open
+  browsers; any other from the owner's day, in a conversation too. It is closed
+  when that money's time is up. An agent session has one browser at a time, by a
+  unique index.
+- A step (`browser_run`) says the page's host and the element's role and name.
+  The owner approves it by these, a grant for it names the site (`web:host`), and
+  `page.mjs` compares them with the page right before it acts. So reading the page
+  again doesn't undo an approval. Never let a step act on anything the owner
+  was not shown. While one waits for approval, `look_after` keeps its browser
+  open, for as long as the money set aside for it lasts.
+- Passwords, codes and payments are left to the owner by the patterns in
+  `cloudflare/page.mjs`. They are only words, so some page will get past them:
+  what still protects the owner is that they are asked and see the site and the
+  element. Add a case to `page.patterns.test.mjs` with each change.
+- The owner may take over through one instance while another takes a step. The
+  record is read again when the step's turn comes (`may_act`), and a takeover
+  answers only once this instance does nothing to the page. A takeover that
+  fails has still stopped the bot: asking again finishes it.
+- Browser time is `AiFeature::BotBackground` of the bot, and of the run that
+  opened it. It is recorded in the transaction that notes how much was charged
+  (`bot_browsers/charges.rs`), about every ten minutes and at the end, so an
+  idle, crashed or closed browser is charged once. Never record it through a
+  fire-and-forget `UsageRecorder`.
+- A bot that asks its owner to take over ends its turn. A run waits as for an
+  approval (`OwnerAnswer::AtBrowser`) and goes on when `bot_browser_requests`
+  says it ended; a conversation is told once (`take_ended`). The limits of the
+  wait and of the owner's turn are the engine's, kept by `look_after` in
+  document storage every 30 seconds. A request still open after 95 minutes, as
+  when nothing looks after browsers, counts as one nobody came for.
+- On a protected site a browser opens blank, and the owner's app shows its screen
+  all the same: that is what tells the server that they watch. The bot waits for
+  it by a request of its own (`waits_to_be_watched`, ids that begin with
+  `watch-`), which ends when they watch or the browser closes, and holds no
+  site back.
+- When nobody comes, the run ends as `RunHalted::NeedsLogin` (status `expired`)
+  and `bot_browser_login_holds` keeps runs from opening a browser on that site.
+  A hand-back lifts it. A conversation may still open one: that is how the
+  owner gets to sign in.
+- The screen, taking over and handing back need the owner in person; a program
+  may see that a browser is open and close it. The screen's link is made per
+  request and goes only into that response: never store it, log it, put it in a
+  notice or give it to the bot. It shows one tab, so the session has a mark of
+  the tab on screen (`tab`), and the app asks for a new link when it changes. The
+  mark is a hash: a tab's own id stays in the engine.
+- Pausing or deleting a bot, removing a site and revoking a login close its
+  browsers at once (`OpenBrowsers`). What fails then is caught by `look_after`
+  for a pause, by the deletion's retries, and by the engine's own check before
+  the next step.
 
 ## Its automations
 
@@ -260,9 +330,6 @@ Applying its `install` plan creates a bot of the person's own through
   lacks was deleted and is never offered again.
 
 - `src/bot_template.rs`: `BotTemplate`, what a new bot starts with. It has no member for permission modes, memory, logins, history or an enabled automation, so decoding refuses them.
-
-- `BOT_BROWSER_LOGIN_KMS_KEY_ID` (optional) seals the logins of bots' browsers.
-  Unset, none is stored (`src/bot_browsers.rs`).
 
 ## The web app
 

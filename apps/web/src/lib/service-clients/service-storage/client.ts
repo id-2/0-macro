@@ -208,6 +208,25 @@ import { createKbClient } from './kb';
 import { createSkillsClient } from './skills';
 
 export type { HistoryItemType, ItemType } from './itemType';
+
+/** The kinds of block the documents service registers as objects. */
+export type DocumentObjectKind =
+  | 'paragraph'
+  | 'heading'
+  | 'list_item'
+  | 'task'
+  | 'quote'
+  | 'file'
+  | 'table'
+  | 'database_row';
+
+/** A registered block and the document that holds it now. */
+export type DocumentObject = {
+  objectId: string;
+  documentId: string;
+  nodeId: string;
+  kind: DocumentObjectKind;
+};
 export {
   blockNameToItemType,
   DEFAULT_ITEM_TYPE,
@@ -1967,6 +1986,35 @@ export const storageServiceClient = {
         method: 'GET',
       })
     ).map((result) => result.shortId);
+  },
+
+  /** Register a block as a document object, or set its kind; its id stays. */
+  async registerDocumentObject({
+    documentId,
+    nodeId,
+    kind,
+  }: {
+    documentId: string;
+    nodeId: string;
+    kind: DocumentObjectKind;
+  }): Promise<Result<DocumentObject, ResultError<FetchWithTokenErrorCode>[]>> {
+    return await dssFetch<DocumentObject>(
+      `/documents/${documentId}/objects/${encodeURIComponent(nodeId)}`,
+      { method: 'PUT', body: JSON.stringify({ kind }) }
+    );
+  },
+
+  /** Where a block's permanent link points now; NOT_FOUND when the caller
+   * cannot view it. */
+  async getDocumentObject({
+    objectId,
+  }: {
+    objectId: string;
+  }): Promise<Result<DocumentObject, ResultError<FetchWithTokenErrorCode>[]>> {
+    return await dssFetch<DocumentObject>(
+      `/documents/objects/${encodeURIComponent(objectId)}`,
+      { method: 'GET' }
+    );
   },
 
   async getDocumentBranchName({

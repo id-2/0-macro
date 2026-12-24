@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT bot_id FROM bot_browser_sessions\n            WHERE finished_at IS NULL AND browser_session_id IS NOT NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fe31697f756d4a78dbf97de6febac9801b1e8d437f15ed5a76a8e3487b7ff9b8"
+}
