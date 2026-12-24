@@ -18,4 +18,11 @@ and what earlier steps in this run did. */
   instructions: string;
   /** Required when no agent is selected; otherwise overrides the agent's default model. */
   model?: AgentStepModel;
+  /** Tools of the owner's extensions this step may call, by their agent
+tool names (`ext__<package>__<tool>`). The step gets these and no
+other extension tool. Each must be installed, enabled and granted
+when the step runs, or the step fails before its agent starts; every
+call is checked again. Written only when there are some, so other
+programs stay readable by replicas that don't know the field. */
+  tools?: string[];
 }
