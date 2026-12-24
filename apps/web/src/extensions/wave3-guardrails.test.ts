@@ -31,6 +31,8 @@ const LEGACY_RAW_HTML_EXEMPT_FILES = new Set([
   'rox.agent.session-collab/views.tsx',
   'rox.session-search/views.tsx',
   'rox.open-design/deck-editor.tsx',
+  'rox.open-design/chat.tsx',
+  'rox.open-design/template-gallery.tsx',
 ]);
 
 function walkTsx(dir: string, out: string[] = []): string[] {

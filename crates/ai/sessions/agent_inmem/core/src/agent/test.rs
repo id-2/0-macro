@@ -1634,7 +1634,7 @@ async fn a_long_conversation_is_summarized_in_the_background_while_its_message_r
     );
     let summaries = engine.summaries.requests();
     assert_eq!(summaries.len(), 1);
-    assert_eq!(summaries[0].model, compaction::SUMMARY_MODEL);
+    assert_eq!(summaries[0].model, crate::processing::SUMMARY_MODEL);
     assert_eq!(summaries[0].purpose, TurnPurpose::Summary);
     assert!(summaries[0].messages[0].contains(&big(36_000)));
     assert!(
@@ -1946,7 +1946,7 @@ async fn images_count_toward_the_context_and_are_each_read_for_the_summary() {
     let reads = engine.reads.requests();
     assert_eq!(reads.len(), 36, "one read per image the summary covers");
     assert!(reads.iter().all(|read| read.images.len() == 1
-        && read.model == compaction::SUMMARY_MODEL
+        && read.model == crate::processing::SUMMARY_MODEL
         && read.purpose == TurnPurpose::Summary));
     let summaries = engine.summaries.requests();
     assert_eq!(summaries.len(), 1);
@@ -3382,6 +3382,7 @@ async fn ask_without_form_support_explains_instead_of_asking() {
 }
 
 mod model_selection;
+mod processing;
 mod telemetry;
 
 #[tokio::test]
@@ -3399,8 +3400,8 @@ async fn effort_is_validated_and_model_changes_return_complete_options() {
             .expect("Sonnet accepts max");
         assert_eq!(
             selected.config_options.len(),
-            2,
-            "effort response retains model control"
+            3,
+            "effort response retains model and processing control"
         );
         let changed = connection
             .send_request(SetSessionConfigOptionRequest::new(
@@ -3413,7 +3414,7 @@ async fn effort_is_validated_and_model_changes_return_complete_options() {
             .expect("model accepted");
         assert_eq!(
             changed.config_options.len(),
-            1,
+            2,
             "unsupported model removes effort control"
         );
         assert!(

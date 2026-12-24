@@ -152,6 +152,7 @@ impl<R: BrowserRuntime + 'static> BrowserTools<R> {
                 always_listed: false,
                 requires: Vec::new(),
                 max_result_bytes: MOST_OF_AN_ANSWER,
+                timeout: STEP_TIMEOUT,
                 handler: Some(Arc::new(BrowserToolHandler {
                     browsers: Arc::clone(&browsers),
                     tool: tool.id,

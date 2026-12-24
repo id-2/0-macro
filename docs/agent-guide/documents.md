@@ -387,6 +387,11 @@ headings, list items, checklist items, quotes and tables) register the block
 as an object and use `/app/block/{objectId}`. The link opens whichever
 document holds the block, at the block; anyone who cannot view that document
 sees "Block not found".
+**Convert block to task** (block actions, or `Option+Cmd+T` at the caret) turns
+a top-level paragraph or list item into a checklist item that keeps its block
+ID, tags and fields, so its permanent link, references and discussions stay
+attached; a list item takes its nested items along. `Option+Cmd+L` copies the
+permanent link of the block at the caret.
 
 ## Block properties and views
 
@@ -395,6 +400,10 @@ text, number, date or checkbox fields. **Reuse these fields for the first
 tag** stores the field names and types as a template. Choose that tag on
 another block to add empty fields without copying values. Saving a template
 with no fields removes the template. Existing values on other blocks remain.
+**Extends tag** makes the template inherit another tag's: a block tagged
+«Стартап» that extends «Компания» gets Компания's fields first, then its own,
+and fields added to Компания later reach it too. A tag cannot extend itself or
+a tag that extends it. Templates saved before inheritance read unchanged.
 Changing a field type keeps a compatible value and clears an incompatible
 draft value before saving. New additions are limited to 64 fields and 32 tags
 per block. Concurrent additions may produce a larger merged set; all existing
@@ -403,9 +412,31 @@ further growth. Applying a template that would exceed the permitted size
 leaves the draft intact and explains the limit. Template names and field
 names must remain unique after trimming.
 
-Open **Views** for a table, gallery or whiteboard of the same document.
-Search includes the entire block text, tags, field names and values. Filter
-by tag or sort and group a table or gallery. Drag a card by its handle or
+Open **Views** for a table, gallery, kanban, outline, calendar, timeline,
+whiteboard, lanes or mind map of the same document. Every layout shows the
+same filtered blocks; switching layouts never changes the text, and a
+property changed in one layout shows in every other. Search includes the entire block text, tags, field names and
+values. Filter by tag or sort and group a table, gallery or kanban.
+
+**Kanban** shows one column per value of the **Columns by** property. When
+that property is a field, dragging a card to another column sets the field
+to that column's value (the **No value** column clears it). Columns by tag or
+by calculation, and blocks read from other documents, do not move.
+**Calendar** places blocks on a month grid by a date property: the chosen
+**Date property**, or the first date field the blocks have. Dragging a block
+to another day sets that date. **Timeline** draws a bar from each block's
+date to its **End date property**, or one day when it has none. Both count
+blocks without a date instead of showing them. Edit a property with **Edit
+tags and properties** to change it from the keyboard.
+
+**Outline**, **Lanes** and **Mind map** keep the document's order and
+nesting, so they neither sort nor group. Lanes put each top-level section in
+its own column with the blocks under it. In the mind map, select a branch
+and move it up, down, in or out (or press Alt with an arrow key): the block
+moves with its children in the document itself, the same as the outline's
+move actions, and every other view shows the new order.
+
+On the whiteboard, drag a card by its handle or
 focus the handle and use arrow keys. Zoom and filtering are local. The card
 position belongs to the block and is shared by all boards of this document.
 Card movement preserves the order in the text.
@@ -3306,8 +3337,13 @@ access to the title and property controls.
 
 ## Synced blocks
 
-Paste a block's permanent link (`/app/block/<id>`, from **Copy permanent link**)
-on an empty selection in a document to embed that block as a synced block. The
+Type `/Synced block` to insert an empty synced block with a picker: search
+documents, choose one, then search its blocks (headings, paragraphs, quotes,
+tables, list items and tasks) and pick one. Picking registers the block as an
+object, which needs edit access to its document; otherwise the picker says so.
+Viewers of the host see `No block chosen for this synced block yet.` until a
+block is picked. Pasting a block's permanent link (`/app/block/<id>`, from
+**Copy permanent link**) on an empty selection also embeds that block. The
 host document stores only the block's object id, never a copy: the embed reads
 the source block live and edits it in place through the source document's
 sync, so a change in either place shows everywhere. The embed has an accent

@@ -140,6 +140,16 @@ export function ExtensionChatCard(
                   callId: props.callId,
                   taskKey: taskKey(),
                   result: props.output,
+                  // The session the card is in: `ui.openBeside` opens beside it.
+                  ...(props.sessionId !== undefined
+                    ? {
+                        target: {
+                          type: 'agent-session',
+                          id: props.sessionId,
+                          title: '',
+                        },
+                      }
+                    : {}),
                   ...(found.contribution.answerSchema !== undefined &&
                   props.sessionId !== undefined
                     ? {

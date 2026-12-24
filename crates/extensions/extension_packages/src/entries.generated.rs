@@ -1,5 +1,5 @@
-// Generated and updated across Waves 0-2. Do not edit by hand.
-// Covers all 82 server-backed catalog packages.
+// Generated and updated across Waves 0-2 and merged with main (83 server-backed packages). Do not edit by hand.
+// Covers all 83 server-backed catalog packages.
 
 /// Static descriptor of one bundled server-side extension package.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub struct ServerEntry {
     pub handlers: &'static [&'static str],
 }
 
-/// All 82 server-backed catalog extensions, sorted by `package_id`.
+/// All 83 server-backed catalog extensions, sorted by `package_id`.
 pub const SERVER_ENTRIES: &[ServerEntry] = &[
     ServerEntry {
         package_id: "rox.activity-board",
@@ -497,6 +497,19 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         previous_version: "0.1.0",
         has_previous_module: true,
         handlers: &["toolOfficeInspectReadonly"],
+    },
+    ServerEntry {
+        package_id: "rox.open-design",
+        module: "open_design",
+        current_version: "0.1.0",
+        previous_version: "0.1.0",
+        has_previous_module: false,
+        handlers: &[
+            "toolChooseTemplate",
+            "toolCreateDeck",
+            "toolReadDeck",
+            "toolEditDeck",
+        ],
     },
     ServerEntry {
         package_id: "rox.openspec-review",

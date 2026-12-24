@@ -16,6 +16,7 @@ it('shows a row once when mail arriving between page reads pushes it onto the ne
           id: 'agent',
           address: 'atlas@agents.test',
           notice: null,
+          revokedAt: '2026-12-02T12:00:00Z',
           setup: {
             state: 'READY',
             reason: null,
@@ -61,6 +62,7 @@ it('shows a row once when mail arriving between page reads pushes it onto the ne
           id: 'agent',
           address: 'atlas@agents.test',
           notice: null,
+          revokedAt: '2026-12-02T12:00:00Z',
           setup: {
             state: 'READY',
             reason: null,
@@ -106,6 +108,8 @@ it('shows a row once when mail arriving between page reads pushes it onto the ne
     'agent:queued',
     'agent:old',
   ]);
+  // A revoked address keeps its mail, and the pane says when it was revoked.
+  expect(mailbox?.revokedAt).toBe('2026-12-02T12:00:00Z');
 });
 
 it('reads no mailbox the server would not show the viewer', () => {

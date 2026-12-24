@@ -10,6 +10,7 @@ import type {
   Capability,
   Host,
   HostData,
+  HostDocuments,
   HostTasks,
   ObjectRef,
   Settings,
@@ -42,6 +43,15 @@ export type SplitOpener = (
   signal: AbortSignal
 ) => void | Promise<void>;
 
+/**
+ * Creates a document of `fileType` holding `bytes`, as the person: the app's
+ * upload path. `signal` is the package's activation signal.
+ */
+export type DocumentCreator = (
+  request: { name: string; fileType: string; bytes: Uint8Array },
+  signal: AbortSignal
+) => Promise<ObjectRef<'document'>>;
+
 export type PackageHostInput = {
   manifest: Pick<HostManifest, 'id' | 'version' | 'permissions' | 'settings'>;
   packagePolicy?: PackagePolicy;
@@ -54,6 +64,10 @@ export type PackageHostInput = {
   translate: (key: string, params?: Record<string, string | number>) => string;
   open: (contributionId: string, target?: ObjectRef) => Promise<void>;
   openBeside?: SplitOpener;
+  /** `Host.documents.create` (host feature `documentCreate`). */
+  createDocument?: DocumentCreator;
+  /** The file types the package's `documentProvider`s declare with `create`. */
+  createsFileTypes?: readonly string[];
   toast?: (text: string) => void;
   log?: (
     level: 'info' | 'warn' | 'error',
@@ -197,6 +211,33 @@ export function createPackageHost(input: PackageHostInput): Host {
       scope.context.signal
     );
   };
+  const createsFileTypes = new Set(input.createsFileTypes ?? []);
+  const createDocument = input.createDocument;
+  const documents: HostDocuments | undefined =
+    createDocument && createsFileTypes.size > 0
+      ? {
+          create: async (request) => {
+            if (scope.context.signal.aborted) {
+              throw new HostCallError('deactivated');
+            }
+            if (!hasCapability(scope, 'documents.write')) {
+              throw new HostCallError('permission_denied', 'documents.write');
+            }
+            const name = request.name.trim();
+            if (
+              !name ||
+              !createsFileTypes.has(request.fileType) ||
+              !(request.bytes instanceof Uint8Array)
+            ) {
+              throw new HostCallError('invalid_input');
+            }
+            return createDocument(
+              { name, fileType: request.fileType, bytes: request.bytes },
+              scope.context.signal
+            );
+          },
+        }
+      : undefined;
   return {
     context,
     ui: {
@@ -217,5 +258,6 @@ export function createPackageHost(input: PackageHostInput): Host {
     settings: manifestSettings(input, scope),
     log: { info: log('info'), warn: log('warn'), error: log('error') },
     tasks: input.tasks,
+    documents,
   };
 }

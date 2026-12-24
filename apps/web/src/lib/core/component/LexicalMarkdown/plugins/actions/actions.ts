@@ -25,27 +25,31 @@ import { LinkNode } from '@lexical/link';
 import { ListNode } from '@lexical/list';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { INSERT_TABLE_COMMAND, TableNode } from '@lexical/table';
+import GifIcon from '@phosphor/gif.svg';
 import {
   $createAwaitNode,
   $createDatabaseQueryNode,
   $createDocumentMentionNode,
+  $createSyncedBlockNode,
   $isAwaitNode,
   AwaitNode,
   CustomCodeNode,
   DatabaseQueryNode,
   DocumentCardNode,
   DocumentMentionNode,
+  DRAFT_OBJECT_ID,
   EquationNode,
   HorizontalRuleNode,
   ImageNode,
+  SyncedBlockNode,
   VideoNode,
 } from '@rox-one/lexical-core';
 import { Telemetry } from '@rox-one/observability';
-import GifIcon from '@phosphor/gif.svg';
 import type { LexicalEditor, NodeKey } from 'lexical';
 import { $getNodeByKey, $insertNodes } from 'lexical';
 import { nanoid } from 'nanoid';
 import { openDraftQuestionOnMount } from '../../component/decorator/draft-question-open';
+import { $insertNodesAndSplitList } from '../../utils';
 import { INSERT_HORIZONTAL_RULE_COMMAND } from '..';
 import {
   INSERT_AWAIT_NODE_COMMAND,
@@ -371,6 +375,22 @@ export const ACTIONS: Action[] = [
       editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined);
     },
     dependencies: [HorizontalRuleNode],
+  },
+  {
+    id: 'synced-block',
+    name: 'Synced block',
+    keywords: ['synced', 'sync', 'embed', 'block', 'transclude', 'reuse'],
+    icon: LinkIcon,
+    category: ActionCategory.ELEMENT,
+    dependencies: [SyncedBlockNode],
+    // The inserted block asks which document block it embeds.
+    action: (editor: LexicalEditor) => {
+      queueMicrotask(() =>
+        editor.update(() => {
+          $insertNodesAndSplitList([$createSyncedBlockNode(DRAFT_OBJECT_ID)]);
+        })
+      );
+    },
   },
   {
     id: 'database-query',

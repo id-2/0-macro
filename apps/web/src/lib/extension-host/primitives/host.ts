@@ -469,6 +469,13 @@ export function createExtensionHost(
         services.openPanel?.(id, contributionId);
       },
       openBeside: services.openBeside,
+      createDocument: services.createDocument,
+      createsFileTypes: record.manifest.contributions.flatMap((contribution) =>
+        contribution.kind === 'documentProvider' &&
+        contribution.capabilities.includes('create')
+          ? contribution.formats.map((format) => format.fileType)
+          : []
+      ),
       toast: services.toast,
       log: (level, code) =>
         level === 'error'

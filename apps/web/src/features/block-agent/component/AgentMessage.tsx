@@ -15,14 +15,22 @@ import {
   linkChangedCode,
 } from '@app/features/changes/code-links';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
+import { useAutomateRequest } from '@app/features/routines/automate-request';
+import { automationRequest } from '@app/features/routines/core/automation-request';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { AgentReplyLinks } from '@components/app/split-layout/split-router/agent-reply-links';
 import { useSessionActivity } from '@core/agent-session/session-activity';
+import {
+  ContextMenuContent,
+  ContextMenuTrigger,
+  MenuItem,
+} from '@core/component/ContextMenu';
 import { useUserId } from '@core/context/user';
 import { idToDisplayName } from '@core/user/util';
 import { messageSendMotion } from '@core/util/message-send-motion';
 import { openExternalUrl } from '@core/util/url';
+import { ContextMenu } from '@kobalte/core/context-menu';
 import { stripAgentContext } from '@rox-one/lexical-core/utils/parsers';
 import type {
   FoldedMessage,
@@ -391,6 +399,30 @@ function promptAuthorName(
 function UserMessage(props: { message: FoldedMessage }) {
   const userId = useUserId();
   const authorName = () => promptAuthorName(props.message.author, userId());
+  const automate = useAutomateRequest();
+  // Only a request the viewer is known to have sent is theirs to automate.
+  const automatable = createMemo(() => {
+    const author = props.message.author;
+    const own =
+      author.kind === 'user' &&
+      author.userId !== null &&
+      author.userId === userId();
+    return own ? automationRequest(props.message.parts) : undefined;
+  });
+  const bubble = () => (
+    <UserMessageBubble>
+      <For each={props.message.parts}>
+        {(part, index) => (
+          <AgentMessagePart
+            part={part}
+            message={props.message}
+            index={index()}
+            inFlight={false}
+          />
+        )}
+      </For>
+    </UserMessageBubble>
+  );
   const openOrigin = useOpenPromptOrigin();
   // Memoized: reading the origin parses the context's XML.
   const origin = createMemo(() => {
@@ -421,18 +453,24 @@ function UserMessage(props: { message: FoldedMessage }) {
           </div>
         )}
       </Show>
-      <UserMessageBubble>
-        <For each={props.message.parts}>
-          {(part, index) => (
-            <AgentMessagePart
-              part={part}
-              message={props.message}
-              index={index()}
-              inFlight={false}
-            />
-          )}
-        </For>
-      </UserMessageBubble>
+      {/* Any other request keeps the browser's own menu. */}
+      <Show when={automatable()} fallback={bubble()}>
+        {(text) => (
+          <ContextMenu>
+            <ContextMenuTrigger as="div" class="flex w-full justify-end">
+              {bubble()}
+            </ContextMenuTrigger>
+            <ContextMenu.Portal>
+              <ContextMenuContent>
+                <MenuItem
+                  text={t('routineMenu.automate')}
+                  onClick={() => void automate(text())}
+                />
+              </ContextMenuContent>
+            </ContextMenu.Portal>
+          </ContextMenu>
+        )}
+      </Show>
       <Show when={origin() || props.message.postedAt}>
         <PromptFooter
           origin={origin()}

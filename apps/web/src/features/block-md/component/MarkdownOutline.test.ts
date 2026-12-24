@@ -613,9 +613,13 @@ import {
   type BlockData,
   editBlockData,
   splitTags,
+  templateColumns,
   validateBlockData,
+  validateWorkspace,
+  type Workspace,
   withTemplates,
 } from './block-data';
+import { blockQueryRequest, WORKSPACE_ROW_LIMIT } from './block-query';
 
 describe('document block metadata', () => {
   function session() {
@@ -833,6 +837,117 @@ describe('document block metadata', () => {
     });
   });
 
+  it('gives a tag that extends another its parent’s fields, then its own, and keeps only its own in its template', () => {
+    const { editor, row } = session();
+    const company = {
+      tag: 'Компания',
+      columns: [
+        { name: 'Сайт', type: 'text' as const },
+        { name: 'Сотрудники', type: 'number' as const },
+      ],
+    };
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'workspace',
+        before: { views: [], templates: [] },
+        value: { views: [], templates: [company] },
+      })
+    ).toBe(true);
+    const value: BlockData = {
+      tags: ['Стартап'],
+      fields: [
+        { name: 'Сайт', type: 'text', value: '' },
+        { name: 'Сотрудники', type: 'number', value: '' },
+        { name: 'Инвестиции', type: 'number', value: '' },
+        { name: 'Стадия развития', type: 'text', value: '' },
+      ],
+    };
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'properties',
+        row,
+        before: { tags: [], fields: [] },
+        value,
+        template: { views: [], templates: [company] },
+        extends: 'Компания',
+      })
+    ).toBe(true);
+
+    editor.getEditorState().read(() => {
+      const templates = $readWorkspace()?.templates ?? [];
+      expect(templates.find((t) => t.tag === 'Стартап')).toEqual({
+        tag: 'Стартап',
+        extends: 'Компания',
+        columns: [
+          { name: 'Инвестиции', type: 'number' },
+          { name: 'Стадия развития', type: 'text' },
+        ],
+      });
+      expect(
+        withTemplates({ tags: ['Стартап'], fields: [] }, templates).fields.map(
+          (f) => f.name
+        )
+      ).toEqual(['Сайт', 'Сотрудники', 'Инвестиции', 'Стадия развития']);
+      // A field added to the parent later reaches the child.
+      const grown = templates.map((t) =>
+        t.tag === 'Компания'
+          ? {
+              ...t,
+              columns: [...t.columns, { name: 'Город', type: 'text' as const }],
+            }
+          : t
+      );
+      expect(templateColumns(grown, 'Стартап').map((c) => c.name)).toContain(
+        'Город'
+      );
+    });
+  });
+
+  it('reads templates saved before inheritance, and refuses a tag that extends itself', () => {
+    const legacy = {
+      views: [],
+      templates: [{ tag: 'Задача', columns: [{ name: 'Срок', type: 'date' }] }],
+    };
+    expect(validateWorkspace(legacy as Workspace)).toEqual(legacy);
+    expect(
+      templateColumns(legacy.templates as Workspace['templates'], 'Задача')
+    ).toEqual([{ name: 'Срок', type: 'date' }]);
+    const looped: Workspace = {
+      views: [],
+      templates: [
+        { tag: 'A', extends: 'B', columns: [{ name: 'a', type: 'text' }] },
+        { tag: 'B', extends: 'A', columns: [{ name: 'b', type: 'text' }] },
+      ],
+    };
+    expect(validateWorkspace(looped)).toBeUndefined();
+    expect(
+      validateWorkspace({
+        views: [],
+        templates: [{ tag: 'A', extends: 'A', columns: [] }],
+      })
+    ).toBeUndefined();
+    // Concurrent edits can still merge into a loop; reading stops at it.
+    expect(templateColumns(looped.templates, 'A').map((c) => c.name)).toEqual([
+      'b',
+      'a',
+    ]);
+    // A merged loop does not block other writes, and changing a parent in it
+    // repairs it.
+    const viewAdded = {
+      ...looped,
+      views: [{ name: 'All', config: defaultBlockViewConfig() }],
+    };
+    expect(validateWorkspace(viewAdded, looped)).toEqual(viewAdded);
+    const repaired: Workspace = {
+      views: [],
+      templates: [
+        looped.templates[0],
+        { ...looped.templates[1], extends: undefined },
+      ],
+    };
+    expect(validateWorkspace(repaired, looped)).toBeDefined();
+  });
+
   it('applies saved views to another root, handles removal, and keeps text unchanged', () => {
     const { editor } = session();
     const { editor: peer } = session();
@@ -867,6 +982,50 @@ describe('document block metadata', () => {
     expect(peer.getEditorState().read(() => $getRoot().getTextContent())).toBe(
       'Before'
     );
+  });
+
+  it('reopens a saved view of unfinished tasks from every document as the same query', () => {
+    const { editor } = session();
+    const { editor: peer } = session();
+    const config = {
+      ...defaultBlockViewConfig(),
+      scope: 'workspace' as const,
+      tag: 'Задача',
+      group: 'field:Состояние',
+      rules: {
+        match: 'all' as const,
+        formulas: [],
+        conditions: [
+          {
+            column: 'field:Состояние',
+            op: 'equals' as const,
+            value: 'В работе',
+          },
+        ],
+      },
+    };
+    const value = {
+      views: [{ name: 'Незавершённые задачи', config }],
+      templates: [],
+    };
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'workspace',
+        before: { views: [], templates: [] },
+        value,
+      })
+    ).toBe(true);
+    peer.update(
+      () => $receiveWorkspace(editor.getEditorState().toJSON().root.$),
+      { discrete: true }
+    );
+    const reopened = peer.getEditorState().read($readWorkspace)?.views[0];
+    expect(reopened?.config).toEqual(config);
+    expect(reopened && blockQueryRequest(reopened.config)).toEqual({
+      tags: ['Задача'],
+      fields: [{ name: 'Состояние', op: 'any_of', values: ['В работе'] }],
+      limit: WORKSPACE_ROW_LIMIT,
+    });
   });
 });
 

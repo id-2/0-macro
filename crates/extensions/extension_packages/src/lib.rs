@@ -60,6 +60,7 @@ pub mod machine_files;
 pub mod machines_glance;
 pub mod notion;
 pub mod office_readonly;
+pub mod open_design;
 pub mod openspec_review;
 pub mod parquet_viewer;
 pub mod postgres_viewer;

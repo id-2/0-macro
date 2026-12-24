@@ -12,8 +12,8 @@ different keys: neither Message-ID nor a digest is an occurrence identity.
  */
 export interface ImportEntry {
   filename: string;
-  /** Original source paths, retained as provenance. They do not create inbox
-arrivals or alter existing destination folders. */
+  /** Destination folders: `Inbox`, `Sent`, `Drafts` and `Archive` name system
+folders; other `/`-separated paths become labels created on commit. */
   folders?: string[];
   is_read: boolean;
   is_starred: boolean;

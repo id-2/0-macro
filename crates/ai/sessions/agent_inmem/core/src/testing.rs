@@ -203,6 +203,8 @@ pub struct RecordedTurn {
     pub feature: AiFeature,
     /// Whether the turn came with Gemini replay history.
     pub gemini: bool,
+    /// Which models the turn let read the conversation.
+    pub processing: crate::processing::Processing,
 }
 
 impl ScriptedEngine {
@@ -256,6 +258,7 @@ impl TurnEngine for ScriptedEngine {
                 identity: request.identity.clone(),
                 agent_key: request.funding.agent_key().map(|key| key.bot_id),
                 gemini: request.gemini.is_some(),
+                processing: request.processing,
             });
         let (parts, receiver) = mpsc::channel(64);
         let script = self.script.clone();

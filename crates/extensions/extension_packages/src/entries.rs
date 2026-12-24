@@ -1,4 +1,4 @@
-//! Server entry table wiring all 82 server-backed extension modules.
+//! Server entry table wiring all 83 server-backed extension modules.
 
 include!("entries.generated.rs");
 
@@ -9,11 +9,11 @@ mod test {
 
     #[test]
     fn server_entries_are_sorted_unique_and_complete() {
-        assert_eq!(SERVER_ENTRIES.len(), 82);
+        assert_eq!(SERVER_ENTRIES.len(), 83);
         let ids: BTreeSet<&str> = SERVER_ENTRIES.iter().map(|e| e.package_id).collect();
         let mods: BTreeSet<&str> = SERVER_ENTRIES.iter().map(|e| e.module).collect();
-        assert_eq!(ids.len(), 82);
-        assert_eq!(mods.len(), 82);
+        assert_eq!(ids.len(), 83);
+        assert_eq!(mods.len(), 83);
         for pair in SERVER_ENTRIES.windows(2) {
             assert!(pair[0].package_id < pair[1].package_id);
         }

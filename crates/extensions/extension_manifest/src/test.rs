@@ -239,7 +239,7 @@ fn an_empty_range_is_compat_range_empty() {
 #[test]
 fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::SdkTooOld, |value| {
-        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.4", "below": "0.3.0" });
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.5", "below": "0.3.0" });
     });
     fails_with(ProblemCode::SdkTooNew, |value| {
         *at(value, "/compatibility/sdk") = json!({ "min": "0.0.1", "below": "0.1.0" });
@@ -714,8 +714,18 @@ fn a_web_background_task_runs_on_demand_with_its_feature() {
     }));
     assert_eq!(codes_with(&value, &[]), vec![]);
     let manifest = decode_manifest(&value).unwrap();
-    assert!(manifest.handlers_on(RunsOn::Web).iter().any(|name| name.as_str() == "exportDeck"));
-    assert!(!manifest.handlers_on(RunsOn::Server).iter().any(|name| name.as_str() == "exportDeck"));
+    assert!(
+        manifest
+            .handlers_on(RunsOn::Web)
+            .iter()
+            .any(|name| name.as_str() == "exportDeck")
+    );
+    assert!(
+        !manifest
+            .handlers_on(RunsOn::Server)
+            .iter()
+            .any(|name| name.as_str() == "exportDeck")
+    );
 
     let place = |value: &Value| decode_manifest(value).unwrap_err()[0].place.clone();
     let mut without = value.clone();
@@ -725,7 +735,10 @@ fn a_web_background_task_runs_on_demand_with_its_feature() {
     let mut scheduled = value.clone();
     let task = value["contributions"].as_array().unwrap().len() - 1;
     at(&mut scheduled, &format!("/contributions/{task}"))["everySeconds"] = json!(300);
-    assert_eq!(place(&scheduled), format!("contributions[{task}].everySeconds"));
+    assert_eq!(
+        place(&scheduled),
+        format!("contributions[{task}].everySeconds")
+    );
 }
 
 #[test]
@@ -794,6 +807,8 @@ fn document_provider_permissions() {
         let mut value = fixture(TEAM_TASKS);
         with_provider(&mut value);
         without(&mut value, "documents.write");
+        at(&mut value, "/compatibility")["requires"] =
+            json!(["documentProvider", "documentCreate"]);
         *at(&mut value, &format!("{PROVIDER}/capabilities")) =
             json!(["preview", writes, "agentTools"]);
         assert_eq!(
@@ -802,6 +817,12 @@ fn document_provider_permissions() {
             "{writes}"
         );
     }
+    // Creating needs `Host.documents`, so an older host refuses the release.
+    let mut creator = fixture(TEAM_TASKS);
+    with_provider(&mut creator);
+    *at(&mut creator, &format!("{PROVIDER}/capabilities")) =
+        json!(["preview", "create", "agentTools"]);
+    assert_eq!(codes_with(&creator, &[]), vec![ProblemCode::SchemaInvalid]);
     let mut viewer = fixture(TEAM_TASKS);
     with_provider(&mut viewer);
     without(&mut viewer, "documents.write");

@@ -1523,6 +1523,7 @@ mod dispatch_and_narrowing {
             always_listed: false,
             requires: vec!["sessions.read".to_owned()],
             max_result_bytes: 1024,
+            timeout: crate::compose::dispatch::HANDLER_TIMEOUT,
             handler: None,
         }
     }

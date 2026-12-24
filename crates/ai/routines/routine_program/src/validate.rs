@@ -473,7 +473,7 @@ fn sentence(code: &CodeStep) -> Result<(), ProgramError> {
 /// `ext__<package>__<tool>` as the extension platform names agent tools:
 /// lowercase letters, digits and `_`, two nonempty segments, at most 64
 /// characters.
-fn is_extension_tool_name(name: &str) -> bool {
+pub fn is_extension_tool_name(name: &str) -> bool {
     let Some(rest) = name.strip_prefix("ext__") else {
         return false;
     };

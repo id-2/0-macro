@@ -504,6 +504,25 @@ export interface Host {
    * the test host leave it out.
    */
   readonly tasks?: HostTasks;
+  /**
+   * Host feature `documentCreate`: new documents of the file types this
+   * package's `documentProvider` declares with `create`. Present in the app's
+   * in-process host; a Worker sandbox host and the test host leave it out.
+   */
+  readonly documents?: HostDocuments;
+}
+
+export interface HostDocuments {
+  /**
+   * `documents.write`: a new document named `name` holding `bytes`, of a file
+   * type a `documentProvider` of this package declares with `create`. Resolves
+   * the new document's ref, which `ui.openBeside` accepts.
+   */
+  create(request: {
+    name: string;
+    fileType: string;
+    bytes: Uint8Array;
+  }): Promise<ObjectRef<'document'>>;
 }
 
 /** Where one on-demand `backgroundTask` run is. `progress` is 0 to 1. */

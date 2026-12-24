@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope-simple.svg';
@@ -20,6 +21,11 @@ import { match } from 'ts-pattern';
 import { MailBody } from '../../components/mail-body';
 import type { MailBodyContent } from '../../core/mail-body';
 import { retryWhen } from '../../core/mailbox-setup';
+import {
+  RevokeAddressButton,
+  RevokedNotice,
+  revokedInSession,
+} from './mail-revoke';
 import {
   PaneError,
   PaneHeading,
@@ -98,6 +104,8 @@ export function MailPane(props: { agent: TeamAgent }) {
   // The address and the first page of mail come in one read.
   const { query: mailbox } = useTeamAgentMailbox(() => props.agent.userId);
   const [openId, setOpenId] = createSignal<string>();
+  // The agent whose address was just revoked here, to move the focus.
+  const [justRevoked, setJustRevoked] = createSignal<string>();
   const current = () => mailbox.data ?? undefined;
   const address = () => current()?.address ?? undefined;
   const failedSetup = () => {
@@ -168,6 +176,31 @@ export function MailPane(props: { agent: TeamAgent }) {
               <Show when={current()?.notice}>
                 {(notice) => (
                   <p class="px-4 pb-3 text-xs text-ink-muted">{notice()}</p>
+                )}
+              </Show>
+              <Show
+                when={
+                  current()?.revokedAt ?? revokedInSession(props.agent.userId)
+                }
+                fallback={
+                  <RevokeAddressButton
+                    agentUserId={props.agent.userId}
+                    name={props.agent.name}
+                    onRevoked={() => {
+                      setJustRevoked(props.agent.userId);
+                      fireAndForget(
+                        mailbox.refetch({ requestPolicy: 'network-only' }),
+                        'team-agent-mail-revoked'
+                      );
+                    }}
+                  />
+                }
+              >
+                {(revokedAt) => (
+                  <RevokedNotice
+                    revokedAt={revokedAt()}
+                    focusOnMount={justRevoked() === props.agent.userId}
+                  />
                 )}
               </Show>
               {/* The address stays on top while a message is open. */}

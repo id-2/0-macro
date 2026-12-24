@@ -621,7 +621,7 @@ fn should_open_turn_skips_same_model_summarizing_and_agent_keys() {
     let streamed = ReplyDelivery::Streamed;
     assert!(!should_open_turn(
         false,
-        opener::MODEL,
+        OPENER_MODEL,
         false,
         streamed,
         None,

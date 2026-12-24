@@ -1448,6 +1448,19 @@ async fn run_server() -> anyhow::Result<()> {
         }),
         authorization: authorization_state.clone(),
     };
+    let agent_object_access_state = agent_object_access_inbound::router::AccessRouterState {
+        service: Arc::new(agent_object_access_core::service::AgentObjectAccess::new(
+            agent_object_access_outbound::PgAccessRepository::new(db.clone()),
+        )),
+        owners: Arc::new(crate::outbound::agent_approvals::AdmittedApprovalAgents {
+            admission: team_agents_core::admission::AgentAdmission::new(
+                team_agents_outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
+                hosted_runtimes_outbound::pg::PgComputerAgents::new(db.clone()),
+                agent_credentials::rollout::PgAgentCreators::new(db.clone()),
+            ),
+        }),
+        authorization: authorization_state.clone(),
+    };
     consumer_tracker.spawn(crate::agent_approvals_delivery::run(
         agent_approvals_state.service.clone(),
         consumer_cancellation_token.clone(),
@@ -2641,6 +2654,8 @@ async fn run_server() -> anyhow::Result<()> {
     let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
         db.clone(),
         extensions_platform.catalog(),
+        s3.clone(),
+        entity_access_service.clone(),
     );
     let extensions_advisors = Arc::new(
         crate::extensions_events_scheduler::BeforeToolCallAdvisorRegistry::new(db.clone(), None),
@@ -3738,6 +3753,7 @@ async fn run_server() -> anyhow::Result<()> {
         passwords_state,
         passwords_agent_state,
         agent_approvals_state,
+        agent_object_access_state,
         extensions_state,
         extensions_curator_queue_state,
         extensions_dictation_state,

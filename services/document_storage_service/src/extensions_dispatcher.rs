@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use chrono::Utc;
+use entity_access_core::models::{EditAccessLevel, EntityType, ViewAccessLevel};
+use entity_access_core::ports::EntityAccessService;
 use extension_packages::activity_board::{
     ActivityBoard, BoardColumn, BoardEngine, ExecutorHealth, SessionActivity,
 };
@@ -17,12 +19,16 @@ use extension_packages::agent_session_inspector::{
     ToolCall as InspectorToolCall,
 };
 use extension_packages::agent_traces::{AgentTraces, ToolCall as TracesToolCall, scrub_text};
+use extension_packages::open_design;
 use extension_packages::russian_glossary::{LocalGlossaryStore, RussianGlossary, SourceKind};
 use extensions::compose::BuiltinCatalog;
 use extensions::compose::dispatch::{HandlerCall, PackageToolHandler, ToolDispatcher};
 use extensions::domain::models::ErrorCode;
 use extensions::inbound::agent_tools::ports::PackageToolResult;
+use model_owner::Owner;
+use rox_db_client::document::ConditionalSave;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
+use s3_key::build_cloud_storage_bucket_document_key;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
@@ -34,6 +40,7 @@ use crate::extensions_runtime::{
     load_projected_journal_raw, load_session_snapshot_json, load_task_snapshot_json,
     load_visible_sessions_json,
 };
+use crate::service::s3::S3;
 
 fn map_error_code(raw: &str) -> ErrorCode {
     ErrorCode::parse(raw).unwrap_or(ErrorCode::InvalidInput)
@@ -385,6 +392,26 @@ const LIVE_SERVER_TOOLS: &[(&str, &str, &str)] = &[
         "inspect-session",
         "toolInspectSession",
     ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_CHOOSE_TEMPLATE,
+        open_design::HANDLER_CHOOSE_TEMPLATE,
+    ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_CREATE_DECK,
+        open_design::HANDLER_CREATE_DECK,
+    ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_READ_DECK,
+        open_design::HANDLER_READ_DECK,
+    ),
+    (
+        open_design::PACKAGE_ID,
+        open_design::TOOL_EDIT_DECK,
+        open_design::HANDLER_EDIT_DECK,
+    ),
 ];
 
 type ToolHandlerFactory = fn(&PgPool) -> Arc<dyn PackageToolHandler>;
@@ -427,6 +454,18 @@ const TOOL_HANDLER_REGISTRY: &[ToolHandlerRegistration] = &[
         handler_name: "toolInspectSession",
         build: |pool| Arc::new(SessionInspectorToolHandler { pool: pool.clone() }),
     },
+    ToolHandlerRegistration {
+        package_id: open_design::PACKAGE_ID,
+        contribution_id: open_design::TOOL_CHOOSE_TEMPLATE,
+        handler_name: open_design::HANDLER_CHOOSE_TEMPLATE,
+        build: |_pool| Arc::new(OpenDesignTool::ChooseTemplate),
+    },
+    ToolHandlerRegistration {
+        package_id: open_design::PACKAGE_ID,
+        contribution_id: open_design::TOOL_CREATE_DECK,
+        handler_name: open_design::HANDLER_CREATE_DECK,
+        build: |_pool| Arc::new(OpenDesignTool::CreateDeck),
+    },
 ];
 
 /// Attachment outcome for one entry in `LIVE_SERVER_TOOLS`.
@@ -465,6 +504,14 @@ impl ToolAttachReport {
     }
 }
 
+fn is_deck_file_tool(package_id: &str, contribution_id: &str) -> bool {
+    package_id == open_design::PACKAGE_ID
+        && matches!(
+            contribution_id,
+            open_design::TOOL_READ_DECK | open_design::TOOL_EDIT_DECK
+        )
+}
+
 fn find_tool_handler_factory(
     package_id: &str,
     contribution_id: &str,
@@ -480,28 +527,37 @@ fn find_tool_handler_factory(
         .map(|spec| spec.build)
 }
 
-/// Build the `ToolDispatcher` and return a per-tool attachment report for `LIVE_SERVER_TOOLS`.
+fn build_allowed_tools(include_deck_files: bool) -> Vec<String> {
+    let mut allowed = Vec::new();
+    for &(package_id, contribution_id, handler_name) in LIVE_SERVER_TOOLS {
+        let in_server_entries = extension_packages::find_server_entry(package_id)
+            .is_some_and(|server_entry| server_entry.handlers.contains(&handler_name));
+        let available = find_tool_handler_factory(package_id, contribution_id, handler_name)
+            .is_some()
+            || (include_deck_files && is_deck_file_tool(package_id, contribution_id));
+        if in_server_entries && available {
+            allowed.push(format!("{package_id}/{contribution_id}"));
+        }
+    }
+    allowed
+}
+
+/// Build the `ToolDispatcher` and return a per-tool attachment report for pool/pure `LIVE_SERVER_TOOLS`.
 pub fn build_tool_dispatcher_with_report(
     pool: PgPool,
     catalog: &BuiltinCatalog,
 ) -> (Arc<ToolDispatcher>, ToolAttachReport) {
     let entries = catalog.current_tool_entries();
-    let mut allowed = Vec::new();
-    for &(package_id, contribution_id, handler_name) in LIVE_SERVER_TOOLS {
-        let in_server_entries = extension_packages::find_server_entry(package_id)
-            .is_some_and(|server_entry| server_entry.handlers.contains(&handler_name));
-        let has_factory =
-            find_tool_handler_factory(package_id, contribution_id, handler_name).is_some();
-        if in_server_entries && has_factory {
-            allowed.push(format!("{package_id}/{contribution_id}"));
-        }
-    }
+    let allowed = build_allowed_tools(false);
 
     let mut dispatcher = ToolDispatcher::new(entries, allowed);
     let mut report = ToolAttachReport {
-        entries: Vec::with_capacity(LIVE_SERVER_TOOLS.len()),
+        entries: Vec::with_capacity(TOOL_HANDLER_REGISTRY.len()),
     };
     for &(package_id, contribution_id, handler_name) in LIVE_SERVER_TOOLS {
+        if is_deck_file_tool(package_id, contribution_id) {
+            continue;
+        }
         let in_server_entries = extension_packages::find_server_entry(package_id)
             .is_some_and(|server_entry| server_entry.handlers.contains(&handler_name));
         let factory = find_tool_handler_factory(package_id, contribution_id, handler_name);
@@ -529,8 +585,267 @@ pub fn build_tool_dispatcher_with_report(
 }
 
 /// Build the `ToolDispatcher` from the verified catalog and `extension_packages::SERVER_ENTRIES`.
-pub fn build_tool_dispatcher(pool: PgPool, catalog: &BuiltinCatalog) -> Arc<ToolDispatcher> {
-    build_tool_dispatcher_with_report(pool, catalog).0
+pub fn build_tool_dispatcher<E>(
+    pool: PgPool,
+    catalog: &BuiltinCatalog,
+    s3: Arc<S3>,
+    access: Arc<E>,
+) -> Arc<ToolDispatcher>
+where
+    E: EntityAccessService + Send + Sync + 'static,
+{
+    let entries = catalog.current_tool_entries();
+    let allowed = build_allowed_tools(true);
+    let mut dispatcher = ToolDispatcher::new(entries, allowed);
+    for spec in TOOL_HANDLER_REGISTRY {
+        let in_server_entries = extension_packages::find_server_entry(spec.package_id)
+            .is_some_and(|server_entry| server_entry.handlers.contains(&spec.handler_name));
+        if in_server_entries {
+            dispatcher.attach(spec.package_id, spec.contribution_id, (spec.build)(&pool));
+        }
+    }
+    let deck_files = DeckFiles {
+        db: pool,
+        s3,
+        access,
+    };
+    dispatcher.attach(
+        open_design::PACKAGE_ID,
+        open_design::TOOL_READ_DECK,
+        Arc::new(DeckTool {
+            files: deck_files.clone(),
+            edit: false,
+        }),
+    );
+    dispatcher.attach(
+        open_design::PACKAGE_ID,
+        open_design::TOOL_EDIT_DECK,
+        Arc::new(DeckTool {
+            files: deck_files,
+            edit: true,
+        }),
+    );
+    Arc::new(dispatcher)
+}
+
+/// The stored file of an Open Design deck, read and saved as the person, the
+/// way `PUT /documents/{id}/file` saves it: a new version only on top of the
+/// version that was read.
+struct DeckFiles<E> {
+    db: PgPool,
+    s3: Arc<S3>,
+    access: Arc<E>,
+}
+
+impl<E> Clone for DeckFiles<E> {
+    fn clone(&self) -> Self {
+        Self {
+            db: self.db.clone(),
+            s3: self.s3.clone(),
+            access: self.access.clone(),
+        }
+    }
+}
+
+/// The latest version of a deck document.
+struct DeckFile {
+    version: i64,
+    html: String,
+}
+
+fn deck_tool_error(message: impl Into<String>) -> PackageToolResult {
+    PackageToolResult {
+        text: message.into(),
+        data: None,
+    }
+}
+
+impl<E: EntityAccessService + Send + Sync + 'static> DeckFiles<E> {
+    /// The deck's latest version, when the person may view (or with `edit`,
+    /// edit) it and it is an Open Design deck. Any other document is
+    /// `not_found`, so a call learns nothing about it.
+    async fn read(
+        &self,
+        user: &RoxUserIdStr<'static>,
+        document_id: &str,
+        edit: bool,
+    ) -> Result<DeckFile, ErrorCode> {
+        let access = if edit {
+            self.access
+                .generate_entity_access_receipt::<EditAccessLevel>(
+                    &user.0,
+                    None,
+                    document_id,
+                    EntityType::Document,
+                )
+                .await
+                .map(drop)
+        } else {
+            self.access
+                .generate_entity_access_receipt::<ViewAccessLevel>(
+                    &user.0,
+                    None,
+                    document_id,
+                    EntityType::Document,
+                )
+                .await
+                .map(drop)
+        };
+        access.map_err(|_| ErrorCode::NotFound)?;
+        let row = sqlx::query(
+            r#"SELECT d.owner, (
+                   SELECT i.id FROM "DocumentInstance" i
+                   WHERE i."documentId" = d.id
+                   ORDER BY i."createdAt" DESC, i.id DESC LIMIT 1
+               ) AS version
+               FROM "Document" d
+               WHERE d.id = $1 AND d."deletedAt" IS NULL AND d."fileType" = $2"#,
+        )
+        .bind(document_id)
+        .bind(open_design::DECK_FILE_TYPE)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|_| ErrorCode::HostUnavailable)?
+        .ok_or(ErrorCode::NotFound)?;
+        let owner: String = row
+            .try_get("owner")
+            .map_err(|_| ErrorCode::HostUnavailable)?;
+        let owner = Owner::from_principal_str(&owner).map_err(|_| ErrorCode::HostUnavailable)?;
+        let version: i64 = row
+            .try_get::<Option<i64>, _>("version")
+            .map_err(|_| ErrorCode::HostUnavailable)?
+            .ok_or(ErrorCode::NotFound)?;
+        let key = build_cloud_storage_bucket_document_key(&owner, document_id, version);
+        let bytes = self
+            .s3
+            .get_document(&key)
+            .await
+            .map_err(|_| ErrorCode::HostUnavailable)?;
+        // The text map holds a range per byte of text; a deck is far smaller.
+        if bytes.len() > open_design::MAX_DECK_BYTES {
+            return Err(ErrorCode::InvalidInput);
+        }
+        let html = String::from_utf8(bytes).map_err(|_| ErrorCode::InvalidInput)?;
+        Ok(DeckFile { version, html })
+    }
+
+    /// Stores `html` as the version after `expected`, or `Err(latest)` when
+    /// the deck was saved in between.
+    async fn save(
+        &self,
+        document_id: &str,
+        expected: i64,
+        html: String,
+    ) -> Result<Result<i64, i64>, ErrorCode> {
+        let saved =
+            rox_db_client::document::save_document_if_latest(&self.db, document_id, expected)
+                .await
+                .map_err(|_| ErrorCode::HostUnavailable)?;
+        let (version, owner) = match saved {
+            ConditionalSave::Saved {
+                document_version_id,
+                owner,
+            } => (document_version_id, owner),
+            ConditionalSave::Conflict { latest } => return Ok(Err(latest)),
+        };
+        let key = build_cloud_storage_bucket_document_key(&owner, document_id, version);
+        if let Err(error) = self.s3.upload_document(&key, html.into_bytes()).await {
+            tracing::error!(error = ?error, "unable to upload the edited deck");
+            // Never leave a version that has no file behind.
+            if let Err(error) = rox_db_client::document::delete_document_version(
+                &self.db,
+                document_id,
+                version,
+                open_design::DECK_FILE_TYPE,
+            )
+            .await
+            {
+                tracing::error!(error = ?error, "unable to delete the deck version without a file");
+            }
+            return Err(ErrorCode::HostUnavailable);
+        }
+        Ok(Ok(version))
+    }
+}
+
+/// `read-deck` and `edit-deck` of `rox.open-design`.
+struct DeckTool<E> {
+    files: DeckFiles<E>,
+    edit: bool,
+}
+
+#[async_trait::async_trait]
+impl<E: EntityAccessService + Send + Sync + 'static> PackageToolHandler for DeckTool<E> {
+    async fn call(&self, call: HandlerCall<'_>) -> Result<PackageToolResult, ErrorCode> {
+        let document_id =
+            open_design::deck_document_id(call.input).map_err(|_| ErrorCode::InvalidInput)?;
+        if !self.edit {
+            let deck = self.files.read(call.user_id, &document_id, false).await?;
+            let output = open_design::read_deck_output(&document_id, deck.version, &deck.html);
+            return Ok(tool_result(output.text, output.data));
+        }
+        let expected =
+            open_design::deck_version(call.input).map_err(|_| ErrorCode::InvalidInput)?;
+        let replacements =
+            open_design::deck_replacements(call.input).map_err(|_| ErrorCode::InvalidInput)?;
+        let deck = self.files.read(call.user_id, &document_id, true).await?;
+        if deck.version != expected {
+            return Ok(deck_tool_error(format!(
+                "The deck is at version {}, not {expected}; nothing was saved. Call read-deck and repeat the change.",
+                deck.version
+            )));
+        }
+        let html = match open_design::replace_text(&deck.html, &replacements) {
+            Ok(html) => html,
+            // The model fixes its quote; nothing was saved.
+            Err(error) => return Ok(deck_tool_error(open_design::edit_error_text(&error))),
+        };
+        // A timed-out call must not stop between recording the version and
+        // uploading its file (or removing the version again).
+        let files = self.files.clone();
+        let id = document_id.clone();
+        let saved = tokio::spawn(async move { files.save(&id, expected, html).await })
+            .await
+            .map_err(|_| ErrorCode::HostUnavailable)??;
+        match saved {
+            Ok(version) => {
+                let output =
+                    open_design::edit_deck_output(&document_id, version, replacements.len());
+                Ok(tool_result(output.text, output.data))
+            }
+            Err(latest) => Ok(deck_tool_error(format!(
+                "The deck was saved as version {latest} while this change was made; nothing was saved. Call read-deck and repeat the change."
+            ))),
+        }
+    }
+}
+
+/// The pure `rox.open-design` tools: no host data in or out.
+#[derive(Clone, Copy)]
+enum OpenDesignTool {
+    ChooseTemplate,
+    CreateDeck,
+}
+
+impl OpenDesignTool {
+    fn id(self) -> &'static str {
+        match self {
+            Self::ChooseTemplate => open_design::TOOL_CHOOSE_TEMPLATE,
+            Self::CreateDeck => open_design::TOOL_CREATE_DECK,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl PackageToolHandler for OpenDesignTool {
+    async fn call(&self, call: HandlerCall<'_>) -> Result<PackageToolResult, ErrorCode> {
+        let output = match self {
+            Self::ChooseTemplate => open_design::choose_template(call.input),
+            Self::CreateDeck => open_design::create_deck(call.input),
+        }
+        .map_err(|_| ErrorCode::InvalidInput)?;
+        Ok(tool_result(output.text, output.data))
+    }
 }
 
 fn caller(user_id: &str) -> Result<RoxUserIdStr<'static>, RuntimeError> {

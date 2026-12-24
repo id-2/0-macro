@@ -166,7 +166,8 @@ export type RuntimeExtensionEntry = ExtensionEntry & {
 };
 
 /** A workspace object reference the host mints. Packages never build one from an id. */
-export type ObjectRef = SdkObjectRef;
+export type ObjectRef<T extends SdkObjectType = SdkObjectType> =
+  SdkObjectRef<T>;
 
 export type ExtensionRuntimeState =
   | 'disabled'

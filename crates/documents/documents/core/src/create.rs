@@ -30,6 +30,33 @@ use crate::ports::markdown::{
 use crate::ports::mentions::DocumentMentionTrackingPort;
 use crate::response::CreateDocumentResponseData;
 
+/// `extension`, lower-cased and without a leading dot, when it can be the
+/// file type of a document provider: 1 to 32 of `a-z 0-9 + . _ -`, starting
+/// with a letter or digit (the manifest rule), so a compound type such as
+/// `acme.deckpack` named by the caller is kept whole.
+pub fn provider_file_type(extension: &str) -> Option<String> {
+    let extension = extension.trim_start_matches('.').to_ascii_lowercase();
+    let mut chars = extension.chars();
+    let valid = extension.len() <= 32
+        && chars
+            .next()
+            .is_some_and(|first| first.is_ascii_lowercase() || first.is_ascii_digit())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "+._-".contains(c));
+    valid.then_some(extension)
+}
+
+/// Splits a file name whose extension Rox does not know into its name and
+/// that extension as a [`provider_file_type`], such as `Pitch.oddeck` into
+/// `Pitch` and `oddeck`. None when there is no such extension or nothing
+/// before it. Only the last segment is taken: from the name alone `a.b.c`
+/// cannot tell a compound type from a dotted name, so a compound type is
+/// kept only when the caller names it.
+pub fn extension_file_type(file_name: &str) -> Option<(&str, String)> {
+    let (name, extension) = file_name.rsplit_once('.')?;
+    let extension = provider_file_type(extension)?;
+    (!name.trim().is_empty()).then_some((name, extension))
+}
+
 /// Common metadata for a document that has not been created yet.
 #[derive(Debug, Clone)]
 pub struct NewDocumentMetadata {
@@ -69,6 +96,7 @@ impl NewDocumentMetadata {
             sha: kind.sha,
             document_name: self.document_name,
             file_type: kind.file_type,
+            extension_file_type: None,
             project_id: self.project_id,
             team_id: kind.team_id,
             share_with_team: kind.share_with_team,

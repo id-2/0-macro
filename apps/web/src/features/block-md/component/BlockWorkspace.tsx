@@ -1,4 +1,9 @@
 import { t } from '@app/lib/i18n';
+import { openDocument } from '@core/component/LexicalMarkdown/component/core/BlockLink';
+import { openInNewSplitForMention } from '@core/util/openInNewSplit';
+import { throwOnErr } from '@core/util/result';
+import { searchClient } from '@service-search/client';
+import { useQuery } from '@tanstack/solid-query';
 import { Button, Input, Tabs } from '@ui';
 import type { LexicalEditor } from 'lexical';
 import {
@@ -7,10 +12,14 @@ import {
   createMemo,
   createSignal,
   For,
+  getOwner,
   type ParentProps,
+  runWithOwner,
   Show,
   useContext,
 } from 'solid-js';
+import { URL_PARAMS } from '../constants';
+import type { OutlineEdit } from './BlockLayouts';
 import { BlockProperties, type PropertyDraft } from './BlockProperties';
 import { BlockReferences } from './BlockReferences';
 import { BlockViews } from './BlockViews';
@@ -25,11 +34,17 @@ import {
 } from './block-data';
 import type { OutlineBlock } from './block-outline';
 import {
+  blockQueryRequest,
+  blockQueryRows,
+  WORKSPACE_ROW_LIMIT,
+} from './block-query';
+import {
   type BlockViewConfig,
   type BlockViewRow,
   type CardPosition,
   defaultBlockViewConfig,
 } from './block-views';
+import { $outlineOptions, applyOutlineChange } from './outline-edit';
 import { WorkspacePresence } from './WorkspacePresence';
 
 const EditContext = createContext<(row: OutlineBlock) => void>();
@@ -94,11 +109,45 @@ function WorkspacePanel(props: WorkspaceProps) {
     return editor.getEditorState().read($readWorkspace);
   });
   const showingViews = createMemo(() => !!config());
-  const rows = createMemo(() => {
+  const across = () => config()?.scope === 'workspace';
+  const request = createMemo(() => {
+    const current = config();
+    return current?.scope === 'workspace'
+      ? blockQueryRequest(current)
+      : undefined;
+  });
+  const remote = useQuery(() => ({
+    queryKey: ['block-md', 'block-query', request()],
+    queryFn: async () =>
+      await throwOnErr(
+        async () => await searchClient.searchBlocks(request() ?? {})
+      ),
+    enabled: !!request(),
+    // Access can be revoked at any time; the service checks it on each read.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  }));
+  const rows = createMemo((): BlockViewRow[] => {
     const current = props.rows;
     if (!showingViews()) return [];
+    if (across())
+      return remote.isSuccess ? blockQueryRows(remote.data.items) : [];
     return editor.getEditorState().read(() => current.map($projectRow));
   });
+  // Opening reads the panel this view sits in from the component's context.
+  const owner = getOwner();
+  function open(row: BlockViewRow) {
+    const { source, id } = row;
+    if (!source || !id) return props.onOpen(row);
+    runWithOwner(owner, () =>
+      openDocument(
+        'md',
+        source.documentId,
+        { [URL_PARAMS.nodeId]: id },
+        openInNewSplitForMention(false, true)
+      )
+    );
+  }
   const canEdit = () =>
     props.canEdit && props.allowLinks && editor.isEditable();
   const changed = () =>
@@ -146,6 +195,41 @@ function WorkspacePanel(props: WorkspaceProps) {
       target?.focus({ preventScroll: true });
     });
   }
+  /** Sets one property, keeping its type; a property the block lacks is
+   * added as text. */
+  function setField(row: BlockViewRow, name: string, value: string) {
+    const before = editor.getEditorState().read(() => $readProperties(row));
+    if (!before) {
+      setWarning('markdownEditor.wsChanged');
+      return;
+    }
+    const fields = before.fields.some((f) => f.name === name)
+      ? before.fields.map((f) => (f.name === name ? { ...f, value } : f))
+      : [...before.fields, { name, type: 'text' as const, value }];
+    if (
+      !editBlockData(editor, canEdit, {
+        kind: 'properties',
+        row,
+        before,
+        value: { ...before, fields },
+      })
+    )
+      setWarning('markdownEditor.wsChanged');
+  }
+  const outline: OutlineEdit = {
+    // Generation marks the editor read-only for a while; offer no moves then.
+    options: (row) =>
+      canEdit() &&
+      editor.getRootElement()?.getAttribute('aria-readonly') !== 'true'
+        ? editor.getEditorState().read(() => $outlineOptions(row))
+        : undefined,
+    move: (row, direction) => {
+      if (
+        !applyOutlineChange(editor, canEdit, { type: 'move', row, direction })
+      )
+        setWarning('markdownEditor.wsChanged');
+    },
+  };
   function move(row: BlockViewRow, value: CardPosition) {
     if (!editBlockData(editor, canEdit, { kind: 'move', row, value }))
       setWarning('markdownEditor.wsChanged');
@@ -363,6 +447,24 @@ function WorkspacePanel(props: WorkspaceProps) {
               </Show>
             </div>
           </Show>
+          <Show when={across() && remote.isError}>
+            <p role="alert" class="text-xs text-failure-ink">
+              {t('markdownEditor.viewScopeFailed')}
+            </p>
+          </Show>
+          <Show
+            when={
+              across() &&
+              remote.isSuccess &&
+              remote.data.items.length >= WORKSPACE_ROW_LIMIT
+            }
+          >
+            <p class="text-xs text-ink-muted">
+              {t('markdownEditor.viewScopeTruncated', {
+                count: WORKSPACE_ROW_LIMIT,
+              })}
+            </p>
+          </Show>
           <Show when={warning()}>
             {(message) => (
               <p role="alert" class="text-xs text-failure-ink">
@@ -392,9 +494,11 @@ function WorkspacePanel(props: WorkspaceProps) {
                 setConfig(next);
                 setDeleting(false);
               }}
-              onOpen={props.onOpen}
-              onEdit={props.canEdit ? edit : undefined}
-              onMove={props.canEdit ? move : undefined}
+              onOpen={open}
+              onEdit={props.canEdit && !across() ? edit : undefined}
+              onMove={props.canEdit && !across() ? move : undefined}
+              onField={props.canEdit && !across() ? setField : undefined}
+              outline={props.canEdit && !across() ? outline : undefined}
             />
           )}
         </Show>
@@ -405,13 +509,14 @@ function WorkspacePanel(props: WorkspaceProps) {
             <BlockProperties
               draft={entry}
               onCancel={closeProperties}
-              onSave={(value, template) => {
+              onSave={(value, template, parent) => {
                 const ok = editBlockData(editor, canEdit, {
                   kind: 'properties',
                   row: entry.row,
                   before: entry.data,
                   value,
                   template: template ? entry.workspace : undefined,
+                  extends: parent,
                 });
                 if (ok) closeProperties();
                 return ok;

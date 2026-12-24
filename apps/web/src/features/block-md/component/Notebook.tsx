@@ -38,6 +38,7 @@ import { useMarkdownDocument } from '../context/markdown-document-context';
 import { useGuideLayout } from '../guide-mode';
 import { createEnterOwningControl } from '../util/createEnterOwningControl';
 import { markdownWideMode } from '../wide-mode';
+import { registerBlockObjectCommands } from './block-object-commands';
 import { DocumentDiscussion } from './DocumentDiscussion';
 import { InlineTaskGithubPullRequests } from './InlineTaskGithubPullRequests';
 import { InlineTaskProperties } from './InlineTaskProperties';
@@ -291,6 +292,19 @@ export function Notebook(props: {
           toggleStateDebugger: () =>
             setShowLexicalStateDebugger((prev) => !prev),
         }
+      )
+    );
+    onCleanup(() => group.dispose());
+  });
+  createEffect(() => {
+    const currentScopeId = scopeId();
+    if (!currentScopeId) return;
+    const group = untrack(() =>
+      registerBlockObjectCommands(
+        currentScopeId,
+        () => md.editor,
+        () => props.documentId,
+        editorHasFocus
       )
     );
     onCleanup(() => group.dispose());

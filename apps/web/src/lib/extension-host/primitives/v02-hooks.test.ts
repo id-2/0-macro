@@ -316,6 +316,45 @@ describe('activation-bound package policy', () => {
     expect(opened).toEqual(['a']);
   });
 
+  it('creates documents only of declared file types with documents.write', async () => {
+    const rights = new Set<Capability>(['documents.write']);
+    const { input, grants } = fixture(() => rights);
+    const created: string[] = [];
+    const host = createPackageHost({
+      ...input,
+      manifest: {
+        ...input.manifest,
+        permissions: [
+          ...input.manifest.permissions,
+          { capability: 'documents.write', reasonKey: 'test' },
+        ],
+      },
+      createsFileTypes: ['oddeck'],
+      createDocument: async (request) => {
+        created.push(`${request.name}.${request.fileType}`);
+        return { type: 'document', id: 'doc-1', title: request.name };
+      },
+    });
+    const bytes = new Uint8Array([60]);
+    const create = (fileType: string, name = ' Deck ') =>
+      host.documents!.create({ name, fileType, bytes });
+
+    await expect(create('oddeck')).rejects.toMatchObject(denied);
+    grants.push('documents.write');
+    await expect(create('md')).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(create('oddeck', '  ')).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    await expect(create('oddeck')).resolves.toEqual({
+      type: 'document',
+      id: 'doc-1',
+      title: 'Deck',
+    });
+    expect(created).toEqual(['Deck.oddeck']);
+    // Without a creating provider there is no Host.documents at all.
+    expect(createPackageHost(input).documents).toBeUndefined();
+  });
+
   it('rechecks session write policy on the standalone card answer endpoint', async () => {
     const rights = new Set<Capability>();
     const { host, requests, input } = fixture();
