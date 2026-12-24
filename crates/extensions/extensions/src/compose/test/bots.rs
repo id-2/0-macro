@@ -17,7 +17,8 @@ use crate::domain::bot_template::{
     BotChanges, BotContents, BotPart, BotTemplateInstaller, CreateBotError, CreatedBot, NewBot,
 };
 use crate::domain::models::{
-    Application, ErrorCode, OperationId, PlanDigest, PortError, ReleaseFacts, UserId,
+    Application, ApplyOutcome, Change, ChangeKind, ErrorCode, OperationId, PlanDigest, PortError,
+    ProfileOwner, ReleaseFacts, UserId,
 };
 use crate::inbound::agent_tools::ports as agent_ports;
 
@@ -223,4 +224,59 @@ async fn an_agent_cannot_apply_a_bot_template_and_its_person_can(pool: PgPool) {
         bots.get(bot_id).contents.instructions,
         "Sort new mail by sender."
     );
+}
+
+/// Two of a person's profiles have a lock each, so only the lock on the person keeps these installs apart.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn installs_confirmed_at_once_in_two_profiles_make_one_bot(pool: PgPool) {
+    const OWNER: &str = "macro|bot-owner@example.com";
+    insert_user(&pool, OWNER, 71).await;
+    let bots = FakeBots::default();
+    let platform = bot_platform(&pool, "1.0.0", inbox_template(), &bots);
+    let owner = person(OWNER);
+    let second = platform
+        .lifecycle()
+        .create_profile(
+            &owner,
+            ProfileOwner::Personal {
+                user_id: UserId::new(OWNER),
+            },
+            "Second",
+        )
+        .await
+        .unwrap();
+
+    let install = async |profile_id| -> ApplyOutcome {
+        let change = Change {
+            kind: ChangeKind::Install,
+            package_id: pkg(PKG_INBOX_BOT),
+            version: None,
+            parts: None,
+            capabilities: None,
+            settings: None,
+            ttl: None,
+            bot: None,
+        };
+        let plan = platform
+            .lifecycle()
+            .plan(&owner, profile_id, vec![change])
+            .await
+            .unwrap();
+        platform
+            .consent()
+            .consent(&authority_person(OWNER), plan.plan_id, plan.digest.clone())
+            .await
+            .unwrap();
+        platform
+            .lifecycle()
+            .apply(&owner, plan.plan_id, &plan.digest)
+            .await
+            .unwrap()
+    };
+    let (first, other) = tokio::join!(install(None), install(Some(second.id)));
+
+    assert_eq!(first.application, Application::Applied, "{first:?}");
+    assert_eq!(other.application, Application::Applied, "{other:?}");
+    assert_eq!(first.bot_id, other.bot_id);
+    assert_eq!(bots.count(), 1);
 }

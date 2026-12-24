@@ -1098,6 +1098,10 @@ impl LifecycleStore for PgLifecycleStore {
         bot_origins::of_user(tx, user_id).await
     }
 
+    async fn lock_bot_installs(&self, tx: &mut PgTx, user_id: &UserId) -> Result<(), PortError> {
+        bot_origins::lock_installs(tx, user_id).await
+    }
+
     async fn bot_origin(
         &self,
         tx: &mut PgTx,

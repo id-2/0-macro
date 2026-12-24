@@ -42,7 +42,7 @@ function loaded<T>(data: Accessor<T>): Loadable<T> {
 
 /**
  * The bot part of the service in memory: a plan names what is connected, a
- * plan makes one bot however often it is applied, and a taken tag gets a
+ * template makes one bot however often it is installed, and a taken tag gets a
  * suffix. Records calls for assertions.
  */
 export function createFakeBots(
@@ -144,6 +144,9 @@ export function createFakeBots(
   function create(planId: string) {
     const stored = plans.get(planId);
     if (!stored) throw new Error(`no plan ${planId}`);
+    stored.botId ??= installed().find(
+      ({ templateId }) => templateId === stored.change.packageId
+    )?.botId;
     if (!stored.botId) {
       const { change } = stored;
       const template = templates().find(({ id }) => id === change.packageId);

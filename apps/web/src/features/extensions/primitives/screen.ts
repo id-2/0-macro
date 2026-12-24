@@ -47,6 +47,8 @@ export type ExtensionsHost = {
   openConnections(packageId: string): void;
   /** Opens the profile of one of the person's bots. */
   openBot(botId: string, tab?: 'settings'): void;
+  /** Opens the person's own chat with one of their bots. */
+  openBotChat(botId: string): void;
   /** Says that a bot was created, with its tag when it is known. */
   announceBot(name: string, handle: string | undefined): void;
   /** Reloads the client so a pending release activates. */
@@ -77,6 +79,7 @@ export type ExtensionsScreen = {
   profile: ProfileSelection;
   bots: BotStore;
   openBot: ExtensionsHost['openBot'];
+  openBotChat: ExtensionsHost['openBotChat'];
   browse: BrowseState;
   detail: Accessor<DetailView>;
   change: ChangeFlow;
@@ -163,7 +166,7 @@ export function createExtensionsScreen(
     },
     (bot) => {
       host.announceBot(bot.name, bot.handle);
-      host.openBot(bot.id);
+      host.openBotChat(bot.id);
     }
   );
 
@@ -240,6 +243,7 @@ export function createExtensionsScreen(
     profile,
     bots,
     openBot: host.openBot,
+    openBotChat: host.openBotChat,
     browse,
     detail,
     change,

@@ -91,6 +91,17 @@ pub(super) async fn of_user(tx: &mut PgTx, user_id: &UserId) -> Result<Vec<BotOr
     .collect()
 }
 
+pub(super) async fn lock_installs(tx: &mut PgTx, user_id: &UserId) -> Result<(), PortError> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('bot-template-install:' || $1::text, 0))",
+        user_id.as_str()
+    )
+    .fetch_one(tx.connection())
+    .await
+    .map_err(port)?;
+    Ok(())
+}
+
 pub(super) async fn lock(
     tx: &mut PgTx,
     user_id: &UserId,

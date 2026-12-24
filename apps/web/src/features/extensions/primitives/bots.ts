@@ -46,6 +46,8 @@ export type BotInstallView =
   | { t: 'error'; failure: ExtensionFailure }
   /** The catalog does not offer this template, or no longer does. */
   | { t: 'withdrawn' }
+  /** The person has bots made from it already; adding it again makes no other. */
+  | { t: 'owned'; template: BotTemplate; bots: InstalledBot[] }
   | { t: 'planning'; template: BotTemplate }
   | { t: 'limit'; template: BotTemplate }
   | { t: 'review'; template: BotTemplate; bot: BotPreview }
@@ -68,8 +70,6 @@ export type BotStore = {
   /** Whether an automation of the template on the screen waits for an event
    *  that isn't on for the person, so it would never run. */
   isHeldBack(automationId: string): boolean;
-  /** Bots already made from the template on the screen. */
-  copies: Accessor<InstalledBot[]>;
   /** Reads the plan again: after a failure, a freed slot or a new connection. */
   plan(): void;
   confirm(): Promise<void>;
@@ -94,9 +94,9 @@ export type BotUpdates = {
 const LIMIT = 'bot_limit_reached';
 
 /**
- * An apply whose answer may have been lost must never be followed by a new
- * plan, which would make a second bot. Such a failure reads as `unreachable`,
- * so the flow offers to ask about the same plan again.
+ * An apply whose answer may have been lost is asked about again, never planned
+ * anew: only the same plan can say how it ended. Such a failure reads as
+ * `unreachable`, so the flow offers to check.
  */
 function askAgainWhenUnsure(
   source: ExtensionsSource
@@ -211,6 +211,12 @@ export function createBotStore(
       return failure ? { t: 'error', failure } : { t: 'loading' };
     }
     const phase = flow.phase();
+    const owned = installed().filter((bot) => bot.templateId === open.id);
+    // Not while a plan is carried out: the bot it makes is opened when it ends.
+    const undecided =
+      phase.t === 'closed' || phase.t === 'planning' || phase.t === 'review';
+    if (owned.length > 0 && undecided)
+      return { t: 'owned', template: open, bots: owned };
     switch (phase.t) {
       case 'closed':
       case 'planning':
@@ -290,8 +296,6 @@ export function createBotStore(
     isHeldBack: (automationId) =>
       !bots.taskDates() &&
       waitsForTaskDate(input.templateId() ?? '', automationId),
-    copies: () =>
-      installed().filter((bot) => bot.templateId === input.templateId()),
     plan,
     confirm,
     checkStatus,

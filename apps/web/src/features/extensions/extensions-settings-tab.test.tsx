@@ -57,6 +57,9 @@ vi.mock('@queries/extensions/client', () => ({
 vi.mock('@app/features/bot-profile/open-bot-profile', () => ({
   useOpenBotProfile: () => vi.fn(),
 }));
+vi.mock('@app/features/agent-dms/open-agent-dm', () => ({
+  useOpenAgentDm: () => ({ open: vi.fn(), pending: () => false }),
+}));
 vi.mock('./queries/bots', () => ({
   createBotsSource: () => createFakeBots().bots,
 }));

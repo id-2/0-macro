@@ -1,3 +1,4 @@
+import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
 import { useOpenBotProfile } from '@app/features/bot-profile/open-bot-profile';
 import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
 import { launchPackageFirstRun } from '@app/lib/extension-host/extension-host';
@@ -61,6 +62,7 @@ export const ExtensionsRouteView = withAuth(() => {
   const navigate = useNavigate();
   const extensionHost = useOptionalExtensionHost();
   const openBot = useOpenBotProfile();
+  const agentDm = useOpenAgentDm();
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),
@@ -118,6 +120,8 @@ export const ExtensionsRouteView = withAuth(() => {
                       : t('extensions.bots_readyUntagged', { name })
                   ),
                 openBot,
+                openBotChat: (botId) =>
+                  fireAndForget(agentDm.open(botId), 'extensions'),
                 restart: () => window.location.reload(),
                 isSuspended: (packageId) =>
                   extensionHost?.health(packageId)?.state === 'suspended',

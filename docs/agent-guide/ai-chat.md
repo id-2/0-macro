@@ -2792,8 +2792,11 @@ Bots** ([bots guide](../guides/bots.md)).
   fills the message field), ready automations (**Set up** makes one that is
   off) and ready bots (**View**). One that needs an app shows **Connect**.
 - **Ready-made bots** are in the extensions gallery under **Bots**. **Add bot**
-  makes a separate copy whose automations are all off. Later versions are
-  offered part by part under **Bot updates** and never applied by themselves.
+  makes a bot of the person's own, with all its automations off, and opens the
+  chat with it. A template they have already shows **You have it** and leads to
+  that bot's chat (**View**, then **Open chat**); it makes no second bot. Later
+  versions are offered part by part under **Bot updates** and never applied by
+  themselves.
 - **The model** is chosen by Rox and shown nowhere, including to agents. A
   bot's session has no model picker, and a program that asks for another model
   gets an error or the same model.

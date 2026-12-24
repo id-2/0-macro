@@ -77,6 +77,7 @@ it.each([false, true])(
           openConnections() {},
           announceBot() {},
           openBot() {},
+          openBotChat() {},
           restart() {},
         },
         guideEnabled
