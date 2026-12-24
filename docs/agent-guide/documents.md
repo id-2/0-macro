@@ -438,9 +438,11 @@ move actions, and every other view shows the new order.
 
 **Graph of links** draws the blocks that link to another shown block, with
 an arrow for each link, and counts the blocks without links; it lays out up
-to 200 linked blocks. **Pivot** counts blocks, or sums a number property
+to 200 linked blocks. It always shows the open document, whose links it reads,
+even in a view of all documents. **Pivot** counts blocks, or sums a number property
 (**Values**), by the values of one property in rows (**Rows by**) and another
 in columns (**Columns by**), with totals for each row, each column and all.
+It pages rows by 90 and columns by 24; totals always cover every shown block.
 
 On the whiteboard, drag a card by its handle or
 focus the handle and use arrow keys. Zoom and filtering are local. The card

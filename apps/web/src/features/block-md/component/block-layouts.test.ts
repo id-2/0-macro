@@ -28,7 +28,7 @@ import {
   timelineBars,
   viewDateField,
 } from './block-layouts';
-import { pivotTable } from './block-pivot';
+import { pivotPage, pivotTable } from './block-pivot';
 import {
   BLOCK_LAYOUTS,
   type BlockViewConfig,
@@ -382,6 +382,33 @@ describe('pivot', () => {
     expect(sum.cell('Ann', 'Done')).toBe(3.5);
     expect(sum.cell('Bob', 'Open')).toBe(0);
     expect(sum.total).toBe(6.5);
+  });
+
+  it('keeps cells apart whatever characters their values hold', () => {
+    const rows = [
+      row('a', { Owner: 'A\u0000B', Status: 'C' }),
+      row('b', { Owner: 'A', Status: 'B\u0000C' }),
+    ];
+    const count = pivotTable(rows, 'field:Owner', 'field:Status');
+    expect(count.cell('A\u0000B', 'C')).toBe(1);
+    expect(count.cell('A', 'B\u0000C')).toBe(1);
+  });
+
+  it('shows the last page when a filter leaves fewer values', () => {
+    const values = ['a', 'b', 'c', 'd', 'e'];
+    expect(pivotPage(values, 1, 2)).toEqual({
+      values: ['c', 'd'],
+      page: 1,
+      last: 2,
+      start: 2,
+    });
+    expect(pivotPage(values.slice(0, 3), 2, 2).values).toEqual(['c']);
+    expect(pivotPage([], 2, 2)).toEqual({
+      values: [],
+      page: 0,
+      last: 0,
+      start: 0,
+    });
   });
 });
 

@@ -55,6 +55,7 @@ export function BlockRuleEditor(props: {
   }
   const sort = draftColumn(initial.sort);
   const group = draftColumn(initial.group);
+  const pivotColumns = draftColumn(initial.columns ?? '');
   const [conditions, setConditions] = createSignal(
     (initial.rules?.conditions ?? []).map((c) => ({
       ...c,
@@ -130,6 +131,7 @@ export function BlockRuleEditor(props: {
       ...initial,
       sort: savedColumn(sort),
       group: savedColumn(group),
+      columns: savedColumn(pivotColumns) || undefined,
     };
     if (!next.sort) next.descending = false;
     if (rules.formulas.length || rules.conditions.length) next.rules = rules;

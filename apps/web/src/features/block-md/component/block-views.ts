@@ -65,6 +65,17 @@ export type BlockViewConfig = {
   measure?: string;
 };
 
+/**
+ * Whether the view reads blocks from every document. Links are stored in the
+ * document that holds them and the search service does not return them, so a
+ * graph always shows the open document.
+ */
+export function readsWorkspace(
+  config: Pick<BlockViewConfig, 'layout' | 'scope'> | undefined
+) {
+  return config?.scope === 'workspace' && config.layout !== 'graph';
+}
+
 export function defaultBlockViewConfig(): BlockViewConfig {
   return {
     layout: 'table',

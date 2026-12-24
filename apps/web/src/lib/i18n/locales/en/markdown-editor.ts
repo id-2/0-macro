@@ -158,8 +158,15 @@ export default {
   viewLanes: 'Lanes',
   viewMindMap: 'Mind map',
   viewGraph: 'Graph of links',
-  viewGraphUnlinked: 'Blocks without links: {{count}}',
-  viewGraphTruncated: 'Showing the first {{count}} linked blocks',
+  viewGraphUnlinked: {
+    one: '{{count}} block without links',
+    other: '{{count}} blocks without links',
+  },
+  viewGraphTruncated: {
+    one: 'Showing the first {{count}} linked block',
+    other: 'Showing the first {{count}} linked blocks',
+  },
+  viewGraphLinksTo: 'Links to: {{blocks}}',
   viewGraphEmpty:
     'No links between these blocks. Link blocks to see them here.',
   viewPivot: 'Pivot',
@@ -168,6 +175,12 @@ export default {
   viewPivotCount: 'Number of blocks',
   viewPivotSum: 'Sum of {{name}}',
   viewPivotTotal: 'Total',
+  viewPivotRowPage: 'Rows {{start}}–{{end}} of {{total}}',
+  viewPivotPreviousRows: 'Previous rows',
+  viewPivotNextRows: 'Next rows',
+  viewPivotColumnPage: 'Columns {{start}}–{{end}} of {{total}}',
+  viewPivotPreviousColumns: 'Previous columns',
+  viewPivotNextColumns: 'Next columns',
   viewMindMapHint:
     'Select a branch to move it in the outline. Alt with an arrow key moves it from the keyboard.',
   viewSearch: 'Search blocks and properties',

@@ -43,6 +43,7 @@ import {
   type BlockViewRow,
   type CardPosition,
   defaultBlockViewConfig,
+  readsWorkspace,
 } from './block-views';
 import { $outlineOptions, applyOutlineChange } from './outline-edit';
 import { WorkspacePresence } from './WorkspacePresence';
@@ -109,10 +110,10 @@ function WorkspacePanel(props: WorkspaceProps) {
     return editor.getEditorState().read($readWorkspace);
   });
   const showingViews = createMemo(() => !!config());
-  const across = () => config()?.scope === 'workspace';
+  const across = () => readsWorkspace(config());
   const request = createMemo(() => {
     const current = config();
-    return current?.scope === 'workspace'
+    return current && readsWorkspace(current)
       ? blockQueryRequest(current)
       : undefined;
   });

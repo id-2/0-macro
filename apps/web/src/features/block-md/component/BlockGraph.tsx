@@ -1,7 +1,7 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { Key } from '@solid-primitives/keyed';
 import { Scroll } from '@ui';
-import { createMemo, For, Show } from 'solid-js';
+import { createMemo, createUniqueId, For, Show } from 'solid-js';
 import type { LayoutProps } from './BlockLayouts';
 import { useBlockReferences } from './BlockReferences';
 import {
@@ -22,18 +22,38 @@ export function BlockGraph(
   const graph = createMemo(() =>
     graphOf(props.rows, references?.edges() ?? [])
   );
-  const layout = createMemo(() =>
-    graphLayout(
-      graph().nodes.map((row) => row.key),
-      graph().links
-    )
+  // Every edit of the document projects new rows. Lay out again only when the
+  // blocks or links themselves changed: the layout is quadratic in blocks.
+  const shape = createMemo(
+    () => ({
+      keys: graph().nodes.map((row) => row.key),
+      links: graph().links,
+    }),
+    undefined,
+    { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
   );
+  const layout = createMemo(() => graphLayout(shape().keys, shape().links));
+  const name = (row: BlockViewRow) =>
+    row.text || t('markdownEditor.emptyBlock');
+  // The arrows are drawn only for sight, so each block also names its targets.
+  const targets = createMemo(() => {
+    const names = new Map(graph().nodes.map((row) => [row.key, name(row)]));
+    const byBlock = new Map<string, string[]>();
+    for (const { from, to } of graph().links) {
+      const target = names.get(to);
+      if (target === undefined) continue;
+      byBlock.set(from, [...(byBlock.get(from) ?? []), target]);
+    }
+    return byBlock;
+  });
+  // Two open graphs must not share one arrowhead definition.
+  const arrow = createUniqueId();
   return (
     <>
       <div class="flex shrink-0 flex-wrap items-center gap-3 border-b border-edge-muted px-3 py-2 text-xs text-ink-muted">
         <span>
           {t('markdownEditor.viewGraphUnlinked', {
-            count: graph().unlinked.toLocaleString(formatLocale()),
+            count: graph().unlinked,
           })}
         </span>
         <Show when={graph().truncated}>
@@ -55,7 +75,7 @@ export function BlockGraph(
           </p>
         }
       >
-        <Scroll orientation="both">
+        <Scroll orientation="both" scrollbars="both">
           <div
             class="relative"
             style={{
@@ -71,7 +91,7 @@ export function BlockGraph(
             >
               <defs>
                 <marker
-                  id="block-graph-arrow"
+                  id={arrow}
                   viewBox="0 0 10 10"
                   refX="10"
                   refY="5"
@@ -88,7 +108,7 @@ export function BlockGraph(
                     {...segment}
                     stroke="currentColor"
                     stroke-opacity="0.5"
-                    marker-end="url(#block-graph-arrow)"
+                    marker-end={`url(#${arrow})`}
                   />
                 )}
               </For>
@@ -112,8 +132,19 @@ export function BlockGraph(
                       classList={{ 'font-semibold': row().heading }}
                       onClick={() => props.onOpen(row())}
                     >
-                      {row().text || t('markdownEditor.emptyBlock')}
+                      {name(row())}
                     </button>
+                    <Show when={targets().get(row().key)}>
+                      {(names) => (
+                        <span class="sr-only">
+                          {t('markdownEditor.viewGraphLinksTo', {
+                            blocks: new Intl.ListFormat(formatLocale()).format(
+                              names()
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </Show>
                   </li>
                 )}
               </Key>

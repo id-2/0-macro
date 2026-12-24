@@ -172,7 +172,8 @@ function Toolbar(
       ref={toolbar}
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2"
     >
-      {/* Every layout as a tab needs about 420 px even without labels. */}
+      {/* Every layout as a tab needs about 420 px without labels, and about
+          1400 px with the longest ones. */}
       <Show
         when={(size.width ?? 0) >= 560}
         fallback={
@@ -199,7 +200,7 @@ function Toolbar(
         <Tabs<BlockLayout>
           size="sm"
           touch="grouped"
-          iconOnly={(size.width ?? 0) < 1100}
+          iconOnly={(size.width ?? 0) < 1440}
           aria-label={t('markdownEditor.viewLayout')}
           options={BLOCK_LAYOUTS.map((value) => ({
             value,
@@ -210,19 +211,25 @@ function Toolbar(
           onChange={(layout) => update({ layout })}
         />
       </Show>
-      <Tabs<'document' | 'workspace'>
-        size="sm"
-        touch="grouped"
-        aria-label={t('markdownEditor.viewScope')}
-        options={[
-          { value: 'document', label: t('markdownEditor.viewScopeDocument') },
-          { value: 'workspace', label: t('markdownEditor.viewScopeWorkspace') },
-        ]}
-        value={props.config.scope ?? 'document'}
-        onChange={(scope) =>
-          update({ scope: scope === 'workspace' ? scope : undefined })
-        }
-      />
+      {/* A graph has only the open document's links to draw. */}
+      <Show when={layout() !== 'graph'}>
+        <Tabs<'document' | 'workspace'>
+          size="sm"
+          touch="grouped"
+          aria-label={t('markdownEditor.viewScope')}
+          options={[
+            { value: 'document', label: t('markdownEditor.viewScopeDocument') },
+            {
+              value: 'workspace',
+              label: t('markdownEditor.viewScopeWorkspace'),
+            },
+          ]}
+          value={props.config.scope ?? 'document'}
+          onChange={(scope) =>
+            update({ scope: scope === 'workspace' ? scope : undefined })
+          }
+        />
+      </Show>
       <div
         class="min-w-0 grow basis-36"
         classList={{ 'order-last basis-full': (size.width ?? 0) < 430 }}
