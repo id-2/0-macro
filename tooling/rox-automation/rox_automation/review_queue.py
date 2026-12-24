@@ -220,10 +220,14 @@ class ReviewQueue:
             and issue.project_id != self.config.linear_project_id
         ):
             return ["task_in_different_project"]
-        if self.config.linear_needs_human_label.lower() in {
-            name.lower() for name in issue.label_names
-        }:
+        # Its state may move past "unstarted" once the PR is open, but not to "canceled".
+        if issue.state_type == "canceled":
+            return ["task_canceled"]
+        labels = {name.lower() for name in issue.label_names}
+        if self.config.linear_needs_human_label.lower() in labels:
             return ["task_needs_human"]
+        if self.config.linear_ready_label.lower() not in labels:
+            return ["task_approval_withdrawn"]
         return []
 
     def _start_release(self, step: ReviewStep, receipt: GateReceipt) -> str:

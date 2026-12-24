@@ -67,6 +67,8 @@ def _identity(pull: dict[str, Any]) -> tuple[Any, ...]:
         pull.get("draft"),
         pull.get("merged"),
         pull.get("merged_at"),
+        pull.get("title"),
+        pull.get("body"),
     )
 
 

@@ -754,6 +754,11 @@ class ReviewGateTests(unittest.TestCase):
         github.after_reviews = lambda: github.pull["head"].update(sha=HEAD_B)
         self.assertEqual(self._evaluate(github).blockers, ("changed_while_reading",))
 
+    def test_text_edit_during_the_read_blocks(self) -> None:
+        github = FakeReviewGitHub()
+        github.after_reviews = lambda: github.pull.update(body="edited text")
+        self.assertEqual(self._evaluate(github).blockers, ("changed_while_reading",))
+
     def test_evidence_that_appeared_after_the_merge_does_not_count(self) -> None:
         later = "2026-01-01T13:00:00Z"
         github = FakeReviewGitHub()
@@ -928,6 +933,21 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertEqual(self._deliver(), "review_blocked")
         self.assertEqual(self.store.open_review_step().reason, "needs_human")
         self.assertEqual(self.releases, [])
+
+    def test_release_follows_the_task_approval_after_its_state_moves_on(self) -> None:
+        self._publish_first()
+        issue = self.linear.issues[self.issues[0].id]
+        self.github.merge()
+        issue["state"] = {"id": "st-canceled", "name": "Canceled", "type": "canceled"}
+        self.assertEqual(self._deliver(), "review_blocked")
+        self.assertEqual(self.store.open_review_step().reason, "task_canceled")
+
+        issue["state"] = {"id": "st-inrev", "name": "In Review", "type": "started"}
+        ready = issue["labels"]["nodes"].pop()
+        self.assertEqual(self._deliver(), "review_blocked")
+        self.assertEqual(self.store.open_review_step().reason, "task_approval_withdrawn")
+        issue["labels"]["nodes"].append(ready)
+        self.assertEqual(self._deliver(), "release_started")
 
     def test_abandoned_publication_can_be_dismissed_after_its_lease(self) -> None:
         self.assertEqual(self.orch.reconcile_once(), 1)
