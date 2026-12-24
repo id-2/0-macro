@@ -13,6 +13,8 @@
  */
 import { expect, test } from '@playwright/test';
 import {
+  assertNoRawHtmlControlsInExtensionPanels,
+  CATALOG_ALL,
   CONTROL_PACKAGE_ID,
   ExtensionsApiClient,
   loadStackEnv,
@@ -336,21 +338,24 @@ test.describe
           waitUntil: 'domcontentloaded',
         });
 
-        // 1. Three editorial collections visible without inflating catalog count beyond 50.
+        // 1. Three editorial collections visible without inflating catalog count.
         for (const collectionName of EDITORIAL_COLLECTIONS_RU) {
           await expect(page.getByText(collectionName).first()).toBeVisible();
         }
-        await expect(page.getByTestId('extension-tile')).toHaveCount(50);
+        await expect(page.getByTestId('extension-tile')).toHaveCount(
+          CATALOG_ALL.length
+        );
 
         const api = new ExtensionsApiClient(
           ada.context.request,
           personaDssBaseUrl(env.proxyOrigin, 'ada')
         );
         const catalog = await api.catalog();
-        expect(catalog.total).toBe(50);
+        expect(catalog.total).toBe(CATALOG_ALL.length);
         expect(
           catalog.items.some((item) => item.packageId === CONTROL_PACKAGE_ID)
         ).toBe(false);
+        await assertNoRawHtmlControlsInExtensionPanels(page);
 
         // 2. K6: Escape inside populated search box clears query instead of closing the view.
         const searchBox = page.getByRole('searchbox');
@@ -429,6 +434,11 @@ test.describe
           '200% zoom layout must not clip horizontally'
         ).toBe(false);
 
+        // 8. Safe mode query parameter suspends extension surfaces and renders banner.
+        await page.goto('/app/extensions/browse?safe=1', {
+          waitUntil: 'domcontentloaded',
+        });
+        await expect(page.getByText(/Безопасный режим/i).first()).toBeVisible();
         expect(consoleErrors).toEqual([]);
       } finally {
         await ada.context.close();

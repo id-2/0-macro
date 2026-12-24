@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.harness",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Harness ops",
+        "summary": "Capability matrix, diagnostics, and eval scorecard."
+      },
+      "ru": {
+        "name": "Диагностика сред",
+        "summary": "Матрица возможностей, диагностика и таблица оценок."
+      }
+    },
+    "icon": "gauge",
+    "categories": [
+      "agents",
+      "observability"
+    ]
+  }
+}

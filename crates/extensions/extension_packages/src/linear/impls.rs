@@ -3,6 +3,7 @@ use super::previous;
 use super::service;
 pub use super::service::{
     IssueSummary, LINEAR_MCP_URL, REMOTE_MCP_CONNECTION, REMOTE_MCP_READ_TOOLS,
+    REMOTE_MCP_WRITE_TOOLS,
 };
 
 use serde_json::Value;
@@ -50,7 +51,20 @@ pub struct EventDelivery {
 pub struct LinearPackage;
 
 impl LinearPackage {
-    pub const HANDLERS: &'static [&'static str] = &["toolFindIssue", "onSessionClosed"];
+    pub const HANDLERS: &'static [&'static str] = &[
+        "toolFindIssue",
+        "toolTeamContext",
+        "toolSearchIssues",
+        "toolListIssues",
+        "toolListProjects",
+        "toolGetCycle",
+        "toolRunView",
+        "toolCommentIssue",
+        "toolUpdateIssue",
+        "toolBindThread",
+        "toolRecordThreadWork",
+        "onSessionClosed",
+    ];
 
     pub async fn call_tool<H: Host>(host: &H, call: ToolCall) -> Result<Value, PackageError> {
         service::dispatch_tool(host, &call).await

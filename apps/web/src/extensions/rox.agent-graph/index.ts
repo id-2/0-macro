@@ -123,7 +123,18 @@ async function onSessionUpdated(
   };
 
   if (!(await checkSession(sessionId))) return;
-  if (!(await checkSession(p.parentSessionId))) return;
+  const derivedParentId =
+    p.parentSessionId ??
+    (sessionId ? visibleSessions.get(sessionId)?.actingSessionId : undefined);
+  let safeParentSessionId: string | undefined;
+  if (derivedParentId) {
+    if (await checkSession(derivedParentId)) {
+      safeParentSessionId = derivedParentId;
+    } else if (p.parentSessionId !== undefined) {
+      // Explicit hidden parent in event payload drops the event without leaking existence.
+      return;
+    }
+  }
 
   const visibility: VisibilityPolicy = {
     canViewSession: (id) => visibleSessions.has(id),
@@ -151,7 +162,7 @@ async function onSessionUpdated(
     kind: p.eventKind ?? 'session.updated',
     occurredAt: event.occurredAt,
     sessionId,
-    parentSessionId: p.parentSessionId,
+    parentSessionId: safeParentSessionId,
     parentRunId: p.parentRunId,
     taskId,
     runId: p.runId,

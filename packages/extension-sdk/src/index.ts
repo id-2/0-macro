@@ -700,6 +700,41 @@ export interface SlotPropsMap {
   readonly 'settings-section': Record<string, never>;
   readonly 'session-row-status': SessionRowProps;
   readonly 'session-row-action': SessionRowProps;
+  readonly 'message-directive': {
+    readonly name: string;
+    readonly attrs: Readonly<Record<string, string>>;
+    readonly raw: string;
+  };
+  readonly 'diff-renderer': {
+    readonly path: string;
+    readonly patch: string;
+    readonly diffStyle: 'split' | 'unified';
+  };
+  readonly 'browser-toolbar-action': {
+    readonly targetUrl?: string;
+    readonly blockId?: string;
+  };
+  readonly 'pending-interaction': {
+    readonly sessionId?: string;
+    readonly requestId: string;
+    readonly kind: string;
+    readonly toolName?: string;
+    readonly summary: string;
+  };
+  readonly 'sidebar-footer-disclosure': Record<string, never>;
+  readonly 'provider-icon': {
+    readonly provider: string;
+    readonly model?: string;
+    readonly class?: string;
+  };
+  readonly 'thread-header-row': {
+    readonly conversation: 'agent' | 'channel';
+    readonly conversationId: string;
+  };
+  readonly 'composer-send-menu': {
+    readonly sessionId?: string;
+    readonly conversation: 'agent' | 'channel';
+  };
 }
 
 /** One props type for a message in a channel and in agent chat. */

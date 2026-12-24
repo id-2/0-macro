@@ -3,12 +3,15 @@ import type {
   Host,
   SessionSnapshot,
 } from '@rox-one/extension-sdk';
+import { createTestHost, ExtensionError } from '@rox-one/extension-sdk/testing';
 import {
-  createTestHost,
-  ExtensionError,
-} from '@rox-one/extension-sdk/testing';
+  type ExtensionUiKit,
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
 import { fireEvent, render } from '@solidjs/testing-library';
-import { describe, expect, it } from 'vitest';
+import { Show } from 'solid-js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildDiagnosticsExport } from './core/export';
 import {
   buildSessionInspection,
@@ -31,6 +34,159 @@ import modulePrevious from './previous/index';
 import previousManifestJson from './previous/rox-extension.json';
 import manifestJson from './rox-extension.json';
 import { InspectorPanel } from './views';
+
+function installTestUiKit() {
+  const pass = (p: { children?: unknown; [k: string]: unknown }) => (
+    <div data-testid={p['data-testid'] as string | undefined}>
+      {p.children as never}
+    </div>
+  );
+  const CardStub = Object.assign(pass, {
+    Header: pass,
+    Body: pass,
+    Footer: pass,
+    Title: pass,
+    Description: pass,
+  });
+  const PanelStub = Object.assign(pass, {
+    Header: pass,
+    Toolbar: pass,
+    Body: pass,
+    Footer: pass,
+  });
+  const SplitStub = Object.assign(pass, { Body: pass });
+  const DialogStub = Object.assign(
+    (p: { open?: boolean; children?: unknown }) => (
+      <Show when={p.open}>
+        <div role="dialog">{p.children as never}</div>
+      </Show>
+    ),
+    {
+      Title: pass,
+      Description: pass,
+      Footer: pass,
+      CloseButton: () => null,
+    }
+  );
+  const SelectStub = Object.assign(pass, {
+    Trigger: (p: { children?: unknown }) => <div>{p.children as never}</div>,
+    Value: () => null,
+    Icon: () => null,
+    Content: pass,
+    Listbox: () => null,
+    Item: pass,
+    ItemLabel: pass,
+    ItemIndicator: () => null,
+  });
+  const TabSelectorStub = Object.assign(pass, {
+    Root: (p: {
+      value?: string;
+      onChange?: (next: string) => void;
+      children?: unknown;
+    }) => (
+      <div
+        data-tab-root={p.value}
+        onClick={(e) => {
+          const btn = (e.target as HTMLElement | null)?.closest(
+            '[data-tab-value]'
+          );
+          const val = btn?.getAttribute('data-tab-value');
+          if (val) p.onChange?.(val);
+        }}
+      >
+        {p.children as never}
+      </div>
+    ),
+    List: (p: { children?: unknown; 'aria-label'?: string }) => (
+      <div role="tablist" aria-label={p['aria-label']}>
+        {p.children as never}
+      </div>
+    ),
+    Tab: (p: {
+      value: string;
+      children?: unknown;
+      'data-testid'?: string;
+      'aria-label'?: string;
+    }) => (
+      <button
+        type="button"
+        role="tab"
+        data-tab-value={p.value}
+        data-testid={p['data-testid']}
+        aria-label={p['aria-label']}
+      >
+        {p.children as never}
+      </button>
+    ),
+    Panel: pass,
+  });
+  const kit: Partial<ExtensionUiKit> = {
+    Card: CardStub,
+    Panel: PanelStub,
+    SplitPanel: SplitStub,
+    Dialog: DialogStub,
+    TabSelector: TabSelectorStub,
+    Select: SelectStub,
+    Badge: pass,
+    CountBadge: (p: { count: number }) => <span>{p.count}</span>,
+    EmptyStatePanel: (p: { title?: string; description?: string }) => (
+      <div>
+        <span>{p.title}</span>
+        <span>{p.description}</span>
+      </div>
+    ),
+    Button: (p: {
+      children?: unknown;
+      onClick?: () => void;
+      disabled?: boolean;
+      'data-testid'?: string;
+      'aria-label'?: string;
+    }) => (
+      <button
+        type="button"
+        data-testid={p['data-testid']}
+        aria-label={p['aria-label']}
+        disabled={p.disabled}
+        onClick={p.onClick}
+      >
+        {p.children as never}
+      </button>
+    ),
+    Input: (p: {
+      value?: string;
+      placeholder?: string;
+      'data-testid'?: string;
+      'aria-label'?: string;
+      onInput?: (e: InputEvent) => void;
+    }) => (
+      <input
+        value={p.value ?? ''}
+        placeholder={p.placeholder}
+        data-testid={p['data-testid']}
+        aria-label={p['aria-label']}
+        onInput={p.onInput}
+      />
+    ),
+    ToggleSwitch: (p: {
+      label?: string;
+      checked?: boolean;
+      onChange?: (checked: boolean) => void;
+    }) => (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(p.checked)}
+        onClick={() => p.onChange?.(!p.checked)}
+      >
+        {p.label}
+      </button>
+    ),
+  };
+  registerExtensionUiKit(kit as ExtensionUiKit);
+}
+
+beforeAll(installTestUiKit);
+afterAll(() => resetExtensionUiKit());
 
 const manifest = manifestJson as unknown as ExtensionManifest;
 const previousManifest = previousManifestJson as unknown as ExtensionManifest;
@@ -313,5 +469,31 @@ describe('D13 rox.agent-session-inspector', () => {
     expect(
       Object.values(rollbackHost.registrations()).every((n) => n === 0)
     ).toBe(true);
+  });
+
+  it('filters by search query/status and opens expanded sanitized payload dialog', async () => {
+    const inspection = buildSessionInspection('s-1', threeTurnFixture());
+    expect(
+      filterEvents(inspection.events, '', false, { query: 'fetch_api' })
+    ).toHaveLength(1);
+    expect(
+      filterEvents(inspection.events, '', false, { status: 'failed' })
+    ).toHaveLength(1);
+
+    setEphemeralSessionLog('s-dlg', threeTurnFixture());
+    const host = makeUiHost(['s-dlg']);
+    const view = render(() =>
+      InspectorPanel({
+        host,
+        target: { type: 'agent-session', id: 's-dlg', title: 'Dialog test' },
+      })
+    );
+    await view.findByTestId('inspector-event-list');
+    fireEvent.click(view.getByTestId('inspector-locate-failure'));
+    fireEvent.click(await view.findByTestId('inspector-expand-payload'));
+    const modal = await view.findByTestId('inspector-payload-dialog-content');
+    expect(modal.textContent).not.toContain('SECRET-MARKER-123');
+    expect(modal.textContent).toContain(HIDDEN_TOKEN);
+    view.unmount();
   });
 });

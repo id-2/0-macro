@@ -398,3 +398,322 @@ impl<B: DesktopWindowBackend> DesktopCuaAdapter<B> {
         Ok(live)
     }
 }
+
+/// Platform OS permission state reported by [`PlatformDesktopWindowBackend`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DesktopPermissionStatus {
+    /// Whether this OS platform has a native desktop window backend.
+    pub platform_supported: bool,
+    /// Whether OS Accessibility / input permission is currently granted.
+    pub accessibility_granted: bool,
+    /// Whether OS Screen Recording / window capture permission is currently granted.
+    pub screen_recording_granted: bool,
+    /// Human-readable status or remediation detail.
+    pub detail: String,
+}
+
+/// Constant read-only JXA probe returning permissions and on-screen windows as JSON.
+#[cfg(target_os = "macos")]
+const MACOS_WINDOW_PROBE_JXA: &str = r#"ObjC.import('CoreGraphics');
+ObjC.import('ApplicationServices');
+const axTrusted = Boolean($.AXIsProcessTrusted());
+let screenGranted = false;
+try { screenGranted = Boolean($.CGPreflightScreenCaptureAccess()); } catch (_e) { screenGranted = false; }
+const listRef = $.CGWindowListCopyWindowInfo(1 | 16, 0);
+const windows = [];
+if (listRef) {
+  const arr = ObjC.deepUnwrap(listRef) || [];
+  for (const w of arr) {
+    if ((w.kCGWindowLayer || 0) !== 0) continue;
+    const owner = String(w.kCGWindowOwnerName || '');
+    const title = String(w.kCGWindowName || '');
+    const id = String(w.kCGWindowNumber || '');
+    const bounds = w.kCGWindowBounds || {};
+    if (!id) continue;
+    windows.push({
+      window_id: id,
+      app_bundle_id: owner,
+      window_title: title,
+      width: Math.max(0, Math.round(Number(bounds.Width || 0))),
+      height: Math.max(0, Math.round(Number(bounds.Height || 0))),
+    });
+  }
+}
+JSON.stringify({ ax_trusted: axTrusted, screen_granted: screenGranted, windows });
+"#;
+
+/// OS-backed desktop window inspection backend enforcing permission checks and
+/// filtering hard-denied password/login/consent windows at enumeration time.
+#[derive(Debug, Default)]
+pub struct PlatformDesktopWindowBackend;
+
+impl PlatformDesktopWindowBackend {
+    /// Create a platform desktop window backend.
+    #[must_use]
+    pub fn new() -> Self {
+        Self
+    }
+
+    /// Run a read-only probe checking OS Accessibility and Screen Recording permissions.
+    #[must_use]
+    pub fn check_permissions(&self) -> DesktopPermissionStatus {
+        #[cfg(target_os = "macos")]
+        {
+            match Self::run_macos_probe() {
+                Ok(probe) => DesktopPermissionStatus {
+                    platform_supported: true,
+                    accessibility_granted: probe.ax_trusted,
+                    screen_recording_granted: probe.screen_granted,
+                    detail: if probe.ax_trusted && probe.screen_granted {
+                        "macOS Accessibility and Screen Recording permissions granted".to_owned()
+                    } else {
+                        "missing macOS Accessibility or Screen Recording permission".to_owned()
+                    },
+                },
+                Err((_, detail)) => DesktopPermissionStatus {
+                    platform_supported: true,
+                    accessibility_granted: false,
+                    screen_recording_granted: false,
+                    detail,
+                },
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            DesktopPermissionStatus {
+                platform_supported: false,
+                accessibility_granted: false,
+                screen_recording_granted: false,
+                detail: "desktop window enumeration helper is unavailable on this OS".to_owned(),
+            }
+        }
+    }
+
+    /// Enumerate visible non-denied desktop windows.
+    ///
+    /// Hard-denied windows (passwords, vaults, login/lock screens, consent dialogs)
+    /// are stripped before returning.
+    pub fn enumerate_windows(&self) -> AdapterResult<Vec<DesktopWindowInfo>> {
+        #[cfg(target_os = "macos")]
+        {
+            let probe = Self::run_macos_probe()?;
+            let mut out = Vec::new();
+            for (idx, w) in probe.windows.into_iter().enumerate() {
+                if check_hard_deny_list(&w.app_bundle_id, &w.window_title).is_some() {
+                    continue;
+                }
+                out.push(DesktopWindowInfo {
+                    window_id: w.window_id,
+                    app_bundle_id: w.app_bundle_id,
+                    window_title: w.window_title,
+                    is_focused: idx == 0,
+                    width: w.width,
+                    height: w.height,
+                });
+            }
+            Ok(out)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "desktop window enumeration helper is unavailable on this OS".to_owned(),
+            ))
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn run_macos_probe() -> AdapterResult<MacosProbePayload> {
+        let output = std::process::Command::new("/usr/bin/osascript")
+            .arg("-l")
+            .arg("JavaScript")
+            .arg("-e")
+            .arg(MACOS_WINDOW_PROBE_JXA)
+            .output()
+            .map_err(|err| {
+                (
+                    ExecutorErrorCode::ExecutorUnavailable,
+                    format!("osascript window probe unavailable: {err}"),
+                )
+            })?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+            return Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                format!("macOS window probe failed: {stderr}"),
+            ));
+        }
+        serde_json::from_slice(&output.stdout).map_err(|err| {
+            (
+                ExecutorErrorCode::ExecutorUnavailable,
+                format!("invalid macOS window probe output: {err}"),
+            )
+        })
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[derive(serde::Deserialize)]
+struct MacosProbePayload {
+    ax_trusted: bool,
+    screen_granted: bool,
+    windows: Vec<MacosProbeWindow>,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(serde::Deserialize)]
+struct MacosProbeWindow {
+    window_id: String,
+    app_bundle_id: String,
+    window_title: String,
+    width: u32,
+    height: u32,
+}
+
+impl DesktopWindowBackend for PlatformDesktopWindowBackend {
+    fn inspect_window(&self, window_id: &str) -> Option<DesktopWindowInfo> {
+        self.enumerate_windows()
+            .ok()?
+            .into_iter()
+            .find(|w| w.window_id == window_id)
+    }
+
+    fn capture_window(
+        &mut self,
+        window_id: &str,
+        _max_dimension_px: u32,
+    ) -> AdapterResult<(u32, u32, Vec<u8>)> {
+        #[cfg(target_os = "macos")]
+        {
+            let perms = self.check_permissions();
+            if !perms.screen_recording_granted {
+                return Err((
+                    ExecutorErrorCode::PermissionDenied,
+                    "macOS Screen Recording permission is not granted".to_owned(),
+                ));
+            }
+            let win = self.inspect_window(window_id).ok_or_else(|| {
+                (
+                    ExecutorErrorCode::PermissionDenied,
+                    "selected window is unavailable or hard-denied".to_owned(),
+                )
+            })?;
+            let numeric_id: u32 = window_id.parse().map_err(|_| {
+                (
+                    ExecutorErrorCode::InvalidInput,
+                    "macOS window_id must be a numeric CGWindowID".to_owned(),
+                )
+            })?;
+            let temp = tempfile::NamedTempFile::new().map_err(|err| {
+                (
+                    ExecutorErrorCode::HostUnavailable,
+                    format!("failed creating temp capture file: {err}"),
+                )
+            })?;
+            let status = std::process::Command::new("/usr/sbin/screencapture")
+                .arg("-l")
+                .arg(numeric_id.to_string())
+                .arg("-x")
+                .arg("-o")
+                .arg(temp.path())
+                .status()
+                .map_err(|err| {
+                    (
+                        ExecutorErrorCode::ExecutorUnavailable,
+                        format!("screencapture helper unavailable: {err}"),
+                    )
+                })?;
+            if !status.success() {
+                return Err((
+                    ExecutorErrorCode::HostUnavailable,
+                    format!("screencapture failed with status {status}"),
+                ));
+            }
+            let bytes = std::fs::read(temp.path()).map_err(|err| {
+                (
+                    ExecutorErrorCode::HostUnavailable,
+                    format!("failed reading window capture: {err}"),
+                )
+            })?;
+            if bytes.len() > MAX_EXECUTOR_CHUNK_BYTES {
+                return Err((
+                    ExecutorErrorCode::InvalidInput,
+                    "window snapshot exceeds 256 KiB bound".to_owned(),
+                ));
+            }
+            Ok((win.width, win.height, bytes))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = window_id;
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "desktop CUA capture helper is unavailable on this OS".to_owned(),
+            ))
+        }
+    }
+
+    fn send_input(&mut self, window_id: &str, _action: &DesktopInputAction) -> AdapterResult<()> {
+        #[cfg(target_os = "macos")]
+        {
+            let perms = self.check_permissions();
+            if !perms.accessibility_granted {
+                return Err((
+                    ExecutorErrorCode::PermissionDenied,
+                    "macOS Accessibility permission is not granted".to_owned(),
+                ));
+            }
+            if self.inspect_window(window_id).is_none() {
+                return Err((
+                    ExecutorErrorCode::PermissionDenied,
+                    "selected window is unavailable or hard-denied".to_owned(),
+                ));
+            }
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "scoped native desktop input helper is not configured".to_owned(),
+            ))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = window_id;
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "desktop CUA input helper is unavailable on this OS".to_owned(),
+            ))
+        }
+    }
+}
+
+#[cfg(test)]
+mod platform_desktop_tests {
+    use super::*;
+
+    #[test]
+    fn hard_deny_list_filters_passwords_and_login_windows() {
+        assert!(check_hard_deny_list("com.apple.loginwindow", "Login").is_some());
+        assert!(check_hard_deny_list("com.1password", "Vault").is_some());
+        assert!(check_hard_deny_list("com.apple.Notes", "Extension Consent").is_some());
+        assert!(check_hard_deny_list("com.apple.TextEdit", "notes.txt").is_none());
+    }
+
+    #[test]
+    fn platform_backend_reports_honest_status_and_filters_denied() {
+        let backend = PlatformDesktopWindowBackend::new();
+        let perms = backend.check_permissions();
+        #[cfg(target_os = "macos")]
+        assert!(perms.platform_supported);
+        #[cfg(not(target_os = "macos"))]
+        assert!(!perms.platform_supported);
+
+        if let Ok(windows) = backend.enumerate_windows() {
+            for win in windows {
+                assert!(
+                    check_hard_deny_list(&win.app_bundle_id, &win.window_title).is_none(),
+                    "denied window leaked from enumeration: {:?}",
+                    win
+                );
+            }
+        }
+    }
+}

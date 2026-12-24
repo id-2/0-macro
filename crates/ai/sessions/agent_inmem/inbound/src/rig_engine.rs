@@ -33,6 +33,9 @@ use agent_tools::user_tool_review::{
 use agent_tools::{DeferredToolSet, ToolServiceContext};
 use ai_toolset::{AsyncToolCollection, ToolSet as AiToolSet};
 use axum::extract::FromRef;
+use extensions::inbound::agent_tools::ports::{
+    Caller as ExtensionCaller, ExtensionManagement, PackageAgentContext, PackageMcpServer,
+};
 use extensions::inbound::agent_tools::{PackageToolSource, WithPackageTools};
 use futures::FutureExt as _;
 use memory_core::MemoryService;
@@ -81,6 +84,24 @@ const EAGER_INTERNAL_MCP_TOOLS: &[&str] = &[
     "mcp__rox_internal__ReadCodeDocs",
 ];
 
+/// Per-profile byte ceiling matching `extension_manifest::MAX_PROFILE_INSTRUCTIONS_BYTES`.
+const MAX_EXTENSION_INSTRUCTIONS_BYTES: usize = 8 * 1024;
+
+/// Optional hook for attaching allow-listed extension `mcpServer` entries to a turn.
+pub trait ExtensionMcpAttacher: Send + Sync {
+    /// Returns whether `connection` is admitted by the host manifest `remoteMcp` allowlist.
+    fn is_connection_allowed(&self, package_id: &str, connection: &str) -> bool;
+
+    /// Attaches validated extension MCP servers to the turn's remote MCP toolset.
+    fn attach<'a>(
+        &'a self,
+        user_id: &'a RoxUserIdStr<'static>,
+        session_id: agent_session_core::model::AgentSessionId,
+        servers: &'a [PackageMcpServer],
+        existing: Option<mcp_toolset::RemoteMcpToolSet>,
+    ) -> Pin<Box<dyn Future<Output = Option<mcp_toolset::RemoteMcpToolSet>> + Send + 'a>>;
+}
+
 /// [`TurnEngine`] backed by [`agent_loop::AgentLoop`] and
 /// [`agent_tools::tools_for_agent_code_mode`].
 pub struct RigTurnEngine<Memory> {
@@ -96,6 +117,10 @@ pub struct RigTurnEngine<Memory> {
     gate: Arc<dyn NativeToolGate>,
     /// Lists the owner's extension package tools per turn; `None` offers none.
     extension_tools: Option<PackageToolSource>,
+    /// Loads the owner's extension instructions, skills, and MCP servers per turn.
+    extension_context: Option<Arc<dyn ExtensionManagement>>,
+    /// Attaches allow-listed extension MCP servers to a turn when configured.
+    extension_mcp_attacher: Option<Arc<dyn ExtensionMcpAttacher>>,
     gemini_4_client: Option<Gemini4Client>,
     supported_models: Vec<&'static str>,
 }
@@ -121,6 +146,8 @@ impl<Memory: MemoryService> RigTurnEngine<Memory> {
             tool_context,
             gate: Arc::new(UngatedNativeTools),
             extension_tools: None,
+            extension_context: None,
+            extension_mcp_attacher: None,
             gemini_4_client: None,
             supported_models: agent_inmem_core::models::advertised_models(&[]),
         }
@@ -138,6 +165,20 @@ impl<Memory: MemoryService> RigTurnEngine<Memory> {
     #[must_use]
     pub fn with_extension_tools(mut self, source: PackageToolSource) -> Self {
         self.extension_tools = Some(source);
+        self
+    }
+
+    /// Load enabled extension instructions and MCP server declarations per turn.
+    #[must_use]
+    pub fn with_extension_context(mut self, management: Arc<dyn ExtensionManagement>) -> Self {
+        self.extension_context = Some(management);
+        self
+    }
+
+    /// Attach validated extension `mcpServer` entries through `attacher`.
+    #[must_use]
+    pub fn with_extension_mcp_attacher(mut self, attacher: Arc<dyn ExtensionMcpAttacher>) -> Self {
+        self.extension_mcp_attacher = Some(attacher);
         self
     }
 
@@ -502,6 +543,8 @@ impl<Memory: MemoryService> TurnEngine for RigTurnEngine<Memory> {
         let tool_context = self.tool_context.clone();
         let gate = Arc::clone(&self.gate);
         let extension_tools = self.extension_tools.clone();
+        let extension_context = self.extension_context.clone();
+        let extension_mcp_attacher = self.extension_mcp_attacher.clone();
         let gemini_4_client = self.gemini_4_client.clone();
         let metering = agent_loop::MeteringContext::current();
         // A turn whose content is withheld keeps it withheld in its task.
@@ -558,6 +601,8 @@ impl<Memory: MemoryService> TurnEngine for RigTurnEngine<Memory> {
                     tool_context,
                     gate,
                     extension_tools,
+                    extension_context,
+                    extension_mcp_attacher,
                     request,
                     &parts,
                 ));
@@ -816,6 +861,8 @@ async fn drive_turn(
     base_context: ToolServiceContext,
     gate: Arc<dyn NativeToolGate>,
     extension_tools: Option<PackageToolSource>,
+    extension_context: Option<Arc<dyn ExtensionManagement>>,
+    extension_mcp_attacher: Option<Arc<dyn ExtensionMcpAttacher>>,
     request: TurnRequest,
     parts: &mpsc::Sender<Result<StreamPart, AgentError>>,
 ) -> Result<(), AgentError> {
@@ -950,6 +997,21 @@ async fn drive_turn(
     // `CreateCalendarEvent`) defer to the user, and this runtime finishes
     // them in the turn through `reviewer`.
     let mut bot_states = Vec::new();
+    let provider = infer_model_provider(&model);
+    let extension_agent_context = if summarizing {
+        None
+    } else if let Some(management) = extension_context.as_ref() {
+        fetch_extension_agent_context(management.as_ref(), &owner, session_id).await
+    } else if extension_tools.is_some() {
+        fetch_extension_agent_context(
+            base_context.extension_tool_context.management.as_ref(),
+            &owner,
+            session_id,
+        )
+        .await
+    } else {
+        None
+    };
     let (system_prompt, toolset, deferred, received_docs, loaded_skills) = if summarizing {
         (
             SystemPrompt::from(instructions.unwrap_or_default()),
@@ -1051,6 +1113,11 @@ async fn drive_turn(
         if let Some(bound) = bound {
             prompt.push(PromptSection::SessionInstructions, &format!("\n{bound}"));
         }
+        if let Some(agent_ctx) = extension_agent_context.as_ref()
+            && let Some(block) = render_extension_instructions(agent_ctx, None, provider)
+        {
+            prompt.push(PromptSection::SessionInstructions, &block);
+        }
         let latest_request = user_messages.len().checked_sub(1);
         let received_docs = routing.docs.add(session_id, &user_messages, sdk_docs);
         // What this request carries: the parts of its selection no earlier
@@ -1080,7 +1147,9 @@ async fn drive_turn(
     };
     // Carry the feature on the context so AI calls made by tools are attributed to it,
     // and record whatever the tools spend as part of this session.
-    let mut tool_context = base_context.clone();
+    let mut tool_context = base_context
+        .clone()
+        .with_extension_turn_context(None, provider.map(str::to_owned));
     tool_context.usage_context = usage_ctx.clone();
     tool_context.recorder =
         ai_usage_core::for_agent_session(base_context.recorder.clone(), session_id.as_uuid());
@@ -1203,7 +1272,19 @@ async fn drive_turn(
     // gate's `refuse_remote_mcp`, then to the egress proxy's.
     // Keep remote MCP tools alongside the native and AskUser tools. The
     // finisher above reviews only Rox's native user tools.
-    let mcp_tools = mcp_tools.filter(|_| !summarizing);
+    let mut mcp_tools = mcp_tools.filter(|_| !summarizing);
+    if !summarizing && let Some(agent_ctx) = extension_agent_context.as_ref() {
+        mcp_tools = attach_extension_mcp_servers(
+            &owner,
+            session_id,
+            agent_ctx,
+            None,
+            provider,
+            extension_mcp_attacher.as_deref(),
+            mcp_tools,
+        )
+        .await;
+    }
     let remote = mcp_tools.clone();
     let toolset: Arc<dyn AiToolSet<_> + Send + Sync> = match mcp_tools {
         Some(mcp) if unseen => Arc::new(
@@ -1458,6 +1539,159 @@ fn unseen_effort(
 /// again would repeat it, uncached, after a routing call.
 fn routes_documentation(delivery: ReplyDelivery, instructions: Option<&str>) -> bool {
     delivery != ReplyDelivery::Unseen || instructions.is_none_or(|text| text.trim().is_empty())
+}
+
+/// Infers the provider slug used by `when.providers` filters from a model id.
+fn infer_model_provider(model: &str) -> Option<&str> {
+    if let Some((prefix, _)) = model.split_once('/')
+        && !prefix.is_empty()
+    {
+        return Some(prefix);
+    }
+    let lower = model.to_ascii_lowercase();
+    if lower.starts_with("claude") {
+        Some("anthropic")
+    } else if lower.starts_with("gpt")
+        || lower.starts_with("o1")
+        || lower.starts_with("o3")
+        || lower.starts_with("o4")
+    {
+        Some("openai")
+    } else if lower.starts_with("gemini") {
+        Some("google")
+    } else if lower.starts_with("deepseek") {
+        Some("deepseek")
+    } else if lower.starts_with("grok") {
+        Some("xai")
+    } else {
+        None
+    }
+}
+
+fn extension_scope_matches(
+    scope: &extensions::inbound::agent_tools::ports::AgentScope,
+    project_id: Option<&str>,
+    provider: Option<&str>,
+) -> bool {
+    let project_ok = scope.projects.is_empty()
+        || project_id.is_some_and(|project| scope.projects.iter().any(|p| p == project));
+    let provider_ok = scope.providers.is_empty()
+        || provider.is_some_and(|current| {
+            scope
+                .providers
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(current))
+        });
+    project_ok && provider_ok
+}
+
+async fn fetch_extension_agent_context(
+    management: &dyn ExtensionManagement,
+    owner: &RoxUserIdStr<'static>,
+    session_id: agent_session_core::model::AgentSessionId,
+) -> Option<PackageAgentContext> {
+    let caller = ExtensionCaller::program(owner.clone(), Some(session_id.as_uuid()));
+    match management.package_agent_context(&caller).await {
+        Ok(context) => Some(context),
+        Err(error) => {
+            tracing::warn!(
+                code = error.code.as_str(),
+                "failed to load extension agent context; continuing turn without it"
+            );
+            None
+        }
+    }
+}
+
+fn render_extension_instructions(
+    context: &PackageAgentContext,
+    project_id: Option<&str>,
+    provider: Option<&str>,
+) -> Option<String> {
+    let mut budget = MAX_EXTENSION_INSTRUCTIONS_BYTES;
+    let mut parts = Vec::new();
+    for entry in &context.instructions {
+        if !extension_scope_matches(&entry.scope, project_id, provider) {
+            continue;
+        }
+        let text = entry.text.trim();
+        if text.is_empty() {
+            continue;
+        }
+        let Some(remaining) = budget.checked_sub(text.len()) else {
+            tracing::warn!(
+                package_id = %entry.package_id,
+                contribution_id = %entry.contribution_id,
+                "extension instructions exceed the 8 KiB per-profile budget; skipping entry"
+            );
+            continue;
+        };
+        budget = remaining;
+        parts.push(text);
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "\n<extension_instructions>\n{}\n</extension_instructions>",
+            parts.join("\n\n")
+        ))
+    }
+}
+
+async fn attach_extension_mcp_servers(
+    owner: &RoxUserIdStr<'static>,
+    session_id: agent_session_core::model::AgentSessionId,
+    context: &PackageAgentContext,
+    project_id: Option<&str>,
+    provider: Option<&str>,
+    attacher: Option<&dyn ExtensionMcpAttacher>,
+    existing: Option<mcp_toolset::RemoteMcpToolSet>,
+) -> Option<mcp_toolset::RemoteMcpToolSet> {
+    if context.mcp_servers.is_empty() {
+        return existing;
+    }
+    let Some(attacher) = attacher else {
+        for server in &context.mcp_servers {
+            tracing::warn!(
+                package_id = %server.package_id,
+                contribution_id = %server.contribution_id,
+                connection = %server.connection,
+                "extension mcpServer skipped: no MCP attachment hook configured"
+            );
+        }
+        return existing;
+    };
+
+    let mut allowed = Vec::new();
+    for server in &context.mcp_servers {
+        if !extension_scope_matches(&server.scope, project_id, provider) {
+            continue;
+        }
+        if !server.url.starts_with("https://") || server.connection.trim().is_empty() {
+            tracing::warn!(
+                package_id = %server.package_id,
+                contribution_id = %server.contribution_id,
+                connection = %server.connection,
+                "extension mcpServer skipped: invalid URL or unconfigured connection"
+            );
+            continue;
+        }
+        if !attacher.is_connection_allowed(&server.package_id, &server.connection) {
+            tracing::warn!(
+                package_id = %server.package_id,
+                contribution_id = %server.contribution_id,
+                connection = %server.connection,
+                "extension mcpServer skipped: connection not in manifest remoteMcp allowlist"
+            );
+            continue;
+        }
+        allowed.push(server.clone());
+    }
+    if allowed.is_empty() {
+        return existing;
+    }
+    attacher.attach(owner, session_id, &allowed, existing).await
 }
 
 /// The owner's memory block, or `None` when it is missing or failed to load.

@@ -1,0 +1,73 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "9002a339d48916f4fdde3b4a0d3845bc2fe9453cbbe815a0e35e1570a7dfd251",
+    "size": 11648,
+    "unpackedSize": 50278
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:6e17787094015ed3fa2d8c31ad336ecf5aea5afa5ef664171e928f029f02f2e9",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extXcode.ts",
+      "sha256": "780b9ee32a4be190e3a4189ae210577721f2eea8319356cd05b5e034b854945c",
+      "size": 3367
+    },
+    {
+      "path": "locale/ru/ext-xcode.json",
+      "sha256": "a7cd9b7b3dfe7b292c45c410f73e490e2233db971c7500ed5996aa53e00e9559",
+      "size": 4705
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "35c27772bc43af150dc500fabe376180fc23c22a883ab2c34e93e91f9256c8ea",
+      "size": 618
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "5f949e080a5263bc299275b426b54ab6978f55d26c03ec679b7aafe033fbf059",
+      "size": 10715
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "c27336e4feddfb56f7cf9ac9c5dd9d257beb11de3fbf7585bd104382bb71b407",
+      "size": 5304
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "65a60b208f84d874d7dbbf2bc2a35d30f9d0952a4f82665a01666bcc46052436",
+      "size": 17839
+    },
+    {
+      "path": "web/xcode-builds.test.tsx",
+      "sha256": "1b299a6ced28c3a534a78f2face99b7f5a39b2c1314570d3af7008a15e4e531a",
+      "size": 7730
+    }
+  ],
+  "id": "rox.xcode",
+  "permissions": [
+    "process.launch",
+    "projects.read",
+    "sessions.read"
+  ],
+  "permissionsSha256": "c9dc875014113b3938b83e4092a2b38797e2bed2db2ff41a8f463d7078fa0949",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

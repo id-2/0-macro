@@ -1,0 +1,76 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.agent-icons",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "sparkles",
+    "categories": ["appearance", "agents"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extAgentIcons", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "custom-provider-icons",
+      "titleKey": "slot_provider_icons_title",
+      "slot": "provider-icon",
+      "mode": "exclusive",
+      "qualifiers": [
+        "acp-custom",
+        "claude-custom",
+        "codex-custom",
+        "gemini-custom"
+      ],
+      "handler": "providerIconSlot"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "badge-style",
+      "labelKey": "setting_badge-style_label",
+      "options": [
+        { "value": "outlined", "labelKey": "setting_badge-style_outlined" },
+        { "value": "filled", "labelKey": "setting_badge-style_filled" },
+        { "value": "minimal", "labelKey": "setting_badge-style_minimal" }
+      ],
+      "default": "outlined"
+    },
+    {
+      "type": "boolean",
+      "key": "show-label",
+      "labelKey": "setting_show-label_label",
+      "default": true
+    },
+    {
+      "type": "enum",
+      "key": "icon-size",
+      "labelKey": "setting_icon-size_label",
+      "options": [
+        { "value": "sm", "labelKey": "setting_icon-size_sm" },
+        { "value": "md", "labelKey": "setting_icon-size_md" },
+        { "value": "lg", "labelKey": "setting_icon-size_lg" }
+      ],
+      "default": "md"
+    }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

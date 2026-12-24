@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.skills-matt-pocock",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Engineering Workflow Skills",
+        "summary": "Five original planning, specification, decomposition, architecture, and TDD skills for agents."
+      },
+      "ru": {
+        "name": "Навыки инженерных процессов",
+        "summary": "Пять оригинальных навыков для агентов: планирование, спецификации, декомпозиция, архитектура и TDD."
+      }
+    },
+    "icon": "brain",
+    "categories": [
+      "agents",
+      "developer-tools"
+    ]
+  }
+}

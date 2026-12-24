@@ -12,10 +12,10 @@ use uuid::Uuid;
 
 use super::events::{EVENT_NAMES, EventEnvelope, PackageEvent, is_subscribable, is_well_formed};
 use super::management::{
-    ApplyExtensionChange, DeleteExtensionData, ExtensionAgentToolContext, ListProfileExtensions,
-    MANAGEMENT_TOOLS, PlanExtensionChange, ReadExtension, ReadExtensionHealth,
-    ReadExtensionSurfaces, RevokeExtensionPermissions, SearchExtensions, SetExtensionSafeMode,
-    management_toolset,
+    ApplyExtensionChange, DeleteExtensionData, DraftExtension, ExtensionAgentToolContext,
+    ListProfileExtensions, MANAGEMENT_TOOLS, PlanExtensionChange, ReadExtension,
+    ReadExtensionHealth, ReadExtensionSurfaces, RevokeExtensionPermissions, SearchExtensions,
+    SetExtensionSafeMode, management_toolset,
 };
 use super::package_tools::{
     ExtensionToolSet, MAX_RESULT_TEXT_BYTES, PackageToolSource, cut, package_tool_name,
@@ -490,6 +490,7 @@ fn every_management_tool_declares_its_contract_class() {
         <RevokeExtensionPermissions as ToolAnnotated>::ANNOTATIONS.kind,
         <DeleteExtensionData as ToolAnnotated>::ANNOTATIONS.kind,
         <SetExtensionSafeMode as ToolAnnotated>::ANNOTATIONS.kind,
+        <DraftExtension as ToolAnnotated>::ANNOTATIONS.kind,
     ];
     let expected: Vec<ToolKind> = MANAGEMENT_TOOLS.iter().map(|(_, kind)| *kind).collect();
     assert_eq!(declared.to_vec(), expected);
@@ -506,6 +507,10 @@ fn every_management_tool_declares_its_contract_class() {
         ToolKind::Additive
     );
     assert_eq!(
+        <DraftExtension as ToolAnnotated>::ANNOTATIONS.kind,
+        ToolKind::Additive
+    );
+    assert_eq!(
         expected
             .iter()
             .filter(|kind| **kind == ToolKind::Destructive)
@@ -516,7 +521,7 @@ fn every_management_tool_declares_its_contract_class() {
     for (name, _) in MANAGEMENT_TOOLS {
         assert!(toolset.tools.contains_key(name), "{name} is not registered");
     }
-    assert_eq!(toolset.tools.len(), 10);
+    assert_eq!(toolset.tools.len(), 11);
 }
 
 #[tokio::test]
@@ -1193,13 +1198,13 @@ async fn link_forwards_surfaces_and_safe_mode_end_to_end() {
         surfaces["catalog"]["sdkVersion"],
         extension_manifest::SDK_VERSION
     );
-    assert_eq!(surfaces["catalog"]["slots"].as_array().unwrap().len(), 19);
+    assert_eq!(surfaces["catalog"]["slots"].as_array().unwrap().len(), 27);
     assert_eq!(
         surfaces["catalog"]["contributionKinds"]
             .as_array()
             .unwrap()
             .len(),
-        18
+        20
     );
     assert_eq!(
         surfaces["slotHolders"]["chat-code-block"],

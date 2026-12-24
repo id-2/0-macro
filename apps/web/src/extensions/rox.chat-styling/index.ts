@@ -1,12 +1,17 @@
-// Web module of `rox.chat-styling` (0.1.1).
+// Web module of `rox.chat-styling` (0.1.3).
 import {
   type Dispose,
   defineExtension,
   type ExtensionManifest,
   type Host,
+  type StyleSlotHandler,
 } from '@rox-one/extension-sdk';
 import manifest from './rox-extension.json';
-import { ChatStylingController } from './styling';
+import {
+  buildStyleSlotTokens,
+  ChatStylingController,
+  readChatStylingSettings,
+} from './styling';
 import { SettingsPage, StylePreviewPanel } from './views';
 
 export const stylingController = new ChatStylingController();
@@ -32,16 +37,22 @@ async function toggleStyling(host: Host): Promise<void> {
   }
 }
 
+const chatSurfaceStyleSlot: StyleSlotHandler = (host, _context) => {
+  return buildStyleSlotTokens(readChatStylingSettings(host));
+};
+
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
     stylePreviewPanel: StylePreviewPanel,
     toggleStyling,
     settingsPage: SettingsPage,
+    chatSurfaceStyleSlot,
   },
   activate(host) {
     disposers.push(
       host.settings.onChange(() => {
         host.log.info('chat_styling_setting_changed');
+        stylingController.refresh(readChatStylingSettings(host));
       })
     );
   },

@@ -1,0 +1,71 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "3581b83f18e90045200cf16a2b4532a52114a043ad317e7b1e1feef04dc58ca4",
+    "size": 13839,
+    "unpackedSize": 52597
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:4ed8e9ce265dca658acdb3b4e1e292a0d89cb19b7fdab57f6782dc17a2b3caa8",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAnimation.ts",
+      "sha256": "99edabb28473a767972dc071a41a599a8e5ab006db617989f91d814efd86052c",
+      "size": 2064
+    },
+    {
+      "path": "locale/ru/ext-animation.json",
+      "sha256": "86f5f07f94a1c56de22e6c0d523ddc92211aa7cc9de8c9ffb0d39609d84b2134",
+      "size": 2911
+    },
+    {
+      "path": "web/animation.test.tsx",
+      "sha256": "dd920c804b790268cd30023473d9ffb835a03f922d29a1eed2727ff0c232ba4a",
+      "size": 9309
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "ec2283193ce3c960218f417d56b6ddb6669117dbfc73d7c16564c386c03f3954",
+      "size": 1108
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "7b5663b1a4f583da53869fb654a6ef83f883b158e04bc9f4d8fd6ff39b4406de",
+      "size": 17163
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "bae113685cc4805daabc6739673b39bd7377d75a35cd2aa8d562c32b6025eb07",
+      "size": 3739
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "34d2df958691d6b03f2138eb3e8e9057fa97c9cd05dcb23e67f2016c5167dfa0",
+      "size": 16303
+    }
+  ],
+  "id": "rox.animation",
+  "permissions": [
+    "messages.read"
+  ],
+  "permissionsSha256": "0bbf60b25e8f9820e448f45716fa966fdec22300437a24a8b2327496355698ea",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

@@ -75,6 +75,19 @@ pub trait NoteStore {
     fn set_json(&mut self, key: &str, value: Value);
     fn delete_key(&mut self, key: &str);
     fn list_prefix(&self, prefix: &str) -> Vec<String>;
+    fn get_revision(&self, _key: &str) -> Option<u64> {
+        None
+    }
+    fn set_json_if_revision(
+        &mut self,
+        key: &str,
+        value: Value,
+        expected_revision: Option<u64>,
+    ) -> Result<u64, PackageError> {
+        let next = expected_revision.unwrap_or(0) + 1;
+        self.set_json(key, value);
+        Ok(next)
+    }
     fn max_proposal_bytes(&self) -> usize {
         262_144
     }
@@ -83,6 +96,7 @@ pub trait NoteStore {
 #[derive(Default)]
 pub struct MemoryNoteStore {
     pub entries: BTreeMap<String, Value>,
+    pub revisions: BTreeMap<String, u64>,
     pub max_bytes: Option<usize>,
 }
 
@@ -92,11 +106,14 @@ impl NoteStore for MemoryNoteStore {
     }
 
     fn set_json(&mut self, key: &str, value: Value) {
+        let next_rev = self.revisions.get(key).copied().unwrap_or(0) + 1;
         self.entries.insert(key.to_owned(), value);
+        self.revisions.insert(key.to_owned(), next_rev);
     }
 
     fn delete_key(&mut self, key: &str) {
         self.entries.remove(key);
+        self.revisions.remove(key);
     }
 
     fn list_prefix(&self, prefix: &str) -> Vec<String> {
@@ -105,6 +122,33 @@ impl NoteStore for MemoryNoteStore {
             .filter(|k| k.starts_with(prefix))
             .cloned()
             .collect()
+    }
+
+    fn get_revision(&self, key: &str) -> Option<u64> {
+        self.revisions.get(key).copied()
+    }
+
+    fn set_json_if_revision(
+        &mut self,
+        key: &str,
+        value: Value,
+        expected_revision: Option<u64>,
+    ) -> Result<u64, PackageError> {
+        let current = self.revisions.get(key).copied().unwrap_or(0);
+        if let Some(expected) = expected_revision
+            && current != expected
+        {
+            return Err(PackageError::new(
+                "version_conflict",
+                format!(
+                    "storage revision conflict on {key}: expected {expected}, actual {current}"
+                ),
+            ));
+        }
+        let next_rev = current + 1;
+        self.entries.insert(key.to_owned(), value);
+        self.revisions.insert(key.to_owned(), next_rev);
+        Ok(next_rev)
     }
 
     fn max_proposal_bytes(&self) -> usize {
@@ -189,10 +233,10 @@ impl SharedNotes {
             .iter()
             .find(|b| b.id == input.block_id)
             .ok_or_else(|| PackageError::new("document_not_found", "block not found"))?;
-        if input.base_revision < block.revision {
+        if input.base_revision != block.revision {
             return Err(PackageError::new(
                 "proposal_stale",
-                "base revision is older than current block revision",
+                "base revision does not match current block revision",
             ));
         }
         let key = Self::proposal_key(input.document_id, input.proposal_id);
@@ -216,7 +260,7 @@ impl SharedNotes {
         };
         let val = serde_json::to_value(&proposal)
             .map_err(|e| PackageError::new("invalid_input", e.to_string()))?;
-        store.set_json(&key, val);
+        store.set_json_if_revision(&key, val, Some(0))?;
         Ok(proposal)
     }
 
@@ -232,14 +276,15 @@ impl SharedNotes {
         if role != AccessRole::Editor {
             return Err(PackageError::new("forbidden", "caller lacks edit access"));
         }
-        let mut note: SharedNote = store
-            .get_json(&Self::note_key(document_id))
-            .ok_or_else(|| PackageError::new("document_not_found", "note not found"))
-            .and_then(|v| {
-                serde_json::from_value(v)
-                    .map_err(|e| PackageError::new("invalid_input", e.to_string()))
-            })?;
+        let note_key = Self::note_key(document_id);
+        let orig_note_val = store
+            .get_json(&note_key)
+            .ok_or_else(|| PackageError::new("document_not_found", "note not found"))?;
+        let note_rev = store.get_revision(&note_key);
+        let mut note: SharedNote = serde_json::from_value(orig_note_val.clone())
+            .map_err(|e| PackageError::new("invalid_input", e.to_string()))?;
         let key = Self::proposal_key(document_id, proposal_id);
+        let prop_rev = store.get_revision(&key);
         let mut proposal: NoteProposal = store
             .get_json(&key)
             .ok_or_else(|| PackageError::new("document_not_found", "proposal not found"))
@@ -258,6 +303,7 @@ impl SharedNotes {
             .iter_mut()
             .find(|b| b.id == proposal.block_id)
             .ok_or_else(|| PackageError::new("document_not_found", "block not found"))?;
+        let mut note_changed = false;
 
         match action {
             "accept" => {
@@ -277,6 +323,7 @@ impl SharedNotes {
                 block.text = proposal.proposed_text.clone();
                 block.last_proposal_id = Some(proposal.id.clone());
                 note.revision += 1;
+                note_changed = true;
                 proposal.version += 1;
                 proposal.status = ProposalStatus::Accepted;
                 proposal.resolved_by = Some(actor_id.to_owned());
@@ -312,6 +359,7 @@ impl SharedNotes {
                 block.text = proposal.base_block_text.clone();
                 block.last_proposal_id = None;
                 note.revision += 1;
+                note_changed = true;
                 proposal.version += 1;
                 proposal.status = ProposalStatus::Undone;
                 proposal.resolved_by = Some(actor_id.to_owned());
@@ -334,6 +382,7 @@ impl SharedNotes {
                 block.text = proposal.proposed_text.clone();
                 block.last_proposal_id = Some(proposal.id.clone());
                 note.revision += 1;
+                note_changed = true;
                 proposal.version += 1;
                 proposal.status = ProposalStatus::Accepted;
                 proposal.resolved_by = Some(actor_id.to_owned());
@@ -347,10 +396,19 @@ impl SharedNotes {
             }
         }
 
-        Self::save_note(store, &note)?;
         let pval = serde_json::to_value(&proposal)
             .map_err(|e| PackageError::new("invalid_input", e.to_string()))?;
-        store.set_json(&key, pval);
+        if note_changed {
+            let note_val = serde_json::to_value(&note)
+                .map_err(|e| PackageError::new("invalid_input", e.to_string()))?;
+            store.set_json_if_revision(&note_key, note_val, note_rev)?;
+            if let Err(err) = store.set_json_if_revision(&key, pval, prop_rev) {
+                store.set_json(&note_key, orig_note_val);
+                return Err(err);
+            }
+        } else {
+            store.set_json_if_revision(&key, pval, prop_rev)?;
+        }
         Ok((note, proposal))
     }
 

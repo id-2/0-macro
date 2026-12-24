@@ -6,19 +6,24 @@
 //! [`ExecutorServerHandler`] on the server side without touching the ACP
 //! channel.
 
+use std::collections::HashMap;
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
 use agent_client_protocol::{Channel as AcpChannel, TransportFrame};
 use futures::StreamExt;
 use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::{broadcast, oneshot};
 use tokio::task::JoinSet;
 
 use crate::channel::Channel;
+use crate::schema::executor::LeaseInventoryEntry;
 use crate::schema::v0::{
-    AcpMessage, ExecutorErrorCode, ExecutorEvent, ExecutorRequest, ExecutorResponse,
-    ExecutorResponsePayload, ModelProbeResult, SystemEvent, ToRuntimeMessage, ToServerMessage,
+    AcpMessage, ExecutorErrorCode, ExecutorEvent, ExecutorEventPayload, ExecutorRequest,
+    ExecutorResponse, ExecutorResponsePayload, ModelProbeResult, SystemEvent, ToRuntimeMessage,
+    ToServerMessage,
 };
 
 #[cfg(test)]
@@ -111,6 +116,251 @@ pub enum ConnectionError {
     Closed,
 }
 
+/// A failure while waiting for a correlated [`ExecutorResponse`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ExecutorServerError {
+    /// The connection closed or the pending waiter was cancelled before a reply arrived.
+    #[error("executor connection closed before response arrived")]
+    Closed,
+    /// The response deadline elapsed before the runtime answered.
+    #[error("executor request timed out")]
+    Timeout,
+    /// Another in-flight request is already registered with the same `request_id`.
+    #[error("duplicate in-flight executor request id")]
+    DuplicateRequest,
+}
+
+/// Cached lease inventory snapshot reported by a connected runtime.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CachedLeaseInventory {
+    /// Runtime process boot identifier.
+    pub boot_id: String,
+    /// Live leases reported by the runtime.
+    pub leases: Vec<LeaseInventoryEntry>,
+}
+
+/// Default buffer size for fanned-out [`ExecutorEvent`] notifications.
+const DEFAULT_EXECUTOR_EVENT_CAPACITY: usize = 256;
+
+struct PendingExecutorInner {
+    pending: Mutex<HashMap<String, oneshot::Sender<ExecutorResponse>>>,
+    inventories: Mutex<HashMap<String, CachedLeaseInventory>>,
+    events: broadcast::Sender<ExecutorEvent>,
+}
+
+/// Concrete [`ExecutorServerHandler`] tracking pending request waiters,
+/// latest lease inventory per harness, and an event broadcast fan-out channel.
+#[derive(Clone)]
+pub struct PendingExecutorHandler {
+    inner: Arc<PendingExecutorInner>,
+}
+
+impl Default for PendingExecutorHandler {
+    fn default() -> Self {
+        Self::new(DEFAULT_EXECUTOR_EVENT_CAPACITY)
+    }
+}
+
+impl PendingExecutorHandler {
+    /// Create a handler with the requested event broadcast buffer capacity.
+    #[must_use]
+    pub fn new(event_capacity: usize) -> Self {
+        let (events, _) = broadcast::channel(event_capacity.max(1));
+        Self {
+            inner: Arc::new(PendingExecutorInner {
+                pending: Mutex::new(HashMap::new()),
+                inventories: Mutex::new(HashMap::new()),
+                events,
+            }),
+        }
+    }
+
+    /// Register a waiter for `request_id` before sending the request.
+    pub fn register(
+        &self,
+        request_id: String,
+    ) -> Result<oneshot::Receiver<ExecutorResponse>, ExecutorServerError> {
+        let mut pending = self
+            .inner
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if pending.contains_key(&request_id) {
+            return Err(ExecutorServerError::DuplicateRequest);
+        }
+        let (tx, rx) = oneshot::channel();
+        pending.insert(request_id, tx);
+        Ok(rx)
+    }
+
+    /// Remove a pending waiter (for example after a send failure or timeout).
+    pub fn cancel(&self, request_id: &str) {
+        let mut pending = self
+            .inner
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        pending.remove(request_id);
+    }
+
+    /// Remove multiple pending waiters at once (for example on connection teardown).
+    pub fn cancel_many<I, S>(&self, request_ids: I)
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        let mut pending = self
+            .inner
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for request_id in request_ids {
+            pending.remove(request_id.as_ref());
+        }
+    }
+
+    /// Drop every pending waiter so callers fail promptly on disconnect.
+    pub fn fail_all(&self) {
+        let mut pending = self
+            .inner
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        pending.clear();
+    }
+
+    /// Await a registered response, removing the pending entry on timeout.
+    pub async fn await_response(
+        &self,
+        request_id: &str,
+        rx: oneshot::Receiver<ExecutorResponse>,
+        timeout: Duration,
+    ) -> Result<ExecutorResponse, ExecutorServerError> {
+        match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok(response)) => Ok(response),
+            Ok(Err(_)) => {
+                self.cancel(request_id);
+                Err(ExecutorServerError::Closed)
+            }
+            Err(_) => {
+                self.cancel(request_id);
+                Err(ExecutorServerError::Timeout)
+            }
+        }
+    }
+
+    /// Number of currently pending in-flight requests.
+    #[must_use]
+    pub fn pending_count(&self) -> usize {
+        self.inner
+            .pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
+    }
+
+    /// Subscribe to asynchronous [`ExecutorEvent`] frames fanned out by this handler.
+    #[must_use]
+    pub fn subscribe_events(&self) -> broadcast::Receiver<ExecutorEvent> {
+        self.inner.events.subscribe()
+    }
+
+    /// Last lease inventory reported for `harness_id`, if any.
+    #[must_use]
+    pub fn lease_inventory(&self, harness_id: &str) -> Option<CachedLeaseInventory> {
+        self.inner
+            .inventories
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(harness_id)
+            .cloned()
+    }
+
+    /// Replace the cached lease inventory for `harness_id`.
+    pub fn record_inventory(
+        &self,
+        harness_id: String,
+        boot_id: String,
+        leases: Vec<LeaseInventoryEntry>,
+    ) {
+        let mut inventories = self
+            .inner
+            .inventories
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        inventories.insert(harness_id, CachedLeaseInventory { boot_id, leases });
+    }
+
+    /// Clear cached lease inventory for `harness_id`.
+    pub fn clear_inventory(&self, harness_id: &str) {
+        let mut inventories = self
+            .inner
+            .inventories
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        inventories.remove(harness_id);
+    }
+}
+
+impl ExecutorServerHandler for PendingExecutorHandler {
+    async fn handle_response(&self, response: ExecutorResponse) {
+        if let ExecutorResponsePayload::LeaseInventory {
+            ref boot_id,
+            ref leases,
+        } = response.payload
+        {
+            self.record_inventory(
+                response.channel.harness_id.clone(),
+                boot_id.clone(),
+                leases.clone(),
+            );
+        }
+        let waiter = {
+            let mut pending = self
+                .inner
+                .pending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            pending.remove(&response.request_id)
+        };
+        if let Some(waiter) = waiter {
+            let _ = waiter.send(response);
+        } else {
+            tracing::debug!(
+                request_id = %response.request_id,
+                "dropping unsolicited or timed-out executor response"
+            );
+        }
+    }
+
+    async fn handle_event(&self, event: ExecutorEvent) {
+        match &event.payload {
+            ExecutorEventPayload::LeaseInventoryPush { boot_id, leases } => {
+                self.record_inventory(
+                    event.channel.harness_id.clone(),
+                    boot_id.clone(),
+                    leases.clone(),
+                );
+            }
+            ExecutorEventPayload::LeaseExpiredLocally { .. } => {
+                let mut inventories = self
+                    .inner
+                    .inventories
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                if let Some(inv) = inventories.get_mut(&event.channel.harness_id) {
+                    inv.leases.retain(|entry| {
+                        !(entry.lease_id == event.channel.lease_id
+                            && entry.generation == event.channel.generation)
+                    });
+                }
+            }
+            _ => {}
+        }
+        let _ = self.inner.events.send(event);
+    }
+}
+
 /// Agent Service-side access to one logical runtime connection.
 pub struct ServerConnection {
     outbound: UnboundedSender<ToRuntimeMessage>,
@@ -161,6 +411,23 @@ impl ServerConnection {
         self.outbound
             .send(ToRuntimeMessage::ExecutorRequest(Box::new(request)))
             .map_err(|_| ConnectionError::Closed)
+    }
+
+    /// Send an [`ExecutorRequest`] and wait for its correlated [`ExecutorResponse`]
+    /// through `handler`, cleaning up the pending waiter on send failure or timeout.
+    pub async fn request_executor(
+        &self,
+        request: ExecutorRequest,
+        handler: &PendingExecutorHandler,
+        timeout: Duration,
+    ) -> Result<ExecutorResponse, ExecutorServerError> {
+        let request_id = request.request_id.clone();
+        let rx = handler.register(request_id.clone())?;
+        if self.send_executor_request(request).is_err() {
+            handler.cancel(&request_id);
+            return Err(ExecutorServerError::Closed);
+        }
+        handler.await_response(&request_id, rx, timeout).await
     }
 }
 
@@ -299,6 +566,129 @@ async fn run_server<H, E>(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod executor_tests {
+    use super::*;
+    use crate::schema::executor::{ExecutorRequestPayload, LeaseChannelAddress};
+
+    struct EchoExecutorHandler;
+
+    impl ExecutorRequestHandler for EchoExecutorHandler {
+        async fn handle_executor(
+            &self,
+            request: ExecutorRequest,
+            _events: UnboundedSender<ToServerMessage>,
+        ) -> ExecutorResponse {
+            match request.payload {
+                ExecutorRequestPayload::LeaseInventoryRequest => ExecutorResponse {
+                    request_id: request.request_id,
+                    channel: request.channel,
+                    payload: ExecutorResponsePayload::LeaseInventory {
+                        boot_id: "boot-test".to_owned(),
+                        leases: Vec::new(),
+                    },
+                },
+                ExecutorRequestPayload::LeaseStop { .. } => ExecutorResponse {
+                    request_id: request.request_id,
+                    channel: request.channel,
+                    payload: ExecutorResponsePayload::LeaseStopped { released: true },
+                },
+                _ => ExecutorResponse {
+                    request_id: request.request_id,
+                    channel: request.channel,
+                    payload: ExecutorResponsePayload::Rejected {
+                        code: ExecutorErrorCode::ExecutorUnavailable,
+                        detail: "unsupported in echo test".to_owned(),
+                    },
+                },
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn server_connect_with_executor_correlates_request_and_response() {
+        let (server_channel, runtime_channel) = Channel::duplex();
+        let handler = PendingExecutorHandler::default();
+        let (server, _server_acp) =
+            ServerConnection::connect_with_executor(server_channel, (), handler.clone());
+        let (runtime, _runtime_acp) =
+            RuntimeConnection::connect_with_handlers(runtime_channel, (), EchoExecutorHandler);
+
+        let mut events = handler.subscribe_events();
+        let channel = LeaseChannelAddress::new("lease-1", 1, "harness-1", "conn-1");
+        runtime
+            .executor_event(ExecutorEvent {
+                channel: channel.clone(),
+                seq: 0,
+                payload: ExecutorEventPayload::LeaseInventoryPush {
+                    boot_id: "boot-push".to_owned(),
+                    leases: Vec::new(),
+                },
+            })
+            .expect("event sends");
+        let pushed = tokio::time::timeout(Duration::from_secs(1), events.recv())
+            .await
+            .expect("event arrives")
+            .expect("broadcast open");
+        assert!(matches!(
+            pushed.payload,
+            ExecutorEventPayload::LeaseInventoryPush { .. }
+        ));
+        assert_eq!(
+            handler
+                .lease_inventory("harness-1")
+                .expect("inventory recorded")
+                .boot_id,
+            "boot-push"
+        );
+
+        let request = ExecutorRequest {
+            request_id: "req-echo-1".to_owned(),
+            channel,
+            payload: ExecutorRequestPayload::LeaseInventoryRequest,
+        };
+        let response = server
+            .request_executor(request, &handler, Duration::from_secs(1))
+            .await
+            .expect("correlated response arrives");
+        assert_eq!(response.request_id, "req-echo-1");
+        assert!(matches!(
+            response.payload,
+            ExecutorResponsePayload::LeaseInventory { ref boot_id, .. } if boot_id == "boot-test"
+        ));
+        assert_eq!(handler.pending_count(), 0);
+        assert_eq!(
+            handler
+                .lease_inventory("harness-1")
+                .expect("inventory refreshed")
+                .boot_id,
+            "boot-test"
+        );
+    }
+
+    #[tokio::test]
+    async fn pending_handler_cleans_up_on_timeout_and_fail_all() {
+        let handler = PendingExecutorHandler::default();
+        let rx = handler.register("req-timeout".to_owned()).expect("register");
+        assert_eq!(handler.pending_count(), 1);
+        let err = handler
+            .await_response("req-timeout", rx, Duration::from_millis(20))
+            .await
+            .expect_err("must time out");
+        assert_eq!(err, ExecutorServerError::Timeout);
+        assert_eq!(handler.pending_count(), 0);
+
+        let rx_closed = handler.register("req-closed".to_owned()).expect("register");
+        handler.fail_all();
+        assert_eq!(handler.pending_count(), 0);
+        let err = handler
+            .await_response("req-closed", rx_closed, Duration::from_secs(1))
+            .await
+            .expect_err("must fail closed");
+        assert_eq!(err, ExecutorServerError::Closed);
     }
 }
 

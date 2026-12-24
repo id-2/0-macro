@@ -4,208 +4,205 @@ export type AgendaEvent = AgendaEvent_Serialize | AgendaEvent_Deserialize;
 
 /**  A calendar event an agenda lists. */
 export type AgendaEvent_Deserialize = {
-  /**  The eventId a calendar tool such as ListCalendarEvents returned. */
-  eventId: string;
-  /**
-   *  One instance of a recurring event: that instance's recurrenceId from
-   *  ListCalendarEvents.
-   */
-  occurrenceKey?: string;
+	/**  The eventId a calendar tool such as ListCalendarEvents returned. */
+	eventId: string,
+	/**
+	 *  One instance of a recurring event: that instance's recurrenceId from
+	 *  ListCalendarEvents.
+	 */
+	occurrenceKey?: string,
 };
 
 /**  A calendar event an agenda lists. */
 export type AgendaEvent_Serialize = {
-  /**  The eventId a calendar tool such as ListCalendarEvents returned. */
-  eventId: string;
-  /**
-   *  One instance of a recurring event: that instance's recurrenceId from
-   *  ListCalendarEvents.
-   */
-  occurrenceKey?: string;
+	/**  The eventId a calendar tool such as ListCalendarEvents returned. */
+	eventId: string,
+	/**
+	 *  One instance of a recurring event: that instance's recurrenceId from
+	 *  ListCalendarEvents.
+	 */
+	occurrenceKey?: string,
 };
 
 export type AgentSessionRef = {
-  id: string;
+	id: string,
 };
 
 /**  One item of macro.agentSessions.updates(); its other fields are ignored. */
 export type AgentUpdateItem = {
-  session: AgentSessionRef;
-  sessionName: string;
-  harness: string;
-  kind: AgentUpdateKind;
-  since: string;
+	session: AgentSessionRef,
+	sessionName: string,
+	harness: string,
+	kind: AgentUpdateKind,
+	since: string,
 };
 
-export type AgentUpdateKind =
-  | 'permission'
-  | 'elicitation'
-  | 'tool_approval'
-  | 'stalled';
+export type AgentUpdateKind = "permission" | "elicitation" | "tool_approval" | "stalled";
 
 /**  How a container aligns its children across its axis. */
-export type Align = 'start' | 'center' | 'end' | 'stretch';
+export type Align = "start" | "center" | "end" | "stretch";
+
+/**  Declarative action executed when a button widget is pressed. */
+export type ButtonAction = { kind: "setState"; key: string; value: StateValue } | { kind: "resetState" } | { kind: "submitChoice"; choiceId: string; values: string[] } | { kind: "openUrl"; url: string };
+
+/**  Visual emphasis for a declarative button widget. */
+export type ButtonTone = "primary" | "secondary" | "outline" | "ghost" | "danger";
 
 /**  Whether a call was attended. */
-export type CallStatus = 'ATTENDED' | 'MISSED' | 'UNATTENDED';
+export type CallStatus = "ATTENDED" | "MISSED" | "UNATTENDED";
 
 /**  A workspace item a card shows. */
 export type CardItem = {
-  type: CardItemType;
-  /**
-   *  The item's id exactly as a tool returned it: a document id (documents
-   *  and spreadsheets), an email thread id, a calendar eventId, or a
-   *  database, project, channel, routine, form or initiative id.
-   */
-  id: string;
+	type: CardItemType,
+	/**
+	 *  The item's id exactly as a tool returned it: a document id (documents
+	 *  and spreadsheets), an email thread id, a calendar eventId, or a
+	 *  database, project, channel, routine, form or initiative id.
+	 */
+	id: string,
 };
 
 /**  The kinds of workspace item a card shows. */
-export type CardItemType =
-  | 'document'
-  | 'database'
-  | 'email_thread'
-  | 'calendar_event'
-  | 'project'
-  | 'channel'
-  | 'routine'
-  | 'form'
-  | 'initiative';
+export type CardItemType = "document" | "database" | "email_thread" | "calendar_event" | "project" | "channel" | "routine" | "form" | "initiative";
 
-export type ChartKind = 'bar' | 'line';
+export type ChartKind = "bar" | "line";
 
 export type ChartSeries = {
-  name: string;
-  /**
-   *  One number per label, in the labels' order, rounded to the digits a
-   *  reader needs.
-   */
-  values: (number | null)[];
+	name: string,
+	/**
+	 *  One number per label, in the labels' order, rounded to the digits a
+	 *  reader needs.
+	 */
+	values: (number | null)[],
+};
+
+/**  One option of a choice. */
+export type ChoiceOption = ChoiceOption_Serialize | ChoiceOption_Deserialize;
+
+/**  One option of a choice. */
+export type ChoiceOption_Deserialize = {
+	/**
+	 *  What the answer carries: letters, digits, "_" and "-", at most 64,
+	 *  unique in the choice.
+	 */
+	value: string,
+	/**  What the user reads, as plain text. */
+	label: string,
+	description?: string,
+};
+
+/**  One option of a choice. */
+export type ChoiceOption_Serialize = {
+	/**
+	 *  What the answer carries: letters, digits, "_" and "-", at most 64,
+	 *  unique in the choice.
+	 */
+	value: string,
+	/**  What the user reads, as plain text. */
+	label: string,
+	description?: string,
+};
+
+/**  One option inside a select widget. */
+export type ControlOption = {
+	value: string,
+	label: string,
 };
 
 /**  Bounds on a timestamp, as ISO 8601 strings. */
-export type DateRangeFilter =
-  | DateRangeFilter_Serialize
-  | DateRangeFilter_Deserialize;
+export type DateRangeFilter = DateRangeFilter_Serialize | DateRangeFilter_Deserialize;
 
 /**  Bounds on a timestamp, as ISO 8601 strings. */
 export type DateRangeFilter_Deserialize = {
-  gt?: string;
-  gte?: string;
-  lt?: string;
-  lte?: string;
+	gt?: string,
+	gte?: string,
+	lt?: string,
+	lte?: string,
 };
 
 /**  Bounds on a timestamp, as ISO 8601 strings. */
 export type DateRangeFilter_Serialize = {
-  gt?: string;
-  gte?: string;
-  lt?: string;
-  lte?: string;
+	gt?: string,
+	gte?: string,
+	lt?: string,
+	lte?: string,
 };
 
+/**  Layout mode for a unified diff widget. */
+export type DiffMode = "unified" | "split";
+
 /**  The axis a container lays its children along. */
-export type Direction = 'row' | 'col';
+export type Direction = "row" | "col";
 
 /**  The filters that apply to documents. */
-export type DocumentFieldFilters =
-  | DocumentFieldFilters_Serialize
-  | DocumentFieldFilters_Deserialize;
+export type DocumentFieldFilters = DocumentFieldFilters_Serialize | DocumentFieldFilters_Deserialize;
 
 /**  The filters that apply to documents. */
 export type DocumentFieldFilters_Deserialize = {
-  documentId?: string[];
-  fileType?: string[];
-  fileAssoc?: string[];
-  subType?: string[];
-  projectId?: string[];
-  documentOwnerId?: string[];
-  documentSeen?: boolean;
-  documentDone?: boolean;
-  /**  For tasks, whether the current user is an assignee. */
-  documentImportance?: boolean;
-  isEmailAttachment?: boolean;
-  documentCreatedAt?: DateRangeFilter_Deserialize;
-  documentUpdatedAt?: DateRangeFilter_Deserialize;
+	documentId?: string[],
+	fileType?: string[],
+	fileAssoc?: string[],
+	subType?: string[],
+	projectId?: string[],
+	documentOwnerId?: string[],
+	documentSeen?: boolean,
+	documentDone?: boolean,
+	/**  For tasks, whether the current user is an assignee. */
+	documentImportance?: boolean,
+	isEmailAttachment?: boolean,
+	documentCreatedAt?: DateRangeFilter_Deserialize,
+	documentUpdatedAt?: DateRangeFilter_Deserialize,
 };
 
 /**  The filters that apply to documents. */
 export type DocumentFieldFilters_Serialize = {
-  documentId?: string[];
-  fileType?: string[];
-  fileAssoc?: string[];
-  subType?: string[];
-  projectId?: string[];
-  documentOwnerId?: string[];
-  documentSeen?: boolean;
-  documentDone?: boolean;
-  /**  For tasks, whether the current user is an assignee. */
-  documentImportance?: boolean;
-  isEmailAttachment?: boolean;
-  documentCreatedAt?: DateRangeFilter_Serialize;
-  documentUpdatedAt?: DateRangeFilter_Serialize;
+	documentId?: string[],
+	fileType?: string[],
+	fileAssoc?: string[],
+	subType?: string[],
+	projectId?: string[],
+	documentOwnerId?: string[],
+	documentSeen?: boolean,
+	documentDone?: boolean,
+	/**  For tasks, whether the current user is an assignee. */
+	documentImportance?: boolean,
+	isEmailAttachment?: boolean,
+	documentCreatedAt?: DateRangeFilter_Serialize,
+	documentUpdatedAt?: DateRangeFilter_Serialize,
 };
 
 /**  Documents to include and exclude. */
-export type DocumentFilterClause =
-  | DocumentFilterClause_Serialize
-  | DocumentFilterClause_Deserialize;
+export type DocumentFilterClause = DocumentFilterClause_Serialize | DocumentFilterClause_Deserialize;
 
 /**  Documents to include and exclude. */
 export type DocumentFilterClause_Deserialize = {
-  include?: DocumentFieldFilters_Deserialize;
-  exclude?: DocumentFieldFilters_Deserialize;
+	include?: DocumentFieldFilters_Deserialize,
+	exclude?: DocumentFieldFilters_Deserialize,
 };
 
 /**  Documents to include and exclude. */
 export type DocumentFilterClause_Serialize = {
-  include?: DocumentFieldFilters_Serialize;
-  exclude?: DocumentFieldFilters_Serialize;
+	include?: DocumentFieldFilters_Serialize,
+	exclude?: DocumentFieldFilters_Serialize,
 };
 
 /**  Document filter expressions combined. */
-export type DocumentFilterCombination =
-  | DocumentFilterCombination_Serialize
-  | DocumentFilterCombination_Deserialize;
+export type DocumentFilterCombination = DocumentFilterCombination_Serialize | DocumentFilterCombination_Deserialize;
 
 /**  Document filter expressions combined. */
-export type DocumentFilterCombination_Deserialize =
-  | ({ op: 'and'; clauses: DocumentFilterExpression_Deserialize[] } & {
-      clause?: never;
-    })
-  | ({ op: 'or'; clauses: DocumentFilterExpression_Deserialize[] } & {
-      clause?: never;
-    })
-  | ({ op: 'not'; clause: DocumentFilterExpression_Deserialize } & {
-      clauses?: never;
-    });
+export type DocumentFilterCombination_Deserialize = ({ op: "and"; clauses: DocumentFilterExpression_Deserialize[] }) & { clause?: never } | ({ op: "or"; clauses: DocumentFilterExpression_Deserialize[] }) & { clause?: never } | ({ op: "not"; clause: DocumentFilterExpression_Deserialize }) & { clauses?: never };
 
 /**  Document filter expressions combined. */
-export type DocumentFilterCombination_Serialize =
-  | ({ op: 'and'; clauses: DocumentFilterExpression_Serialize[] } & {
-      clause?: never;
-    })
-  | ({ op: 'or'; clauses: DocumentFilterExpression_Serialize[] } & {
-      clause?: never;
-    })
-  | ({ op: 'not'; clause: DocumentFilterExpression_Serialize } & {
-      clauses?: never;
-    });
+export type DocumentFilterCombination_Serialize = ({ op: "and"; clauses: DocumentFilterExpression_Serialize[] }) & { clause?: never } | ({ op: "or"; clauses: DocumentFilterExpression_Serialize[] }) & { clause?: never } | ({ op: "not"; clause: DocumentFilterExpression_Serialize }) & { clauses?: never };
 
 /**  A document filter: a clause, or clauses combined with `op`. */
-export type DocumentFilterExpression =
-  | DocumentFilterExpression_Serialize
-  | DocumentFilterExpression_Deserialize;
+export type DocumentFilterExpression = DocumentFilterExpression_Serialize | DocumentFilterExpression_Deserialize;
 
 /**  A document filter: a clause, or clauses combined with `op`. */
-export type DocumentFilterExpression_Deserialize =
-  | DocumentFilterCombination_Deserialize
-  | DocumentFilterClause_Deserialize;
+export type DocumentFilterExpression_Deserialize = DocumentFilterCombination_Deserialize | DocumentFilterClause_Deserialize;
 
 /**  A document filter: a clause, or clauses combined with `op`. */
-export type DocumentFilterExpression_Serialize =
-  | DocumentFilterCombination_Serialize
-  | DocumentFilterClause_Serialize;
+export type DocumentFilterExpression_Serialize = DocumentFilterCombination_Serialize | DocumentFilterClause_Serialize;
 
 /**
  *  Several document filter expressions that all apply, or one. Several comes
@@ -217,81 +214,53 @@ export type DocumentWhere = DocumentWhere_Serialize | DocumentWhere_Deserialize;
  *  Several document filter expressions that all apply, or one. Several comes
  *  first: serde reads a struct from an array too, so a clause would take one.
  */
-export type DocumentWhere_Deserialize =
-  | DocumentFilterExpression_Deserialize[]
-  | DocumentFilterExpression_Deserialize;
+export type DocumentWhere_Deserialize = DocumentFilterExpression_Deserialize[] | DocumentFilterExpression_Deserialize;
 
 /**
  *  Several document filter expressions that all apply, or one. Several comes
  *  first: serde reads a struct from an array too, so a clause would take one.
  */
-export type DocumentWhere_Serialize =
-  | DocumentFilterExpression_Serialize[]
-  | DocumentFilterExpression_Serialize;
+export type DocumentWhere_Serialize = DocumentFilterExpression_Serialize[] | DocumentFilterExpression_Serialize;
 
 /**  Which shared emails to match. */
-export type EmailShared = 'exclude' | 'include' | 'only';
+export type EmailShared = "exclude" | "include" | "only";
 
 /**  Which mailbox a query reads. */
-export type EmailView = 'inbox' | 'drafts' | 'sent' | 'all';
+export type EmailView = "inbox" | "drafts" | "sent" | "all";
 
 /**  A reference to a workspace item. */
 export type EntityRef = EntityRef_Serialize | EntityRef_Deserialize;
 
 /**  A reference to a workspace item. */
 export type EntityRef_Deserialize = {
-  id: string;
-  type: EntityType;
-  /**  The channel a channel_message or channel_thread is in; required for those. */
-  channelId?: string;
+	id: string,
+	type: EntityType,
+	/**  The channel a channel_message or channel_thread is in; required for those. */
+	channelId?: string,
 };
 
 /**  A reference to a workspace item. */
 export type EntityRef_Serialize = {
-  id: string;
-  type: EntityType;
-  /**  The channel a channel_message or channel_thread is in; required for those. */
-  channelId?: string;
+	id: string,
+	type: EntityType,
+	/**  The channel a channel_message or channel_thread is in; required for those. */
+	channelId?: string,
 };
 
 /**  The kinds of workspace item a view can show. */
-export type EntityType =
-  | 'user'
-  | 'chat'
-  /**  A channel, by its channel id; never a message id. */
-  | 'channel'
-  /**
-   *  A message in a channel: `id` is the message id and `channelId` its
-   *  channel.
-   */
-  | 'channel_message'
-  | 'document'
-  | 'project'
-  | 'email_thread'
-  | 'calendar_event'
-  | 'team'
-  | 'call'
-  | 'foreign_entity'
-  | 'static_file'
-  | 'crm_company'
-  | 'crm_contact'
-  | 'crm_pipeline'
-  | 'reminder'
-  | 'skill'
-  | 'agent_session'
-  | 'scheduled_action'
-  | 'initiative'
-  | 'database'
-  | 'database_row'
-  | 'form'
-  | 'external_chat'
-  | 'email'
-  | 'routine'
-  /**
-   *  A thread in a channel: `id` is its root message id and `channelId` its
-   *  channel.
-   */
-  | 'channel_thread';
+export type EntityType = "user" | "chat" |
+/**  A channel, by its channel id; never a message id. */
+"channel" |
+/**
+ *  A message in a channel: `id` is the message id and `channelId` its
+ *  channel.
+ */
+"channel_message" | "document" | "project" | "email_thread" | "calendar_event" | "team" | "call" | "foreign_entity" | "static_file" | "crm_company" | "crm_contact" | "crm_pipeline" | "reminder" | "skill" | "agent_session" | "scheduled_action" | "initiative" | "database" | "database_row" | "form" | "external_chat" | "email" | "routine" |
+/**
+ *  A thread in a channel: `id` is its root message id and `channelId` its
+ *  channel.
+ */
+"channel_thread";
 
 /**
  *  Every filter, each over one field of one kind of item. Id lists match any
@@ -304,74 +273,74 @@ export type FieldFilters = FieldFilters_Serialize | FieldFilters_Deserialize;
  *  of their ids.
  */
 export type FieldFilters_Deserialize = {
-  calendarEventId?: string[];
-  threadId?: string[];
-  emailLinkId?: string[];
-  emailProjectId?: string[];
-  emailSender?: string[];
-  channelId?: string[];
-  channelType?: string[];
-  /**
-   *  Membership states to match: `[true]` for channels the user is in,
-   *  `[true, false]` to also match team channels they have not joined.
-   */
-  channelIsParticipant?: boolean[];
-  channelSenderId?: string[];
-  channelMessageThreadId?: string[];
-  channelThreadId?: string[];
-  channelThreadRootSenderId?: string[];
-  channelThreadParticipantId?: string[];
-  agentSessionId?: string[];
-  agentSessionOwnerId?: string[];
-  chatId?: string[];
-  chatOwnerId?: string[];
-  chatProjectId?: string[];
-  folderId?: string[];
-  folderOwnerId?: string[];
-  callId?: string[];
-  callChannelId?: string[];
-  callSpeakerId?: string[];
-  foreignEntityRecordId?: string[];
-  foreignEntitySource?: string[];
-  crmCompanyId?: string[];
-  /**  Property values to match; distinct properties all apply. */
-  properties?: PropertyFilter[];
-  /**  Selected tags, combined by `tagFilterMode`. */
-  tagFilters?: PropertyFilter[];
-  tagFilterMode?: TagFilterMode;
-  emailSeen?: boolean;
-  emailDone?: boolean;
-  emailImportance?: boolean;
-  emailShared?: EmailShared;
-  emailCalendarOnly?: boolean;
-  channelSeen?: boolean;
-  channelDone?: boolean;
-  channelImportance?: boolean;
-  channelThreadSeen?: boolean;
-  channelThreadDone?: boolean;
-  chatSeen?: boolean;
-  chatDone?: boolean;
-  folderSeen?: boolean;
-  folderDone?: boolean;
-  initiativeSeen?: boolean;
-  initiativeDone?: boolean;
-  foreignEntitySeen?: boolean;
-  foreignEntityDone?: boolean;
-  foreignEntityIncludesMe?: boolean;
-  callStatus?: CallStatus;
-  callAttended?: boolean;
-  crmCompanyHidden?: boolean;
-  crmContactHidden?: boolean;
-  /**  Literal text matched against a CRM contact's name or email. */
-  crmContactSearch?: string;
-  calendarEventSeen?: boolean;
-  calendarEventDone?: boolean;
-  includeAgentSessions?: boolean;
-  chatCreatedAt?: DateRangeFilter_Deserialize;
-  chatUpdatedAt?: DateRangeFilter_Deserialize;
-  folderCreatedAt?: DateRangeFilter_Deserialize;
-  folderUpdatedAt?: DateRangeFilter_Deserialize;
-  emailUpdatedAt?: DateRangeFilter_Deserialize;
+	calendarEventId?: string[],
+	threadId?: string[],
+	emailLinkId?: string[],
+	emailProjectId?: string[],
+	emailSender?: string[],
+	channelId?: string[],
+	channelType?: string[],
+	/**
+	 *  Membership states to match: `[true]` for channels the user is in,
+	 *  `[true, false]` to also match team channels they have not joined.
+	 */
+	channelIsParticipant?: boolean[],
+	channelSenderId?: string[],
+	channelMessageThreadId?: string[],
+	channelThreadId?: string[],
+	channelThreadRootSenderId?: string[],
+	channelThreadParticipantId?: string[],
+	agentSessionId?: string[],
+	agentSessionOwnerId?: string[],
+	chatId?: string[],
+	chatOwnerId?: string[],
+	chatProjectId?: string[],
+	folderId?: string[],
+	folderOwnerId?: string[],
+	callId?: string[],
+	callChannelId?: string[],
+	callSpeakerId?: string[],
+	foreignEntityRecordId?: string[],
+	foreignEntitySource?: string[],
+	crmCompanyId?: string[],
+	/**  Property values to match; distinct properties all apply. */
+	properties?: PropertyFilter[],
+	/**  Selected tags, combined by `tagFilterMode`. */
+	tagFilters?: PropertyFilter[],
+	tagFilterMode?: TagFilterMode,
+	emailSeen?: boolean,
+	emailDone?: boolean,
+	emailImportance?: boolean,
+	emailShared?: EmailShared,
+	emailCalendarOnly?: boolean,
+	channelSeen?: boolean,
+	channelDone?: boolean,
+	channelImportance?: boolean,
+	channelThreadSeen?: boolean,
+	channelThreadDone?: boolean,
+	chatSeen?: boolean,
+	chatDone?: boolean,
+	folderSeen?: boolean,
+	folderDone?: boolean,
+	initiativeSeen?: boolean,
+	initiativeDone?: boolean,
+	foreignEntitySeen?: boolean,
+	foreignEntityDone?: boolean,
+	foreignEntityIncludesMe?: boolean,
+	callStatus?: CallStatus,
+	callAttended?: boolean,
+	crmCompanyHidden?: boolean,
+	crmContactHidden?: boolean,
+	/**  Literal text matched against a CRM contact's name or email. */
+	crmContactSearch?: string,
+	calendarEventSeen?: boolean,
+	calendarEventDone?: boolean,
+	includeAgentSessions?: boolean,
+	chatCreatedAt?: DateRangeFilter_Deserialize,
+	chatUpdatedAt?: DateRangeFilter_Deserialize,
+	folderCreatedAt?: DateRangeFilter_Deserialize,
+	folderUpdatedAt?: DateRangeFilter_Deserialize,
+	emailUpdatedAt?: DateRangeFilter_Deserialize,
 } & DocumentFieldFilters_Deserialize;
 
 /**
@@ -379,139 +348,202 @@ export type FieldFilters_Deserialize = {
  *  of their ids.
  */
 export type FieldFilters_Serialize = {
-  calendarEventId?: string[];
-  threadId?: string[];
-  emailLinkId?: string[];
-  emailProjectId?: string[];
-  emailSender?: string[];
-  channelId?: string[];
-  channelType?: string[];
-  /**
-   *  Membership states to match: `[true]` for channels the user is in,
-   *  `[true, false]` to also match team channels they have not joined.
-   */
-  channelIsParticipant?: boolean[];
-  channelSenderId?: string[];
-  channelMessageThreadId?: string[];
-  channelThreadId?: string[];
-  channelThreadRootSenderId?: string[];
-  channelThreadParticipantId?: string[];
-  agentSessionId?: string[];
-  agentSessionOwnerId?: string[];
-  chatId?: string[];
-  chatOwnerId?: string[];
-  chatProjectId?: string[];
-  folderId?: string[];
-  folderOwnerId?: string[];
-  callId?: string[];
-  callChannelId?: string[];
-  callSpeakerId?: string[];
-  foreignEntityRecordId?: string[];
-  foreignEntitySource?: string[];
-  crmCompanyId?: string[];
-  /**  Property values to match; distinct properties all apply. */
-  properties?: PropertyFilter[];
-  /**  Selected tags, combined by `tagFilterMode`. */
-  tagFilters?: PropertyFilter[];
-  tagFilterMode?: TagFilterMode;
-  emailSeen?: boolean;
-  emailDone?: boolean;
-  emailImportance?: boolean;
-  emailShared?: EmailShared;
-  emailCalendarOnly?: boolean;
-  channelSeen?: boolean;
-  channelDone?: boolean;
-  channelImportance?: boolean;
-  channelThreadSeen?: boolean;
-  channelThreadDone?: boolean;
-  chatSeen?: boolean;
-  chatDone?: boolean;
-  folderSeen?: boolean;
-  folderDone?: boolean;
-  initiativeSeen?: boolean;
-  initiativeDone?: boolean;
-  foreignEntitySeen?: boolean;
-  foreignEntityDone?: boolean;
-  foreignEntityIncludesMe?: boolean;
-  callStatus?: CallStatus;
-  callAttended?: boolean;
-  crmCompanyHidden?: boolean;
-  crmContactHidden?: boolean;
-  /**  Literal text matched against a CRM contact's name or email. */
-  crmContactSearch?: string;
-  calendarEventSeen?: boolean;
-  calendarEventDone?: boolean;
-  includeAgentSessions?: boolean;
-  chatCreatedAt?: DateRangeFilter_Serialize;
-  chatUpdatedAt?: DateRangeFilter_Serialize;
-  folderCreatedAt?: DateRangeFilter_Serialize;
-  folderUpdatedAt?: DateRangeFilter_Serialize;
-  emailUpdatedAt?: DateRangeFilter_Serialize;
+	calendarEventId?: string[],
+	threadId?: string[],
+	emailLinkId?: string[],
+	emailProjectId?: string[],
+	emailSender?: string[],
+	channelId?: string[],
+	channelType?: string[],
+	/**
+	 *  Membership states to match: `[true]` for channels the user is in,
+	 *  `[true, false]` to also match team channels they have not joined.
+	 */
+	channelIsParticipant?: boolean[],
+	channelSenderId?: string[],
+	channelMessageThreadId?: string[],
+	channelThreadId?: string[],
+	channelThreadRootSenderId?: string[],
+	channelThreadParticipantId?: string[],
+	agentSessionId?: string[],
+	agentSessionOwnerId?: string[],
+	chatId?: string[],
+	chatOwnerId?: string[],
+	chatProjectId?: string[],
+	folderId?: string[],
+	folderOwnerId?: string[],
+	callId?: string[],
+	callChannelId?: string[],
+	callSpeakerId?: string[],
+	foreignEntityRecordId?: string[],
+	foreignEntitySource?: string[],
+	crmCompanyId?: string[],
+	/**  Property values to match; distinct properties all apply. */
+	properties?: PropertyFilter[],
+	/**  Selected tags, combined by `tagFilterMode`. */
+	tagFilters?: PropertyFilter[],
+	tagFilterMode?: TagFilterMode,
+	emailSeen?: boolean,
+	emailDone?: boolean,
+	emailImportance?: boolean,
+	emailShared?: EmailShared,
+	emailCalendarOnly?: boolean,
+	channelSeen?: boolean,
+	channelDone?: boolean,
+	channelImportance?: boolean,
+	channelThreadSeen?: boolean,
+	channelThreadDone?: boolean,
+	chatSeen?: boolean,
+	chatDone?: boolean,
+	folderSeen?: boolean,
+	folderDone?: boolean,
+	initiativeSeen?: boolean,
+	initiativeDone?: boolean,
+	foreignEntitySeen?: boolean,
+	foreignEntityDone?: boolean,
+	foreignEntityIncludesMe?: boolean,
+	callStatus?: CallStatus,
+	callAttended?: boolean,
+	crmCompanyHidden?: boolean,
+	crmContactHidden?: boolean,
+	/**  Literal text matched against a CRM contact's name or email. */
+	crmContactSearch?: string,
+	calendarEventSeen?: boolean,
+	calendarEventDone?: boolean,
+	includeAgentSessions?: boolean,
+	chatCreatedAt?: DateRangeFilter_Serialize,
+	chatUpdatedAt?: DateRangeFilter_Serialize,
+	folderCreatedAt?: DateRangeFilter_Serialize,
+	folderUpdatedAt?: DateRangeFilter_Serialize,
+	emailUpdatedAt?: DateRangeFilter_Serialize,
 } & DocumentFieldFilters_Serialize;
 
 /**  The space between a container's children, as a Tailwind-ish step. */
 export type Gap = number;
 
 /**  The facet a list groups its rows by. */
-export type GroupBy = 'date' | 'entity_type' | 'project';
+export type GroupBy = "date" | "entity_type" | "project";
 
 /**  How a container spaces its children along its axis. */
-export type Justify = 'start' | 'center' | 'end' | 'between';
+export type Justify = "start" | "center" | "end" | "between";
+
+/**  One label/value row inside a keyValue widget. */
+export type KeyValueEntry = {
+	key: string,
+	value: string,
+};
 
 /**  Where a list's items come from. */
 export type ListSource = ListSource_Serialize | ListSource_Deserialize;
 
 /**  Where a list's items come from. */
 export type ListSource_Deserialize =
-  /**  The items a filter matches, fetched by the list itself. */
-  | ({ kind: 'query'; query: Query_Deserialize } & { entities?: never })
-  /**
-   *  A fixed set of items. Each one shows, even one the list's query
-   *  cannot return; a kind no card loads shows as an unavailable row.
-   */
-  | ({ kind: 'items'; entities: EntityRef_Deserialize[] } & { query?: never });
+/**  The items a filter matches, fetched by the list itself. */
+({ kind: "query"; query: Query_Deserialize }) & { entities?: never } |
+/**
+ *  A fixed set of items. Each one shows, even one the list's query
+ *  cannot return; a kind no card loads shows as an unavailable row.
+ */
+({ kind: "items"; entities: EntityRef_Deserialize[] }) & { query?: never };
 
 /**  Where a list's items come from. */
 export type ListSource_Serialize =
-  /**  The items a filter matches, fetched by the list itself. */
-  | ({ kind: 'query'; query: Query_Serialize } & { entities?: never })
-  /**
-   *  A fixed set of items. Each one shows, even one the list's query
-   *  cannot return; a kind no card loads shows as an unavailable row.
-   */
-  | ({ kind: 'items'; entities: EntityRef_Serialize[] } & { query?: never });
+/**  The items a filter matches, fetched by the list itself. */
+({ kind: "query"; query: Query_Serialize }) & { entities?: never } |
+/**
+ *  A fixed set of items. Each one shows, even one the list's query
+ *  cannot return; a kind no card loads shows as an unavailable row.
+ */
+({ kind: "items"; entities: EntityRef_Serialize[] }) & { query?: never };
 
 /**  One value of one property. */
 export type PropertyFilter = {
-  propertyId: string;
-  type: PropertyFilterType;
-  value: string;
+	propertyId: string,
+	type: PropertyFilterType,
+	value: string,
 };
 
 /**  What a property filter's value is. */
-export type PropertyFilterType = 'select' | 'entity';
+export type PropertyFilterType = "select" | "entity";
 
 /**  A Soup filter query: the items to include and exclude. */
 export type Query = Query_Serialize | Query_Deserialize;
 
 /**  A Soup filter query: the items to include and exclude. */
 export type Query_Deserialize = {
-  include?: FieldFilters_Deserialize;
-  exclude?: FieldFilters_Deserialize;
-  documentWhere?: DocumentWhere_Deserialize;
-  emailView?: EmailView;
+	include?: FieldFilters_Deserialize,
+	exclude?: FieldFilters_Deserialize,
+	documentWhere?: DocumentWhere_Deserialize,
+	emailView?: EmailView,
 };
 
 /**  A Soup filter query: the items to include and exclude. */
 export type Query_Serialize = {
-  include?: FieldFilters_Serialize;
-  exclude?: FieldFilters_Serialize;
-  documentWhere?: DocumentWhere_Serialize;
-  emailView?: EmailView;
+	include?: FieldFilters_Serialize,
+	exclude?: FieldFilters_Serialize,
+	documentWhere?: DocumentWhere_Serialize,
+	emailView?: EmailView,
+};
+
+/**  One segment inside a segmentedBar widget. */
+export type SegmentPart = SegmentPart_Serialize | SegmentPart_Deserialize;
+
+/**  One segment inside a segmentedBar widget. */
+export type SegmentPart_Deserialize = {
+	label: string,
+	value: number | null,
+	tone?: Tone,
+};
+
+/**  One segment inside a segmentedBar widget. */
+export type SegmentPart_Serialize = {
+	label: string,
+	value: number | null,
+	tone?: Tone,
+};
+
+/**  A scalar or string-list value stored in `View.state` and set by controls. */
+export type StateValue = boolean | number | null | string | string[];
+
+/**  One step in a steps widget. */
+export type StepItem = StepItem_Serialize | StepItem_Deserialize;
+
+/**  One step in a steps widget. */
+export type StepItem_Deserialize = {
+	title: string,
+	detail?: string,
+	status?: StepStatus,
+};
+
+/**  One step in a steps widget. */
+export type StepItem_Serialize = {
+	title: string,
+	detail?: string,
+	status?: StepStatus,
+};
+
+/**  Completion state for one step inside a steps widget. */
+export type StepStatus = "pending" | "current" | "done" | "blocked";
+
+/**  One tab and its nested widgets inside a tabs widget. */
+export type TabPanel = TabPanel_Serialize | TabPanel_Deserialize;
+
+/**  One tab and its nested widgets inside a tabs widget. */
+export type TabPanel_Deserialize = {
+	value: string,
+	label: string,
+	children: Widget_Deserialize[],
+};
+
+/**  One tab and its nested widgets inside a tabs widget. */
+export type TabPanel_Serialize = {
+	value: string,
+	label: string,
+	children: Widget_Serialize[],
 };
 
 /**  How selected tags combine: items with any of them, or with all of them. */
-export type TagFilterMode = 'any' | 'all';
+export type TagFilterMode = "any" | "all";
 
 /**
  *  One tag of an ontology and the narrower tags under it. A tag may exist
@@ -524,26 +556,26 @@ export type TagNode = TagNode_Serialize | TagNode_Deserialize;
  *  already, or be one the answer proposes.
  */
 export type TagNode_Deserialize = {
-  /**
-   *  The tag's name. Name a narrower tag on its own: "bug" under "Type",
-   *  not "Type/bug".
-   */
-  label: string;
-  /**
-   *  One of the tag colours: red, tomato, orange, amber, yellow, green,
-   *  teal, blue, indigo, purple, pink, gray. Gray when omitted.
-   */
-  color?: string;
-  /**  What the tag is for, in a few words. */
-  description?: string;
-  /**
-   *  For a tag that exists, the id ListTags or CreateTag returned: the tag
-   *  then shows its current name and colour, and opens what is tagged with
-   *  it.
-   */
-  tagId?: string;
-  /**  The narrower tags under this one. */
-  children?: TagNode_Deserialize[];
+	/**
+	 *  The tag's name. Name a narrower tag on its own: "bug" under "Type",
+	 *  not "Type/bug".
+	 */
+	label: string,
+	/**
+	 *  One of the tag colours: red, tomato, orange, amber, yellow, green,
+	 *  teal, blue, indigo, purple, pink, gray. Gray when omitted.
+	 */
+	color?: string,
+	/**  What the tag is for, in a few words. */
+	description?: string,
+	/**
+	 *  For a tag that exists, the id ListTags or CreateTag returned: the tag
+	 *  then shows its current name and colour, and opens what is tagged with
+	 *  it.
+	 */
+	tagId?: string,
+	/**  The narrower tags under this one. */
+	children?: TagNode_Deserialize[],
 };
 
 /**
@@ -551,26 +583,26 @@ export type TagNode_Deserialize = {
  *  already, or be one the answer proposes.
  */
 export type TagNode_Serialize = {
-  /**
-   *  The tag's name. Name a narrower tag on its own: "bug" under "Type",
-   *  not "Type/bug".
-   */
-  label: string;
-  /**
-   *  One of the tag colours: red, tomato, orange, amber, yellow, green,
-   *  teal, blue, indigo, purple, pink, gray. Gray when omitted.
-   */
-  color?: string;
-  /**  What the tag is for, in a few words. */
-  description?: string;
-  /**
-   *  For a tag that exists, the id ListTags or CreateTag returned: the tag
-   *  then shows its current name and colour, and opens what is tagged with
-   *  it.
-   */
-  tagId?: string;
-  /**  The narrower tags under this one. */
-  children?: TagNode_Serialize[];
+	/**
+	 *  The tag's name. Name a narrower tag on its own: "bug" under "Type",
+	 *  not "Type/bug".
+	 */
+	label: string,
+	/**
+	 *  One of the tag colours: red, tomato, orange, amber, yellow, green,
+	 *  teal, blue, indigo, purple, pink, gray. Gray when omitted.
+	 */
+	color?: string,
+	/**  What the tag is for, in a few words. */
+	description?: string,
+	/**
+	 *  For a tag that exists, the id ListTags or CreateTag returned: the tag
+	 *  then shows its current name and colour, and opens what is tagged with
+	 *  it.
+	 */
+	tagId?: string,
+	/**  The narrower tags under this one. */
+	children?: TagNode_Serialize[],
 };
 
 /**  One event of a timeline. */
@@ -578,47 +610,54 @@ export type TimelineEvent = TimelineEvent_Serialize | TimelineEvent_Deserialize;
 
 /**  One event of a timeline. */
 export type TimelineEvent_Deserialize = {
-  /**  Human-readable timestamp, e.g. "9:32am" or "Yesterday". */
-  time: string;
-  title: string;
-  description?: string;
-  /**  Links the event to a workspace entity. */
-  entity?: EntityRef_Deserialize;
-  /**
-   *  true = upcoming/future event, rendered gray; omitted/false = past,
-   *  rendered accent.
-   */
-  future?: boolean;
+	/**  Human-readable timestamp, e.g. "9:32am" or "Yesterday". */
+	time: string,
+	title: string,
+	description?: string,
+	/**  Links the event to a workspace entity. */
+	entity?: EntityRef_Deserialize,
+	/**
+	 *  true = upcoming/future event, rendered gray; omitted/false = past,
+	 *  rendered accent.
+	 */
+	future?: boolean,
 };
 
 /**  One event of a timeline. */
 export type TimelineEvent_Serialize = {
-  /**  Human-readable timestamp, e.g. "9:32am" or "Yesterday". */
-  time: string;
-  title: string;
-  description?: string;
-  /**  Links the event to a workspace entity. */
-  entity?: EntityRef_Serialize;
-  /**
-   *  true = upcoming/future event, rendered gray; omitted/false = past,
-   *  rendered accent.
-   */
-  future?: boolean;
+	/**  Human-readable timestamp, e.g. "9:32am" or "Yesterday". */
+	time: string,
+	title: string,
+	description?: string,
+	/**  Links the event to a workspace entity. */
+	entity?: EntityRef_Serialize,
+	/**
+	 *  true = upcoming/future event, rendered gray; omitted/false = past,
+	 *  rendered accent.
+	 */
+	future?: boolean,
 };
+
+/**  Semantic visual tone used across status, callout, metric and progress widgets. */
+export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 
 /**  A top-level composed view: a flex column of widgets. */
 export type View = View_Serialize | View_Deserialize;
 
 /**  A top-level composed view: a flex column of widgets. */
 export type View_Deserialize = {
-  title?: string;
-  widgets: Widget_Deserialize[];
+	title?: string,
+	/**  Optional initial values for reactive state bindings referenced by widgets. */
+	state?: { [key in string]: StateValue },
+	widgets: Widget_Deserialize[],
 };
 
 /**  A top-level composed view: a flex column of widgets. */
 export type View_Serialize = {
-  title?: string;
-  widgets: Widget_Serialize[];
+	title?: string,
+	/**  Optional initial values for reactive state bindings referenced by widgets. */
+	state?: { [key in string]: StateValue },
+	widgets: Widget_Serialize[],
 };
 
 /**
@@ -632,669 +671,293 @@ export type Widget = Widget_Serialize | Widget_Deserialize;
  *  `container` widget.
  */
 export type Widget_Deserialize =
-  /**
-   *  Markdown text: the narrative between the other widgets. Its type is
-   *  "md", never "markdown".
-   */
-  | ({ type: 'md'; markdown: string } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**  A chronological sequence of events. Great for "what happened" answers. */
-  | ({
-      type: 'timeline';
-      title?: string;
-      events: TimelineEvent_Deserialize[];
-    } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**
-   *  A list of workspace items, fetched by a filter query or given as a
-   *  fixed set of entity references.
-   */
-  | ({
-      type: 'list';
-      title?: string;
-      source: ListSource_Deserialize;
-      /**  Group rows by a facet. */
-      groupBy?: GroupBy;
-      /**  Cap the number of rows shown. */
-      limit?: number;
-    } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**  A single channel message with surrounding context. */
-  | ({
-      type: 'channelMessage';
-      /**  The channel the message belongs to. */
-      channelId: string;
-      /**  The message to render. */
-      messageId: string;
-    } & {
-      align?: never;
-      botId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**
-   *  A calendar agenda: the events grouped by day with their times, places
-   *  and attendees, loaded live from the user's calendars. Use it whenever
-   *  an answer is about calendar events instead of listing them in text.
-   */
-  | ({ type: 'events'; title?: string; events: AgendaEvent_Deserialize[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**
-   *  Rich cards for the one to four specific items the answer is about: a
-   *  document or spreadsheet, a database, an email thread, a calendar event,
-   *  a project, a channel, a routine, a form or an initiative. Each card opens its
-   *  item, and a routine's card can pause it or run it now. Use a list
-   *  widget for longer sets.
-   */
-  | ({ type: 'cards'; title?: string; items: CardItem[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**
-   *  Tags as coloured pills, nested to any depth: the user's tags, a
-   *  taxonomy the answer proposes, or any other ontology of tags, each with
-   *  what it is for. Use it whenever an answer is about tags, instead of a
-   *  table or a list in markdown.
-   */
-  | ({ type: 'tags'; title?: string; tags: TagNode_Deserialize[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      wrap?: never;
-    })
-  /**
-   *  Live cards on which the user answers coding agents' waiting
-   *  permission requests and questions, and sees stalled sessions. Pass the
-   *  items macro.agentSessions.updates() returned, unchanged, whenever it
-   *  returns any: these cards are the only place the user can answer them.
-   */
-  | ({ type: 'agentUpdates'; items: AgentUpdateItem[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**
-   *  A card on which the user mints a new token for a bot they manage and
-   *  sees its secret, which never reaches you. Present it whenever the user
-   *  asks for a bot token or credential.
-   */
-  | ({
-      type: 'botCredential';
-      /**  The bot's id. */
-      botId: string;
-      /**  Where the token will be used, such as "github-webhook". */
-      label?: string;
-      /**  RFC 3339 expiry; omit for a token that does not expire. */
-      expiresAt?: string;
-    } & {
-      align?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**
-   *  A bar or line chart of numbers you worked out, such as a count per day
-   *  or a total per person, drawn in the conversation: each series gives
-   *  one value per label. Chart a Macro database's rows with a saved query
-   *  instead, which stays live.
-   */
-  | ({
-      type: 'chart';
-      /**
-       *  "bar" compares amounts, a few dozen at most; "line" shows a trend
-       *  over time and suits a longer series.
-       */
-      kind: ChartKind;
-      title: string;
-      /**
-       *  The points along the axis in order, one per value: calendar days as
-       *  ISO dates ("2026-11-20") read as dates in calendar order, on a time
-       *  axis for a line; any other text is one category each.
-       */
-      labels: string[];
-      /**  Each series is one set of bars or one line; several get a legend. */
-      series: ChartSeries[];
-    } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      label?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**  A nestable flex container of widgets. */
-  | ({
-      type: 'container';
-      direction?: Direction;
-      /**  Tailwind-ish gap step, 0-8. Defaults to 3. */
-      gap?: Gap;
-      wrap?: boolean;
-      align?: Align;
-      justify?: Justify;
-      title?: string;
-      children: Widget_Deserialize[];
-    } & {
-      botId?: never;
-      channelId?: never;
-      events?: never;
-      expiresAt?: never;
-      groupBy?: never;
-      items?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-    });
+/**
+ *  Markdown text: the narrative between the other widgets. Its type is
+ *  "md", never "markdown".
+ */
+({ type: "md"; markdown: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A chronological sequence of events. Great for "what happened" answers. */
+({ type: "timeline"; title?: string; events: TimelineEvent_Deserialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A list of workspace items, fetched by a filter query or given as a
+ *  fixed set of entity references.
+ */
+({ type: "list"; title?: string; source: ListSource_Deserialize;
+/**  Group rows by a facet. */
+groupBy?: GroupBy;
+/**  Cap the number of rows shown. */
+limit?: number }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A single channel message with surrounding context. */
+({ type: "channelMessage";
+/**  The channel the message belongs to. */
+channelId: string;
+/**  The message to render. */
+messageId: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A calendar agenda: the events grouped by day with their times, places
+ *  and attendees, loaded live from the user's calendars. Use it whenever
+ *  an answer is about calendar events instead of listing them in text.
+ */
+({ type: "events"; title?: string; events: AgendaEvent_Deserialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  Rich cards for the one to four specific items the answer is about: a
+ *  document or spreadsheet, a database, an email thread, a calendar event,
+ *  a project, a channel, a routine, a form or an initiative. Each card opens its
+ *  item, and a routine's card can pause it or run it now. Use a list
+ *  widget for longer sets.
+ */
+({ type: "cards"; title?: string; items: CardItem[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  Tags as coloured pills, nested to any depth: the user's tags, a
+ *  taxonomy the answer proposes, or any other ontology of tags, each with
+ *  what it is for. Use it whenever an answer is about tags, instead of a
+ *  table or a list in markdown.
+ */
+({ type: "tags"; title?: string; tags: TagNode_Deserialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  Live cards on which the user answers coding agents' waiting
+ *  permission requests and questions, and sees stalled sessions. Pass the
+ *  items macro.agentSessions.updates() returned, unchanged, whenever it
+ *  returns any: these cards are the only place the user can answer them.
+ */
+({ type: "agentUpdates"; items: AgentUpdateItem[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A card on which the user mints a new token for a bot they manage and
+ *  sees its secret, which never reaches you. Present it whenever the user
+ *  asks for a bot token or credential.
+ */
+({ type: "botCredential";
+/**  The bot's id. */
+botId: string;
+/**  Where the token will be used, such as "github-webhook". */
+label?: string;
+/**  RFC 3339 expiry; omit for a token that does not expire. */
+expiresAt?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A bar or line chart of numbers you worked out, such as a count per day
+ *  or a total per person, drawn in the conversation: each series gives
+ *  one value per label. Chart a Macro database's rows with a saved query
+ *  instead, which stays live.
+ */
+({ type: "chart";
+/**
+ *  "bar" compares amounts, a few dozen at most; "line" shows a trend
+ *  over time and suits a longer series.
+ */
+kind: ChartKind; title: string;
+/**
+ *  The points along the axis in order, one per value: calendar days as
+ *  ISO dates ("2026-11-20") read as dates in calendar order, on a time
+ *  axis for a line; any other text is one category each.
+ */
+labels: string[];
+/**  Each series is one set of bars or one line; several get a legend. */
+series: ChartSeries[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; label?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  One question the user answers by picking options. The answer comes
+ *  back once, as the next input of the session. At most one per view.
+ */
+({ type: "choice";
+/**
+ *  Names the question in the answer: lower-case letters, digits and
+ *  "-", at most 64.
+ */
+choiceId: string;
+/**  The question, as plain text. */
+prompt: string; options: ChoiceOption_Deserialize[];
+/**  true lets the user pick several options. */
+multiple?: boolean }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; note?: never; open?: never; parts?: never; patch?: never; path?: never; placeholder?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A nestable flex container of widgets. */
+({ type: "container"; direction?: Direction;
+/**  Tailwind-ish gap step, 0-8. Defaults to 3. */
+gap?: Gap; wrap?: boolean; align?: Align; justify?: Justify; title?: string; children: Widget_Deserialize[] }) & { action?: never; active?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; choiceId?: never; code?: never; columns?: never; delta?: never; entries?: never; events?: never; expiresAt?: never; groupBy?: never; items?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never } |
+/**  A single highlighted key figure with optional delta, note and state binding. */
+({ type: "metric"; label: string; value: string; delta?: string; note?: string; tone?: Tone; bind?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; unit?: never; url?: never; values?: never; variant?: never; wrap?: never } |
+/**  A structured table of plain-text cells. */
+({ type: "table"; title?: string; columns: string[]; rows: string[][]; caption?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; channelId?: never; children?: never; choiceId?: never; code?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A horizontal progress bar with optional max (default 100) and state binding. */
+({ type: "progress"; label?: string; value: number | null; max?: number | null; tone?: Tone; bind?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; unit?: never; url?: never; values?: never; variant?: never; wrap?: never } |
+/**  A circular meter showing a value within a min..max range (default 0..100). */
+({ type: "gauge"; label?: string; value: number | null; min?: number | null; max?: number | null; unit?: string; tone?: Tone; bind?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; messageId?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; url?: never; values?: never; variant?: never; wrap?: never } |
+/**  An emphasized notice box with an optional title and semantic tone. */
+({ type: "callout"; title?: string; body: string; tone?: Tone }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  Tabbed panels holding nested widgets, optionally bound to a state key. */
+({ type: "tabs"; title?: string; active?: string; bind?: string; items: TabPanel_Deserialize[] }) & { action?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A collapsible disclosure section holding nested widgets. */
+({ type: "details"; summary: string; open?: boolean; children: Widget_Deserialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A numbered sequence of steps with status indicators. */
+({ type: "steps"; title?: string; items: StepItem_Deserialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A read-only source code block with an optional language and title. */
+({ type: "code"; code: string; language?: string; title?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A declarative unified diff viewer block. */
+({ type: "diff"; patch: string; path?: string; style?: DiffMode }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A compact list of key/value pairs. */
+({ type: "keyValue"; title?: string; entries: KeyValueEntry[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A short non-interactive status pill. */
+({ type: "badge"; text: string; tone?: Tone }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; title?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A horizontal visual divider with an optional label. */
+({ type: "divider"; label?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A button that performs a declarative state, choice, or https link action. */
+({ type: "button"; label: string; variant?: ButtonTone; action?: ButtonAction }) & { active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; wrap?: never } |
+/**  A text input bound to a key in `View.state`. */
+({ type: "input"; bind: string; label?: string; placeholder?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A select dropdown bound to a key in `View.state`. */
+({ type: "select"; bind: string; label?: string; placeholder?: string; options: ControlOption[] }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; parts?: never; patch?: never; path?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A boolean switch bound to a key in `View.state`. */
+({ type: "toggle"; bind: string; label: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A numeric range slider bound to a key in `View.state`. */
+({ type: "slider"; bind: string; label?: string; min: number | null; max: number | null; step?: number | null; unit?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; messageId?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  An https-only image with alt text and an optional caption. */
+({ type: "image"; url: string; alt: string; caption?: string }) & { action?: never; active?: never; align?: never; bind?: never; body?: never; botId?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A proportional horizontal bar split into labeled parts. */
+({ type: "segmentedBar"; title?: string; unit?: string; parts: SegmentPart_Deserialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A compact inline trend line for a short numeric series. */
+({ type: "sparkline"; label?: string; values: (number | null)[]; tone?: Tone; unit?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; url?: never; value?: never; variant?: never; wrap?: never };
 
 /**
  *  One block of a view. Layout is order-driven; nesting is achieved with the
  *  `container` widget.
  */
 export type Widget_Serialize =
-  /**
-   *  Markdown text: the narrative between the other widgets. Its type is
-   *  "md", never "markdown".
-   */
-  | ({ type: 'md'; markdown: string } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**  A chronological sequence of events. Great for "what happened" answers. */
-  | ({ type: 'timeline'; title?: string; events: TimelineEvent_Serialize[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**
-   *  A list of workspace items, fetched by a filter query or given as a
-   *  fixed set of entity references.
-   */
-  | ({
-      type: 'list';
-      title?: string;
-      source: ListSource_Serialize;
-      /**  Group rows by a facet. */
-      groupBy?: GroupBy;
-      /**  Cap the number of rows shown. */
-      limit?: number;
-    } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**  A single channel message with surrounding context. */
-  | ({
-      type: 'channelMessage';
-      /**  The channel the message belongs to. */
-      channelId: string;
-      /**  The message to render. */
-      messageId: string;
-    } & {
-      align?: never;
-      botId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**
-   *  A calendar agenda: the events grouped by day with their times, places
-   *  and attendees, loaded live from the user's calendars. Use it whenever
-   *  an answer is about calendar events instead of listing them in text.
-   */
-  | ({ type: 'events'; title?: string; events: AgendaEvent_Serialize[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**
-   *  Rich cards for the one to four specific items the answer is about: a
-   *  document or spreadsheet, a database, an email thread, a calendar event,
-   *  a project, a channel, a routine, a form or an initiative. Each card opens its
-   *  item, and a routine's card can pause it or run it now. Use a list
-   *  widget for longer sets.
-   */
-  | ({ type: 'cards'; title?: string; items: CardItem[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**
-   *  Tags as coloured pills, nested to any depth: the user's tags, a
-   *  taxonomy the answer proposes, or any other ontology of tags, each with
-   *  what it is for. Use it whenever an answer is about tags, instead of a
-   *  table or a list in markdown.
-   */
-  | ({ type: 'tags'; title?: string; tags: TagNode_Serialize[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      wrap?: never;
-    })
-  /**
-   *  Live cards on which the user answers coding agents' waiting
-   *  permission requests and questions, and sees stalled sessions. Pass the
-   *  items macro.agentSessions.updates() returned, unchanged, whenever it
-   *  returns any: these cards are the only place the user can answer them.
-   */
-  | ({ type: 'agentUpdates'; items: AgentUpdateItem[] } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      justify?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**
-   *  A card on which the user mints a new token for a bot they manage and
-   *  sees its secret, which never reaches you. Present it whenever the user
-   *  asks for a bot token or credential.
-   */
-  | ({
-      type: 'botCredential';
-      /**  The bot's id. */
-      botId: string;
-      /**  Where the token will be used, such as "github-webhook". */
-      label?: string;
-      /**  RFC 3339 expiry; omit for a token that does not expire. */
-      expiresAt?: string;
-    } & {
-      align?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      kind?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-      title?: never;
-      wrap?: never;
-    })
-  /**
-   *  A bar or line chart of numbers you worked out, such as a count per day
-   *  or a total per person, drawn in the conversation: each series gives
-   *  one value per label. Chart a Macro database's rows with a saved query
-   *  instead, which stays live.
-   */
-  | ({
-      type: 'chart';
-      /**
-       *  "bar" compares amounts, a few dozen at most; "line" shows a trend
-       *  over time and suits a longer series.
-       */
-      kind: ChartKind;
-      title: string;
-      /**
-       *  The points along the axis in order, one per value: calendar days as
-       *  ISO dates ("2026-11-20") read as dates in calendar order, on a time
-       *  axis for a line; any other text is one category each.
-       */
-      labels: string[];
-      /**  Each series is one set of bars or one line; several get a legend. */
-      series: ChartSeries[];
-    } & {
-      align?: never;
-      botId?: never;
-      channelId?: never;
-      children?: never;
-      direction?: never;
-      events?: never;
-      expiresAt?: never;
-      gap?: never;
-      groupBy?: never;
-      items?: never;
-      justify?: never;
-      label?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      source?: never;
-      tags?: never;
-      wrap?: never;
-    })
-  /**  A nestable flex container of widgets. */
-  | ({
-      type: 'container';
-      direction?: Direction;
-      /**  Tailwind-ish gap step, 0-8. Defaults to 3. */
-      gap?: Gap;
-      wrap?: boolean;
-      align?: Align;
-      justify?: Justify;
-      title?: string;
-      children: Widget_Serialize[];
-    } & {
-      botId?: never;
-      channelId?: never;
-      events?: never;
-      expiresAt?: never;
-      groupBy?: never;
-      items?: never;
-      kind?: never;
-      label?: never;
-      labels?: never;
-      limit?: never;
-      markdown?: never;
-      messageId?: never;
-      series?: never;
-      source?: never;
-      tags?: never;
-    });
+/**
+ *  Markdown text: the narrative between the other widgets. Its type is
+ *  "md", never "markdown".
+ */
+({ type: "md"; markdown: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A chronological sequence of events. Great for "what happened" answers. */
+({ type: "timeline"; title?: string; events: TimelineEvent_Serialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A list of workspace items, fetched by a filter query or given as a
+ *  fixed set of entity references.
+ */
+({ type: "list"; title?: string; source: ListSource_Serialize;
+/**  Group rows by a facet. */
+groupBy?: GroupBy;
+/**  Cap the number of rows shown. */
+limit?: number }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A single channel message with surrounding context. */
+({ type: "channelMessage";
+/**  The channel the message belongs to. */
+channelId: string;
+/**  The message to render. */
+messageId: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A calendar agenda: the events grouped by day with their times, places
+ *  and attendees, loaded live from the user's calendars. Use it whenever
+ *  an answer is about calendar events instead of listing them in text.
+ */
+({ type: "events"; title?: string; events: AgendaEvent_Serialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  Rich cards for the one to four specific items the answer is about: a
+ *  document or spreadsheet, a database, an email thread, a calendar event,
+ *  a project, a channel, a routine, a form or an initiative. Each card opens its
+ *  item, and a routine's card can pause it or run it now. Use a list
+ *  widget for longer sets.
+ */
+({ type: "cards"; title?: string; items: CardItem[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  Tags as coloured pills, nested to any depth: the user's tags, a
+ *  taxonomy the answer proposes, or any other ontology of tags, each with
+ *  what it is for. Use it whenever an answer is about tags, instead of a
+ *  table or a list in markdown.
+ */
+({ type: "tags"; title?: string; tags: TagNode_Serialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  Live cards on which the user answers coding agents' waiting
+ *  permission requests and questions, and sees stalled sessions. Pass the
+ *  items macro.agentSessions.updates() returned, unchanged, whenever it
+ *  returns any: these cards are the only place the user can answer them.
+ */
+({ type: "agentUpdates"; items: AgentUpdateItem[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A card on which the user mints a new token for a bot they manage and
+ *  sees its secret, which never reaches you. Present it whenever the user
+ *  asks for a bot token or credential.
+ */
+({ type: "botCredential";
+/**  The bot's id. */
+botId: string;
+/**  Where the token will be used, such as "github-webhook". */
+label?: string;
+/**  RFC 3339 expiry; omit for a token that does not expire. */
+expiresAt?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  A bar or line chart of numbers you worked out, such as a count per day
+ *  or a total per person, drawn in the conversation: each series gives
+ *  one value per label. Chart a Macro database's rows with a saved query
+ *  instead, which stays live.
+ */
+({ type: "chart";
+/**
+ *  "bar" compares amounts, a few dozen at most; "line" shows a trend
+ *  over time and suits a longer series.
+ */
+kind: ChartKind; title: string;
+/**
+ *  The points along the axis in order, one per value: calendar days as
+ *  ISO dates ("2026-11-20") read as dates in calendar order, on a time
+ *  axis for a line; any other text is one category each.
+ */
+labels: string[];
+/**  Each series is one set of bars or one line; several get a legend. */
+series: ChartSeries[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; label?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**
+ *  One question the user answers by picking options. The answer comes
+ *  back once, as the next input of the session. At most one per view.
+ */
+({ type: "choice";
+/**
+ *  Names the question in the answer: lower-case letters, digits and
+ *  "-", at most 64.
+ */
+choiceId: string;
+/**  The question, as plain text. */
+prompt: string; options: ChoiceOption_Serialize[];
+/**  true lets the user pick several options. */
+multiple?: boolean }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; note?: never; open?: never; parts?: never; patch?: never; path?: never; placeholder?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A nestable flex container of widgets. */
+({ type: "container"; direction?: Direction;
+/**  Tailwind-ish gap step, 0-8. Defaults to 3. */
+gap?: Gap; wrap?: boolean; align?: Align; justify?: Justify; title?: string; children: Widget_Serialize[] }) & { action?: never; active?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; choiceId?: never; code?: never; columns?: never; delta?: never; entries?: never; events?: never; expiresAt?: never; groupBy?: never; items?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never } |
+/**  A single highlighted key figure with optional delta, note and state binding. */
+({ type: "metric"; label: string; value: string; delta?: string; note?: string; tone?: Tone; bind?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; unit?: never; url?: never; values?: never; variant?: never; wrap?: never } |
+/**  A structured table of plain-text cells. */
+({ type: "table"; title?: string; columns: string[]; rows: string[][]; caption?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; channelId?: never; children?: never; choiceId?: never; code?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A horizontal progress bar with optional max (default 100) and state binding. */
+({ type: "progress"; label?: string; value: number | null; max?: number | null; tone?: Tone; bind?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; unit?: never; url?: never; values?: never; variant?: never; wrap?: never } |
+/**  A circular meter showing a value within a min..max range (default 0..100). */
+({ type: "gauge"; label?: string; value: number | null; min?: number | null; max?: number | null; unit?: string; tone?: Tone; bind?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; messageId?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; url?: never; values?: never; variant?: never; wrap?: never } |
+/**  An emphasized notice box with an optional title and semantic tone. */
+({ type: "callout"; title?: string; body: string; tone?: Tone }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  Tabbed panels holding nested widgets, optionally bound to a state key. */
+({ type: "tabs"; title?: string; active?: string; bind?: string; items: TabPanel_Serialize[] }) & { action?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A collapsible disclosure section holding nested widgets. */
+({ type: "details"; summary: string; open?: boolean; children: Widget_Serialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A numbered sequence of steps with status indicators. */
+({ type: "steps"; title?: string; items: StepItem_Serialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A read-only source code block with an optional language and title. */
+({ type: "code"; code: string; language?: string; title?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A declarative unified diff viewer block. */
+({ type: "diff"; patch: string; path?: string; style?: DiffMode }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A compact list of key/value pairs. */
+({ type: "keyValue"; title?: string; entries: KeyValueEntry[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A short non-interactive status pill. */
+({ type: "badge"; text: string; tone?: Tone }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; title?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A horizontal visual divider with an optional label. */
+({ type: "divider"; label?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A button that performs a declarative state, choice, or https link action. */
+({ type: "button"; label: string; variant?: ButtonTone; action?: ButtonAction }) & { active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; wrap?: never } |
+/**  A text input bound to a key in `View.state`. */
+({ type: "input"; bind: string; label?: string; placeholder?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A select dropdown bound to a key in `View.state`. */
+({ type: "select"; bind: string; label?: string; placeholder?: string; options: ControlOption[] }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; parts?: never; patch?: never; path?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A boolean switch bound to a key in `View.state`. */
+({ type: "toggle"; bind: string; label: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A numeric range slider bound to a key in `View.state`. */
+({ type: "slider"; bind: string; label?: string; min: number | null; max: number | null; step?: number | null; unit?: string }) & { action?: never; active?: never; align?: never; alt?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; messageId?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  An https-only image with alt text and an optional caption. */
+({ type: "image"; url: string; alt: string; caption?: string }) & { action?: never; active?: never; align?: never; bind?: never; body?: never; botId?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; tone?: never; unit?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A proportional horizontal bar split into labeled parts. */
+({ type: "segmentedBar"; title?: string; unit?: string; parts: SegmentPart_Serialize[] }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; label?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; tone?: never; url?: never; value?: never; values?: never; variant?: never; wrap?: never } |
+/**  A compact inline trend line for a short numeric series. */
+({ type: "sparkline"; label?: string; values: (number | null)[]; tone?: Tone; unit?: string }) & { action?: never; active?: never; align?: never; alt?: never; bind?: never; body?: never; botId?: never; caption?: never; channelId?: never; children?: never; choiceId?: never; code?: never; columns?: never; delta?: never; direction?: never; entries?: never; events?: never; expiresAt?: never; gap?: never; groupBy?: never; items?: never; justify?: never; kind?: never; labels?: never; language?: never; limit?: never; markdown?: never; max?: never; messageId?: never; min?: never; multiple?: never; note?: never; open?: never; options?: never; parts?: never; patch?: never; path?: never; placeholder?: never; prompt?: never; rows?: never; series?: never; source?: never; step?: never; style?: never; summary?: never; tags?: never; text?: never; title?: never; url?: never; value?: never; variant?: never; wrap?: never };

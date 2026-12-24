@@ -49,6 +49,29 @@ pub struct ProviderCliRequest {
     pub dispose_grace_ms: u32,
 }
 
+/// Kind of structured, stderr-free stream event surfaced from `roxd` app-server output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProviderStreamKind {
+    Init,
+    Message,
+    Tool,
+    Approval,
+    Result,
+    Status,
+}
+
+/// One bounded stream log entry for live UI rendering (zero stderr, zero secrets).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderStreamEvent {
+    pub seq: u64,
+    pub kind: ProviderStreamKind,
+    pub text: String,
+    pub phase: Option<String>,
+    pub at_ms: u64,
+}
+
 /// Outcome returned by the `provider-cli` executor adapter.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProviderCliOutcome {
@@ -66,6 +89,30 @@ pub struct ProviderCliOutcome {
     pub http_status: Option<u16>,
     /// Raw child stderr stays in executor logs and MUST NOT enter the session.
     pub stderr_logged_bytes: usize,
+}
+
+/// Trait implemented by an attached `roxd` provider CLI executor or test double.
+#[allow(async_fn_in_trait)]
+pub trait ProviderCliExecutor {
+    async fn run(&self, request: ProviderCliRequest) -> Result<ProviderCliOutcome, PackageError>;
+    async fn cancel(&self, delegation_id: &str) -> Result<bool, PackageError>;
+}
+
+/// Honest detached fallback used when no `roxd` executor is attached.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DetachedProviderCliExecutor;
+
+impl ProviderCliExecutor for DetachedProviderCliExecutor {
+    async fn run(&self, _request: ProviderCliRequest) -> Result<ProviderCliOutcome, PackageError> {
+        Err(PackageError::new(
+            "EXECUTOR_UNAVAILABLE",
+            "no roxd provider-cli executor attached",
+        ))
+    }
+
+    async fn cancel(&self, _delegation_id: &str) -> Result<bool, PackageError> {
+        Ok(false)
+    }
 }
 
 /// Port implemented by the Rox extension host / `provider-cli` broker.
@@ -103,6 +150,15 @@ pub trait Host {
 
     /// Lists currently active delegation ids belonging to this package.
     async fn active_delegations(&self) -> Result<Vec<String>, PackageError>;
+
+    /// Optional live stream callback for `roxd` streaming consumers.
+    async fn emit_stream_event(
+        &self,
+        _delegation_id: &str,
+        _event: &ProviderStreamEvent,
+    ) -> Result<(), PackageError> {
+        Ok(())
+    }
 
     /// Reads one manifest setting by kebab-case key.
     fn setting(&self, key: &str) -> Option<Value>;

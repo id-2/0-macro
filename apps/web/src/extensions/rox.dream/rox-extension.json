@@ -1,0 +1,153 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.dream",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "brain",
+    "categories": [
+      "agents",
+      "knowledge"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extDream",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "dream-panel",
+      "titleKey": "panel_dream",
+      "placement": "side-panel",
+      "objectTypes": [
+        "project"
+      ],
+      "icon": "brain",
+      "handler": "dreamPanel"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "nightly-dream",
+      "everySeconds": 3600,
+      "requires": [],
+      "handler": "nightlyDream"
+    },
+    {
+      "kind": "agentTool",
+      "id": "status",
+      "titleKey": "tool_status_title",
+      "description": "Read the latest memory consolidation dry-run status, pending diff summary, and available backup snapshots.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": [
+        "memory.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolStatus"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run",
+      "titleKey": "tool_run_title",
+      "description": "Run memory consolidation in dry-run or apply mode, creating a reversible backup before writing.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "mode": {
+            "enum": [
+              "dry-run",
+              "apply",
+              "discard",
+              "restore"
+            ]
+          },
+          "backupId": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "memory.read",
+        "memory.write"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 15000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolRun"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "memory.read",
+      "reasonKey": "perm_memory_read_reason"
+    },
+    {
+      "capability": "memory.write",
+      "reasonKey": "perm_memory_write_reason"
+    }
+  ],
+  "limits": {
+    "backgroundTaskTimeoutMs": 60000
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

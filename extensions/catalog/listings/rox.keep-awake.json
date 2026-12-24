@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.keep-awake",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Keep Awake",
+        "summary": "Manage Screen Wake Lock leases with timed presets, slider duration, and countdown."
+      },
+      "ru": {
+        "name": "Не засыпать",
+        "summary": "Управление блокировкой сна экрана с таймером, ползунком и обратным отсчетом."
+      }
+    },
+    "icon": "gauge",
+    "categories": [
+      "desktop",
+      "utilities"
+    ]
+  }
+}

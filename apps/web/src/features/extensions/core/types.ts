@@ -92,6 +92,47 @@ export type ExtensionListing = {
 
 export type HealthStatus = 'ok' | 'degraded' | 'failed';
 
+export type CrashReportSummary = {
+  contributionId: string;
+  errorMessage: string;
+  occurredAt: string;
+};
+
+export type DependencyEdge = {
+  toPackage: string;
+  optional: boolean;
+  satisfied: boolean;
+};
+
+export type SlotHolderEntry = {
+  holderKey: string;
+  slotId: string;
+  qualifier: string;
+  winner: string | null;
+  candidates: string[];
+  choice: string;
+};
+
+export type ExtensionPack = {
+  id: string;
+  name: string;
+  description: string;
+  packages: string[];
+};
+
+export type ActiveTheme = {
+  packageId: string;
+  themeId: string;
+  tokens: Record<string, string>;
+  updatedAt: string;
+};
+
+export type ContributionToggle = {
+  contributionId: string;
+  disabled: boolean;
+  updatedAt: string;
+};
+
 /** State of a package in one profile, as the management service reports it. */
 export type InstallState = {
   installed: boolean;
@@ -103,6 +144,12 @@ export type InstallState = {
   restartPending: { reason: string } | null;
   health: {
     status: HealthStatus;
+    savedState?: string;
+    activationState?: string;
+    activationMs?: number;
+    chunkBytes?: number;
+    lastCrashReport?: CrashReportSummary;
+    dependencyEdges?: DependencyEdge[];
     code?: string;
     message?: LocalizedText;
     checkedAt?: string;

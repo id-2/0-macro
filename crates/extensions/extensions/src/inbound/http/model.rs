@@ -148,6 +148,9 @@ pub struct EffectiveSet {
     /// The service picks it; a place without an entry shows its built-in view.
     #[serde(default)]
     pub slot_holders: std::collections::BTreeMap<String, String>,
+    /// Per-package contribution ids disabled by the user (U26), keyed by package id.
+    #[serde(default)]
+    pub disabled_contributions: std::collections::BTreeMap<String, Vec<String>>,
     /// The caller's safe mode record. When set, `packages` and `slot_holders` are empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub safe_mode: Option<SafeModeView>,
@@ -754,6 +757,39 @@ pub struct LeaseCounts {
     pub cleanup_due: u32,
 }
 
+/// Most recent crash or render error report for an install (U17).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionCrashReport)]
+pub struct CrashReportView {
+    /// Contribution id where the error occurred.
+    pub contribution_id: String,
+    /// Short error summary.
+    pub error_message: String,
+    /// When the error occurred.
+    pub occurred_at: DateTime<Utc>,
+}
+
+/// Request body of `POST /profiles/{profile}/diagnostics/reports` (U17).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = ExtensionHealthReportInput)]
+pub struct HealthReportInput {
+    /// Package id reporting health or a crash.
+    pub package_id: String,
+    /// Contribution id where the error or timing occurred.
+    pub contribution_id: String,
+    /// Optional error message.
+    #[serde(default)]
+    pub error_message: Option<String>,
+    /// Optional activation duration in milliseconds.
+    #[serde(default)]
+    pub activation_ms: Option<u32>,
+    /// Optional loaded chunk size in bytes.
+    #[serde(default)]
+    pub chunk_bytes: Option<u64>,
+}
+
 /// Server health record of one install (contract 14). Codes only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -765,6 +801,12 @@ pub struct InstallHealth {
     pub package_id: String,
     /// Durable row state: `installing`, `installed`, `needs_attention`, `removing`, `removed`.
     pub state: String,
+    /// Durable state stored in Postgres (`installed`, `needs_attention`, `removed`).
+    #[serde(default)]
+    pub saved_state: String,
+    /// Live activation state (`active`, `disabled`, `waiting_dependency`, `failed`, `suspended`).
+    #[serde(default)]
+    pub activation_state: String,
     /// Enabled flag.
     pub enabled: bool,
     /// Restart need.
@@ -779,6 +821,18 @@ pub struct InstallHealth {
     pub last_operation: Option<LastOperation>,
     /// Last error.
     pub last_error: Option<LastError>,
+    /// Last recorded activation duration in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activation_ms: Option<u32>,
+    /// Last recorded bundle chunk size in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chunk_bytes: Option<u64>,
+    /// Most recent crash report, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_crash_report: Option<CrashReportView>,
+    /// Directed dependency edges with satisfaction status.
+    #[serde(default)]
+    pub dependency_edges: Vec<crate::domain::dependencies::DependencyEdge>,
     /// Server registration counts.
     pub registrations: RegistrationCounts,
     /// Lease counts.
@@ -787,6 +841,144 @@ pub struct InstallHealth {
     pub available_update: Option<UpdateAvailability>,
     /// Team policy verdict for this package in the profile.
     pub policy: PolicyVerdict,
+}
+
+/// Resolved exclusive slot holder entry and human override choice (U14).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionSlotHolderEntry)]
+pub struct SlotHolderEntry {
+    /// `<slot>` or `<slot>:<qualifier>`.
+    pub holder_key: String,
+    /// Exclusive slot id.
+    pub slot_id: String,
+    /// Qualifier (empty string for unqualified slot).
+    pub qualifier: String,
+    /// Effective winner `<package>/<contribution>`, or `None` when built-in renders.
+    pub winner: Option<String>,
+    /// Enabled candidate package ids claiming this holder key.
+    pub candidates: Vec<String>,
+    /// Stored human override (`auto`, `builtin`, or `<package_id>`).
+    pub choice: String,
+}
+
+/// Request body of `PUT /profiles/{profile}/slot-holders` (U14).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = ExtensionSetSlotHolderRequest)]
+pub struct SetSlotHolderRequest {
+    /// Exclusive slot id.
+    pub slot_id: String,
+    /// Qualifier (empty string for unqualified slot).
+    #[serde(default)]
+    pub qualifier: String,
+    /// Choice: `auto`, `builtin`, or `<package_id>`.
+    pub choice: String,
+}
+
+/// Extension pack summary exposed by `GET /packs` (U19).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionPack)]
+pub struct PackView {
+    /// Pack id.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// Short summary.
+    pub description: String,
+    /// Package ids in install order.
+    pub packages: Vec<String>,
+}
+
+/// Request body of `POST /profiles/{profile}/packs/plan` (U19).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = ExtensionPackPlanRequest)]
+pub struct PackPlanRequest {
+    /// Pack id to install atomically.
+    pub pack_id: String,
+}
+
+/// One step of an atomic pack install or rollback plan (U19).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionPackPlanStep)]
+pub struct PackPlanStepView {
+    /// Package id.
+    pub package_id: String,
+    /// `install` or `remove`.
+    pub kind: String,
+}
+
+/// Atomic install and rollback plan for an extension pack (U19).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionPackPlan)]
+pub struct PackPlanView {
+    /// Pack id.
+    pub pack_id: String,
+    /// Forward install steps.
+    pub steps: Vec<PackPlanStepView>,
+    /// Reverse-order rollback steps.
+    pub rollback_steps: Vec<PackPlanStepView>,
+    /// Packages missing from the catalog.
+    pub missing_packages: Vec<String>,
+    /// Packages already installed in the profile.
+    pub already_installed: Vec<String>,
+}
+
+/// Active theme stored for one profile (U20).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionActiveTheme)]
+pub struct ActiveThemeView {
+    /// Package supplying the active theme.
+    pub package_id: String,
+    /// Theme contribution id.
+    pub theme_id: String,
+    /// Validated CSS custom property map.
+    pub tokens: std::collections::BTreeMap<String, String>,
+    /// Last updated timestamp.
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Request body of `PUT /profiles/{profile}/theme` (U20).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = ExtensionSetActiveThemeRequest)]
+pub struct SetActiveThemeRequest {
+    /// Package id, or `None` to reset to the built-in theme.
+    #[serde(default)]
+    pub package_id: Option<String>,
+    /// Theme contribution id, required when `package_id` is set.
+    #[serde(default)]
+    pub theme_id: Option<String>,
+    /// CSS custom property token map validated against WCAG `>= 4.5:1`.
+    #[serde(default)]
+    pub tokens: std::collections::BTreeMap<String, String>,
+}
+
+/// Per-contribution toggle state (U26).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionContributionToggle)]
+pub struct ContributionToggleView {
+    /// Contribution id inside the package.
+    pub contribution_id: String,
+    /// True when individually disabled.
+    pub disabled: bool,
+    /// Last updated timestamp.
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Request body of `PUT /profiles/{profile}/packages/{package}/contributions/{contribution}` (U26).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = ExtensionSetContributionToggleRequest)]
+pub struct SetContributionToggleRequest {
+    /// True to disable this contribution while keeping the package installed.
+    pub disabled: bool,
 }
 
 /// Audit page request.

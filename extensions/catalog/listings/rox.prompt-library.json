@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.prompt-library",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Prompt library",
+        "summary": "Searchable prompt history and starred templates with variable substitution."
+      },
+      "ru": {
+        "name": "Библиотека промптов",
+        "summary": "История промптов с поиском и избранные шаблоны с подстановкой переменных."
+      }
+    },
+    "icon": "bookmark",
+    "categories": [
+      "chat",
+      "productivity"
+    ]
+  }
+}

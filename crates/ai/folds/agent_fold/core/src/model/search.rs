@@ -386,6 +386,144 @@ impl SearchText {
                     self.widget(child);
                 }
             }
+            Widget::Metric { label, value, delta, note, .. } => {
+                self.push(label);
+                self.push(value);
+                if let Some(delta) = delta {
+                    self.push(delta);
+                }
+                if let Some(note) = note {
+                    self.push(note);
+                }
+            }
+            Widget::Table { title, caption, columns, rows } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                if let Some(caption) = caption {
+                    self.push(caption);
+                }
+                for col in columns {
+                    self.push(col);
+                }
+                for row in rows {
+                    for cell in row {
+                        self.push(cell);
+                    }
+                }
+            }
+            Widget::Progress { label, .. } | Widget::Gauge { label, .. } => {
+                if let Some(label) = label {
+                    self.push(label);
+                }
+            }
+            Widget::Callout { title, body, .. } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                self.push(body);
+            }
+            Widget::Tabs { title, items, .. } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                for tab in items {
+                    self.push(&tab.label);
+                    for child in &tab.children {
+                        self.widget(child);
+                    }
+                }
+            }
+            Widget::Details {
+                summary, children, ..
+            } => {
+                self.push(summary);
+                for child in children {
+                    self.widget(child);
+                }
+            }
+            Widget::Steps { title, items } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                for item in items {
+                    self.push(&item.title);
+                    if let Some(detail) = &item.detail {
+                        self.push(detail);
+                    }
+                }
+            }
+            Widget::Code { title, code, .. } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                self.push(code);
+            }
+            Widget::Diff { path, patch, .. } => {
+                if let Some(path) = path {
+                    self.push(path);
+                }
+                self.push(patch);
+            }
+            Widget::KeyValue { title, entries } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                for entry in entries {
+                    self.push(&entry.key);
+                    self.push(&entry.value);
+                }
+            }
+            Widget::Badge { text, .. } => self.push(text),
+            Widget::Divider { label } => {
+                if let Some(label) = label {
+                    self.push(label);
+                }
+            }
+            Widget::Button { label, .. } => self.push(label),
+            Widget::Input {
+                label, placeholder, ..
+            } => {
+                if let Some(label) = label {
+                    self.push(label);
+                }
+                if let Some(placeholder) = placeholder {
+                    self.push(placeholder);
+                }
+            }
+            Widget::Select { label, options, .. } => {
+                if let Some(label) = label {
+                    self.push(label);
+                }
+                for option in options {
+                    self.push(&option.label);
+                }
+            }
+            Widget::Toggle { label, .. } => self.push(label),
+            Widget::Slider { label, .. } => {
+                if let Some(label) = label {
+                    self.push(label);
+                }
+            }
+            Widget::Image { alt, caption, .. } => {
+                self.push(alt);
+                if let Some(caption) = caption {
+                    self.push(caption);
+                }
+            }
+            Widget::SegmentedBar { title, parts, .. } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                for part in parts {
+                    self.push(&part.label);
+                }
+            }
+            Widget::Sparkline { label, .. } => {
+                if let Some(label) = label {
+                    self.push(label);
+                }
+            }
         }
     }
 

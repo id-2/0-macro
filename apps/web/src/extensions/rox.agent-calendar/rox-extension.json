@@ -1,0 +1,101 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.agent-calendar",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "calendar",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAgentCalendar",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "calendar-panel",
+      "titleKey": "panel_calendar_title",
+      "placement": "split",
+      "icon": "calendar",
+      "handler": "calendarPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "timesheet",
+      "titleKey": "tool_timesheet_title",
+      "description": "Aggregate agent session activity into daily and per-project hours and session counts.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "alwaysListed": false,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolTimesheet"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

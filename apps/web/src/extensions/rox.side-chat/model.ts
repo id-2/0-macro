@@ -1,7 +1,11 @@
 // Side-chat web model: ported title numbering (MIT DeepSeek), link projection,
 // `/side` branching orchestration, side reply, and delete-data cleanup.
 
-import type { Host, ObjectRef } from '@rox-one/extension-sdk';
+import type {
+  Host,
+  ObjectRef,
+  ProjectedJournalEntry,
+} from '@rox-one/extension-sdk';
 import { setActiveSidePane } from './refresh';
 
 export const LINKS_PREFIX = 'links/';
@@ -14,18 +18,26 @@ export interface SideLink {
   readonly branchMessageId: string;
   readonly title: string;
   readonly createdAt: string;
+  readonly actingSessionId?: string;
+  readonly copiedTurns?: number;
+  readonly upToTurn?: number;
   readonly closed?: boolean;
+}
+
+export interface BranchMessage {
+  readonly id: string;
+  readonly text: string;
+  readonly completed: boolean;
+  readonly turn?: number;
 }
 
 export interface BranchConversationInput {
   readonly source: ObjectRef<'agent-session'>;
   readonly sourceOrigin: 'main' | 'side' | 'subagent';
-  readonly messages: readonly {
-    readonly id: string;
-    readonly text: string;
-    readonly completed: boolean;
-  }[];
+  readonly messages: readonly BranchMessage[];
   readonly branchMessageId?: string;
+  readonly teamId?: string;
+  readonly upToTurn?: number;
   readonly operationId: string;
 }
 
@@ -93,14 +105,51 @@ export async function getChildBacklink(
   return entry?.value;
 }
 
+/** Converts projected journal entries from `host.data.sessions.journal` into branchable messages. */
+export function messagesFromJournal(
+  entries: readonly ProjectedJournalEntry[]
+): BranchMessage[] {
+  return entries
+    .filter(
+      (entry) =>
+        (entry.kind === 'user_prompt' || entry.kind === 'agent_message') &&
+        typeof entry.text === 'string' &&
+        entry.text.trim().length > 0
+    )
+    .map((entry) => ({
+      id: entry.entryId,
+      text: entry.text ?? '',
+      completed: entry.status !== 'running' && entry.status !== 'pending',
+      turn: entry.turn,
+    }));
+}
+
+/** Loads the redacted transcript projection for a session when `sessions.read` is granted. */
+export async function loadSideTranscript(
+  host: Host,
+  sessionId: string,
+  limit = 100
+): Promise<readonly ProjectedJournalEntry[]> {
+  if (!host.permissions.has('sessions.read')) {
+    throw new Error('PERMISSION_DENIED');
+  }
+  return host.data.sessions.journal(sessionId, { limit });
+}
+
 /**
- * Creates a side conversation via `host.data.sessions.start` without mutating the source,
- * records forward & reverse backlinks, and sets the active side pane.
+ * Forks a side conversation via `host.data.sessions.fork` without mutating the source,
+ * records forward and reverse backlinks, and sets the active side pane.
  */
 export async function branchIntoSideChat(
   host: Host,
   input: BranchConversationInput
 ): Promise<BranchOutcome> {
+  if (
+    !host.permissions.has('sessions.read') ||
+    !host.permissions.has('sessions.start')
+  ) {
+    throw new Error('PERMISSION_DENIED');
+  }
   if (input.sourceOrigin === 'side') {
     throw new Error('SIDE_SOURCE');
   }
@@ -121,24 +170,29 @@ export async function branchIntoSideChat(
   const inherited = completed.slice(0, cutIndex + 1);
   const cutMsg = inherited[cutIndex]!;
 
-  // Verify caller can read source via host broker before starting child.
+  // Verify caller can read source via host broker before forking child.
   await host.data.sessions.get(input.source.id);
   const existing = await host.data.sessions.list({ limit: 100 });
   const taken = new Set(existing.map((s) => s.ref.title));
   const title = increasedForkTitle(input.source.title, taken);
+  const upToTurn = input.upToTurn ?? cutMsg.turn ?? cutIndex + 1;
 
-  const child = await host.data.sessions.start({
-    agentId: 'side-chat',
-    instructions: `side-branch:${input.source.id}:${cutMsg.id}:${title}`,
-    idempotencyKey: `rox.side-chat:${input.source.id}:${input.operationId}`,
+  const forked = await host.data.sessions.fork({
+    sourceSessionId: input.source.id,
+    teamId: input.teamId ?? host.context.profileId,
+    upToTurn,
+    title,
   });
 
   const link: SideLink = {
     sourceId: input.source.id,
-    childId: child.ref.id,
+    childId: forked.sessionId,
     branchMessageId: cutMsg.id,
     title,
     createdAt: new Date().toISOString(),
+    actingSessionId: forked.actingSessionId,
+    copiedTurns: forked.copiedTurns,
+    upToTurn,
   };
   await host.storage.set(
     `${LINKS_PREFIX}${link.sourceId}/${link.childId}`,
@@ -151,6 +205,8 @@ export async function branchIntoSideChat(
     childId: link.childId,
     branchMessageId: link.branchMessageId,
     title: link.title,
+    upToTurn: link.upToTurn,
+    copiedTurns: link.copiedTurns,
   });
 
   return {
@@ -166,6 +222,9 @@ export async function sendSideReply(
   text: string,
   turn = 1
 ): Promise<void> {
+  if (!host.permissions.has('sessions.write')) {
+    throw new Error('PERMISSION_DENIED');
+  }
   const trimmed = text.trim();
   if (trimmed.length === 0) return;
   const link = await getChildBacklink(host, childId);

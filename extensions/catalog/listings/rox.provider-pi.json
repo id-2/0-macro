@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.provider-pi",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Pi provider",
+        "summary": "Pi ACP message editing and compaction inspector."
+      },
+      "ru": {
+        "name": "Провайдер Pi",
+        "summary": "Инспектор редактирования сообщений и сжатия Pi ACP."
+      }
+    },
+    "icon": "code",
+    "categories": [
+      "agents",
+      "developer-tools"
+    ]
+  }
+}

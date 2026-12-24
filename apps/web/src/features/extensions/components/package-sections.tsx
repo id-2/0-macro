@@ -1,8 +1,9 @@
 import { formatLocale, t } from '@app/lib/i18n';
-import { Badge, Button } from '@ui';
+import { Badge, Button, ToggleSwitch } from '@ui';
 import { For, type JSX, Show } from 'solid-js';
 import { pickText } from '../core/localized';
 import type {
+  ContributionToggle,
   ExtensionDetails,
   ExtensionListing,
   ExtensionRelease,
@@ -296,7 +297,7 @@ const HEALTH_KEYS = {
   failed: 'extensions.healthFailed',
 } as const;
 
-/** Health, last error code and the last operation id, without secrets. */
+/** Health, saved vs activation state, timing, crash report, and dependency edges (U17). */
 export function Diagnostics(props: {
   state: InstallState;
   language: string;
@@ -308,10 +309,96 @@ export function Diagnostics(props: {
   const health = () => props.state.health;
   return (
     <Section id="diagnostics" title={t('extensions.sectionHealth')}>
-      <div role="status" class="flex flex-col gap-1 text-sm">
+      <div role="status" class="flex flex-col gap-1.5 text-sm">
         <p class="text-ink" data-health={health().status}>
           {t(HEALTH_KEYS[health().status])}
         </p>
+        <Show when={health().savedState || health().activationState}>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+            <Show when={health().savedState}>
+              {(saved) => (
+                <>
+                  <dt class="text-ink-muted">
+                    {t('extensions.healthSavedState')}
+                  </dt>
+                  <dd class="font-mono text-ink">{saved()}</dd>
+                </>
+              )}
+            </Show>
+            <Show when={health().activationState}>
+              {(activation) => (
+                <>
+                  <dt class="text-ink-muted">
+                    {t('extensions.healthActivationState')}
+                  </dt>
+                  <dd class="flex items-center gap-2 font-mono text-ink">
+                    <span>{activation()}</span>
+                    <Show when={activation() === 'waiting_dependency'}>
+                      <Badge size="xs" variant="outline">
+                        {t('extensions.healthWaitingDependency')}
+                      </Badge>
+                    </Show>
+                  </dd>
+                </>
+              )}
+            </Show>
+            <Show when={health().activationMs !== undefined}>
+              <dt class="text-ink-muted">
+                {t('extensions.healthActivationMs')}
+              </dt>
+              <dd class="font-mono text-ink">
+                {t('extensions.healthDurationMs', {
+                  ms: String(health().activationMs ?? 0),
+                })}
+              </dd>
+            </Show>
+            <Show when={health().chunkBytes !== undefined}>
+              <dt class="text-ink-muted">{t('extensions.healthChunkBytes')}</dt>
+              <dd class="font-mono text-ink">
+                {t('extensions.healthBytes', {
+                  bytes: String(health().chunkBytes ?? 0),
+                })}
+              </dd>
+            </Show>
+          </dl>
+        </Show>
+        <Show when={health().lastCrashReport}>
+          {(report) => (
+            <div class="rounded-md border border-edge-muted bg-surface p-2 text-xs">
+              <p class="font-medium text-failure">
+                {t('extensions.healthCrashReport', {
+                  contribution: report().contributionId,
+                })}
+              </p>
+              <p class="text-ink">{report().errorMessage}</p>
+              <p class="text-ink-muted">{formatTime(report().occurredAt)}</p>
+            </div>
+          )}
+        </Show>
+        <Show when={(health().dependencyEdges ?? []).length > 0}>
+          <div class="flex flex-col gap-1 text-xs">
+            <p class="text-ink-muted">
+              {t('extensions.healthDependencyEdges')}
+            </p>
+            <ul class="flex flex-col gap-1">
+              <For each={health().dependencyEdges ?? []}>
+                {(edge) => (
+                  <li class="flex items-center gap-2">
+                    <span class="font-mono text-ink">{edge.toPackage}</span>
+                    <Badge
+                      size="xs"
+                      variant={edge.satisfied ? 'success' : 'outline'}
+                    >
+                      {edge.satisfied
+                        ? t('extensions.healthDependencySatisfied')
+                        : t('extensions.healthDependencyMissing')}
+                    </Badge>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </div>
+        </Show>
         <Show when={health().code}>
           {(code) => (
             <p class="text-ink-muted">
@@ -367,5 +454,48 @@ export function Diagnostics(props: {
         </Button>
       </div>
     </Section>
+  );
+}
+
+/** Per-contribution enable/disable switches persisting across updates (U26). */
+export function ContributionToggles(props: {
+  toggles: ContributionToggle[];
+  busyId?: string;
+  onToggle: (contributionId: string, disabled: boolean) => void;
+}) {
+  return (
+    <Show when={props.toggles.length > 0}>
+      <Section id="contributions" title={t('extensions.sectionContributions')}>
+        <p class="text-xs text-ink-muted">
+          {t('extensions.contributionsHint')}
+        </p>
+        <ul class="flex flex-col divide-y divide-edge-muted">
+          <For each={props.toggles}>
+            {(item) => (
+              <li
+                class="flex items-center justify-between gap-3 py-2"
+                data-contribution-toggle={item.contributionId}
+              >
+                <span class="min-w-0 truncate font-mono text-xs text-ink">
+                  {item.contributionId}
+                </span>
+                <ToggleSwitch
+                  size="sm"
+                  checked={!item.disabled}
+                  disabled={props.busyId === item.contributionId}
+                  onChange={(enabled: boolean) =>
+                    props.onToggle(item.contributionId, !enabled)
+                  }
+                  label={t('extensions.contributionToggleLabel', {
+                    id: item.contributionId,
+                  })}
+                  labelClass="sr-only"
+                />
+              </li>
+            )}
+          </For>
+        </ul>
+      </Section>
+    </Show>
   );
 }

@@ -1,5 +1,7 @@
 use super::*;
 use crate::executor_adapters::ExecutorErrorCode;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 
 fn caller(profile: &str, user: &str, agent: &str) -> TerminalCaller {
     TerminalCaller {
@@ -155,4 +157,102 @@ fn disable_and_lease_expiry_close_all_terminals_and_streams() {
     svc.delete_data();
     assert!(svc.terminal_list("P1", "alice").is_empty());
     assert_eq!(svc.preference("last-tab"), None);
+}
+
+#[test]
+fn pty_contract_spawn_input_attach_resize_signal_and_stop() {
+    let mut svc = AgentTerminalsService::new(TerminalConfig::default());
+    let p1 = caller("P1", "alice", "agent-main");
+
+    let (spawned, events) = svc
+        .execute_pty_request(
+            &p1,
+            None,
+            TerminalPtyRequest::Spawn {
+                profile_id: "P1".to_owned(),
+                cwd: ".".to_owned(),
+                cols: 120,
+                rows: 36,
+            },
+            1_000,
+        )
+        .unwrap();
+    assert!(events.is_empty());
+    let tid = match spawned {
+        TerminalPtyResponse::Spawned {
+            terminal_id,
+            pid,
+            shell,
+        } => {
+            assert!(pid > 0);
+            assert_eq!(shell, "sh");
+            terminal_id
+        }
+        other => panic!("expected Spawned, got {other:?}"),
+    };
+
+    let (ack, out_events) = svc
+        .execute_pty_request(
+            &p1,
+            Some(&tid),
+            TerminalPtyRequest::Input {
+                profile_id: "P1".to_owned(),
+                seq: 0,
+                data_base64: BASE64.encode(b"echo ok\n"),
+            },
+            1_100,
+        )
+        .unwrap();
+    assert_eq!(ack, TerminalPtyResponse::Ack);
+    assert_eq!(out_events.len(), 1);
+
+    let (attached, _) = svc
+        .execute_pty_request(
+            &p1,
+            Some(&tid),
+            TerminalPtyRequest::Attach {
+                profile_id: "P1".to_owned(),
+            },
+            1_200,
+        )
+        .unwrap();
+    match attached {
+        TerminalPtyResponse::Attached {
+            backlog_base64,
+            alive,
+            ..
+        } => {
+            assert!(alive);
+            assert_eq!(BASE64.decode(backlog_base64).unwrap(), b"echo ok\n");
+        }
+        other => panic!("expected Attached, got {other:?}"),
+    }
+
+    let (resized, _) = svc
+        .execute_pty_request(
+            &p1,
+            Some(&tid),
+            TerminalPtyRequest::Resize {
+                profile_id: "P1".to_owned(),
+                cols: 160,
+                rows: 40,
+            },
+            1_300,
+        )
+        .unwrap();
+    assert_eq!(resized, TerminalPtyResponse::Ack);
+
+    let (sig_ack, sig_events) = svc
+        .execute_pty_request(
+            &p1,
+            Some(&tid),
+            TerminalPtyRequest::Signal {
+                profile_id: "P1".to_owned(),
+                signal: TerminalSignalKind::Kill,
+            },
+            1_400,
+        )
+        .unwrap();
+    assert_eq!(sig_ack, TerminalPtyResponse::Ack);
+    assert_eq!(sig_events.len(), 1);
 }

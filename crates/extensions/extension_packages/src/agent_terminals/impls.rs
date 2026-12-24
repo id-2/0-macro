@@ -1,6 +1,11 @@
 use crate::executor_adapters::{ExecutorError, ExecutorErrorCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+
+/// Maximum raw payload chunk size matching `roxd` Contract 17.1.
+pub const MAX_EXECUTOR_CHUNK_BYTES: usize = 262_144;
 
 /// Handler names exported by this server module.
 pub const HANDLERS: &[&str] = &[
@@ -37,6 +42,101 @@ pub enum TerminalSignal {
     Sigint,
     Sigterm,
     Sigkill,
+}
+
+/// Signal kind matching `roxd` Contract 17.3 `TerminalSignalKind`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TerminalSignalKind {
+    Interrupt,
+    Terminate,
+    Kill,
+}
+
+impl TerminalSignalKind {
+    pub fn to_signal(self) -> TerminalSignal {
+        match self {
+            Self::Interrupt => TerminalSignal::Sigint,
+            Self::Terminate => TerminalSignal::Sigterm,
+            Self::Kill => TerminalSignal::Sigkill,
+        }
+    }
+
+    pub fn signal_name(self) -> &'static str {
+        match self {
+            Self::Interrupt => "SIGINT",
+            Self::Terminate => "SIGTERM",
+            Self::Kill => "SIGKILL",
+        }
+    }
+}
+
+/// PTY terminal request matching `roxd` Contract 17.3 `TerminalRequest`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase")]
+pub enum TerminalPtyRequest {
+    #[serde(rename_all = "camelCase")]
+    Spawn {
+        profile_id: String,
+        cwd: String,
+        cols: u16,
+        rows: u16,
+    },
+    #[serde(rename_all = "camelCase")]
+    Attach { profile_id: String },
+    #[serde(rename_all = "camelCase")]
+    Input {
+        profile_id: String,
+        seq: u64,
+        data_base64: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    Resize {
+        profile_id: String,
+        cols: u16,
+        rows: u16,
+    },
+    #[serde(rename_all = "camelCase")]
+    Signal {
+        profile_id: String,
+        signal: TerminalSignalKind,
+    },
+    #[serde(rename_all = "camelCase")]
+    Stop { profile_id: String },
+}
+
+/// PTY terminal response matching `roxd` Contract 17.3 `TerminalResponse`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "result", rename_all = "camelCase")]
+pub enum TerminalPtyResponse {
+    #[serde(rename_all = "camelCase")]
+    Spawned {
+        terminal_id: String,
+        pid: u32,
+        shell: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    Attached {
+        terminal_id: String,
+        backlog_base64: String,
+        alive: bool,
+    },
+    Ack,
+}
+
+/// Asynchronous PTY terminal events matching `roxd` Contract 17.3.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "event", content = "data", rename_all = "camelCase")]
+pub enum TerminalPtyEvent {
+    #[serde(rename_all = "camelCase")]
+    TerminalOutput { data_base64: String },
+    #[serde(rename_all = "camelCase")]
+    TerminalExited {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exit_code: Option<i32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signal: Option<String>,
+    },
 }
 
 /// Caller identity established by the Rox host (never taken from tool arguments).
@@ -107,6 +207,10 @@ struct TerminalInstance {
     expires_at_ms: u64,
     scrollback: VecDeque<StreamChunk>,
     scrollback_bytes: usize,
+    raw_backlog: Vec<u8>,
+    cols: u16,
+    rows: u16,
+    shell: String,
     next_seq: u64,
     signals_received: Vec<TerminalSignal>,
     subscribers: Vec<String>,
@@ -147,6 +251,7 @@ impl TerminalInstance {
 #[derive(Debug)]
 pub struct AgentTerminalsService {
     config: TerminalConfig,
+    default_shell: String,
     instances: BTreeMap<String, TerminalInstance>,
     preferences_kv: BTreeMap<String, String>,
     next_id: u64,
@@ -158,12 +263,18 @@ impl AgentTerminalsService {
     pub fn new(config: TerminalConfig) -> Self {
         Self {
             config,
+            default_shell: "/bin/sh".to_owned(),
             instances: BTreeMap::new(),
             preferences_kv: BTreeMap::new(),
             next_id: 0,
             next_pid: 40_000,
             enabled: true,
         }
+    }
+
+    pub fn with_default_shell(mut self, shell: impl Into<String>) -> Self {
+        self.default_shell = shell.into();
+        self
     }
 
     pub fn active_subscriber_count(&self) -> usize {
@@ -261,6 +372,15 @@ impl AgentTerminalsService {
             expires_at_ms: now_ms + self.config.lease_ttl_ms,
             scrollback: VecDeque::new(),
             scrollback_bytes: 0,
+            raw_backlog: Vec::new(),
+            cols: self.config.cols,
+            rows: self.config.rows,
+            shell: self
+                .default_shell
+                .rsplit('/')
+                .next()
+                .unwrap_or("sh")
+                .to_owned(),
             next_seq: 0,
             signals_received: Vec::new(),
             subscribers: Vec::new(),
@@ -454,5 +574,219 @@ impl AgentTerminalsService {
         self.disable();
         self.instances.clear();
         self.preferences_kv.clear();
+    }
+
+    /// Executes a `roxd` Contract 17.3 PTY request with strict profile/user isolation.
+    pub fn execute_pty_request(
+        &mut self,
+        caller: &TerminalCaller,
+        terminal_id: Option<&str>,
+        request: TerminalPtyRequest,
+        now_ms: u64,
+    ) -> Result<(TerminalPtyResponse, Vec<TerminalPtyEvent>), ExecutorError> {
+        let max_bytes = self.config.max_read_bytes;
+        match request {
+            TerminalPtyRequest::Spawn {
+                profile_id,
+                cwd,
+                cols,
+                rows,
+            } => {
+                if profile_id != caller.profile_id {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "terminal spawn profile does not match caller profile",
+                    ));
+                }
+                if cols == 0 || rows == 0 {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminal dimensions must be non-zero",
+                    ));
+                }
+                if cwd.contains('\0') || cwd.split('/').any(|seg| seg == "..") {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "terminal cwd escapes granted prefix",
+                    ));
+                }
+                let snap = self.terminal_open(caller, None, now_ms)?;
+                let shell = if let Some(inst) = self.instances.get_mut(&snap.terminal_id) {
+                    inst.cols = cols;
+                    inst.rows = rows;
+                    inst.shell.clone()
+                } else {
+                    "sh".to_owned()
+                };
+                Ok((
+                    TerminalPtyResponse::Spawned {
+                        terminal_id: snap.terminal_id,
+                        pid: snap.pid,
+                        shell,
+                    },
+                    Vec::new(),
+                ))
+            }
+            TerminalPtyRequest::Attach { profile_id } => {
+                if profile_id != caller.profile_id {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "terminal session is isolated to another profile",
+                    ));
+                }
+                let Some(tid) = terminal_id else {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminalId is required",
+                    ));
+                };
+                let inst = self.check_owner(&profile_id, &caller.user_id, tid)?;
+                Ok((
+                    TerminalPtyResponse::Attached {
+                        terminal_id: inst.terminal_id.clone(),
+                        backlog_base64: BASE64.encode(&inst.raw_backlog),
+                        alive: inst.status == TerminalStatus::Running,
+                    },
+                    Vec::new(),
+                ))
+            }
+            TerminalPtyRequest::Input {
+                profile_id,
+                seq: _,
+                data_base64,
+            } => {
+                if profile_id != caller.profile_id {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "terminal session is isolated to another profile",
+                    ));
+                }
+                let raw = BASE64.decode(data_base64.as_bytes()).map_err(|_| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "invalid base64 terminal input",
+                    )
+                })?;
+                if raw.len() > MAX_EXECUTOR_CHUNK_BYTES {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::TooLarge,
+                        "terminal input exceeds chunk size bound",
+                    ));
+                }
+                let Some(tid) = terminal_id else {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminalId is required",
+                    ));
+                };
+                let inst = self.check_owner(&profile_id, &caller.user_id, tid)?;
+                if inst.owner_agent_id != caller.agent_id {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::NotFound,
+                        "terminal not found",
+                    ));
+                }
+                if inst.status != TerminalStatus::Running {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminal is not running",
+                    ));
+                }
+                if inst.controller == TerminalController::User {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::TakenOver,
+                        "user controls this terminal; agent has read-only access",
+                    ));
+                }
+                inst.raw_backlog.extend_from_slice(&raw);
+                if inst.raw_backlog.len() > max_bytes {
+                    let drop_len = inst.raw_backlog.len() - max_bytes;
+                    inst.raw_backlog.drain(..drop_len);
+                }
+                let text = String::from_utf8_lossy(&raw).into_owned();
+                inst.push_output(text, max_bytes);
+                Ok((
+                    TerminalPtyResponse::Ack,
+                    vec![TerminalPtyEvent::TerminalOutput {
+                        data_base64: BASE64.encode(&raw),
+                    }],
+                ))
+            }
+            TerminalPtyRequest::Resize {
+                profile_id,
+                cols,
+                rows,
+            } => {
+                if profile_id != caller.profile_id {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "terminal session is isolated to another profile",
+                    ));
+                }
+                if cols == 0 || rows == 0 {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminal dimensions must be non-zero",
+                    ));
+                }
+                let Some(tid) = terminal_id else {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminalId is required",
+                    ));
+                };
+                let inst = self.check_owner(&profile_id, &caller.user_id, tid)?;
+                inst.cols = cols;
+                inst.rows = rows;
+                Ok((TerminalPtyResponse::Ack, Vec::new()))
+            }
+            TerminalPtyRequest::Signal { profile_id, signal } => {
+                if profile_id != caller.profile_id {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "terminal session is isolated to another profile",
+                    ));
+                }
+                let Some(tid) = terminal_id else {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminalId is required",
+                    ));
+                };
+                let _ =
+                    self.terminal_signal(&profile_id, &caller.user_id, tid, signal.to_signal())?;
+                let events = if signal == TerminalSignalKind::Kill {
+                    vec![TerminalPtyEvent::TerminalExited {
+                        exit_code: None,
+                        signal: Some(signal.signal_name().to_owned()),
+                    }]
+                } else {
+                    Vec::new()
+                };
+                Ok((TerminalPtyResponse::Ack, events))
+            }
+            TerminalPtyRequest::Stop { profile_id } => {
+                if profile_id != caller.profile_id {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "terminal session is isolated to another profile",
+                    ));
+                }
+                let Some(tid) = terminal_id else {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "terminalId is required",
+                    ));
+                };
+                let _ = self.stop_and_close(&profile_id, &caller.user_id, tid)?;
+                Ok((
+                    TerminalPtyResponse::Ack,
+                    vec![TerminalPtyEvent::TerminalExited {
+                        exit_code: Some(0),
+                        signal: Some("SIGTERM".to_owned()),
+                    }],
+                ))
+            }
+        }
     }
 }

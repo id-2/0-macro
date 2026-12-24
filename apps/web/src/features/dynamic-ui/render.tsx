@@ -4,6 +4,7 @@ import { createMemo, ErrorBoundary, For, type JSX, Suspense } from 'solid-js';
 import { match } from 'ts-pattern';
 import { Col, Row, View } from './core/Layout';
 import { titledWidgets } from './core/view-title';
+import { ViewStateProvider } from './state';
 import type {
   View as ComposedView,
   Widget,
@@ -11,16 +12,37 @@ import type {
   WidgetType,
 } from './view';
 import { AgentUpdates } from './widgets/AgentUpdates';
+import { BadgeWidget } from './widgets/Badge';
 import { BotCredential } from './widgets/BotCredential';
+import { ButtonWidget } from './widgets/Button';
+import { Callout } from './widgets/Callout';
 import { Cards } from './widgets/Cards';
 import { ChannelMessage } from './widgets/ChannelMessage';
 import { Chart } from './widgets/Chart';
 import { Choice } from './widgets/Choice';
+import { Code } from './widgets/Code';
+import { Details } from './widgets/Details';
+import { DiffWidget } from './widgets/Diff';
+import { Divider } from './widgets/Divider';
 import { Events } from './widgets/Events';
+import { Gauge } from './widgets/Gauge';
+import { ImageWidget } from './widgets/Image';
+import { InputWidget } from './widgets/Input';
+import { KeyValue } from './widgets/KeyValue';
 import { List } from './widgets/List';
 import { Md } from './widgets/Md';
+import { Metric } from './widgets/Metric';
+import { Progress } from './widgets/Progress';
+import { SegmentedBar } from './widgets/SegmentedBar';
+import { SelectWidget } from './widgets/Select';
+import { SliderWidget } from './widgets/Slider';
+import { Sparkline } from './widgets/Sparkline';
+import { Steps } from './widgets/Steps';
+import { Table } from './widgets/Table';
+import { TabsWidget } from './widgets/Tabs';
 import { Tags } from './widgets/Tags';
 import { Timeline } from './widgets/Timeline';
+import { ToggleWidget } from './widgets/Toggle';
 
 /**
  * The single, exhaustive node renderer. One `match()` arm per widget `type`
@@ -44,6 +66,31 @@ export function Render(props: { node: Widget }): JSX.Element {
     .with({ type: 'chart' }, (n) => <Chart {...n} />)
     .with({ type: 'choice' }, (n) => <Choice {...n} />)
     .with({ type: 'container' }, (n) => <Container node={n} />)
+    .with({ type: 'metric' }, (n) => <Metric {...n} />)
+    .with({ type: 'table' }, (n) => <Table {...n} />)
+    .with({ type: 'progress' }, (n) => <Progress {...n} />)
+    .with({ type: 'gauge' }, (n) => <Gauge {...n} />)
+    .with({ type: 'callout' }, (n) => <Callout {...n} />)
+    .with({ type: 'tabs' }, (n) => (
+      <TabsWidget {...n} renderChild={(child) => <Render node={child} />} />
+    ))
+    .with({ type: 'details' }, (n) => (
+      <Details {...n} renderChild={(child) => <Render node={child} />} />
+    ))
+    .with({ type: 'steps' }, (n) => <Steps {...n} />)
+    .with({ type: 'code' }, (n) => <Code {...n} />)
+    .with({ type: 'diff' }, (n) => <DiffWidget {...n} />)
+    .with({ type: 'keyValue' }, (n) => <KeyValue {...n} />)
+    .with({ type: 'badge' }, (n) => <BadgeWidget {...n} />)
+    .with({ type: 'divider' }, (n) => <Divider {...n} />)
+    .with({ type: 'button' }, (n) => <ButtonWidget {...n} />)
+    .with({ type: 'input' }, (n) => <InputWidget {...n} />)
+    .with({ type: 'select' }, (n) => <SelectWidget {...n} />)
+    .with({ type: 'toggle' }, (n) => <ToggleWidget {...n} />)
+    .with({ type: 'slider' }, (n) => <SliderWidget {...n} />)
+    .with({ type: 'image' }, (n) => <ImageWidget {...n} />)
+    .with({ type: 'segmentedBar' }, (n) => <SegmentedBar {...n} />)
+    .with({ type: 'sparkline' }, (n) => <Sparkline {...n} />)
     .exhaustive(() => null);
 }
 
@@ -57,6 +104,12 @@ const FULL_WIDTH_TYPES: ReadonlySet<WidgetType> = new Set<WidgetType>([
   'events',
   'tags',
   'agentUpdates',
+  'table',
+  'code',
+  'diff',
+  'tabs',
+  'details',
+  'divider',
 ]);
 
 /**
@@ -160,11 +213,13 @@ export function Compose(props: { view: ComposedView }): JSX.Element {
           </Skeleton.Root>
         }
       >
-        <View title={shown().title}>
-          <For each={shown().widgets}>
-            {(widget) => <Render node={widget} />}
-          </For>
-        </View>
+        <ViewStateProvider initial={props.view.state}>
+          <View title={shown().title}>
+            <For each={shown().widgets}>
+              {(widget) => <Render node={widget} />}
+            </For>
+          </View>
+        </ViewStateProvider>
       </Suspense>
     </ErrorBoundary>
   );

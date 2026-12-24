@@ -71,6 +71,14 @@ describe('rox.control-package (independent acceptance control package)', () => {
       beforeToolCallAdvisor: 0,
       styleSlot: 0,
       sidebarGroup: 0,
+      slot: 0,
+      contentTransform: 0,
+      composerSource: 0,
+      agentSkill: 0,
+      agentInstructions: 0,
+      mcpServer: 0,
+      theme: 0,
+      documentProvider: 0,
     });
 
     await host.activate();
@@ -88,6 +96,14 @@ describe('rox.control-package (independent acceptance control package)', () => {
       beforeToolCallAdvisor: 0,
       styleSlot: 0,
       sidebarGroup: 0,
+      slot: 0,
+      contentTransform: 0,
+      composerSource: 0,
+      agentSkill: 0,
+      agentInstructions: 0,
+      mcpServer: 0,
+      theme: 0,
+      documentProvider: 0,
     });
 
     // 1. Run command end-to-end.
@@ -163,6 +179,14 @@ describe('rox.control-package (independent acceptance control package)', () => {
       beforeToolCallAdvisor: 0,
       styleSlot: 0,
       sidebarGroup: 0,
+      slot: 0,
+      contentTransform: 0,
+      composerSource: 0,
+      agentSkill: 0,
+      agentInstructions: 0,
+      mcpServer: 0,
+      theme: 0,
+      documentProvider: 0,
     });
     expect(getControlPackageState().active).toBe(false);
 

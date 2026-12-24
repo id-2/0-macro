@@ -5,11 +5,11 @@ import {
   type Host,
   type ObjectRef,
 } from '@rox-one/extension-sdk';
-import { TerminalStreamStore } from './model';
+import { sharedTerminalStore, type TerminalStreamStore } from './model';
 import manifest from './rox-extension.json';
 import { AgentTerminalsSettingsPage, TerminalTabsPanel } from './views';
 
-const store = new TerminalStreamStore();
+const store = sharedTerminalStore;
 const activeDisposers = new Set<Dispose>();
 
 export function streamStore(): TerminalStreamStore {

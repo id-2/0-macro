@@ -1,0 +1,73 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "7da14e31aaaee97f5dbd69a490121aa1f50d9fc965be3b2cc4bef7271f1e30bb",
+    "size": 10921,
+    "unpackedSize": 43579
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:b0b74c0e3ade190138e7060f5ad0995e86f95487347adeea228427b6176733a9",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extEnvironmentModalSandbox.ts",
+      "sha256": "13ef653ad9825e9807ca10091531b507b70c2c51dcb8fb0f53f36bbe43dc8414",
+      "size": 3828
+    },
+    {
+      "path": "locale/ru/ext-environment-modal-sandbox.json",
+      "sha256": "1f9a6e22c4959a0d47058b609ddb512f7e115dfe4bd03909d50032a32ce62b3b",
+      "size": 5636
+    },
+    {
+      "path": "web/environment-modal-sandbox.test.tsx",
+      "sha256": "9563a81c4d9ca1ed0cda65f3888f3ffc5b693c50bda83cb34836dd18ca0c6f80",
+      "size": 10338
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "16b6a7bf533ab73f1f21ce83eec44cd966510bf4c7ffd69e9e3237d8f795a9c7",
+      "size": 1218
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "b384f612e527ccfff72d8b0aa8347f683e78cbcdb971cd7775a38afc37af41ff",
+      "size": 2705
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "f276be416c9691860c60e19a36d3fe0c85d7b42306db7d364c242892ac8b4294",
+      "size": 5229
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "bf2dd1cecb8d1650c1517767a7f47297ad876cd6d2628b86dd1108e8433d6f5d",
+      "size": 14625
+    }
+  ],
+  "id": "rox.environment-modal-sandbox",
+  "permissions": [
+    "network.connect",
+    "secrets.use",
+    "sessions.read"
+  ],
+  "permissionsSha256": "c861301cc464946fba2caeebecea04c40462eabd0f13cb42349d9f17ba37ffde",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

@@ -37,3 +37,13 @@ fn recording_requires_an_explicit_valid_export_destination() {
         .record_memory
     );
 }
+
+#[test]
+fn safe_mode_flag_is_accepted() {
+    assert!(!LaunchOptions::try_parse_from(["macro"]).unwrap().safe_mode);
+    assert!(
+        LaunchOptions::try_parse_from(["macro", "--safe-mode"])
+            .unwrap()
+            .safe_mode
+    );
+}

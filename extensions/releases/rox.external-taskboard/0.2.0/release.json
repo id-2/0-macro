@@ -1,0 +1,74 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "072192073b22673c1b56e084311750b73824592a68102f7daa381b8ba3a76a01",
+    "size": 13764,
+    "unpackedSize": 55754
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:202563ed1c86a9a60856cb9c2e69fb4ecc47561f41e2962a4c28a0303e61d294",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extExternalTaskboard.ts",
+      "sha256": "88a2d57c9227d2027e14e3ce5af3e965f5f8f6c60edfec33cd0ddbc4b0616145",
+      "size": 3919
+    },
+    {
+      "path": "locale/ru/ext-external-taskboard.json",
+      "sha256": "c90204cb504d2f25416a0172582e19e699c910bbb1c17513505f21e2b3869017",
+      "size": 5644
+    },
+    {
+      "path": "web/external-taskboard.test.tsx",
+      "sha256": "7f581de0eda18123ed1bcc7176843c7ca5eae968dd44156a567cc4553c062813",
+      "size": 11322
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "a227f2b182631d80b09a30dcf321436f3be3364896ce4b4d1bc3fd50a5cc4d93",
+      "size": 1508
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "cf5e881fe773e25a8846d7bf7da490ed29791329231f7eb69ba2855115610101",
+      "size": 5276
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "41f8749d1c6aa46d8d967cbbf527097d0dfd35f03fb91d522cb8f9e3116dfe33",
+      "size": 5911
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "d6e1acc4262a28def04135334ae71ae6f6a3d28df9ea377b7470b0cb3eb35b5c",
+      "size": 22174
+    }
+  ],
+  "id": "rox.external-taskboard",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read",
+    "tasks.read"
+  ],
+  "permissionsSha256": "b49d2d79e9979a098b77540782050a528374a2333cc87903631d0d9c7f3857c4",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.2.0"
+}

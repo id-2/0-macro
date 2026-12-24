@@ -1,4 +1,8 @@
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import {
+  ExclusiveSlot,
+  normalizeDocumentPreviewQualifier,
+} from '@app/lib/extension-host/views/extension-slot';
 import { SidePanel } from '@components/app/side-panel';
 import { blockDataSignalAs, useBlockId, useIsNestedBlock } from '@core/block';
 import { DocumentBlockContainer } from '@core/component/DocumentBlockContainer';
@@ -79,6 +83,9 @@ export default function BlockPdf() {
 
 function PdfBlockContent() {
   const pdf = usePdfDocument();
+  const metadata = blockMetadataSignal.get;
+  const previewType = () =>
+    normalizeDocumentPreviewQualifier(metadata()?.fileType ?? '') ?? 'pdf';
 
   return (
     <Show when={!pdf.isNested()} fallback={<PdfDocumentContent />}>
@@ -95,7 +102,19 @@ function PdfBlockContent() {
               </div>
             </div>
           </Show>
-          <PdfDocumentContent />
+          <ExclusiveSlot
+            slot="document-preview"
+            qualifier={previewType()}
+            props={{
+              target: {
+                type: 'document',
+                id: pdf.documentId(),
+                title: pdf.documentName(),
+              },
+              documentType: previewType(),
+            }}
+            builtin={() => <PdfDocumentContent />}
+          />
         </div>
       </SidePanel.Layout>
     </Show>

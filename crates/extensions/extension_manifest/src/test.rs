@@ -953,7 +953,7 @@ fn codes_and_capabilities_keep_their_wire_names() {
         .count();
     assert_eq!(
         (Capability::ALL.len(), enforced, executor, reserved),
-        (34, 24, 3, 7)
+        (34, 25, 3, 6)
     );
 }
 
@@ -1272,7 +1272,7 @@ fn surface_manifest(contributions: Value, permissions: &[&str]) -> Value {
             .map(|capability| json!({
                 "capability": capability,
                 "reasonKey": "perm_reason",
-                "optional": *capability == "messages.read"
+                "optional": false
             }))
             .collect::<Vec<_>>(),
         "license": "MIT",
@@ -1356,8 +1356,29 @@ fn every_slot_place_has_a_wire_name_and_a_mode() {
                     | SlotId::DocumentPreview
                     | SlotId::TaskCard
                     | SlotId::ToolResultView
+                    | SlotId::MessageDirective
+                    | SlotId::DiffRenderer
+                    | SlotId::PendingInteraction
+                    | SlotId::ProviderIcon
             )
         );
+    }
+    assert_eq!(SlotId::ALL.len(), 27);
+    assert_eq!(
+        normalize_document_preview_qualifier(".sqlite"),
+        Some("sqlite".to_owned())
+    );
+    assert_eq!(
+        normalize_document_preview_qualifier("report.PARQUET"),
+        Some("parquet".to_owned())
+    );
+    assert_eq!(
+        normalize_document_preview_qualifier(".jsonl"),
+        Some("jsonl".to_owned())
+    );
+    assert_eq!(normalize_document_preview_qualifier("../etc"), None);
+    for cap in [Capability::MessagesRead, Capability::SecretsUse] {
+        assert_eq!(cap.status(), CapabilityStatus::Enforced);
     }
     for target in TransformTarget::ALL {
         assert_eq!(
@@ -1370,6 +1391,18 @@ fn every_slot_place_has_a_wire_name_and_a_mode() {
         "chat-code-block:sql"
     );
     assert_eq!(holder_key(SlotId::TaskCard, None), "task-card");
+    assert_eq!(
+        holder_key(SlotId::MessageDirective, Some("callout")),
+        "message-directive:callout"
+    );
+    assert_eq!(
+        holder_key(SlotId::PendingInteraction, Some("tool-approval")),
+        "pending-interaction:tool-approval"
+    );
+    assert_eq!(
+        holder_key(SlotId::ProviderIcon, Some("anthropic")),
+        "provider-icon:anthropic"
+    );
 }
 
 #[test]

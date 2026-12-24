@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.forage",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Forage research",
+        "summary": "Primary-source snapshots, bounded crawls, and inline cites."
+      },
+      "ru": {
+        "name": "Исследование Forage",
+        "summary": "Снимки первоисточников, ограниченные обходы и встроенные цитаты."
+      }
+    },
+    "icon": "globe",
+    "categories": [
+      "research",
+      "web"
+    ]
+  }
+}

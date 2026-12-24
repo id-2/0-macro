@@ -480,3 +480,481 @@ fn append_backlog(backlog: &mut Vec<u8>, chunk: &[u8], max_bytes: usize) {
         backlog.drain(..drop_len);
     }
 }
+
+/// Default output buffer capacity for [`LocalPtyTerminalBackend`].
+const DEFAULT_PTY_BUFFER_BYTES: usize = 65_536;
+
+/// Constant Python 3 PTY relay taking `(shell, cols, rows)` strictly via `sys.argv`.
+#[cfg(unix)]
+const PYTHON_PTY_RELAY: &str = r#"import fcntl, os, pty, select, signal, struct, sys, termios
+shell = sys.argv[1]
+cols = int(sys.argv[2])
+rows = int(sys.argv[3])
+master_fd, slave_fd = pty.openpty()
+fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+pid = os.fork()
+if pid == 0:
+    os.setsid()
+    fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
+    os.dup2(slave_fd, 0)
+    os.dup2(slave_fd, 1)
+    os.dup2(slave_fd, 2)
+    os.close(master_fd)
+    os.close(slave_fd)
+    os.execv(shell, [shell])
+os.close(slave_fd)
+def _fwd(signum, _frame):
+    try:
+        os.killpg(pid, signum)
+    except OSError:
+        pass
+for _sig in (signal.SIGINT, signal.SIGTERM):
+    signal.signal(_sig, _fwd)
+in_fd = sys.stdin.fileno()
+out_fd = sys.stdout.fileno()
+stdin_open = True
+try:
+    while True:
+        rfds = [master_fd] + ([in_fd] if stdin_open else [])
+        readable, _, _ = select.select(rfds, [], [], 0.2)
+        if in_fd in readable:
+            chunk = os.read(in_fd, 4096)
+            if not chunk:
+                stdin_open = False
+            else:
+                os.write(master_fd, chunk)
+        if master_fd in readable:
+            try:
+                data = os.read(master_fd, 4096)
+            except OSError:
+                break
+            if not data:
+                break
+            os.write(out_fd, data)
+        wpid, _ = os.waitpid(pid, os.WNOHANG)
+        if wpid == pid:
+            while True:
+                r2, _, _ = select.select([master_fd], [], [], 0.05)
+                if not r2:
+                    break
+                try:
+                    tail = os.read(master_fd, 4096)
+                except OSError:
+                    break
+                if not tail:
+                    break
+                os.write(out_fd, tail)
+            break
+finally:
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        os.waitpid(pid, 0)
+    except OSError:
+        pass
+    os.close(master_fd)
+"#;
+
+#[cfg(unix)]
+struct LocalPtyProcess {
+    pid: u32,
+    child: std::process::Child,
+    stdin: Option<std::process::ChildStdin>,
+    output_buf: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+    cols: u16,
+    rows: u16,
+    _reader: Option<std::thread::JoinHandle<()>>,
+}
+
+/// Real OS-backed PTY terminal backend spawning isolated process groups.
+///
+/// Uses a constant Python 3 `pty.openpty()` relay receiving `(shell, cols, rows)`
+/// via discrete `argv` (zero shell string interpolation), keeps a bounded
+/// non-blocking output buffer, tracks resize metadata, and terminates the entire
+/// process group on stop or drop.
+pub struct LocalPtyTerminalBackend {
+    max_buffer_bytes: usize,
+    #[cfg(unix)]
+    live: HashMap<String, LocalPtyProcess>,
+}
+
+impl Default for LocalPtyTerminalBackend {
+    fn default() -> Self {
+        Self::new(DEFAULT_PTY_BUFFER_BYTES)
+    }
+}
+
+impl LocalPtyTerminalBackend {
+    /// Create a local PTY backend retaining up to `max_buffer_bytes` per session.
+    #[must_use]
+    pub fn new(max_buffer_bytes: usize) -> Self {
+        Self {
+            max_buffer_bytes: max_buffer_bytes.max(1024),
+            #[cfg(unix)]
+            live: HashMap::new(),
+        }
+    }
+
+    /// Drain bytes collected asynchronously from the PTY output reader thread.
+    pub fn drain_output(&mut self, terminal_id: &str) -> AdapterResult<Vec<u8>> {
+        #[cfg(unix)]
+        {
+            let proc = self.live.get(terminal_id).ok_or_else(|| {
+                (
+                    ExecutorErrorCode::LeaseStale,
+                    "terminal process is no longer running".to_owned(),
+                )
+            })?;
+            let mut buf = proc
+                .output_buf
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            Ok(std::mem::take(&mut *buf))
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = terminal_id;
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "local PTY backend is only supported on Unix platforms".to_owned(),
+            ))
+        }
+    }
+
+    /// Last recorded `(cols, rows)` resize metadata for `terminal_id`.
+    #[must_use]
+    pub fn dimensions(&self, terminal_id: &str) -> Option<(u16, u16)> {
+        #[cfg(unix)]
+        {
+            self.live.get(terminal_id).map(|p| (p.cols, p.rows))
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = terminal_id;
+            None
+        }
+    }
+
+    /// Find `python3` on `PATH` without invoking a shell.
+    #[cfg(unix)]
+    fn find_python3() -> Option<PathBuf> {
+        let path_var = std::env::var_os("PATH")?;
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join("python3");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        None
+    }
+
+    #[cfg(unix)]
+    fn send_group_signal(pid: u32, signal: rustix::process::Signal) {
+        if let Some(pgid) = rustix::process::Pid::from_raw(pid.cast_signed()) {
+            let _ = rustix::process::kill_process_group(pgid, signal);
+        }
+    }
+}
+
+impl Drop for LocalPtyTerminalBackend {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        {
+            let ids: Vec<String> = self.live.keys().cloned().collect();
+            for id in ids {
+                let _ = self.kill_process_group(&id);
+            }
+        }
+    }
+}
+
+impl TerminalBackend for LocalPtyTerminalBackend {
+    fn spawn(
+        &mut self,
+        terminal_id: &str,
+        shell: &Path,
+        cwd: &Path,
+        cols: u16,
+        rows: u16,
+    ) -> AdapterResult<SpawnedProcess> {
+        #[cfg(unix)]
+        {
+            use std::io::Read as _;
+            use std::os::unix::process::CommandExt as _;
+            use std::process::{Command, Stdio};
+
+            if !shell.is_file() {
+                return Err((
+                    ExecutorErrorCode::ExecutorUnavailable,
+                    format!("configured shell '{}' does not exist", shell.display()),
+                ));
+            }
+            let python3 = Self::find_python3().ok_or_else(|| {
+                (
+                    ExecutorErrorCode::ExecutorUnavailable,
+                    "python3 is required for LocalPtyTerminalBackend but was not found on PATH"
+                        .to_owned(),
+                )
+            })?;
+
+            let mut cmd = Command::new(python3);
+            cmd.arg("-u")
+                .arg("-c")
+                .arg(PYTHON_PTY_RELAY)
+                .arg(shell)
+                .arg(cols.to_string())
+                .arg(rows.to_string())
+                .current_dir(cwd)
+                .env("TERM", "xterm-256color")
+                .env("COLUMNS", cols.to_string())
+                .env("LINES", rows.to_string())
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .process_group(0);
+
+            let mut child = cmd.spawn().map_err(|err| {
+                (
+                    ExecutorErrorCode::ExecutorUnavailable,
+                    format!("failed to spawn local PTY process: {err}"),
+                )
+            })?;
+            let pid = child.id();
+            let stdin = child.stdin.take();
+            let stdout = child.stdout.take();
+            let output_buf = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let max_bytes = self.max_buffer_bytes;
+
+            let reader = stdout.map(|mut out| {
+                let buf = std::sync::Arc::clone(&output_buf);
+                std::thread::spawn(move || {
+                    let mut chunk = [0_u8; 4096];
+                    loop {
+                        match out.read(&mut chunk) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => {
+                                let mut guard =
+                                    buf.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                                append_backlog(&mut guard, &chunk[..n], max_bytes);
+                            }
+                        }
+                    }
+                })
+            });
+
+            self.live.insert(
+                terminal_id.to_owned(),
+                LocalPtyProcess {
+                    pid,
+                    child,
+                    stdin,
+                    output_buf,
+                    cols,
+                    rows,
+                    _reader: reader,
+                },
+            );
+            Ok(SpawnedProcess {
+                pid,
+                initial_output: Vec::new(),
+            })
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (terminal_id, shell, cwd, cols, rows);
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "local PTY backend is only supported on Unix platforms".to_owned(),
+            ))
+        }
+    }
+
+    fn write_input(&mut self, terminal_id: &str, data: &[u8]) -> AdapterResult<Vec<u8>> {
+        #[cfg(unix)]
+        {
+            use std::io::Write as _;
+
+            let proc = self.live.get_mut(terminal_id).ok_or_else(|| {
+                (
+                    ExecutorErrorCode::LeaseStale,
+                    "terminal process is no longer running".to_owned(),
+                )
+            })?;
+            if let Some(stdin) = proc.stdin.as_mut() {
+                stdin.write_all(data).map_err(|err| {
+                    (
+                        ExecutorErrorCode::HostUnavailable,
+                        format!("failed writing to terminal stdin: {err}"),
+                    )
+                })?;
+                stdin.flush().map_err(|err| {
+                    (
+                        ExecutorErrorCode::HostUnavailable,
+                        format!("failed flushing terminal stdin: {err}"),
+                    )
+                })?;
+            } else {
+                return Err((
+                    ExecutorErrorCode::LeaseStale,
+                    "terminal stdin is closed".to_owned(),
+                ));
+            }
+            let mut buf = proc
+                .output_buf
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            Ok(std::mem::take(&mut *buf))
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (terminal_id, data);
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "local PTY backend is only supported on Unix platforms".to_owned(),
+            ))
+        }
+    }
+
+    fn resize(&mut self, terminal_id: &str, cols: u16, rows: u16) -> AdapterResult<()> {
+        #[cfg(unix)]
+        {
+            if cols == 0 || rows == 0 {
+                return Err((
+                    ExecutorErrorCode::InvalidInput,
+                    "terminal dimensions must be non-zero".to_owned(),
+                ));
+            }
+            let proc = self.live.get_mut(terminal_id).ok_or_else(|| {
+                (
+                    ExecutorErrorCode::LeaseStale,
+                    "terminal process is no longer running".to_owned(),
+                )
+            })?;
+            proc.cols = cols;
+            proc.rows = rows;
+            Ok(())
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (terminal_id, cols, rows);
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "local PTY backend is only supported on Unix platforms".to_owned(),
+            ))
+        }
+    }
+
+    fn signal(&mut self, terminal_id: &str, signal: TerminalSignalKind) -> AdapterResult<()> {
+        #[cfg(unix)]
+        {
+            let pid = self
+                .live
+                .get(terminal_id)
+                .ok_or_else(|| {
+                    (
+                        ExecutorErrorCode::LeaseStale,
+                        "terminal process is no longer running".to_owned(),
+                    )
+                })?
+                .pid;
+            let sig = match signal {
+                TerminalSignalKind::Interrupt => rustix::process::Signal::INT,
+                TerminalSignalKind::Terminate => rustix::process::Signal::TERM,
+                TerminalSignalKind::Kill => rustix::process::Signal::KILL,
+            };
+            Self::send_group_signal(pid, sig);
+            if signal == TerminalSignalKind::Kill {
+                let _ = self.kill_process_group(terminal_id);
+            }
+            Ok(())
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (terminal_id, signal);
+            Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                "local PTY backend is only supported on Unix platforms".to_owned(),
+            ))
+        }
+    }
+
+    fn kill_process_group(&mut self, terminal_id: &str) -> AdapterResult<()> {
+        #[cfg(unix)]
+        {
+            if let Some(mut proc) = self.live.remove(terminal_id) {
+                drop(proc.stdin.take());
+                Self::send_group_signal(proc.pid, rustix::process::Signal::KILL);
+                let _ = proc.child.kill();
+                let _ = proc.child.wait();
+            }
+            Ok(())
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = terminal_id;
+            Ok(())
+        }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod local_pty_tests {
+    use super::*;
+
+    #[test]
+    fn local_pty_rejects_missing_shell_honestly() {
+        let mut backend = LocalPtyTerminalBackend::default();
+        let err = backend
+            .spawn(
+                "term-missing",
+                Path::new("/nonexistent/shell-binary-xyz"),
+                Path::new("/tmp"),
+                80,
+                24,
+            )
+            .expect_err("missing shell must fail");
+        assert_eq!(err.0, ExecutorErrorCode::ExecutorUnavailable);
+    }
+
+    #[test]
+    fn local_pty_spawn_resize_write_and_cleanup() {
+        if LocalPtyTerminalBackend::find_python3().is_none() {
+            return;
+        }
+        let mut backend = LocalPtyTerminalBackend::default();
+        let dir = tempfile::tempdir().expect("tempdir");
+        let spawned = backend
+            .spawn("term-1", Path::new("/bin/sh"), dir.path(), 80, 24)
+            .expect("spawn succeeds");
+        assert!(spawned.pid > 0);
+        assert_eq!(backend.dimensions("term-1"), Some((80, 24)));
+
+        backend.resize("term-1", 120, 40).expect("resize succeeds");
+        assert_eq!(backend.dimensions("term-1"), Some((120, 40)));
+
+        backend
+            .write_input("term-1", b"echo roxd-pty-ok\n")
+            .expect("input writes");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let mut captured = Vec::new();
+        while std::time::Instant::now() < deadline {
+            captured.extend(backend.drain_output("term-1").expect("drain succeeds"));
+            if String::from_utf8_lossy(&captured).contains("roxd-pty-ok") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        assert!(
+            String::from_utf8_lossy(&captured).contains("roxd-pty-ok"),
+            "expected echoed marker, got {:?}",
+            String::from_utf8_lossy(&captured)
+        );
+
+        backend
+            .kill_process_group("term-1")
+            .expect("cleanup succeeds");
+        assert!(backend.dimensions("term-1").is_none());
+    }
+}

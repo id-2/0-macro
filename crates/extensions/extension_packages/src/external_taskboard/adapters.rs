@@ -3,7 +3,7 @@
 //! Zero external CLI binaries (`gh`, `glab`, `gt`) are ever spawned.
 
 use super::PackageError;
-use super::http::{HttpRequest, HttpResponse, HttpTransport};
+use super::http::{HttpRequest, HttpResponse, HttpTransport, send_https};
 use super::model::{ProjectBinding, StatusCategory, TrackerKind, WorkItem};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -118,14 +118,16 @@ fn fetch_github<T: HttpTransport>(
         if !token.is_empty() {
             headers.insert("Authorization".to_owned(), format!("Bearer {token}"));
         }
-        let resp = transport
-            .send(HttpRequest {
+        let resp = send_https(
+            transport,
+            HttpRequest {
                 method: "GET".to_owned(),
                 url: url.clone(),
                 headers,
                 body: None,
-            })
-            .map_err(SyncError::plain)?;
+            },
+        )
+        .map_err(SyncError::plain)?;
         if let Err(err) = map_http_status(&resp) {
             return Err(SyncError {
                 error: err,
@@ -209,8 +211,11 @@ fn parse_link_next(link_header: &str, base: &str) -> Option<String> {
             let start = trimmed.find('<')? + 1;
             let end = trimmed.find('>')?;
             let href = &trimmed[start..end];
-            if href.starts_with("http://") || href.starts_with("https://") {
+            if href.starts_with("https://") {
                 return Some(href.to_owned());
+            }
+            if href.starts_with("http://") {
+                return None;
             }
             return Some(format!("{base}{href}"));
         }
@@ -250,16 +255,18 @@ fn fetch_gitlab<T: HttpTransport>(
         if !token.is_empty() {
             headers.insert("PRIVATE-TOKEN".to_owned(), token.to_owned());
         }
-        let resp = transport
-            .send(HttpRequest {
+        let resp = send_https(
+            transport,
+            HttpRequest {
                 method: "GET".to_owned(),
                 url: format!(
                     "{base}/api/v4/projects/{encoded_project}/issues?per_page=100&page={cur_page}"
                 ),
                 headers,
                 body: None,
-            })
-            .map_err(SyncError::plain)?;
+            },
+        )
+        .map_err(SyncError::plain)?;
         if let Err(err) = map_http_status(&resp) {
             return Err(SyncError {
                 error: err,
@@ -353,8 +360,9 @@ fn fetch_gitea<T: HttpTransport>(
         if !token.is_empty() {
             headers.insert("Authorization".to_owned(), format!("token {token}"));
         }
-        let resp = transport
-            .send(HttpRequest {
+        let resp = send_https(
+            transport,
+            HttpRequest {
                 method: "GET".to_owned(),
                 url: format!(
                     "{base}/api/v1/repos/{}/issues?type=issues&state=all&limit=50&page={page}",
@@ -362,8 +370,9 @@ fn fetch_gitea<T: HttpTransport>(
                 ),
                 headers,
                 body: None,
-            })
-            .map_err(SyncError::plain)?;
+            },
+        )
+        .map_err(SyncError::plain)?;
         if let Err(err) = map_http_status(&resp) {
             return Err(SyncError {
                 error: err,
@@ -482,14 +491,16 @@ fn fetch_linear<T: HttpTransport>(
         if !token.is_empty() {
             headers.insert("Authorization".to_owned(), token.to_owned());
         }
-        let resp = transport
-            .send(HttpRequest {
+        let resp = send_https(
+            transport,
+            HttpRequest {
                 method: "POST".to_owned(),
                 url: format!("{base}/graphql"),
                 headers,
                 body: Some(body),
-            })
-            .map_err(SyncError::plain)?;
+            },
+        )
+        .map_err(SyncError::plain)?;
         if let Err(err) = map_http_status(&resp) {
             return Err(SyncError {
                 error: err,
@@ -628,14 +639,16 @@ fn fetch_jira<T: HttpTransport>(
         if !token.is_empty() {
             headers.insert("Authorization".to_owned(), format!("Bearer {token}"));
         }
-        let resp = transport
-            .send(HttpRequest {
+        let resp = send_https(
+            transport,
+            HttpRequest {
                 method: "POST".to_owned(),
                 url: format!("{base}/rest/api/3/search/jql"),
                 headers,
                 body: Some(req_body.to_string()),
-            })
-            .map_err(SyncError::plain)?;
+            },
+        )
+        .map_err(SyncError::plain)?;
         if let Err(err) = map_http_status(&resp) {
             return Err(SyncError {
                 error: err,

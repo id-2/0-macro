@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.fonts",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Chat Typography Presets",
+        "summary": "Adjustable chat font family, monospace family, size, and line-height using reversible CSS tokens."
+      },
+      "ru": {
+        "name": "Пресеты типографики чата",
+        "summary": "Настраиваемые семейства основного и моноширинного шрифтов, размер и межстрочный интервал через обратимые CSS-токены."
+      }
+    },
+    "icon": "file-text",
+    "categories": [
+      "appearance",
+      "chat"
+    ]
+  }
+}

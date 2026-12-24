@@ -40,6 +40,29 @@ export default {
     'Grant Accessibility and Screen Recording to the Rox helper in system settings.',
   error_unsupported_platform:
     'Computer control works on macOS and Windows desktop only.',
+  deny_section_title: 'Always blocked (hard deny-list)',
+  deny_badge_password_managers: 'Password managers',
+  deny_badge_login_keychain: 'Login and Keychain',
+  deny_badge_consent_prompts: 'Consent and approval dialogs',
+  deny_badge_extra_blocked: 'Custom blocked: {{count}}',
+  deny_excluded_count: 'Excluded from picker: {{count}}',
+  allowlist_title: 'Scoped window allowlist',
+  allowlist_help:
+    'Restrict window sharing to specific app bundle IDs or process names. Hard-denied apps can never be added.',
+  allowlist_placeholder: 'com.example.notes',
+  allowlist_add: 'Add',
+  allowlist_empty: 'No app allowlist entries yet. Pick one window per request.',
+  allowlist_denied_error:
+    'This app is on the immutable hard deny-list and cannot be allowlisted.',
+  allowlist_remove: 'Remove',
+  audit_title: 'Action audit log',
+  audit_empty: 'No actions recorded yet.',
+  preview_title: 'Window snapshot preview',
+  preview_placeholder: 'No snapshot captured yet for the selected window.',
+  preview_alt: 'Selected desktop window snapshot',
+  badge_allowed: 'Allowed',
+  badge_mode_real: 'Real runtime',
+  badge_mode_simulated: 'Simulated',
   help_undo:
     'Input already delivered cannot be undone. Check the window before the next step.',
 };

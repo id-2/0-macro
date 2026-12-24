@@ -1,3 +1,8 @@
+import { ComposerSourceBanner } from '@app/lib/extension-host/views/composer-banner';
+import {
+  composerRowMarkdown,
+  createComposerSourceGroups,
+} from '@app/lib/extension-host/views/composer-sources';
 import { t } from '@app/lib/i18n';
 import { useMacroMentionLinkResolver } from '@components/app/split-layout/split-router/mention-links';
 import { EntityIcon } from '@core/component/EntityIcon';
@@ -40,6 +45,7 @@ import type { EntityData } from '@entity';
 import AtIcon from '@icon/system/regular/at.svg';
 import PaperclipIcon from '@icon/system/regular/paperclip.svg';
 import PhoneIcon from '@icon/system/regular/phone.svg';
+import PlugsIcon from '@icon/system/regular/plugs.svg';
 import FormatIcon from '@icon/system/regular/text-aa.svg';
 import ChartBarIcon from '@phosphor/chart-bar-horizontal.svg';
 import GifIcon from '@phosphor/gif.svg';
@@ -677,12 +683,72 @@ export function ChannelInput(props: ChannelInputProps) {
     ];
   };
   const [addDrawerOpen, setAddDrawerOpen] = createSignal(false);
+  const [addMenuOpen, setAddMenuOpen] = createSignal(false);
+  const packagePlusSources = createComposerSourceGroups({
+    role: 'plus',
+    query: () => '',
+    open: () => addMenuOpen() || addDrawerOpen(),
+  });
+  const packagePlusGroups = (): ComposerAddMenuGroup[] =>
+    packagePlusSources.groups().flatMap((group): ComposerAddMenuGroup[] => {
+      if (group.status === 'loading') return [];
+      if (group.status === 'failed') {
+        return [
+          {
+            label: group.title,
+            items: [
+              {
+                id: `${group.key}#retry`,
+                label: t('extensionHost.composerSourceFailed', {
+                  name: group.title,
+                }),
+                icon: <PlugsIcon class="size-4" />,
+                onSelect: () => packagePlusSources.retry(group.key),
+              },
+            ],
+          },
+        ];
+      }
+      return [
+        {
+          label: group.title,
+          items: group.rows.map((row) => ({
+            id: `${group.key}#${row.id}`,
+            label: row.label,
+            description: row.detail,
+            icon: <PlugsIcon class="size-4" />,
+            focusesEditor: true,
+            onSelect: () =>
+              runInEditor(
+                (editor) => {
+                  const text = composerRowMarkdown(row);
+                  editor.update(() => {
+                    if (!$isRangeSelection($getSelection())) {
+                      $getRoot().selectEnd();
+                    }
+                    const selection = $getSelection();
+                    if ($isRangeSelection(selection)) {
+                      selection.insertText(text);
+                    }
+                  });
+                },
+                { focus: true }
+              ),
+          })),
+        },
+      ];
+    });
   // A host with every add action switched off (a call guest) gets no menu.
+  const allAddMenuGroups = (): ComposerAddMenuGroup[] => [
+    ...addMenuGroups(),
+    ...packagePlusGroups(),
+  ];
   const addMenu = (pill?: boolean) => (
-    <Show when={addMenuGroups().some((group) => group.items.length > 0)}>
+    <Show when={allAddMenuGroups().some((group) => group.items.length > 0)}>
       <ComposerAddMenu
-        groups={addMenuGroups()}
+        groups={allAddMenuGroups()}
         onOpenDrawer={() => setAddDrawerOpen(true)}
+        onFocusScopeChange={setAddMenuOpen}
         class={pill ? 'not-touch:light-mode:text-composer-ink' : undefined}
       />
     </Show>
@@ -942,7 +1008,7 @@ export function ChannelInput(props: ChannelInputProps) {
       class={cn(props.flat && 'mb-0')}
     >
       <ComposerAddDrawer
-        groups={addMenuGroups()}
+        groups={allAddMenuGroups()}
         getEditor={() => lexicalEditor().getRootElement()}
         open={addDrawerOpen()}
         onOpenChange={setAddDrawerOpen}
@@ -995,6 +1061,13 @@ export function ChannelInput(props: ChannelInputProps) {
           }
           onOpen={collapsedInput.expand}
           onSend={() => fireAndForget(commands.send(), 'channel-input')}
+        />
+      </Show>
+      <Show when={!isCollapsed()}>
+        <ComposerSourceBanner
+          channelId={
+            props.parent?.type === 'channel' ? props.parent.id : undefined
+          }
         />
       </Show>
       <Dynamic
