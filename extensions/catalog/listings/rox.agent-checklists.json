@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent-checklists",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Agent checklists",
+        "summary": "Persistent checklists with completion tracking on sessions and tasks."
+      },
+      "ru": {
+        "name": "Чек-листы агента",
+        "summary": "Постоянные чек-листы с отслеживанием выполнения в сессиях и задачах."
+      }
+    },
+    "icon": "check-square",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  }
+}

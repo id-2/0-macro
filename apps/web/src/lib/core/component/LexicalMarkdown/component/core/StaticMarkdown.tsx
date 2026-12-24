@@ -812,17 +812,55 @@ const Video: TypedRenderableEntity<VideoNode> = {
   render: (props) => VideoDecorator(props.node.exportComponentProps()),
 };
 
+function parseMessageDirective(raw: string):
+  | {
+      name: string;
+      attrs: Record<string, string>;
+      raw: string;
+    }
+  | undefined {
+  const trimmed = raw.trim();
+  const match = /^::([a-z][a-z0-9-]{1,47})(?:\{([^}]*)\})?$/.exec(trimmed);
+  if (!match) return undefined;
+  const attrs: Record<string, string> = {};
+  const attrSource = match[2];
+  if (attrSource) {
+    const attrPattern = /([a-zA-Z_][a-zA-Z0-9_-]*)="([^"]*)"/g;
+    let entry: RegExpExecArray | null = attrPattern.exec(attrSource);
+    while (entry) {
+      attrs[entry[1]] = entry[2];
+      entry = attrPattern.exec(attrSource);
+    }
+  }
+  return { name: match[1], attrs, raw: trimmed };
+}
+
 const Paragraph: TypedRenderableElement<ParagraphNode> = {
   guard: (node: LexicalNode): node is ParagraphNode =>
     node.__type === 'paragraph',
-  render: (props) => (
-    <p
-      class={props.theme.paragraph}
-      style={{ 'text-align': props.node.getFormatType() || undefined }}
-    >
-      {props.children}
-    </p>
-  ),
+  render: (props) => {
+    const renderParagraph = () => (
+      <p
+        class={props.theme.paragraph}
+        style={{ 'text-align': props.node.getFormatType() || undefined }}
+      >
+        {props.children}
+      </p>
+    );
+    const directive =
+      props.node.getChildrenSize() === 1
+        ? parseMessageDirective(props.node.getTextContent())
+        : undefined;
+    if (!directive) return renderParagraph();
+    return (
+      <ExclusiveSlot
+        slot="message-directive"
+        qualifier={directive.name}
+        props={directive}
+        builtin={renderParagraph}
+      />
+    );
+  },
 };
 
 const Heading: TypedRenderableElement<HeadingNode> = {

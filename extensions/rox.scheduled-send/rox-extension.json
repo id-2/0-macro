@@ -1,0 +1,132 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.scheduled-send",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "calendar",
+    "categories": [
+      "chat",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extScheduledSend",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "schedule-send-menu",
+      "titleKey": "slot_send_menu_title",
+      "slot": "composer-send-menu",
+      "mode": "additive",
+      "handler": "scheduleSendMenu"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "dispatch-due",
+      "everySeconds": 60,
+      "requires": [],
+      "handler": "dispatchDue"
+    },
+    {
+      "kind": "panel",
+      "id": "queue-panel",
+      "titleKey": "panel_queue_title",
+      "placement": "side-panel",
+      "objectTypes": [
+        "agent-session",
+        "channel"
+      ],
+      "icon": "calendar",
+      "handler": "queuePanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "schedule",
+      "titleKey": "tool_schedule_title",
+      "description": "Schedule a message for future UTC delivery, list queued messages, cancel a pending entry, or trigger immediate send.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "list",
+              "cancel",
+              "send_now"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "conversationId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "scheduledForIso": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [],
+      "alwaysListed": false,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolSchedule"
+    }
+  ],
+  "permissions": [],
+  "limits": {
+    "storageBytes": 262144
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

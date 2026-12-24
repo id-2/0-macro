@@ -154,8 +154,17 @@ const KINDS: ContributionKind[] = [
   'slot',
   'contentTransform',
   'composerSource',
+  'agentSkill',
+  'agentInstructions',
+  'mcpServer',
+  'theme',
   'documentProvider',
 ];
+
+const _everyKindInTesting: Record<ContributionKind, true> = Object.fromEntries(
+  KINDS.map((kind) => [kind, true])
+) as Record<ContributionKind, true>;
+void _everyKindInTesting;
 
 let nextId = 0;
 const freshId = (prefix: string) => `${prefix}-${++nextId}`;
@@ -181,6 +190,7 @@ export function isWebContribution(contribution: Contribution): boolean {
     case 'slot':
     case 'contentTransform':
     case 'composerSource':
+    case 'theme':
     case 'documentProvider':
       return true;
     case 'eventHandler':
@@ -511,4 +521,302 @@ export function createTestHost(options: TestHostOptions): TestHost {
     },
   };
   return testHost;
+}
+
+export interface ConformanceCheckResult {
+  readonly name: string;
+  readonly passed: boolean;
+  readonly detail?: string;
+}
+
+export interface ConformanceReport {
+  readonly passed: boolean;
+  readonly packageId: string;
+  readonly version: string;
+  readonly checks: readonly ConformanceCheckResult[];
+}
+
+export interface ConformanceSuiteOptions extends TestHostOptions {
+  /** Locale dictionaries keyed by locale code, e.g. `{ en: {...}, ru: {...} }`. */
+  readonly locales?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** Locales checked for exact key parity; defaults to `manifest.locales.supported`. */
+  readonly requiredLocales?: readonly string[];
+  /** When true, throws an Error summarizing any failed check. */
+  readonly throwOnFailure?: boolean;
+}
+
+const PACKAGE_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{1,62}[a-z0-9]$/;
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+
+function isValidRegistrationCount(value: unknown): boolean {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    Number.isInteger(value) &&
+    value >= 0
+  );
+}
+
+function checkManifestShape(
+  manifest: ExtensionManifest
+): ConformanceCheckResult {
+  const issues: string[] = [];
+  if (typeof manifest.manifestVersion !== 'string') {
+    issues.push('missing manifestVersion');
+  }
+  if (
+    typeof manifest.id !== 'string' ||
+    !PACKAGE_ID_PATTERN.test(manifest.id)
+  ) {
+    issues.push('invalid id');
+  }
+  if (
+    typeof manifest.version !== 'string' ||
+    !SEMVER_PATTERN.test(manifest.version)
+  ) {
+    issues.push('invalid version');
+  }
+  if (!manifest.publisher?.id || !manifest.publisher?.name) {
+    issues.push('missing publisher id/name');
+  }
+  if (
+    !manifest.display?.nameKey ||
+    !manifest.display?.summaryKey ||
+    !manifest.display?.descriptionKey
+  ) {
+    issues.push('missing display keys');
+  }
+  if (!manifest.compatibility?.rox || !manifest.compatibility?.sdk) {
+    issues.push('missing compatibility bounds');
+  }
+  if (!Array.isArray(manifest.platforms) || manifest.platforms.length === 0) {
+    issues.push('missing platforms');
+  }
+  if (
+    !manifest.locales?.namespace ||
+    !Array.isArray(manifest.locales?.supported) ||
+    manifest.locales.supported.length === 0
+  ) {
+    issues.push('missing locales config');
+  }
+  if (!manifest.execution?.kind) {
+    issues.push('missing execution kind');
+  }
+  if (!Array.isArray(manifest.contributions)) {
+    issues.push('contributions must be an array');
+  } else {
+    const seen = new Set<string>();
+    for (const c of manifest.contributions) {
+      const key = `${c.kind}:${c.id}`;
+      if (seen.has(key)) issues.push(`duplicate contribution ${key}`);
+      seen.add(key);
+    }
+  }
+  if (!Array.isArray(manifest.permissions)) {
+    issues.push('permissions must be an array');
+  }
+  if (!manifest.license) {
+    issues.push('missing license');
+  }
+  if (!manifest.source?.kind) {
+    issues.push('missing source kind');
+  }
+  return issues.length === 0
+    ? { name: 'manifest-shape', passed: true }
+    : {
+        name: 'manifest-shape',
+        passed: false,
+        detail: issues.join('; '),
+      };
+}
+
+function checkLocaleParity(
+  manifest: ExtensionManifest,
+  locales: ConformanceSuiteOptions['locales'],
+  requiredLocales: readonly string[] | undefined
+): ConformanceCheckResult {
+  const expectedLocales =
+    requiredLocales ??
+    (manifest.locales?.supported?.length ? manifest.locales.supported : ['en']);
+  if (!locales) {
+    if (requiredLocales && requiredLocales.length > 0) {
+      return {
+        name: 'locale-parity',
+        passed: false,
+        detail: `missing locale dictionaries for: ${requiredLocales.join(', ')}`,
+      };
+    }
+    return {
+      name: 'locale-parity',
+      passed: true,
+      detail: 'no locale maps supplied; skipped parity check',
+    };
+  }
+  const issues: string[] = [];
+  const baseCode = expectedLocales.includes('en')
+    ? 'en'
+    : (expectedLocales[0] ?? 'en');
+  const baseDict = locales[baseCode];
+  if (!baseDict) {
+    return {
+      name: 'locale-parity',
+      passed: false,
+      detail: `missing base locale dictionary: ${baseCode}`,
+    };
+  }
+  const baseKeys = Object.keys(baseDict).sort();
+  for (const key of baseKeys) {
+    const val = baseDict[key];
+    if (typeof val !== 'string' || val.trim().length === 0) {
+      issues.push(`${baseCode}.${key} is empty`);
+    }
+  }
+  for (const code of expectedLocales) {
+    const dict = locales[code];
+    if (!dict) {
+      issues.push(`missing locale dictionary: ${code}`);
+      continue;
+    }
+    const keys = Object.keys(dict).sort();
+    for (const key of baseKeys) {
+      if (!Object.hasOwn(dict, key)) {
+        issues.push(`missing key ${code}.${key}`);
+      } else {
+        const val = dict[key];
+        if (typeof val !== 'string' || val.trim().length === 0) {
+          issues.push(`${code}.${key} is empty`);
+        }
+      }
+    }
+    for (const key of keys) {
+      if (!Object.hasOwn(baseDict, key)) {
+        issues.push(`extra key ${code}.${key}`);
+      }
+    }
+  }
+  return issues.length === 0
+    ? { name: 'locale-parity', passed: true }
+    : {
+        name: 'locale-parity',
+        passed: false,
+        detail: issues.join('; '),
+      };
+}
+
+function checkRegistrationsNumeric(
+  counts: RegistrationCounts,
+  phase: 'active' | 'deactivated'
+): string[] {
+  const issues: string[] = [];
+  for (const kind of KINDS) {
+    const value = counts[kind];
+    if (!isValidRegistrationCount(value)) {
+      issues.push(`${phase} registrations.${kind} is not a valid integer`);
+    } else if (phase === 'deactivated' && value !== 0) {
+      issues.push(`deactivated registrations.${kind} expected 0, got ${value}`);
+    }
+  }
+  return issues;
+}
+
+/**
+ * Runs standard conformance checks for an extension package against the
+ * in-memory test host: manifest shape, locale key parity, clean
+ * activate/deactivate disposal, numeric registration counts (no NaN), and zero
+ * unhandled throws across repeated lifecycle transitions.
+ */
+export async function runConformanceSuite(
+  options: ConformanceSuiteOptions
+): Promise<ConformanceReport> {
+  const checks: ConformanceCheckResult[] = [
+    checkManifestShape(options.manifest),
+    checkLocaleParity(
+      options.manifest,
+      options.locales,
+      options.requiredLocales
+    ),
+  ];
+
+  const numericIssues: string[] = [];
+  let disposalPassed = true;
+  let disposalDetail: string | undefined;
+  let throwPassed = true;
+  let throwDetail: string | undefined;
+
+  try {
+    const testHost = createTestHost(options);
+    await testHost.activate();
+    if (testHost.state !== 'active') {
+      disposalPassed = false;
+      disposalDetail = 'host did not transition to active';
+    }
+    numericIssues.push(
+      ...checkRegistrationsNumeric(testHost.registrations(), 'active')
+    );
+    await testHost.deactivate();
+    if (testHost.state !== 'disabled') {
+      disposalPassed = false;
+      disposalDetail = 'host did not transition to disabled';
+    }
+    numericIssues.push(
+      ...checkRegistrationsNumeric(testHost.registrations(), 'deactivated')
+    );
+    // Verify idempotent second deactivate and clean reactivate cycle.
+    await testHost.deactivate();
+    await testHost.activate();
+    await testHost.deactivate();
+    numericIssues.push(
+      ...checkRegistrationsNumeric(testHost.registrations(), 'deactivated')
+    );
+  } catch (error) {
+    throwPassed = false;
+    throwDetail = error instanceof Error ? error.message : String(error);
+    disposalPassed = false;
+    disposalDetail = disposalDetail ?? throwDetail;
+  }
+
+  checks.push(
+    disposalPassed
+      ? { name: 'activate-deactivate-disposal', passed: true }
+      : {
+          name: 'activate-deactivate-disposal',
+          passed: false,
+          detail: disposalDetail,
+        }
+  );
+  checks.push(
+    numericIssues.length === 0
+      ? { name: 'registrations-numeric', passed: true }
+      : {
+          name: 'registrations-numeric',
+          passed: false,
+          detail: numericIssues.join('; '),
+        }
+  );
+  checks.push(
+    throwPassed
+      ? { name: 'no-unhandled-throws', passed: true }
+      : {
+          name: 'no-unhandled-throws',
+          passed: false,
+          detail: throwDetail,
+        }
+  );
+
+  const report: ConformanceReport = {
+    passed: checks.every((check) => check.passed),
+    packageId: options.manifest.id,
+    version: options.manifest.version,
+    checks,
+  };
+  if (options.throwOnFailure && !report.passed) {
+    const summary = report.checks
+      .filter((check) => !check.passed)
+      .map((check) => `${check.name}: ${check.detail ?? 'failed'}`)
+      .join(' | ');
+    throw new Error(
+      `Conformance failed for ${report.packageId}@${report.version}: ${summary}`
+    );
+  }
+  return report;
 }

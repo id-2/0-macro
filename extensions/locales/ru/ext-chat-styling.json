@@ -25,5 +25,16 @@
   "ui_preview_user_msg": "Пример сообщения пользователя",
   "ui_preview_tool_row": "Выполняется проверка рабочей области",
   "error_variant_invalid": "Некорректный вариант оформления отклонён; сохранён стандартный вид.",
-  "diag_variant_unmounted": "Оформление диалогов включено, но корень чата сейчас не подключён."
+  "diag_variant_unmounted": "Оформление диалогов включено, но корень чата сейчас не подключён.",
+  "style_slot_chat_surface": "Токены оформления области чата",
+  "ui_preview_code_chip": "inline.code()",
+  "ui_preview_composer": "Предпросмотр поля ввода",
+  "ui_preview_tokens_heading": "Активные CSS-токены",
+  "ui_preview_active_badge": "Активно",
+  "ui_preview_inactive_badge": "Неактивно",
+  "ui_preview_shimmer_on": "Мерцание вкл.",
+  "ui_preview_shimmer_off": "Мерцание выкл.",
+  "ui_reset_defaults": "Сбросить настройки",
+  "ui_open_preview": "Открыть предпросмотр",
+  "error_settings_save_failed": "Не удалось сохранить настройку оформления чата."
 }

@@ -1,4 +1,5 @@
 import { TaskTimerCount } from '@app/features/time-tracking/task-timer-count';
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { useInfiniteScrollSentinel } from '@app/lib/primitives/infinite-scroll-sentinel';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -225,44 +226,71 @@ export function TaskBoardView(props: {
   const renderCardContent = (
     task: Accessor<TaskBoardTask>,
     readOnly: Accessor<boolean>
-  ) => (
-    <>
-      <TaskBoard.CardHeader>
-        <button
-          type="button"
-          class="min-w-0 break-words text-left text-sm font-medium leading-6 text-ink hover:underline"
-          onClick={(event) => {
-            if (event.detail > 1) {
-              return;
-            }
+  ) => {
+    const builtin = () => (
+      <>
+        <TaskBoard.CardHeader>
+          <button
+            type="button"
+            class="min-w-0 break-words text-left text-sm font-medium leading-6 text-ink hover:underline"
+            onClick={(event) => {
+              if (event.detail > 1) {
+                return;
+              }
 
-            props.onOpen(task(), event);
-          }}
-        >
-          {task().name || 'Untitled task'}
-        </button>
-        <TaskTimerCount taskId={task().id} />
-      </TaskBoard.CardHeader>
-      <TaskBoard.CardFields>
-        <div data-kanban-no-drag class="flex shrink-0 items-center">
-          {renderProperty(task, readOnly, SYSTEM_PROPERTY_IDS.STATUS, true)}
-        </div>
-        <div data-kanban-no-drag class="contents">
-          <For each={cardPropertyIds()}>
-            {(id) => {
-              const iconOnly = id === SYSTEM_PROPERTY_IDS.PRIORITY;
-              const includeEmpty = id === SYSTEM_PROPERTY_IDS.PRIORITY;
-
-              return renderProperty(task, readOnly, id, iconOnly, includeEmpty);
+              props.onOpen(task(), event);
             }}
-          </For>
-        </div>
-        <div data-kanban-no-drag class="ms-auto flex shrink-0 items-center">
-          {renderProperty(task, readOnly, SYSTEM_PROPERTY_IDS.ASSIGNEES, true)}
-        </div>
-      </TaskBoard.CardFields>
-    </>
-  );
+          >
+            {task().name || 'Untitled task'}
+          </button>
+          <TaskTimerCount taskId={task().id} />
+        </TaskBoard.CardHeader>
+        <TaskBoard.CardFields>
+          <div data-kanban-no-drag class="flex shrink-0 items-center">
+            {renderProperty(task, readOnly, SYSTEM_PROPERTY_IDS.STATUS, true)}
+          </div>
+          <div data-kanban-no-drag class="contents">
+            <For each={cardPropertyIds()}>
+              {(id) => {
+                const iconOnly = id === SYSTEM_PROPERTY_IDS.PRIORITY;
+                const includeEmpty = id === SYSTEM_PROPERTY_IDS.PRIORITY;
+
+                return renderProperty(
+                  task,
+                  readOnly,
+                  id,
+                  iconOnly,
+                  includeEmpty
+                );
+              }}
+            </For>
+          </div>
+          <div data-kanban-no-drag class="ms-auto flex shrink-0 items-center">
+            {renderProperty(
+              task,
+              readOnly,
+              SYSTEM_PROPERTY_IDS.ASSIGNEES,
+              true
+            )}
+          </div>
+        </TaskBoard.CardFields>
+      </>
+    );
+
+    return (
+      <ExclusiveSlot
+        slot="task-card"
+        props={{
+          target: {
+            type: 'task',
+            id: task().id,
+            title: task().name || '',
+          },
+        }}
+        builtin={builtin}
+      />
+    );
+  };
 
   return (
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

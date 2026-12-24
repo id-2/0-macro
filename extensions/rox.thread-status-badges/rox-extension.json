@@ -1,0 +1,115 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.thread-status-badges",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "bookmark",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extThreadStatusBadges",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "row-status",
+      "titleKey": "slot_row_status_title",
+      "slot": "session-row-status",
+      "mode": "additive",
+      "handler": "rowStatusBadge"
+    },
+    {
+      "kind": "slot",
+      "id": "header-status",
+      "titleKey": "slot_header_status_title",
+      "slot": "thread-header-row",
+      "mode": "additive",
+      "handler": "headerStatusBadge"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings_title",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "show-needs-you",
+      "labelKey": "setting_show-needs-you_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "show-blocked",
+      "labelKey": "setting_show-blocked_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "show-waiting-dep",
+      "labelKey": "setting_show-waiting-dep_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "show-running",
+      "labelKey": "setting_show-running_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "show-done",
+      "labelKey": "setting_show-done_label",
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

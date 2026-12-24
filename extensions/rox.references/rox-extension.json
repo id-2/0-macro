@@ -1,0 +1,210 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.references",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "layers",
+    "categories": ["design", "media"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "references-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extReferences",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "references-panel",
+      "titleKey": "panel_title",
+      "placement": "split",
+      "icon": "layers",
+      "handler": "referencesPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "references-inspector",
+      "titleKey": "slot_inspector_title",
+      "slot": "pane-inspector-section",
+      "mode": "additive",
+      "objectTypes": ["project", "document"],
+      "handler": "referencesInspector"
+    },
+    {
+      "kind": "agentTool",
+      "id": "add",
+      "titleKey": "tool_add_title",
+      "description": "Add a visual reference item to the moodboard. Only public https image URLs are accepted; http, data, javascript, file, private IP, and metadata hosts are rejected.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "imageUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 48
+            }
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "targetId": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": ["title", "imageUrl"],
+        "additionalProperties": false
+      },
+      "requires": ["projects.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolAdd"
+    },
+    {
+      "kind": "agentTool",
+      "id": "pin",
+      "titleKey": "tool_pin_title",
+      "description": "Pin or unpin an existing visual reference item in the moodboard.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "referenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "pinned": {
+            "type": "boolean"
+          }
+        },
+        "required": ["referenceId", "pinned"],
+        "additionalProperties": false
+      },
+      "requires": ["projects.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolPin"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list",
+      "titleKey": "tool_list_title",
+      "description": "List visual references stored in the moodboard, optionally filtered by tag, pinned state, or target id.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "maxLength": 48
+          },
+          "pinnedOnly": {
+            "type": "boolean"
+          },
+          "targetId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["projects.read"],
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolList"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "projects.read",
+      "reasonKey": "perm_projects_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["project"]
+      }
+    },
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["document"]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "pinned-first",
+      "labelKey": "setting_pinned_first_label",
+      "descriptionKey": "setting_pinned_first_help",
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

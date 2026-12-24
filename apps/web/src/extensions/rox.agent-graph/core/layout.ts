@@ -253,3 +253,27 @@ export function filterActive(nodes: readonly GraphNode[]): GraphNode[] {
   }
   return nodes.filter((node) => keep.has(node.id));
 }
+
+export interface ViewportTransform {
+  readonly zoom: number;
+  readonly panX: number;
+  readonly panY: number;
+}
+
+/** Computes a bounded zoom and centered offset that fits the layout inside the viewport. */
+export function computeFitTransform(
+  layout: Pick<Layout, 'width' | 'height'>,
+  viewportWidth: number,
+  viewportHeight: number,
+  padding = 24
+): ViewportTransform {
+  const safeW = Math.max(layout.width, NODE_WIDTH);
+  const safeH = Math.max(layout.height, NODE_HEIGHT);
+  const availW = Math.max(viewportWidth - padding * 2, NODE_WIDTH * 0.5);
+  const availH = Math.max(viewportHeight - padding * 2, NODE_HEIGHT * 0.5);
+  const scale = Math.min(availW / safeW, availH / safeH, 1.5);
+  const zoom = Math.max(0.35, Math.min(2.5, Number(scale.toFixed(2))));
+  const panX = Math.round((viewportWidth - safeW * zoom) / 2);
+  const panY = Math.round((viewportHeight - safeH * zoom) / 2);
+  return { zoom, panX, panY };
+}

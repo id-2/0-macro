@@ -1,0 +1,72 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "869f7d6b9e2055030c6436b2b6c5e86cdda6d36494bb3ef71cd9c1a2c927e592",
+    "size": 8994,
+    "unpackedSize": 37818
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:5549b83df935e4a44ff79d1425d2543f53bcc39c7559b90345b896cb52f72855",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extIosSimulator.ts",
+      "sha256": "f4ea9ee41dbc9455f846a859913641514a89ba75d4a0629d8e101c25e7f13747",
+      "size": 2935
+    },
+    {
+      "path": "locale/ru/ext-ios-simulator.json",
+      "sha256": "2df3833d79c7e3c099f94b7576cb39afd3d31bc0f57f1d474e865e79c0dcf19c",
+      "size": 4240
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "b84371c4b7633aa440630ef1e9d5ad41e26ad3f098891fa21d7243c289054322",
+      "size": 541
+    },
+    {
+      "path": "web/ios-simulator.test.tsx",
+      "sha256": "f78b34fda68f50162fdaf5b6319dc459042568d631d09282710ee7f1243ea887",
+      "size": 6570
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "4f5b1e75a25069ca57618ec9669641b2b3635c4b0d815394b25f2cc8d8dd4fd9",
+      "size": 3725
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "835f01cb4e3310c05057a93e0f0cc0ec0974470c0e9abe7cb737c88dc2579eb5",
+      "size": 5746
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "e30f8d7132209b485337ef26cb9d05b5e6293336c3af299ce3afed18027c3835",
+      "size": 14061
+    }
+  ],
+  "id": "rox.ios-simulator",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

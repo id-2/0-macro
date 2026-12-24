@@ -11,6 +11,9 @@ struct LaunchOptions {
     /// Full OTLP HTTP /v1/traces endpoint (no API key needed for the Macro proxy).
     #[arg(long, requires = "record_memory", value_parser = traces_url)]
     otel_traces_url: Option<Url>,
+    /// Launch with all extensions disabled in safe mode.
+    #[arg(long)]
+    safe_mode: bool,
     /// URLs passed by the operating system's deep-link handler.
     urls: Vec<String>,
 }

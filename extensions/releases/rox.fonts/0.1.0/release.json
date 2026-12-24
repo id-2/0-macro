@@ -1,0 +1,69 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "318e79acf938d9b7dc4f54f70717363258b9c3e3a5691a5d90708f45d1790c12",
+    "size": 7420,
+    "unpackedSize": 26508
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:af3e18c7e9ad6f4f2169ca5c2a4c47c383369452ebff62384394061729cdb0e1",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extFonts.ts",
+      "sha256": "ebc05a3518994dc6a39a9ae14eb39c78e59de79515df81f42e23d58440d7540e",
+      "size": 1522
+    },
+    {
+      "path": "locale/ru/ext-fonts.json",
+      "sha256": "b56d32d43742765458b1e7aec41bcb746afb5af7f56104df3db288eb5893f072",
+      "size": 2211
+    },
+    {
+      "path": "web/fonts.test.tsx",
+      "sha256": "c784b46d68aae37923ac5c6b3882bc143eab3165f34aa8161707f3aa5da7caac",
+      "size": 6899
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "ece2868eeff9bcc5ca27c9e6856b4f8017ebbf3770f2a7b5d9ebc2f9fa0672ac",
+      "size": 590
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "2c046057414d454a4aef2f9c98f380df8e142a0360841da4742d8164fa6e0b00",
+      "size": 4323
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "b2d04b7147ae0dfe7d05d73840066f788a392ac9ef89bcd6282182a32de965e6",
+      "size": 2532
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "37644c2f8347aa71a374111cdd22cb7e4735e1d5bf8ef72abdbad38813b21209",
+      "size": 8431
+    }
+  ],
+  "id": "rox.fonts",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

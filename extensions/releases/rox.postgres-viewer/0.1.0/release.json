@@ -1,0 +1,72 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "5b01348ad7b038efe065273eebb1161aeab61b8e69c41975f53332a2b0702566",
+    "size": 20494,
+    "unpackedSize": 87144
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:e73362dbc64628693e3414b4a308d2a3c9e00c5ef871dfc0dbe9e5192f71bca4",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extPostgresViewer.ts",
+      "sha256": "b4ce3f9c5352238b574c357cdfd9a47757f0ee4c35137afc583fb8412556b258",
+      "size": 3759
+    },
+    {
+      "path": "locale/ru/ext-postgres-viewer.json",
+      "sha256": "36be20131bd2543429fdf54e869b8deedb4f12fb880ca01c22f31ffee0f2e5a6",
+      "size": 5524
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "4a7bad448436660e8c591b78d586b728a81a199361d347bd4a23ebef55e5de49",
+      "size": 1109
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "e92fb2b07aa02acd2f3039af158fb3bdd0683b8d7df270307964e5dc2ee7d9f7",
+      "size": 30993
+    },
+    {
+      "path": "web/postgres-viewer.test.tsx",
+      "sha256": "0a1f51164d64026fd3e9423320bd27410fb34a7c0c5262bcc419d697bc92dac0",
+      "size": 9911
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "5b096a629aadc892a2d50cf2c91dde16af1cca0ed2af975a7fb89abc30831a9d",
+      "size": 4561
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "9b6637442468856c6a1b5291ad2d9a5f7f4d9e333c373759dc177283448a4f57",
+      "size": 31287
+    }
+  ],
+  "id": "rox.postgres-viewer",
+  "permissions": [
+    "documents.read",
+    "files.read"
+  ],
+  "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

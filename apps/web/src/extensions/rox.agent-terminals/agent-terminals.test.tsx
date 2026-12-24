@@ -2,6 +2,7 @@ import type { ExtensionManifest } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { describe, expect, it } from 'vitest';
 import mod, { activeListenerCount, streamStore } from './index';
+import { appendBoundedLines, parseTerminalSizePreset } from './model';
 import previousMod from './previous/index';
 import previousManifest from './previous/rox-extension.json';
 import manifest from './rox-extension.json';
@@ -82,6 +83,47 @@ describe('rox.agent-terminals', () => {
     expect(streamStore().takeOver('profile-test', 'term-secret')).toBeNull();
 
     await host.deactivate();
+  });
+
+  it('bounds scrollback, resizes, sends input, notifies subscribers, and signals cleanly', () => {
+    const bounded = appendBoundedLines(['alpha', 'beta'], ['gamma'], 12);
+    expect(bounded.lines).toEqual(['beta', 'gamma']);
+    expect(bounded.bytes).toBeLessThanOrEqual(12);
+    expect(parseTerminalSizePreset('120x36')).toEqual({ cols: 120, rows: 36 });
+    expect(parseTerminalSizePreset('invalid')).toEqual({ cols: 160, rows: 40 });
+
+    let updates = 0;
+    const unsub = streamStore().subscribe(() => {
+      updates += 1;
+    });
+    streamStore().upsert({
+      terminalId: 'pty-1',
+      profileId: 'profile-test',
+      name: 'build-watch',
+      controller: 'agent',
+      status: 'running',
+      lines: ['ready'],
+      maxScrollbackBytes: 64,
+    });
+    streamStore().resize('profile-test', 'pty-1', 120, 36);
+    expect(streamStore().getForProfile('profile-test', 'pty-1')?.cols).toBe(
+      120
+    );
+    streamStore().sendInput('profile-test', 'pty-1', 'echo hi');
+    expect(
+      streamStore().getForProfile('profile-test', 'pty-1')?.controller
+    ).toBe('user');
+    streamStore().signal('profile-test', 'pty-1', 'interrupt');
+    expect(streamStore().getForProfile('profile-test', 'pty-1')?.status).toBe(
+      'running'
+    );
+    streamStore().signal('profile-test', 'pty-1', 'kill');
+    expect(streamStore().getForProfile('profile-test', 'pty-1')?.status).toBe(
+      'closed'
+    );
+    expect(updates).toBeGreaterThanOrEqual(5);
+    unsub();
+    streamStore().clear();
   });
 
   it('cleans up all streams and 6 agent tools on disable and supports 0.1.0 rollback', async () => {

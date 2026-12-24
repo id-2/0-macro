@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.android-emulator",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Android Emulator",
+        "summary": "Control Android Virtual Devices (AVDs) with strict refusal of physical devices."
+      },
+      "ru": {
+        "name": "Эмулятор Android",
+        "summary": "Управление Android Virtual Devices (AVD) со строгим отказом от физических устройств."
+      }
+    },
+    "icon": "monitor",
+    "categories": [
+      "developer",
+      "mobile"
+    ]
+  }
+}

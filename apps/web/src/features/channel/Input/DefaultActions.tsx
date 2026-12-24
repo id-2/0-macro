@@ -33,6 +33,10 @@ export function DefaultActions(props: {
           showDictation={props.showDictation && !isPlatform('ios')}
           showMemo={props.showVoiceMemo}
         />
+        <AdditiveSlot
+          slot="composer-send-menu"
+          props={{ conversation: 'channel' }}
+        />
         <Input.SendAction />
       </Input.Layout.ActionsRight>
     </>

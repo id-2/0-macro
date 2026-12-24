@@ -1,7 +1,11 @@
-pub use super::host::{Host, ProviderCliOutcome, ProviderCliRequest, SessionInfo, Stored};
+pub use super::host::{
+    DetachedProviderCliExecutor, Host, ProviderCliExecutor, ProviderCliOutcome, ProviderCliRequest,
+    ProviderStreamEvent, ProviderStreamKind, SessionInfo, Stored,
+};
 pub use super::stream::{
-    ALLOWED_EXECUTABLES, FailureCategory, FailureStage, PermissionMode, StreamResult, build_argv,
-    failure_diagnostic, parse_stream, sanitize_env, validate_executable,
+    ALLOWED_EXECUTABLES, FailureCategory, FailureStage, MAX_STREAM_EVENTS, PermissionMode,
+    StreamResult, build_argv, failure_diagnostic, parse_stream, parse_stream_events, sanitize_env,
+    validate_executable,
 };
 
 use serde::{Deserialize, Serialize};
@@ -165,6 +169,16 @@ impl SubagentClaudeCode {
 
         let outcome = host.run_provider_cli(req).await?;
         let finished_at_ms = host.now_ms();
+        let stream_events = parse_stream_events(&outcome, started_at_ms);
+        for evt in &stream_events {
+            host.emit_stream_event(&delegation_id, evt).await?;
+        }
+        if !stream_events.is_empty()
+            && let Ok(stream_val) = serde_json::to_value(&stream_events)
+        {
+            host.storage_set(&format!("stream/{delegation_id}"), stream_val, None)
+                .await?;
+        }
 
         let (stop_reason, answer, diagnostic, error_code) = match parse_stream(&outcome) {
             StreamResult::Completed { answer } => {
@@ -284,7 +298,13 @@ impl SubagentClaudeCode {
 
     pub async fn delete_data<H: Host>(host: &H) -> Result<usize, PackageError> {
         let mut deleted = 0;
-        for prefix in ["delegation/", "session/"] {
+        for prefix in [
+            "delegation/",
+            "session/",
+            "stream/",
+            "approval/",
+            "control/",
+        ] {
             let keys = host.storage_list(prefix, 10_000).await?;
             for key in keys {
                 host.storage_delete(&key).await?;

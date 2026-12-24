@@ -270,18 +270,32 @@ export function buildSessionInspection(
   };
 }
 
-/** Case-insensitive substring filter by event type (plus optional failures-only filter). */
+export interface EventFilterOptions {
+  readonly query?: string;
+  readonly status?: 'all' | 'ok' | 'running' | 'failed' | 'cancelled';
+}
+
+/** Case-insensitive filter by event type, status, failures-only, and redacted text search. */
 export function filterEvents(
   events: readonly InspectorEventRow[],
   typeFilter: string,
-  failuresOnly = false
+  failuresOnly = false,
+  options: EventFilterOptions = {}
 ): InspectorEventRow[] {
   const needle = typeFilter.trim().toLowerCase();
+  const query = (options.query ?? '').trim().toLowerCase();
+  const statusFilter = options.status ?? 'all';
   return events.filter((ev) => {
     if (failuresOnly && ev.status !== 'failed' && ev.error === null)
       return false;
+    if (statusFilter !== 'all' && ev.status !== statusFilter) return false;
     if (needle.length > 0 && !ev.type.toLowerCase().includes(needle))
       return false;
+    if (query.length > 0) {
+      const hay =
+        `${ev.eventId} ${ev.type} ${ev.toolName ?? ''} ${ev.summary} ${ev.error ?? ''}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
     return true;
   });
 }

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.autoresearch",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Autoresearch",
+        "summary": "Measured optimization studies and PR harvest builder."
+      },
+      "ru": {
+        "name": "Автоисследования",
+        "summary": "Исследования оптимизации с метриками и сборкой описания PR."
+      }
+    },
+    "icon": "flask-conical",
+    "categories": [
+      "agents",
+      "research"
+    ]
+  }
+}

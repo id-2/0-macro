@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.openspec-review",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "OpenSpec Review",
+        "summary": "Inspect proposed spec patches with severity badges and guarded state transitions."
+      },
+      "ru": {
+        "name": "Ревью OpenSpec",
+        "summary": "Проверка предлагаемых патчей спецификаций со статусами важности и защитой ревизий."
+      }
+    },
+    "icon": "file-code",
+    "categories": [
+      "documents",
+      "specs"
+    ]
+  }
+}

@@ -1,11 +1,11 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.team-tasks",
   "publisher": {
     "id": "rox",
     "name": "Rox"
   },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
@@ -29,8 +29,8 @@
       "below": "2027.1.0.0"
     },
     "sdk": {
-      "min": "0.1.0",
-      "below": "0.2.0"
+      "min": "0.2.0",
+      "below": "0.3.0"
     }
   },
   "platforms": [
@@ -111,6 +111,25 @@
       ],
       "runsOn": "web",
       "handler": "onHostEvent"
+    },
+    {
+      "kind": "slot",
+      "id": "task-row-badge",
+      "titleKey": "action_open_runs",
+      "slot": "entity-row-badge",
+      "mode": "additive",
+      "objectTypes": [
+        "task"
+      ],
+      "handler": "taskRowBadgeSlot"
+    },
+    {
+      "kind": "slot",
+      "id": "task-card",
+      "titleKey": "panel_task_runs",
+      "slot": "task-card",
+      "mode": "exclusive",
+      "handler": "taskCardSlot"
     }
   ],
   "permissions": [
@@ -135,6 +154,16 @@
     {
       "capability": "sessions.start",
       "reasonKey": "perm_sessions_start_reason"
+    },
+    {
+      "capability": "sessions.link",
+      "reasonKey": "perm_sessions_read_reason",
+      "optional": true
+    },
+    {
+      "capability": "ui.split",
+      "reasonKey": "perm_sessions_read_reason",
+      "optional": true
     }
   ],
   "settings": [

@@ -3,6 +3,7 @@ import {
   EntityPropertiesSection,
   EntityTagsSection,
 } from '@app/features/property/side-panel/properties';
+import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
 import { FolderLink, SidePanel } from '@components/app/side-panel';
 import {
   EntityMetadata,
@@ -52,6 +53,9 @@ export function ChatSidePanelSections() {
         entityId={chatId}
         entityType="CHAT"
         order={40}
+      />
+      <ExtensionSidePanelSections
+        object={{ type: 'channel', id: chatId, title: '' }}
       />
     </>
   );

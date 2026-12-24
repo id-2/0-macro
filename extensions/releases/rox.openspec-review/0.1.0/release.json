@@ -1,0 +1,73 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "669bc298e87c038e7953016a11cc4211400f3501891513a919ece615a88cbcec",
+    "size": 14684,
+    "unpackedSize": 57962
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:587901017bde1124fc668c68298d07049156eb502d9b4c92d4b9c1398146de03",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extOpenspecReview.ts",
+      "sha256": "53028cab0b3776860862479d36f5b104b0fdba539bb5f8c2ca32908d814ebdbf",
+      "size": 3514
+    },
+    {
+      "path": "locale/ru/ext-openspec-review.json",
+      "sha256": "166a711437b0bcd4b4bec472523dbaacaa4072635973e1a83a1aafd532744f95",
+      "size": 5011
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "0105e139f929fe4b0fca4c14e9350dce61f0b30740b8fe03bb5725bc5c28c9db",
+      "size": 1264
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "ad266d0f28a89c6b44569223d137952a2ec1aa337f010c9a381f3bf002452118",
+      "size": 9769
+    },
+    {
+      "path": "web/openspec-review.test.tsx",
+      "sha256": "932d630cf6519fab95d8d01f8b74ec2e14a4a8e2b512abcc49f9edcf0da2dcfb",
+      "size": 16205
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "91d0b1cacce1683cb262d6fefe1af8e47d1c35441a1f6678ad5da390ff009c6f",
+      "size": 5688
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "cb9b1a6b70aaf3db526788fb5f70f6b55cf6258ec227b7aa41051793ac82d323",
+      "size": 16511
+    }
+  ],
+  "id": "rox.openspec-review",
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "projects.read"
+  ],
+  "permissionsSha256": "da38e1d1027dfb53a00a90204d3d289b8cbfdb9ef3b65576feb9ab76dfc0a3be",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

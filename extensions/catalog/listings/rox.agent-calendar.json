@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent-calendar",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Agent calendar",
+        "summary": "Activity calendar and timesheet breakdown by day and project."
+      },
+      "ru": {
+        "name": "Календарь агентов",
+        "summary": "Календарь активности и разбивка времени по дням и проектам."
+      }
+    },
+    "icon": "calendar",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  }
+}

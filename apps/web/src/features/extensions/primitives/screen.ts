@@ -1,5 +1,10 @@
 import { fireAndForget } from '@core/util/fireAndForget';
-import { type Accessor, createMemo, createSignal } from 'solid-js';
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+} from 'solid-js';
 import { match } from 'ts-pattern';
 import type { ExtensionsCapabilities } from '../context/extensions-context';
 import {
@@ -17,9 +22,13 @@ import type {
   ExtensionsTab,
 } from '../core/route';
 import type {
+  ActiveTheme,
+  ContributionToggle,
   ExtensionDetails,
   ExtensionFailure,
+  ExtensionPack,
   ExtensionProfile,
+  SlotHolderEntry,
 } from '../core/types';
 import { type BotStore, createBotStore } from './bots';
 import { type BrowseState, createBrowse } from './browse';
@@ -99,6 +108,22 @@ export type ExtensionsScreen = {
   resume(packageId: string): void;
   /** The on/off switch of an installed package plans enable or disable. */
   setEnabled(packageId: string, enabled: boolean): void;
+  slotHolders: Accessor<SlotHolderEntry[]>;
+  busySlotKey: Accessor<string | undefined>;
+  setSlotHolder(slotId: string, qualifier: string, choice: string): void;
+  packs: Accessor<ExtensionPack[]>;
+  busyPackId: Accessor<string | undefined>;
+  installPack(packId: string): void;
+  activeTheme: Accessor<ActiveTheme | null>;
+  busyTheme: Accessor<boolean>;
+  setActiveTheme(input: {
+    packageId: string | null;
+    themeId: string | null;
+    tokens: Record<string, string>;
+  }): void;
+  contributionToggles: Accessor<ContributionToggle[]>;
+  busyContributionId: Accessor<string | undefined>;
+  setContributionToggle(contributionId: string, disabled: boolean): void;
 };
 
 /**
@@ -202,6 +227,82 @@ export function createExtensionsScreen(
   );
 
   const [checking, setChecking] = createSignal(false);
+  const [slotHolders, setSlotHolders] = createSignal<SlotHolderEntry[]>([]);
+  const [busySlotKey, setBusySlotKey] = createSignal<string | undefined>(
+    undefined
+  );
+  const [packs, setPacks] = createSignal<ExtensionPack[]>([]);
+  const [busyPackId, setBusyPackId] = createSignal<string | undefined>(
+    undefined
+  );
+  const [activeTheme, setActiveThemeState] = createSignal<ActiveTheme | null>(
+    null
+  );
+  const [busyTheme, setBusyTheme] = createSignal(false);
+  const [contributionToggles, setContributionToggles] = createSignal<
+    ContributionToggle[]
+  >([]);
+  const [busyContributionId, setBusyContributionId] = createSignal<
+    string | undefined
+  >(undefined);
+
+  createEffect(() => {
+    const id = profileId();
+    if (!id || !source.slotHolders) {
+      setSlotHolders([]);
+      return;
+    }
+    fireAndForget(
+      source.slotHolders(id).then((res) => {
+        if (res.isOk()) setSlotHolders(res.value);
+      }),
+      'extensions'
+    );
+  });
+
+  createEffect(() => {
+    if (!source.packs) {
+      setPacks([]);
+      return;
+    }
+    fireAndForget(
+      source.packs().then((res) => {
+        if (res.isOk()) setPacks(res.value);
+      }),
+      'extensions'
+    );
+  });
+
+  createEffect(() => {
+    const id = profileId();
+    if (!id || !source.activeTheme) {
+      setActiveThemeState(null);
+      return;
+    }
+    fireAndForget(
+      source.activeTheme(id).then((res) => {
+        if (res.isOk()) setActiveThemeState(res.value);
+      }),
+      'extensions'
+    );
+  });
+
+  createEffect(() => {
+    const id = profileId();
+    const pkg = location.packageId();
+    if (!id || !pkg || !source.contributionToggles) {
+      setContributionToggles([]);
+      return;
+    }
+    fireAndForget(
+      source.contributionToggles(id, pkg).then((res) => {
+        if (res.isOk()) setContributionToggles(res.value);
+        else setContributionToggles([]);
+      }),
+      'extensions'
+    );
+  });
+
   async function recheck(packageId: string) {
     const id = profileId();
     if (!id || checking()) return;
@@ -288,6 +389,82 @@ export function createExtensionsScreen(
     setEnabled(packageId, enabled) {
       fireAndForget(
         change.start({ kind: enabled ? 'enable' : 'disable', packageId }),
+        'extensions'
+      );
+    },
+    slotHolders,
+    busySlotKey,
+    setSlotHolder(slotId, qualifier, choice) {
+      const id = profileId();
+      if (!id || !source.setSlotHolder) return;
+      const key = qualifier ? `${slotId}:${qualifier}` : slotId;
+      setBusySlotKey(key);
+      fireAndForget(
+        source
+          .setSlotHolder(id, slotId, qualifier, choice)
+          .then((res) => {
+            if (res.isOk()) {
+              setSlotHolders((current) =>
+                current.map((entry) =>
+                  entry.holderKey === key ? res.value : entry
+                )
+              );
+            }
+          })
+          .finally(() => setBusySlotKey(undefined)),
+        'extensions'
+      );
+    },
+    packs,
+    busyPackId,
+    installPack(packId) {
+      const target = packs().find((pack) => pack.id === packId);
+      const firstPkg = target?.packages[0];
+      if (!firstPkg) return;
+      setBusyPackId(packId);
+      fireAndForget(
+        change
+          .start({ kind: 'install', packageId: firstPkg })
+          .finally(() => setBusyPackId(undefined)),
+        'extensions'
+      );
+    },
+    activeTheme,
+    busyTheme,
+    setActiveTheme(input) {
+      const id = profileId();
+      if (!id || !source.setActiveTheme) return;
+      setBusyTheme(true);
+      fireAndForget(
+        source
+          .setActiveTheme(id, input)
+          .then((res) => {
+            if (res.isOk()) setActiveThemeState(res.value);
+          })
+          .finally(() => setBusyTheme(false)),
+        'extensions'
+      );
+    },
+    contributionToggles,
+    busyContributionId,
+    setContributionToggle(contributionId, disabled) {
+      const id = profileId();
+      const pkg = location.packageId();
+      if (!id || !pkg || !source.setContributionToggle) return;
+      setBusyContributionId(contributionId);
+      fireAndForget(
+        source
+          .setContributionToggle(id, pkg, contributionId, disabled)
+          .then((res) => {
+            if (res.isOk()) {
+              setContributionToggles((current) =>
+                current.map((item) =>
+                  item.contributionId === contributionId ? res.value : item
+                )
+              );
+            }
+          })
+          .finally(() => setBusyContributionId(undefined)),
         'extensions'
       );
     },

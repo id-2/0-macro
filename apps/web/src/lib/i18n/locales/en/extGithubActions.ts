@@ -1,0 +1,63 @@
+export default {
+  card_name: 'GitHub Actions',
+  card_summary:
+    'Inspect workflow runs, job matrices, and pass-rate trends with safe rerun and cancel actions.',
+  card_description:
+    'Lists GitHub Actions workflow runs over HTTPS api.github.com using opaque credentials. Displays per-job matrix statuses, pass-rate trend charts, and confirmation-guarded cancel controls.',
+  help_overview:
+    'Grant network access to api.github.com and configure a connection or opaque secret reference to query live workflow runs.',
+  panel_actions: 'GitHub Actions',
+  slot_thread_row: 'CI status',
+  tool_list_runs_title: 'List workflow runs',
+  tool_rerun_title: 'Rerun workflow run',
+  tool_cancel_title: 'Cancel workflow run',
+  perm_sessions_read_reason:
+    'Associate active thread headers with the latest workflow run status.',
+  perm_connections_use_reason:
+    'Authenticate workflow requests through a linked GitHub connection.',
+  perm_secrets_use_reason:
+    'Inject an opaque GitHub token reference on api.github.com without exposing raw secrets.',
+  perm_network_connect_reason:
+    'Call the GitHub Actions REST API over HTTPS at api.github.com.',
+  setting_default_repo_label: 'Default repository (owner/repo)',
+  setting_max_runs_label: 'Maximum workflow runs to display',
+  setting_auto_refresh_label: 'Refresh workflow status automatically',
+  action_refresh: 'Refresh',
+  action_rerun: 'Rerun',
+  action_cancel: 'Cancel run',
+  action_confirm_cancel: 'Confirm cancel',
+  action_keep_running: 'Keep running',
+  filter_all: 'All',
+  filter_completed: 'Completed',
+  filter_in_progress: 'Running',
+  filter_queued: 'Queued',
+  placeholder_repo_filter: 'Filter by workflow, branch, or repo',
+  label_repo_filter: 'Filter workflow runs',
+  label_col_workflow: 'Workflow',
+  label_col_branch: 'Branch',
+  label_col_status: 'Status',
+  label_col_jobs: 'Job matrix',
+  label_col_duration: 'Duration',
+  label_col_actions: 'Actions',
+  label_chart_pass_rate: 'Pass rate trend (%)',
+  label_pass_rate_summary: '{{rate}}% pass rate',
+  label_latest_run: 'CI #{{number}}: {{status}}',
+  label_no_runs: 'No workflow runs cached yet.',
+  label_no_runs_description:
+    'Runs appear here once synced from api.github.com or saved in extension storage.',
+  label_missing_grants: 'Read-only preview (grant network or connection)',
+  status_success: 'Success',
+  status_failure: 'Failure',
+  status_cancelled: 'Cancelled',
+  status_in_progress: 'Running',
+  status_queued: 'Queued',
+  status_skipped: 'Skipped',
+  dialog_cancel_title: 'Cancel workflow run?',
+  dialog_cancel_description:
+    'Cancels run #{{number}} ({{workflow}}) on {{branch}}. Active jobs will stop.',
+  toast_rerun_queued: 'Rerun requested for {{workflow}} #{{number}}.',
+  toast_run_cancelled: 'Cancellation requested for {{workflow}} #{{number}}.',
+  error_invalid_repo: 'Enter a valid repository in owner/repo format.',
+  error_permission_denied: 'Grant required permissions to manage runs.',
+  error_action_failed: 'Could not update the workflow run.',
+} as const;

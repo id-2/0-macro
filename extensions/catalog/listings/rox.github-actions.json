@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.github-actions",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "GitHub Actions",
+        "summary": "Inspect workflow runs, job matrices, and pass-rate trends with safe rerun and cancel actions."
+      },
+      "ru": {
+        "name": "GitHub Actions",
+        "summary": "Просмотр запусков workflow, матриц задач и тренда успешности с безопасным перезапуском и отменой."
+      }
+    },
+    "icon": "activity",
+    "categories": [
+      "development",
+      "monitoring"
+    ]
+  }
+}

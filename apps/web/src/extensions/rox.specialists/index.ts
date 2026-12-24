@@ -1,4 +1,4 @@
-// Clean-room web module of `rox.specialists` (0.1.1).
+// Clean-room web module of `rox.specialists` (0.1.3).
 import {
   type Dispose,
   defineExtension,
@@ -9,13 +9,20 @@ import {
   type ObjectRef,
 } from '@rox-one/extension-sdk';
 import manifest from './rox-extension.json';
-import { SettingsPage, SpecialistsRail } from './views';
+import {
+  clearSpecialistsRefreshListeners,
+  notifySpecialistsRefresh,
+  refreshListenerCount,
+  subscribeSpecialistsRefresh,
+} from './specialists';
+import { SettingsPage, SpecialistHeaderBadge, SpecialistsRail } from './views';
 
 const disposers: Dispose[] = [];
-const sessionListeners = new Set<(sessionId: string) => void>();
+
+export { subscribeSpecialistsRefresh };
 
 export function activeListenerCount(): number {
-  return disposers.length + sessionListeners.size;
+  return disposers.length + refreshListenerCount();
 }
 
 async function assignSpecialist(
@@ -34,13 +41,13 @@ async function onSessionUpdated(
   _host: Host,
   event: HostEvent<{ sessionId?: string }>
 ): Promise<void> {
-  if (!event.payload.sessionId) return;
-  for (const fn of sessionListeners) fn(event.payload.sessionId);
+  notifySpecialistsRefresh(event.payload.sessionId);
 }
 
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
     specialistsRail: SpecialistsRail as Handler,
+    specialistBadge: SpecialistHeaderBadge as Handler,
     assignSpecialist,
     newSpecialist,
     settingsPage: SettingsPage,
@@ -57,7 +64,7 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
   },
   deactivate() {
     while (disposers.length > 0) disposers.pop()?.();
-    sessionListeners.clear();
+    clearSpecialistsRefreshListeners();
   },
   async diagnose(host) {
     if (!host.permissions.has('sessions.read')) {

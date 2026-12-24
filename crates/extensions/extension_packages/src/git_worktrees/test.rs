@@ -2,6 +2,7 @@ use super::*;
 use crate::executor_adapters::ExecutorErrorCode;
 use crate::executor_adapters::worktree::{SharedWorktreeRegistry, WorktreeConfig};
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 use tempfile::TempDir;
 
@@ -223,4 +224,74 @@ fn shared_provider_refcount_with_d07_and_cleanup() {
     d06.delete_data(&mut registry);
     assert_eq!(d06.last_branch("sess-1"), None);
     assert!(created.path.exists());
+}
+
+#[test]
+fn worktree_lease_contract_validates_and_refuses_force_or_dirty_remove() {
+    assert!(is_valid_roxd_worktree_name("fix-login-retry"));
+    assert!(!is_valid_roxd_worktree_name("Bad_Name"));
+    assert!(is_valid_roxd_base_ref("main"));
+    assert!(!is_valid_roxd_base_ref("--exec=bad"));
+    assert!(!is_valid_roxd_base_ref("main..HEAD"));
+
+    let repo = init_temp_git_repo();
+    let mut registry = SharedWorktreeRegistry::new();
+    let mut d06 = GitWorktreesPackage::new("prof-1", WorktreeConfig::default());
+    d06.enable(&mut registry);
+    d06.bind_session(&mut registry, "sess-1", repo.path())
+        .unwrap();
+    let caller = WorktreeCaller {
+        profile_id: "prof-1".to_owned(),
+        session_id: "sess-1".to_owned(),
+        has_process_launch: true,
+        has_files_write: true,
+    };
+
+    let created = d06
+        .execute_worktree_lease(
+            &mut registry,
+            &caller,
+            WorktreeLeaseRequest::Create {
+                repo_root: repo.path().to_string_lossy().into_owned(),
+                name: "lease-wt".to_owned(),
+                base_ref: "HEAD".to_owned(),
+            },
+        )
+        .unwrap();
+    let wt_path = match created {
+        WorktreeLeaseResponse::Created { path, head } => {
+            assert!(!head.is_empty());
+            path
+        }
+        other => panic!("expected Created, got {other:?}"),
+    };
+
+    let force_err = d06
+        .execute_worktree_lease(
+            &mut registry,
+            &caller,
+            WorktreeLeaseRequest::Remove { force: true },
+        )
+        .unwrap_err();
+    assert_eq!(force_err.code, ExecutorErrorCode::InvalidInput);
+
+    fs::write(Path::new(&wt_path).join("dirty.txt"), "uncommitted\n").unwrap();
+    let dirty_err = d06
+        .execute_worktree_lease(
+            &mut registry,
+            &caller,
+            WorktreeLeaseRequest::Remove { force: false },
+        )
+        .unwrap_err();
+    assert_eq!(dirty_err.code, ExecutorErrorCode::RevisionConflict);
+
+    fs::remove_file(Path::new(&wt_path).join("dirty.txt")).unwrap();
+    let removed = d06
+        .execute_worktree_lease(
+            &mut registry,
+            &caller,
+            WorktreeLeaseRequest::Remove { force: false },
+        )
+        .unwrap();
+    assert_eq!(removed, WorktreeLeaseResponse::Removed);
 }

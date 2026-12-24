@@ -1,0 +1,104 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.theme-liquid-glass",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "palette",
+    "categories": ["appearance"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extThemeLiquidGlass", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "theme",
+      "id": "liquid-glass-light",
+      "labelKey": "theme_light_label",
+      "appearance": "light",
+      "tokens": {
+        "--rox-surface-0": "#eef4fa",
+        "--rox-surface-1": "#e3edf7",
+        "--rox-surface-2": "#d7e5f2",
+        "--rox-surface-3": "#c9dceb",
+        "--rox-content-0": "#102133",
+        "--rox-content-1": "#223b54",
+        "--rox-content-muted": "#3d5670",
+        "--rox-edge": "#8fa9c2",
+        "--rox-edge-muted": "#b8cde0",
+        "--rox-accent": "#0e5ea8",
+        "--rox-accent-fg": "#ffffff",
+        "--rox-input": "#f7fbff",
+        "--rox-input-fg": "#102133",
+        "--rox-message": "#ddebf7",
+        "--rox-message-fg": "#102133",
+        "--rox-inline-code": "#dce8f4",
+        "--rox-success": "#14683f",
+        "--rox-warning": "#7f4d08",
+        "--rox-failure": "#a82431",
+        "--rox-glass-tint": "#f4f8fc",
+        "--rox-glass-border": "#9bb6cf",
+        "--rox-glass-highlight": "#ffffff"
+      }
+    },
+    {
+      "kind": "theme",
+      "id": "liquid-glass-dark",
+      "labelKey": "theme_dark_label",
+      "appearance": "dark",
+      "tokens": {
+        "--rox-surface-0": "#0b1420",
+        "--rox-surface-1": "#111e2e",
+        "--rox-surface-2": "#18283c",
+        "--rox-surface-3": "#20344d",
+        "--rox-content-0": "#edf4fc",
+        "--rox-content-1": "#cfe0f2",
+        "--rox-content-muted": "#9cb6d1",
+        "--rox-edge": "#3a5575",
+        "--rox-edge-muted": "#263d57",
+        "--rox-accent": "#5cb2ff",
+        "--rox-accent-fg": "#071829",
+        "--rox-input": "#0f1b2a",
+        "--rox-input-fg": "#edf4fc",
+        "--rox-message": "#162638",
+        "--rox-message-fg": "#edf4fc",
+        "--rox-inline-code": "#1b2e45",
+        "--rox-success": "#63dca0",
+        "--rox-warning": "#f5be58",
+        "--rox-failure": "#ff8e96",
+        "--rox-glass-tint": "#142336",
+        "--rox-glass-border": "#416185",
+        "--rox-glass-highlight": "#2a4361"
+      }
+    },
+    {
+      "kind": "settingsPage",
+      "id": "preview",
+      "titleKey": "panel_preview",
+      "handler": "previewPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-variant",
+      "labelKey": "setting_default-variant_label",
+      "options": [
+        { "value": "liquid-glass-light", "labelKey": "theme_light_label" },
+        { "value": "liquid-glass-dark", "labelKey": "theme_dark_label" }
+      ],
+      "default": "liquid-glass-dark"
+    }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

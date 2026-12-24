@@ -25,7 +25,6 @@ import {
   isHostEventTopic,
 } from '../core/rules';
 import type {
-  Contribution,
   ContributionKind,
   ContributionOf,
   EnabledPackage,
@@ -41,7 +40,11 @@ import type { HostHealth } from './health';
 import type { ExtensionRegistries, RegistryRow } from './registries';
 import { settle } from './settle';
 import type { SidebarGroupRegistry } from './sidebar-groups';
-import type { AppliedStyleSlot, StyleSlotManager } from './style-slots';
+import type {
+  AppliedStyleSlot,
+  StyleSlotManager,
+  ThemeRegistration,
+} from './style-slots';
 
 /** What package code receives: the SDK's `Host`, built per activation. */
 export type PackageHost = Host;
@@ -91,7 +94,9 @@ export type RegistrationDeps = {
   bus: HostEventBus;
   styleSlots: StyleSlotManager | undefined;
   sidebarGroups: SidebarGroupRegistry;
-  /** Whether `styleSlot` and `sidebarGroup` rows may change the screen. */
+  /** Optional stub hook for W0-E theme service registration. */
+  onThemeRegistered?: (theme: ThemeRegistration) => () => void;
+  /** Whether `styleSlot`, `sidebarGroup`, and `theme` rows may change the screen. */
   surfacesEnabled: () => boolean;
   runCommand: (key: string) => Promise<void>;
   deliver: (
@@ -245,6 +250,40 @@ export function createRegistration(deps: RegistrationDeps): Registration {
     record.scope.add(`sidebar-group:${contribution.id}`, unregister);
   };
 
+  const registerThemeContribution = (
+    record: PackageRecord,
+    contribution: ContributionOf<'theme'>
+  ) => {
+    register(record, 'theme', contribution);
+    if (!deps.onThemeRegistered) return;
+    const key = rowKey(record.manifest.id, contribution.id);
+    const theme: ThemeRegistration = {
+      key,
+      packageId: record.manifest.id,
+      id: contribution.id,
+      labelKey: contribution.labelKey,
+      appearance: contribution.appearance,
+      tokens: contribution.tokens,
+    };
+    let unregister: (() => void) | undefined;
+    const release = () => {
+      unregister?.();
+      unregister = undefined;
+    };
+    createEffect(() => {
+      if (!deps.surfacesEnabled()) return;
+      untrack(() => {
+        try {
+          unregister = deps.onThemeRegistered?.(theme);
+        } catch (error) {
+          health.fail(record, 'CONTRACT_VIOLATION', error, contribution.id);
+        }
+      });
+      onCleanup(release);
+    });
+    record.scope.add(`theme:${contribution.id}`, release);
+  };
+
   const registerManifestRows = (record: PackageRecord) => {
     for (const contribution of record.manifest.contributions) {
       if (
@@ -252,7 +291,7 @@ export function createRegistration(deps: RegistrationDeps): Registration {
       ) {
         continue;
       }
-      match(contribution as Contribution)
+      match(contribution)
         .with({ kind: 'command' }, (c) =>
           registerCommand(record, services.commands, c)
         )
@@ -292,6 +331,7 @@ export function createRegistration(deps: RegistrationDeps): Registration {
           register(record, 'agentInstructions', c)
         )
         .with({ kind: 'mcpServer' }, (c) => register(record, 'mcpServer', c))
+        .with({ kind: 'theme' }, (c) => registerThemeContribution(record, c))
         .exhaustive();
     }
   };

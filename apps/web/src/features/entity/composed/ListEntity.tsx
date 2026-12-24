@@ -1,5 +1,7 @@
 import './ListEntity.css';
 import { useMaybeSoupView } from '@app/features/next-soup/soup-view/soup-view-context';
+import { objectTypeFromEntity } from '@app/lib/extension-host/core/rules';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import {
   SwipableRow,
   SwipableRowContext,
@@ -312,6 +314,8 @@ export function ListEntity(props: ListEntityProps) {
     return stackNotifications(validNotifs);
   });
 
+  const listObjectType = () => objectTypeFromEntity(props.entity);
+
   return (
     <Entity.Root
       role={props.role}
@@ -451,6 +455,20 @@ export function ListEntity(props: ListEntityProps) {
           </MaybeEntityRow>
         </Match>
       </Switch>
+
+      <Show when={listObjectType()}>
+        {(objectType) => (
+          <div class="absolute right-3 top-1 flex gap-1 empty:hidden">
+            <AdditiveSlot
+              slot="entity-row-badge"
+              objectType={objectType()}
+              props={{
+                target: { type: objectType(), id: props.entity.id, title: '' },
+              }}
+            />
+          </div>
+        )}
+      </Show>
 
       <Show when={hasNotifications() && !isTouchDevice()}>
         <div class="px-2 pb-1.5 -mt-1 min-w-0 overflow-hidden">

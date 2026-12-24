@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.scheduled-send",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Scheduled send",
+        "summary": "Queue messages for future UTC or local delivery."
+      },
+      "ru": {
+        "name": "Отложенная отправка",
+        "summary": "Очередь сообщений для будущей отправки по UTC или локальному времени."
+      }
+    },
+    "icon": "calendar",
+    "categories": [
+      "chat",
+      "productivity"
+    ]
+  }
+}

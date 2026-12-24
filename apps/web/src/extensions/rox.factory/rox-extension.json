@@ -1,0 +1,216 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.factory",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "kanban",
+    "categories": [
+      "agents",
+      "tasks"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extFactory",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "factory-panel",
+      "titleKey": "panel_factory",
+      "placement": "split",
+      "icon": "kanban",
+      "handler": "factoryPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "board",
+      "titleKey": "tool_board_title",
+      "description": "Read the software factory Kanban board grouped across planner, builder, qa, designer, reviewer, and security roles.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "all",
+              "planner",
+              "builder",
+              "qa",
+              "designer",
+              "reviewer",
+              "security"
+            ]
+          },
+          "blockedOnly": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": [
+        "tasks.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolBoard"
+    },
+    {
+      "kind": "agentTool",
+      "id": "assign",
+      "titleKey": "tool_assign_title",
+      "description": "Assign or move a factory task to a specialist role lane and optionally update its blocked state.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "role": {
+            "enum": [
+              "planner",
+              "builder",
+              "qa",
+              "designer",
+              "reviewer",
+              "security"
+            ]
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "blockedReason": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "taskId",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "tasks.read",
+        "tasks.write"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolAssign"
+    },
+    {
+      "kind": "agentTool",
+      "id": "verdict",
+      "titleKey": "tool_verdict_title",
+      "description": "Record a pull request review verdict (approve, changes_requested, or blocked) in the factory verdict log.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "prRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "role": {
+            "enum": [
+              "planner",
+              "builder",
+              "qa",
+              "designer",
+              "reviewer",
+              "security"
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "approved",
+              "changes_requested",
+              "blocked"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "taskId",
+          "prRef",
+          "role",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "tasks.read"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolVerdict"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "tasks.read",
+      "reasonKey": "perm_tasks_read_reason"
+    },
+    {
+      "capability": "tasks.write",
+      "reasonKey": "perm_tasks_write_reason"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

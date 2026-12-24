@@ -2,7 +2,7 @@
 // Adapted proposal state machine (pending/accepted/rejected/undone + expectedVersion)
 // from get-bb/bb plugins/docs (MIT, Copyright (c) 2026 Michael Yong).
 // Extended for multi-block independent proposals, concurrent multi-user acceptance,
-// and selective inverse-op undo/redo without losing other users' accepted edits.
+// conflict-safe revision checks, unified diff generation, and selective undo/redo.
 
 import type { Host } from '@rox-one/extension-sdk';
 
@@ -65,6 +65,24 @@ export interface BlockDiffLine {
   readonly text: string;
 }
 
+export interface DiffViewFileDescriptor {
+  readonly path: string;
+  readonly kind: 'modified';
+  readonly additions: number;
+  readonly deletions: number;
+  readonly binary: false;
+  readonly patchOmitted: false;
+}
+
+function isRevisionMismatch(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === 'invalid_input'
+  );
+}
+
 export function computeBlockDiff(
   before: string,
   after: string
@@ -86,6 +104,55 @@ export function computeBlockDiff(
   return lines;
 }
 
+export function buildProposalDiff(
+  documentId: string,
+  blockId: string,
+  before: string,
+  after: string
+): { file: DiffViewFileDescriptor; patch: string } {
+  const path = `${documentId}/${blockId}.md`;
+  const lines = computeBlockDiff(before, after);
+  const oldCount = before === '' ? 0 : before.split('\n').length;
+  const newCount = after === '' ? 0 : after.split('\n').length;
+  let additions = 0;
+  let deletions = 0;
+  const body = lines.map((line) => {
+    if (line.kind === 'added') {
+      additions += 1;
+      return `+${line.text}`;
+    }
+    if (line.kind === 'removed') {
+      deletions += 1;
+      return `-${line.text}`;
+    }
+    return ` ${line.text}`;
+  });
+  const patch = [
+    `diff --git a/${path} b/${path}`,
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    `@@ -1,${oldCount} +1,${newCount} @@`,
+    ...body,
+  ].join('\n');
+  return {
+    file: {
+      path,
+      kind: 'modified',
+      additions,
+      deletions,
+      binary: false,
+      patchOmitted: false,
+    },
+    patch,
+  };
+}
+
+export function noteToMarkdown(note: SharedNote): string {
+  const heading = `# ${note.title}`;
+  if (note.blocks.length === 0) return heading;
+  return [heading, ...note.blocks.map((block) => block.text)].join('\n\n');
+}
+
 export function noteKey(documentId: string): string {
   return `note/${documentId}`;
 }
@@ -100,9 +167,20 @@ export function proposalPrefix(documentId: string): string {
 
 export async function saveNote(
   host: Host,
-  note: SharedNote
+  note: SharedNote,
+  options?: { ifRevision?: number }
 ): Promise<SharedNote> {
-  await host.storage.set(noteKey(note.documentId), note);
+  try {
+    await host.storage.set(noteKey(note.documentId), note, options);
+  } catch (err) {
+    if (isRevisionMismatch(err)) {
+      throw new SharedNoteError(
+        'version_conflict',
+        'Note changed concurrently while saving'
+      );
+    }
+    throw err;
+  }
   return note;
 }
 
@@ -112,6 +190,52 @@ export async function loadNote(
 ): Promise<SharedNote | undefined> {
   const entry = await host.storage.get<SharedNote>(noteKey(documentId));
   return entry?.value;
+}
+
+export async function updateNoteBlock(
+  host: Host,
+  documentId: string,
+  blockId: string,
+  nextText: string,
+  expectedNoteRevision: number
+): Promise<SharedNote> {
+  const stored = await host.storage.get<SharedNote>(noteKey(documentId));
+  if (!stored?.value) {
+    throw new SharedNoteError(
+      'document_not_found',
+      `Document ${documentId} not found`
+    );
+  }
+  const note = stored.value;
+  if (note.revision !== expectedNoteRevision) {
+    throw new SharedNoteError(
+      'version_conflict',
+      `Expected note revision ${expectedNoteRevision}, actual ${note.revision}`
+    );
+  }
+  const blockIndex = note.blocks.findIndex((b) => b.id === blockId);
+  if (blockIndex < 0) {
+    throw new SharedNoteError(
+      'document_not_found',
+      `Block ${blockId} not found`
+    );
+  }
+  const nextNote: SharedNote = {
+    ...note,
+    revision: note.revision + 1,
+    blocks: note.blocks.map((block, idx) =>
+      idx === blockIndex
+        ? {
+            ...block,
+            text: nextText,
+            revision: block.revision + 1,
+            lastProposalId: undefined,
+          }
+        : block
+    ),
+  };
+  await saveNote(host, nextNote, { ifRevision: stored.revision });
+  return nextNote;
 }
 
 export async function listProposals(
@@ -163,16 +287,15 @@ export async function createProposal(
   }
   if (
     params.baseRevision !== undefined &&
-    params.baseRevision < block.revision
+    params.baseRevision !== block.revision
   ) {
     throw new SharedNoteError(
       'proposal_stale',
-      'Base revision is older than current block revision'
+      'Base revision does not match current block revision'
     );
   }
-  const existing = await host.storage.get<NoteProposal>(
-    proposalKey(params.documentId, params.proposalId)
-  );
+  const key = proposalKey(params.documentId, params.proposalId);
+  const existing = await host.storage.get<NoteProposal>(key);
   if (existing?.value) {
     return existing.value;
   }
@@ -189,10 +312,17 @@ export async function createProposal(
     status: 'pending',
     createdAt: params.createdAt ?? new Date(0).toISOString(),
   };
-  await host.storage.set(
-    proposalKey(params.documentId, params.proposalId),
-    proposal
-  );
+  try {
+    await host.storage.set(key, proposal, { ifRevision: 0 });
+  } catch (err) {
+    if (isRevisionMismatch(err)) {
+      throw new SharedNoteError(
+        'version_conflict',
+        'Concurrent write detected while creating proposal'
+      );
+    }
+    throw err;
+  }
   return proposal;
 }
 
@@ -210,16 +340,17 @@ export async function resolveProposal(
   if (params.role !== 'editor') {
     throw new SharedNoteError('forbidden', 'Caller lacks edit access');
   }
-  const note = await loadNote(host, params.documentId);
-  if (!note) {
+  const nKey = noteKey(params.documentId);
+  const noteStored = await host.storage.get<SharedNote>(nKey);
+  if (!noteStored?.value) {
     throw new SharedNoteError(
       'document_not_found',
       `Document ${params.documentId} not found`
     );
   }
-  const stored = await host.storage.get<NoteProposal>(
-    proposalKey(params.documentId, params.proposalId)
-  );
+  const note = noteStored.value;
+  const pKey = proposalKey(params.documentId, params.proposalId);
+  const stored = await host.storage.get<NoteProposal>(pKey);
   if (!stored?.value) {
     throw new SharedNoteError(
       'document_not_found',
@@ -243,6 +374,10 @@ export async function resolveProposal(
   }
   const block = note.blocks[blockIndex]!;
 
+  let nextNote = note;
+  let noteChanged = false;
+  let nextProposal: NoteProposal;
+
   if (params.action === 'accept') {
     if (current.status !== 'pending') {
       throw new SharedNoteError(
@@ -257,57 +392,42 @@ export async function resolveProposal(
       );
     }
     const nextBlockRevision = block.revision + 1;
-    const nextBlocks = note.blocks.map((b, i) =>
-      i === blockIndex
-        ? {
-            ...b,
-            text: current.proposedText,
-            revision: nextBlockRevision,
-            lastProposalId: current.id,
-          }
-        : b
-    );
-    const nextNote: SharedNote = {
+    nextNote = {
       ...note,
       revision: note.revision + 1,
-      blocks: nextBlocks,
+      blocks: note.blocks.map((b, i) =>
+        i === blockIndex
+          ? {
+              ...b,
+              text: current.proposedText,
+              revision: nextBlockRevision,
+              lastProposalId: current.id,
+            }
+          : b
+      ),
     };
-    const nextProposal: NoteProposal = {
+    noteChanged = true;
+    nextProposal = {
       ...current,
       version: current.version + 1,
       status: 'accepted',
       resolvedBy: params.actorId,
       appliedBlockRevision: nextBlockRevision,
     };
-    await host.storage.set(noteKey(note.documentId), nextNote);
-    await host.storage.set(
-      proposalKey(note.documentId, current.id),
-      nextProposal
-    );
-    return { note: nextNote, proposal: nextProposal };
-  }
-
-  if (params.action === 'reject') {
+  } else if (params.action === 'reject') {
     if (current.status !== 'pending') {
       throw new SharedNoteError(
         'proposal_not_pending',
         'Proposal is not pending'
       );
     }
-    const nextProposal: NoteProposal = {
+    nextProposal = {
       ...current,
       version: current.version + 1,
       status: 'rejected',
       resolvedBy: params.actorId,
     };
-    await host.storage.set(
-      proposalKey(note.documentId, current.id),
-      nextProposal
-    );
-    return { note, proposal: nextProposal };
-  }
-
-  if (params.action === 'undo') {
+  } else if (params.action === 'undo') {
     if (
       current.status !== 'accepted' ||
       current.appliedBlockRevision === undefined
@@ -327,74 +447,95 @@ export async function resolveProposal(
       );
     }
     const revertedRevision = block.revision + 1;
-    const nextBlocks = note.blocks.map((b, i) =>
-      i === blockIndex
-        ? {
-            ...b,
-            text: current.baseBlockText,
-            revision: revertedRevision,
-            lastProposalId: undefined,
-          }
-        : b
-    );
-    const nextNote: SharedNote = {
+    nextNote = {
       ...note,
       revision: note.revision + 1,
-      blocks: nextBlocks,
+      blocks: note.blocks.map((b, i) =>
+        i === blockIndex
+          ? {
+              ...b,
+              text: current.baseBlockText,
+              revision: revertedRevision,
+              lastProposalId: undefined,
+            }
+          : b
+      ),
     };
-    const nextProposal: NoteProposal = {
+    noteChanged = true;
+    nextProposal = {
       ...current,
       version: current.version + 1,
       status: 'undone',
       resolvedBy: params.actorId,
       appliedBlockRevision: revertedRevision,
     };
-    await host.storage.set(noteKey(note.documentId), nextNote);
-    await host.storage.set(
-      proposalKey(note.documentId, current.id),
-      nextProposal
-    );
-    return { note: nextNote, proposal: nextProposal };
+  } else {
+    // redo
+    if (
+      current.status !== 'undone' ||
+      current.appliedBlockRevision === undefined
+    ) {
+      throw new SharedNoteError('nothing_to_undo', 'Proposal is not undone');
+    }
+    if (block.revision !== current.appliedBlockRevision) {
+      throw new SharedNoteError('undo_conflict', 'Block changed after undo');
+    }
+    const redoneRevision = block.revision + 1;
+    nextNote = {
+      ...note,
+      revision: note.revision + 1,
+      blocks: note.blocks.map((b, i) =>
+        i === blockIndex
+          ? {
+              ...b,
+              text: current.proposedText,
+              revision: redoneRevision,
+              lastProposalId: current.id,
+            }
+          : b
+      ),
+    };
+    noteChanged = true;
+    nextProposal = {
+      ...current,
+      version: current.version + 1,
+      status: 'accepted',
+      resolvedBy: params.actorId,
+      appliedBlockRevision: redoneRevision,
+    };
   }
 
-  // redo
-  if (
-    current.status !== 'undone' ||
-    current.appliedBlockRevision === undefined
-  ) {
-    throw new SharedNoteError('nothing_to_undo', 'Proposal is not undone');
+  try {
+    if (noteChanged) {
+      const noteWrite = await host.storage.set(nKey, nextNote, {
+        ifRevision: noteStored.revision,
+      });
+      try {
+        await host.storage.set(pKey, nextProposal, {
+          ifRevision: stored.revision,
+        });
+      } catch (propErr) {
+        // Best-effort rollback of the note write when proposal CAS fails.
+        await host.storage
+          .set(nKey, note, { ifRevision: noteWrite.revision })
+          .catch(() => {});
+        throw propErr;
+      }
+    } else {
+      await host.storage.set(pKey, nextProposal, {
+        ifRevision: stored.revision,
+      });
+    }
+  } catch (err) {
+    if (isRevisionMismatch(err)) {
+      throw new SharedNoteError(
+        'version_conflict',
+        'Note or proposal changed concurrently'
+      );
+    }
+    throw err;
   }
-  if (block.revision !== current.appliedBlockRevision) {
-    throw new SharedNoteError('undo_conflict', 'Block changed after undo');
-  }
-  const redoneRevision = block.revision + 1;
-  const nextBlocks = note.blocks.map((b, i) =>
-    i === blockIndex
-      ? {
-          ...b,
-          text: current.proposedText,
-          revision: redoneRevision,
-          lastProposalId: current.id,
-        }
-      : b
-  );
-  const nextNote: SharedNote = {
-    ...note,
-    revision: note.revision + 1,
-    blocks: nextBlocks,
-  };
-  const nextProposal: NoteProposal = {
-    ...current,
-    version: current.version + 1,
-    status: 'accepted',
-    resolvedBy: params.actorId,
-    appliedBlockRevision: redoneRevision,
-  };
-  await host.storage.set(noteKey(note.documentId), nextNote);
-  await host.storage.set(
-    proposalKey(note.documentId, current.id),
-    nextProposal
-  );
+
   return { note: nextNote, proposal: nextProposal };
 }
 

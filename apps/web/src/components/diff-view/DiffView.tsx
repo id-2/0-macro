@@ -6,6 +6,7 @@
  * host puts them inside `Root`.
  */
 
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { createRenderQueue } from '@app/lib/utils/create-render-queue';
 import {
@@ -58,6 +59,7 @@ import { StatusLetter } from './StatusLetter';
 
 type DiffViewContextValue = {
   entries: Accessor<DiffEntry[]>;
+  patch: Accessor<string>;
   ready: Accessor<boolean>;
   diffStyle: Accessor<DiffStyle>;
   themeType: Accessor<ThemeType>;
@@ -116,6 +118,7 @@ function Root(
   });
   const view: DiffViewContextValue = {
     entries,
+    patch,
     ready: () => parsed()?.patch === patch(),
     diffStyle: () => props.diffStyle,
     themeType: createThemeType(),
@@ -659,37 +662,49 @@ function Stack(props: DiffListProps) {
                                 when={!diffWaitsForWorkers(diff())}
                                 fallback={<BodySkeleton path={path()} />}
                               >
-                                <PierreFileDiff
-                                  path={path()}
-                                  diff={diff()}
-                                  diffStyle={view.diffStyle()}
-                                  themeType={view.themeType()}
-                                  annotations={props.annotations?.(entry) ?? []}
-                                  renderAnnotation={(key) =>
-                                    props.renderAnnotation?.(entry, key)
-                                  }
-                                  selection={selection()}
-                                  onSelectLines={props.onSelectLines}
-                                  unsafeCSS={props.unsafeCSS}
-                                  hunkSeparators={props.hunkSeparators}
-                                  virtualizer={
-                                    needsLineWindowing(diff())
-                                      ? virtualizer
-                                      : undefined
-                                  }
-                                  workers={
-                                    needsLineWindowing(diff())
-                                      ? workerPool()
-                                      : undefined
-                                  }
-                                  ref={(handle) => {
-                                    const key = path();
-                                    diffHandles.set(key, handle);
-                                    onCleanup(() => {
-                                      if (diffHandles.get(key) === handle)
-                                        diffHandles.delete(key);
-                                    });
+                                <ExclusiveSlot
+                                  slot="diff-renderer"
+                                  props={{
+                                    path: path(),
+                                    patch: view.patch(),
+                                    diffStyle: view.diffStyle(),
                                   }}
+                                  builtin={() => (
+                                    <PierreFileDiff
+                                      path={path()}
+                                      diff={diff()}
+                                      diffStyle={view.diffStyle()}
+                                      themeType={view.themeType()}
+                                      annotations={
+                                        props.annotations?.(entry) ?? []
+                                      }
+                                      renderAnnotation={(key) =>
+                                        props.renderAnnotation?.(entry, key)
+                                      }
+                                      selection={selection()}
+                                      onSelectLines={props.onSelectLines}
+                                      unsafeCSS={props.unsafeCSS}
+                                      hunkSeparators={props.hunkSeparators}
+                                      virtualizer={
+                                        needsLineWindowing(diff())
+                                          ? virtualizer
+                                          : undefined
+                                      }
+                                      workers={
+                                        needsLineWindowing(diff())
+                                          ? workerPool()
+                                          : undefined
+                                      }
+                                      ref={(handle) => {
+                                        const key = path();
+                                        diffHandles.set(key, handle);
+                                        onCleanup(() => {
+                                          if (diffHandles.get(key) === handle)
+                                            diffHandles.delete(key);
+                                        });
+                                      }}
+                                    />
+                                  )}
                                 />
                               </Show>
                             )}

@@ -204,3 +204,53 @@ fn cleanup_revoke_stops_requests_and_delete_data_clears_readings() {
     assert_eq!(removed, 2);
     assert!(ProviderLimits::list_readings(&host).is_empty());
 }
+
+#[test]
+fn parses_rate_limit_headers_and_summarizes_without_averaging() {
+    let openai = parse_rate_limit_headers(
+        &RateLimitHeaderSample {
+            provider: "openai".to_owned(),
+            headers: vec![
+                ("x-ratelimit-limit-requests".to_owned(), "100".to_owned()),
+                ("x-ratelimit-remaining-requests".to_owned(), "15".to_owned()),
+                (
+                    "x-ratelimit-reset-requests".to_owned(),
+                    "2027-01-01T12:00:00Z".to_owned(),
+                ),
+            ],
+            observed_at: "2027-01-01T10:00:00Z".to_owned(),
+        },
+        80,
+    );
+    assert_eq!(openai.status, ReadingStatus::Ok);
+    assert_eq!(openai.level, QuotaLevel::Warn);
+    assert_eq!(openai.windows[0].remaining_percent, Some(15));
+    assert_eq!(openai.windows[0].used_percent, Some(85));
+
+    let anthropic_missing = parse_rate_limit_headers(
+        &RateLimitHeaderSample {
+            provider: "anthropic".to_owned(),
+            headers: vec![(
+                "anthropic-ratelimit-requests-limit".to_owned(),
+                "0".to_owned(),
+            )],
+            observed_at: "2027-01-01T10:00:00Z".to_owned(),
+        },
+        80,
+    );
+    assert_eq!(anthropic_missing.status, ReadingStatus::Unknown);
+    assert_eq!(anthropic_missing.level, QuotaLevel::Unknown);
+    assert_eq!(anthropic_missing.windows[0].remaining_percent, None);
+
+    let specs = default_collector_specs();
+    assert!(
+        specs
+            .iter()
+            .any(|s| s.provider == "deepseek" && s.requires_secret_ref)
+    );
+    let summary = summarize_readings(&[openai, anthropic_missing]);
+    assert_eq!(summary.total, 2);
+    assert_eq!(summary.warn, 1);
+    assert_eq!(summary.unknown, 1);
+    assert_eq!(summary.normal, 0);
+}

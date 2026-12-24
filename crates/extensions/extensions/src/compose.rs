@@ -50,6 +50,7 @@ pub mod agent;
 pub mod agent_context;
 pub mod catalog_loader;
 pub mod dispatch;
+pub mod executor_gateway;
 pub mod http;
 pub mod maintenance;
 pub mod tool_gate;
@@ -506,6 +507,8 @@ pub struct Platform {
     consent: Arc<ConsentService>,
     rights: Arc<dyn CallerRights>,
     in_flight: Arc<InFlightRegistry>,
+    executor_channel: Arc<dyn ExecutorChannel>,
+    resource_observer: Arc<dyn ResourceObserver>,
     clock: Arc<dyn Clock>,
 }
 
@@ -571,8 +574,22 @@ impl Platform {
             consent,
             rights,
             in_flight,
+            executor_channel: Arc::new(NoExecutorChannel),
+            resource_observer: Arc::new(NoResourceObserver),
             clock,
         }
+    }
+
+    /// Attach the runtime gateway executor channel and second-path resource observer.
+    #[must_use]
+    pub fn with_executor(
+        mut self,
+        channel: Arc<dyn ExecutorChannel>,
+        observer: Arc<dyn ResourceObserver>,
+    ) -> Self {
+        self.executor_channel = channel;
+        self.resource_observer = observer;
+        self
     }
 
     /// The pool.
@@ -630,14 +647,14 @@ impl Platform {
         &self.in_flight
     }
 
-    /// Lease engine over the platform's store, authority, and clock.
+    /// Lease engine over the platform's store, authority, executor gateway, and clock.
     #[must_use]
     pub fn leases(&self) -> LeaseService {
         LeaseService::new(LeasePorts {
             store: Arc::new(self.authority.clone()),
             installs: Arc::new(self.store.clone()),
-            executor: Arc::new(NoExecutorChannel),
-            observer: Arc::new(NoResourceObserver),
+            executor: Arc::clone(&self.executor_channel),
+            observer: Arc::clone(&self.resource_observer),
             audit: Arc::new(self.authority.clone()),
             clock: Arc::clone(&self.clock),
         })
@@ -687,5 +704,14 @@ impl Platform {
     #[must_use]
     pub fn tool_decision(self: &Arc<Self>) -> Arc<dyn HostToolDecision> {
         Arc::new(tool_gate::ToolGate::new(self.clone()))
+    }
+
+    /// [`Self::tool_decision`] wired to a dynamic `beforeToolCallAdvisor` source.
+    #[must_use]
+    pub fn tool_decision_with_advisor_source(
+        self: &Arc<Self>,
+        source: Arc<dyn tool_gate::AdvisorSource>,
+    ) -> Arc<dyn HostToolDecision> {
+        Arc::new(tool_gate::ToolGate::new(self.clone()).with_advisor_source(source))
     }
 }
