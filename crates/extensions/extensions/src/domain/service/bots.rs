@@ -214,7 +214,8 @@ where
         progress.existing_bot = self
             .existing_bot(tx, installer, &actor.user_id, &release.package_id)
             .await?;
-        if progress.existing_bot.is_some() {
+        if let Some(bot_id) = progress.existing_bot {
+            tracing::info!(%bot_id, "the person already has the bot of this template");
             return Ok(());
         }
 

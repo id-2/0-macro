@@ -628,7 +628,7 @@ pub struct ApplyOutcome {
     pub restart: RestartScope,
     /// Active release after the operation, when installed.
     pub active_version: Option<String>,
-    /// The bot the operation created.
+    /// The bot created or reused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot_id: Option<Uuid>,
 }

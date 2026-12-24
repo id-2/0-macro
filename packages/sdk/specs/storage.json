@@ -62358,7 +62358,7 @@
           "botId": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "The bot the operation created."
+            "description": "The bot created or reused."
           },
           "changed": {
             "type": "boolean",

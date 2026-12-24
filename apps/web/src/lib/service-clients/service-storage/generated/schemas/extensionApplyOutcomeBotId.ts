@@ -6,6 +6,6 @@
  */
 
 /**
- * The bot the operation created.
+ * The bot created or reused.
  */
 export type ExtensionApplyOutcomeBotId = string | null;
