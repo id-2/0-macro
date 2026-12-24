@@ -51,7 +51,10 @@ export default function BlockCode() {
   );
   const [mode, setMode] = createSignal<CodeBlockMode>('code');
   const fileName = useBlockDocumentName();
-  const file = reportingText(documentFile(documentId), setBlockText);
+  const { file, save } = reportingText(documentFile(documentId), {
+    get: blockText,
+    set: setBlockText,
+  });
 
   createEffect(
     on(isHtmlFile, (htmlFile) => {
@@ -100,7 +103,9 @@ export default function BlockCode() {
                           readOnly={readOnly()}
                           mode={mode()}
                           onTextChange={setBlockText}
-                          onSave={(text) => saveCodeDocument(documentId, text)}
+                          onSave={(text) =>
+                            save(() => saveCodeDocument(documentId, text))
+                          }
                         />
                       }
                     >
