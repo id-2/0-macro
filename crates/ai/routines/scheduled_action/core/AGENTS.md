@@ -24,5 +24,6 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 - `ports`
 - `program_runner`: Run a routine's program: its steps in order, running code and handing off to its agent.
 - `run_lifecycle`: One run per firing, the actions a run took outside Macro, putting off a bot's run that only other runs' reservations refuse, and stopping a bot's routine that keeps failing.
+- `task_plan`: Previews a task's plan in one model call without tools: a question, a blocked reason or steps. Stores nothing.
 - `waiting_runs`: Bots' runs that wait for their owner's approval, and going on with them once it is given or too late.
 - also: `read_service`, `routine_limit`, `run_stops`, `service`, `suggestions`, `target_runner`, `target_validation`, `templates`, `trace_context`

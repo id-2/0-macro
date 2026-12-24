@@ -39,6 +39,11 @@ use crate::initiative_router::{__path_get_initiative, __path_set_initiative};
     unused_imports,
     reason = "utoipa path macros require these generated symbols in scope"
 )]
+use crate::task_plan_router::__path_preview_task_plan;
+#[expect(
+    unused_imports,
+    reason = "utoipa path macros require these generated symbols in scope"
+)]
 use crate::template_router::{
     __path_activate_template, __path_get_template, __path_share_template, __path_unshare_template,
 };
@@ -107,6 +112,7 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
         crate::suggestion_router::retire_suggestion,
         crate::suggestion_router::dismiss_suggestion,
         crate::suggestion_router::suggest_routine,
+        crate::task_plan_router::preview_task_plan,
         crate::template_router::share_template,
         crate::template_router::get_template,
         crate::template_router::unshare_template,
@@ -182,6 +188,11 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
             scheduled_action_core::drafts::progress::DraftStage,
             scheduled_action_core::drafts::progress::CheckSummary,
             scheduled_action_core::drafts::progress::StepTitle,
+            scheduled_action_core::task_plan::PreviewTaskPlanRequest,
+            scheduled_action_core::task_plan::PlanPreview,
+            scheduled_action_core::task_plan::BlockedReason,
+            scheduled_action_core::task_plan::TaskPlan,
+            scheduled_action_core::task_plan::PlanStep,
             scheduled_action_core::code_upgrade::CodeUpgrade,
             scheduled_action_core::knob_entities::UnusableKnob,
             scheduled_action_core::code_upgrade::UpgradeOutcome,

@@ -29,6 +29,7 @@ pub mod sponsorship;
 pub mod suggestions;
 pub mod target_runner;
 pub mod target_validation;
+pub mod task_plan;
 pub mod templates;
 
 pub mod trace_context;

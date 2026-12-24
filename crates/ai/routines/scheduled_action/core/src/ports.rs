@@ -694,12 +694,13 @@ pub trait DraftHandBacks: Send + Sync + 'static {
     async fn stale(&self, before: DateTime<Utc>, limit: u16) -> Result<Vec<StaleDraft>>;
 }
 
-/// The fast model a routine draft finds its items with, admitted and billed
-/// as the person's automation usage. Object-safe (`async_trait`): the drafter holds
-/// it erased.
+/// The fast model a routine draft finds its items with and a task's plan is
+/// previewed with, admitted and billed as the person's automation usage. Its
+/// calls carry no tools. Object-safe (`async_trait`): its callers hold it
+/// erased.
 #[async_trait::async_trait]
 pub trait DraftModel: Send + Sync + 'static {
-    /// Admit `owner`'s usage for one draft, before its first call.
+    /// Admit `owner`'s usage for one draft or preview, before its first call.
     async fn admit(
         &self,
         owner: &RoxUserIdStr<'static>,

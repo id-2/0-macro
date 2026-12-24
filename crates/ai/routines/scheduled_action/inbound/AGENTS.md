@@ -13,5 +13,6 @@ The inbound adapters: HTTP routes, AI tools, workers and listeners that drive th
 - `kafka_consumer`: Durable event intake, independent of routine execution.
 - `suggestion_router`
 - `task_dates`: Routines' "Task is due" and "Task starts" triggers: each task date the timer fires enters event admission as a…
+- `task_plan_router`: Previews a task's plan when a person asks for one.
 - `template_router`
 - `swagger`

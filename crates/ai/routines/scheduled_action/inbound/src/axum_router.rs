@@ -40,6 +40,7 @@ use scheduled_action_core::sponsorship::{
     SponsorshipView,
 };
 use scheduled_action_core::target_validation::TargetValidationError;
+use scheduled_action_core::task_plan::TaskPlanError;
 use scheduled_action_core::templates::TemplateInputError;
 use scheduled_action_core::usage::UsageRequestError;
 use serde::{Deserialize, Serialize};
@@ -1600,6 +1601,15 @@ impl IntoResponse for ScheduledActionApiError {
         }
         if let Some(draft) = error.downcast_ref::<InvalidDraft>() {
             return (StatusCode::BAD_REQUEST, draft.to_string()).into_response();
+        }
+        if let Some(plan) = error.downcast_ref::<TaskPlanError>() {
+            let status = match plan {
+                TaskPlanError::InvalidTask(_) => StatusCode::BAD_REQUEST,
+                TaskPlanError::ModelUnavailable | TaskPlanError::InvalidAnswer(_) => {
+                    StatusCode::BAD_GATEWAY
+                }
+            };
+            return (status, plan.to_string()).into_response();
         }
         if let Some(job) = error.downcast_ref::<DraftJobError>() {
             let status = match job {
