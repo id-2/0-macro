@@ -1,7 +1,8 @@
-"""Unit and integration tests for workspace path validation, guardrails, and run-agent-worker.sh."""
+"""Tests for path validation, guardrails, run-agent-worker.sh, and the review and release sequence."""
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import stat
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,6 +21,7 @@ if TESTS_DIR not in sys.path:
 from rox_automation.config import Config
 from rox_automation.github_client import GitHubClient
 from rox_automation.linear_client import LinearClient
+from rox_automation.review_gate import PRIVACY_CHECK_NAME, evaluate, main as review_gate_main
 from rox_automation.state import AutomationStore
 from rox_automation.worker import (
     REPO_BRAND_CHECK_CMD,
@@ -544,6 +547,233 @@ class AgentWorkerRunnerScriptTests(unittest.TestCase):
             self.assertIn("Implemented kb answer helper", outcome.summary)
             self.assertIn("authorized human status synchronization", outcome.summary)
             self.assertEqual(len(fake_gh.ready_nodes), 1)
+
+
+HEAD_A, HEAD_B, MERGE_SHA = "a" * 40, "b" * 40, "c" * 40
+
+
+class FakeReviewGitHub(FakeGitHub):
+    """One approved PR with passing checks on HEAD_A; tests change what GitHub reports."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.pull = {
+            "number": 7,
+            "state": "open",
+            "draft": False,
+            "merged": False,
+            "merged_at": None,
+            "merge_commit_sha": "d" * 40,
+            "user": {"login": "rox-worker"},
+            "head": {
+                "sha": HEAD_A,
+                "ref": "rox/change/one",
+                "repo": {"full_name": "id-2/0-macro"},
+            },
+            "base": {"ref": "main", "repo": {"full_name": "id-2/0-macro"}},
+        }
+        self.statuses = {HEAD_A: [self.status("success")]}
+        self.runs = {HEAD_A: [self.run(1, "success")]}
+        self.reviews = [self.review("APPROVED")]
+        self.after_reviews = lambda: None
+
+    @staticmethod
+    def status(
+        state: str,
+        creator: str = "github-actions[bot]",
+        at: str = "2026-01-01T10:00:00Z",
+    ) -> dict:
+        return {
+            "context": "CI gate",
+            "state": state,
+            "creator": {"login": creator},
+            "created_at": at,
+        }
+
+    @staticmethod
+    def run(
+        run_id: int,
+        conclusion: str | None,
+        *,
+        head: str = HEAD_A,
+        app: str = "github-actions",
+        at: str = "2026-01-01T10:00:00Z",
+    ) -> dict:
+        return {
+            "id": run_id,
+            "name": PRIVACY_CHECK_NAME,
+            "head_sha": head,
+            "app": {"slug": app},
+            "started_at": at,
+            "status": "completed" if conclusion else "queued",
+            "conclusion": conclusion,
+            "completed_at": at if conclusion else None,
+        }
+
+    @staticmethod
+    def review(
+        state: str,
+        login: str = "reviewer",
+        head: str = HEAD_A,
+        at: str = "2026-01-01T11:00:00Z",
+    ) -> dict:
+        return {
+            "state": state,
+            "user": {"login": login},
+            "commit_id": head,
+            "submitted_at": at,
+            "author_association": "COLLABORATOR",
+        }
+
+    def merge(self) -> None:
+        self.pull.update(
+            state="closed",
+            merged=True,
+            merged_at="2026-01-01T12:00:00Z",
+            merge_commit_sha=MERGE_SHA,
+        )
+
+    def __call__(self, method, path, body):
+        if method == "GET" and path.endswith("/pulls/7"):
+            return json.loads(json.dumps(self.pull))
+        if method == "GET" and "/pulls/7/reviews" in path:
+            reviews = list(self.reviews)
+            self.after_reviews()
+            return reviews
+        if method == "GET" and "/statuses" in path:
+            return self.statuses.get(path.split("/commits/")[1][:40], [])
+        if method == "GET" and "/check-runs" in path:
+            runs = self.runs.get(path.split("/commits/")[1][:40], [])
+            return {"total_count": len(runs), "check_runs": runs}
+        return super().__call__(method, path, body)
+
+
+class ReviewGateTests(unittest.TestCase):
+    def _evaluate(self, github: FakeReviewGitHub, **kwargs):
+        client = GitHubClient("id-2/0-macro", "t", transport=github)
+        return evaluate(client, 7, reviewers=("reviewer", "rox-worker"), **kwargs)
+
+    def test_receipt_records_the_exact_head_and_completed_checks(self) -> None:
+        receipt = self._evaluate(FakeReviewGitHub(), expected_head=HEAD_A)
+        self.assertTrue(receipt.passed, receipt.blockers)
+        self.assertEqual(receipt.head_sha, HEAD_A)
+        self.assertEqual({check.head_sha for check in receipt.checks}, {HEAD_A})
+        self.assertTrue(all(check.completed_at for check in receipt.checks))
+
+    def test_pass_on_an_older_head_cannot_unlock_a_new_head(self) -> None:
+        github = FakeReviewGitHub()
+        github.pull["head"]["sha"] = HEAD_B
+        receipt = self._evaluate(github, expected_head=HEAD_A)
+        self.assertEqual(receipt.head_sha, HEAD_B)
+        self.assertEqual(
+            receipt.blockers,
+            (
+                "head_changed",
+                "check:CI gate:missing",
+                f"check:{PRIVACY_CHECK_NAME}:missing",
+                "stale_review",
+            ),
+        )
+
+    def test_only_a_completed_trusted_success_counts(self) -> None:
+        make = FakeReviewGitHub
+        cases = {
+            "status missing": ([], None),
+            "status pending": ([make.status("pending")], None),
+            "status failed": ([make.status("failure")], None),
+            "newer status pending": (
+                [make.status("pending"), make.status("success")],
+                None,
+            ),
+            "status set by a person": (
+                [make.status("success", creator="rox-worker")],
+                None,
+            ),
+            "run missing": (None, []),
+            "run never started": (None, [make.run(1, None)]),
+            "run failed": (None, [make.run(1, "failure")]),
+            "run skipped": (None, [make.run(1, "skipped")]),
+            "newer run failed": (
+                None,
+                [make.run(2, "failure"), make.run(1, "success")],
+            ),
+            "run by another app": (None, [make.run(1, "success", app="other-app")]),
+            "run on another head": (None, [make.run(1, "success", head=HEAD_B)]),
+        }
+        for name, (statuses, runs) in cases.items():
+            with self.subTest(name):
+                github = FakeReviewGitHub()
+                if statuses is not None:
+                    github.statuses[HEAD_A] = statuses
+                if runs is not None:
+                    github.runs[HEAD_A] = runs
+                self.assertEqual(len(self._evaluate(github).blockers), 1)
+
+        github = FakeReviewGitHub()
+        github.runs[HEAD_A] = [github.run(1, "failure"), github.run(2, "success")]
+        self.assertTrue(self._evaluate(github).passed)
+
+    def test_review_must_be_independent_current_and_undisputed(self) -> None:
+        review = FakeReviewGitHub.review
+        cases = {
+            "stale_review": [review("APPROVED", head=HEAD_B)],
+            "no_independent_approval": [
+                review("APPROVED", login="rox-worker"),
+                review("APPROVED", login="stranger"),
+            ],
+            "changes_requested": [
+                review("APPROVED"),
+                review("CHANGES_REQUESTED", login="second", head=HEAD_B),
+            ],
+        }
+        for blocker, reviews in cases.items():
+            with self.subTest(blocker):
+                github = FakeReviewGitHub()
+                github.reviews = reviews
+                self.assertEqual(self._evaluate(github).blockers, (blocker,))
+
+        github = FakeReviewGitHub()
+        github.reviews = [review("APPROVED"), review("DISMISSED")]
+        self.assertEqual(self._evaluate(github).blockers, ("no_independent_approval",))
+        github.reviews = [
+            review("CHANGES_REQUESTED"),
+            review("APPROVED"),
+            review("COMMENTED"),
+        ]
+        self.assertTrue(self._evaluate(github).passed)
+
+    def test_push_during_the_read_blocks(self) -> None:
+        github = FakeReviewGitHub()
+        github.after_reviews = lambda: github.pull["head"].update(sha=HEAD_B)
+        self.assertEqual(self._evaluate(github).blockers, ("changed_while_reading",))
+
+    def test_evidence_that_appeared_after_the_merge_does_not_count(self) -> None:
+        later = "2026-01-01T13:00:00Z"
+        github = FakeReviewGitHub()
+        github.merge()
+        self.assertTrue(self._evaluate(github).passed)
+
+        github.statuses[HEAD_A] = [github.status("success", at=later)]
+        github.runs[HEAD_A] = [github.run(1, "success", at=later)]
+        github.reviews = [github.review("APPROVED", at=later)]
+        self.assertEqual(
+            self._evaluate(github).blockers,
+            (
+                "check:CI gate:missing",
+                f"check:{PRIVACY_CHECK_NAME}:missing",
+                "no_independent_approval",
+            ),
+        )
+
+    def test_unreadable_github_answer_is_a_failed_receipt(self) -> None:
+        output = io.StringIO()
+        with patch.object(
+            GitHubClient, "_request", side_effect=RuntimeError("private detail")
+        ), redirect_stdout(output):
+            self.assertEqual(review_gate_main(["--pr", "7"]), 1)
+        self.assertEqual(
+            json.loads(output.getvalue())["blockers"], ["unreadable:RuntimeError"]
+        )
 
 
 if __name__ == "__main__":

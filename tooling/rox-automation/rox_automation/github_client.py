@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
@@ -120,6 +121,27 @@ class GitHubClient:
             draft=res.get("draft") is True,
             state=res.get("state") or "",
         )
+
+    def get_pull_request(self, pr_number: int) -> dict[str, Any]:
+        return self._request("GET", f"/repos/{self.repo}/pulls/{pr_number}")
+
+    def list_reviews(self, pr_number: int) -> list[dict[str, Any]]:
+        """Every review, oldest first. A partial list could hide a newer change request."""
+        reviews: list[dict[str, Any]] = []
+        for page in range(1, 11):
+            batch = self._request("GET", f"/repos/{self.repo}/pulls/{pr_number}/reviews?per_page=100&page={page}")
+            reviews += batch
+            if len(batch) < 100:
+                return reviews
+        raise RuntimeError("Pull request has too many reviews to read")
+
+    def list_statuses(self, sha: str) -> list[dict[str, Any]]:
+        """The newest 100 commit statuses, newest first."""
+        return self._request("GET", f"/repos/{self.repo}/commits/{sha}/statuses?per_page=100")
+
+    def list_check_runs(self, sha: str, name: str) -> dict[str, Any]:
+        query = urllib.parse.urlencode({"check_name": name, "per_page": 100})
+        return self._request("GET", f"/repos/{self.repo}/commits/{sha}/check-runs?{query}")
 
     def update_pull_request(self, pr_number: int, *, title: str | None = None, body: str | None = None) -> GitHubPR:
         payload: dict[str, Any] = {}
