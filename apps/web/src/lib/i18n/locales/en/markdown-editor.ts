@@ -207,6 +207,12 @@ export default {
     'The block moved, but its permanent link still points here.',
   outlinePermalinkCopyFailed: 'Could not copy the permanent link.',
   outlinePermalinkFailed: 'Could not create a permanent link. Try again.',
+  quoteCard: 'Save as quote card',
+  quoteCardShort: 'Quote card',
+  quoteCardSaved: 'Quote card saved to the Knowledge Base',
+  quoteCardOpen: 'Open card',
+  quoteCardFailed: 'Could not save the quote card. Try again.',
+  quoteCardUnsupported: 'Select text in a paragraph, heading, quote or list.',
   blockLinkMissing: 'Block not found',
   blockLinkMissingDetail:
     'This block does not exist or you do not have access to its document.',
