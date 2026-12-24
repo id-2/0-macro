@@ -11,6 +11,8 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
+mod capacity;
+
 const CONCURRENT_RUNS: u16 = 2;
 
 #[derive(Clone)]
