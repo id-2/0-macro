@@ -710,6 +710,10 @@ pub struct KbRecordDetail {
     pub capture_source: CaptureSource,
     /// Origin URL when captured from the web.
     pub source_url: Option<String>,
+    /// Document object (block) this record quotes, for its permanent link. Absent when the block
+    /// is gone or the caller cannot view the document that holds it.
+    #[serde(default)]
+    pub source_object_id: Option<Uuid>,
     /// Structured provenance metadata (`png` dimensions, clipper metadata, etc.).
     pub source_meta: serde_json::Value,
     /// Parsed `.eml` headers and body when `file_type == "eml"`.
@@ -931,6 +935,10 @@ pub struct CreateKbRecordCommand {
     /// Optional 1536-dim embedding vector.
     #[serde(default)]
     pub embedding: Option<Vec<f32>>,
+    /// Registered document object (block) this record quotes. The caller must be able to view the
+    /// document that holds it.
+    #[serde(default)]
+    pub source_object_id: Option<Uuid>,
 }
 
 /// Command to update, rename, or file/move a KB record.

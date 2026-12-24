@@ -7073,6 +7073,11 @@ export type CreateKbRecordCommand = {
      */
     rawEml?: string | null;
     /**
+     * Registered document object (block) this record quotes. The caller must be able to view the
+     * document that holds it.
+     */
+    sourceObjectId?: string | null;
+    /**
      * Origin URL (for Web Clipper payloads).
      */
     sourceUrl?: string | null;
@@ -18356,6 +18361,11 @@ export type KbRecordDetail = {
      * Structured provenance metadata (`png` dimensions, clipper metadata, etc.).
      */
     sourceMeta: unknown;
+    /**
+     * Document object (block) this record quotes, for its permanent link. Absent when the block
+     * is gone or the caller cannot view the document that holds it.
+     */
+    sourceObjectId?: string | null;
     /**
      * Origin URL when captured from the web.
      */

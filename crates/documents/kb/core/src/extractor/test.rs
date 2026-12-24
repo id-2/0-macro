@@ -31,6 +31,7 @@ Please review rox://kb/01950000-0000-7000-8000-000000000001 and <m-document-ment
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     };
 
     let extracted = extract_payload(&cmd).expect("eml should extract");
@@ -78,6 +79,7 @@ fn extracts_pdf_literal_text_and_png_dimensions() {
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     };
     let extracted_pdf = extract_payload(&pdf_cmd).expect("pdf should extract");
     assert_eq!(extracted_pdf.file_type, "pdf");
@@ -109,6 +111,7 @@ fn extracts_pdf_literal_text_and_png_dimensions() {
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     };
     let extracted_png = extract_payload(&png_cmd).expect("png should extract");
     assert_eq!(extracted_png.source_meta["width"], 1280);
@@ -135,6 +138,7 @@ fn strips_html_for_web_clipper_and_rejects_legacy_uris() {
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     };
     let extracted = extract_payload(&cmd).expect("html should extract");
     assert_eq!(extracted.extracted_text, "Clean Room HNSW & GIN");
@@ -189,6 +193,7 @@ Content-Type: text/html; charset=utf-8\r\n\
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     };
     let eml_out = extract_payload(&eml_cmd).expect("nested multipart eml");
     assert!(eml_out.extracted_text.contains("Nested plain text body."));
@@ -216,6 +221,7 @@ Content-Type: text/html; charset=utf-8\r\n\
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     };
     let html_out = extract_payload(&html_cmd).expect("html extraction");
     assert_eq!(html_out.mentioned_document_ids, vec!["doc-mentioned"]);
@@ -253,9 +259,13 @@ Content-Type: text/html; charset=utf-8\r\n\
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     };
     let wrap_out = extract_payload(&wrap_cmd).expect("wrap extract");
     assert_eq!(wrap_out.name, "");
+    // The text is searchable but never stored over the document's own content.
+    assert_eq!(wrap_out.extracted_text, "extra notes");
+    assert!(wrap_out.raw_bytes.is_empty());
 }
 
 #[test]
@@ -283,6 +293,7 @@ fn enforces_payload_field_and_pdf_decompression_bounds() {
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     })
     .expect_err("oversized contentBase64 must fail");
     assert!(
@@ -312,6 +323,7 @@ fn enforces_payload_field_and_pdf_decompression_bounds() {
         group_id: None,
         tags: vec![],
         embedding: None,
+        source_object_id: None,
     })
     .expect_err("oversized rawEml alongside valid contentBase64 must fail");
     assert!(mixed_err.to_string().contains("rawEml exceeds"));

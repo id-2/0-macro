@@ -214,6 +214,7 @@ impl KbRepository for FakeRepo {
             inbox_state: summary.inbox_state,
             capture_source: summary.capture_source,
             source_url: summary.source_url.clone(),
+            source_object_id: cmd.source_object_id,
             source_meta: extracted.source_meta.clone(),
             eml_headers: None,
             byte_size: summary.byte_size,
@@ -829,6 +830,7 @@ async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
