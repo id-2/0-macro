@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 271
 title: "fix(web): make the web app and marketing site build again"
 date: 2026-12-24
 area: "web"
@@ -17,7 +17,7 @@ source: written
 
 # fix(web): make the web app and marketing site build again
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#271](https://github.com/id-2/0-macro/pull/271).
 
 ## Symptom
 
