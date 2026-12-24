@@ -32,11 +32,27 @@ class TaskRecord:
     updated_at: float
 
 
+@dataclass(frozen=True)
+class ReviewStep:
+    canonical_key: str
+    state: str
+    reason: Optional[str]
+    pr_number: Optional[int]
+    branch_name: Optional[str]
+    head_sha: Optional[str]
+    merge_sha: Optional[str]
+
+
+# A step in any other state holds the next task.
+CLOSED_REVIEW_STATES = "('released', 'dismissed')"
+
+
 class AutomationStore:
     """Thread-safe SQLite store guaranteeing idempotent event ingestion and single-worker locks."""
 
-    def __init__(self, db_path: str) -> None:
+    def __init__(self, db_path: str, *, review_sequence: bool = False) -> None:
         self.db_path = db_path
+        self.review_sequence = review_sequence
         if db_path != ":memory:":
             db = Path(db_path)
             db.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +109,18 @@ class AutomationStore:
                 canonical_key TEXT PRIMARY KEY REFERENCES canonical_tasks(canonical_key),
                 token TEXT NOT NULL UNIQUE,
                 candidate_number INTEGER
+            );
+
+            CREATE TABLE IF NOT EXISTS review_steps (
+                canonical_key TEXT PRIMARY KEY REFERENCES canonical_tasks(canonical_key),
+                state TEXT NOT NULL,
+                reason TEXT,
+                pr_number INTEGER,
+                branch_name TEXT,
+                head_sha TEXT,
+                merge_sha TEXT UNIQUE,
+                receipt TEXT,
+                updated_at REAL NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS kv_state (
@@ -408,6 +436,11 @@ class AutomationStore:
                 "WHERE status = 'publishing' OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at > ?))",
                 (now,),
             ).fetchone()["c"]
+            if self.review_sequence:
+                # One task at a time, and only after the previous one was released.
+                max_concurrent = 1
+                if self._open_review_row() is not None:
+                    return False
             if int(active) >= max_concurrent:
                 return False
 
@@ -433,6 +466,12 @@ class AutomationStore:
                 """,
                 (now + PUBLICATION_STEP_SECONDS, now, canonical_key, worker_id, now),
             )
+            if cur.rowcount == 1 and self.review_sequence:
+                # Hold the queue before the first remote write, so a crash cannot skip the review.
+                self._conn.execute(
+                    "INSERT INTO review_steps(canonical_key, state, updated_at) VALUES (?, 'publishing', ?)",
+                    (canonical_key, now),
+                )
             return cur.rowcount == 1
 
     def renew_publication(self, canonical_key: str, worker_id: str) -> bool:
@@ -467,7 +506,94 @@ class AutomationStore:
                 """,
                 (now, outcome, now, pr_number, now, branch_name, now, canonical_key, worker_id),
             ).fetchone()
-            return row is not None and row["status"] == outcome
+            if row is None:
+                return False
+
+            confirmed = row["status"] == outcome and outcome != "publication_uncertain"
+            self._conn.execute(
+                "UPDATE review_steps SET state = ?, pr_number = ?, branch_name = ?, updated_at = ? "
+                "WHERE canonical_key = ? AND state = 'publishing'",
+                ("awaiting_review" if confirmed else "publication_uncertain", pr_number, branch_name, now, canonical_key),
+            )
+            return row["status"] == outcome
+
+    def _open_review_row(self) -> sqlite3.Row | None:
+        return self._conn.execute(
+            f"SELECT * FROM review_steps WHERE state NOT IN {CLOSED_REVIEW_STATES} ORDER BY updated_at LIMIT 1"
+        ).fetchone()
+
+    def open_review_step(self) -> ReviewStep | None:
+        """The one published change that must be released or dismissed before the next task."""
+        with self._lock:
+            row = self._open_review_row()
+            if row is None:
+                return None
+            return ReviewStep(**{name: row[name] for name in ReviewStep.__dataclass_fields__})
+
+    def hold_review(self, canonical_key: str, reason: str) -> None:
+        """Record why the PR cannot progress and withdraw an earlier acceptance."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE review_steps SET state = 'awaiting_review', reason = ?, head_sha = NULL, receipt = NULL, "
+                "updated_at = ? WHERE canonical_key = ? AND state IN ('awaiting_review', 'accepted')",
+                (reason, time.time(), canonical_key),
+            )
+
+    def accept_review(self, canonical_key: str, head_sha: str, receipt: str) -> bool:
+        """True once per accepted head; a repeated delivery changes nothing."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "UPDATE review_steps SET state = 'accepted', reason = NULL, head_sha = ?, receipt = ?, updated_at = ? "
+                "WHERE canonical_key = ? AND (state = 'awaiting_review' OR (state = 'accepted' AND head_sha <> ?))",
+                (head_sha, receipt, time.time(), canonical_key, head_sha),
+            )
+            return cur.rowcount == 1
+
+    def claim_release(self, canonical_key: str, head_sha: str, merge_sha: str, receipt: str) -> bool:
+        """Commit the only release attempt for a merge SHA before anything starts."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "UPDATE OR IGNORE review_steps SET state = 'releasing', reason = NULL, head_sha = ?, merge_sha = ?, "
+                "receipt = ?, updated_at = ? WHERE canonical_key = ? AND state IN ('awaiting_review', 'accepted')",
+                (head_sha, merge_sha, receipt, time.time(), canonical_key),
+            )
+            return cur.rowcount == 1
+
+    def finish_release(self, canonical_key: str, merge_sha: str, failure: str | None) -> bool:
+        now = time.time()
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "UPDATE review_steps SET state = ?, reason = ?, updated_at = ? "
+                "WHERE canonical_key = ? AND merge_sha = ? AND state = 'releasing'",
+                ("release_failed" if failure else "released", failure, now, canonical_key, merge_sha),
+            )
+            if cur.rowcount == 1 and failure is None:
+                self._conn.execute(
+                    "UPDATE canonical_tasks SET status = 'released', updated_at = ? WHERE canonical_key = ?",
+                    (now, canonical_key),
+                )
+            return cur.rowcount == 1
+
+    def mark_interrupted_releases(self) -> None:
+        """At startup nothing is running, so an unfinished release has an unknown result."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE review_steps SET state = 'release_uncertain', reason = 'daemon_restarted', updated_at = ? "
+                "WHERE state = 'releasing'",
+                (time.time(),),
+            )
+
+    def dismiss_review_step(self, canonical_key: str, reason: str) -> bool:
+        """An operator's decision to go on without this change; never a running operation."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                f"UPDATE review_steps SET state = 'dismissed', reason = ?, updated_at = ? "
+                f"WHERE canonical_key = ? AND state NOT IN {CLOSED_REVIEW_STATES} AND state <> 'releasing' "
+                "AND NOT EXISTS (SELECT 1 FROM canonical_tasks AS task "
+                "WHERE task.canonical_key = review_steps.canonical_key AND task.status = 'publishing')",
+                (reason, time.time(), canonical_key),
+            )
+            return cur.rowcount == 1
 
     def renew_execution(self, canonical_key: str, worker_id: str, lease_seconds: int = 3600) -> bool:
         """Extend a live execution claim; an expired owner cannot revive it."""

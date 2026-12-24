@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import io
 import json
 import os
+import shlex
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -22,6 +26,8 @@ from rox_automation.config import Config
 from rox_automation.github_client import GitHubClient
 from rox_automation.linear_client import LinearClient
 from rox_automation.review_gate import PRIVACY_CHECK_NAME, evaluate, main as review_gate_main
+from rox_automation.review_queue import run_release_command
+from rox_automation.server import Orchestrator
 from rox_automation.state import AutomationStore
 from rox_automation.worker import (
     REPO_BRAND_CHECK_CMD,
@@ -776,5 +782,269 @@ class ReviewGateTests(unittest.TestCase):
         )
 
 
+class ReviewQueueTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.github, self.linear = FakeReviewGitHub(), FakeLinearGraphQL()
+        self.releases: list[str] = []
+        self.release_result: str | None = None
+        self.spawned: list[str] = []
+        self._delivery = 0
+        config = Config(
+            db_path=":memory:",
+            github_webhook_secret="gh-sec",
+            linear_api_key="k",
+            max_concurrent_issues=2,
+            review_sequence=True,
+            github_reviewers=("reviewer",),
+            release_cmd="unused-in-fixture",
+        )
+        self.orch = Orchestrator(
+            config,
+            linear=LinearClient("k", transport=self.linear),
+            github=GitHubClient("id-2/0-macro", "t", transport=self.github),
+            slack=FakeSlack(),
+            spawn_worker_fn=lambda task, title, spec, issue: self.spawned.append(
+                task.canonical_key
+            ),
+        )
+        self.addCleanup(self.orch.store.close)
+        self.store = self.orch.store
+        self.orch.review_queue.run_release = self._fake_release
+        self.issues = [
+            self.orch.linear.create_issue(
+                team_uuid=self.linear.team_uuid,
+                title=f"Task {n}",
+                description="Approved",
+                project_id=config.linear_project_id,
+                state_id="st-todo",
+                label_ids=["lbl-ready"],
+            )
+            for n in range(3)
+        ]
+        self.keys = [f"linear:{issue.id}" for issue in self.issues]
+
+    def _fake_release(self, config, receipt) -> str | None:
+        self.releases.append(receipt.merge_sha)
+        return self.release_result
+
+    def _publish_first(self) -> None:
+        self.assertEqual(self.orch.reconcile_once(), 1)
+        worker = self.store.find_task_by_key(self.keys[0]).worker_id
+        self.assertTrue(self.store.begin_publication(self.keys[0], worker))
+        self.assertTrue(
+            self.store.finish_publication(
+                self.keys[0],
+                worker,
+                outcome="linear_sync_required",
+                pr_number=7,
+                branch_name="rox/change/one",
+            )
+        )
+
+    def _deliver(
+        self, event: str = "pull_request", *, delivery: str | None = None, **payload
+    ) -> str:
+        self._delivery += 1
+        payload = {
+            "repository": {"full_name": "id-2/0-macro"},
+            "pull_request": {"number": 7},
+            **payload,
+        }
+        raw = json.dumps(payload).encode()
+        signature = "sha256=" + hmac.new(b"gh-sec", raw, hashlib.sha256).hexdigest()
+        code, result = self.orch.handle_github_webhook(
+            raw, signature, event, delivery or f"d-{self._delivery}"
+        )
+        self.assertEqual(code, 200)
+        for thread in threading.enumerate():
+            if thread.name == "release-step":
+                thread.join()
+        return result["status"]
+
+    def test_reviewed_merge_releases_once_and_dispatches_one_next_task_without_manual_steps(
+        self,
+    ) -> None:
+        self._publish_first()
+        self.assertEqual(self.orch.reconcile_once(), 0)
+
+        self.assertEqual(
+            self._deliver("pull_request_review", delivery="same"), "review_accepted"
+        )
+        self.assertEqual(
+            self._deliver("pull_request_review", delivery="same"), "duplicate"
+        )
+        self.assertEqual(self._deliver("pull_request_review"), "already_accepted")
+        self.assertEqual((self.releases, self.spawned), ([], self.keys[:1]))
+
+        self.github.merge()
+        self.assertEqual(self._deliver(), "release_started")
+        self.assertEqual(self._deliver(), "ignored")
+        self.assertEqual(self.orch.review_queue.advance(), "no_open_review")
+        self.assertEqual(self.orch.reconcile_once(), 0)
+        self.assertEqual(self.releases, [MERGE_SHA])
+        self.assertEqual(self.spawned, self.keys[:2])
+        self.assertEqual(self.store.find_task_by_key(self.keys[0]).status, "released")
+
+    def test_unaccepted_review_states_hold_the_queue(self) -> None:
+        self._publish_first()
+        review = self.github.review
+        self.assertEqual(self._deliver(), "review_accepted")
+
+        self.github.reviews = [review("APPROVED"), review("CHANGES_REQUESTED")]
+        self.assertEqual(self._deliver("pull_request_review"), "review_blocked")
+        self.assertEqual(self.store.open_review_step().state, "awaiting_review")
+        self.github.reviews = [review("APPROVED")]
+        self.github.pull["head"]["sha"] = HEAD_B
+        self.assertEqual(self._deliver(), "review_blocked")
+        self.assertIn("stale_review", self.store.open_review_step().reason)
+        self.github.pull["head"]["sha"] = HEAD_A
+        self.github.pull["state"] = "closed"
+        self.assertEqual(self._deliver(), "review_blocked")
+        self.assertEqual(self.store.open_review_step().reason, "closed_without_merge")
+
+        self.assertEqual(self.orch.reconcile_once(), 0)
+        self.assertEqual((self.releases, self.spawned), ([], self.keys[:1]))
+
+    def test_merge_without_passing_checks_does_not_release(self) -> None:
+        self._publish_first()
+        self.github.statuses[HEAD_A] = []
+        self.github.merge()
+        self.assertEqual(self._deliver(), "review_blocked")
+        self.assertEqual(self.orch.reconcile_once(), 0)
+        self.assertEqual(self.releases, [])
+
+    def test_hold_added_after_publication_stops_the_release(self) -> None:
+        self._publish_first()
+        self.github.merge()
+        self.linear.issues[self.issues[0].id]["labels"]["nodes"].append(
+            {"id": "lbl-nh", "name": "needs-human"}
+        )
+        self.assertEqual(self._deliver(), "review_blocked")
+        self.assertEqual(self.store.open_review_step().reason, "task_needs_human")
+        self.assertEqual(self.releases, [])
+
+    def test_failed_release_is_not_repeated_and_waits_for_an_operator(self) -> None:
+        self._publish_first()
+        self.github.merge()
+        self.release_result = "verification_mismatch"
+        self.assertEqual(self._deliver(), "release_started")
+        self.assertEqual(self._deliver(), "release_failed")
+        self.assertEqual(self.orch.reconcile_once(), 0)
+        self.assertEqual(self.releases, [MERGE_SHA])
+
+        self.assertTrue(self.store.dismiss_review_step(self.keys[0], "rolled back"))
+        self.assertEqual(self.orch.reconcile_once(), 1)
+        self.assertEqual(self.spawned, self.keys[:2])
+
+    def test_restart_during_a_release_never_starts_it_again(self) -> None:
+        self._publish_first()
+        self.github.merge()
+        self.assertTrue(self.store.claim_release(self.keys[0], HEAD_A, MERGE_SHA, "{}"))
+        self.assertFalse(
+            self.store.claim_release(self.keys[0], HEAD_A, MERGE_SHA, "{}")
+        )
+        self.assertFalse(self.store.dismiss_review_step(self.keys[0], "still running"))
+        self.store.mark_interrupted_releases()
+        self.assertEqual(self._deliver(), "release_uncertain")
+        self.assertEqual(self.orch.reconcile_once(), 0)
+        self.assertEqual(self.releases, [])
+
+    def test_one_merge_sha_is_released_for_one_task_only(self) -> None:
+        self._publish_first()
+        self.assertTrue(self.store.claim_release(self.keys[0], HEAD_A, MERGE_SHA, "{}"))
+        self.assertTrue(self.store.finish_release(self.keys[0], MERGE_SHA, None))
+        self.assertEqual(self.orch.reconcile_once(), 1)
+        worker = self.store.find_task_by_key(self.keys[1]).worker_id
+        self.store.begin_publication(self.keys[1], worker)
+        self.store.finish_publication(
+            self.keys[1], worker, outcome="in_review", pr_number=8, branch_name="two"
+        )
+        self.assertFalse(
+            self.store.claim_release(self.keys[1], HEAD_B, MERGE_SHA, "{}")
+        )
+
+    def test_unconfirmed_publication_holds_the_queue(self) -> None:
+        self.assertEqual(self.orch.reconcile_once(), 1)
+        worker = self.store.find_task_by_key(self.keys[0]).worker_id
+        self.store.begin_publication(self.keys[0], worker)
+        self.store.finish_publication(
+            self.keys[0],
+            worker,
+            outcome="publication_uncertain",
+            pr_number=7,
+            branch_name="rox/change/one",
+        )
+        self.assertEqual(self._deliver(), "publication_uncertain")
+        self.assertEqual(self.orch.reconcile_once(), 0)
+
+    def test_failed_read_can_be_redelivered(self) -> None:
+        self._publish_first()
+        with patch.object(
+            self.github, "after_reviews", side_effect=RuntimeError("GitHub unavailable")
+        ):
+            with self.assertRaises(RuntimeError):
+                self._deliver(delivery="retry")
+        self.assertEqual(self._deliver(delivery="retry"), "review_accepted")
+
+    def test_sequence_requires_reviewers_and_a_release_command(self) -> None:
+        for env in (
+            {},
+            {"GITHUB_REVIEWERS": "reviewer"},
+            {"ROX_RELEASE_CMD": "release"},
+        ):
+            with self.subTest(env=env), self.assertRaises(ValueError):
+                Config.from_env({"ROX_REVIEW_SEQUENCE": "true", **env})
+        self.assertFalse(Config.from_env({}).review_sequence)
+
+
+class ReleaseCommandTests(unittest.TestCase):
+    def _run(self, script: str, timeout: int = 30) -> str | None:
+        config = Config(
+            release_cmd=shlex.join([sys.executable, "-c", script]),
+            release_timeout_seconds=timeout,
+        )
+        github = FakeReviewGitHub()
+        github.merge()
+        receipt = evaluate(
+            GitHubClient("id-2/0-macro", "t", transport=github),
+            7,
+            reviewers=("reviewer",),
+        )
+        return run_release_command(config, receipt)
+
+    def test_only_a_verified_result_for_the_merge_sha_succeeds(self) -> None:
+        script = (
+            "import json, os\n"
+            "assert 'GITHUB_TOKEN' not in os.environ\n"
+            "sha = os.environ['ROX_RELEASE_SHA']\n"
+            "result = {'phase': 'verified', 'publicationPhase': 'published', 'sha': sha, 'servedSha': sha}\n"
+            "print('build log')\n"
+        )
+        with patch.dict(os.environ, {"GITHUB_TOKEN": "daemon-token"}):
+            self.assertIsNone(self._run(script + "print(json.dumps(result))"))
+        self.assertEqual(
+            self._run(
+                script + "result['servedSha'] = 'd' * 40; print(json.dumps(result))"
+            ),
+            "verification_mismatch",
+        )
+        self.assertEqual(
+            self._run(script + "del result['servedSha']; print(json.dumps(result))"),
+            "verification_mismatch",
+        )
+        self.assertEqual(
+            self._run(
+                script
+                + "result['publicationPhase'] = 'rolled_back'; print(json.dumps(result))"
+            ),
+            "verification_failed",
+        )
+        self.assertEqual(self._run("pass"), "verification_missing")
+        self.assertEqual(self._run("raise SystemExit(3)"), "release_exit_3")
+
+    def test_timeout_stops_the_release_process(self) -> None:
+        self.assertEqual(
+            self._run("import signal; signal.pause()", timeout=1), "release_timed_out"
+        )
 if __name__ == "__main__":
     unittest.main()

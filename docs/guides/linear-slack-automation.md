@@ -25,26 +25,87 @@ Isolated Linked Git Worktree (branch from Linear `gitBranchName` off `origin/mai
 Draft PR -> Scoped Verification + Privacy Guard + 5-Section Evidence Contract -> Ready PR
   │  (On failure/ambiguity: Draft PR + `needs-human` label + diagnostics; never auto-merges)
   ▼
-Merge to `main` -> Linear commit-linking webhook + `linear-release` tracking
+Merge to `main` -> optional gated release (off by default) -> Linear commit-linking webhook + `linear-release` tracking
 ```
 
 ## Linear Integration Contracts Implemented
 
 ### Release boundary
 
-The Python worker finishes at `in_review`. The `linear-release` workflow records
+The Python worker finishes at `in_review`, or at `linear_sync_required` for a Linear task. The `linear-release` workflow records
 release metadata; it does not build or deploy the self-hosted frontend. The
 explicit `rox_automation.release` CLI provides the version-pinned build,
 publication, public verification, and rollback operations described in
 [production-rox-one.md](production-rox-one.md#10-build-and-deploy).
 
-No webhook or reconciler invokes this adapter automatically. Before connecting
-it, the controller must prove one active dispatcher, a current authorized task
-revision, a fenced claim, current independent review and CI evidence for its own
-PR, and the actual merged SHA. The live target, access, snapshot, and public
-verification must then pass. An absent capability leaves release blocked;
+By default no webhook or reconciler invokes this adapter. The
+[review sequence](#review-merge-release-next-task) below connects it, and stays
+off until an operator enables it. An absent capability leaves release blocked;
 `published` is a filesystem result, not user-flow acceptance. Existing backlog,
 foreign PRs, and a second scheduler are outside this adapter's scope.
+
+### Review gate
+
+`rox_automation.review_gate` reads one PR from GitHub and prints a receipt: the
+exact head SHA, each required check with its result and completion time, whose
+approval counts, and every blocker. It exits 0 only when there is no blocker.
+
+```bash
+GITHUB_TOKEN=<read-token> PYTHONPATH=tooling/rox-automation \
+  python3 -m rox_automation.review_gate --pr <number> --head <full-sha> --reviewer <login>
+```
+
+All of these must hold on the current head:
+
+- The newest `CI gate` commit status is `success` and was set by GitHub Actions.
+  A job that is also named `CI gate` does not count.
+- The newest `PR Privacy Check` run completed with `success`.
+- A listed reviewer other than the author approved this head, and nobody with
+  write access has an open change request.
+- The PR is ready, targets `main` from this repository, and is open or merged.
+
+A missing, queued, skipped, cancelled or failed check blocks, and so does an
+unreadable answer or a push during the read. For a merged PR only evidence from
+before the merge counts. GitHub itself does not enforce this gate unless the
+`main` ruleset requires the checks. A PR that edits `.github/` can change what
+its own checks run, so its reviewer must read those files.
+
+### Review, merge, release, next task
+
+With `ROX_REVIEW_SEQUENCE=true` the daemon runs one task at a time:
+
+1. Before the worker's first remote write, the task takes the only open review
+   step. No other task starts while a step is open.
+2. When the gate passes, the step becomes `accepted`. A new push, a change
+   request or a `needs-human` label withdraws that. A person merges the PR; the
+   daemon never does.
+3. After the merge the gate is read again for the merged head. The merge SHA is
+   claimed in SQLite, then `ROX_RELEASE_CMD` starts once.
+4. A verified release closes the step and starts one next task.
+
+Webhooks only say that something changed; the verdict always comes from GitHub,
+so a duplicate delivery does nothing. The reconciler repeats the read every
+`RECONCILE_INTERVAL_SECONDS` in case a delivery was lost. Subscribe the GitHub
+webhook to pull requests, pull request reviews, statuses and check runs.
+
+`ROX_RELEASE_CMD` runs without a shell and without the daemon's credentials. It
+receives `ROX_RELEASE_SHA` (the merge SHA), `ROX_RELEASE_HEAD_SHA` and
+`ROX_RELEASE_PR`. It must build, publish and verify that SHA, and print the
+`rox_automation.release verify` result as its last line. Any other exit code,
+phase or served SHA is a failed release.
+
+A failed or interrupted release, an unconfirmed publication, and a PR closed
+without a merge all hold the queue. A release is never repeated for the same
+merge SHA. `GET /healthz` shows the open step in `review_step`. Reopening the PR
+resumes it. After resolving anything else by hand, let the next task start:
+
+```bash
+python3 -m rox_automation.review_queue status
+python3 -m rox_automation.review_queue dismiss --task <canonical_key> --reason "<why>"
+```
+
+GitHub does not let an author approve their own PR. The account behind
+`GITHUB_TOKEN` must therefore differ from every login in `GITHUB_REVIEWERS`.
 
 - **Guide 01 (`01-create-issue-with-labels`):** Resolves team UUID via `team(id:)`, resolves workflow states by `state.type`, pre-resolves/creates label groups (`isGroup: true`, e.g., `Source` -> `source:slack` | `source:github` | `source:linear`) enforcing max 1 child per group before calling `issueCreate`.
 - **Guide 02 (`02-update-issue`):** Non-destructive label updates always fetch existing `labels.nodes`, compute set union/difference, and submit the complete `labelIds` array.
@@ -82,6 +143,11 @@ SLACK_POLL_INTERVAL_SECONDS=10
 DEEPWIKI_MCP_URL=https://mcp.deepwiki.com/mcp
 MAX_CONCURRENT_ISSUES=2
 PAUSE_AUTONOMOUS_DISPATCH=false
+# Optional review sequence; true requires the next two values
+ROX_REVIEW_SEQUENCE=false
+GITHUB_REVIEWERS=<comma-separated-logins>
+ROX_RELEASE_CMD=<command-that-builds-publishes-and-verifies>
+ROX_RELEASE_TIMEOUT_SECONDS=14400
 ```
 
 ## Upstash status
