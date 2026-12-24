@@ -74,6 +74,7 @@ vi.mock('@entity', () => ({
   isTaskEntity: () => false,
 }));
 vi.mock('@entity/extractors-property', () => ({
+  EntityKeyProperties: () => null,
   buildTaskProjectDefaultProperty: () => ({
     propertyId: 'pending:project',
     propertyDefinitionId: '00000001-0000-0000-0000-000000000014',

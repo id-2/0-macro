@@ -106,7 +106,7 @@ describe('sidebar customization drag sorting', () => {
     fireEvent.mouseUp(document, { button: 0, clientX: 120, clientY: 200 });
     expect(
       JSON.parse(localStorage.getItem('macro:sidebar:prefs')!).order.slice(0, 5)
-    ).toEqual(['home', 'notifications', 'mail', 'channels', 'documents']);
+    ).toEqual(['home', 'notifications', 'kb', 'mail', 'documents']);
     expect(appCollision).not.toHaveBeenCalled();
     expect(appDragEnd).not.toHaveBeenCalled();
   });

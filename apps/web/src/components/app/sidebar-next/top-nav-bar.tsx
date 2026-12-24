@@ -56,7 +56,7 @@ export const TopNavBar = () => {
   const gates = useNavItemGates();
   const { prefs } = useSidebarPrefs();
   const analytics = useAnalytics();
-  const hasUnread = useNavigationUnread();
+  const unread = useNavigationUnread();
   const [calendarPreferences] = useCalendarPreferences();
   const { openSettings, openSettingsInSplit, settingsOpen, activeTabId } =
     useSettingsState();
@@ -127,7 +127,8 @@ export const TopNavBar = () => {
                   fallback={
                     <ListNav
                       item={item}
-                      unread={hasUnread(item.id)}
+                      unread={unread.has(item.id)}
+                      unreadCount={unread.count(item.id)}
                       placement="top"
                       density={density()}
                       iconSet={iconSet()}
@@ -140,7 +141,8 @@ export const TopNavBar = () => {
                       fallback={
                         <ListNav
                           item={item}
-                          unread={hasUnread(item.id)}
+                          unread={unread.has(item.id)}
+                          unreadCount={unread.count(item.id)}
                           placement="top"
                           density={density()}
                           iconSet={iconSet()}
@@ -150,7 +152,8 @@ export const TopNavBar = () => {
                     >
                       <ChannelsTopNav
                         item={item}
-                        unread={hasUnread(item.id)}
+                        unread={unread.has(item.id)}
+                        unreadCount={unread.count(item.id)}
                         placement="top"
                         density={density()}
                         iconSet={iconSet()}
@@ -190,7 +193,7 @@ export const TopNavBar = () => {
           </For>
         </ul>
         <div class="shrink-0">
-          <MoreMenu gates={gates()} />
+          <MoreMenu gates={gates()} overflowItems={[]} />
         </div>
       </nav>
 
