@@ -16,6 +16,27 @@ import { ExtensionBoundary } from '../components/extension-boundary';
 import { useOptionalExtensionHost } from '../context/extension-host-context';
 import type { DocumentProviderMatch, ExtensionHost } from '../primitives/host';
 
+type OpenProvider = DocumentProviderMatch & {
+  mode: DocumentProviderProps['mode'];
+};
+
+/**
+ * The lookup returns a new object whenever the enabled packages or the
+ * document's metadata change. Only a real change may remount the provider: a
+ * remount drops the person's unsaved draft.
+ */
+function sameProvider(
+  a: OpenProvider | undefined,
+  b: OpenProvider | undefined
+): boolean {
+  return (
+    a?.row === b?.row &&
+    a?.format === b?.format &&
+    a?.canWrite === b?.canWrite &&
+    a?.mode === b?.mode
+  );
+}
+
 type DocumentHostProps = {
   documentId: string;
   name: string;
@@ -35,18 +56,25 @@ type DocumentHostProps = {
  */
 export function DocumentProviderHost(props: DocumentHostProps) {
   const host = useOptionalExtensionHost();
-  const match = createMemo(() => {
-    if (!host || host.enablementPending?.() || !props.fileType) return;
-    const found = host.documentProviderFor(props.fileType);
-    if (!found) return;
-    const capabilities = found.row.contribution.capabilities;
-    const mode: DocumentProviderProps['mode'] =
-      props.canEdit && found.canWrite && capabilities.includes('edit')
-        ? 'edit'
-        : 'preview';
-    if (mode === 'preview' && !capabilities.includes('preview')) return;
-    return { ...found, mode };
-  });
+  const match = createMemo(
+    (open: OpenProvider | undefined): OpenProvider | undefined => {
+      if (!host || !props.fileType) return;
+      const found = host.documentProviderFor(props.fileType);
+      if (!found) return;
+      // A change to any package makes enablement pending for a moment. Nothing
+      // opens meanwhile, but a provider that is still enabled stays open.
+      if (host.enablementPending?.() && found.row !== open?.row) return;
+      const capabilities = found.row.contribution.capabilities;
+      const mode: DocumentProviderProps['mode'] =
+        props.canEdit && found.canWrite && capabilities.includes('edit')
+          ? 'edit'
+          : 'preview';
+      if (mode === 'preview' && !capabilities.includes('preview')) return;
+      return { ...found, mode };
+    },
+    undefined,
+    { equals: sameProvider }
+  );
   return (
     <Show when={host && match()} keyed fallback={props.builtin()}>
       {(found) => (
@@ -63,7 +91,7 @@ export function DocumentProviderHost(props: DocumentHostProps) {
 function ProviderContribution(
   props: DocumentHostProps & {
     host: ExtensionHost;
-    found: DocumentProviderMatch & { mode: DocumentProviderProps['mode'] };
+    found: OpenProvider;
   }
 ) {
   const key = () => props.found.row.key;

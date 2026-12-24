@@ -23,6 +23,7 @@ import { SpreadsheetSkeleton } from '../../block-spreadsheet/components/Spreadsh
 import { documentFile } from '../../block-unknown/queries/document-file';
 import { saveCodeDocument } from '../queries/code-document';
 import { isHtmlFileType } from '../util/fileMode';
+import { reportingText } from '../util/reporting-text';
 import { CodeHeader } from '../views/code-header';
 import { MobileCodeHeader } from '../views/mobile/code-header';
 import { type CodeBlockMode, CodeContent } from './CodeContent';
@@ -50,7 +51,7 @@ export default function BlockCode() {
   );
   const [mode, setMode] = createSignal<CodeBlockMode>('code');
   const fileName = useBlockDocumentName();
-  const file = documentFile(documentId);
+  const file = reportingText(documentFile(documentId), setBlockText);
 
   createEffect(
     on(isHtmlFile, (htmlFile) => {

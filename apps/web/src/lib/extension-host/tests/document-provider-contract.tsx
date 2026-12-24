@@ -199,6 +199,30 @@ export function describeDocumentProviderContract(
       ).toBeTruthy();
     });
 
+    it('keeps the open editor and its unsaved draft when another provider is turned on', async () => {
+      const { host, enablement } = await hostWith(writer);
+      const { file, read } = fileAt(7);
+      await open(host, file);
+      await contract.opened(NAME);
+      await contract.edit(NAME);
+
+      const other = EXTENSION_MANIFESTS.find(
+        (m) =>
+          m.id !== contract.packageId &&
+          m.contributions?.some((c) => c.kind === 'documentProvider')
+      )!;
+      enablement.setEffectiveSet(
+        profileSet('profile-a', [
+          enabled(writer),
+          { ...enabled([]), id: other.id, version: other.version },
+        ])
+      );
+      await waitFor(() => expect(host.health(other.id)).toBeDefined());
+
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(saveButton()).toHaveProperty('disabled', false);
+    });
+
     it('previews without documents.write: no save', async () => {
       expect(reader).not.toContain('documents.write');
       const { host } = await hostWith(reader);
