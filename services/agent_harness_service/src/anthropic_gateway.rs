@@ -303,6 +303,9 @@ impl<Sessions, Computers> GatewayState<Sessions, Computers> {
             recorder,
             client: reqwest::Client::builder()
                 .connect_timeout(CONNECT_TIMEOUT)
+                // A redirect would carry the key to another host, and a failed
+                // connection to it would read as a request never sent.
+                .redirect(reqwest::redirect::Policy::none())
                 .build()?,
             upstream_url: upstream_url.trim_end_matches('/').to_owned(),
             api_key,
@@ -465,6 +468,12 @@ async fn count_tokens<Sessions: AgentSessionRepo, Computers: BotComputers>(
         gen_ai.request.model = Empty,
         anthropic_gateway.outcome = Empty,
         anthropic_gateway.admission = Empty,
+        billing.initiator.kind = Empty,
+        billing.initiator.id = Empty,
+        billing.entitlement = Empty,
+        billing.payer.id = Empty,
+        sponsorship.terms_version = Empty,
+        sponsorship.membership_generation = Empty,
         http.response.status_code = Empty,
         otel.status_code = Empty,
     );

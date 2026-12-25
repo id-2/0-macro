@@ -10,7 +10,7 @@ use std::sync::Arc;
 use scheduled_action_core::sponsorship::{
     ScheduledSponsorshipGate, SponsorshipGrant, SponsorshipHoldRequest,
 };
-use tokio_util::task::TaskTracker;
+use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 use tracing::{Instrument, Span};
 
 /// How a paid call's cost was left, as `billing.settlement` on its span.
@@ -57,6 +57,9 @@ pub(super) struct HeldSend {
     invocation_id: uuid::Uuid,
     /// Where a release runs; shutdown waits for it.
     tasks: TaskTracker,
+    /// Keeps shutdown waiting from here to that release, which may start only
+    /// as the abandoned reservation's task ends.
+    _pending: TaskTrackerToken,
     /// The paid call's span.
     span: Span,
     progress: Progress,
@@ -92,6 +95,7 @@ impl HeldSend {
                         gate,
                         hold_id: hold.id,
                         invocation_id: hold.invocation_id,
+                        _pending: tasks.token(),
                         tasks,
                         span,
                         progress: Progress::Unsent,

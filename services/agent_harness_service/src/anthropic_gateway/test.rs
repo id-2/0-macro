@@ -2332,6 +2332,8 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             action: ScheduledAction,
             runs: Arc<PgSponsoredRuns>,
             binding: SponsorshipBindingToken,
+            /// The gateway's background work, releases included.
+            tasks: tokio_util::task::TaskTracker,
         }
 
         /// The schedule's budget and its holds, as stored.
@@ -2347,21 +2349,26 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
         impl Ledger {
             async fn open(pool: sqlx::PgPool, ceiling_micro_usd: i64) -> Self {
                 let rox_user = uuid::Uuid::now_v7();
-                sqlx::query(
+                sqlx::query!(
                     "INSERT INTO rox_user (id, username, email, stripe_customer_id)
-                     VALUES ($1, $2, $2, $2)",
+                     VALUES ($1, $2, $3, $4)",
+                    rox_user,
+                    PAYER,
+                    PAYER,
+                    PAYER,
                 )
-                .bind(rox_user)
-                .bind(PAYER)
                 .execute(&pool)
                 .await
                 .unwrap();
-                sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#)
-                    .bind(PAYER)
-                    .bind(rox_user)
-                    .execute(&pool)
-                    .await
-                    .unwrap();
+                sqlx::query!(
+                    r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
+                    PAYER,
+                    PAYER,
+                    rox_user,
+                )
+                .execute(&pool)
+                .await
+                .unwrap();
                 ai_usage_outbound::PgUsageRepo::new(pool.clone())
                     .set_pricing(
                         "claude-haiku-4-5",
@@ -2449,6 +2456,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                     action,
                     runs,
                     binding: BindingSigner::new(SECRET).mint(&run),
+                    tasks: tokio_util::task::TaskTracker::new(),
                 }
             }
 
@@ -2476,7 +2484,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                     Arc::new(OneAgent),
                     rollout_for_creator(true),
                     Arc::default(),
-                    &tokio_util::task::TaskTracker::new(),
+                    &self.tasks,
                 ))
                 .with_sponsorship(
                     self.gate.clone(),
@@ -2512,29 +2520,38 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             }
 
             async fn books(&self) -> Books {
-                let (spent, held) = sqlx::query_as(
+                let ledger = sqlx::query!(
                     "SELECT spent_micro_usd, held_micro_usd FROM scheduled_sponsorship_spend",
                 )
                 .fetch_one(&self.pool)
                 .await
                 .unwrap();
                 Books {
-                    spent,
-                    held,
-                    holds: sqlx::query_scalar(
+                    spent: ledger.spent_micro_usd,
+                    held: ledger.held_micro_usd,
+                    holds: sqlx::query_scalar!(
                         "SELECT state FROM scheduled_sponsorship_holds ORDER BY created_at",
                     )
                     .fetch_all(&self.pool)
                     .await
                     .unwrap(),
-                    usage: sqlx::query_scalar("SELECT user_id FROM ai_usage ORDER BY created_at")
+                    usage: sqlx::query_scalar!("SELECT user_id FROM ai_usage ORDER BY created_at")
                         .fetch_all(&self.pool)
                         .await
                         .unwrap(),
                 }
             }
 
-            /// Wait for the books to read as `expected`.
+            /// The books once the gateway's background work is done, as at
+            /// shutdown.
+            async fn books_at_shutdown(&self) -> Books {
+                self.tasks.close();
+                self.tasks.wait().await;
+                self.books().await
+            }
+
+            /// Wait for the books to read as `expected`: usage is recorded on
+            /// a task of the recorder's own.
             async fn settle_to(&self, expected: Books) {
                 let mut last = None;
                 for _ in 0..500 {
@@ -2595,11 +2612,10 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 .settle_to(books(ANSWER_COST, 0, &["settled"], &[PAYER]))
                 .await;
 
-            let (hold, invocation): (uuid::Uuid, uuid::Uuid) =
-                sqlx::query_as("SELECT id, invocation_id FROM scheduled_sponsorship_holds")
-                    .fetch_one(&ledger.pool)
-                    .await
-                    .unwrap();
+            let hold = sqlx::query!("SELECT id, invocation_id FROM scheduled_sponsorship_holds")
+                .fetch_one(&ledger.pool)
+                .await
+                .unwrap();
             let span = async |name: &str| {
                 eventually(async || {
                     provider.force_flush().unwrap();
@@ -2621,8 +2637,8 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 ("agent.user.id", agent_credentials::telemetry_id(AGENT)),
                 ("billing.entitlement", "sponsorship".to_owned()),
                 ("billing.payer.id", agent_credentials::telemetry_id(PAYER)),
-                ("sponsorship.hold_id", hold.to_string()),
-                ("sponsorship.invocation_id", invocation.to_string()),
+                ("sponsorship.hold_id", hold.id.to_string()),
+                ("sponsorship.invocation_id", hold.invocation_id.to_string()),
                 ("billing.settlement", "usage_recorded".to_owned()),
             ] {
                 assert_eq!(attribute(&call, key), Some(expected.into()), "{key}");
@@ -2637,7 +2653,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             let settled = span("ai_usage.record").await;
             assert_eq!(
                 attribute(&settled, "sponsorship.hold_id"),
-                Some(hold.to_string().into())
+                Some(hold.id.to_string().into())
             );
             assert!(attribute(&settled, "usage.cost_usd").is_some());
         }
@@ -2732,7 +2748,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             let ledger = Ledger::open(pool.clone(), CEILING).await;
             let (upstream_url, seen) = fake_anthropic().await;
             let mut notices = pool.begin().await.unwrap();
-            sqlx::query("LOCK TABLE computer_screen_agent_notices IN ACCESS EXCLUSIVE MODE")
+            sqlx::query!("LOCK TABLE computer_screen_agent_notices IN ACCESS EXCLUSIVE MODE")
                 .execute(&mut *notices)
                 .await
                 .unwrap();
@@ -2748,7 +2764,10 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             call.abort();
             assert!(call.await.unwrap_err().is_cancelled());
 
-            ledger.settle_to(books(0, 0, &["released"], &[])).await;
+            assert_eq!(
+                ledger.books_at_shutdown().await,
+                books(0, 0, &["released"], &[])
+            );
             notices.rollback().await.unwrap();
             assert!(seen.lock().unwrap().is_empty());
         }
@@ -2773,9 +2792,10 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             call.abort();
             assert!(call.await.unwrap_err().is_cancelled());
 
-            // A release would be on its own task: give a wrong one time to land.
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            assert_eq!(ledger.books().await, books(0, HOLD, &["held"], &[]));
+            assert_eq!(
+                ledger.books_at_shutdown().await,
+                books(0, HOLD, &["held"], &[])
+            );
             let expired = chrono::Utc::now() + chrono::Duration::minutes(16);
             assert_eq!(
                 ledger

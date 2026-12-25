@@ -375,10 +375,11 @@ people and agents appear as hashed ids.
 | `billing.payer.id` | Who is billed, whoever set the call off |
 | `sponsorship.action_id`, `.terms_version`, `.membership_generation` | The consent the call spent under |
 | `sponsorship.invocation_id`, `.hold_id`, `.hold_micro_usd` | The reservation made before sending |
-| `billing.settlement` | `usage_recorded`: its usage settles any hold. `released`: it never reached the provider. `hold_kept`: its outcome is unknown, so the hold becomes spend when it expires. `no_usage`: nothing to bill and nothing held |
+| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider. `hold_kept`: its outcome is unknown, so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
 
 The usage row is written under a child `ai_usage.record` span that carries the
-same `sponsorship.hold_id`. A refused call has no `billing.settlement`.
+same `sponsorship.hold_id`. A call refused before its hold has no
+`billing.settlement`, and neither has a `credits` call that got no answer.
 
 A caller that hangs up before the request is sent gets its hold back. Once the
 request may have gone out the hold stays, because the provider may bill it. An
