@@ -95,6 +95,7 @@ const READ: Operations = &[
 /// The session's own working parts: a review card, a view, a screen, and
 /// routes that decide for themselves what a program may change.
 const SESSION: Operations = &[
+    ("POST", "/agent-sessions/{session_id}/evidence/review"),
     ("POST", "/agent-sessions/{session_id}/reviews"),
     ("POST", "/agent-sessions/{session_id}/ui-commands"),
     ("POST", "/agent-sessions/{session_id}/views"),

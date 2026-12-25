@@ -1,5 +1,5 @@
 import { queryClient } from '@queries/client';
-import { agentSessionChangesKeys } from './keys';
+import { agentSessionChangesKeys, agentSessionEvidenceKeys } from './keys';
 import { refreshAgentSessionLists } from './list-sync';
 import type { AgentSessionChangesEvent } from './realtime-protocol';
 
@@ -13,6 +13,7 @@ export async function handleAgentSessionChanges(
 ): Promise<void> {
   await Promise.all([
     invalidateAgentSessionChanges(event.agentSessionId),
+    invalidateAgentSessionEvidence(event.agentSessionId),
     refreshAgentSessionLists(event.agentSessionId),
   ]);
 }
@@ -27,4 +28,14 @@ export async function invalidateAgentSessionChanges(
   };
   await queryClient.cancelQueries(filters);
   await queryClient.invalidateQueries(filters);
+}
+
+/** Refetch the evidence behind one session's result. */
+export async function invalidateAgentSessionEvidence(
+  sessionId: string
+): Promise<void> {
+  await queryClient.invalidateQueries({
+    queryKey: agentSessionEvidenceKeys.card(sessionId).queryKey,
+    exact: true,
+  });
 }

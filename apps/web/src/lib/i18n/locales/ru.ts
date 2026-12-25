@@ -8,6 +8,7 @@ import agentAutoArchive from './ru/agent-auto-archive';
 import agentCards from './ru/agent-cards';
 import agentControls from './ru/agent-controls';
 import agentCreator from './ru/agent-creator';
+import agentEvidence from './ru/agent-evidence';
 import agentNavigation from './ru/agent-navigation';
 import agentNotificationSettings from './ru/agent-notification-settings';
 import agentRequests from './ru/agent-requests';
@@ -131,6 +132,7 @@ export default {
   agentCards,
   agentControls,
   agentCreator,
+  agentEvidence,
   agentNavigation,
   agentNotificationSettings,
   agentRequests,

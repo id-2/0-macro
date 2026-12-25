@@ -17,6 +17,7 @@ note: |-
 files:
   - 'apps/web/src/features/mail-import/core/**'
   - apps/web/src/features/block-pr/core/**
+  - apps/web/src/features/agent-evidence/core/**
   - apps/web/src/features/agent-creator/core/**
   - 'apps/web/src/features/{time-tracking,task-templates}/core/**'
   - apps/web/src/features/entity-appearance/core/**
