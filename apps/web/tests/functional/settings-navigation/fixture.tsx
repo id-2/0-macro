@@ -69,6 +69,10 @@ function MailImportFixture() {
     queryClient.clear();
   });
   const [opened, setOpened] = createSignal('');
+  // tooling/mail_archive/verify_browser_import.py puts a real service behind
+  // this page and names one of its inboxes.
+  const inboxId =
+    new URLSearchParams(window.location.search).get('inbox') ?? 'archive-inbox';
   const historyKey = mailImportKeys.historyPages(
     account.userId,
     account.session
@@ -174,7 +178,7 @@ function MailImportFixture() {
     <SettingsPage title="Email">
       <MailImportPanel
         display={flow.display()}
-        inboxes={[{ id: 'archive-inbox', address: 'archive@example.test' }]}
+        inboxes={[{ id: inboxId, address: 'archive@example.test' }]}
         inboxStatus="ready"
         onRefreshInboxes={() => {}}
         jobs={history.jobs()}
