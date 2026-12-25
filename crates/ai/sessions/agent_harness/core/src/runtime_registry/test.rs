@@ -29,6 +29,10 @@ impl HarnessBindings for Arc<FakeBindings> {
         Ok(self.bindings.lock().unwrap().get(&bot).copied())
     }
 
+    async fn runtime_online(&self, _harness: HarnessId) -> anyhow::Result<bool> {
+        Ok(false)
+    }
+
     async fn access_facts(
         &self,
         _bot: BotId,

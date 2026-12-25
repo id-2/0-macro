@@ -107,6 +107,16 @@ impl HarnessBindings for PgHarnessBindings {
         Ok(repo.get_harness(harness).await?.map(|harness| harness.id))
     }
 
+    async fn runtime_online(&self, harness: HarnessId) -> anyhow::Result<bool> {
+        use harnesses_core::ports::HarnessRepo;
+
+        let repo = harnesses_outbound::pg_harness_repo::PgHarnessRepo::new(self.pool.clone());
+        Ok(repo
+            .get_harness(harness)
+            .await?
+            .is_some_and(|harness| harness.connected))
+    }
+
     async fn access_facts(
         &self,
         bot: BotId,

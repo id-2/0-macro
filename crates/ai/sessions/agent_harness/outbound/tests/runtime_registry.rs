@@ -18,6 +18,10 @@ impl HarnessBindings for Binding {
         Ok((bot == BotId::TEST_A).then_some(HarnessId::TEST_A))
     }
 
+    async fn runtime_online(&self, _harness: HarnessId) -> anyhow::Result<bool> {
+        Ok(false)
+    }
+
     async fn access_facts(
         &self,
         _: BotId,
