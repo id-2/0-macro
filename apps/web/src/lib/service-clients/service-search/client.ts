@@ -82,7 +82,13 @@ export type BlockFieldCondition = {
   name: string;
   op: 'any_of' | 'none_of';
   values: string[];
+  /** Whether a relation or rollup with this name matches whatever it stores,
+   * for the caller to compare the value it shows. */
+  orDerived?: boolean;
 };
+
+/** A block's place in the fixed order pages are read in. */
+export type BlockQueryCursor = { documentId: string; nodeId: string };
 
 /** A query over the blocks of every document the caller can read. */
 export type BlockQueryRequest = {
@@ -91,8 +97,9 @@ export type BlockQueryRequest = {
   text?: string;
   projectIds?: string[];
   limit?: number;
-  /** The `nextOffset` of the previous page. */
-  offset?: number;
+  /** To read every match: the `nextAfter` of the previous page, or empty ids
+   * for the first one. */
+  after?: BlockQueryCursor;
 };
 
 /** A block a query matched. */
@@ -110,7 +117,7 @@ export type BlockQueryItem = {
 export type BlockQueryResponse = {
   items: BlockQueryItem[];
   /** Where the next page starts; null after the last one. */
-  nextOffset?: number | null;
+  nextAfter?: BlockQueryCursor | null;
 };
 
 type ChannelSearchArgs = {

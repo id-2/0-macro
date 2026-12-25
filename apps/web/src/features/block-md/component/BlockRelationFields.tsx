@@ -266,6 +266,7 @@ export function RollupField(props: {
               aria-label={t('markdownEditor.rollupProperty')}
               placeholder={t('markdownEditor.rollupProperty')}
               value={rollup().property}
+              maxLength={80}
               onInput={(event) =>
                 change({ property: event.currentTarget.value })
               }
@@ -277,6 +278,7 @@ export function RollupField(props: {
             aria-label={t('markdownEditor.rollupRelation')}
             placeholder={t('markdownEditor.rollupRelation')}
             value={rollup().relation}
+            maxLength={80}
             onInput={(event) => change({ relation: event.currentTarget.value })}
           />
         </div>

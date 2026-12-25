@@ -54,7 +54,10 @@ fn every_field_type_the_editor_saves_is_indexed() {
             "p1",
             &[(
                 "blockField-%22x%22",
-                record(0, serde_json::json!({ "name": "x", "type": kind, "value": "" })),
+                record(
+                    0,
+                    serde_json::json!({ "name": "x", "type": kind, "value": "" }),
+                ),
             )],
         );
         let indexed = index_block(&typed).expect(kind);
@@ -70,7 +73,7 @@ fn a_relation_is_indexed_once_per_block_it_names() {
             "blockField-%22Project%22",
             record(
                 0,
-                serde_json::json!({ "name": "Project", "type": "relation", "value": "one two" }),
+                serde_json::json!({ "name": "Project", "type": "relation", "value": "one two one" }),
             ),
         )],
     );
@@ -98,10 +101,19 @@ fn records_keep_their_stored_order() {
 #[test]
 fn a_malformed_record_drops_the_block_like_the_editor_does() {
     for bad in [
-        record(0, serde_json::json!({ "name": "Due", "type": "colour", "value": "red" })),
+        record(
+            0,
+            serde_json::json!({ "name": "Due", "type": "colour", "value": "red" }),
+        ),
         record(0, serde_json::json!({ "name": "Due", "type": "date" })),
-        record(1 << 60, serde_json::json!({ "name": "Due", "type": "date", "value": "" })),
-        record(i64::MIN, serde_json::json!({ "name": "Due", "type": "date", "value": "" })),
+        record(
+            1 << 60,
+            serde_json::json!({ "name": "Due", "type": "date", "value": "" }),
+        ),
+        record(
+            i64::MIN,
+            serde_json::json!({ "name": "Due", "type": "date", "value": "" }),
+        ),
         "not json".to_owned(),
     ] {
         let tagged = block(

@@ -3,6 +3,8 @@
 //! `blockTag-…` and `blockField-…` keys whose values are JSON
 //! `[position, value]` pairs, ordered by position.
 
+use std::collections::HashSet;
+
 use lexical_client::types::PropertyBlock;
 use opensearch_client::block::{IndexedBlock, IndexedBlockField};
 use serde_json::Value;
@@ -23,6 +25,8 @@ const FIELD_TYPES: [&str; 7] = [
 ];
 /// A field naming other blocks: their object ids, separated by spaces.
 const RELATION: &str = "relation";
+/// The most blocks one relation names, as the editor allows.
+const MAX_RELATED_BLOCKS: usize = 64;
 
 /// The block's tags and fields, or `None` when it has neither, its id cannot
 /// name an object, or a record is malformed: the editor then shows the block
@@ -65,7 +69,11 @@ fn valid_node_id(id: &str) -> bool {
 /// malformed.
 fn records(block: &PropertyBlock, group: &str) -> Option<Vec<Value>> {
     let mut items: Vec<(i64, &str, Value)> = Vec::new();
-    for (key, raw) in block.records.iter().filter(|(key, _)| key.starts_with(group)) {
+    for (key, raw) in block
+        .records
+        .iter()
+        .filter(|(key, _)| key.starts_with(group))
+    {
         let Ok(Value::Array(mut pair)) = serde_json::from_str::<Value>(raw) else {
             return None;
         };
@@ -96,9 +104,12 @@ fn per_related_block(field: IndexedBlockField) -> Vec<IndexedBlockField> {
     if field.kind != RELATION || field.value.trim().is_empty() {
         return vec![field];
     }
+    let mut seen = HashSet::new();
     field
         .value
         .split_whitespace()
+        .filter(|target| seen.insert(*target))
+        .take(MAX_RELATED_BLOCKS)
         .map(|target| IndexedBlockField {
             value: target.to_owned(),
             ..field.clone()

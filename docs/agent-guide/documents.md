@@ -425,10 +425,12 @@ number property `Amount` and relation property `Project`. **Count** needs no
 number property; **Average**, **Minimum** and **Maximum** are empty when no
 related block has a number. A rollup cannot combine another rollup. A change in
 the open document shows at once; one in another document shows after search has
-indexed it and the view reads again, every 15 seconds or on return to the tab.
+indexed it and the view reads again, every minute or on return to the tab.
 Each reader's result covers only blocks they can open, so two readers can see
-different totals. If the related blocks cannot all be read, the rollup is empty
-and the view says so instead of showing part of a total. Views sort, group,
+different totals. If the related blocks cannot all be read, or one view needs
+more than 1,000 of them or over 20 requests to find them, its rollups are empty and the view says so instead of
+showing part of a total. A relation names up to 64 blocks, and one view names up
+to 200 different ones; the rest show as `…`. Views sort, group,
 filter and calculate with the shown value; it cannot be changed by dragging.
 
 Open **Views** for a table, gallery, kanban, outline, calendar, timeline,

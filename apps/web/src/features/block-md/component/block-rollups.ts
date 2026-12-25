@@ -37,23 +37,20 @@ export function relatedIds(value: string | undefined) {
   return [...new Set(value?.split(/\s+/).filter(Boolean))];
 }
 
+/** The most blocks one relation names. */
+export const MAX_RELATED_BLOCKS = 64;
+
 export function validRelation(value: string) {
-  return relatedIds(value).every((id) => /^[\w-]{1,64}$/.test(id));
+  const ids = relatedIds(value);
+  return (
+    ids.length <= MAX_RELATED_BLOCKS &&
+    ids.every((id) => /^[\w-]{1,64}$/.test(id))
+  );
 }
 
 function fieldNames(row: BlockViewRow, type: 'relation' | 'rollup') {
   return Object.keys(row.fields).filter(
     (name) => row.fieldTypes?.[name] === type
-  );
-}
-
-/** The properties whose shown value is worked out rather than stored. */
-export function derivedNames(rows: readonly BlockViewRow[]) {
-  return new Set(
-    rows.flatMap((row) => [
-      ...fieldNames(row, 'relation'),
-      ...fieldNames(row, 'rollup'),
-    ])
   );
 }
 
@@ -86,8 +83,11 @@ export function indexRelated(rows: readonly BlockViewRow[]) {
     for (const name of fieldNames(row, 'relation')) {
       const targets = index.get(name) ?? new Map<string, BlockViewRow[]>();
       index.set(name, targets);
-      for (const id of relatedIds(row.fields[name]))
-        targets.set(id, [...(targets.get(id) ?? []), row]);
+      for (const id of relatedIds(row.fields[name])) {
+        const related = targets.get(id);
+        if (related) related.push(row);
+        else targets.set(id, [row]);
+      }
     }
   return (relation: string, id: string): readonly BlockViewRow[] =>
     index.get(relation)?.get(id) ?? [];

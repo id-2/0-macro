@@ -96,6 +96,7 @@ fn unfinished_tasks_become_a_tag_and_a_none_of_condition() {
         [BlockFieldFilter {
             name: "Состояние".to_owned(),
             matches: BlockFieldMatch::NoneOf(vec!["done".to_owned()]),
+            or_derived: false,
         }]
     );
     assert_eq!(args.size, 50);
@@ -140,28 +141,40 @@ fn limits_outside_one_to_a_hundred_are_refused() {
 }
 
 #[test]
-fn a_full_page_continues_and_a_short_one_ends_the_query() {
+fn a_full_page_continues_after_its_last_hit_and_a_short_one_ends_the_query() {
     let request = BlockQueryRequest {
-        limit: Some(50),
-        offset: Some(100),
+        limit: Some(2),
+        after: Some(BlockQueryCursor::default()),
         ..Default::default()
     };
     let Ok(args) = search_args(&request) else {
-        panic!("a page inside the window is valid");
+        panic!("empty ids start at the first block");
     };
-    assert_eq!((args.offset, args.size), (100, 50));
-    assert_eq!(next_offset(&args, 50), Some(150));
-    assert_eq!(next_offset(&args, 49), None);
-    let last = BlockSearchArgs {
-        offset: MAX_BLOCK_OFFSET,
+    let page = [hit("doc-1", "n1"), hit("doc-2", "n2")];
+    assert_eq!(
+        next_after(&args, &page),
+        Some(BlockQueryCursor {
+            document_id: "doc-2".to_owned(),
+            node_id: "n2".to_owned(),
+        })
+    );
+    assert_eq!(next_after(&args, &page[..1]), None);
+    // Without a cursor the order changes as documents are indexed.
+    let latest = BlockSearchArgs {
+        after: None,
         ..args
     };
-    assert_eq!(next_offset(&last, 50), None);
-    assert!(
-        search_args(&BlockQueryRequest {
-            offset: Some(MAX_BLOCK_OFFSET + 1),
-            ..Default::default()
-        })
-        .is_err()
-    );
+    assert_eq!(next_after(&latest, &page), None);
+}
+
+#[test]
+fn oversized_cursors_are_refused() {
+    let request = BlockQueryRequest {
+        after: Some(BlockQueryCursor {
+            document_id: "x".repeat(MAX_CURSOR_ID_BYTES + 1),
+            node_id: String::new(),
+        }),
+        ..Default::default()
+    };
+    assert!(search_args(&request).is_err());
 }

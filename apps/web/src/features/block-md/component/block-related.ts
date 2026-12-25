@@ -1,78 +1,114 @@
 import { t } from '@app/lib/i18n';
-import { throwOnErr } from '@core/util/result';
-import { searchClient } from '@service-search/client';
+import { catchToResult, throwOnErr } from '@core/util/result';
+import { type BlockQueryCursor, searchClient } from '@service-search/client';
 import { storageServiceClient } from '@service-storage/client';
-import { useQuery } from '@tanstack/solid-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/solid-query';
 import { type Accessor, createMemo } from 'solid-js';
 import type { OutlineBlock } from './block-outline';
 import { blockQueryRows } from './block-query';
 import type { BlockViewRow } from './block-views';
 
 /** How often an open view reads blocks of other documents again. */
-export const RELATED_REFRESH_MS = 15_000;
+export const RELATED_REFRESH_MS = 60_000;
 /** The most ids one condition of a block query takes. */
 const IDS_PER_QUERY = 64;
-/** The search service continues a query no further than this. */
-const LAST_OFFSET = 9_900;
+/** The most related blocks the rollups of one view combine. */
+const MAX_RELATED = 1_000;
+/** The most requests one read of them makes, for views with many rollups. */
+const MAX_REQUESTS = 20;
+/** The most related blocks one view names. */
+const MAX_NAMED_BLOCKS = 200;
+/** How many of their places are looked up at a time. */
+const LOOKUPS_AT_ONCE = 6;
+/** Blocks rarely move; access to their document is checked on every read. */
+const PLACE_STALE_MS = 5 * 60_000;
 
-/** Every block the reader can open that names one of `ids` in `relation`. */
-async function fetchRelated(relation: string, ids: readonly string[]) {
+/** Every block the reader can open that names one of the ids in its relation,
+ * or null when there are too many to read: a total over some is wrong. */
+export async function fetchAllRelated(
+  sources: readonly { relation: string; ids: readonly string[] }[],
+  signal?: AbortSignal
+) {
+  // One block can relate through several properties.
   const rows = new Map<string, BlockViewRow>();
-  for (let start = 0; start < ids.length; start += IDS_PER_QUERY) {
-    const fields = [
-      {
-        name: relation,
-        op: 'any_of' as const,
-        values: ids.slice(start, start + IDS_PER_QUERY),
-      },
-    ];
-    let offset: number | null = 0;
-    while (offset !== null) {
-      const from: number = offset;
-      const page = await throwOnErr(
-        async () => await searchClient.searchBlocks({ fields, offset: from })
-      );
-      for (const row of blockQueryRows(page.items)) rows.set(row.key, row);
-      // A total over only some of the blocks would be wrong, so fail instead.
-      if (page.nextOffset === undefined || from >= LAST_OFFSET)
-        throw new Error('The related blocks could not all be read');
-      offset = page.nextOffset;
+  let requests = 0;
+  for (const { relation, ids } of sources)
+    for (let start = 0; start < ids.length; start += IDS_PER_QUERY) {
+      const values = ids.slice(start, start + IDS_PER_QUERY);
+      let after: BlockQueryCursor | null = { documentId: '', nodeId: '' };
+      while (after) {
+        if (requests++ >= MAX_REQUESTS) return null;
+        const from: BlockQueryCursor = after;
+        const page = await throwOnErr(
+          async () =>
+            await searchClient.searchBlocks(
+              {
+                fields: [{ name: relation, op: 'any_of', values }],
+                after: from,
+              },
+              { signal }
+            )
+        );
+        // A service that cannot continue a query would give a partial total.
+        if (page.nextAfter === undefined)
+          throw new Error('The related blocks could not all be read');
+        for (const row of blockQueryRows(page.items)) rows.set(row.key, row);
+        if (rows.size > MAX_RELATED) return null;
+        after = page.nextAfter;
+      }
     }
-  }
   return [...rows.values()];
 }
 
-export async function fetchAllRelated(
-  sources: readonly { relation: string; ids: readonly string[] }[]
-) {
-  const found = await Promise.all(
-    sources.map(({ relation, ids }) => fetchRelated(relation, ids))
+type ObjectPlace = { documentId: string; nodeId: string };
+
+/** Where an object is, or null when the reader cannot open it. */
+async function fetchPlace(objectId: string): Promise<ObjectPlace | null> {
+  const result = await storageServiceClient.getDocumentObject({ objectId });
+  if (result.isOk()) {
+    const { documentId, nodeId } = result.value;
+    return { documentId, nodeId };
+  }
+  const hidden = result.error.some(
+    ({ code }) => code === 'NOT_FOUND' || code === 'FORBIDDEN'
   );
-  // One block can relate through several properties.
-  return [...new Map(found.flat().map((row) => [row.key, row])).values()];
+  if (hidden) return null;
+  throw new Error('A related block could not be read');
 }
 
-type ObjectPlace = { documentId: string; nodeId: string; documentName: string };
-
-/** Where each object is now; those the reader cannot open are left out. */
-async function fetchPlaces(ids: readonly string[]) {
-  const objects = await Promise.all(
-    ids.map(async (objectId) => {
-      const result = await storageServiceClient.getDocumentObject({ objectId });
-      if (result.isOk()) return result.value;
-      const hidden = result.error.some(
-        ({ code }) => code === 'NOT_FOUND' || code === 'FORBIDDEN'
+async function fetchPlaces(client: QueryClient, ids: readonly string[]) {
+  const places = new Map<string, ObjectPlace>();
+  const failed: string[] = [];
+  const waiting = ids.slice(0, MAX_NAMED_BLOCKS);
+  const lookUp = async () => {
+    for (let id = waiting.shift(); id; id = waiting.shift()) {
+      const objectId = id;
+      const result = await catchToResult(
+        async () =>
+          await client.fetchQuery({
+            queryKey: ['block-md', 'object-place', objectId],
+            queryFn: async () => await fetchPlace(objectId),
+            staleTime: PLACE_STALE_MS,
+          })
       );
-      if (!hidden) throw new Error('A related block could not be read');
-      return undefined;
-    })
-  );
-  const known = objects.filter((object) => object !== undefined);
-  if (!known.length) return {};
+      // One failed lookup must not take the other names with it.
+      if (result.isErr()) failed.push(objectId);
+      else if (result.value) places.set(objectId, result.value);
+    }
+  };
+  await Promise.all(Array.from({ length: LOOKUPS_AT_ONCE }, lookUp));
+  if (!places.size) return { known: {}, failed };
   const { previews } = await throwOnErr(
     async () =>
       await storageServiceClient.getBatchDocumentPreviews({
-        document_ids: [...new Set(known.map(({ documentId }) => documentId))],
+        document_ids: [
+          ...new Set([...places.values()].map((place) => place.documentId)),
+        ],
       })
   );
   const names = new Map(
@@ -82,14 +118,15 @@ async function fetchPlaces(ids: readonly string[]) {
         : []
     )
   );
-  return Object.fromEntries(
-    known.flatMap(({ objectId, documentId, nodeId }) => {
-      const documentName = names.get(documentId);
+  const known = Object.fromEntries(
+    [...places].flatMap(([objectId, place]) => {
+      const documentName = names.get(place.documentId);
       return documentName === undefined
         ? []
-        : [[objectId, { documentId, nodeId, documentName }] as const];
+        : [[objectId, { ...place, documentName }] as const];
     })
   );
+  return { known, failed };
 }
 
 /**
@@ -105,13 +142,18 @@ export function createBlockNames(source: {
   const ids = createMemo(() => [...new Set(source.ids())].sort(), [], {
     equals: (a, b) => a.join() === b.join(),
   });
+  const client = useQueryClient();
   const places = useQuery(() => ({
     queryKey: ['block-md', 'related-places', ids()],
-    queryFn: async (): Promise<Record<string, ObjectPlace>> =>
-      await fetchPlaces(ids()),
+    queryFn: async () => await fetchPlaces(client, ids()),
     enabled: ids().length > 0,
+    // Adding a block must not blank the names already shown.
+    placeholderData: keepPreviousData,
     staleTime: RELATED_REFRESH_MS,
+    // Places are kept, so this only checks access to their documents again
+    // and retries the lookups that failed.
     refetchInterval: RELATED_REFRESH_MS,
+    refetchOnWindowFocus: true,
   }));
   const texts = createMemo(
     () => new Map(source.outline().map((row) => [row.id, row.text]))
@@ -119,10 +161,19 @@ export function createBlockNames(source: {
   return (id: string) => {
     if (!places.isSuccess)
       return places.isError ? t('markdownEditor.relatedUnavailable') : '…';
-    const place = Object.hasOwn(places.data, id) ? places.data[id] : undefined;
-    if (!place) return t('markdownEditor.relatedUnavailable');
-    if (place.documentId === source.documentId && texts().has(place.nodeId))
-      return texts().get(place.nodeId) || t('markdownEditor.emptyBlock');
+    const { known, failed } = places.data;
+    const place = Object.hasOwn(known, id) ? known[id] : undefined;
+    if (!place)
+      return places.isPlaceholderData ||
+        failed.includes(id) ||
+        ids().indexOf(id) >= MAX_NAMED_BLOCKS
+        ? '…'
+        : t('markdownEditor.relatedUnavailable');
+    if (place.documentId === source.documentId)
+      // A deleted block keeps its id, but there is nothing left to show.
+      return texts().has(place.nodeId)
+        ? texts().get(place.nodeId) || t('markdownEditor.emptyBlock')
+        : t('markdownEditor.relatedUnavailable');
     return t('markdownEditor.relatedElsewhere', { name: place.documentName });
   };
 }

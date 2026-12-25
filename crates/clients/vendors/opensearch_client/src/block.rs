@@ -21,9 +21,9 @@ mod test;
 
 /// The most blocks one query returns.
 pub const MAX_BLOCK_RESULTS: usize = 100;
-/// The furthest into the matching blocks a query can start. The index refuses
-/// a page that ends past its first 10,000 results.
-pub const MAX_BLOCK_OFFSET: usize = 10_000 - MAX_BLOCK_RESULTS;
+/// The field types whose stored value is not the one a reader sees: a relation
+/// stores ids and a rollup its settings.
+const DERIVED_FIELD_TYPES: [&str; 2] = ["relation", "rollup"];
 
 /// A field of a block: a name, its declared type and its value as text.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -85,6 +85,20 @@ pub struct BlockFieldFilter {
     /// How its value must compare.
     #[serde(flatten)]
     pub matches: BlockFieldMatch,
+    /// Whether the field also compares equal to every value when it is a
+    /// relation or a rollup, for a caller that compares the shown value itself.
+    /// Only for [`BlockFieldMatch::AnyOf`]: excluding them would lose blocks.
+    #[serde(default)]
+    pub or_derived: bool,
+}
+
+/// A block's place in the fixed order pages are read in.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BlockCursor {
+    /// The block's document.
+    pub document_id: String,
+    /// The block's node id.
+    pub node_id: String,
 }
 
 /// A query over the blocks the caller can read.
@@ -105,8 +119,10 @@ pub struct BlockSearchArgs {
     pub text: Option<String>,
     /// How many blocks to return, at most [`MAX_BLOCK_RESULTS`].
     pub size: usize,
-    /// How many matching blocks to skip, at most [`MAX_BLOCK_OFFSET`].
-    pub offset: usize,
+    /// Read the matches in a fixed order, from the first one after this place,
+    /// rather than the most recently indexed. Documents indexed between two
+    /// pages then move no block across them. The empty cursor is the start.
+    pub after: Option<BlockCursor>,
 }
 
 /// A block a query matched.
@@ -128,9 +144,10 @@ pub struct BlockHit {
 /// The blocks a query matched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlockSearchResult {
-    /// The first matching blocks, most recently indexed first.
+    /// The matching blocks, most recently indexed first unless the query
+    /// named a place to start after.
     pub hits: Vec<BlockHit>,
-    /// How many blocks match in all.
+    /// How many blocks match in all; zero when read from a cursor.
     pub total: u64,
 }
 
@@ -195,12 +212,19 @@ fn access_filter(args: &BlockSearchArgs) -> serde_json::Value {
     serde_json::json!({ "bool": { "should": [ids, owner], "minimum_should_match": 1 } })
 }
 
-fn field_query(name: &str, values: &[String]) -> serde_json::Value {
+fn field_query(name: &str, values: &[String], or_derived: bool) -> serde_json::Value {
+    let mut value = serde_json::json!({ "terms": { "fields.value": values } });
+    if or_derived {
+        value = serde_json::json!({ "bool": {
+            "should": [value, { "terms": { "fields.type": DERIVED_FIELD_TYPES } }],
+            "minimum_should_match": 1
+        } });
+    }
     serde_json::json!({ "nested": {
         "path": "fields",
         "query": { "bool": { "filter": [
             { "term": { "fields.name": name } },
-            { "terms": { "fields.value": values } }
+            value
         ] } }
     } })
 }
@@ -219,9 +243,11 @@ pub(crate) fn search_body(args: &BlockSearchArgs) -> Option<serde_json::Value> {
     );
     for field in &args.fields {
         match &field.matches {
-            BlockFieldMatch::AnyOf(values) => filter.push(field_query(&field.name, values)),
+            BlockFieldMatch::AnyOf(values) => {
+                filter.push(field_query(&field.name, values, field.or_derived))
+            }
             BlockFieldMatch::NoneOf(values) if !values.is_empty() => {
-                must_not.push(field_query(&field.name, values));
+                must_not.push(field_query(&field.name, values, false));
             }
             BlockFieldMatch::NoneOf(_) => {}
         }
@@ -236,9 +262,8 @@ pub(crate) fn search_body(args: &BlockSearchArgs) -> Option<serde_json::Value> {
         query["must"] =
             serde_json::json!([{ "match": { "text": { "query": text, "operator": "and" } } }]);
     }
-    Some(serde_json::json!({
+    let mut body = serde_json::json!({
         "size": args.size.min(MAX_BLOCK_RESULTS),
-        "from": args.offset.min(MAX_BLOCK_OFFSET),
         "track_total_hits": true,
         "query": { "bool": query },
         "sort": [
@@ -246,7 +271,14 @@ pub(crate) fn search_body(args: &BlockSearchArgs) -> Option<serde_json::Value> {
             { "entity_id": "asc" },
             { "node_id": "asc" }
         ]
-    }))
+    });
+    if let Some(after) = &args.after {
+        body["sort"] = serde_json::json!([{ "entity_id": "asc" }, { "node_id": "asc" }]);
+        body["search_after"] = serde_json::json!([after.document_id, after.node_id]);
+        // Counting every match again for each page would only cost time.
+        body["track_total_hits"] = false.into();
+    }
+    Some(body)
 }
 
 /// Read a search response into the matched blocks.

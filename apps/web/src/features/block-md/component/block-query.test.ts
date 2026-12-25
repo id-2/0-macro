@@ -1,12 +1,13 @@
-import type { BlockQueryItem } from '@service-search/client';
-import { describe, expect, it } from 'vitest';
+import { type BlockQueryItem, searchClient } from '@service-search/client';
+import { ok } from 'neverthrow';
+import { describe, expect, it, vi } from 'vitest';
 import {
   blockQueryRequest,
   blockQueryRows,
   WORKSPACE_ROW_LIMIT,
 } from './block-query';
+import { fetchAllRelated } from './block-related';
 import {
-  derivedNames,
   deriveRows,
   indexRelated,
   parseRollup,
@@ -52,7 +53,10 @@ describe('views across documents', () => {
       })
     ).toEqual({
       tags: ['todo'],
-      fields: [{ name: 'State', op: 'any_of', values: ['Open'] }],
+      // A rollup named State would hold settings, not the value it shows.
+      fields: [
+        { name: 'State', op: 'any_of', values: ['Open'], orDerived: true },
+      ],
       limit: WORKSPACE_ROW_LIMIT,
     });
     // Either of several conditions can admit a row the index would drop.
@@ -62,13 +66,6 @@ describe('views across documents', () => {
         rules: { ...rules, match: 'any' },
       })
     ).toEqual({ tags: [], fields: [], limit: WORKSPACE_ROW_LIMIT });
-    // The index stores a rollup's settings, not the number a view shows.
-    expect(
-      blockQueryRequest(
-        { ...defaultBlockViewConfig(), rules },
-        new Set(['State'])
-      ).fields
-    ).toEqual([]);
   });
 
   it('keeps blocks with the same id in different documents apart and types known fields', () => {
@@ -222,7 +219,6 @@ describe('relations and rollups', () => {
     expect(rollupSources(rows)).toEqual([
       { relation: 'Project', ids: ['project-1', 'project-2'] },
     ]);
-    expect([...derivedNames(rows)]).toEqual(['Total']);
   });
 
   it('rejects settings that cannot be calculated', () => {
@@ -237,5 +233,37 @@ describe('relations and rollups', () => {
       expect(parseRollup(value)).toBeUndefined();
     expect(validRelation('a-1 b_2')).toBe(true);
     expect(validRelation('Ship the release!')).toBe(false);
+    const many = Array.from({ length: 65 }, (_, i) => `id-${i}`);
+    expect(validRelation(many.slice(1).join(' '))).toBe(true);
+    expect(validRelation(many.join(' '))).toBe(false);
+  });
+
+  it('reads related blocks page by page and gives no part of too many', async () => {
+    const search = vi.spyOn(searchClient, 'searchBlocks');
+    const next = { documentId: 'doc-a', nodeId: 'a' };
+    const sources = [{ relation: 'Project', ids: ['project-1'] }];
+    search
+      .mockResolvedValueOnce(
+        ok({ items: [expense('a', '1', 'project-1')], nextAfter: next })
+      )
+      .mockResolvedValueOnce(
+        ok({ items: [expense('b', '2', 'project-1')], nextAfter: null })
+      );
+    const rows = await fetchAllRelated(sources);
+    expect(rows?.map(({ id }) => id)).toEqual(['a', 'b']);
+    expect(search.mock.calls.map(([request]) => request.after)).toEqual([
+      { documentId: '', nodeId: '' },
+      next,
+    ]);
+
+    search.mockClear();
+    search.mockResolvedValue(ok({ items: [], nextAfter: next }));
+    expect(await fetchAllRelated(sources)).toBeNull();
+    expect(search).toHaveBeenCalledTimes(20);
+
+    // An older service does not say whether there is more.
+    search.mockResolvedValue(ok({ items: [] }));
+    await expect(fetchAllRelated(sources)).rejects.toThrow();
+    search.mockRestore();
   });
 });

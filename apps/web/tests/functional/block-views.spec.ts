@@ -11,7 +11,7 @@ async function open(page: Page, search = '') {
     localStorage.setItem('interface-language-v1', 'en');
   });
   await page.routeWebSocket('**', (socket) => socket.close());
-  await page.route('https://**', (route) => route.abort());
+  await page.route('https://**/*', (route) => route.abort());
   await page.route('**/__macro_dev/**', (route) => route.abort());
   await page.goto(fixture + search);
 }
@@ -133,8 +133,16 @@ test('a map groups near blocks, opens them up and shows their cards', async ({
             attribution: 'Map credit',
             data: { type: 'Point', coordinates: [2.3, 48.8] },
           },
+          // Its tiles fail, which must not pass for a missing background.
+          relief: {
+            type: 'raster',
+            tiles: ['https://tiles.openfreemap.org/relief/{z}/{x}/{y}.png'],
+          },
         },
-        layers: [{ id: 'land', type: 'circle', source: 'land' }],
+        layers: [
+          { id: 'relief', type: 'raster', source: 'relief' },
+          { id: 'land', type: 'circle', source: 'land' },
+        ],
       },
     })
   );
@@ -155,6 +163,9 @@ test('a map groups near blocks, opens them up and shows their cards', async ({
   await page.getByRole('button', { name: 'Louvre' }).click();
   await page.getByRole('button', { name: 'Louvre' }).last().click();
   await expect(page.getByTestId('opened')).toHaveText('Louvre');
+  await expect(page.getByText('The map background did not load.')).toHaveCount(
+    0
+  );
 });
 
 test('a project rollup follows its expenses here and in other documents', async ({
@@ -178,7 +189,7 @@ test('a project rollup follows its expenses here and in other documents', async 
             { name: 'Project', type: 'relation', value: 'object-launch' },
           ],
         })),
-        nextOffset: null,
+        nextAfter: null,
       },
     })
   );

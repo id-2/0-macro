@@ -94,10 +94,11 @@ export function BlockMap(props: LayoutProps & { points: PlacedRow[] }) {
     next.addControl(new NavigationControl({ showCompass: false }));
     next.on('move', () => setCamera((count) => count + 1));
     next.on('zoomend', () => setZoom(next.getZoom()));
-    next.on('error', () => {
-      if (!next.isStyleLoaded()) setProblem('background');
+    next.on('error', (event) => {
+      // One missing tile leaves the rest of the background usable.
+      if (!('tile' in event) && !next.isStyleLoaded()) setProblem('background');
     });
-    next.on('load', () => setProblem(undefined));
+    next.on('styledata', () => setProblem(undefined));
     setZoom(next.getZoom());
     setMap(next);
     onCleanup(() => next.remove());
@@ -144,7 +145,18 @@ export function BlockMap(props: LayoutProps & { points: PlacedRow[] }) {
     const target = map();
     const [first, ...rest] = pin.members;
     const apart = rest.some((p) => p.lat !== first.lat || p.lng !== first.lng);
-    if (target && apart && target.getZoom() < MAX_ZOOM - 0.5) {
+    // In a small pane the closest view of them all may still not split them.
+    const closer = target?.cameraForBounds(placeBounds(pin.members), {
+      padding: FIT_PADDING,
+      maxZoom: MAX_ZOOM,
+    })?.zoom;
+    if (
+      target &&
+      apart &&
+      closer !== undefined &&
+      closer > target.getZoom() &&
+      groupPins(pin.members, closer).length > 1
+    ) {
       fit(target, pin.members, MAX_ZOOM);
       return;
     }

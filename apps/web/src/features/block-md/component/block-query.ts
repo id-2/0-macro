@@ -26,26 +26,22 @@ function fieldType(type: string): type is Field['type'] {
  * hold. The index compares values exactly, so across documents such a
  * condition also matches case exactly. The text search and other conditions
  * compare by substring or order, which the index does not; they run on the
- * rows returned, and so do conditions on `derived` properties, which the index
- * holds as stored rather than as shown.
+ * rows returned. The index holds a relation or a rollup as stored rather than
+ * as shown, so it lets those through for the rows to be compared.
  */
-export function blockQueryRequest(
-  config: BlockViewConfig,
-  derived: ReadonlySet<string> = new Set()
-): BlockQueryRequest {
+export function blockQueryRequest(config: BlockViewConfig): BlockQueryRequest {
   const tag = config.tag.trim();
   const rules = config.rules;
   const fields =
     rules?.match === 'all' || rules?.conditions.length === 1
       ? rules.conditions.flatMap(({ column, op, value }) =>
-          op === 'equals' &&
-          column.startsWith('field:') &&
-          !derived.has(column.slice(6))
+          op === 'equals' && column.startsWith('field:')
             ? [
                 {
                   name: column.slice(6),
                   op: 'any_of' as const,
                   values: [value],
+                  orDerived: true,
                 },
               ]
             : []

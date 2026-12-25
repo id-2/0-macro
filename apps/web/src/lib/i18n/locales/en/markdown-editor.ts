@@ -116,7 +116,8 @@ export default {
   rollupHint:
     'Combines the blocks that name this one in the relation property. Each reader’s result covers only blocks they can open.',
   rollupFailed: 'The rollup could not be saved. Try again.',
-  rollupsFailed: 'Rollups could not be calculated, so they are empty.',
+  rollupsFailed:
+    'Rollups could not be calculated, so they are empty. One view combines at most 1,000 related blocks.',
   wsAdd: 'Add field',
   wsRemove: 'Remove field',
   wsTemplate: 'Reuse these fields for the first tag',
