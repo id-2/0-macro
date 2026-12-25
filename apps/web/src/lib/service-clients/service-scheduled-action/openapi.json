@@ -4766,6 +4766,13 @@
           "model": {
             "type": ["string", "null"],
             "description": "Required when no agent is selected; otherwise overrides the agent's default model."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tools of the owner's extensions this step may call, by their agent\ntool names (`ext__<package>__<tool>`). The step gets these and no\nother extension tool. Each must be installed, enabled and granted\nwhen the step runs, or the step fails before its agent starts; every\ncall is checked again. Written only when there are some, so other\nprograms stay readable by replicas that don't know the field."
           }
         },
         "additionalProperties": false
@@ -5717,6 +5724,13 @@
             "type": "boolean",
             "description": "Whether triggers may ask AI a yes/no question before a run. This host\nmust also be able to answer it."
           },
+          "extensionTools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftExtensionTool"
+            },
+            "description": "Tools of the person's enabled extensions an Ask AI step may name, as\ntheir client lists them. The step's run checks each again, so a\nlisting that is wrong or stale only fails that step."
+          },
           "timezone": {
             "type": "string",
             "description": "IANA time zone schedules are written in, e.g. `America/New_York`."
@@ -5792,6 +5806,22 @@
             "description": "The connected app's tool it uses."
           }
         }
+      },
+      "DraftExtensionTool": {
+        "type": "object",
+        "description": "A tool of the person's extensions an Ask AI step may call.",
+        "required": ["name"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it does, as its extension describes it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its agent tool name, `ext__<package>__<tool>`."
+          }
+        },
+        "additionalProperties": false
       },
       "DraftJob": {
         "allOf": [

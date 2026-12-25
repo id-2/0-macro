@@ -9,7 +9,7 @@ import { createAgentRosterSource } from '@app/features/agents-view/queries/agent
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
 import { FeedDockPanel } from '@app/features/feed/FeedDockPanel';
-import { QUERY_FILTERS_BASE } from '@app/features/next-soup/filters/query-filters';
+import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage } from '@app/lib/i18n';
@@ -21,7 +21,6 @@ import {
 import { TraceFlow } from '@app/observability/flow';
 import { feedRoute, homeCalendarRoute } from '@app/routes/routes';
 import { globalSplitManager } from '@app/signal/splitLayout';
-import { DebugSuspense } from '@channel/DebugSuspense';
 import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
 import { PreviewFrame, PreviewPanel } from '@components/app/PreviewPanel';
@@ -38,9 +37,13 @@ import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
-import { ListEntityMetadataQueryProvider } from '@entity';
 import {
-  type SoupItemsQueryArgs,
+  type EntityData,
+  isTaskEntity,
+  ListEntityMetadataQueryProvider,
+} from '@entity';
+import {
+  QUICK_ACCESS_FEED_OPTIONS,
   useSoupItemsQuery,
 } from '@queries/soup/items';
 import { Skeleton } from '@ui';
@@ -63,6 +66,7 @@ import {
   HomeViewProvider,
   useHomeView,
 } from './home-view-context';
+import { HOME_BENTO_INPUT } from './queries/home-bento-query';
 import { homeTour } from './tour';
 import type { HomeViewStateOptions } from './types';
 
@@ -371,14 +375,9 @@ export function HomeDetailRouteView() {
   );
 }
 
-const HOME_BENTO_ITEMS_ARGS: SoupItemsQueryArgs = {
-  params: { sort_method: 'updated_at', limit: 30 },
-  body: { ...QUERY_FILTERS_BASE },
-};
-
-function formatShortAge(value?: string | Date | null): string | undefined {
+function formatShortAge(value: EntityData['updatedAt']): string | undefined {
   if (!value) return undefined;
-  const date = typeof value === 'string' ? new Date(value) : value;
+  const date = new Date(value);
   if (Number.isNaN(date.getTime())) return undefined;
   try {
     return formatDistanceToNowStrict(date, { addSuffix: false });
@@ -396,7 +395,10 @@ function HomeBentoConnected() {
     HOME_CONVERSATION_DRAFT_KEY,
     userId
   );
-  const recentSoup = useSoupItemsQuery(() => HOME_BENTO_ITEMS_ARGS);
+  const recentSoup = useSoupItemsQuery(
+    () => HOME_BENTO_INPUT,
+    () => QUICK_ACCESS_FEED_OPTIONS
+  );
 
   const openSection = (viewId: string) => {
     navigateToSidebarView({
@@ -407,142 +409,87 @@ function HomeBentoConnected() {
     });
   };
 
-  const openEntity = (type: string, id: string) => {
-    const manager = globalSplitManager();
-    if (!manager) return;
-    if (type === 'chat' || type === 'document' || type === 'database') {
-      manager.openWithSplit(
-        { type: type === 'database' ? 'document' : type, id } as never,
-        { activate: true }
-      );
-      return;
-    }
-    if (type === 'channel') {
-      openSection('channels');
-      return;
-    }
-    if (type === 'initiative') {
-      openSection('tasks');
-      return;
-    }
-    openSection('documents');
-  };
+  const openEntity = (entity: EntityData) =>
+    fireAndForget(
+      openEntityInSplitFromUnifiedList(entity, {}),
+      'home-open-entity'
+    );
 
-  const liveEntities = createMemo(() => recentSoup.data ?? []);
+  const liveEntities = createMemo(() => recentSoup.data?.entities ?? []);
 
-  const recentSessions = createMemo<RecentSessionItem[]>(() =>
+  /** A widget's newest entities of its kind, each opening on click. */
+  const widgetItems = (
+    belongs: (entity: EntityData) => boolean,
+    fallbackName: string,
+    badge?: (entity: EntityData) => string
+  ): DenseWidgetItem[] =>
     liveEntities()
-      .filter((entity) => entity.type === 'chat' && entity.name)
+      .filter(belongs)
+      .slice(0, 5)
+      .map((entity) => ({
+        id: entity.id,
+        label: entity.name || fallbackName,
+        detail: formatShortAge(entity.updatedAt),
+        badge: badge?.(entity),
+        onClick: () => openEntity(entity),
+      }));
+
+  const sessionEntities = createMemo(() =>
+    liveEntities()
+      .filter(
+        (entity) => entity.type === 'chat' || entity.type === 'agent_session'
+      )
+      .filter((entity) => entity.name)
       .slice(0, 7)
-      .map((chat) => ({
-        id: chat.id,
-        name: chat.name ?? 'Без названия',
-        model: 'Rox R1 Max',
-        updatedLabel: formatShortAge(chat.updatedAt),
-      }))
+  );
+  const recentSessions = createMemo<RecentSessionItem[]>(() =>
+    sessionEntities().map((session) => ({
+      id: session.id,
+      name: session.name,
+      updatedLabel: formatShortAge(session.updatedAt),
+    }))
   );
 
-  const driveItems = createMemo<DenseWidgetItem[]>(() =>
-    liveEntities()
-      .filter((e) => e.type === 'document' || e.type === 'static_file')
-      .slice(0, 5)
-      .map((doc) => ({
-        id: doc.id,
-        label: doc.name || 'Без названия',
-        detail: formatShortAge(doc.updatedAt),
-        badge: doc.type === 'static_file' ? 'Файл' : 'Док',
-        onClick: () => openEntity(doc.type, doc.id),
-      }))
+  const driveItems = createMemo(() =>
+    widgetItems(
+      (entity) => entity.type === 'document' && !isTaskEntity(entity),
+      'Без названия'
+    )
   );
-
-  const chatItems = createMemo<DenseWidgetItem[]>(() =>
-    liveEntities()
-      .filter((e) => e.type === 'channel')
-      .slice(0, 5)
-      .map((ch) => ({
-        id: ch.id,
-        label: ch.name || 'Канал',
-        detail: formatShortAge(ch.updatedAt),
-        onClick: () => openEntity('channel', ch.id),
-      }))
+  const chatItems = createMemo(() =>
+    widgetItems((entity) => entity.type === 'channel', 'Канал')
   );
-
-  const taskItems = createMemo<DenseWidgetItem[]>(() =>
-    liveEntities()
-      .filter((e) => e.type === 'initiative' || e.type === 'reminder')
-      .slice(0, 5)
-      .map((task) => ({
-        id: task.id,
-        label: task.name || 'Задача',
-        detail: formatShortAge(task.updatedAt),
-        onClick: () => openEntity('initiative', task.id),
-      }))
+  const taskItems = createMemo(() => widgetItems(isTaskEntity, 'Задача'));
+  const pinnedBaseItems = createMemo(() =>
+    widgetItems((entity) => entity.type === 'database', 'База данных')
   );
-
-  const pinnedBaseItems = createMemo<DenseWidgetItem[]>(() =>
-    liveEntities()
-      .filter((e) => e.type === 'database')
-      .slice(0, 5)
-      .map((db) => ({
-        id: db.id,
-        label: db.name || 'База данных',
-        detail: formatShortAge(db.updatedAt),
-        badge: 'База',
-        onClick: () => openEntity('database', db.id),
-      }))
+  const agentsMailItems = createMemo(() =>
+    widgetItems(
+      (entity) => entity.type === 'agent_session' || entity.type === 'email',
+      'Без названия',
+      (entity) => (entity.type === 'email' ? 'Почта' : 'Агент')
+    )
   );
-
-  const agentsMailItems = createMemo<DenseWidgetItem[]>(() =>
-    liveEntities()
-      .filter((e) => e.type === 'agent_session' || e.type === 'email_thread')
-      .slice(0, 5)
-      .map((item) => ({
-        id: item.id,
-        label:
-          item.name || (item.type === 'email_thread' ? 'Письмо' : 'Сессия'),
-        detail: formatShortAge(item.updatedAt),
-        badge: item.type === 'email_thread' ? 'Почта' : 'Агент',
-        onClick: () =>
-          openSection(item.type === 'email_thread' ? 'inbox' : 'agents'),
-      }))
+  const crmItems = createMemo(() =>
+    widgetItems(
+      (entity) =>
+        entity.type === 'crm_company' || entity.type === 'crm_contact',
+      'Контакт',
+      (entity) => (entity.type === 'crm_company' ? 'Компания' : 'Контакт')
+    )
   );
-
-  const crmItems = createMemo<DenseWidgetItem[]>(() =>
-    liveEntities()
-      .filter((e) => e.type === 'crm_company' || e.type === 'crm_contact')
-      .slice(0, 5)
-      .map((item) => ({
-        id: item.id,
-        label: item.name || 'Контакт',
-        detail: formatShortAge(item.updatedAt),
-        badge: item.type === 'crm_company' ? 'Компания' : 'Контакт',
-        onClick: () => openSection('companies'),
-      }))
-  );
-
-  const calendarItems = createMemo<DenseWidgetItem[]>(() =>
-    liveEntities()
-      .filter((e) => e.type === 'calendar_event' || e.type === 'call')
-      .slice(0, 5)
-      .map((item) => ({
-        id: item.id,
-        label: item.name || 'Событие',
-        detail: formatShortAge(item.updatedAt),
-        badge: item.type === 'call' ? 'Звонок' : 'Встреча',
-        onClick: () => openSection(item.type === 'call' ? 'calls' : 'calendar'),
-      }))
+  const calendarItems = createMemo(() =>
+    widgetItems(
+      (entity) => entity.type === 'calendar_event' || entity.type === 'call',
+      'Событие',
+      (entity) => (entity.type === 'call' ? 'Звонок' : 'Встреча')
+    )
   );
 
   const activityItems = createMemo(() =>
     liveEntities()
-      .filter((e) => Boolean(e.name))
+      .filter((entity) => entity.name)
       .slice(0, 8)
-      .map((item) => ({
-        id: item.id,
-        title: item.name ?? 'Без названия',
-        type: item.type,
-        age: formatShortAge(item.updatedAt) ?? '',
-      }))
   );
 
   const activeAgentsCount = createMemo(
@@ -587,10 +534,8 @@ function HomeBentoConnected() {
         }
       }}
       onOpenSession={(session) => {
-        globalSplitManager()?.openWithSplit(
-          { type: 'chat', id: session.id },
-          { activate: true }
-        );
+        const entity = sessionEntities().find(({ id }) => id === session.id);
+        if (entity) openEntity(entity);
       }}
       onAskRoxSubmit={(payload) => {
         const fullPrompt = payload.prompt.trim();
@@ -599,15 +544,13 @@ function HomeBentoConnected() {
         const firstAgent = roster.roster()[0];
         if (firstAgent) {
           const id = startPendingSession({
-            botId:
-              firstAgent.kind === 'saved' ? firstAgent.agent.id : undefined,
+            botId: firstAgent.botId,
             prompt: fullPrompt,
             userId: userId(),
             submitSurface: 'home',
-            modelOverride: payload.model,
           });
           globalSplitManager()?.openWithSplit(
-            { type: 'chat', id },
+            { type: 'agent', id },
             { activate: true }
           );
           return;
@@ -632,14 +575,14 @@ function HomeBentoConnected() {
               {(ev) => (
                 <button
                   type="button"
-                  onClick={() => openEntity(ev.type, ev.id)}
+                  onClick={() => openEntity(ev)}
                   class="flex items-start justify-between gap-2 py-2 text-left transition-colors hover:bg-hover/40"
                 >
                   <div class="min-w-0 flex-1 truncate text-[11px] leading-snug text-ink">
-                    {ev.title}
+                    {ev.name}
                   </div>
                   <span class="shrink-0 text-[10px] tabular-nums text-ink-extra-muted">
-                    {ev.age}
+                    {formatShortAge(ev.updatedAt)}
                   </span>
                 </button>
               )}
