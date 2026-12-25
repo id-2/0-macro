@@ -12,6 +12,12 @@ import {
   type OutlineBlock,
 } from '@app/features/block-md/component/block-outline';
 import { ListEditRecovery } from '@app/features/block-md/component/RecoveredListEdits';
+import {
+  HistoryProvider,
+  useHistory,
+} from '@app/features/block-md/history/HistoryContext';
+import { HistoryOverlay } from '@app/features/block-md/history/HistoryOverlay';
+import { HistorySessionList } from '@app/features/block-md/history/HistorySessionList';
 import { AnalyticsContextProvider } from '@app/lib/analytics/analytics-context';
 import { PosthogProvider } from '@app/lib/analytics/posthog';
 import {
@@ -20,6 +26,7 @@ import {
 } from '@core/collab-surface/CollabMarkdownEditor';
 import { ingestLocalSnapshot } from '@core/collab-surface/createCollabSurface';
 import { initializeLexical } from '@core/component/LexicalMarkdown/init';
+import { getSaveState } from '@core/component/LexicalMarkdown/utils';
 import { ChannelDirectoryProvider } from '@core/context/channels';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { QuickAccessProvider } from '@core/context/quickAccess/QuickAccessProvider';
@@ -49,6 +56,7 @@ import { Route, Router } from '@solidjs/router';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { DragDropProvider } from '@thisbeyond/solid-dnd';
 import { $getSelection, $isRangeSelection, type LexicalEditor } from 'lexical';
+import { createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 
 /** One block as a reader sees it: where it sits, its text and its metadata. */
@@ -71,15 +79,17 @@ declare global {
       selected: () => { block: string; from: number; to: number } | undefined;
       /** What a reload could restore: the snapshot, and edits not yet sent. */
       savedLocally: () => Promise<{ snapshot: boolean; undelivered: number }>;
+      /** Opens History at a moment, or closes it. */
+      showHistory: (atMs: number | undefined) => void;
       setField: (text: string, name: string, value: string) => boolean;
       addNote: (text: string, id: string, body: string) => boolean;
     };
   }
 }
 
-const params = new URLSearchParams(location.search);
-const documentId = params.get('document') ?? '';
-const canEdit = params.get('access') !== 'view';
+const PARAMS = new URLSearchParams(location.search);
+const DOCUMENT_ID = PARAMS.get('document') ?? '';
+const CAN_EDIT = PARAMS.get('access') !== 'view';
 
 initializeLexical();
 
@@ -90,25 +100,31 @@ initializeLexical();
 function createSession() {
   const snapshots = new IDBSnapshotStore<RawUpdate>(
     LORO_SNAPSHOT_DB_NAME,
-    documentId
+    DOCUMENT_ID
   );
-  const log = new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, documentId);
-  const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, { documentId });
+  const log = new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, DOCUMENT_ID);
+  const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
+    documentId: DOCUMENT_ID,
+  });
   const socket = createSyncSocket(() => window.syncUrl());
   const state = createWebsocketStateSignal(socket);
-  const source = new SyncServiceSource(socket, documentId, {
+  const source = new SyncServiceSource(socket, DOCUMENT_ID, {
     status: () => mapToSyncStatus(state()),
   });
   const load = async () => {
-    await ingestLocalSnapshot(loroManager, snapshots, log);
-    const initial = await source.doInitialSync();
-    if (initial.isErr()) throw initial.error;
-    await loroManager.ingest({
-      kind: 'dss',
-      snapshot: initial.value.snapshot,
-    });
+    try {
+      await ingestLocalSnapshot(loroManager, snapshots, log);
+      const initial = await source.doInitialSync();
+      if (initial.isErr()) throw initial.error;
+      await loroManager.ingest({
+        kind: 'dss',
+        snapshot: initial.value.snapshot,
+      });
+    } catch (error) {
+      console.error('document session', error);
+    }
   };
-  load().catch((error) => console.error('document session', error));
+  void load();
   return {
     loroManager,
     syncSource: () => source,
@@ -123,7 +139,8 @@ function createSession() {
 
 function exposeDocument(
   editor: LexicalEditor,
-  session: ReturnType<typeof createSession>
+  session: ReturnType<typeof createSession>,
+  showHistory: (atMs: number | undefined) => void
 ) {
   const outline = () =>
     editor.getEditorState().read($readBlockOutline, { editor });
@@ -136,6 +153,7 @@ function exposeDocument(
   window.documentTest = {
     stored: () => session.loroManager.doc.getMap('root').toJSON(),
     savedLocally: session.savedLocally,
+    showHistory,
     selected: () =>
       editor.getEditorState().read(
         () => {
@@ -172,7 +190,7 @@ function exposeDocument(
         .getEditorState()
         .read(() => $readProperties(row), { editor });
       if (!before) return false;
-      return editBlockData(editor, () => canEdit, {
+      return editBlockData(editor, () => CAN_EDIT, {
         kind: 'properties',
         row,
         before,
@@ -188,7 +206,7 @@ function exposeDocument(
     addNote: (text, id, body) => {
       const row = find(text);
       if (!row.id) return false;
-      return editBlockData(editor, () => canEdit, {
+      return editBlockData(editor, () => CAN_EDIT, {
         kind: 'note',
         change: {
           row,
@@ -204,25 +222,58 @@ function exposeDocument(
   };
 }
 
+/** The parts of the History view that read the document, without its toolbar. */
+function HistoryPanel(props: { editor: LexicalEditor | undefined }) {
+  const history = useHistory();
+  return (
+    <Show when={history.isOpen()}>
+      <section aria-label="Version preview">
+        <HistoryOverlay
+          currentState={() =>
+            props.editor && getSaveState(props.editor.getEditorState())
+          }
+          selectedAt={history.selectedAt()}
+          isLive={history.isLive()}
+        />
+      </section>
+      <section aria-label="Sessions">
+        <p>{history.error()}</p>
+        <HistorySessionList
+          sessions={history.sessions()}
+          selectedAt={history.selectedAt}
+          onSelect={history.enter}
+        />
+      </section>
+    </Show>
+  );
+}
+
 function DocumentCollaborationFixture() {
   const session = createSession();
-  const onControls = (controls: CollabMarkdownControls) =>
-    exposeDocument(controls.getLexical(), session);
+  const history = useHistory();
+  const [editor, setEditor] = createSignal<LexicalEditor>();
+  const showHistory = (atMs: number | undefined) =>
+    atMs === undefined ? history.exit() : history.enter(new Date(atMs));
+  const onControls = (controls: CollabMarkdownControls) => {
+    setEditor(controls.getLexical());
+    exposeDocument(controls.getLexical(), session, showHistory);
+  };
   return (
     <main class="relative min-h-screen p-6">
       <CollabMarkdownEditor
-        sourceId={documentId}
+        sourceId={DOCUMENT_ID}
         useBlockBoundary={false}
         session={session}
-        canEdit={() => canEdit}
+        canEdit={() => CAN_EDIT}
         onControls={onControls}
       />
       <p data-testid="sync-status">
         {SyncSourceStatus[session.syncSource().status()]}
       </p>
+      <HistoryPanel editor={editor()} />
       <ListEditRecovery
         manager={session.loroManager}
-        canReplay={() => canEdit}
+        canReplay={() => CAN_EDIT}
       />
     </main>
   );
@@ -243,7 +294,9 @@ function Fixture() {
                 >
                   <QuickAccessProvider>
                     <DragDropProvider>
-                      <DocumentCollaborationFixture />
+                      <HistoryProvider documentId={() => DOCUMENT_ID}>
+                        <DocumentCollaborationFixture />
+                      </HistoryProvider>
                     </DragDropProvider>
                   </QuickAccessProvider>
                 </ChannelDirectoryProvider>

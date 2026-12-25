@@ -262,7 +262,7 @@ one 390 px wide, each with its own signed token. It cuts one browser's
 connection, moves a list item while the other types in it and sets block
 fields, then compares both editors, both replicas, the saved state and a clean
 profile. It also covers a reload while offline, undo and redo, the notice for text
-that cannot be merged, and lost write access.
+that cannot be merged, lost write access, and History before and after a merge.
 
 The ordinary functional run skips it, because it needs this worker built:
 

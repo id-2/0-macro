@@ -43,13 +43,13 @@ type SyncHarness = {
     access: Access
   ) => string;
 };
-const syncHarness: string =
+const SYNC_HARNESS: string =
   '../../../../services/sync_service/tests/worker.mjs';
 
-const desktop = { width: 1440, height: 900 };
-const narrow = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+const NARROW = { width: 390, height: 844 };
 // The worker accepts pages from localhost on its development port ranges only.
-const pageOrigin = `http://localhost:${process.env.FUNCTIONAL_TEST_PORT}`;
+const PAGE_ORIGIN = `http://localhost:${process.env.FUNCTIONAL_TEST_PORT}`;
 
 let worker: Awaited<ReturnType<SyncHarness['setupMiniflare']>>;
 let workerUrl: URL;
@@ -58,7 +58,7 @@ let tokenFor: SyncHarness['getTokenForDocument'];
 test.beforeAll(async () => {
   if (!process.env.FUNCTIONAL_TEST_PORT)
     throw new Error('Set FUNCTIONAL_TEST_PORT to a port in 3000-3999');
-  const sync: SyncHarness = await import(syncHarness);
+  const sync: SyncHarness = await import(SYNC_HARNESS);
   tokenFor = sync.getTokenForDocument;
   worker = await sync.setupMiniflare();
   workerUrl = await worker.ready;
@@ -150,6 +150,19 @@ class Person {
     // Only the fixture and this person's link are reachable.
     await context.route('**/__macro_dev/**', (route) => route.abort());
     await context.route('https://**', (route) => route.abort());
+    // History reads the document over HTTP, with a token from the storage service.
+    await context.route('**/documents/permissions_token/*', (route) =>
+      route.fulfill({
+        json: { token: tokenFor(documentId, name, person.access) },
+      })
+    );
+    await context.route(`**/sync/document/${documentId}/*`, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const path = pathname.slice(pathname.indexOf('/document/'));
+      await route.fulfill({
+        response: await route.fetch({ url: new URL(path, workerUrl).href }),
+      });
+    });
     // The app defaults to Russian independently of the browser locale.
     await context.addInitScript(() =>
       localStorage.setItem('interface-language-v1', 'en')
@@ -165,7 +178,7 @@ class Person {
 
   async open() {
     await this.page.goto(
-      `${pageOrigin}/tests/functional/document-collaboration/index.html?document=${this.documentId}&access=${this.access}`
+      `${PAGE_ORIGIN}/tests/functional/document-collaboration/index.html?document=${this.documentId}&access=${this.access}`
     );
   }
 
@@ -294,12 +307,12 @@ async function join(
   return person;
 }
 
-const list = [block(0, 'Alpha'), block(0, 'Beta'), block(0, 'Gamma')];
+const LIST = [block(0, 'Alpha'), block(0, 'Beta'), block(0, 'Gamma')];
 
 /** Ann on a desktop and Ben on a narrow screen, with a three-item list open. */
 async function openTogether(browser: Browser) {
   const documentId = randomUUID();
-  const ann = await join(browser, 'ann', documentId, desktop);
+  const ann = await join(browser, 'ann', documentId, DESKTOP);
   await expect(ann.editor).toBeEditable({ timeout: 30_000 });
   await ann.editor.click();
   await ann.page.keyboard.type('- Alpha');
@@ -307,9 +320,9 @@ async function openTogether(browser: Browser) {
     await ann.page.keyboard.press('Enter');
     await ann.page.keyboard.type(item);
   }
-  const ben = await join(browser, 'ben', documentId, narrow);
+  const ben = await join(browser, 'ben', documentId, NARROW);
   await expect(ben.editor).toBeEditable({ timeout: 30_000 });
-  await expectConverged([ann, ben], list);
+  await expectConverged([ann, ben], LIST);
   return { ann, ben, documentId };
 }
 
@@ -334,7 +347,7 @@ for (const offline of ['writer', 'mover'] as const) {
     expect(await addNote(mover, 'Beta', 'note-1', 'Check this item')).toBe(
       true
     );
-    const noted = list.map((row) =>
+    const noted = LIST.map((row) =>
       row.text === 'Beta' ? { ...row, notes: ['Check this item'] } : row
     );
     await expectConverged([ann, ben], noted);
@@ -363,7 +376,7 @@ for (const offline of ['writer', 'mover'] as const) {
     await expectConverged([ann, ben], merged);
 
     await Promise.all([ann.open(), ben.open()]);
-    const clean = await join(browser, 'ann', documentId, desktop);
+    const clean = await join(browser, 'ann', documentId, DESKTOP);
     await expectConverged([ann, ben, clean], merged);
   });
 }
@@ -379,7 +392,7 @@ test('typing kept through a reload while offline arrives once', async ({
     .toBe(true);
   await ben.disconnect();
   await ben.typeAfter('Gamma', ' offline');
-  const local = [...list.slice(0, 2), block(0, 'Gamma offline')];
+  const local = [...LIST.slice(0, 2), block(0, 'Gamma offline')];
   await expect.poll(() => ben.blocks()).toEqual(local);
   // The write-ahead log is saved after the keystroke, not with it.
   await expect
@@ -402,7 +415,7 @@ test('undo takes back only your own edit, and redo restores it', async ({
 }) => {
   const { ann, ben } = await openTogether(browser);
   await ann.typeAfter('Alpha', ' ann');
-  await expectConverged([ann, ben], [block(0, 'Alpha ann'), ...list.slice(1)]);
+  await expectConverged([ann, ben], [block(0, 'Alpha ann'), ...LIST.slice(1)]);
   await ben.typeAfter('Gamma', ' ben');
   const both = [block(0, 'Alpha ann'), block(0, 'Beta'), block(0, 'Gamma ben')];
   await expectConverged([ann, ben], both);
@@ -442,6 +455,58 @@ test('text a move displaced is offered back when it cannot be merged safely', as
   await expectConverged([ann, ben], moved);
 });
 
+/** A moment after every edit so far. Loro dates edits in whole seconds. */
+async function momentBetweenEdits() {
+  const at = Date.now();
+  await expect.poll(() => Date.now() - at).toBeGreaterThan(2_000);
+  return at;
+}
+
+test('History shows the document before and after a merged move', async ({
+  browser,
+}) => {
+  const { ann, ben } = await openTogether(browser);
+  // Loro merges one replica's edits into one change, dated by its first edit,
+  // while the gaps stay under 1,000 seconds. A reopened page is a new replica.
+  await ann.open();
+  await expectConverged([ann, ben], LIST);
+  const before = await momentBetweenEdits();
+  await ben.disconnect();
+  await ben.typeAfter('Beta', ' typed');
+  await ann.placeCaret('Beta');
+  await ann.page.keyboard.press('Tab');
+  await ben.reconnect();
+  const merged = [block(0, 'Alpha'), block(1, 'Beta typed'), block(0, 'Gamma')];
+  await expectConverged([ann, ben], merged);
+  const after = await momentBetweenEdits();
+
+  for (const person of [ann, ben]) {
+    const preview = person.page.getByRole('region', {
+      name: 'Version preview',
+    });
+    const showAt = (at: number) =>
+      person.page.evaluate((ms) => window.documentTest.showHistory(ms), at);
+    const lines = async () =>
+      (await preview.innerText()).split(/\n+/).filter((line) => line.trim());
+
+    await showAt(before);
+    await expect.poll(lines).toEqual(['Alpha', 'Beta', 'Gamma']);
+    await expect(preview.locator('li li')).toHaveCount(0);
+    await showAt(after);
+    await expect.poll(lines).toEqual(['Alpha', 'Beta typed', 'Gamma']);
+    await expect(preview.locator('li li')).toHaveText('Beta typed');
+
+    const sessions = person.page.getByRole('region', { name: 'Sessions' });
+    await expect(sessions).toContainText('ann');
+    await expect(sessions).toContainText('ben');
+    await person.page.evaluate(() =>
+      window.documentTest.showHistory(undefined)
+    );
+  }
+  // Looking at an old version changes nothing.
+  await expectConverged([ann, ben], merged);
+});
+
 test('losing write access stops the writes and keeps reading', async ({
   browser,
 }) => {
@@ -455,7 +520,7 @@ test('losing write access stops the writes and keeps reading', async ({
     .poll(async () => (await ben.blocks())[1].text)
     .toBe('Beta refused');
   await ann.typeAfter('Alpha', ' allowed');
-  const allowed = [block(0, 'Alpha allowed'), ...list.slice(1)];
+  const allowed = [block(0, 'Alpha allowed'), ...LIST.slice(1)];
   await expect.poll(() => ann.blocks()).toEqual(allowed);
   await expect
     .poll(async () => (await ben.blocks())[0].text)
@@ -464,7 +529,7 @@ test('losing write access stops the writes and keeps reading', async ({
   await expectConverged([ann], allowed);
 
   // Opened again as a reader on a clean profile.
-  const reader = await join(browser, 'ben', documentId, narrow);
+  const reader = await join(browser, 'ben', documentId, NARROW);
   reader.access = 'view';
   await reader.open();
   await expect.poll(() => reader.blocks()).toEqual(allowed);
