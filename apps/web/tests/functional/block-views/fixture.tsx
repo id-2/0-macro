@@ -14,6 +14,7 @@ import {
 } from '@app/features/block-md/component/block-data';
 import { $readBlockOutline } from '@app/features/block-md/component/block-outline';
 import { indexReferences } from '@app/features/block-md/component/block-references';
+import { $setId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import {
   $createParagraphNode,
@@ -153,9 +154,9 @@ function SavedView() {
   save('buy');
   const [rows, setRows] = createSignal(editor.read($readBlockOutline));
   onCleanup(
-    editor.registerUpdateListener(({ editorState }) =>
-      setRows(editorState.read($readBlockOutline))
-    )
+    editor.registerUpdateListener(({ editorState }) => {
+      setRows(editorState.read($readBlockOutline));
+    })
   );
   const [requested, setRequested] = createSignal({ name: 'Shopping' });
   return (
@@ -187,11 +188,51 @@ function SavedView() {
   );
 }
 
+/** A project beside one of its expenses; others are in another document. */
+function ProjectExpenses() {
+  const editor = createEditor();
+  editor.setRootElement(document.createElement('div'));
+  editor.update(
+    () => {
+      for (const text of ['Launch', 'Venue']) {
+        const block = $createParagraphNode().append($createTextNode(text));
+        $setId(block, text.toLowerCase());
+        $getRoot().append(block);
+      }
+    },
+    { discrete: true }
+  );
+  const [rows, setRows] = createSignal(editor.read($readBlockOutline));
+  onCleanup(
+    editor.registerUpdateListener(({ editorState }) => {
+      setRows(editorState.read($readBlockOutline));
+    })
+  );
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <div class="flex h-screen w-screen flex-col">
+        <BlockWorkspace
+          editor={editor}
+          rows={rows()}
+          onOpen={() => {}}
+          documentId="doc"
+          allowLinks
+          canEdit
+          ready
+        >
+          <p>Outline</p>
+        </BlockWorkspace>
+      </div>
+    </QueryClientProvider>
+  );
+}
+
 const root = document.getElementById('root');
 const search = new URLSearchParams(location.search);
 if (root)
   render(() => {
     if (search.has('saved')) return <SavedView />;
     if (search.has('map')) return <PlacesOnMap />;
+    if (search.has('rollup')) return <ProjectExpenses />;
     return <Fixture />;
   }, root);

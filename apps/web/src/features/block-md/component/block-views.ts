@@ -10,6 +10,9 @@ export type BlockViewRow = OutlineBlock & {
   fieldTypes?: Record<string, Field['type']>;
   position?: CardPosition;
   calculations?: Record<string, number | null>;
+  /** Properties shown as a value worked out from other blocks, which cannot
+   * be written back. */
+  derived?: readonly string[];
   /** The document of a row read from another document. */
   source?: { documentId: string; documentName: string };
 };

@@ -11,23 +11,46 @@ import {
   WORKSPACE_ROW_LIMIT,
 } from './block-query';
 import {
+  createBlockNames,
+  fetchAllRelated,
+  RELATED_REFRESH_MS,
+} from './block-related';
+import {
+  derivedNames,
+  deriveRows,
+  indexRelated,
+  relationTargets,
+  rollupSources,
+} from './block-rollups';
+import {
   type BlockViewConfig,
   type BlockViewRow,
   readsWorkspace,
 } from './block-views';
 
-/** The rows a view shows: the open document's blocks, or a workspace query's. */
+const sameJson = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/** The rows a view shows: the open document's blocks, or a workspace query's,
+ * with their relations named and their rollups calculated. */
 export function createViewRows(source: {
   editor: LexicalEditor;
+  documentId: string;
   outline: Accessor<readonly OutlineBlock[]>;
   config: Accessor<BlockViewConfig | undefined>;
 }) {
   const across = () => readsWorkspace(source.config());
   const showing = createMemo(() => !!source.config());
+  const local = createMemo((): BlockViewRow[] => {
+    const current = source.outline();
+    return showing()
+      ? source.editor.getEditorState().read(() => current.map($projectRow))
+      : [];
+  });
   const request = createMemo(() => {
     const current = source.config();
     return current && readsWorkspace(current)
-      ? blockQueryRequest(current)
+      ? blockQueryRequest(current, derivedNames(local()))
       : undefined;
   });
   const remote = useQuery(() => ({
@@ -41,18 +64,51 @@ export function createViewRows(source: {
     staleTime: 0,
     refetchOnWindowFocus: true,
   }));
-  const rows = createMemo((): BlockViewRow[] => {
-    const current = source.outline();
-    if (!showing()) return [];
-    if (across())
-      return remote.isSuccess ? blockQueryRows(remote.data.items) : [];
-    return source.editor.getEditorState().read(() => current.map($projectRow));
+  const stored = createMemo((): BlockViewRow[] => {
+    if (!across()) return local();
+    return remote.isSuccess ? blockQueryRows(remote.data.items) : [];
   });
+
+  const wanted = createMemo(() => rollupSources(stored()), [], {
+    equals: sameJson,
+  });
+  // The service returns only blocks this reader can open, so a rollup never
+  // includes a value they could not read. Read again while the view is open:
+  // the blocks, and the reader's access to them, change in other documents.
+  const related = useQuery(() => ({
+    queryKey: ['block-md', 'related-blocks', wanted()],
+    queryFn: async () => await fetchAllRelated(wanted()),
+    enabled: wanted().length > 0,
+    staleTime: 0,
+    refetchInterval: RELATED_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  }));
+  // The open document's own blocks are read from the editor, so an edit shows
+  // at once rather than when the search service has indexed it.
+  const relatedTo = createMemo(() =>
+    wanted().length > 0 && related.isSuccess
+      ? indexRelated([
+          ...local(),
+          ...related.data.filter(
+            (row) => row.source?.documentId !== source.documentId
+          ),
+        ])
+      : undefined
+  );
+  const name = createBlockNames({
+    documentId: source.documentId,
+    outline: source.outline,
+    ids: () => relationTargets(stored()),
+  });
+  const rows = createMemo(() =>
+    deriveRows(stored(), { name, related: relatedTo() })
+  );
   return {
     rows,
     /** Whether the view reads other documents, whose blocks it cannot edit. */
     across,
     failed: () => across() && remote.isError,
+    rollupsFailed: () => wanted().length > 0 && related.isError,
     truncated: () =>
       across() &&
       remote.isSuccess &&

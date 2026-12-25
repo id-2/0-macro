@@ -91,6 +91,8 @@ export type BlockQueryRequest = {
   text?: string;
   projectIds?: string[];
   limit?: number;
+  /** The `nextOffset` of the previous page. */
+  offset?: number;
 };
 
 /** A block a query matched. */
@@ -105,7 +107,11 @@ export type BlockQueryItem = {
   fields: { name: string; type: string; value: string }[];
 };
 
-export type BlockQueryResponse = { items: BlockQueryItem[] };
+export type BlockQueryResponse = {
+  items: BlockQueryItem[];
+  /** Where the next page starts; null after the last one. */
+  nextOffset?: number | null;
+};
 
 type ChannelSearchArgs = {
   params: SearchParams;

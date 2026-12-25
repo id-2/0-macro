@@ -48,7 +48,11 @@ import {
   type CardPosition,
   defaultBlockViewConfig,
 } from './block-views';
-import { $outlineOptions, applyOutlineChange } from './outline-edit';
+import {
+  $outlineObject,
+  $outlineOptions,
+  applyOutlineChange,
+} from './outline-edit';
 import { WorkspacePresence } from './WorkspacePresence';
 
 const EditContext = createContext<(row: OutlineBlock) => void>();
@@ -116,8 +120,9 @@ function WorkspacePanel(props: WorkspaceProps) {
     props.rows;
     return editor.getEditorState().read($readWorkspace);
   });
-  const { rows, across, failed, truncated } = createViewRows({
+  const { rows, across, failed, rollupsFailed, truncated } = createViewRows({
     editor,
+    documentId: props.documentId,
     outline: () => props.rows,
     config,
   });
@@ -509,6 +514,11 @@ function WorkspacePanel(props: WorkspaceProps) {
               {t('markdownEditor.viewScopeFailed')}
             </p>
           </Show>
+          <Show when={rollupsFailed()}>
+            <p role="alert" class="text-xs text-failure-ink">
+              {t('markdownEditor.rollupsFailed')}
+            </p>
+          </Show>
           <Show when={truncated()}>
             <p class="text-xs text-ink-muted">
               {t('markdownEditor.viewScopeTruncated', {
@@ -566,6 +576,12 @@ function WorkspacePanel(props: WorkspaceProps) {
           <div class="absolute inset-0 z-1 flex min-h-0 flex-col bg-surface">
             <BlockProperties
               draft={entry}
+              source={{
+                documentId: props.documentId,
+                outline: () => props.rows,
+                target: (row) =>
+                  editor.getEditorState().read(() => $outlineObject(row)),
+              }}
               onCancel={closeProperties}
               onSave={(value, template, parent) => {
                 const ok = editBlockData(editor, canEdit, {

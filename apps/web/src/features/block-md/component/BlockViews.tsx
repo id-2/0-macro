@@ -57,7 +57,7 @@ import { BlockPivot } from './BlockPivot';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockRuleEditor } from './BlockRuleEditor';
 import { BlockWhiteboard } from './BlockWhiteboard';
-import { fieldsOfType, viewDateField } from './block-layouts';
+import { fieldsOfType, kanbanField, viewDateField } from './block-layouts';
 import { placedRows, viewPlaceField } from './block-places';
 import {
   BLOCK_LAYOUTS,
@@ -575,6 +575,13 @@ export function BlockViews(props: ViewProps) {
   });
   const dateNames = createMemo(() => fieldsOfType(props.rows, 'date'));
   const numberNames = createMemo(() => fieldsOfType(props.rows, 'number'));
+  // A column of a value worked out from other blocks cannot take a card.
+  const derivedGroup = createMemo(() => {
+    const name = kanbanField(props.config.group);
+    return (
+      name !== undefined && props.rows.some((r) => r.derived?.includes(name))
+    );
+  });
   const placeNames = createMemo(() => fieldsOfType(props.rows, 'location'));
   const placed = createMemo(() =>
     props.config.layout === 'map'
@@ -840,7 +847,7 @@ export function BlockViews(props: ViewProps) {
               groups={projection().groups}
               onOpen={props.onOpen}
               onEdit={props.onEdit}
-              onField={props.onField}
+              onField={derivedGroup() ? undefined : props.onField}
             />
           </Match>
           <Match when={props.config.layout === 'calendar'}>

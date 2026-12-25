@@ -11,6 +11,8 @@ const FIELD_TYPES: Record<Field['type'], true> = {
   date: true,
   checkbox: true,
   location: true,
+  relation: true,
+  rollup: true,
 };
 
 function fieldType(type: string): type is Field['type'] {
@@ -24,15 +26,21 @@ function fieldType(type: string): type is Field['type'] {
  * hold. The index compares values exactly, so across documents such a
  * condition also matches case exactly. The text search and other conditions
  * compare by substring or order, which the index does not; they run on the
- * rows returned.
+ * rows returned, and so do conditions on `derived` properties, which the index
+ * holds as stored rather than as shown.
  */
-export function blockQueryRequest(config: BlockViewConfig): BlockQueryRequest {
+export function blockQueryRequest(
+  config: BlockViewConfig,
+  derived: ReadonlySet<string> = new Set()
+): BlockQueryRequest {
   const tag = config.tag.trim();
   const rules = config.rules;
   const fields =
     rules?.match === 'all' || rules?.conditions.length === 1
       ? rules.conditions.flatMap(({ column, op, value }) =>
-          op === 'equals' && column.startsWith('field:')
+          op === 'equals' &&
+          column.startsWith('field:') &&
+          !derived.has(column.slice(6))
             ? [
                 {
                   name: column.slice(6),
@@ -46,6 +54,17 @@ export function blockQueryRequest(config: BlockViewConfig): BlockQueryRequest {
   return { tags: tag ? [tag] : [], fields, limit: WORKSPACE_ROW_LIMIT };
 }
 
+/** The index holds a relation once per block it names; join them back. */
+function fieldValues(fields: BlockQueryItem['fields']) {
+  const values: Record<string, string> = {};
+  for (const { name, type, value } of fields)
+    values[name] =
+      type === 'relation' && Object.hasOwn(values, name)
+        ? `${values[name]} ${value}`
+        : value;
+  return values;
+}
+
 /** Rows of a view across documents, one per block the service returned. */
 export function blockQueryRows(items: readonly BlockQueryItem[]) {
   return items.map(
@@ -57,7 +76,7 @@ export function blockQueryRows(items: readonly BlockQueryItem[]) {
       heading: false,
       hasChildren: false,
       tags: item.tags,
-      fields: Object.fromEntries(item.fields.map((f) => [f.name, f.value])),
+      fields: fieldValues(item.fields),
       fieldTypes: Object.fromEntries(
         item.fields.flatMap((f) =>
           fieldType(f.type) ? [[f.name, f.type] as const] : []

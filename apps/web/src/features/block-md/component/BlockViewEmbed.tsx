@@ -45,8 +45,9 @@ export function BlockViewEmbed(props: {
     undefined,
     { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
   );
-  const { rows, failed, truncated } = createViewRows({
+  const { rows, failed, rollupsFailed, truncated } = createViewRows({
     editor,
+    documentId: props.documentId,
     outline,
     config,
   });
@@ -85,6 +86,11 @@ export function BlockViewEmbed(props: {
           <Show when={failed()}>
             <p role="alert" class="px-3 py-2 text-xs text-failure-ink">
               {t('markdownEditor.viewScopeFailed')}
+            </p>
+          </Show>
+          <Show when={rollupsFailed()}>
+            <p role="alert" class="px-3 py-2 text-xs text-failure-ink">
+              {t('markdownEditor.rollupsFailed')}
             </p>
           </Show>
           <Show when={truncated()}>

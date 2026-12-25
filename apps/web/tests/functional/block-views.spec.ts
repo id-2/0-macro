@@ -156,3 +156,116 @@ test('a map groups near blocks, opens them up and shows their cards', async ({
   await page.getByRole('button', { name: 'Louvre' }).last().click();
   await expect(page.getByTestId('opened')).toHaveText('Louvre');
 });
+
+test('a project rollup follows its expenses here and in other documents', async ({
+  page,
+}) => {
+  // What the search service lets this reader see of another document.
+  let readable = [{ nodeId: 'catering', amount: '40' }];
+  await open(page, '?rollup');
+  await page.route('**/search/blocks', (route) =>
+    route.fulfill({
+      json: {
+        items: readable.map(({ nodeId, amount }) => ({
+          documentId: 'other',
+          documentName: 'Budget',
+          nodeId,
+          kind: 'paragraph',
+          text: 'Catering',
+          tags: [],
+          fields: [
+            { name: 'Amount', type: 'number', value: amount },
+            { name: 'Project', type: 'relation', value: 'object-launch' },
+          ],
+        })),
+        nextOffset: null,
+      },
+    })
+  );
+  await page.route(/\/documents\/(doc\/objects|objects)\//, (route) => {
+    const nodeId = route.request().url().split('/').at(-1);
+    return route.fulfill({
+      json: {
+        objectId: 'object-launch',
+        documentId: 'doc',
+        nodeId: nodeId === 'object-launch' ? 'launch' : nodeId,
+        kind: 'paragraph',
+      },
+    });
+  });
+  await page.route('**/documents/preview', (route) =>
+    route.fulfill({
+      json: {
+        previews: [
+          { type: 'access', document_id: 'doc', document_name: 'Plan' },
+        ],
+      },
+    })
+  );
+  const edit = (block: string) =>
+    page
+      .getByRole('row', { name: block })
+      .first()
+      .getByRole('button', { name: 'Edit tags and properties' })
+      .click();
+  const addField = async (index: number, name: string, type: string) => {
+    await page.getByRole('button', { name: 'Add field' }).click();
+    await page.getByLabel(`Field name ${index}`).fill(name);
+    await page.getByLabel(`Type ${index}`).selectOption(type);
+  };
+  const save = () =>
+    page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await page
+    .getByRole('radiogroup', { name: 'Document views' })
+    .getByText('Views', { exact: true })
+    .click();
+  await edit('Venue');
+  await addField(1, 'Amount', 'number');
+  await page.getByLabel('Value 1').fill('100');
+  await addField(2, 'Project', 'relation');
+  await page.getByRole('button', { name: 'Add block' }).click();
+  await page
+    .getByRole('group', { name: 'Project' })
+    .getByRole('button', { name: 'Launch', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Remove “Launch” from the relation' })
+  ).toBeVisible();
+  await save();
+  await expect(page.getByRole('cell', { name: 'Launch' })).toBeVisible();
+
+  await edit('Launch');
+  await addField(1, 'Total', 'rollup');
+  await page.getByLabel('Number property').fill('Amount');
+  await page.getByLabel('Relation property').fill('Project');
+  await save();
+  await expect(page.getByRole('cell', { name: '140' })).toBeVisible();
+
+  await edit('Venue');
+  await page.getByLabel('Value 1').fill('150');
+  await save();
+  await expect(page.getByRole('cell', { name: '190' })).toBeVisible();
+
+  const comeBack = () =>
+    page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  readable = [{ nodeId: 'catering', amount: '60' }];
+  await comeBack();
+  await expect(page.getByRole('cell', { name: '210' })).toBeVisible();
+
+  // Once access is lost, the total no longer tells what the expense was.
+  readable = [];
+  await comeBack();
+  await expect(page.getByRole('cell', { name: '210' })).toHaveCount(0);
+  await expect(page.getByRole('cell', { name: '150' })).toHaveCount(2);
+
+  await page.route('**/search/blocks', (route) =>
+    route.fulfill({ status: 400, json: {} })
+  );
+  await comeBack();
+  // The query retries for some seconds before it gives up.
+  await expect(page.getByText('Rollups could not be calculated')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole('cell', { name: '150' })).toHaveCount(1);
+});

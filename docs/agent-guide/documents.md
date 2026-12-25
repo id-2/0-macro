@@ -396,7 +396,7 @@ permanent link of the block at the caret.
 ## Block properties and views
 
 Use **Edit tags and properties** to enter comma-separated tags and add
-text, number, date, checkbox or location fields. **Reuse these fields for the first
+text, number, date, checkbox, location, relation or rollup fields. **Reuse these fields for the first
 tag** stores the field names and types as a template. Choose that tag on
 another block to add empty fields without copying values. Saving a template
 with no fields removes the template. Existing values on other blocks remain.
@@ -411,6 +411,25 @@ values remain readable and editable, and can be removed, without allowing
 further growth. Applying a template that would exceed the permitted size
 leaves the draft intact and explains the limit. Template names and field
 names must remain unique after trimming.
+
+A **Relation** field links the block to others: **Add block** picks them from
+this document or, with **Choose from another document**, from any the reader can
+open. The document stores only the ids of the related blocks. Views show the
+text of a block of the same document, the document's name for a block elsewhere,
+and **Unavailable block** when the reader has no access or it is gone.
+
+A **Rollup** field combines the blocks that name this one in a relation. For a
+project's expenses, give each expense a number **Amount** and a relation
+**Project** to the project's block; on the project, add a rollup with **Sum**,
+number property `Amount` and relation property `Project`. **Count** needs no
+number property; **Average**, **Minimum** and **Maximum** are empty when no
+related block has a number. A rollup cannot combine another rollup. A change in
+the open document shows at once; one in another document shows after search has
+indexed it and the view reads again, every 15 seconds or on return to the tab.
+Each reader's result covers only blocks they can open, so two readers can see
+different totals. If the related blocks cannot all be read, the rollup is empty
+and the view says so instead of showing part of a total. Views sort, group,
+filter and calculate with the shown value; it cannot be changed by dragging.
 
 Open **Views** for a table, gallery, kanban, outline, calendar, timeline,
 graph of links, whiteboard, lanes, mind map, pivot or map of the same document. Every layout shows the
@@ -444,7 +463,7 @@ chats the same link stays a document card.
 **Kanban** shows one column per value of the **Columns by** property. When
 that property is a field, dragging a card to another column sets the field
 to that column's value (the **No value** column clears it). Columns by tag or
-by calculation, and blocks read from other documents, do not move.
+by calculation, by a relation or a rollup, and blocks read from other documents, do not move.
 **Calendar** places blocks on a month grid by a date property: the chosen
 **Date property**, or the first date field the blocks have. Dragging a block
 to another day sets that date. **Timeline** draws a bar from each block's
