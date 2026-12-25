@@ -10,9 +10,15 @@ crates:
   - "hosted_runtimes_outbound"
 paths:
   - "crates/ai/routines/scheduled_action/core/src/sponsorship.rs"
+  - "crates/ai/routines/scheduled_action/core/src/sponsorship/test.rs"
+  - "crates/ai/teammates/hosted_runtimes/outbound/src/pg/test.rs"
+  - "crates/ai/teammates/hosted_runtimes/outbound/src/pg/test/lifecycle_scenario.rs"
+  - "crates/ai/teammates/hosted_runtimes/outbound/src/pg/test/overcommit_scenario.rs"
+  - "crates/billing/ai_usage/core/src/service.rs"
+  - "docs/runbooks/ai-quota-enforcement.md"
   - "services/agent_harness_service/src/anthropic_gateway.rs"
   - "services/agent_harness_service/src/anthropic_gateway/held_send.rs"
-  - "crates/billing/ai_usage/core/src/service.rs"
+  - "services/agent_harness_service/src/anthropic_gateway/test.rs"
 severity: user-facing
 source: written
 ---

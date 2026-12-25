@@ -85,8 +85,9 @@ impl HeldSend {
             tracing::field::display(request.invocation_id),
         );
         span.record("sponsorship.hold_micro_usd", request.amount_micro_usd);
+        let phase = tracing::info_span!(parent: &span, "sponsorship.reserve_hold");
         let reservation = {
-            let (tasks, span) = (tasks.clone(), span.clone());
+            let tasks = tasks.clone();
             async move {
                 let hold = gate.reserve_paid_send(&grant, request).await?;
                 Ok(hold.map(|hold| {
@@ -103,7 +104,7 @@ impl HeldSend {
                 }))
             }
         };
-        tasks.spawn(reservation.instrument(span)).await?
+        tasks.spawn(reservation.instrument(phase)).await?
     }
 
     /// The request goes out now: from here its outcome is unknown.
@@ -115,9 +116,9 @@ impl HeldSend {
     pub(super) async fn never_sent(mut self) {
         self.progress = Progress::HandedOn;
         // On its own task, so a caller that hangs up now can't stop it.
-        if let Err(error) = self.release().await {
-            tracing::warn!(error = ?error, "a sponsorship hold's release did not finish");
-        }
+        let _ = self.release().await.inspect_err(
+            |error| tracing::warn!(error = ?error, "a sponsorship hold's release did not finish"),
+        );
     }
 
     /// The provider answered: the hold the answer's usage settles.
@@ -130,6 +131,7 @@ impl HeldSend {
         let gate = Arc::clone(&self.gate);
         let (hold_id, invocation_id) = (self.hold_id, self.invocation_id);
         let span = self.span.clone();
+        let phase = tracing::info_span!(parent: &span, "sponsorship.release_hold");
         self.tasks.spawn(
             async move {
                 let settlement = match gate.release_paid_send(hold_id, invocation_id).await {
@@ -142,9 +144,9 @@ impl HeldSend {
                         Settlement::HoldKept
                     }
                 };
-                settlement.record_on(&Span::current());
+                settlement.record_on(&span);
             }
-            .instrument(span),
+            .instrument(phase),
         )
     }
 }
