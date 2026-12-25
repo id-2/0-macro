@@ -2,11 +2,13 @@ import { formatLocale, t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
+import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import TagIcon from '@icon/system/regular/tag.svg';
 import type { KbClassifyResponse } from '@service-storage/generated/schemas/kbClassifyResponse';
+import { useNavigate } from '@solidjs/router';
 import {
   Badge,
   Button,
@@ -34,6 +36,7 @@ import { KbRichPreview } from './KbRichPreview';
 
 export function KbInspectorPane() {
   const kb = useKb();
+  const navigate = useNavigate();
   const updateRecord = useUpdateKbRecordMutation();
   const updateTags = useUpdateKbRecordTagsMutation();
   const addReplicant = useAddKbReplicantMutation();
@@ -348,6 +351,31 @@ export function KbInspectorPane() {
                                     {t('kb.inspectorSourceUrlLabel')}
                                   </dt>
                                   <dd class="truncate text-accent">{url()}</dd>
+                                </>
+                              )}
+                            </Show>
+
+                            <Show when={detail().sourceObjectId}>
+                              {(objectId) => (
+                                <>
+                                  <dt class="text-ink-muted">
+                                    {t('kb.inspectorSourceBlockLabel')}
+                                  </dt>
+                                  <dd>
+                                    <Button
+                                      size="xs"
+                                      variant="secondary"
+                                      data-testid="kb-open-source-block"
+                                      onClick={() =>
+                                        navigate(`/block/${objectId()}`)
+                                      }
+                                    >
+                                      <ArrowSquareOutIcon class="size-3.5" />
+                                      <span>
+                                        {t('kb.inspectorSourceBlockOpen')}
+                                      </span>
+                                    </Button>
+                                  </dd>
                                 </>
                               )}
                             </Show>

@@ -120,6 +120,8 @@ export default {
   inspectorSizeLabel: 'Size',
   inspectorShaLabel: 'SHA-256',
   inspectorSourceUrlLabel: 'Source URL',
+  inspectorSourceBlockLabel: 'Quoted from',
+  inspectorSourceBlockOpen: 'Open source',
   inspectorCreatedLabel: 'Created',
   inspectorUpdatedLabel: 'Updated',
   inspectorMoveGroupPlaceholder: 'Move to group…',

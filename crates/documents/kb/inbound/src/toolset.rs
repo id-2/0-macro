@@ -449,6 +449,7 @@ impl<S: KbService> AsyncTool<KbToolContext<S>> for KbCreate {
                     group_id: self.group_id.clone(),
                     tags: self.tags.clone(),
                     embedding: None,
+                    source_object_id: None,
                 },
             )
             .await

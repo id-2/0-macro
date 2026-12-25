@@ -16,6 +16,7 @@ import type { CreateKbRecordCommandFrom } from './createKbRecordCommandFrom';
 import type { CreateKbRecordCommandGroupId } from './createKbRecordCommandGroupId';
 import type { CreateKbRecordCommandHtml } from './createKbRecordCommandHtml';
 import type { CreateKbRecordCommandRawEml } from './createKbRecordCommandRawEml';
+import type { CreateKbRecordCommandSourceObjectId } from './createKbRecordCommandSourceObjectId';
 import type { CreateKbRecordCommandSourceUrl } from './createKbRecordCommandSourceUrl';
 import type { CreateKbRecordCommandSubject } from './createKbRecordCommandSubject';
 import type { CreateKbRecordCommandTitle } from './createKbRecordCommandTitle';
@@ -48,6 +49,9 @@ export interface CreateKbRecordCommand {
   html?: CreateKbRecordCommandHtml;
   /** Raw RFC 5322 `.eml` message string (for Mail Forward payloads). */
   rawEml?: CreateKbRecordCommandRawEml;
+  /** Registered document object (block) this record quotes. The caller must be able to view the
+document that holds it. */
+  sourceObjectId?: CreateKbRecordCommandSourceObjectId;
   /** Origin URL (for Web Clipper payloads). */
   sourceUrl?: CreateKbRecordCommandSourceUrl;
   /** Optional Mail Forward subject when sent as structured JSON. */

@@ -258,6 +258,10 @@ fn decode_raw_bytes(cmd: &CreateKbRecordCommand) -> Result<Vec<u8>, KbError> {
     if let Some(raw_eml) = &cmd.raw_eml {
         return Ok(raw_eml.as_bytes().to_vec());
     }
+    // A wrapped document keeps its own content: text sent with it only feeds search.
+    if cmd.document_id.is_some() {
+        return Ok(Vec::new());
+    }
     if let Some(content) = &cmd.content {
         return Ok(content.as_bytes().to_vec());
     }

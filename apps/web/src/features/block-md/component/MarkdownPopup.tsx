@@ -1,4 +1,5 @@
 import { taskSourceComposerContext } from '@app/features/task-composer/source-context';
+import { t } from '@app/lib/i18n';
 import { useFlow } from '@app/observability/flow';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { applyAiOps } from '@block-md/ai-edit/applyAiOps';
@@ -59,6 +60,7 @@ import SparkleIcon from '@icon/system/bold/sparkle-bold.svg?component-solid';
 import CheckSquareIcon from '@icon/system/regular/check-square.svg?component-solid';
 import GridIcon from '@icon/system/regular/grid-four.svg';
 import LinkIcon from '@icon/system/regular/link.svg?component-solid';
+import QuotesIcon from '@icon/system/regular/quotes.svg?component-solid';
 import {
   $createDocumentMentionNode,
   buildMentionMarkdownString,
@@ -74,6 +76,7 @@ import {
   $isRangeSelection,
   $setSelection,
   COMMAND_PRIORITY_HIGH,
+  HISTORY_MERGE_TAG,
   type RangeSelection,
 } from 'lexical';
 import {
@@ -96,12 +99,19 @@ import {
   hasActiveAiEdit,
   requestAiEditWithToast,
 } from '../queries/ai-edit';
+import { QUOTE_CARD_SERVICES } from '../queries/quote-card-services';
 import {
   $insertAtSavedPoint,
   type SavedPoint,
 } from '../util/insertAtSavedPoint';
+import { $selectionStartObject } from './block-object-commands';
 import { CommentButton } from './CommentButton';
 import { FormatTools } from './FormatTools';
+import {
+  $quoteMarkdown,
+  type QuoteCardSource,
+  saveQuoteCard,
+} from './quote-card';
 import { TouchSelectionToolbar } from './TouchSelectionToolbar';
 
 const MENU_ID = 'markdown-popup';
@@ -538,6 +548,53 @@ export function MarkdownPopup(props: {
     setPopupVisible(false);
   };
 
+  // Registering the quoted block as an object takes edit access.
+  const shouldShowQuoteCardButton = () =>
+    Boolean(canEdit() && currentUserId() && selection()?.text?.trim());
+
+  const handleSaveQuoteCard = async () => {
+    let source: QuoteCardSource | undefined;
+    editor.update(
+      () => {
+        const lexicalSelection = $getSelection();
+        const block = $selectionStartObject();
+        if (!$isRangeSelection(lexicalSelection) || !block) return;
+        const text = lexicalSelection.getTextContent().trim();
+        if (!text) return;
+        const markdown = $quoteMarkdown(text);
+        source = { documentId: blockId, block, text, markdown };
+      },
+      { discrete: true, tag: HISTORY_MERGE_TAG }
+    );
+    if (!source) {
+      toast.failure(t('markdownEditor.quoteCardUnsupported'));
+      return;
+    }
+    setPopupVisible(false);
+    const cardId = await saveQuoteCard(source, QUOTE_CARD_SERVICES);
+    if (!cardId) {
+      toast.failure(t('markdownEditor.quoteCardFailed'));
+      return;
+    }
+    toast.success(t('markdownEditor.quoteCardSaved'), {
+      actions: [
+        {
+          label: t('markdownEditor.quoteCardOpen'),
+          onClick: () =>
+            globalSplitManager()?.openWithSplit(
+              {
+                type: 'component',
+                id: 'kb',
+                preserveParams: true,
+                params: { recordId: cardId },
+              },
+              { referredFrom: null }
+            ),
+        },
+      ],
+    });
+  };
+
   const handleConvertListToTable = () => {
     const listKey = convertibleListKey();
     if (!listKey) return;
@@ -726,6 +783,18 @@ export function MarkdownPopup(props: {
               </Toolbar.Button>
               <Toolbar.Divider />
             </Show>
+            <Show when={shouldShowQuoteCardButton()}>
+              <Toolbar.Button
+                aria-label={t('markdownEditor.quoteCard')}
+                size="icon-sm"
+                tooltip={t('markdownEditor.quoteCard')}
+                onClick={() =>
+                  fireAndForget(handleSaveQuoteCard(), 'markdown-quote-card')
+                }
+              >
+                <QuotesIcon class="size-4" />
+              </Toolbar.Button>
+            </Show>
             <Show when={ENABLE_MARKDOWN_COMMENTS && canComment()}>
               <CommentButton onClick={handleInsertComment} />
             </Show>
@@ -853,6 +922,7 @@ export function MarkdownPopup(props: {
             createTaskLabel={createTaskLabel()}
             isConverting={isConverting()}
             showTableOption={shouldShowTableButton()}
+            showQuoteCardOption={shouldShowQuoteCardButton()}
             showEditWithAiOption={shouldShowEditWithAiButton()}
             showOpenCommentOption={
               commentState.highlightedCommentThreads.length > 0
@@ -861,6 +931,9 @@ export function MarkdownPopup(props: {
             setPopupVisible={setPopupVisible}
             onCreateTask={handleCreateTask}
             onConvertListToTable={handleConvertListToTable}
+            onSaveQuoteCard={() =>
+              fireAndForget(handleSaveQuoteCard(), 'markdown-quote-card')
+            }
             onOpenComment={handleShowComment}
             onShare={() => fireAndForget(handleShare(), 'markdown-editor')}
             onInsertComment={handleInsertComment}

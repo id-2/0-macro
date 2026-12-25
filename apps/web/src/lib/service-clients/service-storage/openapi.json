@@ -52710,6 +52710,11 @@
             "type": ["string", "null"],
             "description": "Raw RFC 5322 `.eml` message string (for Mail Forward payloads)."
           },
+          "sourceObjectId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Registered document object (block) this record quotes. The caller must be able to view the\ndocument that holds it."
+          },
           "sourceUrl": {
             "type": ["string", "null"],
             "description": "Origin URL (for Web Clipper payloads)."
@@ -70457,6 +70462,11 @@
           },
           "sourceMeta": {
             "description": "Structured provenance metadata (`png` dimensions, clipper metadata, etc.)."
+          },
+          "sourceObjectId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it."
           },
           "sourceUrl": {
             "type": ["string", "null"],

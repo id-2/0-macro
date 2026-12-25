@@ -111,6 +111,8 @@ export default {
   inspectorSizeLabel: 'Размер',
   inspectorShaLabel: 'SHA-256',
   inspectorSourceUrlLabel: 'Исходный URL',
+  inspectorSourceBlockLabel: 'Цитата из',
+  inspectorSourceBlockOpen: 'Открыть источник',
   inspectorCreatedLabel: 'Создано',
   inspectorUpdatedLabel: 'Обновлено',
   inspectorMoveGroupPlaceholder: 'Переместить в группу…',

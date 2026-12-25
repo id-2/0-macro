@@ -33712,6 +33712,29 @@ export const exportDocumentResponse = zod.object({
 });
 
 /**
+ * @summary Store a whole file (the request body) as the document's newest version if
+`expectedVersion` is still the latest version. Otherwise nothing is stored
+and `409` names the latest version.
+ */
+export const saveDocumentFileParams = zod.object({
+  document_id: zod.string().describe('Document ID'),
+});
+
+export const saveDocumentFileQueryParams = zod.object({
+  expectedVersion: zod
+    .number()
+    .describe(
+      'The document version the saved file was based on: the one the editor\nread, or its last save.'
+    ),
+});
+
+export const saveDocumentFileResponse = zod
+  .object({
+    version: zod.number().describe("The new version's id."),
+  })
+  .describe('The version a save was stored as.');
+
+/**
  * Returns GitHub pull requests associated with a task document.
 Returns 400 if the document is not a task.
  * @summary Handler for `GET /documents/{document_id}/github_prs`.
@@ -88283,6 +88306,12 @@ export const kbCreateRecordBody = zod
       .describe(
         'Raw RFC 5322 `.eml` message string (for Mail Forward payloads).'
       ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Registered document object (block) this record quotes. The caller must be able to view the\ndocument that holds it.'
+      ),
     sourceUrl: zod
       .string()
       .nullish()
@@ -88595,6 +88624,12 @@ export const kbGetRecordResponse = zod
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
       ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
+      ),
     sourceUrl: zod
       .string()
       .nullish()
@@ -88843,6 +88878,12 @@ export const kbUpdateRecordResponse = zod
       .unknown()
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
       ),
     sourceUrl: zod
       .string()
@@ -89143,6 +89184,12 @@ export const kbAddReplicantResponse = zod
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
       ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
+      ),
     sourceUrl: zod
       .string()
       .nullish()
@@ -89362,6 +89409,12 @@ export const kbRemoveReplicantResponse = zod
       .unknown()
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
       ),
     sourceUrl: zod
       .string()

@@ -104,6 +104,7 @@ impl StubKbService {
             inbox_state: InboxState::Filed,
             capture_source: CaptureSource::Upload,
             source_url: None,
+            source_object_id: None,
             source_meta: json!({}),
             eml_headers: None,
             byte_size: 8,

@@ -441,6 +441,22 @@ focus the handle and use arrow keys. Zoom and filtering are local. The card
 position belongs to the block and is shared by all boards of this document.
 Card movement preserves the order in the text.
 
+The buttons at the bottom right of the whiteboard add elements beside the
+cards. They belong to the document, so every reader sees them and they
+survive a reload. **Add a section** puts a coloured area in the middle of the
+view; name it in its header and pick a colour. Moving a section moves the
+cards and elements whose centre is inside it. **Draw an arrow** asks for a
+start and an end, each a card or an element, then select **…** on the arrow
+to caption it. **Add an image** uploads one or takes it from the library.
+**Add a nested board or document** places a card that opens another document;
+a canvas opens as a board. The document stays in one place, so the same one
+can sit on many boards. A reader without access to it sees **Unavailable
+document**. Every handle works by dragging or with arrow keys (Shift for
+larger steps), and undo reverses a whole move. Removing an element also
+removes the arrows that end on it. An arrow to a card the filter hides
+returns with the card. A board holds up to 500 elements. They are not shown
+when the view reads blocks from all documents.
+
 Tables display fields in pages of 24 columns. **Previous fields** and **Next
 fields** expose the remaining columns; search, filtering, sorting and the
 stored schema still use all fields. Column paging is local and does not

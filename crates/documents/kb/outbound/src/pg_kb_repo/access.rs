@@ -3,7 +3,7 @@
 use agent_attribution::context::SharingRefused;
 use chrono::Utc;
 use entity_access_db_utils::{AccessLevel, EntityAccessSourceType, EntityType};
-use sqlx::{Postgres, Transaction};
+use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use kb_core::models::{KbDatabase, KbError};
@@ -382,6 +382,66 @@ pub(super) async fn check_document_owner_tx(
     .await
     .map_err(anyhow::Error::from)?;
     Ok(is_owner)
+}
+
+/// Whether a registered document object exists and the caller can view the
+/// document that holds it now. Runs in a transaction of its own: the cost
+/// grows with the caller's teams and channels, so a timeout bounds it.
+pub(super) async fn can_view_document_object(
+    pool: &PgPool,
+    user_id: &str,
+    object_id: Uuid,
+) -> Result<bool, KbError> {
+    let mut tx = pool.begin().await.map_err(anyhow::Error::from)?;
+    sqlx::query!("SET LOCAL statement_timeout = '5s'")
+        .execute(&mut *tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+    let allowed = sqlx::query_scalar!(
+        r#"
+        WITH caller_sources AS (
+            SELECT $1::text AS source_id
+            UNION ALL
+            SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+            UNION ALL
+            SELECT cp.channel_id::text FROM comms_channel_participants cp
+            WHERE cp.user_id = $1 AND cp.left_at IS NULL
+        )
+        SELECT EXISTS (
+            SELECT 1
+            FROM document_object o
+            JOIN "Document" d ON d.id = o.document_id
+            LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
+            WHERE o.id = $2
+              AND d."deletedAt" IS NULL
+              AND (
+                  d.owner = $1
+                  OR p."userId" = $1
+                  OR EXISTS (
+                      SELECT 1
+                      FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'document'
+                        AND ea.entity_id::text = d.id
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'project'
+                        AND ea.entity_id::text = p.id
+                  )
+              )
+        ) AS "allowed!"
+        "#,
+        user_id,
+        object_id
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(anyhow::Error::from)?;
+    tx.commit().await.map_err(anyhow::Error::from)?;
+    Ok(allowed)
 }
 
 pub(super) async fn sync_outbound_mentions_tx(

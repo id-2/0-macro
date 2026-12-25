@@ -12,8 +12,9 @@ use uuid::Uuid;
 
 use super::PgKbRepo;
 use super::access::{
-    check_document_any_edit_tx, check_document_edit_tx, check_document_owner_tx,
-    check_project_edit_tx, ensure_default_inbox_tx, map_sqlx_error, sync_outbound_mentions_tx,
+    can_view_document_object, check_document_any_edit_tx, check_document_edit_tx,
+    check_document_owner_tx, check_project_edit_tx, ensure_default_inbox_tx, map_sqlx_error,
+    sync_outbound_mentions_tx,
 };
 use super::search::parse_tags_json;
 use super::tags::apply_tags_tx;
@@ -42,6 +43,7 @@ struct RecordDetailRow {
     inbox_state: String,
     capture_source: String,
     source_url: Option<String>,
+    source_object_id: Option<Uuid>,
     source_meta: serde_json::Value,
     byte_size: i64,
     content_sha256: Option<String>,
@@ -73,6 +75,13 @@ impl PgKbRepo {
         cmd: &CreateKbRecordCommand,
         extracted: &ExtractedPayload,
     ) -> Result<KbRecordSummary, KbError> {
+        // A block the caller cannot view answers like a missing one.
+        if let Some(object_id) = cmd.source_object_id
+            && !can_view_document_object(&self.pool, user_id, object_id).await?
+        {
+            return Err(KbError::NotFound);
+        }
+
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
         team_share::acquire_guard(&mut tx)
             .await
@@ -339,10 +348,11 @@ impl PgKbRepo {
                 mime_type,
                 extracted_text,
                 embedding,
+                source_object_id,
                 created_at,
                 updated_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
             ON CONFLICT (document_id) DO UPDATE SET
                 title_snapshot = EXCLUDED.title_snapshot,
                 inbox_state = EXCLUDED.inbox_state,
@@ -355,6 +365,7 @@ impl PgKbRepo {
                 mime_type = COALESCE(EXCLUDED.mime_type, kb_record_meta.mime_type),
                 extracted_text = EXCLUDED.extracted_text,
                 embedding = COALESCE(EXCLUDED.embedding, kb_record_meta.embedding),
+                source_object_id = COALESCE(EXCLUDED.source_object_id, kb_record_meta.source_object_id),
                 updated_at = NOW()
             "#,
         )
@@ -371,6 +382,7 @@ impl PgKbRepo {
         .bind(persisted_mime)
         .bind(&extracted.extracted_text)
         .bind(emb)
+        .bind(cmd.source_object_id)
         .bind(now)
         .execute(&mut *tx)
         .await
@@ -653,6 +665,7 @@ impl PgKbRepo {
                 rm.inbox_state,
                 rm.capture_source,
                 rm.source_url,
+                rm.source_object_id,
                 rm.source_meta,
                 rm.byte_size,
                 rm.content_sha256,
@@ -1124,6 +1137,11 @@ impl PgKbRepo {
             .get("eml")
             .and_then(|v| serde_json::from_value::<EmlParsedHeaders>(v.clone()).ok());
 
+        let source_object_id = match row.source_object_id {
+            Some(id) if can_view_document_object(&self.pool, user_id, id).await? => Some(id),
+            _ => None,
+        };
+
         let is_replicant = !row.replicant_group_ids.is_empty();
         let is_uploaded = row.uploaded && row.content_location.is_some();
         let content_location = is_uploaded.then_some(row.content_location).flatten();
@@ -1144,6 +1162,7 @@ impl PgKbRepo {
             inbox_state: InboxState::parse(&row.inbox_state)?,
             capture_source: CaptureSource::parse(&row.capture_source)?,
             source_url: row.source_url,
+            source_object_id,
             source_meta: row.source_meta,
             eml_headers,
             byte_size: row.byte_size,
