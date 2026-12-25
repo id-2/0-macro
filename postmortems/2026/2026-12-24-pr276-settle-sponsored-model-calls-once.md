@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 276
 title: "fix(billing): settle a sponsored model call once and trace who pays for it"
 date: 2026-12-24
 area: "billing"
@@ -19,7 +19,7 @@ source: written
 
 # fix(billing): settle a sponsored model call once and trace who pays for it
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#276](https://github.com/id-2/0-macro/pull/276).
 
 ## Symptom
 
