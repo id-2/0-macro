@@ -556,7 +556,7 @@ pub(crate) fn parse_deleted_by_query(
 }
 
 /// Deletes all email messages with a specific user_id
-#[tracing::instrument(skip(client))]
+#[tracing::instrument(skip_all)]
 pub async fn delete_email_by_user_id(client: &opensearch::OpenSearch, user_id: &str) -> Result<()> {
     super::by_query::delete_refreshed(
         client,

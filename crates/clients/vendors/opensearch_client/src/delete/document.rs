@@ -67,7 +67,7 @@ async fn delete_document_nodes(
 ///
 /// Only parent docs carry `owner_id`, so chunks are matched by their parent's,
 /// and go first: once a parent is gone nothing finds its chunks.
-#[tracing::instrument(skip(client))]
+#[tracing::instrument(skip_all)]
 pub async fn delete_document_by_owner_id(
     client: &opensearch::OpenSearch,
     owner_id: &str,
