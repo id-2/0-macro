@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.test-bundle",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Test bundle",
+        "summary": "Local check of a signed package that this build does not contain."
+      },
+      "ru": {
+        "name": "Тестовый пакет",
+        "summary": "Локальная проверка подписанного пакета, которого нет в этой сборке."
+      }
+    },
+    "icon": "flask-conical",
+    "categories": [
+      "diagnostics"
+    ]
+  }
+}

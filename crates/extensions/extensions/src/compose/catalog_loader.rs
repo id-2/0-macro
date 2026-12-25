@@ -18,6 +18,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use extension_catalog::CatalogError;
@@ -39,6 +40,7 @@ use uuid::Uuid;
 
 use super::agent_context::AgentContextDecl;
 use super::dispatch::{ToolEntry, tool_entries};
+use super::test_bundle;
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
 use crate::domain::authority::ids::TeamId;
@@ -90,9 +92,12 @@ pub enum CatalogLoadError {
         /// Reason string.
         reason: String,
     },
+    /// The files of the test bundle do not match its signed release.
+    #[error("invalid test bundle: {0}")]
+    TestBundleInvalid(String),
 }
 
-fn read_bytes(path: &Path) -> Result<Vec<u8>, CatalogLoadError> {
+pub(super) fn read_bytes(path: &Path) -> Result<Vec<u8>, CatalogLoadError> {
     std::fs::read(path).map_err(|source| CatalogLoadError::Io {
         path: path.to_path_buf(),
         source,
@@ -974,11 +979,20 @@ impl BuiltinCatalog {
             None
         };
 
+        let test_signed =
+            options.allow_test_domain && verified_index.trust_domain == TrustDomain::Test;
         let VerifiedCatalogData {
             sequence,
             mut releases,
             mut metadata,
         } = catalog_from_verified(dir, verified_index, verified_revocations)?;
+
+        // A production-signed index never makes the server hand out code.
+        let bundle = if test_signed {
+            test_bundle::load(dir, &releases)?
+        } else {
+            None
+        };
 
         // Never allow the test-only control package outside a test trust domain.
         if options.allow_test_domain && options.include_control {
@@ -989,7 +1003,9 @@ impl BuiltinCatalog {
             });
         }
 
-        Ok(Self::with_metadata(sequence, releases, metadata))
+        let mut catalog = Self::with_metadata(sequence, releases, metadata);
+        catalog.test_bundle = bundle.map(Arc::new);
+        Ok(catalog)
     }
 }
 

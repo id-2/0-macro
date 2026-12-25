@@ -1,3 +1,4 @@
+import type { HostManifest } from '@app/lib/extension-host/core/types';
 import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
 import { createExtensionsClient } from '@queries/extensions/client';
 import { subscribeExtensionsEffectiveBroadcast } from '@queries/extensions/queries';
@@ -7,6 +8,12 @@ import type {
 } from '@queries/extensions/types';
 import { err, ok } from 'neverthrow';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import testBundleManifest from '../../../../../../extensions/testdata/rox.test-bundle/package/rox-extension.json';
+import {
+  cardState,
+  primaryDisabled,
+  secondaryActions,
+} from '../core/card-state';
 import {
   APP_DEPS,
   createExtensionsSource,
@@ -100,6 +107,30 @@ describe('extensions source localized display resolution', () => {
     );
     expect(listing.displayName.en).toBe('rox.unknown-future-pkg:name');
     expect(listing.task.en).toBe('rox.unknown-future-pkg:summary');
+  });
+
+  it('offers install and removal of a package only the server has', () => {
+    setInterfaceLanguage('en');
+    const item = serverCatalogItem('rox.test-bundle', {
+      latestVersion: '0.1.0',
+      manifest: testBundleManifest as HostManifest,
+    });
+    const listing = toListing(APP_DEPS, item);
+    expect(listing.displayName.en).not.toBe('rox.test-bundle:name');
+    expect(listing.permissions.map((p) => p.capability)).toEqual([
+      'tasks.read',
+    ]);
+    const available = cardState(listing, null, 'web');
+    expect(available).toBe('not-installed');
+    expect(primaryDisabled(available)).toBe(false);
+
+    const installed = toInstallState(
+      { ...item, installedVersion: '0.1.0' },
+      undefined
+    );
+    expect(
+      secondaryActions(cardState(listing, installed, 'web'), installed)
+    ).toContain('remove');
   });
 
   it('broadcasts cross-tab effective-set invalidation when apply succeeds and skips broadcast on failure or health check', async () => {

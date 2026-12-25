@@ -33712,6 +33712,29 @@ export const exportDocumentResponse = zod.object({
 });
 
 /**
+ * @summary Store a whole file (the request body) as the document's newest version if
+`expectedVersion` is still the latest version. Otherwise nothing is stored
+and `409` names the latest version.
+ */
+export const saveDocumentFileParams = zod.object({
+  document_id: zod.string().describe('Document ID'),
+});
+
+export const saveDocumentFileQueryParams = zod.object({
+  expectedVersion: zod
+    .number()
+    .describe(
+      'The document version the saved file was based on: the one the editor\nread, or its last save.'
+    ),
+});
+
+export const saveDocumentFileResponse = zod
+  .object({
+    version: zod.number().describe("The new version's id."),
+  })
+  .describe('The version a save was stored as.');
+
+/**
  * Returns GitHub pull requests associated with a task document.
 Returns 400 if the document is not a task.
  * @summary Handler for `GET /documents/{document_id}/github_prs`.
@@ -47287,6 +47310,12 @@ export const extensionsCatalogResponse = zod
             summaryKey: zod
               .string()
               .describe('i18n key of the one-line summary.'),
+            manifest: zod
+              .object({})
+              .nullish()
+              .describe(
+                'Manifest of the locally signed test bundle, which no app build contains. Absent for every\nother package: the app has their manifests.'
+              ),
           })
           .describe('One catalog row.')
       )
@@ -47413,6 +47442,12 @@ export const extensionsPackageResponse = zod
             'Whether the latest release is revoked by the signed index.'
           ),
         summaryKey: zod.string().describe('i18n key of the one-line summary.'),
+        manifest: zod
+          .object({})
+          .nullish()
+          .describe(
+            'Manifest of the locally signed test bundle, which no app build contains. Absent for every\nother package: the app has their manifests.'
+          ),
       })
       .describe('One catalog row.'),
     parts: zod
@@ -48698,6 +48733,28 @@ export const extensionsSafeModeExitResponse = zod
       .optional(),
   })
   .describe('Answer of the safe mode endpoints.');
+
+/**
+ * @summary Read the web code of the locally signed test bundle, when the caller has it enabled.
+ */
+export const extensionsTestBundleParams = zod.object({
+  package: zod.string(),
+  version: zod.string(),
+});
+
+export const extensionsTestBundleResponse = zod
+  .object({
+    manifest: zod.object({}).describe('The published manifest.'),
+    packageId: zod.string().describe('Package id.'),
+    version: zod.string().describe('Release version.'),
+    workerSha256: zod
+      .string()
+      .describe('Lower-case hex SHA-256 of `workerSource`.'),
+    workerSource: zod.string().describe('JavaScript of the sandbox worker.'),
+  })
+  .describe(
+    'Web code of the test bundle, served as data to an app build that does not contain it.'
+  );
 
 /**
  * @summary List external chats the caller can view, including without a provider account.

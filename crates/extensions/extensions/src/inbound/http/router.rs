@@ -61,6 +61,7 @@ pub fn router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
         .route("/catalog", get(catalog::<A>))
         .route("/catalog/{package}", get(package_detail::<A>))
         .route("/effective", get(effective::<A>))
+        .route("/test-bundles/{package}/{version}", get(test_bundle::<A>))
         .route("/safe-mode", get(safe_mode::<A>).post(enter_safe_mode::<A>))
         .route("/safe-mode/exit", post(exit_safe_mode::<A>))
         .route("/bots", get(template_bots::<A>))
@@ -364,6 +365,24 @@ pub async fn effective<A: RoxAuthorizationService>(
     let set = state.lifecycle.effective(&caller).await?;
     tracing::Span::current().record("count", set.packages.len());
     Ok(Json(set))
+}
+
+#[utoipa::path(operation_id = "extensions_test_bundle", get, path = "/extensions/test-bundles/{package}/{version}", params(("package" = String, Path), ("version" = String, Path)), responses((status = 200, body = TestBundleView), (status = 403, body = Failure), (status = 404, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Read the web code of the locally signed test bundle, when the caller has it enabled.
+#[tracing::instrument(skip_all, err, name = "extensions.test_bundle", fields(package = %package, version = %version))]
+pub async fn test_bundle<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((package, version)): Path<(String, String)>,
+) -> Result<Json<TestBundleView>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(valid_token(&package) && valid_token(&version))?;
+    Ok(Json(
+        state
+            .lifecycle
+            .test_bundle(&caller, &package, &version)
+            .await?,
+    ))
 }
 
 #[utoipa::path(operation_id = "extensions_safe_mode", get, path = "/extensions/safe-mode", responses((status = 200, body = SafeModeState), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]

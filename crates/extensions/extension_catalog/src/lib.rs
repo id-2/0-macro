@@ -27,6 +27,9 @@ pub mod cli;
 
 pub use error::{CatalogError, TrustFailure};
 
+/// The one package the local `test-catalog` publishes and the service hands out as data.
+pub const TEST_BUNDLE_ID: &str = "rox.test-bundle";
+
 /// JSON Schemas generated from the Rust types, keyed by the file name under `extensions/schemas/`.
 pub fn schemas() -> Vec<(&'static str, serde_json::Value)> {
     vec![

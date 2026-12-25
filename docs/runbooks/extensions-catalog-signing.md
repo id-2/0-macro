@@ -93,6 +93,28 @@ finds it from its working directory `/app`. Do not set `EXTENSIONS_CATALOG_DIR`
 outside local compose: with that variable set, a catalog that fails verification
 stops the service from starting.
 
+## Check a package the build does not contain
+
+Local environment only. `test-catalog` signs `rox.test-bundle` with a fresh
+`test` key, which it does not save, and writes a catalog valid for 7 days:
+
+```bash
+catalog test-catalog --out /tmp/rox-test-catalog
+```
+
+Start the local stack with that catalog in place of the repository's:
+
+```bash
+ROX_LOCAL_EXTENSIONS_CATALOG=/tmp/rox-test-catalog just run_local
+```
+
+The catalog holds only this package. Install and enable it on the app's
+extensions page. It has no messages of its own in the build, so it shows those of
+`rox.control-package`. Its command "Control: run ping check" appears in the
+command menu without a rebuild and disappears when the package is removed.
+Remove the package before you go back to the normal catalog: an enabled package
+that the catalog no longer holds makes the app report a load error.
+
 ## When the alert fires
 
 - Secret not configured: create the key (above) or set the secret.

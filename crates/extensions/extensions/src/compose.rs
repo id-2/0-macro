@@ -53,6 +53,7 @@ pub mod dispatch;
 pub mod executor_gateway;
 pub mod http;
 pub mod maintenance;
+pub mod test_bundle;
 pub mod tool_gate;
 
 pub use catalog_loader::{CatalogLoadError, CatalogLoadOptions};
@@ -121,6 +122,7 @@ pub struct BuiltinCatalog {
     sequence: u64,
     releases: Arc<Vec<BundledRelease>>,
     metadata: Arc<BTreeMap<PackageId, PackageCatalogMeta>>,
+    test_bundle: Option<Arc<test_bundle::TestBundle>>,
 }
 
 impl BuiltinCatalog {
@@ -131,6 +133,7 @@ impl BuiltinCatalog {
             sequence,
             releases: Arc::new(releases),
             metadata: Arc::new(BTreeMap::new()),
+            test_bundle: None,
         }
     }
 
@@ -145,7 +148,21 @@ impl BuiltinCatalog {
             sequence,
             releases: Arc::new(releases),
             metadata: Arc::new(metadata),
+            test_bundle: None,
         }
+    }
+
+    /// The web code of `package_id` at `version`, when it is the test bundle of a test-signed
+    /// catalog. Every other package runs code built into the app.
+    #[must_use]
+    pub fn test_bundle_of(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Option<&test_bundle::TestBundle> {
+        self.test_bundle
+            .as_deref()
+            .filter(|bundle| bundle.package_id == *package_id && bundle.version == *version)
     }
 
     /// Number of current (top-level) packages in this catalog.
