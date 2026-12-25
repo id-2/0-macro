@@ -26,9 +26,8 @@ credentials → `crates/ai/teammates/agent_egress`; ACP wire protocol →
 - An external runtime's prompt is authorized when accepted and again at
   dispatch (`runtime_refusal`), so a prompt queued before access was removed
   never runs.
-- A forward to a harness is a broadcast nobody answers. A command that would be
-  lost (`lost_without_a_runtime`) runs here when no replica holds the runtime:
-  the prompt stays queued and the sender gets `Disconnected`, never a sandbox.
+- A `lost_without_a_runtime` command for a runtime no replica holds runs here:
+  its prompt stays queued and the sender gets `Disconnected`.
 - Only directly authenticated users with edit access answer ACP permissions;
   programs (`rox_authorization::is_program_run`) may deny but never approve.
 - The fan-out cap (`core/src/fanout.rs`) holds only action-caused chains

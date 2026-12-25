@@ -14,9 +14,6 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
   the request is a routine run's (its credential signs the run),
   and, with the default-on `http` feature, `IntoResponse` for
   `AiAdmissionError` (402 for denials, 503 when billing can't validate).
-- Owns `PinnedSessionAdmission` (`pinned`), which refuses every AI feature but
-  web search to the tools of a session pinned to its own model. The session's
-  own turns are admitted elsewhere and never ask it.
 - Owns the daily limit on what a user's personal bots spend on background
   work: `bot_limit` (sizes, caps, arithmetic, the `BotLimitStore` port),
   `bot_runs` (admission of an agent session's work by its run) and, with the
@@ -41,16 +38,13 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 - A bare `tokio::spawn` loses task locals: enter `bot_runs::in_session` again
   there, and use `agent_attribution::context::capture` for the routine run, or a
   routine spends without consent.
-- `PinnedSessionAdmission` knows the session from `called_by_session` or the
-  propagated correlation; a call made with neither is not gated. Wrap new
-  in-process tool dispatch in `called_by_session`.
+- `PinnedSessionAdmission` refuses AI to the tools of a session pinned to its
+  model. It is blind to a call outside `called_by_session` that carries no
+  correlation: wrap new in-process tool dispatch.
 - Error codes and messages are a public API contract; the tests in
   `src/http/test.rs` pin them.
 
 ## Checks
 
-- `cargo test -p ai_admission --no-default-features`: pure error and port contracts.
-- `cargo test -p ai_admission --features postgres`: the stored limits too.
-- `cargo test -p ai_admission`: legacy default HTTP status, body and trait contract.
-- Check the package independently under both feature selections; workspace
-  feature unification does not prove that HTTP is optional.
+- `cargo test -p ai_admission` alone, with `--no-default-features` (proves HTTP
+  is optional), and with `--features postgres`.
