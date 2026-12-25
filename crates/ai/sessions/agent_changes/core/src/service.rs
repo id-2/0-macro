@@ -177,7 +177,7 @@ where
         access: &EntityAccessReceipt<EditAccessLevel>,
     ) -> Result<SessionChanges> {
         let session = session_of(access)?;
-        self.capture_in_background(session);
+        self.capture_in_background(session, || {});
         // Give the spawned capture a chance to mark its attempt so the
         // answer already says "running" - but never wait on the extractor.
         tokio::task::yield_now().await;
@@ -190,8 +190,12 @@ where
 
     /// Run a capture on a task of its own. Safe to call from anywhere on a
     /// runtime - the session actor's task included - because it returns
-    /// before any work happens.
-    pub fn capture_in_background(&self, session: AgentSessionId) {
+    /// before any work happens. `then` runs when the capture is over.
+    pub fn capture_in_background(
+        &self,
+        session: AgentSessionId,
+        then: impl FnOnce() + Send + 'static,
+    ) {
         let service = self.clone();
         let span = tracing::info_span!("agent.changes.capture", agent.session.id = %session);
         tokio::spawn(
@@ -199,6 +203,7 @@ where
                 if let Err(error) = service.capture(session).await {
                     tracing::warn!(error = ?error, %session, "capturing session changes failed");
                 }
+                then();
             }
             .instrument(span),
         );
@@ -445,18 +450,26 @@ fn session_of<T: RequiredPermission>(access: &EntityAccessReceipt<T>) -> Result<
     Ok(AgentSessionId::new_from_uuid(id))
 }
 
+/// Told when the capture after a turn is over, whether it stored changes or
+/// not. Must not wait: spawn anything slow.
+pub trait AfterCapture: Send + Sync + 'static {
+    /// The capture for `session` ended.
+    fn after_capture(&self, session: AgentSessionId);
+}
+
 /// Captures a session's changes each time one of its turns ends.
 ///
 /// The observer runs on the session actor's task, so it only spawns; the
 /// capture itself - a provider round trip and two writes - happens elsewhere.
 pub struct CaptureOnTurnEnd<Service> {
     service: Service,
+    after: Arc<dyn AfterCapture>,
 }
 
 impl<Service> CaptureOnTurnEnd<Service> {
-    /// Capture through `service` whenever a turn ends.
-    pub fn new(service: Service) -> Self {
-        Self { service }
+    /// Capture through `service` whenever a turn ends, then tell `after`.
+    pub fn new(service: Service, after: Arc<dyn AfterCapture>) -> Self {
+        Self { service, after }
     }
 }
 
@@ -471,7 +484,9 @@ where
 {
     fn signal(&self, id: AgentSessionId, signal: agent_fold_core::model::TurnSignal) {
         if matches!(signal, agent_fold_core::model::TurnSignal::TurnEnded { .. }) {
-            self.service.capture_in_background(id);
+            let after = Arc::clone(&self.after);
+            self.service
+                .capture_in_background(id, move || after.after_capture(id));
         }
     }
 

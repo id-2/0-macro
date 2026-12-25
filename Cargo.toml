@@ -112,6 +112,9 @@ members = [
   "crates/ai/sessions/agent_changes/core",
   "crates/ai/sessions/agent_changes/inbound",
   "crates/ai/sessions/agent_changes/outbound",
+  "crates/ai/sessions/agent_evidence/core",
+  "crates/ai/sessions/agent_evidence/inbound",
+  "crates/ai/sessions/agent_evidence/outbound",
   "crates/ai/sessions/agent_harness/core",
   "crates/ai/sessions/agent_harness/inbound",
   "crates/ai/sessions/agent_harness/outbound",
@@ -1053,6 +1056,9 @@ agent_credentials = { path = "crates/ai/teammates/agent_credentials" }
 agent_egress_core = { path = "crates/ai/teammates/agent_egress/core", default-features = false }
 agent_egress_inbound = { path = "crates/ai/teammates/agent_egress/inbound", default-features = false }
 agent_egress_outbound = { path = "crates/ai/teammates/agent_egress/outbound", default-features = false }
+agent_evidence_core = { path = "crates/ai/sessions/agent_evidence/core", default-features = false }
+agent_evidence_inbound = { path = "crates/ai/sessions/agent_evidence/inbound", default-features = false }
+agent_evidence_outbound = { path = "crates/ai/sessions/agent_evidence/outbound", default-features = false }
 agent_fold_core = { path = "crates/ai/folds/agent_fold/core", default-features = false }
 agent_fold_inbound = { path = "crates/ai/folds/agent_fold/inbound", default-features = false }
 agent_git_core = { path = "crates/ai/teammates/agent_git/core", default-features = false }

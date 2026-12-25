@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT bot_id, model, harness, sandbox_size, task_id, instructions\n            FROM agent_session\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "model",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "harness",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "sandbox_size",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "task_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "instructions",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "68ad29aa64374f6901cc725529aec94314697417be2458a276ee7bca7b472af3"
+}
