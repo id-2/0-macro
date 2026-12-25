@@ -455,10 +455,14 @@ test('text a move displaced is offered back when it cannot be merged safely', as
   await expectConverged([ann, ben], moved);
 });
 
-/** A moment after every edit so far. Loro dates edits in whole seconds. */
+/**
+ * A moment a second away from the edits on either side. Loro rounds an edit's
+ * time to the nearest second, so it can be dated half a second ahead.
+ */
 async function momentBetweenEdits() {
-  const at = Date.now();
-  await expect.poll(() => Date.now() - at).toBeGreaterThan(2_000);
+  const start = Date.now();
+  const at = start + 1_000;
+  await expect.poll(() => Date.now()).toBeGreaterThan(at + 1_000);
   return at;
 }
 
