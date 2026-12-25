@@ -1510,6 +1510,8 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
         live: Option<Result<SponsorshipGrant, SponsorshipPauseReason>>,
         /// Every schedule whose consent was re-checked live.
         rechecks: Mutex<Vec<uuid::Uuid>>,
+        /// A reservation is made at once but answers only when told to.
+        answer: Option<Arc<tokio::sync::Notify>>,
     }
 
     impl FakeGate {
@@ -1520,6 +1522,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 releases: Mutex::new(Vec::new()),
                 live: None,
                 rechecks: Mutex::new(Vec::new()),
+                answer: None,
             }
         }
 
@@ -1620,6 +1623,9 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             self.requests.lock().unwrap().push(request);
             let reply = self.reply;
             Box::pin(async move {
+                if let Some(answer) = &self.answer {
+                    answer.notified().await;
+                }
                 match reply {
                     GateReply::Reserve => Ok(Some(SponsorshipHold {
                         id: HOLD_ID,
@@ -2242,5 +2248,564 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
 
         runs.close(run.run_id).await.unwrap();
         assert_eq!(brains.refuse_sponsored(&agent, None).await, Ok(()));
+    }
+
+    /// A caller that hangs up while its reservation commits never sent
+    /// anything, so its hold is released, not left to be charged at expiry.
+    #[tokio::test]
+    async fn a_sponsored_call_hung_up_on_during_its_reservation_releases_its_hold() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let answer = Arc::new(tokio::sync::Notify::new());
+        let gate = Arc::new(FakeGate {
+            answer: Some(Arc::clone(&answer)),
+            ..FakeGate::reserved()
+        });
+        let (app, usage) = sponsored_gateway(
+            &upstream_url,
+            sponsored_grant(uuid::Uuid::now_v7()),
+            gate.clone(),
+            Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES))),
+            None,
+        )
+        .await;
+
+        let call = tokio::spawn(app.oneshot(brain_request("mak_agent")));
+        eventually(async || (!gate.requests.lock().unwrap().is_empty()).then_some(())).await;
+        call.abort();
+        assert!(call.await.unwrap_err().is_cancelled());
+        answer.notify_one();
+
+        let invocation_id = gate.requests.lock().unwrap()[0].invocation_id;
+        let released = eventually(async || gate.releases.lock().unwrap().first().copied()).await;
+        assert_eq!(released, (HOLD_ID, invocation_id));
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(usage.0.lock().unwrap().is_empty());
+    }
+
+    /// The first `Some` that `check` answers, polled for a few seconds.
+    async fn eventually<T>(mut check: impl AsyncFnMut() -> Option<T>) -> T {
+        tokio::time::timeout(Duration::from_secs(20), async {
+            loop {
+                if let Some(answer) = check().await {
+                    return answer;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the condition holds in time")
+    }
+
+    /// One model invocation of a sponsored schedule, from admission through
+    /// settlement, over the real Postgres consent, hold and usage ledger.
+    /// Balances, rates and the provider are synthetic.
+    mod on_the_ledger {
+        use super::*;
+        use entity_registry_core::OwnerGrantPolicy;
+        use entity_registry_db_utils::OwnedEntityRegistrar;
+        use scheduled_action_core::{
+            event_runs::ConfigurationRevision,
+            event_trigger::ActionTrigger,
+            models::{ActionKind, RunVisibility, Schedule},
+            ports::ScheduledActionRepo as _,
+            sponsorship::{RepositorySponsorshipGate, SponsorshipBindingToken},
+        };
+        use scheduled_action_outbound::{
+            PgSponsoredRuns, pg_scheduled_action_repo::PgScheduledActionRepo,
+            pg_sponsorship_repo::PgSponsorshipRepo,
+        };
+
+        /// What [`UPSTREAM_JSON`]'s tokens cost at [`Ledger::open`]'s rates:
+        /// 9 input, 2 cache-read and 5 output tokens, 34.2 micro-USD.
+        const ANSWER_COST: i64 = 34;
+        /// The most the request may cost, reserved before it is sent.
+        const HOLD: i64 = 2_350_161;
+        const CEILING: i64 = 5_000_000;
+
+        type Gate =
+            RepositorySponsorshipGate<PgSponsorshipRepo<bots_outbound::pg_bots_repo::PgBotsRepo>>;
+
+        /// A schedule [`PAYER`] sponsors, with a run of it open on [`BOT`].
+        struct Ledger {
+            pool: sqlx::PgPool,
+            gate: Arc<Gate>,
+            action: ScheduledAction,
+            runs: Arc<PgSponsoredRuns>,
+            binding: SponsorshipBindingToken,
+            /// The gateway's background work, releases included.
+            tasks: tokio_util::task::TaskTracker,
+        }
+
+        /// The schedule's budget and its holds, as stored.
+        #[derive(Debug, PartialEq, Eq)]
+        struct Books {
+            spent: i64,
+            held: i64,
+            holds: Vec<String>,
+            /// Each usage row's payer.
+            usage: Vec<String>,
+        }
+
+        impl Ledger {
+            async fn open(pool: sqlx::PgPool, ceiling_micro_usd: i64) -> Self {
+                let rox_user = uuid::Uuid::now_v7();
+                sqlx::query!(
+                    "INSERT INTO rox_user (id, username, email, stripe_customer_id)
+                     VALUES ($1, $2, $3, $4)",
+                    rox_user,
+                    PAYER,
+                    PAYER,
+                    PAYER,
+                )
+                .execute(&pool)
+                .await
+                .unwrap();
+                sqlx::query!(
+                    r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
+                    PAYER,
+                    PAYER,
+                    rox_user,
+                )
+                .execute(&pool)
+                .await
+                .unwrap();
+                ai_usage_outbound::PgUsageRepo::new(pool.clone())
+                    .set_pricing(
+                        "claude-haiku-4-5",
+                        ModelPricing::Tokens {
+                            input: 1.0,
+                            output: 5.0,
+                            cache_read: Some(0.1),
+                            cache_write: Some(1.25),
+                        },
+                    )
+                    .await
+                    .unwrap();
+
+                let payer = RoxUserIdStr::parse_from_str(PAYER).unwrap().into_owned();
+                let actions = Arc::new(PgScheduledActionRepo::new(
+                    pool.clone(),
+                    OwnedEntityRegistrar::new(OwnerGrantPolicy::new(
+                        bots_outbound::pg_bots_repo::PgBotsRepo::new(pool.clone()),
+                    )),
+                ));
+                let schedule = Schedule::from_cron("0 0 9 * * *".to_owned()).unwrap();
+                let now = chrono::Utc::now();
+                let action = actions
+                    .create_action(
+                        ScheduledAction {
+                            id: None,
+                            owner: model_owner::Owner::User(payer.clone()),
+                            name: "sponsored".to_owned(),
+                            next_run_at: schedule.next_run_after_now(chrono_tz::UTC),
+                            trigger: ActionTrigger::Cron {
+                                schedule,
+                                timezone: chrono_tz::UTC,
+                            },
+                            kind: ActionKind::Agent,
+                            created_at: now,
+                            updated_at: now,
+                            configuration_revision: ConfigurationRevision::INITIAL,
+                            event_activated_at: None,
+                            task: serde_json::json!({
+                                "model": "claude-haiku-4-5",
+                                "prompt": "go on",
+                            }),
+                            claimed: None,
+                            enabled: true,
+                            run_visibility: RunVisibility::Unlisted,
+                            template_id: None,
+                            appearance: entity_kind::EntityAppearance::default(),
+                            suggestion_id: None,
+                            description: String::new(),
+                            sub_routine: None,
+                            bot: None,
+                        },
+                        None,
+                    )
+                    .await
+                    .unwrap();
+                let gate = Arc::new(RepositorySponsorshipGate::new(Arc::new(
+                    PgSponsorshipRepo::new(pool.clone(), actions),
+                )));
+                gate.confirm_sponsorship(
+                    &action,
+                    &payer,
+                    ConfirmSponsorshipRequest {
+                        ceiling_micro_usd,
+                        ends_at: None,
+                    },
+                )
+                .await
+                .unwrap();
+                let grant = gate
+                    .authorize_queue_start(&action)
+                    .await
+                    .unwrap()
+                    .expect("the schedule spends under its consent");
+                let run = SponsoredRun {
+                    terms_version: grant.terms_version,
+                    membership_generation: grant.membership_generation,
+                    ..sponsored_run(grant.job_id, BOT, open_until())
+                };
+                let runs = Arc::new(PgSponsoredRuns::new(pool.clone()));
+                runs.open(&run).await.unwrap();
+                Self {
+                    pool,
+                    gate,
+                    action,
+                    runs,
+                    binding: BindingSigner::new(SECRET).mint(&run),
+                    tasks: tokio_util::task::TaskTracker::new(),
+                }
+            }
+
+            fn recorder(&self) -> Arc<dyn UsageRecorder> {
+                ai_usage_outbound::composition::pg_recorder_with_enforcement(
+                    self.pool.clone(),
+                    ai_usage_core::AiUsageEnforcement::Enabled,
+                )
+            }
+
+            fn state(
+                &self,
+                upstream_url: &str,
+            ) -> GatewayState<InMemoryAgentSessionRepo, FixedComputer> {
+                GatewayState::new(
+                    Arc::new(InMemoryAgentSessionRepo::new()),
+                    FixedComputer(None),
+                    Arc::new(DisabledAiAdmissionService),
+                    self.recorder(),
+                    upstream_url,
+                    "upstream-key",
+                )
+                .unwrap()
+                .with_brains(brains_with(
+                    Arc::new(OneAgent),
+                    rollout_for_creator(true),
+                    Arc::default(),
+                    &self.tasks,
+                ))
+                .with_sponsorship(
+                    self.gate.clone(),
+                    Arc::new(ai_usage_outbound::PgUsageRepo::new(self.pool.clone())),
+                )
+                .with_sponsorship_bindings(SponsorshipBindings {
+                    brains: SponsoredBrains {
+                        runs: self.runs.clone(),
+                        bots: Arc::new(AgentsBots),
+                    },
+                    signer: BindingSigner::new(SECRET),
+                    gate: self.gate.clone(),
+                })
+            }
+
+            /// `request` as the run's agent sends it: with the run's binding.
+            fn bound(&self, mut request: HttpRequest<Body>) -> HttpRequest<Body> {
+                request.headers_mut().insert(
+                    agent_wake::SPONSORSHIP_BINDING_HEADER,
+                    HeaderValue::from_str(self.binding.expose_secret()).unwrap(),
+                );
+                request
+            }
+
+            async fn call(&self, upstream_url: &str) -> StatusCode {
+                let response = router(self.state(upstream_url))
+                    .oneshot(self.bound(brain_request("mak_agent")))
+                    .await
+                    .unwrap();
+                let status = response.status();
+                to_bytes(response.into_body(), usize::MAX).await.unwrap();
+                status
+            }
+
+            async fn books(&self) -> Books {
+                let ledger = sqlx::query!(
+                    "SELECT spent_micro_usd, held_micro_usd FROM scheduled_sponsorship_spend",
+                )
+                .fetch_one(&self.pool)
+                .await
+                .unwrap();
+                Books {
+                    spent: ledger.spent_micro_usd,
+                    held: ledger.held_micro_usd,
+                    holds: sqlx::query_scalar!(
+                        "SELECT state FROM scheduled_sponsorship_holds ORDER BY created_at",
+                    )
+                    .fetch_all(&self.pool)
+                    .await
+                    .unwrap(),
+                    usage: sqlx::query_scalar!("SELECT user_id FROM ai_usage ORDER BY created_at")
+                        .fetch_all(&self.pool)
+                        .await
+                        .unwrap(),
+                }
+            }
+
+            /// The books once the gateway's background work is done, as at
+            /// shutdown.
+            async fn books_at_shutdown(&self) -> Books {
+                self.tasks.close();
+                self.tasks.wait().await;
+                self.books().await
+            }
+
+            /// Wait for the books to read as `expected`: usage is recorded on
+            /// a task of the recorder's own.
+            async fn settle_to(&self, expected: Books) {
+                let mut last = None;
+                for _ in 0..500 {
+                    let books = self.books().await;
+                    if books == expected {
+                        return;
+                    }
+                    last = Some(books);
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                assert_eq!(last, Some(expected));
+            }
+        }
+
+        fn books(spent: i64, held: i64, holds: &[&str], usage: &[&str]) -> Books {
+            Books {
+                spent,
+                held,
+                holds: holds.iter().map(ToString::to_string).collect(),
+                usage: usage.iter().map(ToString::to_string).collect(),
+            }
+        }
+
+        /// The value of `key` on an exported span.
+        fn attribute(
+            span: &opentelemetry_sdk::trace::SpanData,
+            key: &str,
+        ) -> Option<opentelemetry::Value> {
+            span.attributes
+                .iter()
+                .find(|attribute| attribute.key.as_str() == key)
+                .map(|attribute| attribute.value.clone())
+        }
+
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn its_trace_tells_who_started_it_what_paid_and_how_it_settled(pool: sqlx::PgPool) {
+            opentelemetry::global::set_text_map_propagator(
+                opentelemetry_sdk::propagation::TraceContextPropagator::new(),
+            );
+            let crate::test_spans::ExportedSpans { exporter, provider } =
+                crate::test_spans::exported_spans();
+            let ledger = Ledger::open(pool, CEILING).await;
+            let (upstream_url, _) = fake_anthropic().await;
+            let trace = uuid::Uuid::now_v7().simple().to_string();
+            let mut request = ledger.bound(brain_request("mak_agent"));
+            request.headers_mut().insert(
+                "traceparent",
+                HeaderValue::from_str(&format!("00-{trace}-00f067aa0ba902b7-01")).unwrap(),
+            );
+
+            let response = router(ledger.state(&upstream_url))
+                .oneshot(request)
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            ledger
+                .settle_to(books(ANSWER_COST, 0, &["settled"], &[PAYER]))
+                .await;
+
+            let hold = sqlx::query!("SELECT id, invocation_id FROM scheduled_sponsorship_holds")
+                .fetch_one(&ledger.pool)
+                .await
+                .unwrap();
+            let span = async |name: &str| {
+                eventually(async || {
+                    provider.force_flush().unwrap();
+                    exporter
+                        .get_finished_spans()
+                        .unwrap()
+                        .into_iter()
+                        .find(|span| {
+                            span.name == name && span.span_context.trace_id().to_string() == trace
+                        })
+                })
+                .await
+            };
+            let call = span("anthropic_gateway.messages").await;
+            let action = ledger.action.id.unwrap();
+            for (key, expected) in [
+                ("billing.initiator.kind", "schedule".to_owned()),
+                ("billing.initiator.id", action.to_string()),
+                ("agent.user.id", agent_credentials::telemetry_id(AGENT)),
+                ("billing.entitlement", "sponsorship".to_owned()),
+                ("billing.payer.id", agent_credentials::telemetry_id(PAYER)),
+                ("sponsorship.hold_id", hold.id.to_string()),
+                ("sponsorship.invocation_id", hold.invocation_id.to_string()),
+                ("billing.settlement", "usage_recorded".to_owned()),
+            ] {
+                assert_eq!(attribute(&call, key), Some(expected.into()), "{key}");
+            }
+            assert_eq!(
+                attribute(&call, "sponsorship.hold_micro_usd"),
+                Some(HOLD.into())
+            );
+            assert!(attribute(&call, "sponsorship.terms_version").is_some());
+            assert!(attribute(&call, "sponsorship.membership_generation").is_some());
+
+            let settled = span("ai_usage.record").await;
+            assert_eq!(
+                attribute(&settled, "sponsorship.hold_id"),
+                Some(hold.id.to_string().into())
+            );
+            assert!(attribute(&settled, "usage.cost_usd").is_some());
+        }
+
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn replaying_a_call_neither_holds_nor_charges_twice(pool: sqlx::PgPool) {
+            let ledger = Ledger::open(pool, CEILING).await;
+            let grant = ledger
+                .gate
+                .authorize_queue_start(&ledger.action)
+                .await
+                .unwrap()
+                .unwrap();
+            let request = SponsorshipHoldRequest {
+                action_id: grant.job_id,
+                terms_version: grant.terms_version,
+                invocation_id: uuid::Uuid::now_v7(),
+                amount_micro_usd: HOLD,
+                expires_at: open_until(),
+            };
+            let reserve = async || ledger.gate.reserve_paid_send(&grant, request.clone()).await;
+            let hold = reserve().await.unwrap().unwrap();
+            assert_eq!(reserve().await.unwrap().unwrap().id, hold.id);
+            assert_eq!(ledger.books().await, books(0, HOLD, &["held"], &[]));
+
+            // The same answer's usage, delivered twice.
+            let usage = ai_usage_core::service::UsageServiceImpl::new(
+                ai_usage_outbound::PgUsageRepo::new(ledger.pool.clone()),
+            )
+            .with_enforcement(ai_usage_core::AiUsageEnforcement::Enabled);
+            let event = UsageContext::new(AiFeature::AgentSession, grant.payer_user_id.clone())
+                .with_sponsorship_hold_id(hold.id)
+                .into_event(
+                    "claude-haiku-4-5".to_owned(),
+                    UsageAmount::Tokens {
+                        input: 9,
+                        output: 5,
+                        cache_read: 2,
+                        cache_write: 0,
+                    },
+                );
+            usage.record_now(event.clone()).await.unwrap();
+            assert!(usage.record_now(event).await.is_err());
+            // A settled invocation is never sent again.
+            assert!(reserve().await.is_err());
+            assert_eq!(
+                ledger.books().await,
+                books(ANSWER_COST, 0, &["settled"], &[PAYER])
+            );
+        }
+
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn a_call_over_the_ceiling_costs_nothing(pool: sqlx::PgPool) {
+            let ledger = Ledger::open(pool, HOLD - 1).await;
+            let (upstream_url, seen) = fake_anthropic().await;
+
+            assert_eq!(ledger.call(&upstream_url).await, StatusCode::FORBIDDEN);
+
+            assert!(seen.lock().unwrap().is_empty());
+            assert_eq!(ledger.books().await, books(0, 0, &[], &[]));
+        }
+
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn revoking_consent_stops_the_open_runs_next_call(pool: sqlx::PgPool) {
+            let ledger = Ledger::open(pool, CEILING).await;
+            let (upstream_url, seen) = fake_anthropic().await;
+            assert_eq!(ledger.call(&upstream_url).await, StatusCode::OK);
+            let settled = || books(ANSWER_COST, 0, &["settled"], &[PAYER]);
+            ledger.settle_to(settled()).await;
+
+            ledger
+                .gate
+                .revoke_sponsorship(
+                    &ledger.action,
+                    &RoxUserIdStr::parse_from_str(PAYER).unwrap().into_owned(),
+                    RevokeSponsorshipRequest::default(),
+                )
+                .await
+                .unwrap();
+
+            assert_eq!(ledger.call(&upstream_url).await, StatusCode::FORBIDDEN);
+            assert_eq!(seen.lock().unwrap().len(), 1);
+            assert_eq!(ledger.books().await, settled());
+        }
+
+        /// The caller hangs up after the hold commits and before the request
+        /// goes out, while its screen notices are read.
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn a_call_cancelled_before_it_is_sent_gives_its_hold_back(pool: sqlx::PgPool) {
+            let screens = crate::computers::screen::test_screens(pool.clone()).await;
+            handed_back(&screens).await;
+            let ledger = Ledger::open(pool.clone(), CEILING).await;
+            let (upstream_url, seen) = fake_anthropic().await;
+            let mut notices = pool.begin().await.unwrap();
+            sqlx::query!("LOCK TABLE computer_screen_agent_notices IN ACCESS EXCLUSIVE MODE")
+                .execute(&mut *notices)
+                .await
+                .unwrap();
+
+            let app = router(ledger.state(&upstream_url).with_screen_notices(screens));
+            let call = tokio::spawn(app.oneshot(ledger.bound(brain_message("mak_agent"))));
+            let held = eventually(async || {
+                let books = ledger.books().await;
+                (books.held > 0).then_some(books)
+            })
+            .await;
+            assert_eq!(held.holds, ["held"]);
+            call.abort();
+            assert!(call.await.unwrap_err().is_cancelled());
+
+            assert_eq!(
+                ledger.books_at_shutdown().await,
+                books(0, 0, &["released"], &[])
+            );
+            notices.rollback().await.unwrap();
+            assert!(seen.lock().unwrap().is_empty());
+        }
+
+        /// Once the request may have reached the provider its outcome is
+        /// unknown: the hold stays, and is charged when it expires.
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn a_call_cancelled_after_it_is_sent_keeps_its_hold(pool: sqlx::PgPool) {
+            let ledger = Ledger::open(pool, CEILING).await;
+            let (sent, mut arrived) = tokio::sync::mpsc::unbounded_channel();
+            let silent = Router::new().fallback(move |_: Request| {
+                sent.send(()).unwrap();
+                std::future::pending::<Response>()
+            });
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let upstream_url = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move { axum::serve(listener, silent).await.unwrap() });
+
+            let app = router(ledger.state(&upstream_url));
+            let call = tokio::spawn(app.oneshot(ledger.bound(brain_request("mak_agent"))));
+            arrived.recv().await.unwrap();
+            call.abort();
+            assert!(call.await.unwrap_err().is_cancelled());
+
+            assert_eq!(
+                ledger.books_at_shutdown().await,
+                books(0, HOLD, &["held"], &[])
+            );
+            let expired = chrono::Utc::now() + chrono::Duration::minutes(16);
+            assert_eq!(
+                ledger
+                    .gate
+                    .forfeit_expired_holds(expired, 10)
+                    .await
+                    .unwrap(),
+                1
+            );
+            assert_eq!(ledger.books().await, books(HOLD, 0, &["forfeited"], &[]));
+        }
     }
 }

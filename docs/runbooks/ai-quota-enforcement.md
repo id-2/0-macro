@@ -362,6 +362,31 @@ requests settlement). Admission itself never records usage or calls settlement.
 | Existing system task duplicate judge / Automation | [system attribution](../../crates/projects/tasks/task_dedup/outbound/src/judge.rs), no user quota gate | DSS main, independent R; system events stay uncounted | [system counting](../../crates/billing/ai_usage/core/src/counting/test.rs), [system recorder behavior](../../crates/billing/ai_billing/outbound/src/settling_recorder/test.rs) |
 | Billing summary (not execution) | [billing service policy](../../crates/billing/ai_billing/core/src/service.rs) | [authentication main](../../services/authentication_service/src/main.rs) configures the same flag plus `ENABLE_AI_USAGE_BILLING`, no usage producer | [settlement policy/free/unlimited/settlement](../../crates/billing/ai_billing/core/src/service/test.rs), [authentication configuration](../../services/authentication_service/src/config/test.rs) |
 
+### Read one paid call's trace
+
+Each call through the Anthropic gateway is one `anthropic_gateway.messages`
+span. Its fields say who set the call off, what paid for it, and how it ended;
+people and agents appear as hashed ids.
+
+| Field | Meaning |
+| --- | --- |
+| `billing.initiator.kind`, `billing.initiator.id` | `schedule` (its action id), `user`, `agent` (a bare agent key, which proves no sender), or `session_owner` (no sender recorded) |
+| `billing.entitlement` | `sponsorship` (a schedule owner's consent) or `credits` |
+| `billing.payer.id` | Who is billed, whoever set the call off |
+| `sponsorship.action_id`, `.terms_version`, `.membership_generation` | The consent the call spent under |
+| `sponsorship.invocation_id`, `.hold_id`, `.hold_micro_usd` | The reservation made before sending |
+| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider. `hold_kept`: its outcome is unknown, so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
+
+The usage row is written under a child `ai_usage.record` span that carries the
+same `sponsorship.hold_id`. A call refused before its hold has no
+`billing.settlement`, and neither has a `credits` call that got no answer.
+
+A caller that hangs up before the request is sent gets its hold back. Once the
+request may have gone out the hold stays, because the provider may bill it. An
+answer that reports no usage, such as a provider's 429, also keeps its hold, so
+repeated refusals can use up a small ceiling for as long as they are held and
+count as spend afterwards. A client's retry is a new call with its own hold.
+
 ## Limits and operational risks
 
 - Snapshot checks do not reserve quota. Concurrent calls can all pass the same
