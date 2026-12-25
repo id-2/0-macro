@@ -43,6 +43,7 @@ use uuid::Uuid;
 
 use super::*;
 
+mod agent_levels;
 mod agent_metadata;
 mod attention;
 mod crm_association;

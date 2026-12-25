@@ -72,6 +72,7 @@ use std::sync::Arc;
 use tracing::Instrument;
 use uuid::Uuid;
 
+mod agent_levels;
 mod agent_metadata;
 mod crm_association;
 mod crm_mapping;
@@ -88,6 +89,9 @@ struct SoupCandidate {
     touched_at: Option<chrono::DateTime<chrono::Utc>>,
     notified_at: Option<chrono::DateTime<chrono::Utc>>,
     sort_key: Option<f64>,
+    /// The item stands in for one whose content is kept from the agent
+    /// reading the page, so nothing else about it may be attached.
+    is_placeholder: bool,
 }
 
 impl SoupCandidate {
@@ -100,6 +104,7 @@ impl SoupCandidate {
             touched_at: None,
             notified_at: None,
             sort_key: None,
+            is_placeholder: false,
         }
     }
 
@@ -112,6 +117,7 @@ impl SoupCandidate {
             touched_at: None,
             notified_at: None,
             sort_key: hydration.sort_key,
+            is_placeholder: false,
         }
     }
 }
@@ -1029,7 +1035,20 @@ where
             after = walked;
         }
 
-        let (mut items, sort_ats): (Vec<SoupCandidate>, Vec<_>) = page.into_iter().unzip();
+        let withheld = agent_levels::withheld(
+            &self.soup_storage,
+            &req.user,
+            page.iter().map(|(candidate, _)| &candidate.item),
+        )
+        .await?;
+        let (mut items, sort_ats): (Vec<SoupCandidate>, Vec<_>) = page
+            .into_iter()
+            .filter_map(|(candidate, sort_at)| {
+                let candidate =
+                    agent_levels::restrict(candidate, &withheld, agent_levels::Placeholders::NONE)?;
+                Some((candidate, sort_at))
+            })
+            .unzip();
         agent_metadata::enrich(
             &self.github_pull_request_service,
             self.agent_branches.as_deref(),
@@ -1382,6 +1401,7 @@ where
                         touched_at: None,
                         notified_at: None,
                         sort_key: None,
+                        is_placeholder: false,
                     }),
             ),
             continue_below,
@@ -1413,6 +1433,7 @@ where
                             touched_at: None,
                             notified_at: None,
                             sort_key: None,
+                            is_placeholder: false,
                         }
                     })
                 })?,
@@ -1584,7 +1605,12 @@ where
             .map(|item| {
                 (
                     item.item,
-                    (item.frecency_score, item.touched_at, item.notified_at),
+                    (
+                        item.frecency_score,
+                        item.touched_at,
+                        item.notified_at,
+                        item.is_placeholder,
+                    ),
                 )
             })
             .unzip();
@@ -1603,11 +1629,18 @@ where
             .into_iter()
             .zip(enrichments)
             .map(
-                |(item, (frecency_score, touched_at, notified_at))| EnrichedSoupItem {
-                    item,
-                    frecency_score,
-                    touched_at,
-                    notified_at,
+                |(item, (frecency_score, touched_at, notified_at, is_placeholder))| {
+                    let item = if is_placeholder {
+                        item.map_extra(|_| SoupPropertiesField::default())
+                    } else {
+                        item
+                    };
+                    EnrichedSoupItem {
+                        item,
+                        frecency_score,
+                        touched_at,
+                        notified_at,
+                    }
                 },
             )
             .collect())
@@ -1764,7 +1797,7 @@ where
     async fn grouped_items(
         &self,
         mut req: GroupedSortRequest<'_>,
-    ) -> Result<T::GroupedItems, SoupErr> {
+    ) -> Result<std::vec::IntoIter<ItemGroupingInfo>, SoupErr> {
         let user_id = req.user_id.clone();
         if let Some(entities) = self
             .favorite_entities(&user_id, Some(req.cursor.filter()))
@@ -1782,7 +1815,24 @@ where
         {
             req.cursor = req.cursor.map_filter(|ast| resolved.apply(ast));
         }
-        self.handle_grouped_soup_request(req).await
+        let mut items: Vec<ItemGroupingInfo> =
+            self.handle_grouped_soup_request(req).await?.collect();
+        // Every row sits in a group, which says something about it, so none
+        // is shown as a placeholder.
+        let withheld = agent_levels::withheld(
+            &self.soup_storage,
+            &user_id,
+            items.iter().map(|grouped| &grouped.item),
+        )
+        .await?;
+        if !withheld.is_empty() {
+            items.retain(|grouped| match &grouped.item {
+                SoupItem::Document(document) => !withheld.contains_key(&document.id),
+                SoupItem::EmailThread(thread) => !withheld.contains_key(&thread.thread.id),
+                _ => true,
+            });
+        }
+        Ok(items.into_iter())
     }
 
     async fn populate_grouped_items(
@@ -1868,6 +1918,14 @@ where
                 "favorites_only requires a timestamp or property sort".into(),
             )));
         }
+        // Read before the request is narrowed further. A projected page feeds
+        // surfaces that load more about each row by its id, so it leaves
+        // withheld objects out.
+        let placeholders = if include_projection {
+            agent_levels::Placeholders::NONE
+        } else {
+            agent_levels::Placeholders::for_request(&req)
+        };
         let favorite_entities = self.favorite_entities(&req.user, req.entity_ast()).await?;
         if let Some(entities) = &favorite_entities {
             req.cursor = req
@@ -1948,6 +2006,7 @@ where
         let foreign_entity_source_ids = req.build_foreign_entity_source_ids(team_receipt.as_ref());
         let metadata_source_ids = foreign_entity_source_ids.clone();
         let metadata_user = req.user.to_string();
+        let reader = req.user.clone();
         let foreign_entity_query = req.build_foreign_entity_query();
         let github_pull_request_filter = req.build_github_pull_request_filter();
         let comms_request = req.build_comms_request();
@@ -2214,6 +2273,18 @@ where
             SoupOutput::Touched(page) => &mut page.items,
             SoupOutput::Notified(page) => &mut page.items,
         };
+        let withheld = agent_levels::withheld(
+            &self.soup_storage,
+            &reader,
+            items.iter().map(|candidate| &candidate.item),
+        )
+        .await?;
+        if !withheld.is_empty() {
+            *items = std::mem::take(items)
+                .into_iter()
+                .filter_map(|candidate| agent_levels::restrict(candidate, &withheld, placeholders))
+                .collect();
+        }
         agent_metadata::enrich(
             &self.github_pull_request_service,
             self.agent_branches.as_deref(),

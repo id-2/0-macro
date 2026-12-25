@@ -93,3 +93,51 @@ async fn any_source_left_open_still_queries() {
         assert!(result.is_err(), "source {index} must still be queried");
     }
 }
+
+/// Documents and threads come back in one map, each under its own id.
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn withheld_documents_and_threads_are_reported_together(pool: PgPool) {
+    let [document, open_document, thread] = [1, 2, 3].map(Uuid::from_u128);
+    sqlx::raw_sql(
+        r#"
+        INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
+            ('a0000000-0000-0000-0000-000000000001', 'owner', 'owner@example.com', 'cus_1'),
+            ('a0000000-0000-0000-0000-000000000002', 'helper', 'helper@agents.macro.invalid', 'cus_2');
+        INSERT INTO "User" (id, email, rox_user_id) VALUES
+            ('macro|owner@example.com', 'owner@example.com', 'a0000000-0000-0000-0000-000000000001'),
+            ('macro|helper@agents.macro.invalid', 'helper@agents.macro.invalid', 'a0000000-0000-0000-0000-000000000002');
+        INSERT INTO "Document" (id, name, owner) VALUES
+            ('00000000-0000-0000-0000-000000000001', 'Kept', 'macro|owner@example.com'),
+            ('00000000-0000-0000-0000-000000000002', 'Own', 'macro|helper@agents.macro.invalid');
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_primary) VALUES
+            ('a1000000-0000-0000-0000-000000000001', 'macro|owner@example.com',
+             'a0000000-0000-0000-0000-000000000001', 'owner@example.com', 'GMAIL', true);
+        INSERT INTO email_threads (id, link_id) VALUES
+            ('00000000-0000-0000-0000-000000000003', 'a1000000-0000-0000-0000-000000000001');
+        INSERT INTO agent_object_access_defaults
+            (agent_user_id, user_id, object_kind, level, external_model) VALUES
+            ('macro|helper@agents.macro.invalid', 'macro|owner@example.com', 'document', 'discover', true),
+            ('macro|helper@agents.macro.invalid', 'macro|owner@example.com', 'email_message', 'hidden', true);
+        "#,
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let withheld = PgSoupRepo::new(ReadOnlyPool(pool))
+        .withheld_from_agent(
+            RoxUserIdStr::parse_from_str("macro|helper@agents.macro.invalid").unwrap(),
+            &[document, open_document],
+            &[thread],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        withheld,
+        [
+            (document, AccessLevel::Discover),
+            (thread, AccessLevel::Hidden)
+        ]
+        .into()
+    );
+}

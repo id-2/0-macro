@@ -25,9 +25,11 @@ use opensearch_client::block::{
 };
 use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOnly};
 use rox_db_client::document::get_document_history::DocumentHistoryInfo;
+use rox_user_id::user_id::RoxUserIdStr;
 use search_service_core::adapters::SearchAdapters;
 use shared_types::item::{ShareableItem, ShareableItemType};
 use shared_types::response::ErrorResponse;
+use uuid::Uuid;
 
 use crate::api::context::SearchHandlerState;
 use crate::api::search::simple::{SearchError, simple_document::filter_documents};
@@ -220,6 +222,32 @@ pub(super) fn admit(
         .collect()
 }
 
+/// Leaves out of `documents` the ones whose content their owners keep from the
+/// agent `user_id` names. A block is content, whatever level the agent holds.
+async fn drop_withheld_from_agent<Adapters: SearchAdapters>(
+    adapters: &Adapters,
+    user_id: &str,
+    documents: &mut HashMap<String, DocumentHistoryInfo>,
+) -> Result<(), SearchError> {
+    let viewer = RoxUserIdStr::parse_from_str(user_id)
+        .map_err(|error| SearchError::InternalError(error.into()))?;
+    if !viewer.is_agent_account() || documents.is_empty() {
+        return Ok(());
+    }
+    // Every document has a uuid; one that does not cannot be checked.
+    documents.retain(|id, _| Uuid::parse_str(id).is_ok());
+    let ids: Vec<Uuid> = documents
+        .keys()
+        .filter_map(|id| Uuid::parse_str(id).ok())
+        .collect();
+    let withheld = adapters
+        .withheld_from_agent(&viewer, &ids, &[])
+        .await
+        .map_err(SearchError::InternalError)?;
+    documents.retain(|id, _| Uuid::parse_str(id).is_ok_and(|id| !withheld.contains(&id)));
+    Ok(())
+}
+
 /// Query the blocks with tags or fields across every document the caller can
 /// read. Blocks of documents the caller cannot read, or that are in the
 /// trash, are never returned.
@@ -267,7 +295,7 @@ pub async fn handler<Adapters: SearchAdapters>(
         .collect();
     document_ids.sort_unstable();
     document_ids.dedup();
-    let documents = rox_db_client::document::get_document_history::get_document_history_info(
+    let mut documents = rox_db_client::document::get_document_history::get_document_history_info(
         &ctx.db,
         user_id,
         &document_ids,
@@ -288,6 +316,7 @@ pub async fn handler<Adapters: SearchAdapters>(
     .into_iter()
     .map(|item| item.item_id)
     .collect();
+    drop_withheld_from_agent(&ctx.adapters, user_id, &mut documents).await?;
     Ok(Json(BlockQueryResponse {
         items: admit(result.hits, user_id, &documents, &shared),
     }))

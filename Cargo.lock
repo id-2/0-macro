@@ -12076,6 +12076,7 @@ dependencies = [
 name = "entity_access_outbound"
 version = "0.1.0"
 dependencies = [
+ "agent_object_access_core",
  "anyhow",
  "bot_id",
  "cached",
@@ -23905,6 +23906,7 @@ dependencies = [
  "sha2 0.10.9",
  "sqlx",
  "thiserror 2.0.18",
+ "tokio",
  "tracing",
  "uuid",
  "workspace-hack",
@@ -26731,6 +26733,7 @@ dependencies = [
 name = "soup_core"
 version = "0.1.0"
 dependencies = [
+ "agent_object_access_core",
  "anyhow",
  "call_core",
  "channels_core",
@@ -26824,6 +26827,7 @@ name = "soup_outbound"
 version = "0.1.0"
 dependencies = [
  "activity_core",
+ "agent_object_access_core",
  "anyhow",
  "bot_id",
  "chrono",
@@ -26831,6 +26835,7 @@ dependencies = [
  "cowlike",
  "document_sub_type",
  "email_core",
+ "entity_access_outbound",
  "entity_kind",
  "filter_ast",
  "foreign_entity_core",

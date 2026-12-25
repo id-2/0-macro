@@ -11,6 +11,7 @@ use crate::models::{
     SoupPropertiesField, SoupRequest, TouchedEntity, TouchedSoupRequest,
     grouping::ItemGroupingInfo,
 };
+use agent_object_access_core::models::AccessLevel;
 use entity_access_core::models::{EntityAccessReceipt, MemberTeamRole};
 use entity_kind::{Entity, EntityType};
 use pagination_types::{
@@ -172,6 +173,15 @@ pub trait SoupRepo: Send + Sync + 'static {
         types: &'a [EntityType],
         limit: u16,
     ) -> impl Future<Output = Result<Vec<Entity<'static>>, Self::Err>> + Send;
+
+    /// The documents and email threads whose content their owners keep from
+    /// the agent `user_id` names, each with the level it holds instead.
+    fn withheld_from_agent<'a>(
+        &self,
+        user_id: RoxUserIdStr<'a>,
+        documents: &'a [Uuid],
+        email_threads: &'a [Uuid],
+    ) -> impl Future<Output = Result<HashMap<Uuid, AccessLevel>, Self::Err>> + Send;
 }
 
 /// The possible outputs of soup — one paginated page per query mode.

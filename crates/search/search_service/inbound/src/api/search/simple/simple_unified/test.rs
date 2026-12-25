@@ -431,7 +431,11 @@ impl calendar_events_core::ports::CalendarEventLabelReader for NoLabels {
 /// Retains search's unreachable I/O adapters for the timing assertions,
 /// with a no-op team-access service for requests that never search CRM.
 #[derive(Clone)]
-struct TestSearchAdapters(TestPgSearchAdapters);
+struct TestSearchAdapters {
+    inner: TestPgSearchAdapters,
+    /// What an agent is kept from; a person is never asked about.
+    withheld: std::collections::HashSet<Uuid>,
+}
 
 impl SearchAdapters for TestSearchAdapters {
     type Authorization = InternalSearchAuthorization;
@@ -444,7 +448,7 @@ impl SearchAdapters for TestSearchAdapters {
     type Content<'a> = <TestPgSearchAdapters as SearchAdapters>::Content<'a>;
 
     fn crm_search(&self) -> &Self::Crm {
-        self.0.crm_search()
+        self.inner.crm_search()
     }
 
     async fn entity_properties(
@@ -453,25 +457,40 @@ impl SearchAdapters for TestSearchAdapters {
         property_ids: &[Uuid],
         viewer: &RoxUserIdStr<'_>,
     ) -> anyhow::Result<std::collections::HashMap<String, Vec<EntityPropertyWithDefinition>>> {
-        self.0
+        self.inner
             .entity_properties(entity_refs, property_ids, viewer)
             .await
     }
 
+    async fn withheld_from_agent(
+        &self,
+        viewer: &RoxUserId<Lowercase<'_>>,
+        documents: &[Uuid],
+        email_threads: &[Uuid],
+    ) -> anyhow::Result<std::collections::HashSet<Uuid>> {
+        assert!(viewer.is_agent_account(), "a person's search reads levels");
+        Ok(documents
+            .iter()
+            .chain(email_threads)
+            .filter(|id| self.withheld.contains(id))
+            .copied()
+            .collect())
+    }
+
     fn emails(&self) -> Self::Emails {
-        self.0.emails()
+        self.inner.emails()
     }
 
     fn operator_names(&self) -> Self::OperatorNames {
-        self.0.operator_names()
+        self.inner.operator_names()
     }
 
     fn agent_sessions(&self) -> Self::AgentSessions {
-        self.0.agent_sessions()
+        self.inner.agent_sessions()
     }
 
     fn content(&self) -> Self::Content<'_> {
-        self.0.content()
+        self.inner.content()
     }
 }
 
@@ -509,16 +528,66 @@ fn unreachable_state(lanes: SearchLanes) -> SearchHandlerState<TestSearchAdapter
         api_key_search_buckets: std::sync::Arc::new(FixedBucket::answering(Some(
             rate_limit_core::TokenBucketResult::Taken { remaining: 200 },
         ))),
-        adapters: TestSearchAdapters(PgSearchAdapters {
-            authorization: std::marker::PhantomData,
-            crm: UnusedCrmSearch,
-            db: readonly_pool::ReadOnlyPool(pool.clone()),
-            opensearch_client: index,
-            agent_session_search_metadata: std::sync::Arc::new(NoSessions),
-            people_names: std::sync::Arc::new(NoPeople),
-            calendar_event_labels: std::sync::Arc::new(NoLabels),
-        }),
+        adapters: TestSearchAdapters {
+            inner: PgSearchAdapters {
+                authorization: std::marker::PhantomData,
+                crm: UnusedCrmSearch,
+                db: readonly_pool::ReadOnlyPool(pool.clone()),
+                opensearch_client: index,
+                agent_session_search_metadata: std::sync::Arc::new(NoSessions),
+                people_names: std::sync::Arc::new(NoPeople),
+                calendar_event_labels: std::sync::Arc::new(NoLabels),
+            },
+            withheld: Default::default(),
+        },
     }
+}
+
+fn withholding_hit(entity_type: SearchEntityType, id: u128) -> SearchHit {
+    SearchHit {
+        entity_id: Uuid::from_u128(id),
+        entity_type,
+        score: None,
+        highlight: Default::default(),
+        goto: None,
+        updated_at: None,
+    }
+}
+
+/// The hits `viewer` keeps of a document, two emails and a channel, when one
+/// document and one email are kept from agents.
+async fn hits_left_for(viewer: &str) -> Vec<u128> {
+    let mut adapters = unreachable_state(one_at_a_time()).adapters;
+    adapters.withheld = [1, 2].map(Uuid::from_u128).into();
+    let viewer = RoxUserId::parse_from_str(viewer).unwrap().lowercase();
+    let hits = vec![
+        withholding_hit(SearchEntityType::Documents, 1),
+        withholding_hit(SearchEntityType::Emails, 2),
+        withholding_hit(SearchEntityType::Emails, 3),
+        withholding_hit(SearchEntityType::Channels, 4),
+    ];
+    drop_withheld_from_agent(&adapters, &viewer, hits)
+        .await
+        .unwrap()
+        .iter()
+        .map(|hit| hit.entity_id.as_u128())
+        .collect()
+}
+
+#[tokio::test]
+async fn an_agents_search_leaves_out_what_is_kept_from_it() {
+    assert_eq!(
+        hits_left_for("macro|agent-1@agents.macro.invalid").await,
+        [3, 4]
+    );
+}
+
+#[tokio::test]
+async fn a_persons_search_keeps_every_hit() {
+    assert_eq!(
+        hits_left_for("macro|person@example.com").await,
+        [1, 2, 3, 4]
+    );
 }
 
 /// A directory whose names name nobody.

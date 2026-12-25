@@ -1,12 +1,18 @@
 //! The adapters the search routes read through, as one type the host picks.
 
-use std::{collections::HashMap, future::Future};
+use std::{
+    collections::{HashMap, HashSet},
+    future::Future,
+};
 
 use crm_core::search_service::CrmSearchService;
 use properties_types::EntityReference;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{
+    lowercased::Lowercase,
+    user_id::{RoxUserId, RoxUserIdStr},
+};
 use uuid::Uuid;
 
 use crate::agent_session::AgentSessionSearchSource;
@@ -50,6 +56,15 @@ pub trait SearchAdapters: Clone + Send + Sync + 'static {
         property_ids: &[Uuid],
         viewer: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = anyhow::Result<HashMap<String, Vec<EntityPropertyWithDefinition>>>> + Send;
+
+    /// The ids among `documents` and `email_threads` whose content their owners
+    /// keep from the agent `viewer` names; none for a person.
+    fn withheld_from_agent(
+        &self,
+        viewer: &RoxUserId<Lowercase<'_>>,
+        documents: &[Uuid],
+        email_threads: &[Uuid],
+    ) -> impl Future<Output = anyhow::Result<HashSet<Uuid>>> + Send;
 
     /// The email thread reads for one request.
     fn emails(&self) -> Self::Emails;
