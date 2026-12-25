@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 272
 title: "fix(channels): require channel access to read or change channel tabs"
 date: 2026-12-24
 area: "channels"
@@ -19,7 +19,7 @@ source: written
 
 # fix(channels): require channel access to read or change channel tabs
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#272](https://github.com/id-2/0-macro/pull/272).
 
 ## Symptom
 
