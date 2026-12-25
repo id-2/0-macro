@@ -423,6 +423,7 @@ impl Modify for StableTags {
         extensions::inbound::http::router::catalog,
         extensions::inbound::http::router::package_detail,
         extensions::inbound::http::router::effective,
+        extensions::inbound::http::router::test_bundle,
         extensions::inbound::http::router::safe_mode,
         extensions::inbound::http::router::enter_safe_mode,
         extensions::inbound::http::router::exit_safe_mode,

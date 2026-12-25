@@ -20,6 +20,7 @@ import type {
   RevokeOutcomeDto,
   SafeModeEnterDto,
   SafeModeStateDto,
+  TestBundleDto,
 } from './types';
 
 /**
@@ -266,6 +267,20 @@ export function createExtensionsClient(send: ExtensionTransport) {
             typeof value.identity.teamId === 'string') &&
           typeof value.identity.profileId === 'string' &&
           Array.isArray(value.packages)
+      ),
+    /** `GET /test-bundles/{package}/{version}`: local environment only. */
+    testBundle: (packageId: string, version: string, signal?: AbortSignal) =>
+      call<TestBundleDto>(
+        {
+          method: 'GET',
+          path: `/test-bundles/${encodeURIComponent(packageId)}/${encodeURIComponent(version)}`,
+          signal,
+        },
+        (value) =>
+          isObject(value) &&
+          isObject(value.manifest) &&
+          typeof value.workerSource === 'string' &&
+          typeof value.workerSha256 === 'string'
       ),
     /** 17. `POST /safe-mode`: enter safe mode. Narrows rights, needs no consent. */
     enterSafeMode: (body: SafeModeEnterDto) =>

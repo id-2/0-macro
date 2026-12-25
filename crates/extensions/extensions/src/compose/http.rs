@@ -41,7 +41,7 @@ use crate::inbound::http::model::{
     PermissionDelta, PermissionRequirement, PermissionView, Plan, PlanEffect, PolicyVerdict,
     ProfileKind, ProfileView, RegistrationCounts, ReleaseSummary, RestartScope, RevokeOutcome,
     RevokeRequest, SafeModeEnter, SafeModeState, SetActiveThemeRequest, SetSlotHolderRequest,
-    SlotHolderEntry, UpdateAvailability,
+    SlotHolderEntry, TestBundleView, UpdateAvailability,
 };
 use crate::inbound::http::ports::{
     Caller, ErrorCode, ExtensionAuthority, ExtensionLifecycle, PortError, ProfileOwner, TeamRole,
@@ -720,6 +720,37 @@ impl ExtensionLifecycle for HttpLifecycle {
                 enabled_installs: u32::try_from(row.enabled_installs).unwrap_or(u32::MAX),
             })
             .collect())
+    }
+
+    async fn test_bundle(
+        &self,
+        caller: &Caller,
+        package: &str,
+        version: &str,
+    ) -> Result<TestBundleView, PortError> {
+        let unknown = || PortError::from(ErrorCode::UnknownPackage);
+        let package_id = package_id(package).map_err(|_| unknown())?;
+        let release = Version::parse(version).map_err(|_| unknown())?;
+        let bundle = self
+            .platform
+            .catalog()
+            .test_bundle_of(&package_id, &release)
+            .ok_or_else(unknown)?;
+        let set = self.effective(caller).await?;
+        if !set
+            .packages
+            .iter()
+            .any(|enabled| enabled.id == package && enabled.version == version)
+        {
+            return Err(unknown());
+        }
+        Ok(TestBundleView {
+            package_id: package.to_owned(),
+            version: version.to_owned(),
+            manifest: bundle.manifest.clone(),
+            worker_source: bundle.worker_source.clone(),
+            worker_sha256: bundle.worker_sha256.clone(),
+        })
     }
 
     async fn effective(&self, caller: &Caller) -> Result<EffectiveSet, PortError> {

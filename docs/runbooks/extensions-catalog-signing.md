@@ -93,6 +93,21 @@ finds it from its working directory `/app`. Do not set `EXTENSIONS_CATALOG_DIR`
 outside local compose: with that variable set, a catalog that fails verification
 stops the service from starting.
 
+## Check a package the build does not contain
+
+Local environment only. `test-catalog` signs `rox.test-bundle` with a fresh
+`test` key, which it does not save, and writes a catalog valid for 7 days:
+
+```bash
+catalog test-catalog --out /tmp/rox-test-catalog
+```
+
+Start the local `document_storage_service` with
+`EXTENSIONS_CATALOG_DIR=/tmp/rox-test-catalog`, then install and enable
+"Test bundle" in the app's extensions page. Its command appears in the command
+menu without a rebuild and disappears when the package is removed. The catalog
+holds only this package.
+
 ## When the alert fires
 
 - Secret not configured: create the key (above) or set the secret.

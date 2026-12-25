@@ -329,6 +329,15 @@ export type EffectiveSetDto = {
   safeMode?: SafeModeDto;
 };
 
+/** `ExtensionTestBundle`: web code of the locally signed test bundle. */
+export type TestBundleDto = {
+  packageId: string;
+  version: string;
+  manifest: Record<string, unknown>;
+  workerSource: string;
+  workerSha256: string;
+};
+
 /** Why safe mode is on. */
 export type SafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agent';
 

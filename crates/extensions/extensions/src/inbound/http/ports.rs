@@ -168,6 +168,14 @@ pub trait ExtensionLifecycle: Send + Sync {
     async fn profiles(&self, caller: &Caller) -> Result<Vec<ProfileView>, PortError>;
     /// Server-resolved effective set of enabled, policy-admitted packages for the caller.
     async fn effective(&self, caller: &Caller) -> Result<EffectiveSet, PortError>;
+    /// Web code of the test bundle at `version`. Only for a caller whose effective set holds that
+    /// release; anything else is `unknown_package`.
+    async fn test_bundle(
+        &self,
+        caller: &Caller,
+        package: &str,
+        version: &str,
+    ) -> Result<TestBundleView, PortError>;
     /// Owner of a live profile, or `None` when it does not exist or was deleted.
     async fn profile_owner(&self, profile: Uuid) -> Result<Option<ProfileOwner>, PortError>;
     /// Store a plan with its digest, profile revision and catalog sequence. Changes no profile row.

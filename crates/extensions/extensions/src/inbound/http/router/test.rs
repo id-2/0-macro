@@ -178,6 +178,28 @@ impl ExtensionLifecycle for FakeLifecycle {
         *self.safe.lock().unwrap() = None;
         Ok(SafeModeState { safe_mode: None })
     }
+    async fn test_bundle(
+        &self,
+        caller: &Caller,
+        package: &str,
+        version: &str,
+    ) -> Result<TestBundleView, PortError> {
+        let set = self.effective(caller).await?;
+        if !set
+            .packages
+            .iter()
+            .any(|enabled| enabled.id == package && enabled.version == version)
+        {
+            return Err(ErrorCode::UnknownPackage.into());
+        }
+        Ok(TestBundleView {
+            package_id: package.to_owned(),
+            version: version.to_owned(),
+            manifest: serde_json::json!({"id": package}),
+            worker_source: "self".to_owned(),
+            worker_sha256: "00".repeat(32),
+        })
+    }
     async fn effective(&self, caller: &Caller) -> Result<EffectiveSet, PortError> {
         let safe = self.safe.lock().unwrap().clone();
         let packages = self
