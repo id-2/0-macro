@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH found AS MATERIALIZED (\n            SELECT n.key, p.message_id, p.thread_id\n            FROM UNNEST($3::text[]) AS wanted(key)\n            CROSS JOIN LATERAL (\n                SELECT job_id, key, state, frozen_entry FROM email_import_items\n                WHERE (job_id, key) >= ($1, wanted.key)\n                ORDER BY job_id, key LIMIT 1\n            ) n\n            CROSS JOIN LATERAL (\n                SELECT p.message_id, p.thread_id\n                FROM (\n                    SELECT job_id, ordinal, message_id, thread_id, frozen_entry\n                    FROM email_import_items\n                    WHERE key = n.key AND state = 'imported' AND NOT already_present\n                        AND rollback IS DISTINCT FROM 'removed' AND job_id <> n.job_id\n                    OFFSET 0\n                ) p\n                CROSS JOIN LATERAL (\n                    SELECT target_link_id, manifest\n                    FROM email_import_jobs WHERE id = p.job_id OFFSET 0\n                ) j\n                WHERE j.target_link_id = $2\n                    AND COALESCE(p.frozen_entry, j.manifest->'entries'->(p.ordinal - 1))->>'sha256'\n                        = n.frozen_entry->>'sha256'\n                ORDER BY p.job_id DESC LIMIT 1\n            ) p\n            WHERE n.job_id = $1 AND n.key = wanted.key AND n.state = 'pending'\n        )\n        UPDATE email_import_items i\n        SET state = 'imported', message_id = found.message_id, thread_id = found.thread_id,\n            error = NULL, already_present = true\n        FROM found\n        WHERE i.job_id = $1 AND i.key = found.key\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f28f20f783995e068c1ead81c19f305e1cf16fd2984c3fd30dc2376df006d8c"
+}

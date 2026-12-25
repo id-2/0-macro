@@ -530,6 +530,7 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
                 s3: s3_client.clone(),
                 bucket: config.attachment_bucket.to_string(),
             },
+            crate::outbound::mail_import::ImportRemovalEvents(rox_event_broker.clone()),
         )),
         attachment_reads: Arc::new(email_core::attachment_access::AttachmentReadService {
             repository: EmailPgRepo::new(

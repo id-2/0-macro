@@ -4,6 +4,7 @@ import type {
   MailImportFailure,
   MailImportItemReceipt,
   MailImportJob,
+  MailImportRollback,
 } from '@app/features/mail-import/core/mail-import';
 import { createMailImportFlow } from '@app/features/mail-import/primitives/import-flow';
 import { mailImportKeys } from '@app/features/mail-import/queries/keys';
@@ -12,12 +13,14 @@ import {
   toMailImportItemReceipt,
   toMailImportJob,
   toMailImportRequest,
+  toMailImportRollback,
   updateMailImportHistory,
   updateMailImportHistoryItem,
 } from '@app/features/mail-import/queries/mail-import-source';
 import type {
   ImportItemReceipt,
   ImportJob,
+  ImportRollbackReport,
   ListImportsResponse,
 } from '@service-email/generated/schemas';
 import { QueryClient } from '@tanstack/solid-query';
@@ -66,6 +69,10 @@ function MailImportFixture() {
     queryClient.clear();
   });
   const [opened, setOpened] = createSignal('');
+  // tooling/mail_archive/verify_browser_import.py puts a real service behind
+  // this page and names one of its inboxes.
+  const inboxId =
+    new URLSearchParams(window.location.search).get('inbox') ?? 'archive-inbox';
   const historyKey = mailImportKeys.historyPages(
     account.userId,
     account.session
@@ -119,6 +126,16 @@ function MailImportFixture() {
     );
     return ok(receipt);
   };
+  const receiveRollback = async (
+    id: string,
+    init: RequestInit
+  ): Promise<Result<MailImportRollback, MailImportFailure>> => {
+    const response = await ResultAsync.fromPromise(
+      loadReceipt<ImportRollbackReport>(`/email/imports/${id}/rollback`, init),
+      () => 'request-failed' as const
+    );
+    return response.map(toMailImportRollback);
+  };
   const source: MailImportSource = {
     create: (plan, signal) =>
       receive('/email/imports', {
@@ -144,6 +161,8 @@ function MailImportFixture() {
       }),
     item: (id, key, signal) =>
       receiveItem(`/email/imports/${id}/items/${key}`, { signal }),
+    previewRollback: (id, signal) => receiveRollback(id, { signal }),
+    rollBack: (id, signal) => receiveRollback(id, { method: 'POST', signal }),
   };
   const flow = createMailImportFlow(source, () => true);
   const history = createMailImportHistory({
@@ -159,7 +178,7 @@ function MailImportFixture() {
     <SettingsPage title="Email">
       <MailImportPanel
         display={flow.display()}
-        inboxes={[{ id: 'archive-inbox', address: 'archive@example.test' }]}
+        inboxes={[{ id: inboxId, address: 'archive@example.test' }]}
         inboxStatus="ready"
         onRefreshInboxes={() => {}}
         jobs={history.jobs()}
@@ -177,6 +196,9 @@ function MailImportFixture() {
         onReset={() => flow.dispatch({ t: 'reset' })}
         onRetryPlan={() => flow.dispatch({ t: 'retry-plan' })}
         onOpenJob={(id) => flow.dispatch({ t: 'open', id })}
+        onPreviewRollback={() => flow.dispatch({ t: 'preview-rollback' })}
+        onDismissRollback={() => flow.dispatch({ t: 'dismiss-rollback' })}
+        onConfirmRollback={() => flow.dispatch({ t: 'confirm-rollback' })}
         onRefreshHistory={history.refresh}
         onLoadMoreHistory={history.loadMore}
         onOpenThread={(id) => setOpened(`/app/mail/${encodeURIComponent(id)}`)}

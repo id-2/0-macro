@@ -3141,6 +3141,148 @@
         }
       }
     },
+    "/email/imports/{id}/rollback": {
+      "get": {
+        "tags": ["Mail imports"],
+        "summary": "Count what a rollback would remove and list what it would keep.",
+        "operationId": "preview_mail_import_rollback",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRollbackReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Mail imports"],
+        "summary": "Remove the unchanged messages a finished import created. Messages that were\nmoved, starred, answered or used since stay and are listed. Repeating is safe.",
+        "operationId": "rollback_mail_import",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRollbackReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/email/init": {
       "post": {
         "tags": ["Init"],
@@ -7935,6 +8077,16 @@
             "format": "uuid",
             "description": "Client-generated UUID. Retrying the same immutable manifest is safe."
           },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImportSource"
+              }
+            ]
+          },
           "target_link_id": {
             "type": "string",
             "format": "uuid"
@@ -8743,11 +8895,17 @@
           "total",
           "pending",
           "imported",
+          "already_present",
           "failed",
           "total_bytes",
           "imported_bytes"
         ],
         "properties": {
+          "already_present": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "failed": {
             "type": "integer",
             "format": "int32",
@@ -8756,6 +8914,7 @@
           "imported": {
             "type": "integer",
             "format": "int32",
+            "description": "Occurrences now in the inbox, including `already_present` ones.",
             "minimum": 0
           },
           "imported_bytes": {
@@ -8840,10 +8999,39 @@
           }
         }
       },
+      "ImportFolderCursor": {
+        "type": "object",
+        "description": "How far one complete snapshot read a source folder.",
+        "required": ["folder", "uid_validity", "last_uid"],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "Opaque digest of the source folder name, never the name itself.",
+            "maxLength": 64,
+            "minLength": 64
+          },
+          "last_uid": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Zero when the folder was empty.",
+            "minimum": 0
+          },
+          "uid_validity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "ImportItem": {
         "type": "object",
-        "required": ["entry", "state", "deleted"],
+        "required": ["entry", "state", "deleted", "already_present"],
         "properties": {
+          "already_present": {
+            "type": "boolean",
+            "description": "An earlier import of this inbox created the message; this job only\nrefers to it, so its rollback never touches the message."
+          },
           "deleted": {
             "type": "boolean",
             "description": "A committed occurrence stays imported after its message is deleted.\nRetrying never recreates it."
@@ -8858,6 +9046,16 @@
           "message_id": {
             "type": ["string", "null"],
             "format": "uuid"
+          },
+          "rollback": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImportRollbackOutcome"
+              }
+            ]
           },
           "state": {
             "$ref": "#/components/schemas/ImportItemState"
@@ -8939,6 +9137,21 @@
             "type": "string",
             "format": "uuid"
           },
+          "rolled_back_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Set once a rollback has decided every message this job created."
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImportSource"
+              }
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/ImportState"
           },
@@ -8951,6 +9164,122 @@
             "format": "date-time"
           }
         }
+      },
+      "ImportKeptMessage": {
+        "type": "object",
+        "description": "One message a rollback leaves in the inbox.",
+        "required": ["key", "filename", "message_id", "thread_id"],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportRollbackOutcome": {
+        "type": "string",
+        "description": "What a rollback decided for one message its job created. Both are final.",
+        "enum": ["removed", "kept"]
+      },
+      "ImportRollbackReport": {
+        "type": "object",
+        "description": "The preview before a rollback and its report afterwards share one shape:\n`removable` falls to zero as `removed` grows.",
+        "required": [
+          "job_id",
+          "target_link_id",
+          "removable",
+          "removed",
+          "already_deleted",
+          "already_present",
+          "kept"
+        ],
+        "properties": {
+          "already_deleted": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Messages of this job their owner had already deleted.",
+            "minimum": 0
+          },
+          "already_present": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Messages an earlier import created; a rollback never touches them.",
+            "minimum": 0
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kept": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportKeptMessage"
+            },
+            "maxItems": 1000
+          },
+          "removable": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Untouched messages of this job that a rollback would remove now.",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rolled_back_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "target_link_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportSource": {
+        "type": "object",
+        "description": "The mailbox a complete snapshot came from. A manifest that names its source\ntakes part in catch-up: occurrences an earlier import of the same inbox\nalready delivered are adopted instead of being imported twice.",
+        "required": ["key", "kind", "cursors"],
+        "properties": {
+          "cursors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportFolderCursor"
+            },
+            "maxItems": 1000
+          },
+          "key": {
+            "type": "string",
+            "description": "Opaque digest of the source account and tag.",
+            "maxLength": 64,
+            "minLength": 64
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ImportSourceKind"
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "A folder's `UIDVALIDITY` changed, so this snapshot reads the source from\nthe start under new occurrence keys. Equal bytes in equal folders then\nidentify what earlier imports already delivered."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImportSourceKind": {
+        "type": "string",
+        "description": "The protocol that names a source's occurrences.",
+        "enum": ["imap", "gmail"]
       },
       "ImportState": {
         "type": "string",

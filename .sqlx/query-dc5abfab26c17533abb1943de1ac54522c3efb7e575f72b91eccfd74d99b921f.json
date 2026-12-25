@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH delivered AS (\n            SELECT message_id, thread_id, sha256, folders, job_id, ordinal\n            FROM (\n                SELECT *, bool_or(taken) OVER (PARTITION BY message_id) AS message_taken\n                FROM (\n                    SELECT p.message_id, p.thread_id, p.frozen_entry->>'sha256' AS sha256,\n                        p.frozen_entry->'folders' AS folders, p.job_id, p.ordinal, false AS taken\n                    FROM email_import_jobs j JOIN email_import_items p ON p.job_id = j.id\n                    WHERE j.target_link_id = $2 AND j.source->>'key' = $3 AND j.id <> $1\n                        AND p.state = 'imported' AND NOT p.already_present\n                        AND p.rollback IS DISTINCT FROM 'removed'\n                    UNION ALL\n                    SELECT message_id, NULL, NULL, NULL, NULL, NULL, true\n                    FROM email_import_items WHERE job_id = $1 AND state = 'imported'\n                ) history\n            ) checked\n            WHERE NOT message_taken\n        ), ranked AS (\n            SELECT NULL AS key, message_id, thread_id, sha256, folders,\n                row_number() OVER (PARTITION BY sha256, folders ORDER BY job_id, ordinal) AS rank\n            FROM delivered\n            UNION ALL\n            SELECT key, NULL, NULL, frozen_entry->>'sha256', frozen_entry->'folders',\n                row_number() OVER (\n                    PARTITION BY frozen_entry->>'sha256', frozen_entry->'folders' ORDER BY ordinal\n                )\n            FROM email_import_items WHERE job_id = $1 AND state = 'pending'\n        ), paired AS MATERIALIZED (\n            SELECT max(key) AS key, max(message_id::text)::uuid AS message_id,\n                max(thread_id::text)::uuid AS thread_id\n            FROM ranked GROUP BY sha256, folders, rank\n            HAVING count(key) = 1 AND count(message_id) = 1\n        )\n        UPDATE email_import_items i\n        SET state = 'imported', message_id = paired.message_id, thread_id = paired.thread_id,\n            error = NULL, already_present = true\n        FROM paired\n        WHERE i.job_id = $1 AND i.key = paired.key\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc5abfab26c17533abb1943de1ac54522c3efb7e575f72b91eccfd74d99b921f"
+}

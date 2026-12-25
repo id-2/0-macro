@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO email_import_jobs (id, owner_id, target_link_id, manifest, fallback_received_at, source)\n            VALUES ($1,$2,$3,$4,$4::jsonb->>'fallback_received_at',$5)\n            ON CONFLICT (id) DO NOTHING RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f08c3d44d2030dc952291c1e9d1505fa619ffd8dd5e10341b78e60909eadc467"
+}

@@ -16,7 +16,7 @@ export const mailImportMutationKeys = createMutationKeys('mail-import', {
   write: (
     userId: string,
     session: number,
-    operation: 'create' | 'control' | 'upload'
+    operation: 'create' | 'control' | 'upload' | 'rollback'
   ) => ({
     mutationKey: [userId, session, operation],
   }),

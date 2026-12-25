@@ -60,6 +60,7 @@ import type {
   ImportControl,
   ImportItemReceipt,
   ImportJob,
+  ImportRollbackReport,
   InitConflictResponse,
   InitResponse,
   ListBackfillJobsResponse,
@@ -761,6 +762,21 @@ export const emailClient = {
         signal,
         personalSession: true,
       }
+    );
+  },
+
+  previewMailImportRollback(id: string, signal: AbortSignal) {
+    return fetchWithToken<ImportRollbackReport>(
+      `${emailHost}/email/imports/${encodeURIComponent(id)}/rollback`,
+      { signal, personalSession: true }
+    );
+  },
+
+  // Safe to repeat: a second call removes nothing more.
+  rollbackMailImport(id: string, signal: AbortSignal) {
+    return fetchWithToken<ImportRollbackReport>(
+      `${emailHost}/email/imports/${encodeURIComponent(id)}/rollback`,
+      { method: 'POST', signal, personalSession: true }
     );
   },
 

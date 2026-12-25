@@ -1,13 +1,15 @@
 import { t } from '@app/lib/i18n';
 import { SERVER_HOSTS } from '@core/constant/servers';
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js';
 import { match } from 'ts-pattern';
 import { SettingsSelect } from '../../settings/components/settings-select';
 import { SettingsRow } from '../../settings/primitives';
+import type { MailImportOrigin } from '../core/mail-import';
 import {
   MAIL_SOURCE_PRESETS,
   type MailSourceInvalid,
   type MailSourceProvider,
+  mailCatchUpRun,
   mailSourcePlan,
   parseMailSourceScope,
 } from '../core/mail-import-source';
@@ -25,10 +27,18 @@ function invalidText(invalid: MailSourceInvalid): string {
  * Source step for Gmail, Outlook and other IMAP servers. The owner's computer
  * reads the source with an app password kept in a private local file; this
  * screen only prepares the commands. Provider sign-in is not offered until a
- * provider app is configured.
+ * provider app is configured. With `catchUp`, the commands import only what
+ * the source received since earlier imports into the same inbox.
  */
-export function MailSourceStep(props: { targetLinkId: string }) {
-  const [provider, setProvider] = createSignal<MailSourceProvider>('gmail');
+export function MailSourceStep(props: {
+  targetLinkId: string;
+  catchUp?: MailImportOrigin;
+}) {
+  const [provider, setProvider] = createSignal<MailSourceProvider>(
+    untrack(() => props.catchUp) ?? 'gmail'
+  );
+  // One mounted step is one catch-up; its commands stay the same on a rerun.
+  const run = mailCatchUpRun(new Date());
   const [host, setHost] = createSignal('');
   const [port, setPort] = createSignal('993');
   const [username, setUsername] = createSignal('');
@@ -45,6 +55,7 @@ export function MailSourceStep(props: { targetLinkId: string }) {
       {
         linkId: props.targetLinkId,
         apiBase: SERVER_HOSTS['email-service'],
+        catchUp: props.catchUp && run,
       }
     )
   );
@@ -60,8 +71,16 @@ export function MailSourceStep(props: { targetLinkId: string }) {
     <>
       <SettingsRow
         stackOnNarrow
-        label={t('mailImport.sourceProvider')}
-        description={t('mailImport.sourceDescription')}
+        label={
+          props.catchUp
+            ? t('mailImport.catchUpTitle')
+            : t('mailImport.sourceProvider')
+        }
+        description={
+          props.catchUp
+            ? t('mailImport.catchUpDescription')
+            : t('mailImport.sourceDescription')
+        }
       >
         <div class="min-w-0 w-full @[460px]:w-64">
           <SettingsSelect
@@ -177,7 +196,11 @@ export function MailSourceStep(props: { targetLinkId: string }) {
                 )}
               </For>
             </pre>
-            <p class="text-ink-muted">{t('mailImport.sourceStepResult')}</p>
+            <p class="text-ink-muted">
+              {props.catchUp
+                ? t('mailImport.catchUpResult')
+                : t('mailImport.sourceStepResult')}
+            </p>
           </div>
         )}
       </Show>

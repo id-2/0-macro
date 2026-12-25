@@ -1,6 +1,6 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { humanFileSize } from '@core/util/humanFileSize';
-import { Button, ProgressPill, Skeleton } from '@ui';
+import { Button, ConfirmDialog, ProgressPill, Skeleton } from '@ui';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import { VList } from 'virtua/solid';
@@ -12,8 +12,12 @@ import {
 } from '../../settings/primitives';
 import type { MailImportDisplay, MailImportInbox } from '../context/contracts';
 import {
+  canRollBackMailImport,
   type MailImportFailure,
+  type MailImportItem,
   type MailImportJob,
+  type MailImportRollback,
+  mailImportCatchUpOrigin,
   mailImportProgress,
 } from '../core/mail-import';
 import { MailSourceStep } from './mail-source-step';
@@ -42,6 +46,51 @@ function stateLabel(job: MailImportJob): string {
     .exhaustive();
 }
 
+function itemLabel(item: MailImportItem): string {
+  if (item.rollback === 'removed') return t('mailImport.itemRolledBack');
+  if (item.deleted) return t('mailImport.itemDeleted');
+  if (item.rollback === 'kept') return t('mailImport.itemKept');
+  return match(item.state)
+    .with('pending', () => t('mailImport.itemPending'))
+    .with('imported', () =>
+      item.alreadyPresent
+        ? t('mailImport.itemAlreadyPresent')
+        : t('mailImport.itemImported')
+    )
+    .with('failed', () => t('mailImport.itemFailed'))
+    .with('unavailable', () => t('mailImport.unavailable'))
+    .exhaustive();
+}
+
+function RollbackSummary(props: { rollback: MailImportRollback }) {
+  return (
+    <div class="flex flex-col gap-2">
+      <p>
+        {t('mailImport.rollbackRemovable', {
+          count: props.rollback.removable,
+        })}
+      </p>
+      <Show when={props.rollback.alreadyPresent > 0}>
+        <p>
+          {t('mailImport.rollbackAlreadyPresent', {
+            count: props.rollback.alreadyPresent,
+          })}
+        </p>
+      </Show>
+      <Show when={props.rollback.kept.length > 0}>
+        <p>
+          {t('mailImport.rollbackKept', { count: props.rollback.kept.length })}
+        </p>
+        <ul class="ph-no-capture max-h-32 overflow-y-auto break-all text-xs">
+          <For each={props.rollback.kept}>
+            {(message) => <li>{message.filename}</li>}
+          </For>
+        </ul>
+      </Show>
+    </div>
+  );
+}
+
 function importDate(value: string): string {
   return new Intl.DateTimeFormat(formatLocale(), {
     dateStyle: 'medium',
@@ -60,18 +109,7 @@ function ImportItems(props: {
           <div class="flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-4 py-2">
             <div class="min-w-0 flex-1 basis-40">
               <p class="ph-no-capture break-all text-sm">{item.filename}</p>
-              <p class="text-xs text-ink-muted">
-                {match(item.state)
-                  .with('pending', () => t('mailImport.itemPending'))
-                  .with('imported', () =>
-                    item.deleted
-                      ? t('mailImport.itemDeleted')
-                      : t('mailImport.itemImported')
-                  )
-                  .with('failed', () => t('mailImport.itemFailed'))
-                  .with('unavailable', () => t('mailImport.unavailable'))
-                  .exhaustive()}
-              </p>
+              <p class="text-xs text-ink-muted">{itemLabel(item)}</p>
             </div>
             <Show
               when={item.state === 'imported' && !item.deleted && item.threadId}
@@ -113,11 +151,15 @@ export function MailImportPanel(props: {
   onReset: () => void;
   onRetryPlan: () => void;
   onOpenJob: (id: string) => void;
+  onPreviewRollback: () => void;
+  onDismissRollback: () => void;
+  onConfirmRollback: () => void;
   onRefreshHistory: () => void;
   onLoadMoreHistory: () => void;
   onOpenThread: (id: string) => void;
 }) {
   const [target, setTarget] = createSignal('');
+  const [catchingUp, setCatchingUp] = createSignal<string>();
   let fileInput: HTMLInputElement | undefined;
   const selectedTarget = () =>
     props.inboxes.find((inbox) => inbox.id === target())?.id ??
@@ -300,6 +342,8 @@ export function MailImportPanel(props: {
                 ['planned', 'running', 'paused'].includes(job().state);
               const targetAvailable = () =>
                 props.inboxes.some((inbox) => inbox.id === job().targetLinkId);
+              const catchUpOrigin = () =>
+                targetAvailable() ? mailImportCatchUpOrigin(job()) : undefined;
               return (
                 <>
                   <SettingsRow
@@ -332,6 +376,21 @@ export function MailImportPanel(props: {
                         pending: progress().pending,
                       })}
                     </p>
+                    <Show when={progress().alreadyPresent > 0}>
+                      <p>
+                        {t('mailImport.alreadyPresent', {
+                          count: progress().alreadyPresent,
+                        })}
+                      </p>
+                    </Show>
+                    <Show when={progress().removed + progress().kept > 0}>
+                      <p>
+                        {t('mailImport.rollbackResult', {
+                          removed: progress().removed,
+                          kept: progress().kept,
+                        })}
+                      </p>
+                    </Show>
                     <Show when={job().state === 'planned'}>
                       <p>
                         {t('mailImport.planDetails', {
@@ -415,6 +474,36 @@ export function MailImportPanel(props: {
                         {t('mailImport.cancel')}
                       </Button>
                     </Show>
+                    <Show when={!state().busy && catchUpOrigin()}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-expanded={catchingUp() === job().id}
+                        onClick={() =>
+                          setCatchingUp((id) =>
+                            id === job().id ? undefined : job().id
+                          )
+                        }
+                      >
+                        {t('mailImport.catchUp')}
+                      </Button>
+                    </Show>
+                    <Show
+                      when={
+                        targetAvailable() &&
+                        (state().busy === 'rolling-back' ||
+                          (!state().busy && canRollBackMailImport(job())))
+                      }
+                    >
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={!!state().busy}
+                        onClick={props.onPreviewRollback}
+                      >
+                        {t('mailImport.rollBack')}
+                      </Button>
+                    </Show>
                     <Show when={!state().busy}>
                       <Button
                         variant="ghost"
@@ -428,6 +517,33 @@ export function MailImportPanel(props: {
                       </Button>
                     </Show>
                   </div>
+                  <Show when={catchingUp() === job().id && catchUpOrigin()}>
+                    {(origin) => (
+                      <MailSourceStep
+                        targetLinkId={job().targetLinkId}
+                        catchUp={origin()}
+                      />
+                    )}
+                  </Show>
+                  <ConfirmDialog
+                    open={!!state().rollback}
+                    onOpenChange={(open) => !open && props.onDismissRollback()}
+                    title={t('mailImport.rollbackTitle')}
+                    body={
+                      <Show when={state().rollback}>
+                        {(rollback) => (
+                          <RollbackSummary rollback={rollback()} />
+                        )}
+                      </Show>
+                    }
+                    confirmLabel={t('mailImport.rollbackConfirm', {
+                      count: state().rollback?.removable ?? 0,
+                    })}
+                    cancelLabel={t('mailImport.rollbackDismiss')}
+                    tone="danger"
+                    pending={state().busy === 'rolling-back'}
+                    onConfirm={props.onConfirmRollback}
+                  />
                 </>
               );
             }}

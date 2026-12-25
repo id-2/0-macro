@@ -6,6 +6,7 @@ import type {
   MailImportItemReceipt,
   MailImportJob,
   MailImportPlan,
+  MailImportRollback,
 } from '../core/mail-import';
 
 export type MailImportSource = {
@@ -35,6 +36,16 @@ export type MailImportSource = {
     key: string,
     signal: AbortSignal
   ): Promise<Result<MailImportItemReceipt, MailImportFailure>>;
+  /** Counts what a rollback would remove and lists what it would keep. */
+  previewRollback(
+    id: string,
+    signal: AbortSignal
+  ): Promise<Result<MailImportRollback, MailImportFailure>>;
+  /** Removes the import's unchanged messages. Repeating it is safe. */
+  rollBack(
+    id: string,
+    signal: AbortSignal
+  ): Promise<Result<MailImportRollback, MailImportFailure>>;
 };
 
 /** Only bounded categories, opaque IDs and counts may cross this diagnostic port. */
@@ -46,7 +57,9 @@ export type MailImportPhase = {
     | 'control'
     | 'upload'
     | 'reconcile'
-    | 'refresh';
+    | 'refresh'
+    | 'rollback_preview'
+    | 'rollback';
   jobId: string;
   bytes?: number;
   count?: number;
@@ -93,6 +106,8 @@ export type MailImportDisplay =
       kind: 'job';
       job: MailImportJob;
       available: number;
-      busy: 'uploading' | 'controlling' | undefined;
+      busy: 'uploading' | 'controlling' | 'rolling-back' | undefined;
       failure?: MailImportFailure;
+      /** Awaiting the owner's confirmation, or being carried out. */
+      rollback?: MailImportRollback;
     };

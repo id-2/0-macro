@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT i.ordinal, i.key,\n            COALESCE(i.frozen_entry, j.manifest->'entries'->(i.ordinal - 1)) AS \"entry!\",\n            i.message_id AS \"message_id!\", i.thread_id AS \"thread_id!\"\n        FROM email_import_items i JOIN email_import_jobs j ON j.id = i.job_id\n        WHERE i.job_id = $1 AND i.ordinal > $2 AND i.state = 'imported'\n            AND NOT i.already_present AND i.rollback IS NULL\n        ORDER BY i.ordinal LIMIT $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ordinal",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "entry!",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "message_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "thread_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "c258c79b12c58675421c07ed820f977432a130a9d9f8e4a5e172babb31c90915"
+}
