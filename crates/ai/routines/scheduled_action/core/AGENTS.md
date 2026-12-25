@@ -10,6 +10,7 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 - `catalog`: The routine catalog as clients offer it: each of Macro's routines with its trigger in the owner's time zone, a…
 - `code_check`: Code steps are type-checked against the SDK and the step contract before a routine is saved, and the saved tas…
 - `code_upgrade`: Bring a routine's code to the SDK the executor has now, before a run uses it.
+- `confirmed_plan`: Runs the two-step plan a routine's owner confirmed, once per confirmation, as an ordinary run by hand.
 - `drafts`: AI drafts a routine, or one step of one, from a person's words.
 - `dry_run`: Trying a bot's routine out: what it would do outside Rox is drafted, and a person's successful trial lets it be switched on. A sub-routine made in a run of a tried routine needs none (`service/bot_binding.rs`).
 - `event_rollout`: Who may use event triggers, decided per routine owner by a PostHog flag.

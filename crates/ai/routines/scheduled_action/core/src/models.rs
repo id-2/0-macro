@@ -395,6 +395,18 @@ pub enum ActionPolicyError {
     /// Its owner hasn't seen what it does yet, so there is nothing to agree to.
     #[error("try this routine out before switching it on")]
     NotTriedOut,
+    #[error(
+        "only a routine of one code step followed by one Ask AI step can be confirmed as a plan"
+    )]
+    PlanUnsupported,
+    #[error("this routine is on and starts by itself: switch it off to confirm one run of it")]
+    PlanOfActiveRoutine,
+    #[error("this routine changed since its plan was shown: look at the new plan and confirm that")]
+    PlanChanged,
+    /// Its run ended, or was cut short: which steps it took is unknown then,
+    /// so it isn't repeated.
+    #[error("this confirmation already started a run: see the routine's history")]
+    PlanAlreadyRan,
 }
 
 fn reason_list(reasons: &[BlockReason]) -> String {

@@ -8,6 +8,8 @@ mod bot_binding;
 #[cfg(test)]
 mod check;
 #[cfg(test)]
+mod confirmed_plans;
+#[cfg(test)]
 mod dry_runs;
 #[cfg(test)]
 mod inboxes;
@@ -402,6 +404,8 @@ pub struct FakeExecutor {
     calls: Mutex<Vec<ScheduledAction>>,
     /// Trials: whether the owner started each, and the event it ran on.
     trials: Mutex<Vec<(bool, Option<crate::event_trigger::EventReference>)>>,
+    /// Confirmations of plans, in the order they came.
+    confirmed: Mutex<Vec<Uuid>>,
     admission_error: Mutex<Option<ai_billing_core::AiAdmissionError>>,
 }
 
@@ -424,6 +428,15 @@ impl ScheduledActionExecutor for FakeExecutor {
                 id: "manual-chat".into(),
             }),
         })
+    }
+
+    async fn execute_confirmed(
+        &self,
+        action: ScheduledAction,
+        confirmation: Uuid,
+    ) -> Result<InProgressExecution> {
+        self.confirmed.lock().unwrap().push(confirmation);
+        self.execute_action(action).await
     }
 
     async fn execute_dry_run(

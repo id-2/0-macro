@@ -6,6 +6,7 @@ pub mod bot_limits;
 pub mod catalog;
 pub mod code_check;
 pub mod code_upgrade;
+pub mod confirmed_plan;
 pub mod drafts;
 pub mod dry_run;
 pub mod event_rollout;
