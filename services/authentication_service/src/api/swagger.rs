@@ -329,6 +329,10 @@ impl Modify for StableTags {
                 /// /user/language
                 user_language_inbound::axum_router::get_user_language_handler::<crate::api::context::UserLanguageServiceType, crate::api::context::AuthorizationService>,
                 user_language_inbound::axum_router::put_user_language_handler::<crate::api::context::UserLanguageServiceType, crate::api::context::AuthorizationService>,
+                workspace_layouts_inbound::axum_router::list_workspace_layouts_handler::<crate::api::context::WorkspaceLayoutsServiceType, crate::api::context::AuthorizationService>,
+                workspace_layouts_inbound::axum_router::create_workspace_layout_handler::<crate::api::context::WorkspaceLayoutsServiceType, crate::api::context::AuthorizationService>,
+                workspace_layouts_inbound::axum_router::update_workspace_layout_handler::<crate::api::context::WorkspaceLayoutsServiceType, crate::api::context::AuthorizationService>,
+                workspace_layouts_inbound::axum_router::delete_workspace_layout_handler::<crate::api::context::WorkspaceLayoutsServiceType, crate::api::context::AuthorizationService>,
                 /// /referral
                 referral_inbound::axum_router::get_referral_code_handler::<crate::api::context::ReferralServiceType, crate::api::context::RateLimiter, crate::api::context::AuthorizationService>,
                 referral_inbound::axum_router::post_referral_invite_handler::<crate::api::context::ReferralServiceType, crate::api::context::RateLimiter, crate::api::context::AuthorizationService>,
@@ -381,6 +385,11 @@ impl Modify for StableTags {
                         UserName,
                         AccountStatus,
                         UserLanguage,
+                        workspace_layouts_core::models::WorkspaceLayout,
+                        workspace_layouts_core::models::WorkspaceLayoutPatch,
+                        workspace_layouts_core::models::WorkspaceLayoutState,
+                        workspace_layouts_core::models::WorkspaceLayoutTab,
+                        workspace_layouts_inbound::axum_router::WorkspaceLayoutsList,
                         Language,
                         UserNames,
                         GetNamesWithEmailRequestBody,

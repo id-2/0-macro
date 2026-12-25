@@ -213,6 +213,7 @@ import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
 import video from './en/video';
 import viewMenus from './en/view-menus';
+import workspaceLayouts from './en/workspace-layouts';
 export default {
   agentUi,
   channelUi,
@@ -382,6 +383,7 @@ export default {
   tutorials,
   video,
   viewMenus,
+  workspaceLayouts,
   extAdvisor,
   extAgentAnnotations,
   extAgentCalendar,

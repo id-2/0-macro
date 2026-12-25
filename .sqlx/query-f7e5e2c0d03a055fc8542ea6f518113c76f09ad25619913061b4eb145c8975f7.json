@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE user_workspace_layout\n            SET name = COALESCE($3, name),\n                state = COALESCE($4, state),\n                updated_at = now()\n            WHERE user_id = $1 AND id = $2\n            RETURNING id, name, state as \"state: Json<WorkspaceLayoutState>\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "state: Json<WorkspaceLayoutState>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f7e5e2c0d03a055fc8542ea6f518113c76f09ad25619913061b4eb145c8975f7"
+}

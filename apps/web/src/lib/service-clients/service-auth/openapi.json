@@ -9699,6 +9699,245 @@
           }
         }
       }
+    },
+    "/user/workspace-layouts": {
+      "get": {
+        "tags": ["user"],
+        "summary": "List the caller's saved workspace layouts.",
+        "operationId": "list_workspace_layouts",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceLayoutsList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["user"],
+        "summary": "Save a workspace layout under a new name. The client picks the id, so a\nretried request stores one layout.",
+        "operationId": "create_workspace_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceLayout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceLayout"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The name is taken or the limit is reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/workspace-layouts/{id}": {
+      "delete": {
+        "tags": ["user"],
+        "summary": "Delete one of the caller's workspace layouts. One that is already gone\nsucceeds.",
+        "operationId": "delete_workspace_layout",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The layout's id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Layout deleted"
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["user"],
+        "summary": "Rename one of the caller's workspace layouts, replace its tabs, or both.",
+        "operationId": "update_workspace_layout",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The layout's id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceLayoutPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceLayout"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The name is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15071,6 +15310,113 @@
           "refresh_token": {
             "type": "string",
             "description": "The users refresh token"
+          }
+        }
+      },
+      "WorkspaceLayout": {
+        "type": "object",
+        "description": "A layout a person saved under a name.",
+        "required": ["id", "name", "state"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The layout's id, picked by the client that created it."
+          },
+          "name": {
+            "type": "string",
+            "description": "The person's name for it, unique among their layouts ignoring case."
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkspaceLayoutState",
+            "description": "The tabs it restores."
+          }
+        }
+      },
+      "WorkspaceLayoutPatch": {
+        "type": "object",
+        "description": "The parts of a layout to change; an absent one stays as it is.",
+        "properties": {
+          "name": {
+            "type": ["string", "null"],
+            "description": "The new name."
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkspaceLayoutState",
+                "description": "The new tabs."
+              }
+            ]
+          }
+        }
+      },
+      "WorkspaceLayoutState": {
+        "type": "object",
+        "description": "The tabs a layout restores and the one it shows.",
+        "required": ["activeTab", "tabs"],
+        "properties": {
+          "activeTab": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The index of the tab to show.",
+            "minimum": 0
+          },
+          "tabs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceLayoutTab"
+            },
+            "description": "The tabs, in order. Never empty."
+          }
+        }
+      },
+      "WorkspaceLayoutTab": {
+        "type": "object",
+        "description": "One tab of a saved layout.",
+        "required": ["url", "paneCount", "sizes"],
+        "properties": {
+          "paneCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many panes the tab holds.",
+            "minimum": 0
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "description": "Each split's sizes as fractions of its length, in the depth-first\norder of the splits in `url`. Empty for a tab with a single pane."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "The tab's title when it was saved, shown until the tab is opened."
+          },
+          "url": {
+            "type": "string",
+            "description": "The tab's panes and how they tile, as an app-relative URL."
+          }
+        }
+      },
+      "WorkspaceLayoutsList": {
+        "type": "object",
+        "description": "The caller's saved layouts.",
+        "required": ["layouts"],
+        "properties": {
+          "layouts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceLayout"
+            },
+            "description": "The layouts, oldest first."
           }
         }
       }

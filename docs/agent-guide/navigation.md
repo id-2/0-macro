@@ -54,6 +54,15 @@ and each tab keeps its own instance, scroll, and history. Within one tab an
 entity still has one split: opening it again focuses that split, while
 Cmd+click or **Open in new tab** on it opens another instance in a new tab.
 
+**Workspace layouts** saves the open tabs, their splits and split sizes under a
+name, per user, and opens them on any device. Open it from the rail's **More**
+menu or by that name in Cmd+K (not on touch devices). The dialog has a name field with
+**Save**, and one row per layout: the row opens it, its `…` menu offers
+**Replace with current layout**, **Rename**, and **Delete**. Opening one closes
+every open tab, running the active tab's unsaved-changes guards. Where there
+are no tabs (browser, Windows), a layout opens its active tab only, and
+replacing a layout updates that tab and keeps the others.
+
 Deleting a project, document, or task removes it from Back and Forward in
 parked tabs as well as the active tab. A parked split currently showing the
 deleted item returns to its preceding page, or its list when nothing came
