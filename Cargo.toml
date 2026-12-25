@@ -152,9 +152,6 @@ members = [
   "crates/ai/teammates/agent_approvals/core",
   "crates/ai/teammates/agent_approvals/inbound",
   "crates/ai/teammates/agent_approvals/outbound",
-  "crates/ai/teammates/agent_object_access/core",
-  "crates/ai/teammates/agent_object_access/inbound",
-  "crates/ai/teammates/agent_object_access/outbound",
   "crates/ai/teammates/agent_credentials",
   "crates/ai/teammates/agent_egress/core",
   "crates/ai/teammates/agent_egress/inbound",
@@ -169,6 +166,9 @@ members = [
   "crates/ai/teammates/agent_mailbox/core",
   "crates/ai/teammates/agent_mailbox/inbound",
   "crates/ai/teammates/agent_mailbox/outbound",
+  "crates/ai/teammates/agent_object_access/core",
+  "crates/ai/teammates/agent_object_access/inbound",
+  "crates/ai/teammates/agent_object_access/outbound",
   "crates/ai/teammates/brain_gateway/core",
   "crates/ai/teammates/brain_gateway/inbound",
   "crates/ai/teammates/brain_gateway/outbound",
@@ -1039,9 +1039,6 @@ agent_approval_events = { path = "crates/ai/teammates/agent_approval_events" }
 agent_approvals_core = { path = "crates/ai/teammates/agent_approvals/core" }
 agent_approvals_inbound = { path = "crates/ai/teammates/agent_approvals/inbound" }
 agent_approvals_outbound = { path = "crates/ai/teammates/agent_approvals/outbound" }
-agent_object_access_core = { path = "crates/ai/teammates/agent_object_access/core" }
-agent_object_access_inbound = { path = "crates/ai/teammates/agent_object_access/inbound" }
-agent_object_access_outbound = { path = "crates/ai/teammates/agent_object_access/outbound" }
 agent_attribution = { path = "crates/types/models/agent_attribution" }
 agent_changes_core = { path = "crates/ai/sessions/agent_changes/core", default-features = false }
 agent_changes_inbound = { path = "crates/ai/sessions/agent_changes/inbound", default-features = false }
@@ -1075,6 +1072,9 @@ agent_mailbox_core = { path = "crates/ai/teammates/agent_mailbox/core", default-
 agent_mailbox_fake_vendor = { path = "crates/testing/agent_mailbox_fake_vendor" }
 agent_mailbox_inbound = { path = "crates/ai/teammates/agent_mailbox/inbound", default-features = false }
 agent_mailbox_outbound = { path = "crates/ai/teammates/agent_mailbox/outbound", default-features = false }
+agent_object_access_core = { path = "crates/ai/teammates/agent_object_access/core" }
+agent_object_access_inbound = { path = "crates/ai/teammates/agent_object_access/inbound" }
+agent_object_access_outbound = { path = "crates/ai/teammates/agent_object_access/outbound" }
 agent_preview_core = { path = "crates/ai/sessions/agent_preview/core", default-features = false }
 agent_preview_inbound = { path = "crates/ai/sessions/agent_preview/inbound", default-features = false }
 agent_preview_outbound = { path = "crates/ai/sessions/agent_preview/outbound", default-features = false }
@@ -1625,9 +1625,6 @@ user_events = { path = "crates/platform/events/user_events" }
 user_language_core = { path = "crates/accounts/user_language/core", default-features = false }
 user_language_inbound = { path = "crates/accounts/user_language/inbound", default-features = false }
 user_language_outbound = { path = "crates/accounts/user_language/outbound", default-features = false }
-workspace_layouts_core = { path = "crates/accounts/workspace_layouts/core", default-features = false }
-workspace_layouts_inbound = { path = "crates/accounts/workspace_layouts/inbound", default-features = false }
-workspace_layouts_outbound = { path = "crates/accounts/workspace_layouts/outbound", default-features = false }
 user_quota = { path = "crates/types/models/user_quota" }
 web_search_core = { path = "crates/ai/primitives/web_search/core", default-features = false }
 web_search_inbound = { path = "crates/ai/primitives/web_search/inbound", default-features = false }
@@ -1647,6 +1644,9 @@ whatsmeow_proto = { path = "crates/comms/whatsapp/whatsmeow_proto" }
 whatsmeow_signal = { path = "crates/comms/whatsapp/whatsmeow_signal" }
 work_feed_core = { path = "crates/search/feeds/work_feed/core", default-features = false }
 worker_rs_otel = { path = "crates/platform/telemetry/worker_rs_otel" }
+workspace_layouts_core = { path = "crates/accounts/workspace_layouts/core", default-features = false }
+workspace_layouts_inbound = { path = "crates/accounts/workspace_layouts/inbound", default-features = false }
+workspace_layouts_outbound = { path = "crates/accounts/workspace_layouts/outbound", default-features = false }
 xtask_graph = { path = "tooling/xtask/crates/xtask_graph" }
 xtask_local_telemetry = { path = "tooling/xtask/crates/xtask_local_telemetry" }
 xtask_paths = { path = "tooling/xtask/crates/xtask_paths" }
