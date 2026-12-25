@@ -51,10 +51,11 @@ address. A catch-up is an ordinary import job whose manifest holds only what
 the source gained since. The steps, all on the owner's machine:
 
 1. `rox_import.py since` reads the owner's jobs for the destination and writes
-   what they already hold: for each source, its folders' cursors.
+   what they already hold: for each source, its folders' cursors and the keys
+   of the messages it delivered.
 2. `imap_source.py snapshot --since` lists each folder but downloads only
-   messages above its cursor (IMAP) or unknown to it (Gmail).
-3. `rox_import.py plan` and `run` continue as for the first import.
+   messages whose key is not among them.
+3. `rox_import.py plan` and `apply` continue as for the first import.
 
 The position lives in Rox, in the job, not in a file on the machine that ran
 the first import. The manifest's optional `source` carries:

@@ -275,6 +275,7 @@ No plan scanned a table sequentially.
 | Lock owned job | `ce65a8401827` | 1 job | 0.09 | 4 |
 | Read one occurrence | `f85e32cebe49` | 1 item | 0.21 | 14 |
 | Assemble receipts | `635129c85515` | 20 jobs of 1,000 items | 106 | 81,495 |
+| Get owned job | `53ddf9abe0f7` | 1 job | 0.10 | 5 |
 | List owned jobs | `7786ff317f3d` | 21 jobs | 0.21 | 68 |
 | Items without an outcome | `c258c79b12c5` | 1,000 items | 1.10 | 211 |
 | Facts that decide a rollback † | `e92d97bb507a` | 100 messages | 19 | 15,903 |
@@ -285,17 +286,21 @@ No plan scanned a table sequentially.
 | Delete empty threads | `efbb5fd12c08` | 100 threads | 1.89 | 736 |
 | Record outcomes | `31e5e04bf191` | 100 items | 3.41 | 2,584 |
 | Finish rollback | `bb5c81024562` | 1 job | 0.25 | 35 |
-| Recognize one delivered message † | `3da2b1259d24` | 1 item | 3.31 | 5,607 |
-| Recognize delivered messages † | `3da2b1259d24` | 1,000 items | 154 | 89,508 |
+| Recognize one delivered message † | `3f28f20f7839` | 1 item | 0.55 | 56 |
+| Recognize delivered messages † | `3f28f20f7839` | 1,000 items | 33 | 42,497 |
 | Recognize after a folder reset † | `dc5abfab26c1` | 100,000 earlier items | 709 | 41,812 |
 
-- One first run of "Recognize delivered messages" took **4,586 ms**. It read
-  about as many buffers as its repeats, which took 103 to 154 ms. The table
-  leaves it out; the likely cause is a cold cache, which was not isolated.
+- "Recognize delivered messages" was changed after the other runs, when review
+  found it reading the job's 1,000 pending rows for each key. It now seeks each
+  key. For its stale runs the statistics of the two import tables were removed
+  and their size set to one row, on the same data.
+- Three small statements were not measured: the insert of a job, the lookup of a
+  job by its ID on creation, and the list of a job's pending keys. The first two
+  use the primary key; the third reads at most 1,000 rows of one job.
 - "Recognize after a folder reset" reads the inbox's whole import history and
   spilled about 40 MB to disk. It runs once per plan, only when a source folder
   was renumbered.
-- Earlier forms of the two "Recognize" statements and of the rollback facts took
+- The first forms of the two "Recognize" statements and of the rollback facts took
   26 to 48 seconds or timed out on this data. They were rewritten to look up each
   key by index before these runs.
 
@@ -306,7 +311,8 @@ Run on 2026-12-25. The product code is `d01bdafba`, built as a debug
 script is
 [`verify_browser_import.py`](../tooling/mail_archive/verify_browser_import.py) at
 `df3c21f63`; its [README section](../tooling/mail_archive/README.md#reproduce-the-connected-browser-verification)
-has the commands. Chromium talks to the service through one proxy on the page's
+has the commands. All scenarios and the 10-message size passed again on `fbae3cc85`, which
+changes one query; the figures below are from the first run. Chromium talks to the service through one proxy on the page's
 origin. PostgreSQL 16.16, Redis and object storage (moto) are local.
 
 | Expected | Observed |
