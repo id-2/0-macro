@@ -9,7 +9,9 @@ use uuid::Uuid;
 /// stays deleted; one that a rollback removed may be imported again.
 ///
 /// The fences probe by key first. Planned freely with stale statistics, the
-/// inbox's whole import history is read once per pending occurrence.
+/// inbox's whole import history is read once per pending occurrence. The seek on
+/// (job_id, key) is the one `item_state` uses: an equality there lets the planner
+/// walk all of the job's pending rows for each key instead.
 #[tracing::instrument(name = "mail_import.adopt", skip_all, fields(import_id = %id, adopted = tracing::field::Empty))]
 pub(super) async fn adopt(
     conn: &mut PgConnection,
@@ -23,8 +25,9 @@ pub(super) async fn adopt(
             SELECT n.key, p.message_id, p.thread_id
             FROM UNNEST($3::text[]) AS wanted(key)
             CROSS JOIN LATERAL (
-                SELECT job_id, key, frozen_entry FROM email_import_items
-                WHERE job_id = $1 AND key = wanted.key AND state = 'pending' OFFSET 0
+                SELECT job_id, key, state, frozen_entry FROM email_import_items
+                WHERE (job_id, key) >= ($1, wanted.key)
+                ORDER BY job_id, key LIMIT 1
             ) n
             CROSS JOIN LATERAL (
                 SELECT p.message_id, p.thread_id
@@ -44,6 +47,7 @@ pub(super) async fn adopt(
                         = n.frozen_entry->>'sha256'
                 ORDER BY p.job_id DESC LIMIT 1
             ) p
+            WHERE n.job_id = $1 AND n.key = wanted.key AND n.state = 'pending'
         )
         UPDATE email_import_items i
         SET state = 'imported', message_id = found.message_id, thread_id = found.thread_id,

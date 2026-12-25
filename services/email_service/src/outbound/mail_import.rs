@@ -21,7 +21,7 @@ impl<B: RoxEventBroker + Send + Sync + 'static> ImportRemovals for ImportRemoval
         messages: &[RemovedMessage],
     ) {
         for message in messages {
-            crate::pubsub::util::publish_email_event(
+            crate::pubsub::publish_email_event(
                 &self.0,
                 &EmailMacroEvent::message_deleted(MessageDeletedMetadata {
                     link_id: target_link_id,
