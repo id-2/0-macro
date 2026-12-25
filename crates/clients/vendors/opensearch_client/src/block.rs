@@ -12,6 +12,7 @@ use opensearch_types::SearchIndex;
 
 use crate::{
     OpensearchClient, Result,
+    delete::by_query::{MissingIndex, delete_refreshed},
     error::{OpensearchClientError, OpensearchOperation},
     retry::resend_on_lost_connection,
 };
@@ -266,30 +267,15 @@ async fn delete_blocks(
     query: serde_json::Value,
     operation: OpensearchOperation,
 ) -> Result<()> {
-    let response = client
-        .delete_by_query(opensearch::DeleteByQueryParts::Index(&[
-            SearchIndex::Blocks.as_ref(),
-        ]))
-        .body(serde_json::json!({ "query": query }))
+    delete_refreshed(
+        client,
+        SearchIndex::Blocks.as_ref(),
+        query,
+        operation,
         // Before the index is first created there is nothing to delete.
-        .ignore_unavailable(true)
-        .refresh(true)
-        .send()
-        .await
-        .map_err(|error| OpensearchClientError::request_failed(operation, &error))?;
-    let status = response.status_code();
-    let body = response
-        .text()
-        .await
-        .map_err(|error| OpensearchClientError::deserialization_failed(operation, &error))?;
-    if !status.is_success() {
-        return Err(OpensearchClientError::Unknown {
-            details: body,
-            operation,
-        });
-    }
-    crate::delete::email::parse_deleted_by_query(&body, operation)?;
-    Ok(())
+        MissingIndex::Ignore,
+    )
+    .await
 }
 
 impl OpensearchClient {

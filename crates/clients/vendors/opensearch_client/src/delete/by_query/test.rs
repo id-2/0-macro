@@ -25,7 +25,7 @@ async fn delete_answered_with(body: &'static str) -> Result<()> {
             .collect::<Vec<_>>(),
         [
             "GET /chats/_refresh",
-            "POST /chats/_delete_by_query?refresh=true"
+            "POST /chats/_delete_by_query?ignore_unavailable=false&max_docs=10000&refresh=true"
         ],
         "the index is refreshed before the delete searches it"
     );
@@ -68,4 +68,63 @@ async fn a_cancelled_delete_fails() {
         .await
         .is_err()
     );
+}
+
+#[tokio::test]
+async fn a_delete_past_one_request_s_limit_continues_until_a_request_falls_short() {
+    let (url, server) = serve_script(vec![
+        Reply::Respond(
+            "200 OK",
+            r#"{"deleted":10000,"timed_out":false,"failures":[]}"#,
+        ),
+        Reply::Respond(
+            "200 OK",
+            r#"{"deleted":10000,"timed_out":false,"failures":[]}"#,
+        ),
+        Reply::Respond("200 OK", r#"{"deleted":0,"timed_out":false,"failures":[]}"#),
+    ]);
+    let client = crate::OpensearchClient::new(url, String::new(), String::new()).unwrap();
+    let query = serde_json::json!({ "term": { "entity_id": "channel" } });
+    delete_refreshed(
+        &client.inner,
+        "channels",
+        query.clone(),
+        OpensearchOperation::DeleteChannelById,
+        MissingIndex::Fail,
+    )
+    .await
+    .unwrap();
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 3);
+    for (line, body) in requests {
+        assert!(line.contains("max_docs=10000"), "{line}");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&body).unwrap(),
+            serde_json::json!({ "query": query })
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_later_request_that_fails_fails_the_delete() {
+    let (url, server) = serve_script(vec![
+        Reply::Respond(
+            "200 OK",
+            r#"{"deleted":10000,"timed_out":false,"failures":[]}"#,
+        ),
+        Reply::Respond("200 OK", r#"{"deleted":5,"timed_out":true,"failures":[]}"#),
+    ]);
+    let client = crate::OpensearchClient::new(url, String::new(), String::new()).unwrap();
+    assert!(
+        delete_refreshed(
+            &client.inner,
+            "channels",
+            serde_json::json!({ "match_all": {} }),
+            OpensearchOperation::DeleteChannelById,
+            MissingIndex::Fail,
+        )
+        .await
+        .is_err()
+    );
+    assert_eq!(server.join().unwrap().len(), 2);
 }
