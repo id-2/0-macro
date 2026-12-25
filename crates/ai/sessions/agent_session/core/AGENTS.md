@@ -18,6 +18,7 @@ Models, ports and services, with no direct concrete I/O. Family guide: [`agent_s
 - `events`: Agent session lifecycle facts, published to `RoxAgentSessionLifecycleTopic` and keyed by session id.
 - `lifecycle`: Building lifecycle-event identity from the session's own rows.
 - `lifecycle_activity`: Lifecycle events as their owner's activity.
+- `processing`: The setting that keeps a conversation on its own model, and the helper models outside the runtime.
 - also: `lineage`, `model`, `name_generation`, `ports`, `pull_request`, `pull_request_links`, `read`, `retitle`, `search`, `service`, `session`, `session_task`, `sharing`, `updates`, `credentials`, `repository_branch`, `routines`, `turn_state`, `working_branch`, `recovery`, `warm`, `list_visibility`, `tool_actions`, `notifications`, `session_list_realtime`
 
 ## Public contracts

@@ -666,6 +666,36 @@ async fn set_model_updates_only_the_model(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_pin_is_read_back_by_the_repository_and_by_admission(pool: PgPool) {
+    let repo = test_repo(&pool);
+    let bot_id = create_test_bot(&pool).await;
+    let id = create_session(&repo, new_session(bot_id, None, None))
+        .await
+        .id;
+    let admission = crate::pinned_sessions::pg_pinned_sessions(pool.clone());
+    let modified_at = AgentSessionRepo::get(&repo, id).await.unwrap().modified_at;
+
+    for pinned in [false, true, false] {
+        repo.set_processing_pinned(id, pinned).await.unwrap();
+        assert_eq!(repo.processing_pinned(id).await.unwrap(), pinned);
+        assert_eq!(admission.is_pinned(id.as_uuid()).await.unwrap(), pinned);
+    }
+    assert_eq!(
+        AgentSessionRepo::get(&repo, id).await.unwrap().modified_at,
+        modified_at,
+        "a pin does not move the session in the list"
+    );
+
+    // An unknown session is an error, which admission refuses on.
+    let unknown = AgentSessionId::new();
+    assert!(matches!(
+        repo.processing_pinned(unknown).await,
+        Err(AgentSessionError::NotFound(id)) if id == unknown
+    ));
+    assert!(admission.is_pinned(unknown.as_uuid()).await.is_err());
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn set_repo_url_replaces_and_clears_the_repository(pool: PgPool) {
     let repo = test_repo(&pool);
     let bot_id = create_test_bot(&pool).await;

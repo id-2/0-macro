@@ -638,6 +638,10 @@ async fn complete(
     limit: usize,
     cancel: &CancellationToken,
 ) -> Result<String, SummaryError> {
+    // Images still queued when the summary stops are not sent to be read.
+    if cancel.is_cancelled() {
+        return Err(SummaryError::Stopped);
+    }
     // Its own token, so a call stopped for overrunning stops alone.
     let call = cancel.child_token();
     let _stop = call.clone().drop_guard();

@@ -5,6 +5,8 @@
 use std::sync::Arc;
 
 use agent_loop::PredefinedModel;
+use agent_session_outbound::pinned_sessions::pg_pinned_sessions;
+use ai_billing_core::admission::PinnedSessions as _;
 use ai_usage_core::{AiFeature, UsageContext, UsageRecorder};
 use async_trait::async_trait;
 use axum::http::StatusCode;
@@ -251,7 +253,9 @@ pub(crate) struct HostCallBackends {
 
 impl HostCallBackends {
     /// `model.complete`: the broker authorizes `model.call` for the session,
-    /// then the session's model answers within the manifest's limits.
+    /// then the session's model answers within the manifest's limits. A session
+    /// pinned to its own model refuses: the model picked here may be a helper's.
+    /// The caller has checked access to the session.
     #[tracing::instrument(skip_all, fields(session_id = %session_id, prompt_len = prompt.len()), err(Debug))]
     pub(crate) async fn complete_model(
         &self,
@@ -263,6 +267,19 @@ impl HostCallBackends {
         max_response_bytes: Option<usize>,
     ) -> Result<String, RuntimeError> {
         let package = PackageId::parse(package_id).map_err(error_code)?;
+        let pinned = pg_pinned_sessions(pool.clone())
+            .is_pinned(session_id)
+            .await
+            .map_err(|error| {
+                tracing::error!(?error, "could not read whether the session is pinned");
+                error_code(ErrorCode::HostUnavailable)
+            })?;
+        if pinned {
+            return Err(RuntimeError::new(
+                StatusCode::FORBIDDEN,
+                "processing_pinned",
+            ));
+        }
         let model = session_model(pool, session_id).await?;
         let actor = Actor {
             user: user.clone(),

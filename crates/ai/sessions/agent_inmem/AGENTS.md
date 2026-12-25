@@ -40,6 +40,9 @@ ACP shapes â†’ `crates/ai/sessions/agent_runtime_protocol`; the session entity â
 - Gemini turns replay signature state (`domain/gemini_replay.rs`); missing state replays
   unsigned. The opener skips custom agents with instructions (`opener::NOT_OPENED`), while
   `ROX_NEW_BOT_ID` keeps it.
+- A pin is confirmed only after a running summary has stopped. A new helper
+  model joins the placement in `core/src/processing.rs`, those outside this
+  runtime included.
 - Skill routing ranks the last two user messages; routed skills live in
   `skill_session_journal`; agent-bound skills join every prompt.
 - The egress MCP client accepts only the configured egress bases.

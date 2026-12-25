@@ -15,6 +15,7 @@ test-utils = ["agent_fold_core/test-utils", "agent_session_core/test-utils"]
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 agent-client-protocol = { workspace = true }
 agent_loop = { workspace = true }
+ai_admission = { workspace = true, default-features = false }
 agent_session_core = {workspace = true, default-features = false, features = ["admission", "schema"]}
 anyhow = { workspace = true }
 async-trait = { workspace = true }

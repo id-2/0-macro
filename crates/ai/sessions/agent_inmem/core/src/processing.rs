@@ -3,7 +3,8 @@
 //! Besides the model the user selected, a turn may hand the conversation to
 //! helper models: the opener writes the first line of a reply, a summary model
 //! condenses long conversations, and a routing classifier picks skills,
-//! documentation and, on Auto, the model. [`Processing::Pinned`] keeps the
+//! documentation and, on Auto, the model. Outside the runtime, others name the
+//! conversation and word its live status line ([`agent_session_core::processing`]). [`Processing::Pinned`] keeps the
 //! conversation on the selected model alone: no helper reads it, summaries run
 //! on the selected model, and the model cannot change until the session is
 //! unpinned. The runtime enforces it on every turn, whatever the client shows.
@@ -13,14 +14,14 @@ use agent_client_protocol::schema::v1::{
 };
 use serde::Serialize;
 
+pub use agent_session_core::processing::PROCESSING_CONFIG_ID;
+use agent_session_core::processing::{ACTIVITY_MODEL, PROCESSING_PINNED, TITLE_MODEL};
+
 use crate::auto_model::{HIGH_MODEL, MID_MODEL};
 use crate::models::{AUTO_MODEL, display_name, resolve};
 
 #[cfg(test)]
 mod test;
-
-/// ACP id of the processing selector.
-pub const PROCESSING_CONFIG_ID: &str = "processing";
 
 /// Fast Rox gateway model the opener writes the first line of a reply with.
 pub const OPENER_MODEL: &str = "rox/rox-r1-max";
@@ -55,7 +56,7 @@ impl Processing {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Helpers => "helpers",
-            Self::Pinned => "pinned",
+            Self::Pinned => PROCESSING_PINNED,
         }
     }
 
@@ -144,6 +145,15 @@ impl Placement {
             auxiliary.push(AuxiliaryModel {
                 role: "routing",
                 model: ROUTING_CLASSIFIER,
+            });
+            // Paid by Macro whatever key the agent runs on.
+            auxiliary.push(AuxiliaryModel {
+                role: "title",
+                model: TITLE_MODEL,
+            });
+            auxiliary.push(AuxiliaryModel {
+                role: "activity",
+                model: ACTIVITY_MODEL,
             });
         }
         let mut external_recipients = Vec::new();
