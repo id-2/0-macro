@@ -1,0 +1,447 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  type AddressInfo,
+  connect,
+  createServer,
+  type Server,
+  type Socket,
+} from 'node:net';
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
+import { LoroDoc } from 'loro-crdt';
+import type { BlockSummary } from './document-collaboration/fixture';
+
+// Two browser profiles, each with its own signed identity, editing one document
+// through the built sync worker. See services/sync_service/README.md to run it.
+// The worker is a separate build, so the ordinary functional run skips this.
+test.skip(
+  process.env.ROX_SYNC_WORKER_E2E !== '1',
+  'Needs the built sync worker: set ROX_SYNC_WORKER_E2E=1'
+);
+
+type Access = 'edit' | 'view';
+type Worker = Awaited<
+  ReturnType<
+    typeof import('../../../../services/sync_service/tests/worker.mjs')['setupMiniflare']
+  >
+>;
+
+const desktop = { width: 1440, height: 900 };
+const narrow = { width: 390, height: 844 };
+// The worker accepts pages from localhost on its development port ranges only.
+const pageOrigin = `http://localhost:${process.env.FUNCTIONAL_TEST_PORT}`;
+
+let worker: Worker;
+let workerUrl: URL;
+let tokenFor: typeof import('../../../../services/sync_service/tests/worker.mjs')['getTokenForDocument'];
+
+test.beforeAll(async () => {
+  const sync = await import(
+    '../../../../services/sync_service/tests/worker.mjs'
+  );
+  tokenFor = sync.getTokenForDocument;
+  worker = await sync.setupMiniflare();
+  workerUrl = await worker.ready;
+});
+test.afterAll(async () => {
+  await worker?.dispose();
+});
+
+/** A TCP hop between one browser and the worker, so its link can be cut. */
+class Link {
+  private readonly sockets = new Set<Socket>();
+  private readonly server: Server;
+  private cut = false;
+  connections = 0;
+
+  constructor() {
+    this.server = createServer((client) => {
+      if (this.cut) {
+        client.destroy();
+        return;
+      }
+      this.connections += 1;
+      const upstream = connect(Number(workerUrl.port), workerUrl.hostname);
+      for (const [from, to] of [
+        [client, upstream],
+        [upstream, client],
+      ]) {
+        this.sockets.add(from);
+        from.pipe(to);
+        from.on('error', () => to.destroy());
+        from.on('close', () => {
+          this.sockets.delete(from);
+          to.destroy();
+        });
+      }
+    });
+  }
+
+  async open() {
+    await new Promise<void>((resolve) =>
+      this.server.listen(0, '127.0.0.1', resolve)
+    );
+    return (this.server.address() as AddressInfo).port;
+  }
+
+  disconnect() {
+    this.cut = true;
+    for (const socket of this.sockets) socket.destroy();
+  }
+
+  reconnect() {
+    this.cut = false;
+  }
+
+  close() {
+    this.disconnect();
+    this.server.close();
+  }
+}
+
+class Person {
+  access: Access = 'edit';
+  readonly link = new Link();
+
+  private constructor(
+    readonly name: string,
+    readonly documentId: string,
+    readonly context: BrowserContext,
+    readonly page: Page
+  ) {}
+
+  static async join(
+    browser: Browser,
+    name: string,
+    documentId: string,
+    viewport: { width: number; height: number }
+  ) {
+    const context = await browser.newContext({
+      viewport,
+      permissions: ['clipboard-read', 'clipboard-write'],
+    });
+    const person = new Person(
+      name,
+      documentId,
+      context,
+      await context.newPage()
+    );
+    const port = await person.link.open();
+    // Only the fixture and this person's link are reachable.
+    await context.route('**/__macro_dev/**', (route) => route.abort());
+    await context.route('https://**', (route) => route.abort());
+    // The app defaults to Russian independently of the browser locale.
+    await context.addInitScript(() =>
+      localStorage.setItem('interface-language-v1', 'en')
+    );
+    await context.exposeFunction(
+      'syncUrl',
+      () =>
+        `ws://127.0.0.1:${port}/document/${documentId}/connect?token=${tokenFor(documentId, name, person.access)}`
+    );
+    await person.open();
+    return person;
+  }
+
+  async open() {
+    await this.page.goto(
+      `${pageOrigin}/tests/functional/document-collaboration/index.html?document=${this.documentId}&access=${this.access}`
+    );
+  }
+
+  get editor() {
+    return this.page.getByRole('textbox', {
+      name: 'Document content',
+      exact: true,
+    });
+  }
+
+  get notice() {
+    return this.page.getByRole('complementary');
+  }
+
+  blocks() {
+    return this.page.evaluate(() => window.documentTest.blocks());
+  }
+
+  stored() {
+    return this.page.evaluate(() => window.documentTest.stored());
+  }
+
+  async placeCaret(text: string) {
+    await this.editor.getByText(text, { exact: true }).click();
+    await this.page.keyboard.press('End');
+    // The editor adopts the browser's caret after the key press returns.
+    await expect
+      .poll(() => this.page.evaluate(() => window.documentTest.selected()))
+      .toEqual({ block: text, from: text.length, to: text.length });
+  }
+
+  async replaceText(text: string, replacement: string) {
+    await this.placeCaret(text);
+    await this.page.keyboard.press('Shift+Home');
+    await expect
+      .poll(() => this.page.evaluate(() => window.documentTest.selected()))
+      .toEqual({ block: text, from: text.length, to: 0 });
+    await this.page.keyboard.insertText(replacement);
+  }
+
+  async typeAfter(text: string, addition: string) {
+    await this.placeCaret(text);
+    await this.page.keyboard.insertText(addition);
+  }
+
+  async disconnect() {
+    this.link.disconnect();
+    await expect(this.page.getByTestId('sync-status')).not.toHaveText(
+      'Connected'
+    );
+  }
+
+  async reconnect() {
+    this.link.reconnect();
+    await expect(this.page.getByTestId('sync-status')).toHaveText('Connected', {
+      timeout: 20_000,
+    });
+  }
+
+  async leave() {
+    await this.context.close();
+    this.link.close();
+  }
+}
+
+/** What the worker saved, read by an identity that has never opened an editor. */
+async function savedState(documentId: string) {
+  const url = new URL(`/document/${documentId}/state`, workerUrl);
+  const response = await fetch(url, {
+    headers: {
+      authorization: `Bearer ${tokenFor(documentId, 'auditor', 'view')}`,
+    },
+  });
+  expect(response.status).toBe(200);
+  const doc = new LoroDoc();
+  const { snapshot } = (await response.json()) as { snapshot: string };
+  doc.import(Buffer.from(snapshot, 'base64'));
+  return doc.getMap('root').toJSON();
+}
+
+const block = (
+  depth: number,
+  text: string,
+  metadata: Partial<BlockSummary> = {}
+): BlockSummary => ({ depth, text, fields: {}, notes: [], ...metadata });
+
+/** Both editors, both replicas and the saved document hold the same content. */
+async function expectConverged(people: Person[], expected: BlockSummary[]) {
+  for (const person of people)
+    await expect
+      .poll(() => person.blocks(), { message: person.name, timeout: 20_000 })
+      .toEqual(expected);
+  await expect(async () => {
+    const saved = await savedState(people[0].documentId);
+    for (const person of people) expect(await person.stored()).toEqual(saved);
+  }).toPass({ timeout: 20_000 });
+}
+
+const people: Person[] = [];
+test.afterEach(async ({ browserName: _ }, testInfo) => {
+  await testInfo.attach('document-collaboration-evidence', {
+    contentType: 'application/json',
+    body: JSON.stringify({
+      revision: execFileSync('git', ['rev-parse', 'HEAD'], {
+        encoding: 'utf8',
+      }).trim(),
+      transport: 'WebSocket to the sync worker under Miniflare',
+      connections: people.map(({ name, link }) => [name, link.connections]),
+    }),
+  });
+  await Promise.all(people.splice(0).map((person) => person.leave()));
+});
+
+async function join(
+  browser: Browser,
+  name: string,
+  documentId: string,
+  viewport: { width: number; height: number }
+) {
+  const person = await Person.join(browser, name, documentId, viewport);
+  people.push(person);
+  return person;
+}
+
+const list = [block(0, 'Alpha'), block(0, 'Beta'), block(0, 'Gamma')];
+
+/** Ann on a desktop and Ben on a narrow screen, with a three-item list open. */
+async function openTogether(browser: Browser) {
+  const documentId = randomUUID();
+  const ann = await join(browser, 'ann', documentId, desktop);
+  await expect(ann.editor).toBeEditable({ timeout: 30_000 });
+  await ann.editor.click();
+  await ann.page.keyboard.type('- Alpha');
+  for (const item of ['Beta', 'Gamma']) {
+    await ann.page.keyboard.press('Enter');
+    await ann.page.keyboard.type(item);
+  }
+  const ben = await join(browser, 'ben', documentId, narrow);
+  await expect(ben.editor).toBeEditable({ timeout: 30_000 });
+  await expectConverged([ann, ben], list);
+  return { ann, ben, documentId };
+}
+
+const setField = (person: Person, text: string, name: string, value: string) =>
+  person.page.evaluate(
+    ([text, name, value]) => window.documentTest.setField(text, name, value),
+    [text, name, value] as const
+  );
+const addNote = (person: Person, text: string, id: string, body: string) =>
+  person.page.evaluate(
+    ([text, id, body]) => window.documentTest.addNote(text, id, body),
+    [text, id, body] as const
+  );
+
+for (const offline of ['writer', 'mover'] as const) {
+  test(`a list move, typing and metadata merge once when the ${offline} was offline`, async ({
+    browser,
+  }) => {
+    const { ann, ben, documentId } = await openTogether(browser);
+    const [writer, mover] = offline === 'writer' ? [ben, ann] : [ann, ben];
+    const away = offline === 'writer' ? writer : mover;
+    expect(await addNote(mover, 'Beta', 'note-1', 'Check this item')).toBe(
+      true
+    );
+    const noted = list.map((row) =>
+      row.text === 'Beta' ? { ...row, notes: ['Check this item'] } : row
+    );
+    await expectConverged([ann, ben], noted);
+
+    await away.disconnect();
+    await mover.placeCaret('Beta');
+    await mover.page.keyboard.press('Tab');
+    await writer.typeAfter('Beta', ' typed');
+    expect(await setField(writer, 'Gamma', 'Status', 'open')).toBe(true);
+    expect(await setField(mover, 'Gamma', 'Owner', 'mover')).toBe(true);
+    await writer.typeAfter('Alpha', ' first');
+    // Neither has seen the other's change yet.
+    expect((await writer.blocks()).map((row) => row.depth)).toEqual([0, 0, 0]);
+    expect((await mover.blocks()).map((row) => row.text)).toEqual([
+      'Alpha',
+      'Beta',
+      'Gamma',
+    ]);
+
+    await away.reconnect();
+    const merged = [
+      block(0, 'Alpha first'),
+      block(1, 'Beta typed', { notes: ['Check this item'] }),
+      block(0, 'Gamma', { fields: { Status: 'open', Owner: 'mover' } }),
+    ];
+    await expectConverged([ann, ben], merged);
+
+    await Promise.all([ann.open(), ben.open()]);
+    const clean = await join(browser, 'ann', documentId, desktop);
+    await expectConverged([ann, ben, clean], merged);
+  });
+}
+
+test('typing kept through a reload while offline arrives once', async ({
+  browser,
+}) => {
+  const { ann, ben } = await openTogether(browser);
+  // The page saves its document locally every five seconds. A reload replays
+  // later typing over that copy.
+  await ben.page.waitForTimeout(6_000);
+  await ben.disconnect();
+  await ben.typeAfter('Gamma', ' offline');
+  const local = [...list.slice(0, 2), block(0, 'Gamma offline')];
+  await expect.poll(() => ben.blocks()).toEqual(local);
+  // The write-ahead log is saved after the keystroke, not with it.
+  await ben.page.waitForTimeout(1_000);
+  await ben.open();
+  await expect
+    .poll(() => ben.blocks().catch(() => []), { timeout: 20_000 })
+    .toEqual(local);
+  await ann.typeAfter('Alpha', ' online');
+  await ben.reconnect();
+  await expectConverged(
+    [ann, ben],
+    [block(0, 'Alpha online'), block(0, 'Beta'), block(0, 'Gamma offline')]
+  );
+});
+
+test('undo takes back only your own edit, and redo restores it', async ({
+  browser,
+}) => {
+  const { ann, ben } = await openTogether(browser);
+  await ann.typeAfter('Alpha', ' ann');
+  await expectConverged([ann, ben], [block(0, 'Alpha ann'), ...list.slice(1)]);
+  await ben.typeAfter('Gamma', ' ben');
+  const both = [block(0, 'Alpha ann'), block(0, 'Beta'), block(0, 'Gamma ben')];
+  await expectConverged([ann, ben], both);
+
+  await ann.page.keyboard.press('ControlOrMeta+z');
+  await expectConverged(
+    [ann, ben],
+    [block(0, 'Alpha'), block(0, 'Beta'), block(0, 'Gamma ben')]
+  );
+  await ann.page.keyboard.press('ControlOrMeta+Shift+z');
+  await expectConverged([ann, ben], both);
+});
+
+test('text a move displaced is offered back when it cannot be merged safely', async ({
+  browser,
+}) => {
+  const { ann, ben } = await openTogether(browser);
+  await ben.disconnect();
+  // A replacement deletes shared text, so it is not a provable insertion.
+  await ben.replaceText('Beta', 'Rewritten');
+  await ann.placeCaret('Beta');
+  await ann.page.keyboard.press('Tab');
+  await ben.reconnect();
+
+  await expect(ben.notice).toContainText('Rewritten', { timeout: 20_000 });
+  await expect(ben.notice).toContainText('Beta');
+  await expect(ann.notice).toHaveCount(0);
+  const moved = [block(0, 'Alpha'), block(1, 'Beta'), block(0, 'Gamma')];
+  await expectConverged([ann, ben], moved);
+
+  await ben.notice.getByRole('button', { name: 'Copy this version' }).click();
+  expect(await ben.page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'Rewritten'
+  );
+  await ben.notice.getByRole('button', { name: 'Dismiss this copy' }).click();
+  await expect(ben.notice).toHaveCount(0);
+  await expectConverged([ann, ben], moved);
+});
+
+test('losing write access stops the writes and keeps reading', async ({
+  browser,
+}) => {
+  const { ann, ben, documentId } = await openTogether(browser);
+  // The page still believes it may edit; the worker has to refuse.
+  ben.access = 'view';
+  await ben.disconnect();
+  await ben.reconnect();
+  await ben.typeAfter('Beta', ' refused');
+  await ann.typeAfter('Alpha', ' allowed');
+  const allowed = [block(0, 'Alpha allowed'), ...list.slice(1)];
+  await expect.poll(() => ann.blocks()).toEqual(allowed);
+  await expect
+    .poll(async () => (await ben.blocks())[0].text)
+    .toBe('Alpha allowed');
+  await ben.page.waitForTimeout(2_000);
+  await expectConverged([ann], allowed);
+
+  // Opened again as a reader on a clean profile.
+  const reader = await join(browser, 'ben', documentId, narrow);
+  reader.access = 'view';
+  await reader.open();
+  await expect.poll(() => reader.blocks()).toEqual(allowed);
+  await expect(reader.editor).not.toBeEditable();
+});
