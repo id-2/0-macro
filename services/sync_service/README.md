@@ -274,5 +274,6 @@ ROX_SYNC_WORKER_E2E=1 FUNCTIONAL_TEST_PORT=3191 \
 ```
 
 The port matters: the worker accepts pages from `localhost` on 3000-3999 and
-20000-60000. The test signs the tokens itself, so it does not cover how the
-storage service grants or revokes access, nor the shared gateway connection.
+20000-60000. No CI job runs this. The test signs the tokens and opens the session
+itself, so it does not cover how the storage service grants or revokes access, the
+shared gateway connection, or the app's own session setup.

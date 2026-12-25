@@ -26,25 +26,39 @@ test.skip(
 );
 
 type Access = 'edit' | 'view';
-type Worker = Awaited<
-  ReturnType<
-    typeof import('../../../../services/sync_service/tests/worker.mjs')['setupMiniflare']
-  >
->;
+
+/**
+ * The part of the sync service's test harness used here. Its packages are
+ * installed by that service, not by the web app, so its own types stay out of
+ * this project's type check.
+ */
+type SyncHarness = {
+  setupMiniflare: () => Promise<{
+    ready: Promise<URL>;
+    dispose: () => Promise<void>;
+  }>;
+  getTokenForDocument: (
+    documentId: string,
+    userId: string,
+    access: Access
+  ) => string;
+};
+const syncHarness: string =
+  '../../../../services/sync_service/tests/worker.mjs';
 
 const desktop = { width: 1440, height: 900 };
 const narrow = { width: 390, height: 844 };
 // The worker accepts pages from localhost on its development port ranges only.
 const pageOrigin = `http://localhost:${process.env.FUNCTIONAL_TEST_PORT}`;
 
-let worker: Worker;
+let worker: Awaited<ReturnType<SyncHarness['setupMiniflare']>>;
 let workerUrl: URL;
-let tokenFor: typeof import('../../../../services/sync_service/tests/worker.mjs')['getTokenForDocument'];
+let tokenFor: SyncHarness['getTokenForDocument'];
 
 test.beforeAll(async () => {
-  const sync = await import(
-    '../../../../services/sync_service/tests/worker.mjs'
-  );
+  if (!process.env.FUNCTIONAL_TEST_PORT)
+    throw new Error('Set FUNCTIONAL_TEST_PORT to a port in 3000-3999');
+  const sync: SyncHarness = await import(syncHarness);
   tokenFor = sync.getTokenForDocument;
   worker = await sync.setupMiniflare();
   workerUrl = await worker.ready;
@@ -172,6 +186,10 @@ class Person {
 
   stored() {
     return this.page.evaluate(() => window.documentTest.stored());
+  }
+
+  savedLocally() {
+    return this.page.evaluate(() => window.documentTest.savedLocally());
   }
 
   async placeCaret(text: string) {
@@ -356,13 +374,17 @@ test('typing kept through a reload while offline arrives once', async ({
   const { ann, ben } = await openTogether(browser);
   // The page saves its document locally every five seconds. A reload replays
   // later typing over that copy.
-  await ben.page.waitForTimeout(6_000);
+  await expect
+    .poll(async () => (await ben.savedLocally()).snapshot, { timeout: 20_000 })
+    .toBe(true);
   await ben.disconnect();
   await ben.typeAfter('Gamma', ' offline');
   const local = [...list.slice(0, 2), block(0, 'Gamma offline')];
   await expect.poll(() => ben.blocks()).toEqual(local);
   // The write-ahead log is saved after the keystroke, not with it.
-  await ben.page.waitForTimeout(1_000);
+  await expect
+    .poll(async () => (await ben.savedLocally()).undelivered)
+    .toBeGreaterThan(0);
   await ben.open();
   await expect
     .poll(() => ben.blocks().catch(() => []), { timeout: 20_000 })
@@ -429,13 +451,16 @@ test('losing write access stops the writes and keeps reading', async ({
   await ben.disconnect();
   await ben.reconnect();
   await ben.typeAfter('Beta', ' refused');
+  await expect
+    .poll(async () => (await ben.blocks())[1].text)
+    .toBe('Beta refused');
   await ann.typeAfter('Alpha', ' allowed');
   const allowed = [block(0, 'Alpha allowed'), ...list.slice(1)];
   await expect.poll(() => ann.blocks()).toEqual(allowed);
   await expect
     .poll(async () => (await ben.blocks())[0].text)
     .toBe('Alpha allowed');
-  await ben.page.waitForTimeout(2_000);
+  // The worker relayed Ann's later edit, so it has already seen Ben's.
   await expectConverged([ann], allowed);
 
   // Opened again as a reader on a clean profile.

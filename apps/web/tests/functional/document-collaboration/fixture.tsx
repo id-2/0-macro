@@ -69,6 +69,8 @@ declare global {
       stored: () => unknown;
       /** The block the editor's selection is in, with its text offsets. */
       selected: () => { block: string; from: number; to: number } | undefined;
+      /** What a reload could restore: the snapshot, and edits not yet sent. */
+      savedLocally: () => Promise<{ snapshot: boolean; undelivered: number }>;
       setField: (text: string, name: string, value: string) => boolean;
       addNote: (text: string, id: string, body: string) => boolean;
     };
@@ -86,6 +88,11 @@ initializeLexical();
  * socket whose address the spec supplies in place of the storage service.
  */
 function createSession() {
+  const snapshots = new IDBSnapshotStore<RawUpdate>(
+    LORO_SNAPSHOT_DB_NAME,
+    documentId
+  );
+  const log = new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, documentId);
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, { documentId });
   const socket = createSyncSocket(() => window.syncUrl());
   const state = createWebsocketStateSignal(socket);
@@ -93,11 +100,7 @@ function createSession() {
     status: () => mapToSyncStatus(state()),
   });
   const load = async () => {
-    await ingestLocalSnapshot(
-      loroManager,
-      new IDBSnapshotStore<RawUpdate>(LORO_SNAPSHOT_DB_NAME, documentId),
-      new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, documentId)
-    );
+    await ingestLocalSnapshot(loroManager, snapshots, log);
     const initial = await source.doInitialSync();
     if (initial.isErr()) throw initial.error;
     await loroManager.ingest({
@@ -110,10 +113,18 @@ function createSession() {
     loroManager,
     syncSource: () => source,
     connectionError: () => undefined,
+    savedLocally: async () => ({
+      snapshot: (await snapshots.load()) !== null,
+      undelivered: (await log.getAll()).filter((entry) => !entry.delivered)
+        .length,
+    }),
   };
 }
 
-function exposeDocument(editor: LexicalEditor, stored: () => unknown) {
+function exposeDocument(
+  editor: LexicalEditor,
+  session: ReturnType<typeof createSession>
+) {
   const outline = () =>
     editor.getEditorState().read($readBlockOutline, { editor });
   const find = (text: string): OutlineBlock => {
@@ -123,7 +134,8 @@ function exposeDocument(editor: LexicalEditor, stored: () => unknown) {
     return rows[0];
   };
   window.documentTest = {
-    stored,
+    stored: () => session.loroManager.doc.getMap('root').toJSON(),
+    savedLocally: session.savedLocally,
     selected: () =>
       editor.getEditorState().read(
         () => {
@@ -195,9 +207,7 @@ function exposeDocument(editor: LexicalEditor, stored: () => unknown) {
 function DocumentCollaborationFixture() {
   const session = createSession();
   const onControls = (controls: CollabMarkdownControls) =>
-    exposeDocument(controls.getLexical(), () =>
-      session.loroManager.doc.getMap('root').toJSON()
-    );
+    exposeDocument(controls.getLexical(), session);
   return (
     <main class="relative min-h-screen p-6">
       <CollabMarkdownEditor
