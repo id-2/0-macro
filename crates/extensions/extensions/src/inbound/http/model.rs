@@ -257,6 +257,11 @@ pub struct CatalogItem {
     /// Present for a bot template: installing it makes a bot, not a package of the profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot: Option<BotTemplateCard>,
+    /// Manifest of the locally signed test bundle, which no app build contains. Absent for every
+    /// other package: the app has their manifests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Object>)]
+    pub manifest: Option<serde_json::Value>,
 }
 
 /// What the card of a bot template shows.

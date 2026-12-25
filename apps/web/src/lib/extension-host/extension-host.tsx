@@ -51,7 +51,7 @@ import type {
   SessionUpdateFeed,
 } from './context/contracts';
 import { ExtensionHostContextProvider } from './context/extension-host-context';
-import type { HostManifest, ObjectRef, ObjectType } from './core/types';
+import type { ObjectRef, ObjectType } from './core/types';
 import { EXTENSION_ENTRIES } from './entries.generated';
 import { HOTKEY_COMMAND_SINK } from './hotkey-command-sink';
 import { EXTENSION_MANIFESTS } from './manifests.generated';
@@ -527,9 +527,7 @@ export function ExtensionHostProvider(
         signal
       );
       if (result.isErr()) throw new Error(result.error.code);
-      // The server decoded this manifest against the schema before serving it.
-      const manifest = result.value.manifest as unknown as HostManifest;
-      return { ...result.value, manifest };
+      return result.value;
     },
     reportError: (error) =>
       Telemetry.error(error, {

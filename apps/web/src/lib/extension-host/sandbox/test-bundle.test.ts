@@ -241,8 +241,11 @@ describe('signed test bundle', () => {
     await vi.waitFor(() => expect(t.read).toHaveBeenCalledOnce());
     t.enablement.setEffectiveSet(setOf([]));
     expect(aborted?.aborted).toBe(true);
+    const register = vi.spyOn(t.host, 'registerRuntimeEntry');
+    const answered = t.read.mock.results[0]?.value;
     answer(bundle());
-    await new Promise((resolve) => setTimeout(resolve));
+    await answered;
+    expect(register).not.toHaveBeenCalled();
     expect(isEnabled(t.host)).toBe(false);
     expect(t.transport.spawned).not.toHaveBeenCalled();
   });

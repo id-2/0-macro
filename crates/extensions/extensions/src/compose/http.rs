@@ -429,6 +429,10 @@ fn catalog_item(
                 description: (&template.description).into(),
                 avatar: template.avatar.as_str().to_owned(),
             }),
+        manifest: platform
+            .catalog()
+            .test_bundle_of(&facts.package_id, &current.version)
+            .map(|bundle| bundle.manifest.clone()),
     }
 }
 

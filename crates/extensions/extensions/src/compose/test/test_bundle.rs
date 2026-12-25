@@ -4,6 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use extension_catalog::error::{CatalogError, TrustFailure};
+use extension_catalog::model::{SignatureContext, TrustDomain, TrustRoots};
+use extension_catalog::signature::CatalogSigningKey;
 use sha2::{Digest, Sha256};
 
 use super::*;
@@ -50,6 +53,43 @@ impl TempCatalog {
     }
 }
 
+/// Signs the index again, with the same content, in the production domain.
+fn sign_for_production(files: &TempCatalog) {
+    let index = files.0.join("index/index.json");
+    let text = std::fs::read_to_string(&index).unwrap();
+    let production = text.replace(
+        "\"trustDomain\": \"test\"",
+        "\"trustDomain\": \"production\"",
+    );
+    assert_ne!(text, production);
+    let parsed: serde_json::Value = serde_json::from_str(&production).unwrap();
+    let catalog_id = parsed["catalogId"].as_str().unwrap();
+
+    let key = CatalogSigningKey::generate(TrustDomain::Production);
+    let signature = key.sign(
+        SignatureContext::Index,
+        catalog_id,
+        parsed["sequence"].as_u64().unwrap(),
+        production.as_bytes(),
+    );
+    let roots = TrustRoots {
+        schema_version: 1,
+        keys: vec![key.trust_root(catalog_id, Utc::now() - chrono::TimeDelta::days(1))],
+    };
+    let write = |path: &str, value: serde_json::Value| {
+        std::fs::write(files.0.join(path), value.to_string()).unwrap();
+    };
+    std::fs::write(&index, &production).unwrap();
+    write(
+        "index/index.json.sig",
+        serde_json::to_value(signature).unwrap(),
+    );
+    write("trust/roots.json", serde_json::to_value(roots).unwrap());
+    for file in ["index/revocations.json", "index/revocations.json.sig"] {
+        std::fs::remove_file(files.0.join(file)).unwrap();
+    }
+}
+
 impl Drop for TempCatalog {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
@@ -74,7 +114,34 @@ fn a_test_signed_catalog_carries_the_bundle_only_where_the_test_domain_is_accept
     );
     assert_eq!(bundle.manifest["id"], TEST_BUNDLE_ID);
 
-    assert!(files.load(false).is_err());
+    // With a production root present, what refuses the catalog is its domain.
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../extensions/trust/roots.json"),
+        files.0.join("trust/roots.json"),
+    )
+    .unwrap();
+    assert!(matches!(
+        files.load(false),
+        Err(CatalogLoadError::Catalog(CatalogError::TrustFailed(
+            TrustFailure::WrongDomain { .. }
+        )))
+    ));
+}
+
+#[test]
+fn a_production_signed_catalog_never_hands_out_code() {
+    let files = TempCatalog::write();
+    sign_for_production(&files);
+
+    for allow_test_domain in [false, true] {
+        let catalog = files.load(allow_test_domain).unwrap();
+        assert!(catalog.current_of(&bundle_id()).is_some());
+        assert!(
+            catalog
+                .test_bundle_of(&bundle_id(), &ver(RELEASE))
+                .is_none()
+        );
+    }
 }
 
 #[test]
@@ -181,6 +248,11 @@ async fn the_bundle_is_readable_only_between_enable_and_remove(pool: PgPool) {
     };
     let bob = HttpCaller { user_id: uid(BOB) };
     let profile = http.profiles(&alice).await.unwrap()[0].profile_id;
+    let detail = http
+        .package(&alice, TEST_BUNDLE_ID, Some(profile))
+        .await
+        .unwrap();
+    assert_eq!(detail.item.manifest.unwrap()["id"], TEST_BUNDLE_ID);
     let read = |caller| http.test_bundle(caller, TEST_BUNDLE_ID, RELEASE);
 
     let (confirm, consent) = planned(&http, &alice, profile, WireKind::Install).await;

@@ -94,7 +94,7 @@ pub(super) fn write(
         write_if_changed(&path, &bytes)?;
     }
     eprintln!(
-        "start the local stack with EXTENSIONS_CATALOG_DIR={}",
+        "start the local stack with ROX_LOCAL_EXTENSIONS_CATALOG={}",
         out.display()
     );
 
