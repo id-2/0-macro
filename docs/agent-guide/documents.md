@@ -396,7 +396,7 @@ permanent link of the block at the caret.
 ## Block properties and views
 
 Use **Edit tags and properties** to enter comma-separated tags and add
-text, number, date or checkbox fields. **Reuse these fields for the first
+text, number, date, checkbox, location, relation or rollup fields. **Reuse these fields for the first
 tag** stores the field names and types as a template. Choose that tag on
 another block to add empty fields without copying values. Saving a template
 with no fields removes the template. Existing values on other blocks remain.
@@ -412,16 +412,60 @@ further growth. Applying a template that would exceed the permitted size
 leaves the draft intact and explains the limit. Template names and field
 names must remain unique after trimming.
 
+A **Relation** field links the block to others: **Add block** picks them from
+this document or, with **Choose from another document**, from any the reader can
+open. The document stores only the ids of the related blocks. Views show the
+text of a block of the same document, the document's name for a block elsewhere,
+and **Unavailable block** when the reader has no access or it is gone.
+
+A **Rollup** field combines the blocks that name this one in a relation. For a
+project's expenses, give each expense a number **Amount** and a relation
+**Project** to the project's block; on the project, add a rollup with **Sum**,
+number property `Amount` and relation property `Project`. **Count** needs no
+number property; **Average**, **Minimum** and **Maximum** are empty when no
+related block has a number. A rollup cannot combine another rollup. A change in
+the open document shows at once; one in another document shows after search has
+indexed it and the view reads again, every minute or on return to the tab.
+Each reader's result covers only blocks they can open, so two readers can see
+different totals. If the related blocks cannot all be read, or one view needs
+more than 1,000 of them or over 20 requests to find them, its rollups are empty and the view says so instead of
+showing part of a total. A relation names up to 64 blocks, and one view names up
+to 200 different ones; the rest show as `…`. Views sort, group,
+filter and calculate with the shown value; it cannot be changed by dragging.
+
 Open **Views** for a table, gallery, kanban, outline, calendar, timeline,
-whiteboard, lanes or mind map of the same document. Every layout shows the
+graph of links, whiteboard, lanes, mind map, pivot or map of the same document. Every layout shows the
 same filtered blocks; switching layouts never changes the text, and a
 property changed in one layout shows in every other. Search includes the entire block text, tags, field names and
 values. Filter by tag or sort and group a table, gallery or kanban.
 
+**Map** places blocks on a map of the world by a **Location** property, written
+as latitude and longitude in decimal degrees (`48.8584, 2.2945`), which most
+map sites copy. It is offered only when a block has such a property;
+**Location property** picks one of several. Near blocks share a numbered pin:
+clicking it zooms in, or shows the cards when the blocks are at one point. The
+map counts blocks without a location. The background comes from OpenFreeMap,
+free and without a key, so opening a map tells that service which area is
+viewed; block text is never sent. Without a connection the pins still show.
+
+Select a saved view to share it. **Copy link** copies the document's link with
+`block_view={documentId}/{view name}`; opening it shows the plan on that view
+over the whole pane, and still requires document access. **Open in new tab**
+opens the same view in a desktop tab, or a browser tab where tabs are off. A
+link to a view that was deleted says that the document has no such view. The
+link names the saved version: unsaved changes are not part of it.
+
+To embed a view, paste its link into a document and choose **Convert to Embed**
+in the mention's menu. The embed shows the view live and read-only, under the
+document's name and the view's name; clicking a block opens it in its document.
+It follows later changes to the saved view and to each reader's own access to
+the source document: a reader without access sees no content. In messages and
+chats the same link stays a document card.
+
 **Kanban** shows one column per value of the **Columns by** property. When
 that property is a field, dragging a card to another column sets the field
 to that column's value (the **No value** column clears it). Columns by tag or
-by calculation, and blocks read from other documents, do not move.
+by calculation, by a relation or a rollup, and blocks read from other documents, do not move.
 **Calendar** places blocks on a month grid by a date property: the chosen
 **Date property**, or the first date field the blocks have. Dragging a block
 to another day sets that date. **Timeline** draws a bar from each block's
@@ -435,6 +479,14 @@ its own column with the blocks under it. In the mind map, select a branch
 and move it up, down, in or out (or press Alt with an arrow key): the block
 moves with its children in the document itself, the same as the outline's
 move actions, and every other view shows the new order.
+
+**Graph of links** draws the blocks that link to another shown block, with
+an arrow for each link, and counts the blocks without links; it lays out up
+to 200 linked blocks. It always shows the open document, whose links it reads,
+even in a view of all documents. **Pivot** counts blocks, or sums a number property
+(**Values**), by the values of one property in rows (**Rows by**) and another
+in columns (**Columns by**), with totals for each row, each column and all.
+It pages rows by 90 and columns by 24; totals always cover every shown block.
 
 On the whiteboard, drag a card by its handle or
 focus the handle and use arrow keys. Zoom and filtering are local. The card

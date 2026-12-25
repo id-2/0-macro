@@ -48,6 +48,45 @@ fn a_tagged_task_keeps_its_tags_fields_and_text() {
 }
 
 #[test]
+fn every_field_type_the_editor_saves_is_indexed() {
+    for kind in FIELD_TYPES {
+        let typed = block(
+            "p1",
+            &[(
+                "blockField-%22x%22",
+                record(
+                    0,
+                    serde_json::json!({ "name": "x", "type": kind, "value": "" }),
+                ),
+            )],
+        );
+        let indexed = index_block(&typed).expect(kind);
+        assert_eq!(indexed.fields[0].kind, kind);
+    }
+}
+
+#[test]
+fn a_relation_is_indexed_once_per_block_it_names() {
+    let related = block(
+        "p1",
+        &[(
+            "blockField-%22Project%22",
+            record(
+                0,
+                serde_json::json!({ "name": "Project", "type": "relation", "value": "one two one" }),
+            ),
+        )],
+    );
+    let values: Vec<String> = index_block(&related)
+        .expect("indexed")
+        .fields
+        .into_iter()
+        .map(|field| field.value)
+        .collect();
+    assert_eq!(values, ["one", "two"]);
+}
+
+#[test]
 fn records_keep_their_stored_order() {
     let tagged = block(
         "p1",
@@ -62,10 +101,19 @@ fn records_keep_their_stored_order() {
 #[test]
 fn a_malformed_record_drops_the_block_like_the_editor_does() {
     for bad in [
-        record(0, serde_json::json!({ "name": "Due", "type": "colour", "value": "red" })),
+        record(
+            0,
+            serde_json::json!({ "name": "Due", "type": "colour", "value": "red" }),
+        ),
         record(0, serde_json::json!({ "name": "Due", "type": "date" })),
-        record(1 << 60, serde_json::json!({ "name": "Due", "type": "date", "value": "" })),
-        record(i64::MIN, serde_json::json!({ "name": "Due", "type": "date", "value": "" })),
+        record(
+            1 << 60,
+            serde_json::json!({ "name": "Due", "type": "date", "value": "" }),
+        ),
+        record(
+            i64::MIN,
+            serde_json::json!({ "name": "Due", "type": "date", "value": "" }),
+        ),
         "not json".to_owned(),
     ] {
         let tagged = block(

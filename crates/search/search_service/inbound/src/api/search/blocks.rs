@@ -21,7 +21,7 @@ use axum::{
 };
 use item_filters::DocumentFilters;
 use opensearch_client::block::{
-    BlockFieldFilter, BlockFieldMatch, BlockHit, BlockSearchArgs, MAX_BLOCK_RESULTS,
+    BlockCursor, BlockFieldFilter, BlockFieldMatch, BlockHit, BlockSearchArgs, MAX_BLOCK_RESULTS,
 };
 use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOnly};
 use rox_db_client::document::get_document_history::DocumentHistoryInfo;
@@ -43,6 +43,8 @@ const MAX_VALUES: usize = 64;
 const MAX_PROJECTS: usize = 32;
 /// The longest text condition, in characters.
 const MAX_TEXT_CHARS: usize = 256;
+/// The longest id a cursor takes, in bytes.
+const MAX_CURSOR_ID_BYTES: usize = 128;
 
 /// How a field condition compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, utoipa::ToSchema)]
@@ -56,6 +58,7 @@ pub enum BlockFieldOp {
 
 /// A condition on one field of a block.
 #[derive(Debug, Clone, serde::Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct BlockFieldCondition {
     /// The field's name.
     pub name: String,
@@ -63,6 +66,23 @@ pub struct BlockFieldCondition {
     pub op: BlockFieldOp,
     /// The values it compares with.
     pub values: Vec<String>,
+    /// Whether a relation or rollup with this name matches whatever it stores.
+    /// Its shown value depends on other blocks, so the caller compares it.
+    /// Only `any_of` reads this.
+    #[serde(default)]
+    pub or_derived: bool,
+}
+
+/// A block's place in the fixed order pages are read in.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub struct BlockQueryCursor {
+    /// The block's document.
+    pub document_id: String,
+    /// The block's node id.
+    pub node_id: String,
 }
 
 /// A query over blocks.
@@ -84,6 +104,10 @@ pub struct BlockQueryRequest {
     /// How many blocks to return, 1 to 100; 100 when left out.
     #[serde(default)]
     pub limit: Option<usize>,
+    /// To read every match page by page: the `nextAfter` of the previous page,
+    /// or empty ids for the first one. The blocks then come in a fixed order.
+    #[serde(default)]
+    pub after: Option<BlockQueryCursor>,
 }
 
 /// A field of a block.
@@ -91,7 +115,9 @@ pub struct BlockQueryRequest {
 pub struct BlockFieldValue {
     /// The field's name.
     pub name: String,
-    /// The field's type: `text`, `number`, `date` or `checkbox`.
+    /// The field's type: `text`, `number`, `date`, `checkbox`,
+    /// `location`, `relation` or `rollup`. A relation repeats, once per block
+    /// it names.
     #[serde(rename = "type")]
     pub kind: String,
     /// The field's value; empty when unset.
@@ -122,10 +148,15 @@ pub struct BlockQueryItem {
 
 /// The blocks a query matched.
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct BlockQueryResponse {
-    /// The first matching blocks the caller can read, most recently indexed
-    /// first.
+    /// The matching blocks the caller can read, most recently indexed first
+    /// unless the request has a cursor.
     pub items: Vec<BlockQueryItem>,
+    /// Where the next page starts, when the request has a cursor and there may
+    /// be one. A page can hold fewer blocks than asked for and still not be
+    /// the last.
+    pub next_after: Option<BlockQueryCursor>,
 }
 
 fn trimmed(values: &[String]) -> Vec<String> {
@@ -154,6 +185,10 @@ pub(super) fn search_args(request: &BlockQueryRequest) -> Result<BlockSearchArgs
             .fields
             .iter()
             .any(|field| field.values.len() > MAX_VALUES)
+        || request.after.as_ref().is_some_and(|after| {
+            after.document_id.len() > MAX_CURSOR_ID_BYTES
+                || after.node_id.len() > MAX_CURSOR_ID_BYTES
+        })
     {
         return Err(SearchError::TooManyTerms);
     }
@@ -169,6 +204,7 @@ pub(super) fn search_args(request: &BlockQueryRequest) -> Result<BlockSearchArgs
                     BlockFieldOp::AnyOf => BlockFieldMatch::AnyOf(values),
                     BlockFieldOp::NoneOf => BlockFieldMatch::NoneOf(values),
                 },
+                or_derived: field.or_derived,
             }
         })
         .collect();
@@ -177,7 +213,22 @@ pub(super) fn search_args(request: &BlockQueryRequest) -> Result<BlockSearchArgs
         fields,
         text: request.text.clone(),
         size: limit,
+        after: request.after.as_ref().map(|after| BlockCursor {
+            document_id: after.document_id.clone(),
+            node_id: after.node_id.clone(),
+        }),
         ..Default::default()
+    })
+}
+
+/// Where the page after `hits` starts, counting hits the caller may not see:
+/// nowhere after a short page, or for a query without a cursor.
+pub(super) fn next_after(args: &BlockSearchArgs, hits: &[BlockHit]) -> Option<BlockQueryCursor> {
+    args.after.as_ref()?;
+    let last = hits.last().filter(|_| hits.len() >= args.size)?;
+    Some(BlockQueryCursor {
+        document_id: last.document_id.clone(),
+        node_id: last.block.node_id.clone(),
     })
 }
 
@@ -260,6 +311,8 @@ pub async fn handler<Adapters: SearchAdapters>(
     args.ids_only = allowed.ids_only;
     let result = ctx.opensearch_client.search_blocks(&args).await?;
 
+    let next_after = next_after(&args, &result.hits);
+
     let mut document_ids: Vec<String> = result
         .hits
         .iter()
@@ -290,5 +343,6 @@ pub async fn handler<Adapters: SearchAdapters>(
     .collect();
     Ok(Json(BlockQueryResponse {
         items: admit(result.hits, user_id, &documents, &shared),
+        next_after,
     }))
 }

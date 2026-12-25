@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { lazyNamed } from '@core/util/lazyNamed';
 import CalendarIcon from '@icon/system/regular/calendar-dots.svg';
 import Timeline from '@icon/system/regular/chart-gantt.svg';
 import Check from '@icon/system/regular/check.svg';
@@ -6,8 +7,12 @@ import Lanes from '@icon/system/regular/columns.svg';
 import EndIcon from '@icon/system/regular/flag.svg';
 import Board from '@icon/system/regular/frame-corners.svg';
 import Funnel from '@icon/system/regular/funnel.svg';
+import GraphIcon from '@icon/system/regular/graph.svg';
+import PivotIcon from '@icon/system/regular/grid-four.svg';
 import Kanban from '@icon/system/regular/kanban.svg';
 import OutlineIcon from '@icon/system/regular/list-bullets.svg';
+import MapPin from '@icon/system/regular/map-pin.svg';
+import Sum from '@icon/system/regular/sigma.svg';
 import Adjust from '@icon/system/regular/sliders-horizontal.svg';
 import Ascending from '@icon/system/regular/sort-ascending.svg';
 import Descending from '@icon/system/regular/sort-descending.svg';
@@ -27,6 +32,7 @@ import {
   Match,
   onCleanup,
   Show,
+  Suspense,
   Switch,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -37,6 +43,7 @@ import {
   EditBlock,
   OpenBlock,
 } from './BlockCard';
+import { BlockGraph } from './BlockGraph';
 import {
   BlockCalendar,
   BlockKanban,
@@ -46,10 +53,12 @@ import {
   BlockTimeline,
   type LayoutProps,
 } from './BlockLayouts';
+import { BlockPivot } from './BlockPivot';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockRuleEditor } from './BlockRuleEditor';
 import { BlockWhiteboard } from './BlockWhiteboard';
-import { dateFields, viewDateField } from './block-layouts';
+import { fieldsOfType, kanbanField, viewDateField } from './block-layouts';
+import { placedRows, viewPlaceField } from './block-places';
 import {
   BLOCK_LAYOUTS,
   type BlockLayout,
@@ -66,10 +75,14 @@ export {
   defaultBlockViewConfig,
 } from './block-views';
 
+// The map library is large, and most readers never open a map.
+const BlockMap = lazyNamed(() => import('./BlockMap'), 'BlockMap');
+
 type ViewProps = LayoutProps & {
   rows: readonly BlockViewRow[];
   config: BlockViewConfig;
-  onConfig: (next: BlockViewConfig) => void;
+  /** Changes the view; without it the view is shown without its controls. */
+  onConfig?: (next: BlockViewConfig) => void;
   onEditingRules?: (editing: boolean) => void;
   onMove?: (row: BlockViewRow, point: CardPosition) => void;
 };
@@ -88,9 +101,12 @@ const LAYOUTS: Record<
     icon: CalendarIcon,
   },
   timeline: { label: () => t('markdownEditor.viewTimeline'), icon: Timeline },
+  graph: { label: () => t('markdownEditor.viewGraph'), icon: GraphIcon },
   board: { label: () => t('markdownEditor.viewBoard'), icon: Board },
   lanes: { label: () => t('markdownEditor.viewLanes'), icon: Lanes },
   mindmap: { label: () => t('markdownEditor.viewMindMap'), icon: MindMap },
+  pivot: { label: () => t('markdownEditor.viewPivot'), icon: PivotIcon },
+  map: { label: () => t('markdownEditor.viewMap'), icon: MapPin },
 };
 
 type Choice = { id: string; label: string };
@@ -138,15 +154,23 @@ function Options(props: {
 }
 
 function Toolbar(
-  props: Pick<ViewProps, 'config' | 'onConfig'> & {
+  props: Pick<ViewProps, 'config'> & {
+    onConfig: (next: BlockViewConfig) => void;
     fields: string[];
     dates: string[];
+    numbers: string[];
+    places: string[];
     tags: string[];
     onRules: () => void;
   }
 ) {
   const layout = () => props.config.layout;
   const dated = () => layout() === 'calendar' || layout() === 'timeline';
+  // A map is offered only for blocks that can be placed on one.
+  const layouts = () =>
+    BLOCK_LAYOUTS.filter(
+      (id) => id !== 'map' || props.places.length > 0 || layout() === 'map'
+    );
   let toolbar!: HTMLDivElement;
   const size = createElementSize(() => toolbar);
   const update = (change: Partial<BlockViewConfig>) =>
@@ -164,7 +188,8 @@ function Toolbar(
       ref={toolbar}
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2"
     >
-      {/* Every layout as a tab needs about 420 px even without labels. */}
+      {/* Every layout as a tab needs about 420 px without labels, and about
+          1400 px with the longest ones. */}
       <Show
         when={(size.width ?? 0) >= 560}
         fallback={
@@ -176,7 +201,7 @@ function Toolbar(
                 class="size-4 touch:size-5"
               />
             }
-            choices={BLOCK_LAYOUTS.map((id) => ({
+            choices={layouts().map((id) => ({
               id,
               label: LAYOUTS[id].label(),
             }))}
@@ -191,9 +216,9 @@ function Toolbar(
         <Tabs<BlockLayout>
           size="sm"
           touch="grouped"
-          iconOnly={(size.width ?? 0) < 1100}
+          iconOnly={(size.width ?? 0) < 1440}
           aria-label={t('markdownEditor.viewLayout')}
-          options={BLOCK_LAYOUTS.map((value) => ({
+          options={layouts().map((value) => ({
             value,
             label: LAYOUTS[value].label(),
             icon: LAYOUTS[value].icon,
@@ -202,19 +227,25 @@ function Toolbar(
           onChange={(layout) => update({ layout })}
         />
       </Show>
-      <Tabs<'document' | 'workspace'>
-        size="sm"
-        touch="grouped"
-        aria-label={t('markdownEditor.viewScope')}
-        options={[
-          { value: 'document', label: t('markdownEditor.viewScopeDocument') },
-          { value: 'workspace', label: t('markdownEditor.viewScopeWorkspace') },
-        ]}
-        value={props.config.scope ?? 'document'}
-        onChange={(scope) =>
-          update({ scope: scope === 'workspace' ? scope : undefined })
-        }
-      />
+      {/* A graph has only the open document's links to draw. */}
+      <Show when={layout() !== 'graph'}>
+        <Tabs<'document' | 'workspace'>
+          size="sm"
+          touch="grouped"
+          aria-label={t('markdownEditor.viewScope')}
+          options={[
+            { value: 'document', label: t('markdownEditor.viewScopeDocument') },
+            {
+              value: 'workspace',
+              label: t('markdownEditor.viewScopeWorkspace'),
+            },
+          ]}
+          value={props.config.scope ?? 'document'}
+          onChange={(scope) =>
+            update({ scope: scope === 'workspace' ? scope : undefined })
+          }
+        />
+      </Show>
       <div
         class="min-w-0 grow basis-36"
         classList={{ 'order-last basis-full': (size.width ?? 0) < 430 }}
@@ -257,6 +288,15 @@ function Toolbar(
             onChange={(date) => update({ date })}
           />
         </Show>
+        <Show when={layout() === 'map'}>
+          <Options
+            label={t('markdownEditor.viewPlaceField')}
+            icon={<MapPin class="size-4 touch:size-5" />}
+            choices={props.places.map((name) => ({ id: name, label: name }))}
+            value={viewPlaceField(props.config, props.places)}
+            onChange={(place) => update({ place })}
+          />
+        </Show>
         <Show when={layout() === 'timeline'}>
           <Options
             label={t('markdownEditor.viewEndField')}
@@ -273,14 +313,17 @@ function Toolbar(
           when={
             layout() === 'table' ||
             layout() === 'gallery' ||
-            layout() === 'kanban'
+            layout() === 'kanban' ||
+            layout() === 'pivot'
           }
         >
           <Options
             label={
               layout() === 'kanban'
                 ? t('markdownEditor.viewColumns')
-                : t('markdownEditor.viewGroup')
+                : layout() === 'pivot'
+                  ? t('markdownEditor.viewPivotRows')
+                  : t('markdownEditor.viewGroup')
             }
             icon={<Stack class="size-4 touch:size-5" />}
             choices={[
@@ -289,6 +332,31 @@ function Toolbar(
             ]}
             value={props.config.group}
             onChange={(group) => update({ group })}
+          />
+        </Show>
+        <Show when={layout() === 'pivot'}>
+          <Options
+            label={t('markdownEditor.viewColumns')}
+            icon={<Lanes class="size-4 touch:size-5" />}
+            choices={[
+              { id: '', label: t('markdownEditor.viewNoGroup') },
+              ...propertyChoices(),
+            ]}
+            value={props.config.columns ?? ''}
+            onChange={(columns) => update({ columns: columns || undefined })}
+          />
+          <Options
+            label={t('markdownEditor.viewPivotValues')}
+            icon={<Sum class="size-4 touch:size-5" />}
+            choices={[
+              { id: '', label: t('markdownEditor.viewPivotCount') },
+              ...props.numbers.map((name) => ({
+                id: name,
+                label: t('markdownEditor.viewPivotSum', { name }),
+              })),
+            ]}
+            value={props.config.measure ?? ''}
+            onChange={(measure) => update({ measure: measure || undefined })}
           />
         </Show>
         <Show
@@ -433,7 +501,7 @@ export function BlockViews(props: ViewProps) {
   function editRules(start: boolean, next?: BlockViewConfig) {
     // Avoid following an incoming saved tab between closing and applying a draft.
     batch(() => {
-      if (next) props.onConfig(next);
+      if (next) props.onConfig?.(next);
       setEditing(start ? props.config : undefined);
       props.onEditingRules?.(start);
     });
@@ -505,7 +573,24 @@ export function BlockViews(props: ViewProps) {
     }
     return groups;
   });
-  const dateNames = createMemo(() => dateFields(props.rows));
+  const dateNames = createMemo(() => fieldsOfType(props.rows, 'date'));
+  const numberNames = createMemo(() => fieldsOfType(props.rows, 'number'));
+  // A column of a value worked out from other blocks cannot take a card.
+  const derivedGroup = createMemo(() => {
+    const name = kanbanField(props.config.group);
+    return (
+      name !== undefined && props.rows.some((r) => r.derived?.includes(name))
+    );
+  });
+  const placeNames = createMemo(() => fieldsOfType(props.rows, 'location'));
+  const placed = createMemo(() =>
+    props.config.layout === 'map'
+      ? placedRows(
+          projection().visible,
+          viewPlaceField(props.config, placeNames())
+        )
+      : []
+  );
   const fields = createMemo(() =>
     Array.from(new Set(props.rows.flatMap((row) => Object.keys(row.fields))))
   );
@@ -576,14 +661,20 @@ export function BlockViews(props: ViewProps) {
           />
         }
       >
-        <Toolbar
-          onRules={() => editRules(true)}
-          config={props.config}
-          onConfig={props.onConfig}
-          fields={fields()}
-          dates={dateNames()}
-          tags={tags()}
-        />
+        <Show when={props.onConfig}>
+          {(change) => (
+            <Toolbar
+              onRules={() => editRules(true)}
+              config={props.config}
+              onConfig={change()}
+              fields={fields()}
+              dates={dateNames()}
+              numbers={numberNames()}
+              places={placeNames()}
+              tags={tags()}
+            />
+          )}
+        </Show>
         <Show
           when={
             props.config.layout === 'table' && fields().length > FIELD_PAGE_SIZE
@@ -655,16 +746,17 @@ export function BlockViews(props: ViewProps) {
               {t('markdownEditor.viewNoMatches')}
               <Show
                 when={
-                  props.config.tag ||
-                  props.config.query ||
-                  props.config.rules?.conditions.length
+                  props.onConfig &&
+                  (props.config.tag ||
+                    props.config.query ||
+                    props.config.rules?.conditions.length)
                 }
               >
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() =>
-                    props.onConfig({
+                    props.onConfig?.({
                       ...props.config,
                       tag: '',
                       query: '',
@@ -712,13 +804,50 @@ export function BlockViews(props: ViewProps) {
               outline={props.outline}
             />
           </Match>
+          <Match when={props.config.layout === 'graph'}>
+            <BlockGraph rows={projection().visible} onOpen={props.onOpen} />
+          </Match>
+          <Match when={props.config.layout === 'pivot'}>
+            <BlockPivot
+              rows={projection().visible}
+              rowBy={props.config.group}
+              columnBy={props.config.columns ?? ''}
+              measure={props.config.measure}
+            />
+          </Match>
+          <Match when={props.config.layout === 'map'}>
+            <Show
+              when={viewPlaceField(props.config, placeNames())}
+              fallback={
+                <p
+                  role="status"
+                  class="flex grow items-center justify-center p-4 text-sm text-ink-muted"
+                >
+                  {t('markdownEditor.viewNoPlaceFields')}
+                </p>
+              }
+            >
+              <p class="shrink-0 border-b border-edge-muted px-3 py-2 text-xs text-ink-muted">
+                {t('markdownEditor.viewUnplaced', {
+                  count: projection().visible.length - placed().length,
+                })}
+              </p>
+              <Suspense>
+                <BlockMap
+                  points={placed()}
+                  onOpen={props.onOpen}
+                  onEdit={props.onEdit}
+                />
+              </Suspense>
+            </Show>
+          </Match>
           <Match when={props.config.layout === 'kanban'}>
             <BlockKanban
               group={props.config.group}
               groups={projection().groups}
               onOpen={props.onOpen}
               onEdit={props.onEdit}
-              onField={props.onField}
+              onField={derivedGroup() ? undefined : props.onField}
             />
           </Match>
           <Match when={props.config.layout === 'calendar'}>

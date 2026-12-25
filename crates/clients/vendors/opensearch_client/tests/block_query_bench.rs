@@ -146,9 +146,11 @@ async fn first_hundred_unfinished_tasks_of_100k_readable_blocks_within_300ms_p95
         fields: vec![BlockFieldFilter {
             name: "Состояние".to_owned(),
             matches: BlockFieldMatch::AnyOf(vec!["В работе".to_owned()]),
+            or_derived: false,
         }],
         text: None,
         size: MAX_BLOCK_RESULTS,
+        after: None,
     };
     // Everything that writes runs inside the cleanup's scope.
     let result = async {

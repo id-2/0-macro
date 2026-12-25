@@ -16,7 +16,9 @@ import {
 import { z } from 'zod';
 import { $applyNote, type NoteChange } from './block-notes';
 import { $isOutlineTarget, type OutlineBlock } from './block-outline';
+import { parsePlace } from './block-places';
 import { $changeReference, type ReferenceChange } from './block-references';
+import { parseRollup, validRelation } from './block-rollups';
 import { rulesSchema } from './block-rules';
 import {
   BLOCK_LAYOUTS,
@@ -32,7 +34,15 @@ export const MAX_TAG_TEMPLATES = 128;
 const name = z.string().trim().min(1).max(80);
 const column = z.strictObject({
   name,
-  type: z.enum(['text', 'number', 'date', 'checkbox']),
+  type: z.enum([
+    'text',
+    'number',
+    'date',
+    'checkbox',
+    'location',
+    'relation',
+    'rollup',
+  ]),
 });
 const field = column.extend({ value: z.string().max(2048) });
 // Concurrent additions can exceed authoring limits without invalidating
@@ -54,6 +64,9 @@ const saved = z.strictObject({
     rules: rulesSchema.optional(),
     date: z.string().max(80).optional(),
     end: z.string().max(80).optional(),
+    columns: z.string().max(96).optional(),
+    measure: z.string().max(80).optional(),
+    place: z.string().max(80).optional(),
   }),
 });
 // A view a newer version saved, such as one with a layout this version does
@@ -227,6 +240,9 @@ export function validFieldValue(f: Field) {
       /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(f.value) &&
       Number.isFinite(Number(f.value))
     );
+  if (f.type === 'location') return !!parsePlace(f.value);
+  if (f.type === 'relation') return validRelation(f.value);
+  if (f.type === 'rollup') return !!parseRollup(f.value);
   if (f.type !== 'date') return true;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.value)) return false;
   const d = new Date(f.value);

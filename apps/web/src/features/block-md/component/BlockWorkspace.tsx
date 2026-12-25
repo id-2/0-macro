@@ -1,10 +1,15 @@
 import { t } from '@app/lib/i18n';
+import { useSplitLayout } from '@components/app/split-layout/layout';
+import {
+  canOpenInNewTab,
+  openInNewTab,
+} from '@components/app/tab-layout/open-in-new-tab';
 import { openDocument } from '@core/component/LexicalMarkdown/component/core/BlockLink';
+import { toast } from '@core/component/Toast/Toast';
+import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { openInNewSplitForMention } from '@core/util/openInNewSplit';
-import { throwOnErr } from '@core/util/result';
-import { searchClient } from '@service-search/client';
-import { useQuery } from '@tanstack/solid-query';
-import { Button, Input, Tabs } from '@ui';
+import { openExternalUrl } from '@core/util/url';
+import { Button, CopyButton, Input, Tabs } from '@ui';
 import type { LexicalEditor } from 'lexical';
 import {
   createContext,
@@ -13,18 +18,20 @@ import {
   createSignal,
   For,
   getOwner,
+  on,
   type ParentProps,
   runWithOwner,
   Show,
   useContext,
 } from 'solid-js';
+import { blockViewLink, blockViewParams } from '../block-view-link';
 import { URL_PARAMS } from '../constants';
+import { markdownCommentRoute } from '../markdown-route';
 import type { OutlineEdit } from './BlockLayouts';
 import { BlockProperties, type PropertyDraft } from './BlockProperties';
 import { BlockReferences } from './BlockReferences';
 import { BlockViews } from './BlockViews';
 import {
-  $projectRow,
   $readProperties,
   $readWorkspace,
   editBlockData,
@@ -33,18 +40,19 @@ import {
   validateWorkspace,
 } from './block-data';
 import type { OutlineBlock } from './block-outline';
-import {
-  blockQueryRequest,
-  blockQueryRows,
-  WORKSPACE_ROW_LIMIT,
-} from './block-query';
+import { WORKSPACE_ROW_LIMIT } from './block-query';
+import { createViewRows } from './block-view-rows';
 import {
   type BlockViewConfig,
   type BlockViewRow,
   type CardPosition,
   defaultBlockViewConfig,
 } from './block-views';
-import { $outlineOptions, applyOutlineChange } from './outline-edit';
+import {
+  $outlineObject,
+  $outlineOptions,
+  applyOutlineChange,
+} from './outline-edit';
 import { WorkspacePresence } from './WorkspacePresence';
 
 const EditContext = createContext<(row: OutlineBlock) => void>();
@@ -67,6 +75,10 @@ type WorkspaceProps = ParentProps<{
   documentId: string;
   allowLinks: boolean;
   canEdit: boolean;
+  /** The saved view a link asked for. */
+  requestedView?: { name: string };
+  /** Whether the document's content has loaded. */
+  ready?: boolean;
   split?: boolean;
   toggleSplit?: () => void;
 }>;
@@ -108,31 +120,11 @@ function WorkspacePanel(props: WorkspaceProps) {
     props.rows;
     return editor.getEditorState().read($readWorkspace);
   });
-  const showingViews = createMemo(() => !!config());
-  const across = () => config()?.scope === 'workspace';
-  const request = createMemo(() => {
-    const current = config();
-    return current?.scope === 'workspace'
-      ? blockQueryRequest(current)
-      : undefined;
-  });
-  const remote = useQuery(() => ({
-    queryKey: ['block-md', 'block-query', request()],
-    queryFn: async () =>
-      await throwOnErr(
-        async () => await searchClient.searchBlocks(request() ?? {})
-      ),
-    enabled: !!request(),
-    // Access can be revoked at any time; the service checks it on each read.
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-  }));
-  const rows = createMemo((): BlockViewRow[] => {
-    const current = props.rows;
-    if (!showingViews()) return [];
-    if (across())
-      return remote.isSuccess ? blockQueryRows(remote.data.items) : [];
-    return editor.getEditorState().read(() => current.map($projectRow));
+  const { rows, across, failed, rollupsFailed, truncated } = createViewRows({
+    editor,
+    documentId: props.documentId,
+    outline: () => props.rows,
+    config,
   });
   // Opening reads the panel this view sits in from the component's context.
   const owner = getOwner();
@@ -169,6 +161,52 @@ function WorkspacePanel(props: WorkspaceProps) {
     else if (JSON.stringify(next) !== JSON.stringify(current))
       select(next.config, next);
   });
+
+  // A link can arrive before the document's saved views have.
+  const [awaited, setAwaited] = createSignal<string>();
+  createEffect(
+    on(
+      () => props.requestedView,
+      (requested) => {
+        if (requested && requested.name !== selected()?.name)
+          setAwaited(requested.name);
+      }
+    )
+  );
+  createEffect(() => {
+    const name = awaited();
+    const view = name && data()?.views.find((view) => view.name === name);
+    if (view) select(view.config, view);
+  });
+
+  async function copyLink(view: SavedView) {
+    try {
+      await navigator.clipboard.writeText(
+        blockViewLink(props.documentId, view.name)
+      );
+      return true;
+    } catch {
+      toast.failure(t('messageActions.copyLinkFailed'));
+      return false;
+    }
+  }
+  function openInTab(view: SavedView) {
+    if (!canOpenInNewTab()) {
+      openExternalUrl(blockViewLink(props.documentId, view.name), {
+        skipInterceptors: true,
+      });
+      return;
+    }
+    const content = { type: 'md' as const, id: props.documentId };
+    const search = markdownCommentRoute({
+      ...content,
+      params: blockViewParams(props.documentId, view.name),
+    });
+    runWithOwner(owner, () => {
+      const { openWithSplit } = useSplitLayout();
+      openInNewTab(() => openWithSplit(content, { search }));
+    });
+  }
 
   function edit(row: OutlineBlock) {
     if (!canEdit()) return;
@@ -235,6 +273,7 @@ function WorkspacePanel(props: WorkspaceProps) {
       setWarning('markdownEditor.wsChanged');
   }
   function select(config?: BlockViewConfig, view?: SavedView) {
+    setAwaited(undefined);
     setWarning(undefined);
     setNaming(false);
     setDeleting(false);
@@ -355,6 +394,29 @@ function WorkspacePanel(props: WorkspaceProps) {
               </For>
             </div>
           </Show>
+          <Show when={props.allowLinks && selected()}>
+            {(view) => (
+              <div class="flex flex-wrap items-center gap-1">
+                <Show when={!isTouchDevice()}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => openInTab(view())}
+                  >
+                    {t('entityActions.openInNewTab')}
+                  </Button>
+                </Show>
+                <CopyButton
+                  size="sm"
+                  variant="ghost"
+                  tooltip={t('markdownEditor.wsLinkHint')}
+                  onClick={() => copyLink(view())}
+                >
+                  {t('entityActions.copyLinkCommand')}
+                </CopyButton>
+              </div>
+            )}
+          </Show>
           <Show when={config() && props.canEdit && data()}>
             <div class="flex flex-wrap items-center gap-1">
               <Show
@@ -447,23 +509,29 @@ function WorkspacePanel(props: WorkspaceProps) {
               </Show>
             </div>
           </Show>
-          <Show when={across() && remote.isError}>
+          <Show when={failed()}>
             <p role="alert" class="text-xs text-failure-ink">
               {t('markdownEditor.viewScopeFailed')}
             </p>
           </Show>
-          <Show
-            when={
-              across() &&
-              remote.isSuccess &&
-              remote.data.items.length >= WORKSPACE_ROW_LIMIT
-            }
-          >
+          <Show when={rollupsFailed()}>
+            <p role="alert" class="text-xs text-failure-ink">
+              {t('markdownEditor.rollupsFailed')}
+            </p>
+          </Show>
+          <Show when={truncated()}>
             <p class="text-xs text-ink-muted">
               {t('markdownEditor.viewScopeTruncated', {
                 count: WORKSPACE_ROW_LIMIT,
               })}
             </p>
+          </Show>
+          <Show when={props.ready && awaited()}>
+            {(name) => (
+              <p role="status" class="text-xs text-ink-muted">
+                {t('markdownEditor.wsViewMissing', { name: name() })}
+              </p>
+            )}
           </Show>
           <Show when={warning()}>
             {(message) => (
@@ -508,6 +576,12 @@ function WorkspacePanel(props: WorkspaceProps) {
           <div class="absolute inset-0 z-1 flex min-h-0 flex-col bg-surface">
             <BlockProperties
               draft={entry}
+              source={{
+                documentId: props.documentId,
+                outline: () => props.rows,
+                target: (row) =>
+                  editor.getEditorState().read(() => $outlineObject(row)),
+              }}
               onCancel={closeProperties}
               onSave={(value, template, parent) => {
                 const ok = editBlockData(editor, canEdit, {

@@ -95,6 +95,12 @@ vi.mock('@core/orchestrator', async (importOriginal) => ({
   },
 }));
 
+vi.mock('./BlockViewPreview', () => ({
+  BlockViewPreview: (props: { documentId: string; name: string }) => (
+    <div data-testid="saved-view">{`${props.documentId} ${props.name}`}</div>
+  ),
+}));
+
 // Menus render in place, so their items can be read and picked.
 vi.mock('@ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@ui')>();
@@ -471,3 +477,30 @@ it('shows convert back to mention when the editor becomes editable and preserves
     });
   });
 });
+
+it.each([
+  ['md', true],
+  ['channel', false],
+] as const)(
+  'shows the saved view a card names in a document and not elsewhere: %s',
+  async (host, shown) => {
+    render(() => (
+      <MarkdownHostContext.Provider value={host}>
+        <DocumentCard
+          key="view-node"
+          documentId="form-1"
+          documentName="Plan"
+          blockName="md"
+          blockParams={{ block_view: 'form-1/Open tasks' }}
+          theme={{}}
+        />
+      </MarkdownHostContext.Provider>
+    ));
+    await screen.findByRole('menuitem', { name: 'Copy Link' });
+    if (shown)
+      expect((await screen.findByTestId('saved-view')).textContent).toBe(
+        'form-1 Open tasks'
+      );
+    else expect(screen.queryByTestId('saved-view')).toBeNull();
+  }
+);

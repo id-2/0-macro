@@ -25,12 +25,15 @@ export function dayValue(day: number) {
   return new Date(day * DAY).toISOString().slice(0, 10);
 }
 
-/** The properties any row stores as a date, in first-seen order. */
-export function dateFields(rows: readonly BlockViewRow[]) {
+/** The properties any row stores with the type, in first-seen order. */
+export function fieldsOfType(
+  rows: readonly BlockViewRow[],
+  wanted: 'date' | 'number' | 'location'
+) {
   const names = new Set<string>();
   for (const row of rows) {
     for (const [name, type] of Object.entries(row.fieldTypes ?? {}))
-      if (type === 'date') names.add(name);
+      if (type === wanted) names.add(name);
   }
   return [...names];
 }

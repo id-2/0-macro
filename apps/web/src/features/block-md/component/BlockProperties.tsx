@@ -1,6 +1,22 @@
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { Button, Checkbox, Input, Scroll } from '@ui';
-import { createSignal, For, Index, onMount, Show } from 'solid-js';
+import {
+  createSignal,
+  For,
+  Index,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from 'solid-js';
+import {
+  blockObjectId,
+  RelationField,
+  type RelationSource,
+  RollupField,
+} from './BlockRelationFields';
 import {
   type BlockData,
   type Field,
@@ -16,6 +32,7 @@ import {
   withTemplates,
 } from './block-data';
 import type { OutlineBlock } from './block-outline';
+import { readRollup } from './block-rollups';
 
 export type PropertyDraft = {
   row: OutlineBlock;
@@ -25,6 +42,7 @@ export type PropertyDraft = {
 
 export function BlockProperties(props: {
   draft: PropertyDraft;
+  source: RelationSource;
   onCancel: () => void;
   /** `parent` is the tag the saved template extends, when it extends one. */
   onSave: (value: BlockData, template: boolean, parent?: string) => boolean;
@@ -47,6 +65,7 @@ export function BlockProperties(props: {
     | 'markdownEditor.wsFieldLimit'
     | 'markdownEditor.wsTemplateLimit'
     | 'markdownEditor.wsExtendsCycle'
+    | 'markdownEditor.rollupFailed'
   >();
   const [templateOverflow, setTemplateOverflow] = createSignal(false);
   let first: HTMLInputElement | undefined;
@@ -127,6 +146,34 @@ export function BlockProperties(props: {
     }
     if (!props.onSave(value, remember(), remember() ? base : undefined))
       setError('markdownEditor.wsChanged');
+  }
+  const [saving, setSaving] = createSignal(false);
+  let open = true;
+  onCleanup(() => {
+    open = false;
+  });
+  /** A rollup looks for blocks that name this one, so give it an id first. */
+  async function saveRollups() {
+    setSaving(true);
+    const of = await blockObjectId(props.source, row);
+    if (!open) return;
+    setSaving(false);
+    if (!of) {
+      setError('markdownEditor.rollupFailed');
+      return;
+    }
+    setFields((list) =>
+      list.map((f) => {
+        const rollup = f.type === 'rollup' ? readRollup(f.value) : undefined;
+        return rollup ? { ...f, value: JSON.stringify({ ...rollup, of }) } : f;
+      })
+    );
+    save();
+  }
+  function apply() {
+    if (fields().some((f) => f.type === 'rollup' && f.value))
+      fireAndForget(saveRollups(), 'block-rollup-save');
+    else save();
   }
   /** Swap the empty fields the previous parent added for the new parent's
    * fields, its own parents' included. */
@@ -240,7 +287,10 @@ export function BlockProperties(props: {
                       type === 'text' ||
                       type === 'number' ||
                       type === 'date' ||
-                      type === 'checkbox'
+                      type === 'checkbox' ||
+                      type === 'location' ||
+                      type === 'relation' ||
+                      type === 'rollup'
                     ) {
                       const next: Field = { ...field(), type };
                       patch(i, {
@@ -256,16 +306,26 @@ export function BlockProperties(props: {
                   <option value="checkbox">
                     {t('markdownEditor.wsCheck')}
                   </option>
+                  <option value="location">
+                    {t('markdownEditor.wsPlace')}
+                  </option>
+                  <option value="relation">
+                    {t('markdownEditor.wsRelation')}
+                  </option>
+                  <option value="rollup">{t('markdownEditor.wsRollup')}</option>
                 </select>
               </div>
               <div class="flex flex-wrap items-center gap-1">
                 <div class="min-w-24 flex-1">
-                  <Show
-                    when={field().type === 'checkbox'}
+                  <Switch
                     fallback={
                       <Input
                         aria-label={`${t('markdownEditor.wsValue')} ${i + 1}`}
-                        placeholder={t('markdownEditor.wsValue')}
+                        placeholder={
+                          field().type === 'location'
+                            ? t('markdownEditor.wsPlaceHint')
+                            : t('markdownEditor.wsValue')
+                        }
                         type={field().type === 'date' ? 'date' : 'text'}
                         inputMode={
                           field().type === 'number' ? 'decimal' : 'text'
@@ -277,18 +337,34 @@ export function BlockProperties(props: {
                       />
                     }
                   >
-                    <Checkbox
-                      checked={field().value === 'true'}
-                      onChange={(checked) =>
-                        patch(i, { value: String(checked) })
-                      }
-                    >
-                      <Checkbox.Control />
-                      <Checkbox.Label>
-                        {field().name || t('markdownEditor.wsValue')}
-                      </Checkbox.Label>
-                    </Checkbox>
-                  </Show>
+                    <Match when={field().type === 'relation'}>
+                      <RelationField
+                        label={field().name || t('markdownEditor.wsRelation')}
+                        value={field().value}
+                        onChange={(value) => patch(i, { value })}
+                        source={props.source}
+                      />
+                    </Match>
+                    <Match when={field().type === 'rollup'}>
+                      <RollupField
+                        value={field().value}
+                        onChange={(value) => patch(i, { value })}
+                      />
+                    </Match>
+                    <Match when={field().type === 'checkbox'}>
+                      <Checkbox
+                        checked={field().value === 'true'}
+                        onChange={(checked) =>
+                          patch(i, { value: String(checked) })
+                        }
+                      >
+                        <Checkbox.Control />
+                        <Checkbox.Label>
+                          {field().name || t('markdownEditor.wsValue')}
+                        </Checkbox.Label>
+                      </Checkbox>
+                    </Match>
+                  </Switch>
                 </div>
                 <Button
                   size="sm"
@@ -346,7 +422,7 @@ export function BlockProperties(props: {
           )}
         </Show>
         <div class="flex gap-2">
-          <Button size="sm" onClick={save}>
+          <Button size="sm" disabled={saving()} onClick={apply}>
             {t('markdownEditor.outlineApply')}
           </Button>
           <Button variant="ghost" size="sm" onClick={props.onCancel}>

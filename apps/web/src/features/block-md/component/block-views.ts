@@ -10,6 +10,9 @@ export type BlockViewRow = OutlineBlock & {
   fieldTypes?: Record<string, Field['type']>;
   position?: CardPosition;
   calculations?: Record<string, number | null>;
+  /** Properties shown as a value worked out from other blocks, which cannot
+   * be written back. */
+  derived?: readonly string[];
   /** The document of a row read from another document. */
   source?: { documentId: string; documentName: string };
 };
@@ -26,19 +29,25 @@ export const BLOCK_LAYOUTS = [
   'outline',
   'calendar',
   'timeline',
+  'graph',
   'board',
   'lanes',
   'mindmap',
+  'pivot',
+  'map',
 ] as const;
 export type BlockLayout = (typeof BLOCK_LAYOUTS)[number];
 
 /** Layouts whose arrangement is the document's own order and nesting, or
- * saved card positions, so they neither sort nor group. */
+ * saved card positions or places, so they neither sort nor group. */
 export const SOURCE_ORDER_LAYOUTS: ReadonlySet<BlockLayout> = new Set([
   'outline',
+  'graph',
   'board',
   'lanes',
   'mindmap',
+  'pivot',
+  'map',
 ]);
 
 export type BlockViewConfig = {
@@ -55,7 +64,24 @@ export type BlockViewConfig = {
   date?: string;
   /** The date property a timeline bar ends on. */
   end?: string;
+  /** The property a pivot table's columns are values of; rows use `group`. */
+  columns?: string;
+  /** The number property a pivot table sums; without it, it counts. */
+  measure?: string;
+  /** The location property a map places blocks by. */
+  place?: string;
 };
+
+/**
+ * Whether the view reads blocks from every document. Links are stored in the
+ * document that holds them and the search service does not return them, so a
+ * graph always shows the open document.
+ */
+export function readsWorkspace(
+  config: Pick<BlockViewConfig, 'layout' | 'scope'> | undefined
+) {
+  return config?.scope === 'workspace' && config.layout !== 'graph';
+}
 
 export function defaultBlockViewConfig(): BlockViewConfig {
   return {

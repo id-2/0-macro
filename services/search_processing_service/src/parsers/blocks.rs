@@ -3,6 +3,8 @@
 //! `blockTag-…` and `blockField-…` keys whose values are JSON
 //! `[position, value]` pairs, ordered by position.
 
+use std::collections::HashSet;
+
 use lexical_client::types::PropertyBlock;
 use opensearch_client::block::{IndexedBlock, IndexedBlockField};
 use serde_json::Value;
@@ -18,7 +20,13 @@ const MAX_VALUE_UNITS: usize = 2048;
 const MAX_NODE_ID_CHARS: usize = 64;
 /// `Number.MAX_SAFE_INTEGER`: the editor ignores records placed further out.
 const MAX_SAFE_POSITION: i64 = (1 << 53) - 1;
-const FIELD_TYPES: [&str; 4] = ["text", "number", "date", "checkbox"];
+const FIELD_TYPES: [&str; 7] = [
+    "text", "number", "date", "checkbox", "location", "relation", "rollup",
+];
+/// A field naming other blocks: their object ids, separated by spaces.
+const RELATION: &str = "relation";
+/// The most blocks one relation names, as the editor allows.
+const MAX_RELATED_BLOCKS: usize = 64;
 
 /// The block's tags and fields, or `None` when it has neither, its id cannot
 /// name an object, or a record is malformed: the editor then shows the block
@@ -34,7 +42,10 @@ pub fn index_block(block: &PropertyBlock) -> Option<IndexedBlock> {
     let fields: Vec<IndexedBlockField> = records(block, FIELD_GROUP)?
         .into_iter()
         .map(field)
-        .collect::<Option<_>>()?;
+        .collect::<Option<Vec<_>>>()?
+        .into_iter()
+        .flat_map(per_related_block)
+        .collect();
     if tags.is_empty() && fields.is_empty() {
         return None;
     }
@@ -58,7 +69,11 @@ fn valid_node_id(id: &str) -> bool {
 /// malformed.
 fn records(block: &PropertyBlock, group: &str) -> Option<Vec<Value>> {
     let mut items: Vec<(i64, &str, Value)> = Vec::new();
-    for (key, raw) in block.records.iter().filter(|(key, _)| key.starts_with(group)) {
+    for (key, raw) in block
+        .records
+        .iter()
+        .filter(|(key, _)| key.starts_with(group))
+    {
         let Ok(Value::Array(mut pair)) = serde_json::from_str::<Value>(raw) else {
             return None;
         };
@@ -81,6 +96,25 @@ fn utf16_len(value: &str) -> usize {
 fn name(value: &str) -> Option<&str> {
     let value = value.trim();
     (!value.is_empty() && utf16_len(value) <= MAX_NAME_UNITS).then_some(value)
+}
+
+/// A relation as one field per block it names, so that a query for one of
+/// them matches. Other fields, and an empty relation, stay as they are.
+fn per_related_block(field: IndexedBlockField) -> Vec<IndexedBlockField> {
+    if field.kind != RELATION || field.value.trim().is_empty() {
+        return vec![field];
+    }
+    let mut seen = HashSet::new();
+    field
+        .value
+        .split_whitespace()
+        .filter(|target| seen.insert(*target))
+        .take(MAX_RELATED_BLOCKS)
+        .map(|target| IndexedBlockField {
+            value: target.to_owned(),
+            ..field.clone()
+        })
+        .collect()
 }
 
 fn field(value: Value) -> Option<IndexedBlockField> {
