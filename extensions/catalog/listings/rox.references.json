@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.references",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "References Moodboard",
+        "summary": "Collect, tag, pin, and inspect HTTPS-only visual references in a moodboard."
+      },
+      "ru": {
+        "name": "Мудборд референсов",
+        "summary": "Сохраняйте, помечайте тегами, закрепляйте и просматривайте визуальные референсы только по HTTPS."
+      }
+    },
+    "icon": "layers",
+    "categories": [
+      "design",
+      "media"
+    ]
+  }
+}

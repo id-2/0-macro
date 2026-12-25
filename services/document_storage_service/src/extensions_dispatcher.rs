@@ -194,7 +194,8 @@ impl PackageToolHandler for RussianGlossaryToolHandler {
     async fn call(&self, call: HandlerCall<'_>) -> Result<PackageToolResult, ErrorCode> {
         let original = call
             .input
-            .get("text")
+            .get("originalText")
+            .or_else(|| call.input.get("text"))
             .or_else(|| call.input.get("original"))
             .and_then(Value::as_str)
             .ok_or(ErrorCode::InvalidInput)?;
@@ -413,6 +414,176 @@ const LIVE_SERVER_TOOLS: &[(&str, &str, &str)] = &[
     ),
 ];
 
+type ToolHandlerFactory = fn(&PgPool) -> Arc<dyn PackageToolHandler>;
+
+struct ToolHandlerRegistration {
+    package_id: &'static str,
+    contribution_id: &'static str,
+    handler_name: &'static str,
+    build: ToolHandlerFactory,
+}
+
+const TOOL_HANDLER_REGISTRY: &[ToolHandlerRegistration] = &[
+    ToolHandlerRegistration {
+        package_id: "rox.work-cost",
+        contribution_id: "cost-status",
+        handler_name: "toolCostStatus",
+        build: |pool| Arc::new(WorkCostToolHandler { pool: pool.clone() }),
+    },
+    ToolHandlerRegistration {
+        package_id: "rox.agent-traces",
+        contribution_id: "agent-traces",
+        handler_name: "toolAgentTraces",
+        build: |pool| Arc::new(AgentTracesToolHandler { pool: pool.clone() }),
+    },
+    ToolHandlerRegistration {
+        package_id: "rox.activity-board",
+        contribution_id: "activity-board-show",
+        handler_name: "toolActivityBoardShow",
+        build: |pool| Arc::new(ActivityBoardToolHandler { pool: pool.clone() }),
+    },
+    ToolHandlerRegistration {
+        package_id: "rox.russian-glossary",
+        contribution_id: "glossary-lookup",
+        handler_name: "toolGlossaryLookup",
+        build: |pool| Arc::new(RussianGlossaryToolHandler { pool: pool.clone() }),
+    },
+    ToolHandlerRegistration {
+        package_id: "rox.agent-session-inspector",
+        contribution_id: "inspect-session",
+        handler_name: "toolInspectSession",
+        build: |pool| Arc::new(SessionInspectorToolHandler { pool: pool.clone() }),
+    },
+    ToolHandlerRegistration {
+        package_id: open_design::PACKAGE_ID,
+        contribution_id: open_design::TOOL_CHOOSE_TEMPLATE,
+        handler_name: open_design::HANDLER_CHOOSE_TEMPLATE,
+        build: |_pool| Arc::new(OpenDesignTool::ChooseTemplate),
+    },
+    ToolHandlerRegistration {
+        package_id: open_design::PACKAGE_ID,
+        contribution_id: open_design::TOOL_CREATE_DECK,
+        handler_name: open_design::HANDLER_CREATE_DECK,
+        build: |_pool| Arc::new(OpenDesignTool::CreateDeck),
+    },
+];
+
+/// Attachment outcome for one entry in `LIVE_SERVER_TOOLS`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolAttachEntry {
+    /// Extension package ID.
+    pub package_id: &'static str,
+    /// Manifest `agentTool` contribution ID.
+    pub contribution_id: &'static str,
+    /// Whether the tool was present in `SERVER_ENTRIES` and attached to the dispatcher.
+    pub attached: bool,
+}
+
+/// Summary of attaching `LIVE_SERVER_TOOLS` to a `ToolDispatcher`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ToolAttachReport {
+    /// Per-tool attachment outcomes in `LIVE_SERVER_TOOLS` order.
+    pub entries: Vec<ToolAttachEntry>,
+}
+
+impl ToolAttachReport {
+    /// Number of live server tools that attached successfully.
+    #[must_use]
+    pub fn attached_count(&self) -> usize {
+        self.entries.iter().filter(|entry| entry.attached).count()
+    }
+
+    /// `(package_id, contribution_id)` pairs that failed to attach.
+    #[must_use]
+    pub fn missing(&self) -> Vec<(&'static str, &'static str)> {
+        self.entries
+            .iter()
+            .filter(|entry| !entry.attached)
+            .map(|entry| (entry.package_id, entry.contribution_id))
+            .collect()
+    }
+}
+
+fn is_deck_file_tool(package_id: &str, contribution_id: &str) -> bool {
+    package_id == open_design::PACKAGE_ID
+        && matches!(
+            contribution_id,
+            open_design::TOOL_READ_DECK | open_design::TOOL_EDIT_DECK
+        )
+}
+
+fn find_tool_handler_factory(
+    package_id: &str,
+    contribution_id: &str,
+    handler_name: &str,
+) -> Option<ToolHandlerFactory> {
+    TOOL_HANDLER_REGISTRY
+        .iter()
+        .find(|spec| {
+            spec.package_id == package_id
+                && spec.contribution_id == contribution_id
+                && spec.handler_name == handler_name
+        })
+        .map(|spec| spec.build)
+}
+
+fn build_allowed_tools(include_deck_files: bool) -> Vec<String> {
+    let mut allowed = Vec::new();
+    for &(package_id, contribution_id, handler_name) in LIVE_SERVER_TOOLS {
+        let in_server_entries = extension_packages::find_server_entry(package_id)
+            .is_some_and(|server_entry| server_entry.handlers.contains(&handler_name));
+        let available = find_tool_handler_factory(package_id, contribution_id, handler_name)
+            .is_some()
+            || (include_deck_files && is_deck_file_tool(package_id, contribution_id));
+        if in_server_entries && available {
+            allowed.push(format!("{package_id}/{contribution_id}"));
+        }
+    }
+    allowed
+}
+
+/// Build the `ToolDispatcher` and return a per-tool attachment report for pool/pure `LIVE_SERVER_TOOLS`.
+pub fn build_tool_dispatcher_with_report(
+    pool: PgPool,
+    catalog: &BuiltinCatalog,
+) -> (Arc<ToolDispatcher>, ToolAttachReport) {
+    let entries = catalog.current_tool_entries();
+    let allowed = build_allowed_tools(false);
+
+    let mut dispatcher = ToolDispatcher::new(entries, allowed);
+    let mut report = ToolAttachReport {
+        entries: Vec::with_capacity(TOOL_HANDLER_REGISTRY.len()),
+    };
+    for &(package_id, contribution_id, handler_name) in LIVE_SERVER_TOOLS {
+        if is_deck_file_tool(package_id, contribution_id) {
+            continue;
+        }
+        let in_server_entries = extension_packages::find_server_entry(package_id)
+            .is_some_and(|server_entry| server_entry.handlers.contains(&handler_name));
+        let factory = find_tool_handler_factory(package_id, contribution_id, handler_name);
+        let attached = match (in_server_entries, factory) {
+            (true, Some(build)) => dispatcher.attach(package_id, contribution_id, build(&pool)),
+            _ => false,
+        };
+        if !attached {
+            tracing::warn!(
+                package_id,
+                contribution_id,
+                handler_name,
+                in_server_entries,
+                has_factory = factory.is_some(),
+                "live server tool failed to attach"
+            );
+        }
+        report.entries.push(ToolAttachEntry {
+            package_id,
+            contribution_id,
+            attached,
+        });
+    }
+    (Arc::new(dispatcher), report)
+}
+
 /// Build the `ToolDispatcher` from the verified catalog and `extension_packages::SERVER_ENTRIES`.
 pub fn build_tool_dispatcher<E>(
     pool: PgPool,
@@ -424,43 +595,14 @@ where
     E: EntityAccessService + Send + Sync + 'static,
 {
     let entries = catalog.current_tool_entries();
-    let mut allowed = Vec::new();
-    for &(package_id, contribution_id, handler_name) in LIVE_SERVER_TOOLS {
-        if let Some(server_entry) = extension_packages::find_server_entry(package_id)
-            && server_entry.handlers.contains(&handler_name)
-        {
-            allowed.push(format!("{package_id}/{contribution_id}"));
-        }
-    }
-
+    let allowed = build_allowed_tools(true);
     let mut dispatcher = ToolDispatcher::new(entries, allowed);
-    dispatcher.attach(
-        "rox.work-cost",
-        "cost-status",
-        Arc::new(WorkCostToolHandler { pool: pool.clone() }),
-    );
-    dispatcher.attach(
-        "rox.agent-traces",
-        "agent-traces",
-        Arc::new(AgentTracesToolHandler { pool: pool.clone() }),
-    );
-    dispatcher.attach(
-        "rox.activity-board",
-        "activity-board-show",
-        Arc::new(ActivityBoardToolHandler { pool: pool.clone() }),
-    );
-    dispatcher.attach(
-        "rox.russian-glossary",
-        "glossary-lookup",
-        Arc::new(RussianGlossaryToolHandler { pool: pool.clone() }),
-    );
-    dispatcher.attach(
-        "rox.agent-session-inspector",
-        "inspect-session",
-        Arc::new(SessionInspectorToolHandler { pool: pool.clone() }),
-    );
-    for tool in [OpenDesignTool::ChooseTemplate, OpenDesignTool::CreateDeck] {
-        dispatcher.attach(open_design::PACKAGE_ID, tool.id(), Arc::new(tool));
+    for spec in TOOL_HANDLER_REGISTRY {
+        let in_server_entries = extension_packages::find_server_entry(spec.package_id)
+            .is_some_and(|server_entry| server_entry.handlers.contains(&spec.handler_name));
+        if in_server_entries {
+            dispatcher.attach(spec.package_id, spec.contribution_id, (spec.build)(&pool));
+        }
     }
     let deck_files = DeckFiles {
         db: pool,

@@ -1,14 +1,102 @@
 // Web tests for `rox.provider-limits` (B10): acceptance success, negative, cleanup.
 import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
+import {
+  type ExtensionUiKit,
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
 import { render } from '@solidjs/testing-library';
-import { describe, expect, it } from 'vitest';
+import { For } from 'solid-js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import module, { activeListenerCount } from './index';
-import { deleteProviderLimitsData, type ProviderReading } from './model';
+import {
+  deleteProviderLimitsData,
+  type ProviderReading,
+  parseRateLimitHeaders,
+  summarizeReadings,
+} from './model';
 import previousModule from './previous/index';
 import previousRawManifest from './previous/rox-extension.json';
 import rawManifest from './rox-extension.json';
-import { LimitsPanel } from './views';
+import { LimitsFooterDisclosure, LimitsHeaderPill, LimitsPanel } from './views';
+
+function installTestUiKit() {
+  const pass = (p: { children?: unknown; [k: string]: unknown }) => (
+    <div data-testid={p['data-testid'] as string | undefined}>
+      {p.children as never}
+    </div>
+  );
+  const CardStub = Object.assign(pass, {
+    Header: pass,
+    Body: pass,
+    Footer: pass,
+    Title: pass,
+    Description: pass,
+  });
+  const PanelStub = Object.assign(pass, {
+    Header: pass,
+    Toolbar: pass,
+    Body: pass,
+    Footer: pass,
+  });
+  const kit: Partial<ExtensionUiKit> = {
+    Card: CardStub,
+    Panel: PanelStub,
+    Badge: (p: { children?: unknown; 'data-testid'?: string }) => (
+      <span data-testid={p['data-testid']}>{p.children as never}</span>
+    ),
+    CountBadge: (p: { count: number }) => <span>{p.count}</span>,
+    ProgressRing: (p: { fraction: number | null }) => (
+      <svg
+        data-stub="progress-ring"
+        data-fraction={p.fraction === null ? 'null' : String(p.fraction)}
+        aria-hidden="true"
+      />
+    ),
+    ProgressPill: (p: { label: string; 'data-testid'?: string }) => (
+      <span data-testid={p['data-testid']}>{p.label}</span>
+    ),
+    EmptyStatePanel: (p: { title?: string; description?: string }) => (
+      <div>
+        <span>{p.title}</span>
+        <span>{p.description}</span>
+      </div>
+    ),
+    Button: (p: {
+      children?: unknown;
+      onClick?: () => void;
+      'data-testid'?: string;
+    }) => (
+      <button type="button" data-testid={p['data-testid']} onClick={p.onClick}>
+        {p.children as never}
+      </button>
+    ),
+    Tabs: (p: {
+      options: readonly { value: string; label: string }[];
+      onChange: (v: string) => void;
+      'aria-label'?: string;
+    }) => (
+      <div role="tablist" aria-label={p['aria-label']}>
+        <For each={p.options}>
+          {(opt) => (
+            <button
+              type="button"
+              role="tab"
+              onClick={() => p.onChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          )}
+        </For>
+      </div>
+    ),
+  };
+  registerExtensionUiKit(kit as ExtensionUiKit);
+}
+
+beforeAll(installTestUiKit);
+afterAll(() => resetExtensionUiKit());
 
 const manifest = rawManifest as unknown as ExtensionManifest;
 const webManifest: ExtensionManifest = {
@@ -205,5 +293,57 @@ describe('rox.provider-limits web', () => {
     expect(fake.store.size).toBe(0);
     expect((previousRawManifest as { version: string }).version).toBe('0.1.2');
     expect(previousModule.handlers).toBeDefined();
+  });
+
+  it('parses rate-limit headers, summarizes without averaging, and renders footer/header quota slots', async () => {
+    const openai = parseRateLimitHeaders({
+      provider: 'openai',
+      headers: {
+        'x-ratelimit-limit-requests': '100',
+        'x-ratelimit-remaining-requests': '15',
+        'x-ratelimit-reset-requests': '2027-01-01T12:00:00Z',
+      },
+      observedAt: '2027-01-01T10:00:00Z',
+      warnAtPercent: 80,
+    });
+    expect(openai.status).toBe('ok');
+    expect(openai.level).toBe('warn');
+    expect(openai.windows[0]?.remainingPercent).toBe(15);
+
+    const anthropicMissing = parseRateLimitHeaders({
+      provider: 'anthropic',
+      headers: { 'anthropic-ratelimit-requests-limit': '0' },
+      observedAt: '2027-01-01T10:00:00Z',
+    });
+    expect(anthropicMissing.status).toBe('unknown');
+    expect(anthropicMissing.windows[0]?.remainingPercent).toBeNull();
+
+    const summary = summarizeReadings([openai, anthropicMissing]);
+    expect(summary).toMatchObject({ total: 2, warn: 1, unknown: 1, normal: 0 });
+
+    const host = makeFakeHost([openai, anthropicMissing]);
+    const footer = render(() =>
+      LimitsFooterDisclosure({
+        host,
+        slot: 'sidebar-footer-disclosure',
+        props: {},
+      })
+    );
+    expect(
+      await footer.findByText('label_summary_warn:1', { exact: false })
+    ).toBeTruthy();
+    footer.unmount();
+
+    const header = render(() =>
+      LimitsHeaderPill({
+        host,
+        slot: 'thread-header-row',
+        props: { conversation: 'agent', conversationId: 's-1' },
+      })
+    );
+    expect(
+      await header.findByTestId('provider-limits-header-pill')
+    ).toBeTruthy();
+    header.unmount();
   });
 });

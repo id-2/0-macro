@@ -1,0 +1,107 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.branch-graph",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "git-branch",
+    "categories": ["git", "development"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extBranchGraph",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "graph-panel",
+      "titleKey": "panel_graph",
+      "placement": "split",
+      "icon": "git-branch",
+      "handler": "graphPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "graph-header-action",
+      "titleKey": "slot_header_action",
+      "slot": "pane-header-action",
+      "mode": "additive",
+      "objectTypes": ["project"],
+      "handler": "graphHeaderAction"
+    },
+    {
+      "kind": "agentTool",
+      "id": "inspect",
+      "titleKey": "tool_inspect_title",
+      "description": "Inspect commit topology, deterministic branch DAG lanes, ahead/behind counts, and cycle diagnostics for a project repository.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": { "type": "string", "maxLength": 120 },
+          "branch": { "type": "string", "maxLength": 128 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["projects.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolInspect"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "projects.read",
+      "reasonKey": "perm_projects_read_reason",
+      "scope": { "kind": "entities", "objectTypes": ["project"] }
+    },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "max-commits",
+      "labelKey": "setting_max_commits_label",
+      "min": 10,
+      "max": 200,
+      "default": 60
+    },
+    {
+      "type": "boolean",
+      "key": "show-remote-refs",
+      "labelKey": "setting_show_remote_refs_label",
+      "default": true
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.android-emulator",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "monitor",
+    "categories": ["developer", "mobile"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "android-emu-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extAndroidEmulator",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "android-emu-panel",
+      "titleKey": "panel_android_emulator",
+      "placement": "split",
+      "icon": "monitor",
+      "handler": "androidEmuPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-avds",
+      "titleKey": "tool_list_avds_title",
+      "description": "List Android Virtual Devices available on an attached roxd runner. Physical devices are excluded and refused.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 15000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolAndroidEmuListAvds"
+    },
+    {
+      "kind": "agentTool",
+      "id": "boot",
+      "titleKey": "tool_boot_title",
+      "description": "Boot a validated Android Virtual Device (AVD) on an attached roxd runner. Physical device serials are strictly refused.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "avdName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "coldBoot": {
+            "type": "boolean"
+          }
+        },
+        "required": ["avdName"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 30000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolAndroidEmuBoot"
+    },
+    {
+      "kind": "agentTool",
+      "id": "screenshot",
+      "titleKey": "tool_screenshot_title",
+      "description": "Capture a screenshot from a running Android emulator serial (emulator-* only). Physical device serials are strictly refused.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serial": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 20
+          }
+        },
+        "required": ["serial"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 20000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolAndroidEmuScreenshot"
+    },
+    {
+      "kind": "agentTool",
+      "id": "action",
+      "titleKey": "tool_action_title",
+      "description": "Run an ADB navigation or input action (back, home, recent, tap, text) on an emulator-* serial only. Physical device serials are strictly refused.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serial": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 20
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["back", "home", "recent", "tap", "text", "shutdown"]
+          },
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": ["serial", "kind"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 20000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolAndroidEmuAction"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["agent-session"]
+      }
+    },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": {
+        "kind": "machineTool",
+        "tool": "adb"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "allow-cold-boot",
+      "labelKey": "setting_allow-cold-boot_label",
+      "default": false
+    },
+    {
+      "type": "number",
+      "key": "max-log-entries",
+      "labelKey": "setting_max-log-entries_label",
+      "min": 10,
+      "max": 200,
+      "default": 50
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

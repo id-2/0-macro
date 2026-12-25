@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent-icons",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Custom Agent Icons",
+        "summary": "Geometric inline SVG badge icons for custom ACP, Claude, Codex, and Gemini providers."
+      },
+      "ru": {
+        "name": "Пользовательские иконки агентов",
+        "summary": "Геометрические встроенные SVG-бейджи для пользовательских провайдеров ACP, Claude, Codex и Gemini."
+      }
+    },
+    "icon": "sparkles",
+    "categories": [
+      "appearance",
+      "agents"
+    ]
+  }
+}

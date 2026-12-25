@@ -2,11 +2,18 @@
 // Original code authored for Rox under AGPL-3.0-only.
 // Zero upstream code, text, or assets from `tobi/bb-bots-sidebar`.
 
-import type { Host } from '@rox-one/extension-sdk';
+import type { Dispose, Host } from '@rox-one/extension-sdk';
 
 export const MAX_INSTRUCTIONS_CHARS = 4096;
 export const MAX_MEMORY_CHARS = 3000;
 export const MAX_SETTINGS_JSON_CHARS = 16384;
+
+/**
+ * Concise turn-start guidance matching the v0.2 `agentInstructions` manifest
+ * contribution proposal (kept well under the 2 KiB manifest ceiling).
+ */
+export const SPECIALIST_AGENT_INSTRUCTIONS_TEXT =
+  'When a session is bound to a specialist, follow its role and system prompt strictly. Read and update only the bound specialist personal memory via specialist-read-state and specialist-update-state using expectedHash concurrency. Never read, infer, or leak state belonging to another specialist.';
 
 export type ProjectLinkRole = 'owner' | 'member';
 
@@ -67,6 +74,40 @@ const EMPTY_CATALOG: SpecialistsCatalogState = {
   sessionBindings: [],
 };
 
+const refreshListeners = new Set<(sessionId?: string) => void>();
+
+export function subscribeSpecialistsRefresh(
+  listener: (sessionId?: string) => void
+): Dispose {
+  refreshListeners.add(listener);
+  return () => {
+    refreshListeners.delete(listener);
+  };
+}
+
+export function notifySpecialistsRefresh(sessionId?: string): void {
+  for (const listener of refreshListeners) {
+    listener(sessionId);
+  }
+}
+
+export function clearSpecialistsRefreshListeners(): void {
+  refreshListeners.clear();
+}
+
+export function refreshListenerCount(): number {
+  return refreshListeners.size;
+}
+
+function isRevisionMismatch(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === 'invalid_input'
+  );
+}
+
 /** Deterministic FNV-1a 64-bit hex digest for optimistic state concurrency (no Node crypto needed in browser). */
 export function computeStateHash(memory: string, settingsJson: string): string {
   const input = `${memory}\u0000${settingsJson}`;
@@ -84,20 +125,42 @@ export function catalogKey(profileId: string): string {
   return `specialists/${profileId}`;
 }
 
-export async function loadCatalog(
-  host: Host
-): Promise<SpecialistsCatalogState> {
+async function readCatalogEntry(host: Host): Promise<{
+  state: SpecialistsCatalogState;
+  revision: number;
+}> {
   const entry = await host.storage.get<SpecialistsCatalogState>(
     catalogKey(host.context.profileId)
   );
-  return entry?.value ?? EMPTY_CATALOG;
+  return {
+    state: entry?.value ?? EMPTY_CATALOG,
+    revision: entry?.revision ?? 0,
+  };
+}
+
+export async function loadCatalog(
+  host: Host
+): Promise<SpecialistsCatalogState> {
+  const { state } = await readCatalogEntry(host);
+  return state;
 }
 
 export async function saveCatalog(
   host: Host,
-  state: SpecialistsCatalogState
+  state: SpecialistsCatalogState,
+  options?: { ifRevision?: number }
 ): Promise<SpecialistsCatalogState> {
-  await host.storage.set(catalogKey(host.context.profileId), state);
+  try {
+    await host.storage.set(catalogKey(host.context.profileId), state, options);
+  } catch (err) {
+    if (isRevisionMismatch(err)) {
+      throw new SpecialistError(
+        'STATE_CONFLICT',
+        'Specialists catalog changed concurrently'
+      );
+    }
+    throw err;
+  }
   return state;
 }
 
@@ -134,6 +197,12 @@ export async function createSpecialist(
     settingsJson?: string;
   }
 ): Promise<SpecialistRecord> {
+  const name = params.name.trim();
+  const role = params.role.trim();
+  const id = params.id.trim();
+  if (!id || !name || !role) {
+    throw new SpecialistError('INVALID_INPUT', 'Id, name, and role required');
+  }
   if (params.instructions.length > MAX_INSTRUCTIONS_CHARS) {
     throw new SpecialistError(
       'INVALID_INPUT',
@@ -145,29 +214,138 @@ export async function createSpecialist(
     throw new SpecialistError('MEMORY_FULL', 'Memory exceeds 3,000 characters');
   }
   const settingsJson = validateSettingsObject(params.settingsJson ?? '{}');
-  const catalog = await loadCatalog(host);
-  if (catalog.specialists.some((s) => s.id === params.id)) {
+  const { state: catalog, revision } = await readCatalogEntry(host);
+  if (catalog.specialists.some((s) => s.id === id)) {
     throw new SpecialistError(
       'STATE_CONFLICT',
-      `Specialist ${params.id} already exists`
+      `Specialist ${id} already exists`
     );
   }
   const record: SpecialistRecord = {
-    id: params.id,
+    id,
     profileId: host.context.profileId,
-    name: params.name,
-    role: params.role,
+    name,
+    role,
     instructions: params.instructions,
     memory,
     memoryHash: computeStateHash(memory, settingsJson),
     settingsJson,
     revision: 1,
   };
-  await saveCatalog(host, {
-    ...catalog,
-    specialists: [...catalog.specialists, record],
-  });
+  await saveCatalog(
+    host,
+    {
+      ...catalog,
+      specialists: [...catalog.specialists, record],
+    },
+    { ifRevision: revision }
+  );
+  notifySpecialistsRefresh();
   return record;
+}
+
+export async function updateSpecialist(
+  host: Host,
+  specialistId: string,
+  patch: {
+    name?: string;
+    role?: string;
+    instructions?: string;
+    memory?: string;
+    settingsJson?: string;
+    expectedRevision?: number;
+  }
+): Promise<SpecialistRecord> {
+  const { state: catalog, revision } = await readCatalogEntry(host);
+  const idx = catalog.specialists.findIndex((s) => s.id === specialistId);
+  if (idx < 0) {
+    throw new SpecialistError(
+      'NOT_FOUND',
+      `Specialist ${specialistId} not found`
+    );
+  }
+  const current = catalog.specialists[idx]!;
+  if (
+    patch.expectedRevision !== undefined &&
+    current.revision !== patch.expectedRevision
+  ) {
+    throw new SpecialistError(
+      'STATE_CONFLICT',
+      `Expected revision ${patch.expectedRevision}, actual ${current.revision}`
+    );
+  }
+  const nextName = patch.name !== undefined ? patch.name.trim() : current.name;
+  const nextRole = patch.role !== undefined ? patch.role.trim() : current.role;
+  if (!nextName || !nextRole) {
+    throw new SpecialistError('INVALID_INPUT', 'Name and role are required');
+  }
+  const nextInstructions =
+    patch.instructions !== undefined
+      ? patch.instructions
+      : current.instructions;
+  if (nextInstructions.length > MAX_INSTRUCTIONS_CHARS) {
+    throw new SpecialistError(
+      'INVALID_INPUT',
+      'Instructions exceed 4,096 characters'
+    );
+  }
+  const nextMemory = patch.memory !== undefined ? patch.memory : current.memory;
+  if (nextMemory.length > MAX_MEMORY_CHARS) {
+    throw new SpecialistError('MEMORY_FULL', 'Memory exceeds 3,000 characters');
+  }
+  const nextSettings =
+    patch.settingsJson !== undefined
+      ? validateSettingsObject(patch.settingsJson)
+      : current.settingsJson;
+
+  const updated: SpecialistRecord = {
+    ...current,
+    name: nextName,
+    role: nextRole,
+    instructions: nextInstructions,
+    memory: nextMemory,
+    settingsJson: nextSettings,
+    memoryHash: computeStateHash(nextMemory, nextSettings),
+    revision: current.revision + 1,
+  };
+  await saveCatalog(
+    host,
+    {
+      ...catalog,
+      specialists: catalog.specialists.map((item, i) =>
+        i === idx ? updated : item
+      ),
+    },
+    { ifRevision: revision }
+  );
+  notifySpecialistsRefresh();
+  return updated;
+}
+
+export async function deleteSpecialist(
+  host: Host,
+  specialistId: string
+): Promise<boolean> {
+  const { state: catalog, revision } = await readCatalogEntry(host);
+  const nextSpecialists = catalog.specialists.filter(
+    (item) => item.id !== specialistId
+  );
+  if (nextSpecialists.length === catalog.specialists.length) return false;
+  await saveCatalog(
+    host,
+    {
+      specialists: nextSpecialists,
+      projectLinks: catalog.projectLinks.filter(
+        (link) => link.specialistId !== specialistId
+      ),
+      sessionBindings: catalog.sessionBindings.filter(
+        (binding) => binding.specialistId !== specialistId
+      ),
+    },
+    { ifRevision: revision }
+  );
+  notifySpecialistsRefresh();
+  return true;
 }
 
 export async function linkProject(
@@ -176,7 +354,11 @@ export async function linkProject(
   projectId: string,
   role: ProjectLinkRole
 ): Promise<ProjectLink> {
-  const catalog = await loadCatalog(host);
+  const trimmedProject = projectId.trim();
+  if (!trimmedProject) {
+    throw new SpecialistError('INVALID_INPUT', 'Project id is required');
+  }
+  const { state: catalog, revision } = await readCatalogEntry(host);
   if (!catalog.specialists.some((s) => s.id === specialistId)) {
     throw new SpecialistError(
       'NOT_FOUND',
@@ -186,22 +368,27 @@ export async function linkProject(
   if (role === 'owner') {
     const existingOwner = catalog.projectLinks.find(
       (l) =>
-        l.projectId === projectId &&
+        l.projectId === trimmedProject &&
         l.role === 'owner' &&
         l.specialistId !== specialistId
     );
     if (existingOwner) {
       throw new SpecialistError(
         'PROJECT_ALREADY_OWNED',
-        `Project ${projectId} is already owned by ${existingOwner.specialistId}`
+        `Project ${trimmedProject} is already owned by ${existingOwner.specialistId}`
       );
     }
   }
   const filtered = catalog.projectLinks.filter(
-    (l) => !(l.specialistId === specialistId && l.projectId === projectId)
+    (l) => !(l.specialistId === specialistId && l.projectId === trimmedProject)
   );
-  const link: ProjectLink = { specialistId, projectId, role };
-  await saveCatalog(host, { ...catalog, projectLinks: [...filtered, link] });
+  const link: ProjectLink = { specialistId, projectId: trimmedProject, role };
+  await saveCatalog(
+    host,
+    { ...catalog, projectLinks: [...filtered, link] },
+    { ifRevision: revision }
+  );
+  notifySpecialistsRefresh();
   return link;
 }
 
@@ -211,14 +398,13 @@ export async function bindSession(
   sessionId: string,
   projectId?: string
 ): Promise<SessionBinding> {
-  const catalog = await loadCatalog(host);
+  const { state: catalog, revision } = await readCatalogEntry(host);
   if (!catalog.specialists.some((s) => s.id === specialistId)) {
     throw new SpecialistError(
       'NOT_FOUND',
       `Specialist ${specialistId} not found`
     );
   }
-  // Enforce invariant: one specialist per session (re-binding moves the session).
   const others = catalog.sessionBindings.filter(
     (b) => b.sessionId !== sessionId
   );
@@ -231,11 +417,27 @@ export async function bindSession(
     projectId,
     position: nextPosition,
   };
-  await saveCatalog(host, {
-    ...catalog,
-    sessionBindings: [...others, binding],
-  });
+  await saveCatalog(
+    host,
+    {
+      ...catalog,
+      sessionBindings: [...others, binding],
+    },
+    { ifRevision: revision }
+  );
+  notifySpecialistsRefresh(sessionId);
   return binding;
+}
+
+export function getActiveSpecialistForSession(
+  catalog: SpecialistsCatalogState,
+  sessionId: string
+): SpecialistRecord | undefined {
+  const binding = catalog.sessionBindings.find(
+    (b) => b.sessionId === sessionId
+  );
+  if (!binding) return undefined;
+  return catalog.specialists.find((s) => s.id === binding.specialistId);
 }
 
 export function listSpecialistSessions(
@@ -310,14 +512,14 @@ export async function updateBoundSpecialistState(
   host: Host,
   callerSessionId: string,
   args: {
-    specialistId?: string; // explicitly ignored!
+    specialistId?: string;
     appendMemory?: string;
     replaceMemory?: string;
     expectedHash?: string;
     settingsJson?: string;
   }
 ): Promise<SpecialistRecord> {
-  const catalog = await loadCatalog(host);
+  const { state: catalog, revision } = await readCatalogEntry(host);
   const binding = catalog.sessionBindings.find(
     (b) => b.sessionId === callerSessionId
   );
@@ -369,7 +571,12 @@ export async function updateBoundSpecialistState(
     revision: current.revision + 1,
   };
   const nextList = catalog.specialists.map((s, i) => (i === idx ? updated : s));
-  await saveCatalog(host, { ...catalog, specialists: nextList });
+  await saveCatalog(
+    host,
+    { ...catalog, specialists: nextList },
+    { ifRevision: revision }
+  );
+  notifySpecialistsRefresh(callerSessionId);
   return updated;
 }
 
@@ -378,13 +585,7 @@ export function buildPromptContribution(
   catalog: SpecialistsCatalogState,
   sessionId: string
 ): string | null {
-  const binding = catalog.sessionBindings.find(
-    (b) => b.sessionId === sessionId
-  );
-  if (!binding) return null;
-  const specialist = catalog.specialists.find(
-    (s) => s.id === binding.specialistId
-  );
+  const specialist = getActiveSpecialistForSession(catalog, sessionId);
   if (!specialist) return null;
   const sections = [
     `Specialist: ${specialist.name} (${specialist.role})`,

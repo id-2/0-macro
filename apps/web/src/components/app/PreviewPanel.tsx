@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import type { BlockOrchestrator } from '@core/orchestrator';
@@ -64,6 +65,8 @@ export type PreviewFrameProps = {
   locationKey?: Accessor<unknown>;
   /** While positive, focus may move into the preview. */
   focusRequest?: number;
+  /** Optional block identifier passed to `browser-toolbar-action` contributors. */
+  blockId?: string;
   children: JSX.Element;
 };
 
@@ -119,7 +122,17 @@ export function PreviewFrame(props: PreviewFrameProps) {
         <Show when={!props.hideHeader}>
           <SplitHeaderScope.TopBar leading={props.headerLeading} />
         </Show>
-        <SplitHeaderScope.Toolbar />
+        <div class="flex items-center">
+          <div class="min-w-0 flex-1">
+            <SplitHeaderScope.Toolbar />
+          </div>
+          <div class="flex shrink-0 items-center gap-1 pr-2 empty:hidden">
+            <AdditiveSlot
+              slot="browser-toolbar-action"
+              props={{ blockId: props.blockId }}
+            />
+          </div>
+        </div>
         <div class="min-h-0 flex-1">
           <Suspense
             fallback={
@@ -225,6 +238,7 @@ function PreviewBlock(
       headerLeading={props.headerLeading}
       locationKey={navigation}
       focusRequest={props.focusRequest}
+      blockId={props.target.blockId}
     >
       <PreviewPanelContext
         previewTarget={props.target}

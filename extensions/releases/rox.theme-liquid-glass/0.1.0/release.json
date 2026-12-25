@@ -1,0 +1,69 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "e9003906e852b091ce255931f5a069104f68c3c71c34e49d68249e73fc950593",
+    "size": 7002,
+    "unpackedSize": 23678
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:7b209aa0e5f092110f1b713d143c409fa5f82b9e1f281a40e15ab801470c3b63",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extThemeLiquidGlass.ts",
+      "sha256": "0c9d1b4ab3877bd73015d5d0a2fce86a22f32c595f679f51796c315af5f259b1",
+      "size": 1190
+    },
+    {
+      "path": "locale/ru/ext-theme-liquid-glass.json",
+      "sha256": "d21ef41ff3474b77b21325eea59b9eb62107194b341e376c21daab9d92399134",
+      "size": 1736
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "f6ceaf43a4fff45d2b89851cc59402cc4d0ce92169ecde74b68715518e4d32f8",
+      "size": 351
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "3860e1b36474ef5cf855f636389cd9177e8876f002c073bfb499380f5f6bce79",
+      "size": 5210
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "4137b7afb898f79be0e9dfda2b4efee914f2cd2baa1f17b87137d6f38fc03d61",
+      "size": 3238
+    },
+    {
+      "path": "web/theme-liquid-glass.test.tsx",
+      "sha256": "1a80571325d48cfa272081308746f0ecbbbd5b88ff8401d4cf5271cad88bf0ce",
+      "size": 5636
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "a85d674ee030a4b56f568cddde8d93f4758558ef5f59540013a3466f09db4401",
+      "size": 6317
+    }
+  ],
+  "id": "rox.theme-liquid-glass",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

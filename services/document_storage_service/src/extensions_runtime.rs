@@ -25,10 +25,7 @@ use bots_core::browser_access::{
     ports::{BrowserAccessRepo, BrowserNotices, TakeoverAsk},
 };
 use chrono::{DateTime, Utc};
-use extension_packages::activity_board::{
-    ActivityBoard, ActivityBoardHost, BoardColumn, BoardEngine, ExecutorHealth, GroupBy,
-    SessionActivity,
-};
+use extension_packages::activity_board::{ActivityBoardHost, BoardEngine, GroupBy};
 use extension_packages::agent_browser::{
     self, ACCESS_CHANGED, LoginState, OWNER_AWAY, OwnerAsk, ROX_HOST, SessionAccess, Visit,
 };
@@ -38,20 +35,25 @@ use extension_packages::agent_graph::{
     TaskSnapshot as GraphTaskSnapshot,
 };
 use extension_packages::agent_traces::{
-    AgentTraces, EventDelivery as TracesEventDelivery, Host as AgentTracesHost,
-    JournalEntry as TracesJournalEntry, SessionSnapshot as TracesSessionSnapshot,
-    Stored as TracesStored, scrub_text,
+    Host as AgentTracesHost, JournalEntry as TracesJournalEntry,
+    SessionSnapshot as TracesSessionSnapshot, Stored as TracesStored, scrub_text,
 };
 use extension_packages::work_cost::{
     ModelRate, PricingTable, SessionEdge, TokenUsage, UsageCall, WorkCost, WorkCostCache,
     WorkCostHost,
 };
+use extensions::compose::Platform;
+use extensions::domain::authority::capability::{Capability, ObjectKind, Target};
+use extensions::domain::authority::decide::{Authorized, Decision, DenyCode};
+use extensions::domain::authority::ids::{PackageId, TeamId};
+use extensions::domain::authority::model::{Actor, ActorKind, AuthorityError};
 use kafka_util::{InitialOffset, KafkaEventConsumer, Ungrouped};
 use rdkafka::message::Message as _;
 use rox_authorization_core::{models::CredentialAttribution, ports::RoxAuthorizationService};
 use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly};
 use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventConsumerService};
 use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
@@ -655,6 +657,441 @@ struct BrokerCallResponse {
     value: Value,
 }
 
+pub(crate) fn deny_code_to_runtime_error(code: DenyCode, capability: Capability) -> RuntimeError {
+    let cap_str = capability.as_str();
+    match code {
+        DenyCode::NotInstalled => RuntimeError::new(StatusCode::CONFLICT, "not_installed"),
+        DenyCode::Deactivated => RuntimeError::new(StatusCode::CONFLICT, "deactivated"),
+        DenyCode::CapabilityUnavailable => {
+            RuntimeError::new(StatusCode::CONFLICT, "capability_unavailable")
+        }
+        DenyCode::PolicyDenied => RuntimeError {
+            status: StatusCode::FORBIDDEN,
+            code: "policy_denied",
+            capability: Some(cap_str.to_owned()),
+        },
+        DenyCode::PermissionDenied => RuntimeError::permission_denied(cap_str),
+        DenyCode::PermissionRevoked => RuntimeError {
+            status: StatusCode::FORBIDDEN,
+            code: "permission_revoked",
+            capability: Some(cap_str.to_owned()),
+        },
+        DenyCode::Forbidden => RuntimeError::new(StatusCode::FORBIDDEN, "forbidden"),
+    }
+}
+
+pub(crate) fn authority_error_to_runtime_error(err: AuthorityError) -> RuntimeError {
+    let status = match err {
+        AuthorityError::InvalidInput => StatusCode::BAD_REQUEST,
+        AuthorityError::NotFound => StatusCode::NOT_FOUND,
+        AuthorityError::QuotaExceeded => StatusCode::TOO_MANY_REQUESTS,
+        AuthorityError::HostUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+        AuthorityError::NotInstalled
+        | AuthorityError::PlanStale
+        | AuthorityError::PlanExpired
+        | AuthorityError::IdempotencyKeyReused
+        | AuthorityError::ResourceBusy { .. }
+        | AuthorityError::LeaseStale
+        | AuthorityError::Cancelled => StatusCode::CONFLICT,
+        AuthorityError::Forbidden
+        | AuthorityError::ProgramCannotConsent
+        | AuthorityError::ConsentMissing
+        | AuthorityError::PolicyDenied
+        | AuthorityError::PermissionDenied => StatusCode::FORBIDDEN,
+    };
+    RuntimeError::new(status, err.code())
+}
+
+pub(crate) async fn profile_team_id(
+    pool: &PgPool,
+    profile_id: Uuid,
+) -> Result<Option<TeamId>, RuntimeError> {
+    let team_id = sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT team_id FROM extension_profiles WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(profile_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(RuntimeError::db)?
+    .flatten();
+    Ok(team_id.map(TeamId))
+}
+
+pub(crate) async fn resolve_session_target(
+    pool: &PgPool,
+    profile_id: Uuid,
+    session_id: Uuid,
+) -> Result<Target, RuntimeError> {
+    let project_id = sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT src.project_id
+         FROM agent_session s
+         LEFT JOIN agent_session_source src ON src.id = s.source_id
+         WHERE s.id = $1",
+    )
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(RuntimeError::db)?
+    .flatten();
+    let entity_team = sqlx::query_scalar::<_, String>(
+        "SELECT ea.source_id
+         FROM entity_access ea
+         WHERE ea.entity_id = $1 AND ea.entity_type = 'agent_session'
+           AND ea.source_type = 'team'::entity_access_source_type
+         LIMIT 1",
+    )
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(RuntimeError::db)?
+    .and_then(|s| Uuid::parse_str(&s).ok())
+    .map(TeamId);
+    let team = match entity_team {
+        Some(t) => Some(t),
+        None => profile_team_id(pool, profile_id).await?,
+    };
+    Ok(Target::Entity {
+        object: ObjectKind::AgentSession,
+        id: session_id.to_string(),
+        project: project_id,
+        team,
+    })
+}
+
+pub(crate) async fn resolve_document_target(
+    pool: &PgPool,
+    profile_id: Uuid,
+    object: ObjectKind,
+    doc_id: &str,
+) -> Result<Target, RuntimeError> {
+    let project_id = sqlx::query_scalar::<_, Option<String>>(
+        r#"SELECT d."projectId" FROM "Document" d WHERE d.id = $1 AND d."deletedAt" IS NULL"#,
+    )
+    .bind(doc_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(RuntimeError::db)?
+    .flatten()
+    .and_then(|s| Uuid::parse_str(&s).ok());
+    let entity_team = if let Ok(doc_uuid) = Uuid::parse_str(doc_id) {
+        sqlx::query_scalar::<_, String>(
+            "SELECT ea.source_id
+             FROM entity_access ea
+             WHERE ea.entity_id = $1 AND ea.entity_type = 'document'
+               AND ea.source_type = 'team'::entity_access_source_type
+             LIMIT 1",
+        )
+        .bind(doc_uuid)
+        .fetch_optional(pool)
+        .await
+        .map_err(RuntimeError::db)?
+        .and_then(|s| Uuid::parse_str(&s).ok())
+        .map(TeamId)
+    } else {
+        None
+    };
+    let team = match entity_team {
+        Some(t) => Some(t),
+        None => profile_team_id(pool, profile_id).await?,
+    };
+    Ok(Target::Entity {
+        object,
+        id: doc_id.to_owned(),
+        project: project_id,
+        team,
+    })
+}
+
+pub(crate) async fn authorize_call(
+    platform: &Platform,
+    user_id: &str,
+    package_id: &str,
+    capability: Capability,
+    target: &Target,
+) -> Result<Authorized, RuntimeError> {
+    let user = RoxUserIdStr::parse_from_str(user_id)
+        .map(CowLike::into_owned)
+        .map_err(|_| RuntimeError::new(StatusCode::FORBIDDEN, "forbidden"))?;
+    let package = PackageId::parse(package_id).map_err(crate::extensions_host_calls::error_code)?;
+    let actor = Actor {
+        user,
+        kind: ActorKind::PersonInSession,
+        session: None,
+        operation: None,
+    };
+    let decision = platform
+        .broker()
+        .decide(&actor, &package, capability, target)
+        .await
+        .map_err(authority_error_to_runtime_error)?;
+    match decision {
+        Decision::Allow(proof) => Ok(*proof),
+        Decision::Deny(denial) => Err(deny_code_to_runtime_error(denial.code, capability)),
+    }
+}
+
+async fn authorize_empty_collection_probe(
+    platform: &Platform,
+    pool: &PgPool,
+    profile_id: Uuid,
+    user_id: &str,
+    package_id: &str,
+    capability: Capability,
+    object: ObjectKind,
+) -> Result<(), RuntimeError> {
+    let team = profile_team_id(pool, profile_id).await?;
+    let sentinel = Target::Entity {
+        object,
+        id: profile_id.to_string(),
+        project: None,
+        team,
+    };
+    match authorize_call(platform, user_id, package_id, capability, &sentinel).await {
+        Ok(_) => Ok(()),
+        // On an empty list there is no concrete entity for caller-rights lookup, so Forbidden
+        // after install, availability, policy, and grant checks all passed yields an empty list.
+        Err(err) if err.code == "forbidden" => Ok(()),
+        Err(err) => Err(err),
+    }
+}
+
+async fn authorize_dispatcher_method(
+    pool: &PgPool,
+    platform: &Platform,
+    profile_id: Uuid,
+    package_id: &str,
+    user_id: &str,
+    method: &str,
+    args: &[Value],
+) -> Result<(), RuntimeError> {
+    let profile_team = profile_team_id(pool, profile_id).await?;
+    match method {
+        "documents.read" => {
+            let doc_id = args
+                .first()
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let target =
+                resolve_document_target(pool, profile_id, ObjectKind::Document, doc_id).await?;
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::DocumentsRead,
+                &target,
+            )
+            .await?;
+        }
+        "documents.write" => {
+            let doc_id = args
+                .first()
+                .and_then(|v| v.get("documentId"))
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let target =
+                resolve_document_target(pool, profile_id, ObjectKind::Document, doc_id).await?;
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::DocumentsWrite,
+                &target,
+            )
+            .await?;
+        }
+        "tasks.update" => {
+            let task_id = args
+                .first()
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let target =
+                resolve_document_target(pool, profile_id, ObjectKind::Task, task_id).await?;
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::TasksWrite,
+                &target,
+            )
+            .await?;
+        }
+        "messages.post" => {
+            let channel_id = args
+                .first()
+                .and_then(|v| v.get("discussionId"))
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let target = Target::Entity {
+                object: ObjectKind::Channel,
+                id: channel_id.to_owned(),
+                project: None,
+                team: profile_team,
+            };
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::MessagesWrite,
+                &target,
+            )
+            .await?;
+        }
+        "memory.read" => {
+            let project_id = args
+                .first()
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let target = Target::Entity {
+                object: ObjectKind::Project,
+                id: project_id.to_owned(),
+                project: Uuid::parse_str(project_id).ok(),
+                team: profile_team,
+            };
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::MemoryRead,
+                &target,
+            )
+            .await?;
+        }
+        "memory.write" => {
+            let project_id = args
+                .first()
+                .and_then(|v| v.get("projectId"))
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let target = Target::Entity {
+                object: ObjectKind::Project,
+                id: project_id.to_owned(),
+                project: Uuid::parse_str(project_id).ok(),
+                team: profile_team,
+            };
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::MemoryWrite,
+                &target,
+            )
+            .await?;
+        }
+        "runtimes.status" => {
+            let team_str = args
+                .first()
+                .and_then(Value::as_str)
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let team_id = Uuid::parse_str(team_str)
+                .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
+            let target = Target::Entity {
+                object: ObjectKind::Project,
+                id: team_id.to_string(),
+                project: None,
+                team: Some(TeamId(team_id)),
+            };
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::RuntimesRead,
+                &target,
+            )
+            .await?;
+        }
+        "sessions.plan" => {
+            let sid_str = args
+                .first()
+                .and_then(Value::as_str)
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let sid = Uuid::parse_str(sid_str)
+                .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
+            let target = resolve_session_target(pool, profile_id, sid).await?;
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::SessionsRead,
+                &target,
+            )
+            .await?;
+        }
+        "sessions.search" => {
+            let candidates = load_visible_sessions_json(pool, user_id, 1, None).await?;
+            if let Some(first) = candidates.first()
+                && let Some(sid_str) = first.pointer("/ref/id").and_then(Value::as_str)
+                && let Ok(sid) = Uuid::parse_str(sid_str)
+            {
+                let target = resolve_session_target(pool, profile_id, sid).await?;
+                authorize_call(
+                    platform,
+                    user_id,
+                    package_id,
+                    Capability::SessionsRead,
+                    &target,
+                )
+                .await?;
+            } else {
+                authorize_empty_collection_probe(
+                    platform,
+                    pool,
+                    profile_id,
+                    user_id,
+                    package_id,
+                    Capability::SessionsRead,
+                    ObjectKind::AgentSession,
+                )
+                .await?;
+            }
+        }
+        "sessions.rename" => {
+            let sid_str = args
+                .first()
+                .and_then(|v| v.get("sessionId"))
+                .and_then(Value::as_str)
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let sid = Uuid::parse_str(sid_str)
+                .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
+            let target = resolve_session_target(pool, profile_id, sid).await?;
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::SessionsWrite,
+                &target,
+            )
+            .await?;
+        }
+        "sessions.share" | "sessions.revokeShare" => {
+            let sid_str = args
+                .first()
+                .and_then(|v| v.get("sessionId"))
+                .and_then(Value::as_str)
+                .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let sid = Uuid::parse_str(sid_str)
+                .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
+            let target = resolve_session_target(pool, profile_id, sid).await?;
+            authorize_call(
+                platform,
+                user_id,
+                package_id,
+                Capability::SessionsShare,
+                &target,
+            )
+            .await?;
+        }
+        // `model.complete` already goes through `Platform::model_mediator` -> `Broker::decide`.
+        _ => {}
+    }
+    Ok(())
+}
+
 async fn handle_broker_call<A: RoxAuthorizationService>(
     State(state): State<ExtensionRuntimeState<A>>,
     user: RoxAuthorizationExtractor<A, UserOnly>,
@@ -663,16 +1100,10 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
 ) -> Result<Json<BrokerCallResponse>, RuntimeError> {
     let user_id = require_person(user)?;
     verify_live_install(&state.pool, profile, &package, body.install_id, &user_id).await?;
+    let platform = state.host_calls.platform.as_ref();
 
     let value = match body.method.as_str() {
         "sessions.get" => {
-            check_install_grant(
-                &state.pool,
-                body.install_id,
-                &["sessions.read"],
-                "sessions.read",
-            )
-            .await?;
             let sid_str = body
                 .args
                 .first()
@@ -680,19 +1111,19 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
             let sid = Uuid::parse_str(sid_str)
                 .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
-            if !has_session_access(&state.pool, sid, &user_id).await? {
-                return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
-            }
+            let target = resolve_session_target(&state.pool, profile, sid).await?;
+            let proof = authorize_call(
+                platform,
+                &user_id,
+                &package,
+                Capability::SessionsRead,
+                &target,
+            )
+            .await?;
+            state.host_calls.verify_proof_current(&proof).await?;
             load_session_snapshot_json(&state.pool, sid).await?
         }
         "sessions.list" => {
-            check_install_grant(
-                &state.pool,
-                body.install_id,
-                &["sessions.read"],
-                "sessions.read",
-            )
-            .await?;
             let limit = body
                 .args
                 .first()
@@ -706,19 +1137,70 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                 .and_then(|v| v.get("status"))
                 .and_then(Value::as_str)
                 .map(str::to_owned);
-            let rows =
-                load_visible_sessions_json(&state.pool, &user_id, limit, status_filter.as_deref())
-                    .await?;
-            Value::Array(rows)
-        }
-        "sessions.journal" => {
-            check_install_grant(
+            let task_id_filter = body
+                .args
+                .first()
+                .and_then(|v| v.get("taskId"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned);
+            let candidates = crate::extensions_broker_calls::load_visible_sessions_filtered_json(
                 &state.pool,
-                body.install_id,
-                &["sessions.read"],
-                "sessions.read",
+                &user_id,
+                limit,
+                status_filter.as_deref(),
+                task_id_filter.as_deref(),
             )
             .await?;
+            if candidates.is_empty() {
+                authorize_empty_collection_probe(
+                    platform,
+                    &state.pool,
+                    profile,
+                    &user_id,
+                    &package,
+                    Capability::SessionsRead,
+                    ObjectKind::AgentSession,
+                )
+                .await?;
+                Value::Array(Vec::new())
+            } else {
+                let mut rows = Vec::with_capacity(candidates.len());
+                let mut last_err: Option<RuntimeError> = None;
+                for row in candidates {
+                    let Some(sid_str) = row.pointer("/ref/id").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    let Ok(sid) = Uuid::parse_str(sid_str) else {
+                        continue;
+                    };
+                    let target = resolve_session_target(&state.pool, profile, sid).await?;
+                    match authorize_call(
+                        platform,
+                        &user_id,
+                        &package,
+                        Capability::SessionsRead,
+                        &target,
+                    )
+                    .await
+                    {
+                        Ok(_) => rows.push(row),
+                        Err(err) if err.code == "permission_denied" || err.code == "forbidden" => {
+                            last_err = Some(err);
+                        }
+                        Err(err) => return Err(err),
+                    }
+                }
+                if rows.is_empty()
+                    && let Some(err) = last_err
+                {
+                    return Err(err);
+                }
+                Value::Array(rows)
+            }
+        }
+        "sessions.journal" => {
             let sid_str = body
                 .args
                 .first()
@@ -726,22 +1208,22 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
             let sid = Uuid::parse_str(sid_str)
                 .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
-            if !has_session_access(&state.pool, sid, &user_id).await? {
-                return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
-            }
+            let target = resolve_session_target(&state.pool, profile, sid).await?;
+            let proof = authorize_call(
+                platform,
+                &user_id,
+                &package,
+                Capability::SessionsRead,
+                &target,
+            )
+            .await?;
+            state.host_calls.verify_proof_current(&proof).await?;
             let entries = load_projected_journal(&state.pool, sid).await?;
             serde_json::to_value(entries).map_err(|_| {
                 RuntimeError::new(StatusCode::INTERNAL_SERVER_ERROR, "host_unavailable")
             })?
         }
         "sessions.cost" => {
-            check_install_grant(
-                &state.pool,
-                body.install_id,
-                &["usage.read", "sessions.read"],
-                "usage.read",
-            )
-            .await?;
             let sid_str = body
                 .args
                 .first()
@@ -749,9 +1231,25 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
             let sid = Uuid::parse_str(sid_str)
                 .map_err(|_| RuntimeError::new(StatusCode::NOT_FOUND, "not_found"))?;
-            if !has_session_access(&state.pool, sid, &user_id).await? {
-                return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
-            }
+            let target = resolve_session_target(&state.pool, profile, sid).await?;
+            let proof =
+                match authorize_call(platform, &user_id, &package, Capability::UsageRead, &target)
+                    .await
+                {
+                    Ok(proof) => proof,
+                    Err(err) if err.code == "permission_denied" => {
+                        authorize_call(
+                            platform,
+                            &user_id,
+                            &package,
+                            Capability::SessionsRead,
+                            &target,
+                        )
+                        .await?
+                    }
+                    Err(err) => return Err(err),
+                };
+            state.host_calls.verify_proof_current(&proof).await?;
             let row = sqlx::query(
                 "SELECT COALESCE(SUM(total), 0)::double precision AS total, COUNT(*)::bigint AS rows
                  FROM ai_usage
@@ -770,18 +1268,20 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
             })
         }
         "tasks.get" => {
-            check_install_grant(&state.pool, body.install_id, &["tasks.read"], "tasks.read")
-                .await?;
             let tid_str = body
                 .args
                 .first()
                 .and_then(Value::as_str)
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let target =
+                resolve_document_target(&state.pool, profile, ObjectKind::Task, tid_str).await?;
+            let proof =
+                authorize_call(platform, &user_id, &package, Capability::TasksRead, &target)
+                    .await?;
+            state.host_calls.verify_proof_current(&proof).await?;
             load_task_snapshot_json(&state.pool, tid_str, &user_id).await?
         }
         "tasks.list" => {
-            check_install_grant(&state.pool, body.install_id, &["tasks.read"], "tasks.read")
-                .await?;
             let limit = body
                 .args
                 .first()
@@ -789,21 +1289,92 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                 .and_then(Value::as_i64)
                 .unwrap_or(50)
                 .clamp(1, 100);
-            let rows = load_visible_tasks_json(&state.pool, &user_id, limit).await?;
-            Value::Array(rows)
+            let candidates = load_visible_tasks_json(&state.pool, &user_id, limit).await?;
+            if candidates.is_empty() {
+                authorize_empty_collection_probe(
+                    platform,
+                    &state.pool,
+                    profile,
+                    &user_id,
+                    &package,
+                    Capability::TasksRead,
+                    ObjectKind::Task,
+                )
+                .await?;
+                Value::Array(Vec::new())
+            } else {
+                let mut rows = Vec::with_capacity(candidates.len());
+                let mut last_err: Option<RuntimeError> = None;
+                for row in candidates {
+                    let Some(tid_str) = row.pointer("/ref/id").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    let target =
+                        resolve_document_target(&state.pool, profile, ObjectKind::Task, tid_str)
+                            .await?;
+                    match authorize_call(
+                        platform,
+                        &user_id,
+                        &package,
+                        Capability::TasksRead,
+                        &target,
+                    )
+                    .await
+                    {
+                        Ok(_) => rows.push(row),
+                        Err(err) if err.code == "permission_denied" || err.code == "forbidden" => {
+                            last_err = Some(err);
+                        }
+                        Err(err) => return Err(err),
+                    }
+                }
+                if rows.is_empty()
+                    && let Some(err) = last_err
+                {
+                    return Err(err);
+                }
+                Value::Array(rows)
+            }
         }
-        _ => crate::extensions_dispatcher::handle_extended_broker_call(
-            &state.pool,
-            &state.host_calls,
-            profile,
-            &package,
-            body.install_id,
-            &user_id,
-            &body.method,
-            &body.args,
-        )
-        .await?
-        .ok_or_else(|| RuntimeError::new(StatusCode::CONFLICT, "capability_unavailable"))?,
+        other => {
+            if let Some(value) = crate::extensions_broker_calls::handle_broker_extension(
+                &state.pool,
+                &state.host_calls,
+                profile,
+                &package,
+                body.install_id,
+                &user_id,
+                other,
+                &body.args,
+            )
+            .await?
+            {
+                value
+            } else {
+                authorize_dispatcher_method(
+                    &state.pool,
+                    platform,
+                    profile,
+                    &package,
+                    &user_id,
+                    other,
+                    &body.args,
+                )
+                .await?;
+                crate::extensions_dispatcher::handle_extended_broker_call(
+                    &state.pool,
+                    &state.host_calls,
+                    profile,
+                    &package,
+                    body.install_id,
+                    &user_id,
+                    other,
+                    &body.args,
+                )
+                .await?
+                .ok_or_else(|| RuntimeError::new(StatusCode::CONFLICT, "capability_unavailable"))?
+            }
+        }
     };
 
     Ok(Json(BrokerCallResponse { value }))
@@ -863,7 +1434,7 @@ pub(crate) async fn load_session_snapshot_json(
     Ok(row_to_session_snapshot_json(&row))
 }
 
-fn row_to_session_snapshot_json(row: &sqlx::postgres::PgRow) -> Value {
+pub(crate) fn row_to_session_snapshot_json(row: &sqlx::postgres::PgRow) -> Value {
     let id: Uuid = row.try_get("id").unwrap_or_default();
     let name: Option<String> = row.try_get("name").ok().flatten();
     let status: String = row
@@ -1640,6 +2211,14 @@ async fn process_lifecycle_event(
     let session_uuid = identity.session_id.as_uuid();
     let session_id = session_uuid.to_string();
 
+    if let Err(err) =
+        crate::extensions_events_scheduler::GenericEventDispatcher::with_default_handlers(None)
+            .dispatch_lifecycle_event(pool, *event_id, event)
+            .await
+    {
+        tracing::warn!(?err, %session_id, "generic extension event dispatcher failed");
+    }
+
     let installs = sqlx::query(
         "SELECT i.id AS install_id, i.profile_id, i.package_id
          FROM extension_installs i
@@ -1650,12 +2229,7 @@ async fn process_lifecycle_event(
            AND i.package_id = ANY($2)",
     )
     .bind(owner_id)
-    .bind(&[
-        extension_packages::work_cost::PACKAGE_ID,
-        extension_packages::agent_graph::PACKAGE_ID,
-        extension_packages::agent_traces::PACKAGE_ID,
-        extension_packages::activity_board::PACKAGE_ID,
-    ])
+    .bind(&[extension_packages::agent_graph::PACKAGE_ID])
     .fetch_all(pool)
     .await?;
 
@@ -1668,109 +2242,32 @@ async fn process_lifecycle_event(
     };
 
     for row in installs {
-        let install_id: Uuid = row.try_get("install_id")?;
+        let _install_id: Uuid = row.try_get("install_id")?;
         let profile_id: Uuid = row.try_get("profile_id")?;
         let package_id: String = row.try_get("package_id")?;
 
-        match package_id.as_str() {
-            extension_packages::work_cost::PACKAGE_ID => {
-                if matches!(
-                    event,
-                    AgentSessionLifecycleEvent::TurnEnded(_)
-                        | AgentSessionLifecycleEvent::Settled(_)
-                ) {
-                    if let Err(err) = compute_and_store_work_cost_report(
-                        pool,
-                        profile_id,
-                        install_id,
-                        owner_id,
-                        session_uuid,
-                    )
-                    .await
-                    {
-                        tracing::warn!(?err, %session_id, "work-cost background compute failed");
+        if package_id == extension_packages::agent_graph::PACKAGE_ID {
+            let host = PgGraphHost {
+                pool: pool.clone(),
+                profile_id,
+                user_id: owner_id.to_owned(),
+            };
+            let delivery = GraphEventDelivery {
+                event_id: event_id.to_string(),
+                name: event_name.to_owned(),
+                occurred_at: Utc::now().to_rfc3339(),
+                payload: json!({
+                    "sessionId": session_id,
+                    "status": match event {
+                        AgentSessionLifecycleEvent::TurnStarted(_) => "running",
+                        AgentSessionLifecycleEvent::TurnEnded(_) | AgentSessionLifecycleEvent::Settled(_) => "done",
+                        _ => "idle",
                     }
-                }
+                }),
+            };
+            if let Err(err) = AgentGraph::on_event(&host, delivery).await {
+                tracing::warn!(?err, %session_id, "agent-graph background handler failed");
             }
-            extension_packages::agent_graph::PACKAGE_ID => {
-                let host = PgGraphHost {
-                    pool: pool.clone(),
-                    profile_id,
-                    user_id: owner_id.to_owned(),
-                };
-                let delivery = GraphEventDelivery {
-                    event_id: event_id.to_string(),
-                    name: event_name.to_owned(),
-                    occurred_at: Utc::now().to_rfc3339(),
-                    payload: json!({
-                        "sessionId": session_id,
-                        "status": match event {
-                            AgentSessionLifecycleEvent::TurnStarted(_) => "running",
-                            AgentSessionLifecycleEvent::TurnEnded(_) | AgentSessionLifecycleEvent::Settled(_) => "done",
-                            _ => "idle",
-                        }
-                    }),
-                };
-                if let Err(err) = AgentGraph::on_event(&host, delivery).await {
-                    tracing::warn!(?err, %session_id, "agent-graph background handler failed");
-                }
-            }
-            extension_packages::agent_traces::PACKAGE_ID => {
-                if matches!(
-                    event,
-                    AgentSessionLifecycleEvent::TurnEnded(_)
-                        | AgentSessionLifecycleEvent::Settled(_)
-                ) {
-                    let host = PgTracesHost {
-                        pool: pool.clone(),
-                        profile_id,
-                        install_id,
-                        user_id: owner_id.to_owned(),
-                    };
-                    let delivery = TracesEventDelivery {
-                        event_id: event_id.to_string(),
-                        name: "session.turn-finished".to_owned(),
-                        payload: json!({ "sessionId": session_id }),
-                    };
-                    if let Err(err) = AgentTraces::on_event(&host, delivery).await {
-                        tracing::warn!(?err, %session_id, "agent-traces background handler failed");
-                    }
-                }
-            }
-            extension_packages::activity_board::PACKAGE_ID => {
-                let engine = BoardEngine::default();
-                let column = match event {
-                    AgentSessionLifecycleEvent::TurnStarted(_) => BoardColumn::Working,
-                    AgentSessionLifecycleEvent::WaitingForInput(_) => BoardColumn::Attention,
-                    AgentSessionLifecycleEvent::TurnEnded(meta) if meta.stop_reason == "error" => {
-                        BoardColumn::Failed
-                    }
-                    AgentSessionLifecycleEvent::TurnEnded(_)
-                    | AgentSessionLifecycleEvent::Settled(_) => BoardColumn::Completed,
-                    _ => BoardColumn::Working,
-                };
-                let board_host = PgActivityBoardHost {
-                    now_ms: Utc::now().timestamp_millis(),
-                    engine,
-                };
-                let _ = ActivityBoard::on_event(
-                    &board_host,
-                    &event_id.to_string(),
-                    SessionActivity {
-                        session_id: session_id.clone(),
-                        project_id: "default".to_owned(),
-                        project_name: "Rox".to_owned(),
-                        title: identity.session_name.clone(),
-                        executor_id: "rox-inmem".to_owned(),
-                        executor_health: ExecutorHealth::Connected,
-                        column,
-                        attention_reason: None,
-                        completed_at_ms: None,
-                        sequence: 1,
-                    },
-                );
-            }
-            _ => {}
         }
     }
     Ok(())

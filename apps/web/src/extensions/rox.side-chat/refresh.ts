@@ -6,6 +6,8 @@ export interface ActiveSidePane {
   readonly childId: string;
   readonly branchMessageId: string;
   readonly title: string;
+  readonly upToTurn?: number;
+  readonly copiedTurns?: number;
 }
 
 type Listener = (sourceId: string) => void;

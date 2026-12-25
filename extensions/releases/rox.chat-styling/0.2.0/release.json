@@ -1,0 +1,71 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "e94ffdda666297acd7333cc5a394fd6ffe4a872d3b72cc6588949987e72c86cc",
+    "size": 10434,
+    "unpackedSize": 42590
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:267a12a41595504afcd07eaab0c1650d119cb6ed6e9761138cdbeabd591bbd0b",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extChatStyling.ts",
+      "sha256": "74a517de4422537797ceabe3ba2a476b0d0cd62c02569fbc3b7be13045a0760b",
+      "size": 2439
+    },
+    {
+      "path": "locale/ru/ext-chat-styling.json",
+      "sha256": "9445053790109c6da4df3b1cd405cd3074d1ce084fcb81cc187e53735db3e1ae",
+      "size": 3677
+    },
+    {
+      "path": "web/chat-styling.test.tsx",
+      "sha256": "52af5ee08c520c65a77dbba1ac914bdf28b9d5857e3cef3a4bfa3f438de3314d",
+      "size": 8168
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "44b3a994fb0abac22f1023678b5becd3900c5d0d8cd77439f84bb83791de61ab",
+      "size": 1833
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "58a7608797acf92d55e212daf495fcfdb26941d82bd063e491c41ff197dc3ef8",
+      "size": 3978
+    },
+    {
+      "path": "web/styling.ts",
+      "sha256": "d5c07bab030942fbb669bd3f6c8dfd35bc5508560ecac1eab5517dcdbd1bc506",
+      "size": 9997
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "3aae3580895953e9a1ff4c00e5bf2e637e790120294c25a9158271504c59880d",
+      "size": 12498
+    }
+  ],
+  "id": "rox.chat-styling",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.2.0"
+}

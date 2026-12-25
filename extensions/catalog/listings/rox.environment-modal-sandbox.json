@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.environment-modal-sandbox",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Modal sandbox environment",
+        "summary": "Manage Modal cloud sandboxes and snapshots safely."
+      },
+      "ru": {
+        "name": "Среда песочниц Modal",
+        "summary": "Безопасное управление облачными песочницами и снимками Modal."
+      }
+    },
+    "icon": "server",
+    "categories": [
+      "agents",
+      "development"
+    ]
+  }
+}

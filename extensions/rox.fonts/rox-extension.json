@@ -1,0 +1,87 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.fonts",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "file-text",
+    "categories": ["appearance", "chat"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extFonts", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "styleSlot",
+      "id": "chat-typography",
+      "titleKey": "style_slot_typography",
+      "slot": "chat-surface",
+      "allowedTokens": [
+        "--rox-chat-font-family",
+        "--rox-chat-font-size",
+        "--rox-chat-line-height",
+        "--rox-chat-mono-family"
+      ],
+      "handler": "chatTypographyStyles"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "font-family",
+      "labelKey": "setting_font-family_label",
+      "options": [
+        { "value": "system", "labelKey": "setting_font-family_system" },
+        { "value": "inter", "labelKey": "setting_font-family_inter" },
+        { "value": "serif", "labelKey": "setting_font-family_serif" },
+        { "value": "rounded", "labelKey": "setting_font-family_rounded" }
+      ],
+      "default": "system"
+    },
+    {
+      "type": "enum",
+      "key": "mono-family",
+      "labelKey": "setting_mono-family_label",
+      "options": [
+        { "value": "roboto-mono", "labelKey": "setting_mono-family_roboto" },
+        { "value": "jetbrains-mono", "labelKey": "setting_mono-family_jetbrains" },
+        { "value": "ibm-plex-mono", "labelKey": "setting_mono-family_ibm" },
+        { "value": "system-mono", "labelKey": "setting_mono-family_system" }
+      ],
+      "default": "roboto-mono"
+    },
+    {
+      "type": "number",
+      "key": "font-size-px",
+      "labelKey": "setting_font-size-px_label",
+      "min": 12,
+      "max": 20,
+      "default": 15
+    },
+    {
+      "type": "number",
+      "key": "line-height",
+      "labelKey": "setting_line-height_label",
+      "min": 1.2,
+      "max": 2.0,
+      "default": 1.5
+    }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

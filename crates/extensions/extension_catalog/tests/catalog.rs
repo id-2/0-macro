@@ -1255,8 +1255,8 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_every_package(
     assert_eq!(verified_index.trust_domain, TrustDomain::Production);
     assert_eq!(
         verified_index.packages.len(),
-        74,
-        "expected the 50 extensions and 24 bots in production index"
+        121,
+        "expected the 50 curated, 24 bot, and 47 Wave 2 packages in production index"
     );
     assert!(
         verified_index
@@ -1307,7 +1307,7 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_every_package(
     };
     let local_index = verify::verify_signed_index(&index_bytes, &index_sig, &local_context)
         .expect("local mode must verify production index");
-    assert_eq!(local_index.packages.len(), 74);
+    assert_eq!(local_index.packages.len(), 121);
     verify::verify_signed_revocations(&rev_bytes, &rev_sig, &local_index, &local_context, 1)
         .expect("local mode must verify production revocations");
 
@@ -1373,7 +1373,7 @@ fn repository_extensions_catalog_verifies_in_production_mode_with_every_package(
             }
         }
     }
-    assert_eq!(total_releases, 224);
+    assert_eq!(total_releases, 298);
 }
 
 // The catalog after one more release of the same package: the next sequence, chained to

@@ -230,6 +230,16 @@ export const CONTROL_MANIFEST: HostManifest = {
       url: 'https://mcp.example.com/sse',
       connection: 'control-mcp',
     },
+    {
+      kind: 'theme',
+      id: 'control-theme',
+      labelKey: 'themeLabel',
+      appearance: 'dark',
+      tokens: {
+        '--bg-canvas': '#111111',
+        '--text-primary': '#f5f5f5',
+      },
+    },
   ],
 };
 

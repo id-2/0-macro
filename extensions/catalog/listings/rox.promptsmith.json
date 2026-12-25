@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.promptsmith",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Promptsmith",
+        "summary": "Rewrite draft prompts with lint hints and a before/after diff preview."
+      },
+      "ru": {
+        "name": "Редактор промптов",
+        "summary": "Переписывание черновиков промптов с подсказками и diff-предпросмотром."
+      }
+    },
+    "icon": "sparkles",
+    "categories": [
+      "chat",
+      "productivity"
+    ]
+  }
+}

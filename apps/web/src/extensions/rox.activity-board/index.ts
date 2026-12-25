@@ -1,4 +1,4 @@
-// Web module of `rox.activity-board` 0.1.1 (current release).
+// Web module of `rox.activity-board`.
 // Adapted from `bb-plugin-agent-board` (MIT); notices in `extensions/rox.activity-board/NOTICE`.
 
 import {
@@ -14,6 +14,7 @@ import {
   type ActivityCard,
   applyBoardEvent,
   type BoardColumn,
+  type CiStatus,
   dismissAttentionCard,
   markSourceDisconnected,
 } from './model';
@@ -44,6 +45,11 @@ function statusToColumn(status?: string): BoardColumn {
   }
 }
 
+function parseCiStatus(raw: unknown): CiStatus | undefined {
+  if (raw === 'passing' || raw === 'pending' || raw === 'failing') return raw;
+  return undefined;
+}
+
 export function cardFromSessionSnapshot(
   session: SessionSnapshot,
   sequence = Date.now(),
@@ -52,6 +58,10 @@ export function cardFromSessionSnapshot(
   const extra = session as SessionSnapshot & {
     model?: string;
     modifiedAt?: string;
+    prNumber?: number;
+    prUrl?: string;
+    ciStatus?: string;
+    attentionReason?: string;
   };
   const seq =
     (extra.modifiedAt ? Date.parse(extra.modifiedAt) : Number.NaN) || sequence;
@@ -68,6 +78,17 @@ export function cardFromSessionSnapshot(
     executorId: extra.model ?? 'Rox',
     executorHealth: session.status === 'failed' ? 'offline' : 'connected',
     column: statusToColumn(session.status),
+    taskId: session.taskId,
+    prNumber:
+      typeof extra.prNumber === 'number' && Number.isFinite(extra.prNumber)
+        ? extra.prNumber
+        : undefined,
+    prUrl: typeof extra.prUrl === 'string' ? extra.prUrl : undefined,
+    ciStatus: parseCiStatus(extra.ciStatus),
+    attentionReason:
+      typeof extra.attentionReason === 'string'
+        ? extra.attentionReason
+        : undefined,
     sequence: Number.isFinite(seq) ? seq : sequence,
   };
 }
@@ -83,6 +104,7 @@ async function dismissAttention(
   const target = objects[0];
   if (!target) return;
   await dismissAttentionCard(host, target.id);
+  getBoardState().dismissedSessions.add(target.id);
   notifyBoard();
 }
 
@@ -94,6 +116,10 @@ async function onSessionUpdated(
     nowMs?: number;
     sessionId?: string;
     status?: string;
+    taskId?: string;
+    prNumber?: number;
+    ciStatus?: CiStatus;
+    attentionReason?: string;
   }>
 ): Promise<void> {
   const now = event.payload.nowMs ?? Date.now();
@@ -130,23 +156,33 @@ async function onSessionUpdated(
   }
 
   const existing = getBoardState().cardsBySession.get(sessionId);
+  const taskId = event.payload.taskId ?? existing?.taskId;
   const synthesized: ActivityCard = existing
     ? {
         ...existing,
         column: statusToColumn(event.payload.status),
         executorHealth:
           event.payload.status === 'failed' ? 'offline' : 'connected',
+        taskId,
+        prNumber: event.payload.prNumber ?? existing.prNumber,
+        ciStatus: parseCiStatus(event.payload.ciStatus) ?? existing.ciStatus,
+        attentionReason:
+          event.payload.attentionReason ?? existing.attentionReason,
         sequence: Math.max(existing.sequence + 1, now),
       }
     : {
         sessionId,
-        projectId: 'workspace',
-        projectName: 'Rox',
+        projectId: taskId ?? 'workspace',
+        projectName: taskId ?? 'Rox',
         title: event.subject?.title ?? sessionId,
         executorId: 'Rox',
         executorHealth:
           event.payload.status === 'failed' ? 'offline' : 'connected',
         column: statusToColumn(event.payload.status),
+        taskId,
+        prNumber: event.payload.prNumber,
+        ciStatus: parseCiStatus(event.payload.ciStatus),
+        attentionReason: event.payload.attentionReason,
         sequence: now,
       };
   applyBoardEvent(getBoardState(), event.eventId, synthesized, now);

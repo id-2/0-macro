@@ -131,6 +131,31 @@ export function toolResultQualifier(toolName: string): string | undefined {
   return spelled.length >= 2 ? spelled : undefined;
 }
 
+/**
+ * Normalizes a `document-preview` `fileOpener` extension or filename
+ * (e.g. `.sqlite`, `.parquet`, `.jsonl`, `.sql`, `.docx`, `.pdf`) into a
+ * manifest qualifier slug.
+ */
+export function normalizeDocumentPreviewQualifier(
+  raw: string
+): string | undefined {
+  const trimmed = raw.trim().toLowerCase();
+  if (
+    !trimmed ||
+    trimmed.includes('..') ||
+    trimmed.includes('/') ||
+    trimmed.includes('\\')
+  ) {
+    return undefined;
+  }
+  const dot = trimmed.lastIndexOf('.');
+  const ext =
+    dot >= 0 && dot < trimmed.length - 1 ? trimmed.slice(dot + 1) : trimmed;
+  const slug = ext.replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!slug || slug === 'unknown' || !/^[a-z]/.test(slug)) return undefined;
+  return slug.slice(0, 48).replace(/-+$/, '');
+}
+
 /** An additive place: every live contribution, in key order. */
 export function AdditiveSlot<S extends SlotId>(
   props: SlotMountProps<S> & { objectType?: ObjectType }

@@ -1,0 +1,84 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.artifacts",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "archive",
+    "categories": [
+      "documents",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extArtifacts",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "artifacts-panel",
+      "titleKey": "panel_artifacts_title",
+      "placement": "side-panel",
+      "objectTypes": [
+        "agent-session",
+        "document"
+      ],
+      "icon": "archive",
+      "handler": "artifactsPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "artifacts-meta",
+      "titleKey": "slot_meta_title",
+      "slot": "chat-message-meta",
+      "mode": "additive",
+      "handler": "artifactsMeta"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "limits": {
+    "storageBytes": 262144
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

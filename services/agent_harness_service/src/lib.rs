@@ -247,6 +247,143 @@ use {
 /// exactly one harness deployment exists.
 struct AgentHarnessConsumerGroup;
 
+/// Fail-open emitter for extension lifecycle hooks (`beforeDispatch`,
+/// `thread.delete_finalize`, and `card.answered`) forwarded to document storage.
+#[allow(dead_code)]
+pub(crate) struct ExtensionLifecycleEmitter {
+    http: reqwest::Client,
+    endpoint: Option<url::Url>,
+    internal_key: String,
+}
+
+#[allow(dead_code)]
+impl ExtensionLifecycleEmitter {
+    /// Builds an emitter targeting `<document_storage_url>/internal/extensions/agent/events`.
+    pub(crate) fn new(document_storage_url: &str, internal_key: String) -> Self {
+        let endpoint = url::Url::parse(&format!(
+            "{}/internal/extensions/agent/events",
+            document_storage_url.trim_end_matches('/')
+        ))
+        .ok();
+        if endpoint.is_none() {
+            tracing::warn!("extension lifecycle emitter disabled: invalid document storage URL");
+        }
+        Self {
+            http: reqwest::Client::new(),
+            endpoint,
+            internal_key,
+        }
+    }
+
+    /// Emits `tool.before-execute` before dispatching a tool call.
+    pub(crate) async fn emit_before_dispatch(
+        &self,
+        session_id: uuid::Uuid,
+        user_id: &str,
+        target: &str,
+    ) {
+        self.emit(
+            "tool.before-execute",
+            user_id,
+            session_id,
+            serde_json::json!({
+                "sessionId": session_id.to_string(),
+                "target": target,
+            }),
+        )
+        .await;
+    }
+
+    /// Emits `session.closed` with cause `deleted` after a thread delete finalizes.
+    pub(crate) async fn emit_thread_delete_finalize(&self, session_id: uuid::Uuid, user_id: &str) {
+        self.emit(
+            "session.closed",
+            user_id,
+            session_id,
+            serde_json::json!({
+                "sessionId": session_id.to_string(),
+                "cause": "deleted",
+                "hook": "thread.delete_finalize",
+            }),
+        )
+        .await;
+    }
+
+    /// Emits `card.answered` once a user responds to an extension chat card.
+    pub(crate) async fn emit_card_answered(
+        &self,
+        session_id: uuid::Uuid,
+        user_id: &str,
+        turn: u32,
+        card_id: &str,
+        tool_call_id: &str,
+    ) {
+        self.emit(
+            "card.answered",
+            user_id,
+            session_id,
+            serde_json::json!({
+                "sessionId": session_id.to_string(),
+                "turn": turn,
+                "cardId": card_id,
+                "toolCallId": tool_call_id,
+            }),
+        )
+        .await;
+    }
+
+    async fn emit(
+        &self,
+        event_name: &str,
+        user_id: &str,
+        session_id: uuid::Uuid,
+        payload: serde_json::Value,
+    ) {
+        let Some(endpoint) = &self.endpoint else {
+            tracing::warn!(
+                event_name,
+                "extension lifecycle event skipped: endpoint unconfigured"
+            );
+            return;
+        };
+        let body = serde_json::json!({
+            "eventId": uuid::Uuid::now_v7().to_string(),
+            "eventName": event_name,
+            "userId": user_id,
+            "sessionId": session_id.to_string(),
+            "payload": payload,
+        });
+        let result = self
+            .http
+            .post(endpoint.clone())
+            .header(
+                extensions::inbound::agent_link::INTERNAL_KEY_HEADER,
+                &self.internal_key,
+            )
+            .json(&body)
+            .timeout(std::time::Duration::from_secs(2))
+            .send()
+            .await;
+        match result {
+            Ok(response) if response.status().is_success() => {}
+            Ok(response) => {
+                tracing::warn!(
+                    event_name,
+                    status = %response.status(),
+                    "extension lifecycle event delivery returned non-success; continuing fail-open"
+                );
+            }
+            Err(error) => {
+                tracing::warn!(
+                    event_name,
+                    error = %error.without_url(),
+                    "extension lifecycle event delivery failed; continuing fail-open"
+                );
+            }
+        }
+    }
+}
+
 const RUNTIME_COMMAND_CONSUMER_ATTEMPTS: usize = 5;
 
 /// How often sessions waiting for a fan-out slot are woken.
@@ -783,8 +920,13 @@ pub async fn run() -> anyhow::Result<()> {
     .context("failed to build the in-memory agent tool context")?;
     // The extension platform runs in document storage. Its management tools and the tools of enabled
     // packages reach this service's agents over the internal link; when it is down, turns go on without them.
+    let document_storage_url = service_urls::DocumentStorageServiceUrl::new()?.to_string();
     let extension_link = Arc::new(extensions::outbound::agent_link::AgentLinkClient::new(
-        &service_urls::DocumentStorageServiceUrl::new()?.to_string(),
+        &document_storage_url,
+        config.document_storage_service_auth_key.clone(),
+    ));
+    let _extension_events = Arc::new(ExtensionLifecycleEmitter::new(
+        &document_storage_url,
         config.document_storage_service_auth_key.clone(),
     ));
     let tool_context = tool_context.with_extensions(extension_link.clone());
@@ -1176,6 +1318,7 @@ pub async fn run() -> anyhow::Result<()> {
         agent_tools::memory::build_memory_service(pool.clone(), tool_context.clone());
     let mut inmem_engine = RigTurnEngine::new(memory_service, tool_context.clone())
         .with_gate(owner_tool_gate)
+        .with_extension_context(extension_link.clone())
         .with_bot_contexts(Arc::new(bot_turn_context::BotTurnContexts {
             pool: pool.clone(),
             sessions: session_repo.clone(),

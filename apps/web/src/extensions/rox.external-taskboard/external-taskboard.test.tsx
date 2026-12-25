@@ -3,13 +3,23 @@
 
 import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
+import {
+  type ExtensionUiKit,
+  getExtensionUiKit,
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
 import { fireEvent, render } from '@solidjs/testing-library';
-import { describe, expect, it } from 'vitest';
+import type { JSX } from 'solid-js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import moduleCurrent from './index';
 import {
+  collectBoardFacets,
   deleteAllTaskboardData,
   type ExternalWorkItem,
+  filterBoardItems,
   loadCachedBoard,
+  moveItemCategory,
   type SyncStateView,
   switchAccountPurge,
 } from './model';
@@ -77,7 +87,103 @@ function makeHost(
   };
 }
 
+function installTestUiKit(): void {
+  const base = getExtensionUiKit();
+  const makeBox =
+    () => (props: { 'data-testid'?: string; children?: JSX.Element }) => (
+      <div data-testid={props['data-testid']}>{props.children}</div>
+    );
+  const makeButton =
+    () =>
+    (props: {
+      'data-testid'?: string;
+      onClick?: () => void;
+      children?: JSX.Element;
+    }) => (
+      <button
+        type="button"
+        data-testid={props['data-testid']}
+        onClick={props.onClick}
+      >
+        {props.children}
+      </button>
+    );
+  const kit: ExtensionUiKit = {
+    ...base,
+    Card: Object.assign(makeBox(), {
+      Header: makeBox(),
+      Body: makeBox(),
+      Footer: makeBox(),
+    }),
+    Panel: Object.assign(makeBox(), {
+      Header: makeBox(),
+      Toolbar: makeBox(),
+      Body: makeBox(),
+      Footer: makeBox(),
+    }),
+    SplitPanel: Object.assign(makeBox(), {
+      Root: makeBox(),
+      Header: makeBox(),
+      Toolbar: makeBox(),
+      Body: makeBox(),
+      Footer: makeBox(),
+    }),
+    Button: makeButton(),
+    ButtonGroup: Object.assign(makeBox(), {
+      Button: makeButton(),
+      Divider: () => null,
+    }),
+    Input: (props: {
+      'data-testid'?: string;
+      value?: string;
+      onInput?: (e: InputEvent & { currentTarget: HTMLInputElement }) => void;
+    }) => (
+      <input
+        data-testid={props['data-testid']}
+        value={props.value}
+        onInput={props.onInput}
+      />
+    ),
+    Badge: (props: { 'data-testid'?: string; children?: JSX.Element }) => (
+      <span data-testid={props['data-testid']}>{props.children}</span>
+    ),
+    CountBadge: (props: { count: number }) => <span>{props.count}</span>,
+    Select: Object.assign(makeBox(), {
+      Trigger: makeBox(),
+      Value: () => <span />,
+      Icon: () => null,
+      Content: () => null,
+      Listbox: () => null,
+    }),
+    Kanban: Object.assign(makeBox(), {
+      Lane: (props: { id: string; children?: JSX.Element }) => (
+        <section data-lane={props.id}>{props.children}</section>
+      ),
+      Card: (props: {
+        id: string;
+        onClick?: () => void;
+        children?: JSX.Element;
+      }) => (
+        <article data-card={props.id} onClick={props.onClick}>
+          {props.children}
+        </article>
+      ),
+      Handle: makeBox(),
+    }),
+    Dialog: Object.assign(makeBox(), {
+      Title: makeBox(),
+      Footer: makeBox(),
+    }),
+    EmptyStatePanel: (props: { description?: string }) => (
+      <div>{props.description}</div>
+    ),
+  };
+  registerExtensionUiKit(kit);
+}
+
 describe('rox.external-taskboard web (B19)', () => {
+  beforeEach(() => installTestUiKit());
+  afterEach(() => resetExtensionUiKit());
   const sampleItems: ExternalWorkItem[] = [
     {
       projectId: 'proj-X',
@@ -165,6 +271,15 @@ describe('rox.external-taskboard web (B19)', () => {
     expect(ui.getByTestId('taskboard-list-view').textContent).toContain(
       'ENG-3'
     );
+    fireEvent.click(ui.getByTestId('layout-board-btn'));
+    const card = ui.getByTestId('kanban-col-backlog').querySelector('article');
+    expect(card).toBeTruthy();
+    if (card) fireEvent.click(card);
+    expect(ui.getByTestId('taskboard-detail-drawer').textContent).toContain(
+      'Backlog item'
+    );
+    fireEvent.click(ui.getByTestId('taskboard-detail-close-btn'));
+    expect(ui.queryByTestId('taskboard-detail-drawer')).toBeNull();
     ui.unmount();
   });
 
@@ -214,6 +329,49 @@ describe('rox.external-taskboard web (B19)', () => {
     });
     await prevHost.activate();
     expect(prevManifest.version).toBe('0.1.2');
+    expect(manifest.version).toBe('0.2.0');
+    expect(manifest.manifestVersion).toBe('0.2');
     await prevHost.deactivate();
+  });
+
+  it('filters by label/assignee and moves cards across columns cleanly', async () => {
+    const labeled: ExternalWorkItem[] = [
+      {
+        ...sampleItems[0],
+        assignee: 'Alice',
+        labels: ['bug', 'p1'],
+      },
+      {
+        ...sampleItems[1],
+        assignee: 'Bob',
+        labels: ['docs'],
+      },
+    ];
+    const facets = collectBoardFacets(labeled);
+    expect(facets.labels).toEqual(['bug', 'docs', 'p1']);
+    expect(facets.assignees).toEqual(['Alice', 'Bob']);
+
+    expect(
+      filterBoardItems(labeled, { query: '', label: 'p1', assignee: 'Alice' })
+    ).toHaveLength(1);
+    expect(
+      filterBoardItems(labeled, { query: 'todo', label: '', assignee: 'Alice' })
+    ).toHaveLength(0);
+
+    const host = makeHost(labeled);
+    const updated = await moveItemCategory(
+      host,
+      'proj-X',
+      'ENG-1',
+      'in_review'
+    );
+    expect(updated.find((i) => i.externalId === 'ENG-1')?.statusCategory).toBe(
+      'in_review'
+    );
+    expect(
+      (await loadCachedBoard(host, 'proj-X')).items.find(
+        (i) => i.externalId === 'ENG-1'
+      )?.statusId
+    ).toBe('In Review');
   });
 });

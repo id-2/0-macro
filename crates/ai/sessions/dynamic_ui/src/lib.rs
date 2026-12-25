@@ -18,7 +18,8 @@ mod view;
 
 pub use chart::{ChartKind, ChartSeries, ChartValue, MAX_CHART_LABELS, MAX_CHART_SERIES};
 pub use decode::{
-    MAX_CHOICE_OPTIONS, MAX_TEXT_CHARS, MIN_CHOICE_OPTIONS, decode_view, deserialize_view,
+    MAX_CHOICE_OPTIONS, MAX_STATE_KEYS, MAX_TEXT_CHARS, MAX_VIEW_DEPTH, MAX_VIEW_NODES,
+    MIN_CHOICE_OPTIONS, decode_view, deserialize_view, is_safe_https_url,
 };
 pub use markdown::view_to_markdown;
 pub use query::*;

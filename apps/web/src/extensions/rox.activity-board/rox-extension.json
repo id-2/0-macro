@@ -1,26 +1,54 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.activity-board",
-  "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
     "descriptionKey": "card_description",
     "helpKey": "help_overview",
     "icon": "activity",
-    "categories": ["agents", "monitoring"]
+    "categories": [
+      "agents",
+      "monitoring"
+    ]
   },
   "listing": {
-    "firstRun": { "labelKey": "listing_first_run", "panel": "activity-board" }
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "activity-board"
+    }
   },
   "compatibility": {
-    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
-    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
   },
-  "platforms": ["web", "desktop"],
-  "locales": { "namespace": "extActivityBoard", "supported": ["en", "ru"] },
-  "execution": { "kind": "bundled", "web": true, "server": true },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extActivityBoard",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
   "contributions": [
     {
       "kind": "panel",
@@ -35,7 +63,9 @@
       "id": "session-board",
       "titleKey": "panel_session_board",
       "placement": "side-panel",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "icon": "activity",
       "handler": "sessionBoardPanel"
     },
@@ -43,7 +73,9 @@
       "kind": "objectAction",
       "id": "dismiss-attention",
       "titleKey": "action_dismiss_attention",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "selection": "single",
       "icon": "eye-off",
       "handler": "dismissAttention"
@@ -52,7 +84,10 @@
       "kind": "command",
       "id": "open-board",
       "titleKey": "command_open_board",
-      "keywordKeys": ["keyword_board", "keyword_status"],
+      "keywordKeys": [
+        "keyword_board",
+        "keyword_status"
+      ],
       "handler": "openBoard"
     },
     {
@@ -64,14 +99,20 @@
     {
       "kind": "eventHandler",
       "id": "board-events",
-      "events": ["session.opened", "session.turn-finished", "session.closed"],
+      "events": [
+        "session.opened",
+        "session.turn-finished",
+        "session.closed"
+      ],
       "runsOn": "server",
       "handler": "onSessionEvent"
     },
     {
       "kind": "eventHandler",
       "id": "board-web-refresh",
-      "events": ["session.updated"],
+      "events": [
+        "session.updated"
+      ],
       "runsOn": "web",
       "handler": "onSessionUpdated"
     },
@@ -85,14 +126,24 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "projectId": { "type": "string", "maxLength": 120 },
-          "includeCompleted": { "type": "boolean" }
+          "projectId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "includeCompleted": {
+            "type": "boolean"
+          }
         },
         "additionalProperties": false
       },
-      "requires": ["sessions.read"],
+      "requires": [
+        "sessions.read"
+      ],
       "alwaysListed": true,
-      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
       "handler": "toolActivityBoardShow"
     }
   ],
@@ -100,18 +151,24 @@
     {
       "capability": "sessions.read",
       "reasonKey": "perm_sessions_read_reason",
-      "scope": { "kind": "team" }
+      "scope": {
+        "kind": "team"
+      }
     },
     {
       "capability": "tasks.read",
       "reasonKey": "perm_tasks_read_reason",
-      "scope": { "kind": "team" }
+      "scope": {
+        "kind": "team"
+      }
     },
     {
       "capability": "profile.read",
       "reasonKey": "perm_profile_read_reason",
       "optional": true,
-      "scope": { "kind": "team" }
+      "scope": {
+        "kind": "team"
+      }
     }
   ],
   "settings": [
@@ -129,9 +186,18 @@
       "key": "group-by",
       "labelKey": "setting_group-by_label",
       "options": [
-        { "value": "project", "labelKey": "setting_group-by_project" },
-        { "value": "executor", "labelKey": "setting_group-by_executor" },
-        { "value": "status", "labelKey": "setting_group-by_status" }
+        {
+          "value": "project",
+          "labelKey": "setting_group-by_project"
+        },
+        {
+          "value": "executor",
+          "labelKey": "setting_group-by_executor"
+        },
+        {
+          "value": "status",
+          "labelKey": "setting_group-by_status"
+        }
       ],
       "default": "project"
     },

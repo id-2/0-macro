@@ -8,15 +8,18 @@ import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Tabs, TextField } from '@ui';
 import { createEffect, For, Match, Show, Suspense, Switch } from 'solid-js';
 import { EditorialCollections } from '../../components/editorial-collections';
+import { EnterSafeModeButton } from '../../components/enter-safe-mode-button';
 import {
   actionLabel,
   actionName,
   errorText,
   secondaryLabel,
 } from '../../components/labels';
+import { PlacesSwitcher } from '../../components/places-switcher';
 import { ProfilePicker } from '../../components/profile-picker';
 import { StateBadge } from '../../components/state-badge';
 import { TemporaryBadge } from '../../components/temporary-badge';
+import { ThemeSelector } from '../../components/theme-selector';
 import type { ExtensionsTab } from '../../core/route';
 import type { ExtensionsScreen } from '../../primitives/screen';
 import { BotTemplateInstall } from '../shared/bot-template-install';
@@ -197,6 +200,11 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                       revoke={screen().revoke}
                       checking={screen().checking()}
                       suspended={screen().isSuspended(view().card.id)}
+                      contributionToggles={screen().contributionToggles()}
+                      busyContributionId={screen().busyContributionId()}
+                      onToggleContribution={(id, disabled) =>
+                        screen().setContributionToggle(id, disabled)
+                      }
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
@@ -294,13 +302,16 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
               value={tab()}
               onChange={(value) => screen().setTab(value)}
             />
-            <Show when={tab() !== 'bots'}>
-              <ProfilePicker
-                profiles={screen().profile.profiles()}
-                selectedId={screen().profile.selected()?.id}
-                onSelect={(id) => screen().profile.select(id)}
-              />
-            </Show>
+            <div class="flex flex-wrap items-center gap-2">
+              <Show when={tab() !== 'bots'}>
+                <ProfilePicker
+                  profiles={screen().profile.profiles()}
+                  selectedId={screen().profile.selected()?.id}
+                  onSelect={(id) => screen().profile.select(id)}
+                />
+              </Show>
+              <EnterSafeModeButton />
+            </div>
             <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
               <TextField
                 value={screen().location.search().q ?? ''}
@@ -335,10 +346,34 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                   profiles={screen().profile.profiles()}
                   selectedId={screen().profile.selected()?.id}
                   inUseId={undefined}
+                  packs={screen().packs()}
+                  busyPackId={screen().busyPackId()}
                   onManage={(id) => {
                     screen().profile.select(id);
                     screen().setTab('installed');
                   }}
+                  onInstallPack={(packId) => screen().installPack(packId)}
+                  themeSlot={
+                    <ThemeSelector
+                      active={screen().activeTheme()}
+                      options={[]}
+                      busy={screen().busyTheme()}
+                      onSelect={(option) =>
+                        screen().setActiveTheme({
+                          packageId: option.packageId,
+                          themeId: option.themeId,
+                          tokens: option.tokens,
+                        })
+                      }
+                      onReset={() =>
+                        screen().setActiveTheme({
+                          packageId: null,
+                          themeId: null,
+                          tokens: screen().activeTheme()?.tokens ?? {},
+                        })
+                      }
+                    />
+                  }
                 />
               </Match>
               <Match when={tab() === 'guide'}>
@@ -357,6 +392,15 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                   <EditorialCollections
                     selected={screen().collection()}
                     onSelect={(id) => screen().setCollection(id)}
+                  />
+                </Show>
+                <Show when={tab() === 'installed'}>
+                  <PlacesSwitcher
+                    entries={screen().slotHolders()}
+                    busyKey={screen().busySlotKey()}
+                    onChange={(slotId, qualifier, choice) =>
+                      screen().setSlotHolder(slotId, qualifier, choice)
+                    }
                   />
                 </Show>
                 <Show when={tab() === 'updates'}>

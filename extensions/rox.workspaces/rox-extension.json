@@ -1,0 +1,130 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.workspaces",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "folder-tree",
+    "categories": ["git", "development"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extWorkspaces",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "workspaces-panel",
+      "titleKey": "panel_workspaces",
+      "placement": "split",
+      "icon": "folder-tree",
+      "handler": "workspacesPanel"
+    },
+    {
+      "kind": "command",
+      "id": "open",
+      "titleKey": "command_open",
+      "keywordKeys": ["keyword_workspace", "keyword_repo"],
+      "handler": "openWorkspaces"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list",
+      "titleKey": "tool_list_title",
+      "description": "List multi-repo workspace entries with branch, dirty, ahead, and behind status filtered by group or query.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "group": { "type": "string", "maxLength": 80 },
+          "query": { "type": "string", "maxLength": 120 },
+          "onlyDirty": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["projects.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolList"
+    },
+    {
+      "kind": "agentTool",
+      "id": "sync",
+      "titleKey": "tool_sync_title",
+      "description": "Plan or execute a safe fast-forward sync across workspace repositories, skipping dirty or diverged checkouts.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "group": { "type": "string", "maxLength": 80 },
+          "dryRun": { "type": "boolean" },
+          "skipDirty": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["projects.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolSync"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "projects.read",
+      "reasonKey": "perm_projects_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": { "kind": "machine" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "default-group",
+      "labelKey": "setting_default_group_label",
+      "maxLength": 80,
+      "default": "all"
+    },
+    {
+      "type": "boolean",
+      "key": "skip-dirty-on-sync",
+      "labelKey": "setting_skip_dirty_label",
+      "default": true
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

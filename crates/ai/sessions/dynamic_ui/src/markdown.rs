@@ -4,8 +4,8 @@
 //! HTML. Markdown the view already holds (`md`) passes through unchanged.
 
 use crate::{
-    CardItemType, ChartSeries, ChoiceOption, EntityType, ListSource, TagNode, TimelineEvent, View,
-    Widget,
+    ButtonAction, CardItemType, ChartSeries, ChoiceOption, EntityType, ListSource, StepStatus,
+    TagNode, TimelineEvent, View, Widget,
 };
 
 /// The view as Markdown: its title, then each widget as a block, in order.
@@ -103,7 +103,226 @@ fn push_widget(widget: &Widget, blocks: &mut Vec<String>) {
                 push_widget(child, blocks);
             }
         }
+        Widget::Metric {
+            label,
+            value,
+            delta,
+            note,
+            ..
+        } => {
+            let mut line = format!("**{}**: {}", escape(label), escape(value));
+            if let Some(delta) = delta {
+                line.push_str(&format!(" ({})", escape(delta)));
+            }
+            if let Some(note) = note {
+                line.push_str(&format!(" - {}", escape(note)));
+            }
+            blocks.push(line);
+        }
+        Widget::Table {
+            title,
+            columns,
+            rows,
+            caption,
+        } => {
+            push_title(title.as_deref(), blocks);
+            let mut out = Vec::with_capacity(rows.len() + 2);
+            let header: Vec<String> = columns.iter().map(|col| cell(col)).collect();
+            out.push(format!("| {} |", header.join(" | ")));
+            out.push(format!("|{}|", "---|".repeat(columns.len())));
+            for row in rows {
+                let cells: Vec<String> = row.iter().map(|value| cell(value)).collect();
+                out.push(format!("| {} |", cells.join(" | ")));
+            }
+            blocks.push(out.join("\n"));
+            if let Some(caption) = caption {
+                blocks.push(format!("_{}_", escape(caption)));
+            }
+        }
+        Widget::Progress {
+            label, value, max, ..
+        } => {
+            let total = max.map_or(100.0, |v| v.into_inner());
+            let prefix = label
+                .as_deref()
+                .map_or("Progress".to_owned(), escape);
+            blocks.push(format!("{prefix}: {} / {total}", value.into_inner()));
+        }
+        Widget::Gauge {
+            label,
+            value,
+            min,
+            max,
+            unit,
+            ..
+        } => {
+            let lo = min.map_or(0.0, |v| v.into_inner());
+            let hi = max.map_or(100.0, |v| v.into_inner());
+            let suffix = unit.as_deref().map_or(String::new(), |u| format!(" {}", escape(u)));
+            let prefix = label.as_deref().map_or("Gauge".to_owned(), escape);
+            blocks.push(format!("{prefix}: {}{suffix} (range {lo}..{hi})", value.into_inner()));
+        }
+        Widget::Callout { title, body, .. } => {
+            let mut lines_out = Vec::new();
+            if let Some(title) = title {
+                lines_out.push(format!("> **{}**", escape(title)));
+            }
+            for line in body.lines() {
+                lines_out.push(format!("> {}", escape(line)));
+            }
+            blocks.push(lines_out.join("\n"));
+        }
+        Widget::Tabs { title, items, .. } => {
+            push_title(title.as_deref(), blocks);
+            for panel in items {
+                blocks.push(format!("#### {}", escape(&panel.label)));
+                for child in &panel.children {
+                    push_widget(child, blocks);
+                }
+            }
+        }
+        Widget::Details {
+            summary, children, ..
+        } => {
+            blocks.push(format!("**{}**", escape(summary)));
+            for child in children {
+                push_widget(child, blocks);
+            }
+        }
+        Widget::Steps { title, items } => {
+            push_title(title.as_deref(), blocks);
+            let out = items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let marker = match item.status.unwrap_or(StepStatus::Pending) {
+                        StepStatus::Done => "[x]",
+                        StepStatus::Current => "[>]",
+                        StepStatus::Blocked => "[!]",
+                        StepStatus::Pending => "[ ]",
+                    };
+                    let mut line = format!("{}. {marker} {}", index + 1, escape(&item.title));
+                    if let Some(detail) = &item.detail {
+                        line.push_str(": ");
+                        line.push_str(&escape(detail));
+                    }
+                    line
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            blocks.push(out);
+        }
+        Widget::Code {
+            code,
+            language,
+            title,
+        } => {
+            push_title(title.as_deref(), blocks);
+            let fence = safe_fence(code);
+            let lang = language.as_deref().unwrap_or("");
+            blocks.push(format!("{fence}{lang}\n{code}\n{fence}"));
+        }
+        Widget::Diff { patch, path, .. } => {
+            push_title(path.as_deref(), blocks);
+            let fence = safe_fence(patch);
+            blocks.push(format!("{fence}diff\n{patch}\n{fence}"));
+        }
+        Widget::KeyValue { title, entries } => {
+            push_title(title.as_deref(), blocks);
+            blocks.push(lines(entries, |entry| {
+                format!("- **{}**: {}", escape(&entry.key), escape(&entry.value))
+            }));
+        }
+        Widget::Badge { text, .. } => blocks.push(format!("`{}`", escape(text))),
+        Widget::Divider { label } => blocks.push(match label {
+            Some(label) => format!("---\n_{}_", escape(label)),
+            None => "---".to_owned(),
+        }),
+        Widget::Button { label, action, .. } => {
+            let suffix = match action {
+                Some(ButtonAction::OpenUrl { url }) => format!(" ({})", escape(url)),
+                _ => String::new(),
+            };
+            blocks.push(format!("[{}]{suffix}", escape(label)));
+        }
+        Widget::Input { label, bind, .. } => {
+            let title = label.as_deref().unwrap_or(bind.as_str());
+            blocks.push(format!("_Input: {}_", escape(title)));
+        }
+        Widget::Select {
+            label,
+            bind,
+            options,
+            ..
+        } => {
+            let title = label.as_deref().unwrap_or(bind.as_str());
+            let names: Vec<String> = options.iter().map(|opt| escape(&opt.label)).collect();
+            blocks.push(format!("_Select {} ({})_", escape(title), names.join(", ")));
+        }
+        Widget::Toggle { label, .. } => blocks.push(format!("_Toggle: {}_", escape(label))),
+        Widget::Slider {
+            label,
+            bind,
+            min,
+            max,
+            unit,
+            ..
+        } => {
+            let title = label.as_deref().unwrap_or(bind.as_str());
+            let suffix = unit.as_deref().map_or(String::new(), |u| format!(" {}", escape(u)));
+            blocks.push(format!(
+                "_Slider {}: {}..{}{suffix}_",
+                escape(title),
+                min.into_inner(),
+                max.into_inner()
+            ));
+        }
+        Widget::Image { url, alt, caption } => {
+            let mut text = format!("_Image: {} ({})_", escape(alt), escape(url));
+            if let Some(caption) = caption {
+                text.push_str(&format!(" - {}", escape(caption)));
+            }
+            blocks.push(text);
+        }
+        Widget::SegmentedBar { title, unit, parts } => {
+            push_title(title.as_deref(), blocks);
+            let suffix = unit.as_deref().map_or(String::new(), |u| format!(" {}", escape(u)));
+            blocks.push(lines(parts, |part| {
+                format!("- {}: {}{suffix}", escape(&part.label), part.value.into_inner())
+            }));
+        }
+        Widget::Sparkline {
+            label,
+            values,
+            unit,
+            ..
+        } => {
+            let prefix = label.as_deref().map_or("Trend".to_owned(), escape);
+            let suffix = unit.as_deref().map_or(String::new(), |u| format!(" {}", escape(u)));
+            let joined = values
+                .iter()
+                .map(|value| value.into_inner().to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            blocks.push(format!("{prefix}: {joined}{suffix}"));
+        }
     }
+}
+
+fn safe_fence(content: &str) -> String {
+    let mut longest = 0;
+    let mut current = 0;
+    for ch in content.chars() {
+        if ch == '`' {
+            current += 1;
+            if current > longest {
+                longest = current;
+            }
+        } else {
+            current = 0;
+        }
+    }
+    "`".repeat(longest.max(2) + 1)
 }
 
 fn push_title(title: Option<&str>, blocks: &mut Vec<String>) {

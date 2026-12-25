@@ -1,0 +1,23 @@
+{
+  "card_name": "Пресеты типографики чата",
+  "card_summary": "Настраиваемые семейства основного и моноширинного шрифтов, размер и межстрочный интервал через обратимые CSS-токены.",
+  "card_description": "Предоставляет безопасные локальные наборы шрифтов и ползунки размера для сообщений чата и блоков кода через styleSlot chat-surface. Внешние URL шрифтов не загружаются, а отключение возвращает стандартную типографику.",
+  "help_overview": "Выберите шрифт для чтения, шрифт кода, размер и межстрочный интервал. Отключение пакета сбрасывает все CSS-переменные.",
+  "style_slot_typography": "CSS-переменные типографики чата",
+  "panel_settings": "Типографика чата",
+  "setting_font-family_label": "Основное семейство шрифтов",
+  "setting_font-family_system": "Системный гротеск",
+  "setting_font-family_inter": "Inter Variable",
+  "setting_font-family_serif": "Редакционная антиква",
+  "setting_font-family_rounded": "Округлый гротеск",
+  "setting_mono-family_label": "Шрифт кода",
+  "setting_mono-family_roboto": "Roboto Mono",
+  "setting_mono-family_jetbrains": "JetBrains Mono",
+  "setting_mono-family_ibm": "IBM Plex Mono",
+  "setting_mono-family_system": "Системный моноширинный",
+  "setting_font-size-px_label": "Размер шрифта сообщений (px)",
+  "setting_line-height_label": "Межстрочный интервал",
+  "ui_preview_prose": "Удобные диалоги сочетают сбалансированный размер шрифта, ритм и контраст в длительных сессиях.",
+  "ui_preview_code": "const spacing = Math.round(size * lineHeight);",
+  "ui_tokens_heading": "Передаваемые CSS-токены"
+}

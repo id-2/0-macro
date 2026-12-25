@@ -1,7 +1,13 @@
 import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
+import {
+  type ExtensionUiKit,
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
 import { fireEvent, render } from '@solidjs/testing-library';
-import { describe, expect, it } from 'vitest';
+import { For } from 'solid-js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findSlowestCall, type Phase, turnStats } from './core/breakdown';
 import { toOtlp, turnSnapshotHtml } from './core/export';
 import { REDACTED } from './core/redact';
@@ -19,7 +25,132 @@ import moduleCurrent from './index';
 import modulePrevious from './previous/index';
 import previousManifestJson from './previous/rox-extension.json';
 import manifestJson from './rox-extension.json';
-import { TracePanel } from './views';
+import { TracePanel, TracesOverviewPanel } from './views';
+
+function installTestUiKit() {
+  const pass = (p: { children?: unknown; [k: string]: unknown }) => (
+    <div data-testid={p['data-testid'] as string | undefined}>
+      {p.children as never}
+    </div>
+  );
+  const CardStub = Object.assign(pass, {
+    Header: pass,
+    Body: pass,
+    Footer: pass,
+    Title: pass,
+    Description: pass,
+  });
+  const PanelStub = Object.assign(pass, {
+    Header: pass,
+    Toolbar: pass,
+    Body: pass,
+    Footer: pass,
+  });
+  const SelectStub = Object.assign(pass, {
+    Trigger: (p: { children?: unknown; 'aria-label'?: string }) => (
+      <div aria-label={p['aria-label']}>{p.children as never}</div>
+    ),
+    Value: () => null,
+    Icon: () => null,
+    Content: pass,
+    Listbox: () => null,
+    Item: pass,
+    ItemLabel: pass,
+    ItemIndicator: () => null,
+  });
+  const kit: Partial<ExtensionUiKit> = {
+    Card: CardStub,
+    Panel: PanelStub,
+    Surface: pass,
+    Badge: pass,
+    CountBadge: (p: { count: number }) => <span>{p.count}</span>,
+    ProgressRing: () => <svg data-stub="progress-ring" aria-hidden="true" />,
+    ProgressPill: (p: { label: string; 'data-testid'?: string }) => (
+      <span data-testid={p['data-testid']}>{p.label}</span>
+    ),
+    EmptyStatePanel: (p: { title?: string; description?: string }) => (
+      <div>
+        <span>{p.title}</span>
+        <span>{p.description}</span>
+      </div>
+    ),
+    Button: (p: {
+      children?: unknown;
+      onClick?: () => void;
+      disabled?: boolean;
+      'data-testid'?: string;
+      'aria-label'?: string;
+    }) => (
+      <button
+        type="button"
+        data-testid={p['data-testid']}
+        aria-label={p['aria-label']}
+        disabled={p.disabled}
+        onClick={p.onClick}
+      >
+        {p.children as never}
+      </button>
+    ),
+    Input: (p: {
+      value?: string;
+      placeholder?: string;
+      'aria-label'?: string;
+      'data-testid'?: string;
+      onInput?: (e: InputEvent) => void;
+    }) => (
+      <input
+        value={p.value ?? ''}
+        placeholder={p.placeholder}
+        aria-label={p['aria-label']}
+        data-testid={p['data-testid']}
+        onInput={p.onInput}
+      />
+    ),
+    Select: SelectStub,
+    Tabs: (p: {
+      options: readonly { value: string; label: string }[];
+      onChange: (value: string) => void;
+      'aria-label'?: string;
+    }) => (
+      <div role="tablist" aria-label={p['aria-label']}>
+        <For each={p.options}>
+          {(opt) => (
+            <button
+              type="button"
+              role="tab"
+              onClick={() => p.onChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          )}
+        </For>
+      </div>
+    ),
+    ToggleSwitch: (p: {
+      label?: string;
+      checked?: boolean;
+      onChange?: (checked: boolean) => void;
+    }) => (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(p.checked)}
+        onClick={() => p.onChange?.(!p.checked)}
+      >
+        {p.label}
+      </button>
+    ),
+    QueryChart: (p: { data: { title: string; mark: string } }) => (
+      <figure data-testid="sdk-query-chart" data-mark={p.data.mark}>
+        {p.data.title}
+      </figure>
+    ),
+  };
+  registerExtensionUiKit(kit as ExtensionUiKit);
+}
+
+beforeAll(installTestUiKit);
+afterAll(() => resetExtensionUiKit());
 
 const manifest = manifestJson as unknown as ExtensionManifest;
 const previousManifest = previousManifestJson as unknown as ExtensionManifest;
@@ -387,8 +518,64 @@ describe('B13 rox.agent-traces', () => {
     const turns = await refreshSessionTraces(journalHost, 's-hydrate');
     expect(turns).toHaveLength(1);
     expect(getSessionTurns('s-hydrate')).toHaveLength(1);
-    expect(turns[0]?.spans.some((s) => s.name.includes('run_code'))).toBe(
-      true
+    expect(turns[0]?.spans.some((s) => s.name.includes('run_code'))).toBe(true);
+  });
+
+  it('renders waterfall SVG, phase QueryChart, and multi-session overview panel', async () => {
+    const turns = buildTurnsFromFrames(overlappingFixture(false));
+    setSessionTurns('s-wf', turns);
+    const opened: string[] = [];
+    const uiHost = {
+      context: {
+        packageId: 'rox.agent-traces',
+        version: '0.1.3',
+        profileId: 'p',
+        installId: 'i',
+        locale: 'en',
+        signal: new AbortController().signal,
+      },
+      ui: {
+        open: async (_panel: string, target?: { id: string }) => {
+          if (target) opened.push(target.id);
+        },
+        openBeside: async () => {},
+        toast: () => {},
+        t: (k: string) => k,
+      },
+      data: {} as Host['data'],
+      storage: {
+        get: async () => undefined,
+        set: async () => ({ revision: 1 }),
+        delete: async () => {},
+        list: async () => [],
+      },
+      permissions: { has: () => true, onChange: () => () => {} },
+      settings: {
+        get: () => '' as never,
+        set: async () => {},
+        onChange: () => () => {},
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    } as Host;
+
+    const panel = render(() =>
+      TracePanel({
+        host: uiHost,
+        target: { type: 'agent-session', id: 's-wf', title: 'WF' },
+      })
     );
+    expect(
+      panel
+        .getByTestId('agent-traces-waterfall')
+        .querySelectorAll('g[data-waterfall-span]')
+    ).toHaveLength(3);
+    expect(panel.getByTestId('sdk-query-chart').getAttribute('data-mark')).toBe(
+      'bar'
+    );
+    panel.unmount();
+
+    const overview = render(() => TracesOverviewPanel({ host: uiHost }));
+    expect(overview.container.textContent).toContain('s-wf');
+    overview.unmount();
   });
 });

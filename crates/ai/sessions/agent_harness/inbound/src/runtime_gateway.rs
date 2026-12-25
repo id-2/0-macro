@@ -71,6 +71,12 @@ impl<Auth> RuntimeGatewayState<Auth> {
         self.dials = Arc::new(dials);
         self
     }
+
+    /// Borrow the runtime registry holding live connections and executor RPC waiters.
+    #[must_use]
+    pub fn runtimes(&self) -> &Arc<RuntimeRegistry<GatewaySender>> {
+        &self.runtimes
+    }
 }
 
 // Clone the shared state without requiring the authorizer itself to implement Clone.
