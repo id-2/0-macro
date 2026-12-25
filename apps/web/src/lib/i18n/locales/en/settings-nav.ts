@@ -151,7 +151,7 @@ export default {
   navSectionTitle: 'Position, density, and order',
   quickbarsTitle: 'Section quick bars',
   quickbarsDescription:
-    'Control the quick-actions and metrics bar at the top of each of the 16 screens.',
+    'Control the quick-actions and metrics bar at the top of each section.',
   languageTitle: 'Language & keyboard shortcuts',
   languageDescription: 'Interface language and keyboard shortcuts reference.',
   billingBreakdownEmpty:

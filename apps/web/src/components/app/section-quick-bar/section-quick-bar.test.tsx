@@ -9,7 +9,10 @@ import {
   SECTION_QUICK_TILES,
 } from './section-quick-registry';
 import type { SectionQuickStore } from './types';
-import { useSectionQuickPrefs } from './use-section-quick-prefs';
+import {
+  SECTION_QUICK_PREFS_KEY,
+  useSectionQuickPrefs,
+} from './use-section-quick-prefs';
 
 const mocks = vi.hoisted(() => ({
   flagEnabled: true,
@@ -46,12 +49,11 @@ vi.mock('@app/preferences/use-preference', () => ({
 }));
 
 describe('section-quick-bar registry', () => {
-  it('defines all 16 sections with at least 4 unique tiles each', () => {
-    expect(SECTION_QUICK_ORDER).toHaveLength(16);
+  it('gives every section a label and unique tiles', () => {
     for (const sectionId of SECTION_QUICK_ORDER) {
       expect(SECTION_QUICK_META[sectionId].label.length).toBeGreaterThan(0);
       const tiles = SECTION_QUICK_TILES[sectionId];
-      expect(tiles.length).toBeGreaterThanOrEqual(4);
+      expect(tiles.length).toBeGreaterThan(0);
       const uniqueIds = new Set(tiles.map((t) => t.id));
       expect(uniqueIds.size).toBe(tiles.length);
     }
@@ -69,18 +71,17 @@ describe('useSectionQuickPrefs', () => {
 
     expect(prefs.isSectionEnabled('tasks')).toBe(true);
     const initial = prefs.getVisibleTiles('tasks').map((t) => t.id);
-    expect(initial).toHaveLength(4);
+    expect(initial.length).toBeGreaterThan(1);
 
     const second = initial[1] ?? '';
-    const third = initial[2] ?? '';
     prefs.moveTile('tasks', second, 'up');
     const reordered = prefs.getVisibleTiles('tasks').map((t) => t.id);
     expect(reordered[0]).toBe(second);
     expect(reordered[1]).toBe(initial[0]);
 
-    prefs.toggleTile('tasks', third);
+    prefs.toggleTile('tasks', second);
     expect(prefs.getVisibleTiles('tasks').map((t) => t.id)).not.toContain(
-      third
+      second
     );
 
     prefs.setSectionEnabled('tasks', false);
@@ -94,6 +95,24 @@ describe('useSectionQuickPrefs', () => {
     prefs.resetAll();
     expect(prefs.isSectionEnabled('crm')).toBe(true);
   });
+
+  it('drops saved tiles that no longer exist, so one move reorders', () => {
+    mocks.store.set(SECTION_QUICK_PREFS_KEY, {
+      version: 1,
+      sections: {
+        tasks: {
+          enabled: true,
+          tileIds: ['tasks-create', 'tasks-overdue', 'tasks-board'],
+        },
+      },
+    });
+    const prefs = useSectionQuickPrefs();
+    prefs.moveTile('tasks', 'tasks-create', 'down');
+    expect(prefs.getSectionPrefs('tasks').tileIds).toEqual([
+      'tasks-board',
+      'tasks-create',
+    ]);
+  });
 });
 
 describe('SectionQuickBar', () => {
@@ -106,18 +125,30 @@ describe('SectionQuickBar', () => {
     cleanup();
   });
 
-  it('renders tiles and invokes onAction when clicked', () => {
-    const onAction = vi.fn();
-    render(() => <SectionQuickBar sectionId="tasks" onAction={onAction} />);
-
-    const bar = screen.getByLabelText('Быстрые действия: Задачи');
-    expect(bar).toBeTruthy();
+  it('runs the action of the clicked tile', () => {
+    const newTask = vi.fn();
+    const viewBoard = vi.fn();
+    render(() => (
+      <SectionQuickBar
+        sectionId="tasks"
+        actions={{ 'new-task': newTask, 'view-board': viewBoard }}
+      />
+    ));
 
     fireEvent.click(screen.getByText('Новая задача'));
-    expect(onAction).toHaveBeenCalledTimes(1);
-    expect(onAction).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'tasks-create' })
-    );
+    expect(newTask).toHaveBeenCalledTimes(1);
+    expect(viewBoard).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Доска статусов'));
+    expect(viewBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no tile that would do nothing', () => {
+    render(() => <SectionQuickBar sectionId="tasks" />);
+    expect(screen.getByText('Новая задача')).toBeTruthy();
+    expect(screen.queryByText('Доска статусов')).toBeNull();
+
+    const { container } = render(() => <SectionQuickBar sectionId="crm" />);
+    expect(container.querySelector('[data-section-quick-bar]')).toBeNull();
   });
 
   it('renders nothing when feature flag is disabled', () => {
@@ -127,10 +158,12 @@ describe('SectionQuickBar', () => {
   });
 
   it('allows toggling tiles and hiding the bar from the inline gear menu', () => {
-    render(() => <SectionQuickBar sectionId="mail" />);
+    render(() => (
+      <SectionQuickBar sectionId="tasks" actions={{ 'view-board': vi.fn() }} />
+    ));
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Настроить быстрые действия: Почта' })
+      screen.getByRole('button', { name: 'Настроить быстрые действия: Задачи' })
     );
     expect(screen.getByRole('dialog')).toBeTruthy();
 
@@ -138,19 +171,10 @@ describe('SectionQuickBar', () => {
       .getByRole('dialog')
       .querySelectorAll('input[type="checkbox"]')[0] as HTMLInputElement;
     fireEvent.click(checkbox);
-    expect(
-      screen.queryByRole('button', { name: /Написать письмо/ })
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Новая задача/ })).toBeNull();
 
     fireEvent.click(screen.getByText('Скрыть панель в этом разделе'));
-    expect(screen.queryByLabelText('Быстрые действия: Почта')).toBeNull();
-  });
-
-  it('safely dispatches default actions when onAction is omitted', () => {
-    render(() => <SectionQuickBar sectionId="tasks" />);
-    expect(() =>
-      fireEvent.click(screen.getByText('Новая задача'))
-    ).not.toThrow();
+    expect(screen.queryByLabelText('Быстрые действия: Задачи')).toBeNull();
   });
 });
 
@@ -164,21 +188,21 @@ describe('SectionQuickBarSettings', () => {
     cleanup();
   });
 
-  it('lists all 16 sections and supports toggling and reordering', () => {
+  it('lists every section and supports toggling and reordering', () => {
     const { container } = render(() => <SectionQuickBarSettings />);
 
     const rows = container.querySelectorAll('[data-quick-settings-section]');
-    expect(rows.length).toBe(16);
+    expect(rows.length).toBe(SECTION_QUICK_ORDER.length);
 
     const toggle = screen.getByLabelText(
-      'Показать панель в разделе Главная'
+      'Показать панель в разделе Задачи'
     ) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     fireEvent.click(toggle);
     expect(toggle.checked).toBe(false);
 
     const moveDown = screen.getByRole('button', {
-      name: 'Опустить Спросить Rox',
+      name: 'Опустить Новая задача',
     });
     fireEvent.click(moveDown);
 

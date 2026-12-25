@@ -1,4 +1,3 @@
-import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import { useViewTabHotkeys, ViewSidebar } from '@app/components/view-shell';
 import { SoupSectionHeader } from '@app/features/next-soup/soup-view/section-header';
 import { t } from '@app/lib/i18n';
@@ -191,10 +190,6 @@ export function MyActivityView(props: {
         </div>
       </SplitHeaderLeft>
       <StaticMarkdownContext>
-        <SectionQuickBar
-          sectionId="activity"
-          class="mx-auto max-w-[1000px] shrink-0"
-        />
         <div ref={setScroller} class="min-h-0 flex-1 overflow-y-auto py-1">
           <div class="pointer-events-none sticky top-0 z-10 mx-auto h-0 w-full max-w-[1000px] touch:top-(--mobile-content-inset-top)">
             <Show when={pinnedDay()}>
