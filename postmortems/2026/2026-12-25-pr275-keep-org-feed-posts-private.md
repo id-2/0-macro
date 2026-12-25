@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 275
 title: "fix(feed): keep organization posts private and refuse curated posts from users"
 date: 2026-12-25
 area: "feed"
@@ -15,7 +15,7 @@ source: written
 
 # fix(feed): keep organization posts private and refuse curated posts from users
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#275](https://github.com/id-2/0-macro/pull/275).
 
 ## Symptom
 
