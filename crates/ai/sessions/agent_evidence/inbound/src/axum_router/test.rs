@@ -15,4 +15,5 @@ fn refusals_answer_with_their_own_status() {
         status(EvidenceError::ResultMoved.into()),
         StatusCode::CONFLICT
     );
+    assert_eq!(status(EvidenceError::Tampered.into()), StatusCode::CONFLICT);
 }

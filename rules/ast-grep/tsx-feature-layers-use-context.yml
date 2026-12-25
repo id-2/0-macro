@@ -22,7 +22,7 @@ files:
   - apps/web/src/features/block-pr/views/**
   - apps/web/src/features/block-pr/context/**
   - apps/web/src/features/agent-creator/primitives/**
-  - apps/web/src/features/agent-evidence/components/**
+  - 'apps/web/src/features/agent-evidence/{components,views}/**'
   - apps/web/src/features/agent-creator/components/**
   - apps/web/src/features/agent-creator/views/**
   - apps/web/src/features/time-tracking/queries/**

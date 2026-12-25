@@ -125,7 +125,7 @@ impl IntoResponse for AgentEvidenceApiError {
             Self::Domain(EvidenceError::Forbidden) => {
                 (StatusCode::FORBIDDEN, "forbidden").into_response()
             }
-            Self::Domain(error @ EvidenceError::ResultMoved) => {
+            Self::Domain(error @ (EvidenceError::ResultMoved | EvidenceError::Tampered)) => {
                 (StatusCode::CONFLICT, error.to_string()).into_response()
             }
             Self::Domain(EvidenceError::Storage(error)) => {

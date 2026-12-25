@@ -17,6 +17,15 @@ const RULE_FILES: &[&str] = &[
     "codeowners",
     ".pre-commit-config.yaml",
     ".gitlab-ci.yml",
+    // What the usual check commands run.
+    "justfile",
+    "makefile",
+    "sgconfig.yml",
+    "clippy.toml",
+    ".clippy.toml",
+    ".oxlintrc.json",
+    "biome.json",
+    "biome.jsonc",
 ];
 
 /// Directories that hold such files, wherever they are.

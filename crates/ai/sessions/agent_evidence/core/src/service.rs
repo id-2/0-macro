@@ -15,7 +15,7 @@ use entity_access_core::models::{
 use rox_uuid::Uuid;
 use tracing::Instrument as _;
 
-use crate::card::Card;
+use crate::card::{Card, Verdict};
 use crate::chain::{Event, Verification};
 use crate::facts::{Decision, Fact, FactKind, Review};
 use crate::ports::{EvidenceLog, SessionFacts};
@@ -38,6 +38,9 @@ pub enum EvidenceError {
     /// The session's result is no longer the one the reviewer saw.
     #[error("the result changed since it was opened")]
     ResultMoved,
+    /// The log does not verify, so no decision can rest on it.
+    #[error("the record behind this result was edited")]
+    Tampered,
     /// Reading or writing failed.
     #[error("evidence storage failed: {0}")]
     Storage(rootcause::Report),
@@ -180,7 +183,7 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidenceService<Facts, Log> {
         };
         let (integrity, facts) = verification.finish(&head);
         let card = Card::new(integrity, facts);
-        if card.verdict == crate::card::Verdict::Tampered {
+        if card.verdict == Verdict::Tampered {
             tracing::error!(%session, ?integrity, "an evidence log does not verify");
         }
         Ok(card)
@@ -216,8 +219,11 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidence for AgentEvidenceServi
         self.observe(session)
             .await
             .map_err(EvidenceError::Storage)?;
-        let current = self.read(session).await?.changes;
-        if current.map(|changes| changes.changeset_id) != Some(changeset_id) {
+        let card = self.read(session).await?;
+        if card.verdict == Verdict::Tampered {
+            return Err(EvidenceError::Tampered);
+        }
+        if card.changes.map(|changes| changes.changeset_id) != Some(changeset_id) {
             return Err(EvidenceError::ResultMoved);
         }
         let review = Review {

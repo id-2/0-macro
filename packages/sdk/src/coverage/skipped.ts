@@ -25,7 +25,8 @@ import type { Sdk as StorageSdk } from '../../generated/storage/sdk.gen';
 import type { Sdk as UnfurlSdk } from '../../generated/unfurl/sdk.gen';
 
 export const agentHarnessExcluded = [
-  // A person reviews an agent's result in the app; the server refuses programs.
+  // A person reads and reviews an agent's result in the app; the server refuses
+  // a program's review.
   'getAgentSessionEvidence',
   'reviewAgentSessionEvidence',
   // An agent teammate's own connected apps: called by the teammate runtime

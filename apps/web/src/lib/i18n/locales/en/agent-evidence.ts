@@ -1,5 +1,6 @@
 export default {
   title: 'Evidence',
+  loadFailed: "Couldn't load the evidence.",
   approve: 'Approve',
   requestChanges: 'Request changes',
   reviewFailed:

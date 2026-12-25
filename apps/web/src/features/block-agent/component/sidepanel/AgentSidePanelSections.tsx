@@ -10,7 +10,7 @@
  */
 
 import { DiffCounts } from '@app/components/diff-view';
-import { AgentEvidenceSection } from '@app/features/agent-evidence/views/agent-evidence-section';
+import { AgentEvidenceSection } from '@app/features/agent-evidence/agent-evidence-section';
 import { AgentActivitySourceProvider } from '@app/features/agent-session-activity/context/agent-activity-source';
 import { createAgentActivitySource } from '@app/features/agent-session-activity/queries/create-agent-activity-source';
 import { AgentActivitySection } from '@app/features/agent-session-activity/views/agent-activity-section';

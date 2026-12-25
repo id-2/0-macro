@@ -1,5 +1,6 @@
 export default {
   title: 'Подтверждения',
+  loadFailed: 'Не удалось загрузить сведения о результате.',
   approve: 'Одобрить',
   requestChanges: 'Запросить изменения',
   reviewFailed:

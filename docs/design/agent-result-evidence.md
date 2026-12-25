@@ -72,7 +72,8 @@ environment, so it is left out for now.
 A result that changes what it is judged by cannot pass on its checks alone.
 `rules.rs` lists those files: agent instructions (`AGENTS.md`, `CLAUDE.md`,
 `.agents/`, `.claude/` and the like), CI workflows and actions, commit hooks,
-code owners, and top-level `checks/` and `rules/`. The comparison is the diff
+code owners, the usual check runners' files (`justfile`, `sgconfig.yml`, linter
+settings), and top-level `checks/` and `rules/`. The comparison is the diff
 itself: a file that differs between base and head is one whose hash at the start
 differs from its hash at the check. When the file list was cut to fit, the
 answer is "unknown" and is treated the same way.
@@ -82,7 +83,7 @@ one would make the flag meaningless. The file list shows them.
 
 The verdict is derived on every read, first match wins:
 
-1. `tampered`: the log does not verify.
+1. `tampered`: the log does not verify. A review of such a result is refused.
 2. `no_result`: nothing was captured.
 3. `changes_requested` or `approved`: a person decided on this result.
 4. `review_required`: check rules changed, or it is unknown whether they did.

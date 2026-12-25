@@ -24,6 +24,8 @@ fn instructions_and_checks_are_rules_and_ordinary_code_is_not() {
         ".github/workflows/ci.yml",
         ".github/CODEOWNERS",
         "checks/run.py",
+        "Justfile",
+        "apps/web/biome.json",
     ] {
         assert!(is_rule(path), "{path}");
     }

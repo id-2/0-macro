@@ -1,5 +1,4 @@
 use super::*;
-use crate::card::Verdict;
 use crate::chain::{Head, Integrity};
 use crate::facts::{
     ActionCount, Actions, Changes, CheckFact, Checks, FactKind, FileFact, Setup,
@@ -329,7 +328,7 @@ async fn an_edited_log_cannot_be_approved_back_into_shape() {
         .service
         .review(&fx.access(), changes().changeset_id, Decision::Approved)
         .await;
-    assert!(!matches!(review, Ok(card) if card.verdict != Verdict::Tampered));
+    assert!(matches!(review, Err(EvidenceError::Tampered)));
 }
 
 #[tokio::test]
