@@ -2,6 +2,12 @@
 
 Updated on 2026-12-15 (UTC+03:00) using synthetic data and a separate, local PostgreSQL process. This review covers the historical-import repository, new original-source storage, cleanup reference guards, paginated history, and compatibility of three ROX inbox catalog statements supplied by the rebased main branch. It does not exercise a deployed email service or production mail.
 
+Later runs, each with its own revision, results and limits:
+[catch-up and rollback queries](#catch-up-and-rollback-queries),
+[connected browser import](#connected-browser-import) and
+[archive delivery to a mail server](#archive-delivery-to-a-mail-server).
+Where an earlier section says that no connected run exists, the second one is it.
+
 ## Review result
 
 No remaining blocker was found within the measured SQL and migration scope after the cleanup and receipt-query fixes, followed by the revised owner-row lock. Committed objects leave the cleanup queue, receipt assembly uses a fenced primary-key lookup, and the owner lock remains a single indexed lookup while allowing concurrent foreign-key key-share locks. The supported conclusion is bounded local behavior suitable for PR review. Production-scale performance and the full workspace gates remain separate; the actual email-service build and application fixtures are recorded below.
@@ -253,3 +259,114 @@ Uploads that send `?receipt=item` return one `ImportItemReceipt` instead of the 
 The current history API and settings panel provide bounded continuation to older jobs, including through pages whose inboxes have become unavailable. The new forward migrations enforce paired receipt IDs without changing the previously applied migration. Query factories and write/cache orchestration belong to the feature's `queries/` layer; the root adapter supplies production dependencies.
 
 The generated low-level wire SDK includes the documented import operations. Automatic program-facing wrappers exclude the five personal-session operations, and the server authorization gate applies regardless of the client used. Neither generated method availability nor owner-only import creation grants an agent access to shared or private message contents.
+
+## Catch-up and rollback queries
+
+Measured on 2026-12-24 at `d01bdafba` on PostgreSQL **16.16**; production runs
+major version 14, so plans can differ there. The scratch database held 1.1
+million messages, threads and import items, 300,000 rows in each table a kept
+message is recognized by, and one inbox with 100,000 imported items in 100 jobs.
+Each statement ran twice under custom and generic plans. All ran with fresh
+statistics; the statements marked † also ran with statistics taken from one row.
+No plan scanned a table sequentially.
+
+| Statement | SQLx hash | Bound | Maximum ms | Maximum buffers |
+| --- | --- | --- | ---: | ---: |
+| Lock owned job | `ce65a8401827` | 1 job | 0.09 | 4 |
+| Read one occurrence | `f85e32cebe49` | 1 item | 0.21 | 14 |
+| Assemble receipts | `635129c85515` | 20 jobs of 1,000 items | 106 | 81,495 |
+| List owned jobs | `7786ff317f3d` | 21 jobs | 0.21 | 68 |
+| Items without an outcome | `c258c79b12c5` | 1,000 items | 1.10 | 211 |
+| Facts that decide a rollback † | `e92d97bb507a` | 100 messages | 19 | 15,903 |
+| Facts that decide a rollback † | `e92d97bb507a` | 1,000 messages | 150 | 159,003 |
+| Lock threads | `aadb68236342` | 100 threads | 0.98 | 436 |
+| Lock messages | `35ae078e0d53` | 100 messages | 0.66 | 453 |
+| Delete messages | `54a9c2aba7a8` | 100 messages | 67 | 3,374 |
+| Delete empty threads | `efbb5fd12c08` | 100 threads | 1.89 | 736 |
+| Record outcomes | `31e5e04bf191` | 100 items | 3.41 | 2,584 |
+| Finish rollback | `bb5c81024562` | 1 job | 0.25 | 35 |
+| Recognize one delivered message † | `3da2b1259d24` | 1 item | 3.31 | 5,607 |
+| Recognize delivered messages † | `3da2b1259d24` | 1,000 items | 154 | 89,508 |
+| Recognize after a folder reset † | `dc5abfab26c1` | 100,000 earlier items | 709 | 41,812 |
+
+- One first run of "Recognize delivered messages" took **4,586 ms**. It read
+  about as many buffers as its repeats, which took 103 to 154 ms. The table
+  leaves it out; the likely cause is a cold cache, which was not isolated.
+- "Recognize after a folder reset" reads the inbox's whole import history and
+  spilled about 40 MB to disk. It runs once per plan, only when a source folder
+  was renumbered.
+- Earlier forms of the two "Recognize" statements and of the rollback facts took
+  26 to 48 seconds or timed out on this data. They were rewritten to look up each
+  key by index before these runs.
+
+## Connected browser import
+
+Run on 2026-12-25. The product code is `d01bdafba`, built as a debug
+`email_service` (SHA-256 `4de88c61c8e2`…) and as the settings fixture. The
+script is
+[`verify_browser_import.py`](../tooling/mail_archive/verify_browser_import.py) at
+`df3c21f63`; its [README section](../tooling/mail_archive/README.md#reproduce-the-connected-browser-verification)
+has the commands. Chromium talks to the service through one proxy on the page's
+origin. PostgreSQL 16.16, Redis and object storage (moto) are local.
+
+| Expected | Observed |
+| --- | --- |
+| Nothing is written before confirmation | 0 messages after files are chosen |
+| Originals and attachments keep their bytes | 4 of 4 messages, with attachments up to 3 MiB, have equal SHA-256 in the service's download and in storage |
+| A lost upload reply creates no duplicate | 4 messages after the first reply was dropped |
+| A deleted message stays deleted | Uploading it again answers `deleted`; the count does not change |
+| Rollback removes only unchanged messages, once | 2 removed, 1 starred message kept and listed; a second rollback removes nothing |
+| Pause stops writes | 5 imported when paused; a further upload gets 409 |
+| Resume works without the first tab | A new tab continues from the saved plan and the same files |
+| Cancellation is final and keeps what was imported | 11 kept, 49 never imported; restarting gets 409 |
+| Others are denied | Another user gets 404 for the job and 403 for the message; signed out gets 401; a program with the owner's session gets 403 |
+
+Work for messages of about 6 KB each. HTTP bytes are bodies as the service sent
+and received them, compressed where it compresses. Database figures come from
+`pg_stat_statements`.
+
+| Messages | Plan s | Import s | Requests | Bytes sent | Bytes received | Statements | Rows | Database ms | Buffers |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 0.16 | 1.40 | 14 | 63,041 | 11,874 | 462 | 372 | 21 | 2,767 |
+| 100 | 0.23 | 9.10 | 104 | 629,531 | 65,539 | 4,430 | 3,612 | 184 | 27,506 |
+| 1,000 | 1.49 | 95.28 | 1,003 | 6,301,631 | 599,874 | 44,143 | 36,024 | 2,211 | 330,864 |
+
+Requests, bytes and statements grow in proportion to the messages: one upload and
+about 44 statements each.
+
+Limits:
+
+- Times are from a debug build on a shared machine, one run per size.
+- The page is the settings fixture: the real panel, flow and history, with its own
+  small HTTP adapter and a token added by the browser. Sign-in and the
+  application's adapter are not covered.
+- moto does not establish S3 durability or access policy. There was no Kafka
+  broker, so search indexing and removal from search were not observed.
+- The message was deleted by a direct row deletion, and starred by a direct
+  update; the interface was not used for either.
+
+## Archive delivery to a mail server
+
+Run on 2026-12-24 at `d01bdafba` with
+`python3 tooling/mail_archive/verify_stalwart.py --binary <stalwart>`; see
+[Reproduce the real-server verification](../tooling/mail_archive/TRANSFER.md#reproduce-the-real-server-verification).
+The server is Stalwart **1.3.0** from its official container image (binary
+SHA-256 `86f9162d7db004034813e12370f6b5d129275aabda62b12c7e952597b8909c0a`). The run
+took 6.4 seconds and ended with `ok: true`; all 12 checks passed.
+
+- The mailbox returned each original byte for byte, including one with an
+  attachment larger than 2 MiB.
+- After an accepted import whose response was discarded, the delivery stopped
+  with one message in the mailbox. Resuming found it and left exactly three, and
+  so did another run after a server restart.
+- Two identical files and a third message sharing their Message-ID stayed three
+  messages.
+- A changed flag failed verification, and a message deleted at the destination
+  was not recreated.
+- A second account on the server could not read the delivered message.
+- The delivery job is a local journal, so file permissions protect it: it is
+  created with mode `0600`, and the tool refuses to open one that other users can
+  read (`file_not_private`, checked separately).
+
+Limits: synthetic mail, loopback, a fresh account and one server version. Nothing
+was sent to a provider and no mailbox was migrated.
