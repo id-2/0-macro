@@ -25,7 +25,7 @@ type AppearanceHubViewProps = {
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 2 · Appearance & Navigation: Themes · Navigation · Quick bars (16) · Language & shortcuts. */
+/** Hub 2 · Appearance & Navigation: Themes · Navigation · Quick bars · Language & shortcuts. */
 export function AppearanceHubView(props: AppearanceHubViewProps) {
   const tabs = () =>
     getVisibleSubTabs('appearance', { isTouch: isTouchDevice() });

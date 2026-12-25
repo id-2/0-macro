@@ -301,6 +301,10 @@ export function CrmWorkspaceView(props: {
     if (pipelineTab(id) === view.activeTab()) view.host.record.close();
     else view.setActiveTab(pipelineTab(id));
   };
+  const quickActions = () => {
+    const first = pipelines.pipelines()[0];
+    return first ? { 'open-pipeline': () => selectPipeline(first.id) } : {};
+  };
   const listsFlag = useCrmContext().listsEnabled();
   const listsEnabled = () => canAccess() && listsFlag();
   const lists = useCrmLists(() => (listsEnabled() ? teamId() : undefined));
@@ -595,7 +599,11 @@ export function CrmWorkspaceView(props: {
               </Suspense>
             </Show>
             <MobileListLayout header={mobileHeader()}>
-              <SectionQuickBar sectionId="crm" class="shrink-0" />
+              <SectionQuickBar
+                sectionId="crm"
+                class="shrink-0"
+                actions={quickActions()}
+              />
               <Show
                 when={canAccess() || !!pipelineId()}
                 fallback={

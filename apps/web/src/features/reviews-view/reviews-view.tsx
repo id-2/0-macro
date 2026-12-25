@@ -416,7 +416,16 @@ function ReviewsRoot() {
         </ViewShell.Header>
       </Show>
       <ViewShell.Content class="flex flex-col">
-        <SectionQuickBar sectionId="reviews" class="shrink-0" />
+        <SectionQuickBar
+          sectionId="reviews"
+          class="shrink-0"
+          actions={{
+            'filter-pending': () =>
+              fireAndForget(selectScope('review_requests'), 'reviews-view'),
+            'filter-mine': () =>
+              fireAndForget(selectScope('authored'), 'reviews-view'),
+          }}
+        />
         <Show
           when={boardVisible()}
           fallback={
