@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use agent_loop::PredefinedModel;
 use agent_session_outbound::pinned_sessions::pg_pinned_sessions;
-use ai_billing_core::admission::PinnedSessions as _;
 use ai_usage_core::{AiFeature, UsageContext, UsageRecorder};
 use async_trait::async_trait;
 use axum::http::StatusCode;

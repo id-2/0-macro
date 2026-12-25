@@ -146,7 +146,7 @@ impl Placement {
                 role: "routing",
                 model: ROUTING_CLASSIFIER,
             });
-            // Paid by Macro whatever key the agent runs on.
+            // Not paid by the agent's own key, whichever key it runs on.
             auxiliary.push(AuxiliaryModel {
                 role: "title",
                 model: TITLE_MODEL,
