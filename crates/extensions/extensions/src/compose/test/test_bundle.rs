@@ -4,13 +4,13 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use extension_catalog::TEST_BUNDLE_ID;
 use extension_catalog::error::{CatalogError, TrustFailure};
 use extension_catalog::model::{SignatureContext, TrustDomain, TrustRoots};
 use extension_catalog::signature::CatalogSigningKey;
 use sha2::{Digest, Sha256};
 
 use super::*;
-use crate::compose::test_bundle::TEST_BUNDLE_ID;
 use crate::compose::{CatalogLoadError, CatalogLoadOptions};
 use crate::inbound::http::model::{
     Application as WireApplication, ApplyRequest, Change as WireChange, ChangeKind as WireKind,

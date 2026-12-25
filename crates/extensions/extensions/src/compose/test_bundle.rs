@@ -10,6 +10,7 @@
 
 use std::path::Path;
 
+use extension_catalog::TEST_BUNDLE_ID;
 use extension_catalog::canonical::from_json;
 use extension_catalog::digest::{ContentHash, FileEntry, Sha256Hex};
 use extension_catalog::model::ReleaseRecord;
@@ -19,8 +20,6 @@ use super::BundledRelease;
 use super::catalog_loader::{CatalogLoadError, read_bytes};
 use crate::domain::models::{Admission, PackageId, Version};
 
-/// The only package id this module serves.
-pub const TEST_BUNDLE_ID: &str = "rox.test-bundle";
 const MANIFEST_FILE: &str = "rox-extension.json";
 const WORKER_FILE: &str = "worker.js";
 /// Largest worker the server hands out.

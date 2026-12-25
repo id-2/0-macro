@@ -6,9 +6,8 @@
 //! `test` domain.
 
 use super::*;
+use crate::TEST_BUNDLE_ID;
 
-/// The only package the command publishes.
-const TEST_BUNDLE_ID: &str = "rox.test-bundle";
 const CATALOG_ID: &str = "rox-local-test";
 const VALID_DAYS: i64 = 7;
 
