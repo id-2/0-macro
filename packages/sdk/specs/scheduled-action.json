@@ -1348,6 +1348,94 @@
         }
       }
     },
+    "/scheduled-actions/task-plans/preview": {
+      "post": {
+        "tags": ["scheduled actions"],
+        "operationId": "preview_task_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewTaskPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A question, why the task can't be done, or the steps it would take; nothing was run, saved or allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "AI usage limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI failed, or its answer isn't a valid plan",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI usage validation unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/usage": {
       "post": {
         "tags": ["scheduled actions"],
@@ -4766,6 +4854,13 @@
           "model": {
             "type": ["string", "null"],
             "description": "Required when no agent is selected; otherwise overrides the agent's default model."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tools of the owner's extensions this step may call, by their agent\ntool names (`ext__<package>__<tool>`). The step gets these and no\nother extension tool. Each must be installed, enabled and granted\nwhen the step runs, or the step fails before its agent starts; every\ncall is checked again. Written only when there are some, so other\nprograms stay readable by replicas that don't know the field."
           }
         },
         "additionalProperties": false
@@ -4923,6 +5018,11 @@
           "missing_connection",
           "awaiting_dry_run"
         ]
+      },
+      "BlockedReason": {
+        "type": "string",
+        "description": "Why a task can't be done as asked.",
+        "enum": ["unsupported", "needs_owner_decision", "not_allowed"]
       },
       "BotCapsChange": {
         "type": "object",
@@ -5717,6 +5817,13 @@
             "type": "boolean",
             "description": "Whether triggers may ask AI a yes/no question before a run. This host\nmust also be able to answer it."
           },
+          "extensionTools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftExtensionTool"
+            },
+            "description": "Tools of the person's enabled extensions an Ask AI step may name, as\ntheir client lists them. The step's run checks each again, so a\nlisting that is wrong or stale only fails that step."
+          },
           "timezone": {
             "type": "string",
             "description": "IANA time zone schedules are written in, e.g. `America/New_York`."
@@ -5792,6 +5899,22 @@
             "description": "The connected app's tool it uses."
           }
         }
+      },
+      "DraftExtensionTool": {
+        "type": "object",
+        "description": "A tool of the person's extensions an Ask AI step may call.",
+        "required": ["name"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it does, as its extension describes it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its agent tool name, `ext__<package>__<tool>`."
+          }
+        },
+        "additionalProperties": false
       },
       "DraftJob": {
         "allOf": [
@@ -7037,10 +7160,105 @@
         ],
         "description": "A JSON text, number, boolean or null that payload values are compared with."
       },
+      "PlanPreview": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The task can't be planned until the person answers.",
+            "required": ["question", "outcome"],
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": ["clarification"]
+              },
+              "question": {
+                "type": "string",
+                "description": "The one thing to ask them."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The task can't be done as asked.",
+            "required": ["reason", "explanation", "outcome"],
+            "properties": {
+              "explanation": {
+                "type": "string",
+                "description": "What stops it, for the person."
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["blocked"]
+              },
+              "reason": {
+                "$ref": "#/components/schemas/BlockedReason",
+                "description": "What kind of thing stops it."
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskPlan",
+                "description": "The steps it would take."
+              },
+              {
+                "type": "object",
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["plan"]
+                  }
+                }
+              }
+            ],
+            "description": "The steps it would take."
+          }
+        ],
+        "description": "What came of planning a task. None of it has happened or been allowed."
+      },
+      "PlanStep": {
+        "type": "object",
+        "description": "One step of a plan.",
+        "required": ["title", "description", "uses"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it would do and what it results in."
+          },
+          "title": {
+            "type": "string",
+            "description": "A few words naming it."
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The earlier steps whose results it reads, by place from zero."
+          }
+        },
+        "additionalProperties": false
+      },
       "PlanTier": {
         "type": "string",
         "description": "The plans a user can be on, cheapest first.",
         "enum": ["free", "premium", "business", "max"]
+      },
+      "PreviewTaskPlanRequest": {
+        "type": "object",
+        "description": "A task to plan, in the person's words.",
+        "required": ["task"],
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "What they want done."
+          }
+        },
+        "additionalProperties": false
       },
       "PropertySelector": {
         "type": "object",
@@ -9862,6 +10080,24 @@
           "partId": {
             "type": ["string", "null"],
             "description": "A part of it, such as one message in a channel."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaskPlan": {
+        "type": "object",
+        "description": "The steps a task would take, in order.",
+        "required": ["goal", "steps"],
+        "properties": {
+          "goal": {
+            "type": "string",
+            "description": "What is true once every step is done."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanStep"
+            }
           }
         },
         "additionalProperties": false

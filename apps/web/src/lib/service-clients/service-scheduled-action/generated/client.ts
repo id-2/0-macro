@@ -37,6 +37,8 @@ import type {
   ListSuggestionsParams,
   NameTopic,
   NewSuggestion,
+  PlanPreview,
+  PreviewTaskPlanRequest,
   RecordSuggestionsSeenParams,
   RegenerateSuggestionsParams,
   RegenerationCooldown,
@@ -1461,6 +1463,84 @@ export const retireRoutineSuggestion = async (
     status: res.status,
     headers: res.headers,
   } as retireRoutineSuggestionResponse;
+};
+
+export type previewTaskPlanResponse200 = {
+  data: PlanPreview;
+  status: 200;
+};
+
+export type previewTaskPlanResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type previewTaskPlanResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type previewTaskPlanResponse402 = {
+  data: AiAdmissionErrorBody;
+  status: 402;
+};
+
+export type previewTaskPlanResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type previewTaskPlanResponse502 = {
+  data: string;
+  status: 502;
+};
+
+export type previewTaskPlanResponse503 = {
+  data: AiAdmissionErrorBody;
+  status: 503;
+};
+
+export type previewTaskPlanResponseSuccess = previewTaskPlanResponse200 & {
+  headers: Headers;
+};
+export type previewTaskPlanResponseError = (
+  | previewTaskPlanResponse400
+  | previewTaskPlanResponse401
+  | previewTaskPlanResponse402
+  | previewTaskPlanResponse500
+  | previewTaskPlanResponse502
+  | previewTaskPlanResponse503
+) & {
+  headers: Headers;
+};
+
+export type previewTaskPlanResponse =
+  | previewTaskPlanResponseSuccess
+  | previewTaskPlanResponseError;
+
+export const getPreviewTaskPlanUrl = () => {
+  return `/scheduled-actions/task-plans/preview`;
+};
+
+export const previewTaskPlan = async (
+  previewTaskPlanRequest: PreviewTaskPlanRequest,
+  options?: RequestInit
+): Promise<previewTaskPlanResponse> => {
+  const res = await fetch(getPreviewTaskPlanUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(previewTaskPlanRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: previewTaskPlanResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as previewTaskPlanResponse;
 };
 
 export type listScheduledActionsUsageResponse200 = {
