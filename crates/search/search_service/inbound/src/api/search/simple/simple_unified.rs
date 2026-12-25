@@ -30,6 +30,7 @@ use axum::{
 use crm_core::auth::CrmTeamReceipt;
 use entity_access_core::models::MemberTeamRole;
 use opensearch_client::search::model::SearchHit;
+use opensearch_types::SearchEntityType;
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_cursor_types::SearchCursor;
 use search_service_core::operator_names::NamedIds;
@@ -501,6 +502,35 @@ impl<Adapters: SearchAdapters> TurnInputs for RequestSources<'_, Adapters> {
     }
 }
 
+/// `hits` without the documents and email threads whose content their owners
+/// keep from the agent searching. A hit says the object matches the query, so
+/// none is left as a placeholder, whatever level the agent holds.
+async fn drop_withheld_from_agent<Adapters: SearchAdapters>(
+    adapters: &Adapters,
+    viewer: &RoxUserId<Lowercase<'_>>,
+    mut hits: Vec<SearchHit>,
+) -> Result<Vec<SearchHit>, SearchError> {
+    if !viewer.is_agent_account() {
+        return Ok(hits);
+    }
+    let ids = |kind: SearchEntityType| -> Vec<Uuid> {
+        hits.iter()
+            .filter(|hit| hit.entity_type == kind)
+            .map(|hit| hit.entity_id)
+            .collect()
+    };
+    let withheld = adapters
+        .withheld_from_agent(
+            viewer,
+            &ids(SearchEntityType::Documents),
+            &ids(SearchEntityType::Emails),
+        )
+        .await
+        .map_err(SearchError::InternalError)?;
+    hits.retain(|hit| !withheld.contains(&hit.entity_id));
+    Ok(hits)
+}
+
 async fn search_unified_sources<
     Adapters: SearchAdapters<IndexError = opensearch_client::error::OpensearchClientError>,
 >(
@@ -700,7 +730,7 @@ async fn search_unified_sources<
         })?;
 
     Ok(UnifiedSearchPage {
-        hits: page.hits,
+        hits: drop_withheld_from_agent(&ctx.adapters, &user_id, page.hits).await?,
         next_cursor: page.next_cursor,
         crm_access: page.crm_access,
         query_filters: email_query.as_ref().map(reported_filters),

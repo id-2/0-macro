@@ -3,7 +3,7 @@ use crate::models::{
     AttentionCandidate, AttentionKeying, AttentionPagePosition, AttentionSoupRequest,
 };
 
-fn work_feed_request(limit: u16) -> AttentionSoupRequest {
+pub(super) fn work_feed_request(limit: u16) -> AttentionSoupRequest {
     AttentionSoupRequest {
         user: RoxUserIdStr::parse_from_str("macro|test@example.com").unwrap(),
         link_ids: vec![],
@@ -18,7 +18,7 @@ fn work_feed_request(limit: u16) -> AttentionSoupRequest {
     }
 }
 
-fn candidate(
+pub(super) fn candidate(
     id: Uuid,
     attention: Option<DateTime<Utc>>,
     touched: Option<DateTime<Utc>>,
@@ -31,7 +31,7 @@ fn candidate(
     }
 }
 
-fn service(
+pub(super) fn service(
     soup_mock: MockSoupRepo,
 ) -> SoupImpl<
     MockSoupRepo,

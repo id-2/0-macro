@@ -24,6 +24,7 @@ use entity_access_core::models::AccessGrant;
 #[cfg(feature = "explain_binary")]
 use entity_access_management_types::EntityAccessSourceType;
 
+pub mod agent_object_floor;
 pub mod agent_session_access;
 pub mod call_access;
 pub mod call_channel;

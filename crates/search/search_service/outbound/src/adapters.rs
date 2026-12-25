@@ -1,12 +1,18 @@
 //! The adapters the search routes read through, over Postgres and OpenSearch.
 
-use std::{collections::HashMap, marker::PhantomData, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    marker::PhantomData,
+    sync::Arc,
+};
 
 use agent_session_core::search::AgentSessionSearchMetadataService;
 use calendar_events_core::ports::CalendarEventLabelReader;
 use crm_core::search_service::CrmSearchService;
 use entity_access_core::service::EntityAccessServiceImpl;
-use entity_access_outbound::PgAccessRepository;
+use entity_access_outbound::{
+    PgAccessRepository, documents_withheld_from_agent, threads_withheld_from_agent,
+};
 use favorites_outbound::pg_favorites_repo::PgFavoritesRepo;
 use opensearch_client::OpensearchClient;
 use properties_outbound::entity_properties_get_query::get_bulk_entity_properties_values_filtered;
@@ -14,7 +20,10 @@ use properties_types::EntityReference;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use readonly_pool::ReadOnlyPool;
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{
+    lowercased::Lowercase,
+    user_id::{RoxUserId, RoxUserIdStr},
+};
 use search_service_core::adapters::SearchAdapters;
 use search_service_core::operator_names::SearchPeopleNames;
 use uuid::Uuid;
@@ -76,6 +85,24 @@ where
             Some(viewer),
         )
         .await
+    }
+
+    async fn withheld_from_agent(
+        &self,
+        viewer: &RoxUserId<Lowercase<'_>>,
+        documents: &[Uuid],
+        email_threads: &[Uuid],
+    ) -> anyhow::Result<HashSet<Uuid>> {
+        let document_ids: Vec<String> = documents.iter().map(Uuid::to_string).collect();
+        let (documents, threads) = tokio::try_join!(
+            documents_withheld_from_agent(&self.db, viewer, &document_ids),
+            threads_withheld_from_agent(&self.db, viewer, email_threads),
+        )?;
+        let mut withheld: HashSet<Uuid> = threads.into_keys().collect();
+        for id in documents.into_keys() {
+            withheld.insert(id.parse()?);
+        }
+        Ok(withheld)
     }
 
     fn emails(&self) -> EmailSearchPgSource {

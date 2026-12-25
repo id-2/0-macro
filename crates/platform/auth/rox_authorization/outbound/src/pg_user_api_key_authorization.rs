@@ -122,6 +122,9 @@ impl UserApiKeyAuthorizationRepo for PgUserApiKeyAuthorizationRepo {
         }
 
         let key_hash = hash_user_api_key(api_key);
+        // A manager credential acts as the managed account, so nothing past
+        // this point can tell what that person keeps from the agent holding
+        // it. While they keep anything, the credential does not work.
         let row = sqlx::query_as!(
             ApiKeyUserRow,
             r#"
@@ -145,6 +148,21 @@ impl UserApiKeyAuthorizationRepo for PgUserApiKeyAuthorizationRepo {
             JOIN "User" u ON u.id = g.managed_user_id
             WHERE g.key_hash = $1
               AND g.status = 'active'
+              AND NOT EXISTS (
+                  SELECT 1 FROM agent_object_access_defaults preset
+                  WHERE preset.agent_user_id = g.manager_user_id
+                    AND preset.user_id = g.managed_user_id
+                    AND preset.level NOT IN ('read_content', 'modify')
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM agent_object_access_grants standing
+                  WHERE standing.agent_user_id = g.manager_user_id
+                    AND standing.user_id = g.managed_user_id
+                    AND standing.task_id IS NULL
+                    AND standing.revoked_at IS NULL
+                    AND (standing.expires_at IS NULL OR standing.expires_at > now())
+                    AND standing.level NOT IN ('read_content', 'modify')
+              )
             "#,
             &key_hash[..],
         )
