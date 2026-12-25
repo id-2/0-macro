@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 277
 title: "fix(web): show only quick actions that do something"
 date: 2026-12-25
 area: "web"
@@ -14,7 +14,7 @@ source: written
 
 # fix(web): show only quick actions that do something
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#277](https://github.com/id-2/0-macro/pull/277).
 
 ## Symptom
 
