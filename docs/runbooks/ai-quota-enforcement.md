@@ -375,7 +375,7 @@ people and agents appear as hashed ids.
 | `billing.payer.id` | Who is billed, whoever set the call off |
 | `sponsorship.action_id`, `.terms_version`, `.membership_generation` | The consent the call spent under |
 | `sponsorship.invocation_id`, `.hold_id`, `.hold_micro_usd` | The reservation made before sending |
-| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider. `hold_kept`: its outcome is unknown, so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
+| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider. `hold_kept`: its outcome is unknown, or giving the hold back failed (a warning is logged), so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
 
 The usage row is written under a child `ai_usage.record` span that carries the
 same `sponsorship.hold_id`. A call refused before its hold has no

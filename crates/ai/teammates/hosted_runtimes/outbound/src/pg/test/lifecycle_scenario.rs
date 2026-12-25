@@ -29,6 +29,8 @@ use super::*;
 
 const HOST: &str = "lifecycle-test";
 const GUEST_MEMORY_BYTES: u64 = 1024 * 1024 * 1024;
+/// CPU time a running guest reports.
+const GUEST_CPU_MICROSECONDS: u64 = 1_000_000;
 
 static CONTROL_PLANE: LazyLock<ControlPlaneId> =
     LazyLock::new(|| ControlPlaneId::try_new("lifecycle-test").unwrap());
@@ -174,7 +176,7 @@ impl Fleet for SimHost {
                     hibernated: false,
                     private_memory_bytes: Some(GUEST_MEMORY_BYTES),
                     swap_bytes: Some(0),
-                    cpu_usage_microseconds: Some(1_000_000),
+                    cpu_usage_microseconds: Some(GUEST_CPU_MICROSECONDS),
                 })
                 .collect(),
         })
@@ -357,6 +359,10 @@ async fn a_computer_is_metered_once_a_minute_until_its_confirmed_stop_and_never_
             .collect::<Vec<_>>(),
         [0, 1, 2].map(|minute| now() + Duration::minutes(minute))
     );
+    assert!(awake.iter().all(|sample| {
+        (sample.cpu_usage_microseconds, sample.memory_bytes)
+            == (GUEST_CPU_MICROSECONDS, GUEST_MEMORY_BYTES)
+    }));
 
     // A stop its host doesn't confirm is still stopping, on a live guest.
     sim.stop_fails.store(true, Ordering::SeqCst);
