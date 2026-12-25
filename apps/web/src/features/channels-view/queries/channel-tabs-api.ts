@@ -1,8 +1,10 @@
-import type {
-  ChannelTabItem,
-  ChannelTabKind,
-  ChannelTabsApiAdapter,
-  CreateChannelTabPayload,
+import type { CombinedError } from '@urql/core';
+import {
+  type ChannelTabItem,
+  type ChannelTabKind,
+  ChannelTabRefusedError,
+  type ChannelTabsApiAdapter,
+  type CreateChannelTabPayload,
 } from '../components/ChannelTabsBar';
 
 type GraphqlClientLike = {
@@ -12,7 +14,7 @@ type GraphqlClientLike = {
   ) => {
     toPromise: () => Promise<{
       data?: Record<string, unknown>;
-      error?: unknown;
+      error?: CombinedError;
     }>;
   };
   query: (
@@ -21,7 +23,7 @@ type GraphqlClientLike = {
   ) => {
     toPromise: () => Promise<{
       data?: Record<string, unknown>;
-      error?: unknown;
+      error?: CombinedError;
     }>;
   };
 };
@@ -63,6 +65,13 @@ const DELETE_CHANNEL_TAB_MUTATION = `
     deleteChannelTab(channelId: $channelId, tabId: $tabId)
   }
 `;
+
+/** Throws when the server refused the change; other failures stay local-first. */
+function throwIfRefused(error: CombinedError | undefined) {
+  if (error?.graphQLErrors.some((e) => e.extensions?.code === 'FORBIDDEN')) {
+    throw new ChannelTabRefusedError();
+  }
+}
 
 function mapRemoteTab(raw: Record<string, unknown>): ChannelTabItem {
   const kind = String(raw.kind ?? 'document') as ChannelTabKind;
@@ -113,6 +122,7 @@ export function createChannelTabsApiAdapter(
       const result = await client
         .mutation(CREATE_CHANNEL_TAB_MUTATION, { input: payload })
         .toPromise();
+      throwIfRefused(result.error);
       if (result.error || !result.data?.createChannelTab) {
         throw new Error('Failed to create channel tab on server');
       }
@@ -124,19 +134,21 @@ export function createChannelTabsApiAdapter(
     async reorderTabs(channelId: string, orderedIds: string[]) {
       const client = getClient();
       if (!client) return;
-      await client
+      const result = await client
         .mutation(REORDER_CHANNEL_TABS_MUTATION, {
           input: { channelId, orderedIds },
         })
         .toPromise();
+      throwIfRefused(result.error);
     },
 
     async deleteTab(channelId: string, tabId: string) {
       const client = getClient();
       if (!client) return;
-      await client
+      const result = await client
         .mutation(DELETE_CHANNEL_TAB_MUTATION, { channelId, tabId })
         .toPromise();
+      throwIfRefused(result.error);
     },
   };
 }
