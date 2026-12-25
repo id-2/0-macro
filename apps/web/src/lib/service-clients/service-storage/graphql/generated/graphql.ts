@@ -283,12 +283,6 @@ export type CreateCalendarEventInput = {
   /** Optional location label. */
   location?: string | null | undefined;
   /**
-   * Mint a Rox call and write its join link into the description and
-   * location before creating the event, so the invitation carries it.
-   * Cannot be combined with `conference`.
-   */
-  roxCall?: boolean;
-  /**
    * Present to create an out-of-office status event (primary calendar
    * only, timed, no attendees).
    */
@@ -297,6 +291,12 @@ export type CreateCalendarEventInput = {
   recurrenceLines?: Array<string>;
   /** Reminder configuration; omit to keep the calendar defaults. */
   reminders?: CalendarRemindersInput | null | undefined;
+  /**
+   * Mint a Macro call and write its join link into the description and
+   * location before creating the event, so the invitation carries it.
+   * Cannot be combined with `conference`.
+   */
+  roxCall?: boolean;
   /** Timed or all-day shape. */
   time: CalendarEventTimeInput;
   /** Display title. */
@@ -803,7 +803,7 @@ export type EmailMessageOperationIssue =
   | 'MOVE_PENDING'
   /** Source mailbox access must be restored. */
   | 'MOVE_REAUTHORIZATION'
-  /** The original was sent outside Rox. */
+  /** The original was sent outside Macro. */
   | 'MOVE_SOURCE_SENT'
   /** The provider definitively rejected delivery; a deliberate retry is safe. */
   | 'SEND_REJECTED'
@@ -1016,7 +1016,7 @@ export type GraphqlAgentSessionVisibility =
    */
   | 'UNLISTED';
 
-/** How close a Rox computer's agent sign-in is to no longer working. */
+/** How close a Macro computer's agent sign-in is to no longer working. */
 export type GraphqlAgentSignInExpiryStage =
   /** It expired, or the agent rejected it. */
   | 'EXPIRED'
@@ -1402,7 +1402,7 @@ export type GraphqlChatRole =
   /** The user option. */
   | 'USER';
 
-/** How a Rox computer's first setup ended. */
+/** How a Macro computer's first setup ended. */
 export type GraphqlComputerSetupOutcome =
   /** Setup gave up before the computer was ready. */
   | 'FAILED'
@@ -2012,9 +2012,9 @@ export type GraphqlEntityType =
   | 'CRM_CONTACT'
   /** CRM pipeline entity. */
   | 'CRM_PIPELINE'
-  /** Rox Database entity (a collection of user-defined tables). */
+  /** Macro Database entity (a collection of user-defined tables). */
   | 'DATABASE'
-  /** Row of a Rox Database table. */
+  /** Row of a Macro Database table. */
   | 'DATABASE_ROW'
   /** Document entity. */
   | 'DOCUMENT'
@@ -2024,7 +2024,7 @@ export type GraphqlEntityType =
   | 'EXTERNAL_CHAT'
   /** Foreign entity. */
   | 'FOREIGN_ENTITY'
-  /** Rox Form entity (a questionnaire answered into a database table). */
+  /** Macro Form entity (a questionnaire answered into a database table). */
   | 'FORM'
   /** A registered runtime. */
   | 'HARNESS'
@@ -3008,9 +3008,9 @@ export type NotificationEntityInput = {
 export type NotificationInboxActorKind =
   /** An agent. */
   | 'AGENT'
-  /** Rox itself. */
+  /** Macro itself. */
   | 'MACRO'
-  /** A Rox user. */
+  /** A Macro user. */
   | 'USER';
 
 /**
@@ -3372,7 +3372,7 @@ export type SaveEmailDraftInput = {
    * and sanitizes it before storing.
    */
   bodyHtml?: string | null | undefined;
-  /** Rox body. */
+  /** Macro body. */
   bodyRox?: string | null | undefined;
   /** Plain text body. */
   bodyText?: string | null | undefined;
