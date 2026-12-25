@@ -1465,7 +1465,9 @@ impl Rejection {
 
     fn from_admission(error: AiAdmissionError) -> Self {
         match error {
-            AiAdmissionError::Denied(_) | AiAdmissionError::RoutineConsent => Self {
+            AiAdmissionError::Denied(_)
+            | AiAdmissionError::RoutineConsent
+            | AiAdmissionError::ProcessingPinned => Self {
                 status: StatusCode::FORBIDDEN,
                 kind: "permission_error",
                 outcome: "admission_denied",

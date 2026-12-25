@@ -11,6 +11,7 @@ agent_inmem_core = { workspace = true, default-features = false }
 agent_loop = { workspace = true }
 agent_prompts = { workspace = true }
 agent_tools = { workspace = true }
+ai_admission = { workspace = true, default-features = false }
 ai_toolset = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }

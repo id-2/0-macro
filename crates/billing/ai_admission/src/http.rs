@@ -22,12 +22,14 @@ pub struct AiAdmissionErrorBody {
     pub code: String,
 }
 
-/// Map policy refusals to 402 and retryable validation failures to 503.
+/// Map policy refusals to 402, a pinned session's to 403 and retryable
+/// validation failures to 503.
 pub fn admission_status(error: AiAdmissionError) -> StatusCode {
     match error {
         AiAdmissionError::Denied(_) | AiAdmissionError::RoutineConsent => {
             StatusCode::PAYMENT_REQUIRED
         }
+        AiAdmissionError::ProcessingPinned => StatusCode::FORBIDDEN,
         AiAdmissionError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
     }
 }

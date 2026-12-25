@@ -16,8 +16,10 @@ pub mod http;
 pub mod pg_bot_limits;
 #[cfg(feature = "postgres")]
 pub mod pg_team_limits;
+mod pinned;
 mod routine;
 
+pub use pinned::{PinnedSessionAdmission, PinnedSessions, called_by_session};
 pub use routine::{NoRoutineRequests, RoutineConsentAdmission, RoutineConsents};
 
 #[cfg(test)]
@@ -84,6 +86,12 @@ pub enum AiAdmissionError {
         "This routine isn't allowed to spend AI usage. Confirm its spending on the routine's page."
     )]
     RoutineConsent,
+    /// The work is a tool's or program's of an agent session pinned to its
+    /// selected model, and would run on another one.
+    #[error(
+        "This conversation is pinned to its selected model, so it can't use other AI. Unpin its processing to allow this."
+    )]
+    ProcessingPinned,
     /// Billing could not validate the request. Retry later without starting AI work.
     #[error("AI usage validation is temporarily unavailable. Please try again.")]
     Unavailable,
@@ -95,6 +103,7 @@ impl AiAdmissionError {
         match self {
             Self::Denied(reason) => reason.code(),
             Self::RoutineConsent => "routine_consent_required",
+            Self::ProcessingPinned => "processing_pinned",
             Self::Unavailable => "ai_billing_unavailable",
         }
     }

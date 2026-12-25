@@ -970,6 +970,7 @@ where
             db.clone(),
             registrar.clone(),
         ),
+        agent_session_outbound::pinned_sessions::pg_pinned_sessions(db.clone()),
     );
     let sessions = Arc::new(crate::routine_sessions::BoundedRoutineSessions::new(
         sessions,

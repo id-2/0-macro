@@ -229,6 +229,14 @@ impl AgentSessionRepo for FixedBotSessions {
         unimplemented!("the router never persists acp ids")
     }
 
+    async fn set_processing_pinned(&self, _id: AgentSessionId, _pinned: bool) -> SessionResult<()> {
+        Ok(())
+    }
+
+    async fn processing_pinned(&self, _id: AgentSessionId) -> SessionResult<bool> {
+        Ok(false)
+    }
+
     async fn set_model(&self, _id: AgentSessionId, _model: &str) -> SessionResult<()> {
         unimplemented!("the router never sets models")
     }

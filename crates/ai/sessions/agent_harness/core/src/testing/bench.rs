@@ -271,11 +271,17 @@ pub struct MirrorBindings {
     pub facts: Arc<Mutex<Option<crate::model::RuntimeAccessFacts>>>,
     /// Listed sessions resolved as dormant.
     pub dormant: Vec<AgentSessionId>,
+    /// Whether another replica holds every harness's runtime.
+    pub online_elsewhere: bool,
 }
 
 impl crate::ports::HarnessBindings for MirrorBindings {
     async fn harness_for(&self, bot: BotId) -> anyhow::Result<Option<harness_id::HarnessId>> {
         Ok(Some(harness_for_bot(bot)))
+    }
+
+    async fn runtime_online(&self, _harness: harness_id::HarnessId) -> anyhow::Result<bool> {
+        Ok(self.online_elsewhere)
     }
 
     async fn access_facts(

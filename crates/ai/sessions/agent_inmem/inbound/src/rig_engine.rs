@@ -361,7 +361,9 @@ where
             let call =
                 self.tools
                     .dispatch_tool_call(context, request_context, tool_name, &arguments);
-            agent_attribution::context::with_owner_approval(approved, call).await
+            let call = agent_attribution::context::with_owner_approval(approved, call);
+            // AI the tool asks for is held to the session's pin.
+            ai_admission::called_by_session(self.session.as_uuid(), call).await
         })
     }
 

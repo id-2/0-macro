@@ -31,6 +31,7 @@ pub mod model;
 pub mod name_generation;
 /// Contracts for storage, runtime access, and other session capabilities.
 pub mod ports;
+pub mod processing;
 pub mod pull_request;
 pub mod pull_request_links;
 pub mod read;

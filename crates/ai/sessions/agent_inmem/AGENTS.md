@@ -30,17 +30,18 @@ ACP shapes â†’ `crates/ai/sessions/agent_runtime_protocol`; the session entity â
 - Conversation turns run code mode: a catalog without the `mcp__macro_internal__`
   code tools fails the turn (`code_tools_listed`). Keep `NameSearch`, `ContentSearch` and
   `ListEntities` native; `ReadChat` stays out of both runtime catalogs.
-- Background sessions with instructions run unseen (`unseen::CodeModeOnly`: low effort, no
-  opener, docs or skills).
+- Background sessions with instructions run unseen (`unseen::CodeModeOnly`).
 - `rig_engine::system_prompt` holds only stable text, most stable first. Turn docs ride on
   the request that received them (`domain::turn_docs`); never edit or drop an earlier
-  request's docs, or the whole conversation misses the prompt cache.
-- `auto` is a picker entry, not a model id: `AutoModelSelector` picks per turn and falls
-  back to the simple model; resolve capabilities with `models::resolve`.
+  request's docs, or the prompt cache misses.
+- `auto` is a picker entry, not a model id: `AutoModelSelector` picks per turn; resolve
+  capabilities with `models::resolve`.
 - Gemini turns replay signature state (`domain/gemini_replay.rs`); missing state replays
   unsigned. The opener skips custom agents with instructions (`opener::NOT_OPENED`), while
   `ROX_NEW_BOT_ID` keeps it.
+- A pin waits for a running summary to stop. List new helper models in
+  `core/src/processing.rs`.
 - Skill routing ranks the last two user messages; routed skills live in
-  `skill_session_journal`; agent-bound skills join every prompt.
+  `skill_session_journal`; agent-bound ones join every prompt.
 - The egress MCP client accepts only the configured egress bases.
 - Personal bots: [doc](../../../../docs/architecture/personal-bots.md).

@@ -14,11 +14,11 @@ Models, ports and services, with no direct concrete I/O. Family guide: [`agent_s
 - `coding_preferences`: What a user's new coding sessions are told to do beyond their assignment.
 - `connection`: One runtime connection, shared by every session it carries.
 - `control`: Authorization of user and runtime session controls.
-- `error`: Domain errors and results for agent sessions.
+- `error`: Domain errors and results.
 - `events`: Agent session lifecycle facts, published to `RoxAgentSessionLifecycleTopic` and keyed by session id.
 - `lifecycle`: Building lifecycle-event identity from the session's own rows.
 - `lifecycle_activity`: Lifecycle events as their owner's activity.
-- also: `lineage`, `model`, `name_generation`, `ports`, `pull_request`, `pull_request_links`, `read`, `retitle`, `search`, `service`, `session`, `session_task`, `sharing`, `updates`, `credentials`, `repository_branch`, `routines`, `turn_state`, `working_branch`, `recovery`, `warm`, `list_visibility`, `tool_actions`, `notifications`, `session_list_realtime`
+- also: `lineage`, `model`, `name_generation`, `ports`, `processing`, `pull_request`, `pull_request_links`, `read`, `retitle`, `search`, `service`, `session`, `session_task`, `sharing`, `updates`, `credentials`, `repository_branch`, `routines`, `turn_state`, `working_branch`, `recovery`, `warm`, `list_visibility`, `tool_actions`, `notifications`, `session_list_realtime`
 
 ## Public contracts
 

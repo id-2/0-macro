@@ -4,6 +4,8 @@
 //! Adapters implementing the domain ports for external systems.
 
 pub mod archive;
+/// Which sessions may start no AI beside their own model.
+pub mod pinned_sessions;
 pub mod postgres;
 
 /// Internal transport for coding agent discovery and dispatch.

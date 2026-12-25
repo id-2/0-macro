@@ -988,7 +988,7 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
         .on_receive_request(
             {
                 let state = Arc::clone(&state);
-                async move |request: SetSessionConfigOptionRequest, responder, _connection| {
+                async move |request: SetSessionConfigOptionRequest, responder, connection| {
                     let state = Arc::clone(&state);
                     if let Err(error) = state.expect_session(&request.session_id) {
                         return responder.respond_with_error(error);
@@ -1091,16 +1091,27 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                                         "Choose a specific model before pinning processing.",
                                     ));
                             }
-                            // A summary a helper model is writing stops before
-                            // the pin is confirmed; the next turn writes it again
-                            // on the pinned model.
+                            session.processing = processing;
+                            // A summary a helper model is writing stops, and the
+                            // next turn writes it again on the pinned model.
                             if processing == Processing::Pinned
-                                && let Some(summary) = session.summarizing.pending.take()
+                                && let Some(mut summary) = session.summarizing.pending.take()
                             {
                                 summary.cancel.cancel();
                                 session.summarizing.failed_at = None;
+                                drop(session);
+                                // Confirmed only once it has stopped, so nothing
+                                // it sends follows the confirmation. Waiting here
+                                // would hold up every other message.
+                                return connection.spawn(async move {
+                                    // Nothing is ever sent: the sender closing is
+                                    // the summary settling.
+                                    let _ = summary.settled.changed().await;
+                                    responder.respond(SetSessionConfigOptionResponse::new(
+                                        state.session_config_options(access),
+                                    ))
+                                });
                             }
-                            session.processing = processing;
                         }
                         _ => {
                             return responder.respond_with_error(

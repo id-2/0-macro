@@ -625,6 +625,19 @@ pub trait AgentSessionRepo: Send + Sync + 'static {
     fn set_model(&self, id: AgentSessionId, model: &str)
     -> impl Future<Output = Result<()>> + Send;
 
+    /// Persist whether the conversation is pinned to its selected model (see
+    /// [`crate::processing`]). Idempotent.
+    fn set_processing_pinned(
+        &self,
+        id: AgentSessionId,
+        pinned: bool,
+    ) -> impl Future<Output = Result<()>> + Send;
+
+    /// Whether the conversation is pinned to its selected model, so nothing
+    /// outside its runtime may hand it to another one. Callers that can't read
+    /// this must not call a model.
+    fn processing_pinned(&self, id: AgentSessionId) -> impl Future<Output = Result<bool>> + Send;
+
     /// Record who started the session and where it is shown, for a session
     /// whose runtime created the row without knowing either. Idempotent.
     fn set_origin(

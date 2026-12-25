@@ -38,3 +38,18 @@ async fn unavailable_is_a_sanitized_retryable_503() {
         })
     );
 }
+
+#[tokio::test]
+async fn a_pinned_sessions_refusal_is_a_403_that_names_the_way_out() {
+    let response = AiAdmissionError::ProcessingPinned.into_response();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "error": "This conversation is pinned to its selected model, so it can't use other AI. Unpin its processing to allow this.",
+            "code": "processing_pinned"
+        })
+    );
+}

@@ -199,6 +199,14 @@ impl AgentSessionRepo for StubSessions {
         unimplemented!("persisting the acp session id is the session actor's job")
     }
 
+    async fn set_processing_pinned(&self, _id: AgentSessionId, _pinned: bool) -> SessionResult<()> {
+        Ok(())
+    }
+
+    async fn processing_pinned(&self, _id: AgentSessionId) -> SessionResult<bool> {
+        Ok(false)
+    }
+
     async fn set_model(&self, _id: AgentSessionId, _model: &str) -> SessionResult<()> {
         unimplemented!("the manager never sets models")
     }

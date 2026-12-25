@@ -42,6 +42,7 @@ Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`outbound`](o
 - A merged CRM record's old-id rows check as its survivor (`visible_crm_history`).
 - Activity summaries read only reader-visible labels;
   `disable-agent-activity-summary` is the kill switch.
+- Check `processing_pinned` before sending a conversation to another model.
 - An agent without HTTP MCP refusing its servers reopens without them.
 
 Docs: [notifications](../../../../docs/design/agent-session-notifications.md),

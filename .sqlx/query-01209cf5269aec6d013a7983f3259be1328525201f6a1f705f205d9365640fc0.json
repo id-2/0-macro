@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_session\n            SET processing_pinned = $2\n            WHERE id = $1\n              AND processing_pinned <> $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "01209cf5269aec6d013a7983f3259be1328525201f6a1f705f205d9365640fc0"
+}

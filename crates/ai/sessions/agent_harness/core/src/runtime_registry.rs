@@ -779,6 +779,10 @@ where
         self.bindings.harness_for(bot).await
     }
 
+    async fn runtime_online(&self, harness: HarnessId) -> anyhow::Result<bool> {
+        self.bindings.runtime_online(harness).await
+    }
+
     fn is_connected(&self, harness: HarnessId) -> bool {
         self.registry.is_connected(harness)
     }
