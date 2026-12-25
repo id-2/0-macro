@@ -24524,6 +24524,73 @@
         }
       }
     },
+    "/extensions/test-bundles/{package}/{version}": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "Read the web code of the locally signed test bundle, when the caller has it enabled.",
+        "operationId": "extensions_test_bundle",
+        "parameters": [
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionTestBundle"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/external-chats": {
       "get": {
         "tags": ["whatsapp_linked::inbound::router"],
@@ -62709,6 +62776,10 @@
           "summaryKey": {
             "type": "string",
             "description": "i18n key of the one-line summary."
+          },
+          "manifest": {
+            "type": ["object", "null"],
+            "description": "Manifest of the locally signed test bundle, which no app build contains. Absent for every\nother package: the app has their manifests."
           }
         }
       },
@@ -63783,6 +63854,39 @@
                 "description": "The active record, `None` when off."
               }
             ]
+          }
+        }
+      },
+      "ExtensionTestBundle": {
+        "type": "object",
+        "description": "Web code of the test bundle, served as data to an app build that does not contain it.",
+        "required": [
+          "packageId",
+          "version",
+          "manifest",
+          "workerSource",
+          "workerSha256"
+        ],
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "description": "The published manifest."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id."
+          },
+          "version": {
+            "type": "string",
+            "description": "Release version."
+          },
+          "workerSha256": {
+            "type": "string",
+            "description": "Lower-case hex SHA-256 of `workerSource`."
+          },
+          "workerSource": {
+            "type": "string",
+            "description": "JavaScript of the sandbox worker."
           }
         }
       },
