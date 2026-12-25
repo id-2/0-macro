@@ -1,11 +1,23 @@
 import '../../../src/index.css';
 import { EvidenceCard } from '@app/features/agent-evidence/components/evidence-card';
-import {
-  EVIDENCE_GROUPS,
-  type Evidence,
+import type {
+  Evidence,
+  EvidenceGroup,
 } from '@app/features/agent-evidence/core/evidence';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
+
+const GROUPS: EvidenceGroup[] = [
+  'source',
+  'instructions',
+  'executor',
+  'access',
+  'actions',
+  'changes',
+  'checks',
+  'review',
+  'integrity',
+];
 
 /** A result with every check green that also edited its own instructions. */
 const RULES_CHANGED: Evidence = {
@@ -43,7 +55,7 @@ const RULES_CHANGED: Evidence = {
 };
 
 const NOTHING_RECORDED: Evidence = {
-  missing: EVIDENCE_GROUPS.map((group) => ({ group, reason: 'not_recorded' })),
+  missing: GROUPS.map((group) => ({ group, reason: 'not_recorded' })),
   verdict: 'tampered',
 };
 

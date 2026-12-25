@@ -109,34 +109,77 @@ pub enum Integrity {
     },
 }
 
-/// Recompute the chain of `session` and read its facts back. Facts from a
-/// broken position on are left out.
-#[must_use]
-pub fn verify(session: AgentSessionId, head: &Head, events: &[Event]) -> (Integrity, Vec<Fact>) {
-    let mut previous = Link::GENESIS;
-    let mut facts = Vec::with_capacity(events.len());
-    for (sequence, event) in (1_i64..).zip(events) {
-        let fact = serde_json::from_str::<Fact>(&event.payload)
-            .ok()
-            .filter(|fact| fact.kind().to_string() == event.kind);
-        match fact {
-            Some(fact)
-                if event.sequence == sequence && event.hash(session, &previous) == event.link =>
-            {
-                facts.push(fact);
-            }
-            _ => return (Integrity::Broken { sequence }, facts),
+/// Recomputes the chain of a session as its events are read, in order, and
+/// keeps the latest fact of each kind.
+#[derive(Debug)]
+pub struct Verification {
+    session: AgentSessionId,
+    verified: Head,
+    broken: bool,
+    facts: Vec<Fact>,
+}
+
+impl Verification {
+    /// Start at the beginning of the log of `session`.
+    #[must_use]
+    pub const fn new(session: AgentSessionId) -> Self {
+        Self {
+            session,
+            verified: Head::EMPTY,
+            broken: false,
+            facts: Vec::new(),
         }
-        previous = event.link;
     }
-    let verified = facts.len() as i64;
-    if head.events != verified || head.link != previous {
-        return (
+
+    /// Check the events that follow the ones already added. Facts from a
+    /// broken position on are left out.
+    pub fn add(&mut self, events: &[Event]) {
+        for event in events {
+            if self.broken {
+                return;
+            }
+            let fact = serde_json::from_str::<Fact>(&event.payload)
+                .ok()
+                .filter(|fact| fact.kind().to_string() == event.kind)
+                .filter(|_| {
+                    event.sequence == self.verified.events + 1
+                        && event.hash(self.session, &self.verified.link) == event.link
+                });
+            let Some(fact) = fact else {
+                self.broken = true;
+                return;
+            };
+            self.facts.retain(|known| known.kind() != fact.kind());
+            self.facts.push(fact);
+            self.verified = Head {
+                events: event.sequence,
+                link: event.link,
+            };
+        }
+    }
+
+    /// Whether an added event did not verify; adding more changes nothing.
+    #[must_use]
+    pub const fn is_broken(&self) -> bool {
+        self.broken
+    }
+
+    /// The position of the last event that verified.
+    #[must_use]
+    pub const fn position(&self) -> i64 {
+        self.verified.events
+    }
+
+    /// The verdict on a log that ends at `head`, and the latest facts.
+    #[must_use]
+    pub fn finish(self, head: &Head) -> (Integrity, Vec<Fact>) {
+        let integrity = if self.broken || self.verified != *head {
             Integrity::Broken {
-                sequence: verified + 1,
-            },
-            facts,
-        );
+                sequence: self.verified.events + 1,
+            }
+        } else {
+            Integrity::Intact
+        };
+        (integrity, self.facts)
     }
-    (Integrity::Intact, facts)
 }

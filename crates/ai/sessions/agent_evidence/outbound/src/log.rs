@@ -107,7 +107,12 @@ impl EvidenceLog for PgEvidenceLog {
     }
 
     #[tracing::instrument(skip(self), err, fields(agent.session.id = %session))]
-    async fn read(&self, session: AgentSessionId) -> Result<(Head, Vec<Event>), rootcause::Report> {
+    async fn read(
+        &self,
+        session: AgentSessionId,
+        after: i64,
+        limit: usize,
+    ) -> Result<(Head, Vec<Event>), rootcause::Report> {
         // One statement, so the head and the events are of the same moment.
         let rows = sqlx::query!(
             r#"
@@ -118,10 +123,14 @@ impl EvidenceLog for PgEvidenceLog {
             FROM agent_result_evidence head
             LEFT JOIN agent_result_evidence_event event
                 ON event.agent_session_id = head.agent_session_id
+                AND event.sequence > $2
             WHERE head.agent_session_id = $1
             ORDER BY event.sequence
+            LIMIT $3
             "#,
             session.as_uuid(),
+            after,
+            limit as i64,
         )
         .fetch_all(&self.pool)
         .await

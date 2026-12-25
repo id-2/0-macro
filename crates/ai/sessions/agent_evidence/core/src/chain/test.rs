@@ -1,6 +1,15 @@
 use super::*;
 use crate::service::test::one_of_each;
 
+fn verify(session: AgentSessionId, head: &Head, events: &[Event]) -> (Integrity, Vec<Fact>) {
+    let mut verification = Verification::new(session);
+    // In two parts, as a long log is read.
+    let (first, rest) = events.split_at(events.len() / 2);
+    verification.add(first);
+    verification.add(rest);
+    verification.finish(head)
+}
+
 fn log(session: AgentSessionId) -> (Head, Vec<Event>) {
     let mut head = Head::EMPTY;
     let mut events = Vec::new();

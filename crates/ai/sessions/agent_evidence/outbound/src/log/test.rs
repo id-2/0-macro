@@ -1,6 +1,6 @@
 use super::*;
 use crate::testing::seed_session;
-use agent_evidence_core::chain::{Integrity, verify};
+use agent_evidence_core::chain::{Integrity, Verification};
 use agent_evidence_core::facts::{Fact, Setup};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_uuid::Uuid;
@@ -16,6 +16,12 @@ fn fact(model: &str) -> Fact {
     })
 }
 
+fn verify(session: AgentSessionId, head: &Head, events: &[Event]) -> (Integrity, Vec<Fact>) {
+    let mut verification = Verification::new(session);
+    verification.add(events);
+    verification.finish(head)
+}
+
 async fn event(log: &PgEvidenceLog, session: AgentSessionId, model: &str) -> Event {
     let head = log.tail(session, FactKind::Setup).await.unwrap().head;
     let payload = serde_json::to_string(&fact(model)).unwrap();
@@ -26,18 +32,27 @@ async fn event(log: &PgEvidenceLog, session: AgentSessionId, model: &str) -> Eve
 async fn what_was_appended_reads_back_verified(pool: PgPool) {
     let session = seed_session(&pool).await;
     let log = PgEvidenceLog::new(pool);
-    assert_eq!(log.read(session).await.unwrap(), (Head::EMPTY, vec![]));
+    assert_eq!(
+        log.read(session, 0, 100).await.unwrap(),
+        (Head::EMPTY, vec![])
+    );
 
     for model in ["a", "b", "c"] {
         let next = event(&log, session, model).await;
         assert!(log.append(session, &next).await.unwrap());
     }
 
-    let (head, events) = log.read(session).await.unwrap();
+    let (head, events) = log.read(session, 0, 100).await.unwrap();
     assert_eq!(
         verify(session, &head, &events),
-        (Integrity::Intact, vec![fact("a"), fact("b"), fact("c")])
+        (Integrity::Intact, vec![fact("c")])
     );
+    // A page has the head of the whole log, also when it is past the end.
+    assert_eq!(
+        log.read(session, 1, 1).await.unwrap(),
+        (head, vec![events[1].clone()])
+    );
+    assert_eq!(log.read(session, 3, 1).await.unwrap(), (head, vec![]));
     let tail = log.tail(session, FactKind::Setup).await.unwrap();
     assert_eq!(
         (tail.head, tail.latest.as_ref()),
@@ -57,7 +72,7 @@ async fn two_writers_cannot_take_the_same_place(pool: PgPool) {
         let (ours, theirs) = tokio::join!(log.append(session, &ours), log.append(session, &theirs));
         assert_ne!(ours.unwrap(), theirs.unwrap());
     }
-    let (head, events) = log.read(session).await.unwrap();
+    let (head, events) = log.read(session, 0, 100).await.unwrap();
     assert_eq!(events.len(), 2);
     assert_eq!(verify(session, &head, &events).0, Integrity::Intact);
 }
@@ -83,7 +98,7 @@ async fn an_edit_is_refused_and_shows_when_forced(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(edit().await.unwrap().rows_affected(), 1);
-    let (head, events) = log.read(session).await.unwrap();
+    let (head, events) = log.read(session, 0, 100).await.unwrap();
     assert_eq!(
         verify(session, &head, &events),
         (Integrity::Broken { sequence: 1 }, vec![])

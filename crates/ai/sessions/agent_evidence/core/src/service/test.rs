@@ -152,8 +152,15 @@ impl EvidenceLog for MemoryLog {
         Ok(true)
     }
 
-    async fn read(&self, _: AgentSessionId) -> Result<(Head, Vec<Event>), rootcause::Report> {
-        Ok(self.0.lock().unwrap().clone())
+    async fn read(
+        &self,
+        _: AgentSessionId,
+        after: i64,
+        limit: usize,
+    ) -> Result<(Head, Vec<Event>), rootcause::Report> {
+        let log = self.0.lock().unwrap();
+        let events = log.1.iter().skip(after as usize).take(limit).cloned();
+        Ok((log.0, events.collect()))
     }
 }
 
@@ -205,6 +212,87 @@ async fn only_what_changed_is_logged_again() {
     assert_eq!(fx.logged().len(), 5);
 }
 
+/// Reads the result, and lets the agent push again and another observer record
+/// that before handing the first result over.
+struct Overtaken {
+    facts: Scripted,
+    other: AgentEvidenceService<Scripted, MemoryLog>,
+    overtaken: Mutex<bool>,
+}
+
+impl SessionFacts for Overtaken {
+    async fn setup(&self, session: AgentSessionId) -> Result<Option<Setup>, rootcause::Report> {
+        self.facts.setup(session).await
+    }
+
+    async fn changes(&self, session: AgentSessionId) -> Result<Option<Changes>, rootcause::Report> {
+        let seen = self.facts.changes(session).await?;
+        if !std::mem::replace(&mut *self.overtaken.lock().unwrap(), true) {
+            self.facts.0.lock().unwrap().0 = Some(later_changes());
+            self.other.observe(session).await?;
+        }
+        Ok(seen)
+    }
+
+    async fn actions(&self, session: AgentSessionId) -> Result<Option<Actions>, rootcause::Report> {
+        self.facts.actions(session).await
+    }
+
+    async fn checks(
+        &self,
+        session: AgentSessionId,
+        head_sha: &str,
+    ) -> Result<Option<Checks>, rootcause::Report> {
+        self.facts.checks(session, head_sha).await
+    }
+}
+
+fn later_changes() -> Changes {
+    Changes {
+        changeset_id: Uuid::from_u128(50),
+        head_sha: Some("later".to_owned()),
+        ..changes()
+    }
+}
+
+#[tokio::test]
+async fn a_slow_observer_does_not_put_an_old_result_after_a_new_one() {
+    let fx = fixture();
+    let slow = AgentEvidenceService::new(
+        Overtaken {
+            facts: fx.facts.clone(),
+            other: fx.service,
+            overtaken: Mutex::new(false),
+        },
+        fx.log.clone(),
+    );
+    slow.observe(fx.session).await.unwrap();
+    let card = slow.read(fx.session).await.unwrap();
+    assert_eq!(card.integrity, Some(Integrity::Intact));
+    assert_eq!(card.changes, Some(later_changes()));
+}
+
+#[tokio::test]
+async fn a_log_longer_than_a_page_is_verified_to_its_end() {
+    let fx = fixture();
+    for id in 0..(2 * READ_PAGE as u128) {
+        fx.facts.0.lock().unwrap().0 = Some(Changes {
+            changeset_id: Uuid::from_u128(100 + id),
+            ..changes()
+        });
+        fx.service.observe(fx.session).await.unwrap();
+    }
+    let length = fx.logged().len();
+    assert!(length > 2 * READ_PAGE);
+    let card = fx.service.read(fx.session).await.unwrap();
+    assert_eq!(card.integrity, Some(Integrity::Intact));
+
+    fx.log.0.lock().unwrap().1[length - 1].payload = "{}".to_owned();
+    let card = fx.service.read(fx.session).await.unwrap();
+    let sequence = length as i64;
+    assert_eq!(card.integrity, Some(Integrity::Broken { sequence }));
+}
+
 #[tokio::test]
 async fn a_review_counts_for_the_result_the_reviewer_saw() {
     let fx = fixture();
@@ -218,11 +306,7 @@ async fn a_review_counts_for_the_result_the_reviewer_saw() {
     assert_eq!(card.review.unwrap().reviewer, REVIEWER);
 
     // The agent pushes again before the next decision.
-    fx.facts.0.lock().unwrap().0 = Some(Changes {
-        changeset_id: Uuid::from_u128(50),
-        head_sha: Some("later".to_owned()),
-        ..changes()
-    });
+    fx.facts.0.lock().unwrap().0 = Some(later_changes());
     let refused = fx
         .service
         .review(&fx.access(), seen, Decision::Approved)

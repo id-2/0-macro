@@ -1,5 +1,5 @@
 /** The nine groups a result's evidence answers for, in reading order. */
-export const EVIDENCE_GROUPS = [
+const EVIDENCE_GROUPS = [
   'source',
   'instructions',
   'executor',

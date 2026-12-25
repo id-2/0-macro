@@ -29,7 +29,9 @@ head row, `agent_result_evidence`. An event is one of:
 | `review` | the decision, who made it, which result it is about | when a person decides |
 
 An event is appended only when it differs from the last one of its kind. The
-card shows the latest of each.
+card shows the latest of each. A recorder reads the end of the log before it
+reads the fact, and its append fails if the log has moved since. It then reads
+the fact again, so a slow recorder cannot put an older result after a newer one.
 
 ## Nine groups
 
@@ -57,7 +59,8 @@ An event's hash is SHA-256 over the session id, its position, its kind, its
 time, its exact stored payload and the previous event's hash. The head row keeps
 the number of events and the last hash. Verification recomputes the whole chain,
 so it finds an edited, reordered, inserted or removed event, including one
-removed from the end. The database also refuses to update an event.
+removed from the end. The log is read in pages, so its length does not decide
+how much memory a card takes. The database also refuses to update an event.
 
 Someone who can write to the database can rebuild the whole chain and the head
 together, and this would not be noticed. Signing the head with a key the

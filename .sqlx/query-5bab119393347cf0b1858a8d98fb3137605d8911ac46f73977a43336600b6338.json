@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT head.event_count, head.head_hash,\n                   event.sequence AS \"sequence?\", event.kind AS \"kind?\",\n                   event.payload AS \"payload?\", event.recorded_at AS \"recorded_at?\",\n                   event.hash AS \"hash?\"\n            FROM agent_result_evidence head\n            LEFT JOIN agent_result_evidence_event event\n                ON event.agent_session_id = head.agent_session_id\n            WHERE head.agent_session_id = $1\n            ORDER BY event.sequence\n            ",
+  "query": "\n            SELECT head.event_count, head.head_hash,\n                   event.sequence AS \"sequence?\", event.kind AS \"kind?\",\n                   event.payload AS \"payload?\", event.recorded_at AS \"recorded_at?\",\n                   event.hash AS \"hash?\"\n            FROM agent_result_evidence head\n            LEFT JOIN agent_result_evidence_event event\n                ON event.agent_session_id = head.agent_session_id\n                AND event.sequence > $2\n            WHERE head.agent_session_id = $1\n            ORDER BY event.sequence\n            LIMIT $3\n            ",
   "describe": {
     "columns": [
       {
@@ -41,7 +41,9 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -54,5 +56,5 @@
       false
     ]
   },
-  "hash": "959e5835fbf9fd322165993edccd02dffb808598d4957feb7322c0ac639b509a"
+  "hash": "5bab119393347cf0b1858a8d98fb3137605d8911ac46f73977a43336600b6338"
 }

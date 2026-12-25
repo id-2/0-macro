@@ -59,9 +59,12 @@ pub trait EvidenceLog: Send + Sync + 'static {
         event: &Event,
     ) -> impl Future<Output = Result<bool, rootcause::Report>> + Send;
 
-    /// The head and every event in order, as of one moment.
+    /// The first `limit` events after position `after`, in order, and the head
+    /// at that same moment.
     fn read(
         &self,
         session: AgentSessionId,
+        after: i64,
+        limit: usize,
     ) -> impl Future<Output = Result<(Head, Vec<Event>), rootcause::Report>> + Send;
 }

@@ -139,12 +139,13 @@ impl<Changesets: ChangesetRepo> SessionFacts for PgSessionFacts<Changesets> {
         let stored = sqlx::query_scalar!(
             r#"
             SELECT pull_request.metadata -> 'checks' AS "checks!"
-            FROM agent_session session
-            JOIN foreign_entity pull_request
-                ON pull_request.foreign_entity_source = 'github_pull_request'
-                AND lower(pull_request.foreign_entity_id) =
-                    lower(substring(session.pull_request_url FROM '^https://github\.com/([^/]+/[^/]+/pull/[0-9]+)'))
-            WHERE session.id = $1
+            FROM foreign_entity pull_request
+            WHERE pull_request.foreign_entity_source = 'github_pull_request'
+                AND lower(pull_request.foreign_entity_id) = (
+                    SELECT lower(substring(session.pull_request_url FROM '^https://github\.com/([^/]+/[^/]+/pull/[0-9]+)'))
+                    FROM agent_session session
+                    WHERE session.id = $1
+                )
                 AND pull_request.metadata -> 'head' ->> 'sha' = $2
                 AND jsonb_typeof(pull_request.metadata -> 'checks') = 'array'
             ORDER BY pull_request.updated_at DESC
