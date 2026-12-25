@@ -7,11 +7,11 @@
 //! one task never opens the object everywhere, because no caller of an access
 //! check knows a verified task.
 
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::HashMap;
 
-use agent_object_access_core::models::AccessLevel as AgentLevel;
+use agent_object_access_core::models::{AccessLevel as AgentLevel, ObjectKind};
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 #[cfg(test)]
@@ -38,27 +38,124 @@ async fn has_levels(pool: &PgPool, agent: &str) -> Result<bool, sqlx::Error> {
     .await
 }
 
+/// The start of a check: a transaction whose statements stop after a few
+/// seconds, so a check under a bad plan fails, and a failed check refuses.
+async fn begin(pool: &PgPool) -> Result<Transaction<'static, Postgres>, sqlx::Error> {
+    let mut tx = Box::pin(pool.begin()).await?;
+    sqlx::query!("SET LOCAL statement_timeout = '5s'")
+        .execute(&mut *tx)
+        .await?;
+    Ok(tx)
+}
+
+/// One of a person's objects that levels are set on.
+struct LevelledObject {
+    owner: String,
+    id: String,
+}
+
+/// An agent's standing levels on some objects of one kind.
+#[derive(Default)]
+struct StandingLevels {
+    /// By owner.
+    defaults: HashMap<String, AgentLevel>,
+    /// By object, then owner.
+    grants: HashMap<String, HashMap<String, AgentLevel>>,
+}
+
+impl StandingLevels {
+    /// Reads the levels on their own, by index: joined to the objects, a plan
+    /// from stale statistics rescans every level the agent holds per object.
+    async fn load(
+        tx: &mut PgConnection,
+        agent: &str,
+        kind: ObjectKind,
+        objects: &[LevelledObject],
+    ) -> Result<Self, sqlx::Error> {
+        if objects.is_empty() {
+            return Ok(Self::default());
+        }
+        let mut owners: Vec<String> = objects.iter().map(|object| object.owner.clone()).collect();
+        owners.sort_unstable();
+        owners.dedup();
+        let mut ids: Vec<String> = objects.iter().map(|object| object.id.clone()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let mut levels = Self::default();
+        let defaults = sqlx::query!(
+            r#"
+            SELECT user_id, level
+            FROM agent_object_access_defaults
+            WHERE agent_user_id = $1 AND object_kind = $2 AND user_id = ANY($3)
+            "#,
+            agent,
+            kind.as_str(),
+            &owners,
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        for row in defaults {
+            levels.defaults.insert(row.user_id, parse(&row.level)?);
+        }
+        let grants = sqlx::query!(
+            r#"
+            SELECT user_id, object_id, level
+            FROM agent_object_access_grants
+            WHERE agent_user_id = $1
+              AND object_kind = $2
+              AND user_id = ANY($3)
+              AND object_id = ANY($4)
+              AND task_id IS NULL
+              AND revoked_at IS NULL
+              AND (expires_at IS NULL OR expires_at > now())
+            "#,
+            agent,
+            kind.as_str(),
+            &owners,
+            &ids,
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        for row in grants {
+            levels
+                .grants
+                .entry(row.object_id)
+                .or_default()
+                .insert(row.user_id, parse(&row.level)?);
+        }
+        Ok(levels)
+    }
+
+    /// The level held on `object`: its own, else its owner's default, else
+    /// what agents had before levels existed.
+    fn on(&self, object: &LevelledObject) -> AgentLevel {
+        self.grants
+            .get(&object.id)
+            .and_then(|by_owner| by_owner.get(&object.owner))
+            .or_else(|| self.defaults.get(&object.owner))
+            .copied()
+            .unwrap_or(AgentLevel::CURRENT_BEHAVIOUR)
+    }
+}
+
+fn parse(level: &str) -> Result<AgentLevel, sqlx::Error> {
+    AgentLevel::parse(level)
+        .ok_or_else(|| sqlx::Error::Decode("unknown agent object access level".into()))
+}
+
 /// Keeps the lowest level of each object that is below `read_content`.
 fn withhold<Id: std::hash::Hash + Eq>(
     withheld: &mut HashMap<Id, AgentLevel>,
     id: Id,
-    level: &str,
-) -> Result<(), sqlx::Error> {
-    let level = AgentLevel::parse(level)
-        .ok_or_else(|| sqlx::Error::Decode("unknown agent object access level".into()))?;
+    level: AgentLevel,
+) {
     if level >= AgentLevel::ReadContent {
-        return Ok(());
+        return;
     }
-    match withheld.entry(id) {
-        Entry::Occupied(mut lowest) => {
-            let lowest = lowest.get_mut();
-            *lowest = (*lowest).min(level);
-        }
-        Entry::Vacant(entry) => {
-            entry.insert(level);
-        }
-    }
-    Ok(())
+    withheld
+        .entry(id)
+        .and_modify(|lowest| *lowest = (*lowest).min(level))
+        .or_insert(level);
 }
 
 /// The documents among `document_ids` whose owner keeps their content from
@@ -81,58 +178,71 @@ pub async fn documents_withheld_from_agent(
     {
         return Ok(withheld);
     }
-    let rows = sqlx::query!(
+    let agent = user.as_ref();
+    let mut tx = begin(pool).await?;
+    let documents: Vec<LevelledObject> = sqlx::query_as!(
+        LevelledObject,
         r#"
-        SELECT document.id AS "document_id!",
-               COALESCE(standing.level, preset.level, 'read_content') AS "level!"
+        SELECT document.owner, document.id
         FROM "Document" document
-        LEFT JOIN agent_object_access_grants standing
-          ON standing.agent_user_id = $1
-         AND standing.user_id = document.owner
-         AND standing.object_kind = 'document'
-         AND standing.object_id = document.id
-         AND standing.task_id IS NULL
-         AND standing.revoked_at IS NULL
-         AND (standing.expires_at IS NULL OR standing.expires_at > now())
-        LEFT JOIN agent_object_access_defaults preset
-          ON preset.agent_user_id = $1
-         AND preset.user_id = document.owner
-         AND preset.object_kind = 'document'
-        WHERE document.id = ANY($2)
+        WHERE document.id = ANY($1)
           AND NOT EXISTS (
               SELECT 1 FROM document_sub_type
               WHERE document_sub_type.document_id = document.id
                 AND document_sub_type.sub_type = 'task'
+              OFFSET 0
           )
-        UNION ALL
-        SELECT source.document_id,
-               COALESCE(standing.level, preset.level, 'read_content')
-        FROM document_email source
-        JOIN email_attachments attachment ON attachment.id = source.email_attachment_id
-        JOIN email_messages message ON message.id = attachment.message_id
-        JOIN email_links link ON link.id = message.link_id
-        LEFT JOIN agent_object_access_grants standing
-          ON standing.agent_user_id = $1
-         AND standing.user_id = link.rox_id
-         AND standing.object_kind = 'email_message'
-         AND standing.object_id = message.id::text
-         AND standing.task_id IS NULL
-         AND standing.revoked_at IS NULL
-         AND (standing.expires_at IS NULL OR standing.expires_at > now())
-        LEFT JOIN agent_object_access_defaults preset
-          ON preset.agent_user_id = $1
-         AND preset.user_id = link.rox_id
-         AND preset.object_kind = 'email_message'
-        WHERE source.document_id = ANY($2)
         "#,
-        user.as_ref(),
         document_ids,
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?;
-    for row in rows {
-        withhold(&mut withheld, row.document_id, &row.level)?;
+    let levels = StandingLevels::load(&mut tx, agent, ObjectKind::Document, &documents).await?;
+    for document in documents {
+        let level = levels.on(&document);
+        withhold(&mut withheld, document.id, level);
     }
+
+    // The fences keep each lookup by key whatever the planner expects.
+    let sources = sqlx::query!(
+        r#"
+        SELECT source.document_id AS "document_id!",
+               origin.owner AS "owner!",
+               origin.message_id AS "message_id!"
+        FROM (
+            SELECT document_id, email_attachment_id
+            FROM document_email
+            WHERE document_id = ANY($1)
+            OFFSET 0
+        ) source
+        CROSS JOIN LATERAL (
+            SELECT link.rox_id AS owner, message.id::text AS message_id
+            FROM email_attachments attachment
+            JOIN email_messages message ON message.id = attachment.message_id
+            JOIN email_links link ON link.id = message.link_id
+            WHERE attachment.id = source.email_attachment_id
+            OFFSET 0
+        ) origin
+        "#,
+        document_ids,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let (documents, messages): (Vec<String>, Vec<LevelledObject>) = sources
+        .into_iter()
+        .map(|row| {
+            let message = LevelledObject {
+                owner: row.owner,
+                id: row.message_id,
+            };
+            (row.document_id, message)
+        })
+        .unzip();
+    let levels = StandingLevels::load(&mut tx, agent, ObjectKind::EmailMessage, &messages).await?;
+    for (document, message) in documents.into_iter().zip(&messages) {
+        withhold(&mut withheld, document, levels.on(message));
+    }
+    tx.commit().await?;
     Ok(withheld)
 }
 
@@ -153,34 +263,47 @@ pub async fn threads_withheld_from_agent(
     {
         return Ok(withheld);
     }
+    let mut tx = begin(pool).await?;
     let rows = sqlx::query!(
         r#"
-        SELECT DISTINCT thread.id AS "thread_id!",
-               COALESCE(standing.level, preset.level, 'read_content') AS "level!"
-        FROM email_threads thread
-        JOIN email_links link ON link.id = thread.link_id
-        LEFT JOIN email_messages message ON message.thread_id = thread.id
-        LEFT JOIN agent_object_access_grants standing
-          ON standing.agent_user_id = $1
-         AND standing.user_id = link.rox_id
-         AND standing.object_kind = 'email_message'
-         AND standing.object_id = message.id::text
-         AND standing.task_id IS NULL
-         AND standing.revoked_at IS NULL
-         AND (standing.expires_at IS NULL OR standing.expires_at > now())
-        LEFT JOIN agent_object_access_defaults preset
-          ON preset.agent_user_id = $1
-         AND preset.user_id = link.rox_id
-         AND preset.object_kind = 'email_message'
-        WHERE thread.id = ANY($2)
+        SELECT thread.id AS "thread_id!",
+               thread.owner AS "owner!",
+               message.id AS "message_id?"
+        FROM (
+            SELECT email_threads.id, link.rox_id AS owner
+            FROM email_threads
+            JOIN email_links link ON link.id = email_threads.link_id
+            WHERE email_threads.id = ANY($1)
+            OFFSET 0
+        ) thread
+        LEFT JOIN LATERAL (
+            SELECT email_messages.id::text AS id
+            FROM email_messages
+            WHERE email_messages.thread_id = thread.id
+            OFFSET 0
+        ) message ON true
         "#,
-        user.as_ref(),
         thread_ids,
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?;
-    for row in rows {
-        withhold(&mut withheld, row.thread_id, &row.level)?;
+    let (threads, messages): (Vec<Uuid>, Vec<LevelledObject>) = rows
+        .into_iter()
+        .map(|row| {
+            let message = LevelledObject {
+                owner: row.owner,
+                // No message has an empty id, so an empty thread gets its
+                // owner's default.
+                id: row.message_id.unwrap_or_default(),
+            };
+            (row.thread_id, message)
+        })
+        .unzip();
+    let levels =
+        StandingLevels::load(&mut tx, user.as_ref(), ObjectKind::EmailMessage, &messages).await?;
+    for (thread, message) in threads.into_iter().zip(&messages) {
+        withhold(&mut withheld, thread, levels.on(message));
     }
+    tx.commit().await?;
     Ok(withheld)
 }

@@ -223,3 +223,35 @@ async fn attention_pages_leave_withheld_documents_out() {
         .collect();
     assert_eq!(ids, [2]);
 }
+
+#[tokio::test]
+async fn unread_marks_leave_withheld_objects_out() {
+    let mut repo = MockSoupRepo::new();
+    repo.expect_attention_unread_entities()
+        .returning(|_, _, _| {
+            let entities = [
+                (EntityType::Document, 1),
+                (EntityType::Document, 2),
+                (EntityType::EmailThread, 3),
+                (EntityType::Channel, 1),
+            ]
+            .map(|(kind, id)| kind.with_entity_string(Uuid::from_u128(id).to_string()));
+            Box::pin(async move { Ok(entities.into()) })
+        });
+    repo.expect_withheld_from_agent().returning(|_, _, _| {
+        let levels = [1, 3].map(|id| (Uuid::from_u128(id), AccessLevel::Hidden));
+        Box::pin(async move { Ok(levels.into()) })
+    });
+
+    let unread = service(repo)
+        .get_attention_unread_entities(RoxUserIdStr::parse_from_str(AGENT).unwrap(), vec![], 10)
+        .await
+        .unwrap();
+    assert_eq!(
+        unread,
+        [
+            EntityType::Document.with_entity_string(Uuid::from_u128(2).to_string()),
+            EntityType::Channel.with_entity_string(Uuid::from_u128(1).to_string()),
+        ]
+    );
+}

@@ -14,13 +14,15 @@ mod upload_folder;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use self::sql_types::LinkShare;
+use entity_access_outbound::documents_withheld_from_agent;
 use entity_registry_core::BotFacts;
 use entity_registry_db_utils::{NewEntityRecord, OwnedEntityRegistrar, RegisteredEntityType};
 use model_owner::Owner;
 use permissions_types::share_permission::TeamLinkShareDefault;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::project::{
     BasicProject, Project, ProjectPreviewData, ProjectPreviewV2, ProjectWithUploadRequest,
     WithProjectId,
@@ -335,6 +337,16 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
         limit: usize,
     ) -> Result<ProjectTree, Self::Err> {
         tree::get_project_tree(&self.pool, project_id, limit).await
+    }
+
+    #[tracing::instrument(err, skip_all, fields(document_count = document_ids.len()))]
+    async fn documents_withheld_from<'a>(
+        &self,
+        user: RoxUserIdStr<'a>,
+        document_ids: &'a [String],
+    ) -> Result<HashSet<String>, Self::Err> {
+        let withheld = documents_withheld_from_agent(&self.pool, &user, document_ids).await?;
+        Ok(withheld.into_keys().collect())
     }
 
     #[tracing::instrument(err, skip(self))]

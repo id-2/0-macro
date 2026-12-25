@@ -92,13 +92,16 @@ wherever a person's share would open it:
 | Opening a document or email thread (`entity_access_outbound`) | Refused, as if not shared; logged as a trace event with the id and level. |
 | Soup lists | `hidden` is left out. `discover` and up is a placeholder in a plain list by time (the update time only from `read_metadata`), and left out of filtered, grouped, name- or property-sorted, frecency, touched, notified and attention lists, where being listed says something about the content. |
 | Search and block search | Left out: a match reveals content. |
+| Knowledge base (`kb_outbound`) | Records, files, search, smart groups and links leave it out; edits are refused as not found. |
+| Folder contents and tree, history, unread marks | Left out. |
 | An account-manager credential (`rox_authorization_outbound`) | The whole credential stops, because it acts as the person and later checks cannot see the agent. It works again once nothing is kept from the agent. |
 
 An email thread is read whole, so one withheld message withholds its thread.
 A document saved from an attachment follows its message. A mailbox's levels
 are those of the account the mailbox belongs to, not of its delegates. Tasks
 are stored as documents but are another kind of object, so levels leave them
-alone. If levels cannot be read, the read fails.
+alone. If levels cannot be read, or reading them takes over five seconds, the
+read fails.
 
 Not enforced yet:
 
@@ -106,7 +109,14 @@ Not enforced yet:
 - `external_model` is stored and shown but blocks nothing.
 - Refusals on the paths above are not in the person's denial log.
 - `labels`, `has_attachments` and `size` are not shown at `read_metadata`.
-- Counts of grouped lists still include withheld objects.
+- Counts of grouped lists and of knowledge base groups still include withheld
+  objects.
+- A manager credential stops only for what its own person withholds. Through
+  it an agent can still read what another person shared with that person but
+  keeps from the agent; stopping it for that would let anyone who shares an
+  object switch off someone else's assistant.
+- Email previews of delegated inboxes do not read levels. Agents are not
+  given inboxes to delegate today.
 
 ## Rollout
 

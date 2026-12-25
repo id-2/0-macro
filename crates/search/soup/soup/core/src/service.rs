@@ -2513,10 +2513,11 @@ where
         types: Vec<EntityType>,
         limit: u16,
     ) -> Result<Vec<Entity<'static>>, SoupErr> {
-        Ok(self
+        let entities = self
             .soup_storage
             .attention_unread_entities(user.copied(), &types, limit)
             .await
-            .map_err(anyhow::Error::from)?)
+            .map_err(anyhow::Error::from)?;
+        agent_levels::without_withheld(&self.soup_storage, &user, entities).await
     }
 }

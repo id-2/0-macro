@@ -155,11 +155,60 @@ where
         return Ok(HashMap::new());
     }
     let (documents, threads) = restricted_kinds(items);
+    withheld_ids(storage, user, &documents, &threads).await
+}
+
+/// `entities` without the withheld documents and email threads.
+pub(super) async fn without_withheld<T>(
+    storage: &T,
+    user: &RoxUserIdStr<'_>,
+    mut entities: Vec<Entity<'static>>,
+) -> Result<Vec<Entity<'static>>, SoupErr>
+where
+    T: SoupRepo,
+    anyhow::Error: From<T::Err>,
+{
+    if !user.is_agent_account() {
+        return Ok(entities);
+    }
+    let ids = |kind: EntityType| -> Vec<Uuid> {
+        entities
+            .iter()
+            .filter(|entity| entity.entity_type == kind)
+            .filter_map(|entity| Uuid::parse_str(&entity.entity_id).ok())
+            .collect()
+    };
+    let withheld = withheld_ids(
+        storage,
+        user,
+        &ids(EntityType::Document),
+        &ids(EntityType::EmailThread),
+    )
+    .await?;
+    entities.retain(|entity| {
+        !matches!(
+            entity.entity_type,
+            EntityType::Document | EntityType::EmailThread
+        ) || Uuid::parse_str(&entity.entity_id).is_ok_and(|id| !withheld.contains_key(&id))
+    });
+    Ok(entities)
+}
+
+async fn withheld_ids<T>(
+    storage: &T,
+    user: &RoxUserIdStr<'_>,
+    documents: &[Uuid],
+    threads: &[Uuid],
+) -> Result<HashMap<Uuid, AgentLevel>, SoupErr>
+where
+    T: SoupRepo,
+    anyhow::Error: From<T::Err>,
+{
     if documents.is_empty() && threads.is_empty() {
         return Ok(HashMap::new());
     }
     Ok(storage
-        .withheld_from_agent(user.copied(), &documents, &threads)
+        .withheld_from_agent(user.copied(), documents, threads)
         .await
         .map_err(anyhow::Error::from)?)
 }
