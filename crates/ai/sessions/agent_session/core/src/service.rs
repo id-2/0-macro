@@ -2358,12 +2358,14 @@ where
             tracing::error!(error = ?error, %session, "failed to publish agent session turn update");
         }
 
-        // Lifted only once the frame lifting it is stored. A failure leaves the
+        // Lifted only once the frame lifting it is stored, and a notification may
+        // still be waiting for its batch. A failed write to the row leaves the
         // session pinned, and the next frame tries again.
-        if let Some(false) = self.pin_to_project()
-            && let Err(error) = self.project_pin(session, false).await
-        {
-            tracing::error!(error = ?error, %session, "failed to unpin the agent session row");
+        if let Some(false) = self.pin_to_project() {
+            self.flush_writes().await?;
+            if let Err(error) = self.project_pin(session, false).await {
+                tracing::error!(error = ?error, %session, "failed to unpin the agent session row");
+            }
         }
 
         // Projected when it changes - idempotent, rebuildable from the log,

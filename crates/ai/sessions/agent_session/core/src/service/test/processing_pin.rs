@@ -80,3 +80,45 @@ async fn a_pin_only_the_log_has_reaches_the_row_with_the_next_frame() {
 
     assert!(fx.repo.processing_pinned(fx.session).await.unwrap());
 }
+
+/// A runtime may announce the change itself, in a notification that waits for
+/// the next batch. A crash before that batch must not leave the row unpinned
+/// and the log pinned.
+#[tokio::test]
+async fn an_announced_unpin_is_stored_before_the_row_follows_it() {
+    let fx = fixture();
+    let claim = claim_for_test(&fx.repo, fx.session).await;
+    let mut logs = LiveSessionLogWriter::fenced(fx.repo.clone(), NoOpRealtime, claim);
+    append(&mut logs, fx.session, set_processing(1, "pinned")).await;
+
+    let appended = logs
+        .append(AgentSessionLog {
+            agent_session_id: fx.session,
+            user_id: None,
+            content: Message::ToServer(ToServerMessage::Acp(AcpMessage(
+                RawJsonRpcMessage::notification(
+                    "session/update".into(),
+                    json!({
+                        "sessionId": "runtime-session",
+                        "update": {
+                            "sessionUpdate": "config_option_update",
+                            "configOptions": [{
+                                "id": "processing", "name": "Processing", "type": "select",
+                                "currentValue": "helpers", "options": []
+                            }]
+                        }
+                    }),
+                )
+                .unwrap(),
+            ))),
+            logged_at: None,
+        })
+        .await
+        .unwrap();
+
+    assert!(!fx.repo.processing_pinned(fx.session).await.unwrap());
+    let stored = AgentSessionLogRepo::list_by_session(&fx.repo, fx.session)
+        .await
+        .unwrap();
+    assert!(stored.iter().any(|entry| entry.id == appended.log_id));
+}
