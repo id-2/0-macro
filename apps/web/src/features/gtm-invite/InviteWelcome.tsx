@@ -1,7 +1,7 @@
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { NoiseBackground } from '@core/component/NoiseBackground';
-import { useIsAuthenticated } from '@core/context/user';
 import { RoxMark } from '@core/component/RoxMark';
+import { useIsAuthenticated } from '@core/context/user';
 import ArrowRight from '@icon/system/regular/arrow-right.svg';
 import {
   usePublicGtmInviteLinkQuery,
@@ -136,7 +136,10 @@ export function InviteWelcome() {
 
       <div class="gtm-card relative z-10 w-full max-w-sm px-4 sm:max-w-lg sm:px-8">
         <div class="flex flex-col gap-8">
-          <RoxMark class="size-12" />
+          <RoxMark
+            state={view().kind === 'loading' ? 'loading' : 'intro'}
+            class="size-12"
+          />
 
           <Switch>
             <Match when={view().kind === 'loading'}>

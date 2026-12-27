@@ -1,6 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <style>path { fill: #000000; } @media (prefers-color-scheme: dark) { path { fill: #ffffff; } }</style>
-  <path d="M0 10.014v6.801a.75.75 0 0 0 .225.513l2.742 2.644 2.002-.8v-7.099l-2.97-2.859z"/>
-  <path d="M4.078 4.8v5.786l1.36 1.309v1.313L12.481 20l2.002-.8-.001-7.1L6.078 4z"/>
-  <path d="M13.594 4.8v5.786l1.36 1.311-.013 1.3L22 20 24 19.2V12.42a.75.75 0 0 0-.225-.533L15.595 4z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100" role="img" aria-label="Rox">
+  <defs>
+    <linearGradient id="graphite" x1="0" y1="0" x2=".5" y2="1">
+      <stop stop-color="#31343E"/>
+      <stop offset=".6" stop-color="#141419"/>
+      <stop offset="1" stop-color="#0D0F15"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FFFFFF" stop-opacity=".34"/>
+      <stop offset=".52" stop-color="#FFFFFF" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2=".58" y2="1">
+      <stop stop-color="#A2FFF0"/>
+      <stop offset=".54" stop-color="#52F2D2"/>
+      <stop offset="1" stop-color="#39E6C8"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" rx="21.5" fill="url(#graphite)"/>
+  <rect x=".36" y=".36" width="99.28" height="99.28" rx="21.14" fill="none" stroke="url(#rim)" stroke-width=".72"/>
+  <path fill="none" stroke="url(#mint)" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
 </svg>

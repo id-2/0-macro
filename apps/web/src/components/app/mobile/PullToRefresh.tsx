@@ -1,10 +1,9 @@
+import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
 import { hapticImpact } from '@core/mobile/haptics';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { nativeNetworkStatus } from '@core/mobile/native-network-status';
 import { fireAndForget } from '@core/util/fireAndForget';
-import Spinner from '@icon/system/bold/spinner-bold.svg';
-import { cn } from '@ui';
 import {
   type Accessor,
   createEffect,
@@ -254,7 +253,7 @@ export function PullToRefresh(props: {
   const isRefreshing = () => phase() === 'refreshing';
 
   return (
-    <Show when={isTouchDevice()}>
+    <Show when={isTouchDevice() && phase() !== 'idle'}>
       <div
         class="pointer-events-none absolute inset-x-0 flex justify-center"
         style={{
@@ -272,13 +271,11 @@ export function PullToRefresh(props: {
                 : `opacity ${SETTLE_MS}ms ease-out`,
           }}
         >
-          <Spinner
-            class={cn('size-7', isRefreshing() && 'animate-spin')}
-            style={
-              isRefreshing()
-                ? undefined
-                : { transform: `rotate(${pull() * 3}deg)` }
-            }
+          <RoxMark
+            monochrome
+            state={isRefreshing() ? 'sync' : 'idle'}
+            progress={phase() === 'pulling' ? progress() : undefined}
+            class="size-7"
           />
         </div>
       </div>

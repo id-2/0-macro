@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   type ImportEntityStatus,
   type ImportRun,
@@ -76,25 +77,27 @@ export function selectableIds(rows: readonly SlackChannelRow[]): string[] {
 export function matchLabel(row: SlackChannelRow): string {
   if (!row.membersResolved) {
     return row.runStatus === 'running'
-      ? 'Checking members…'
-      : 'Members not checked yet';
+      ? t('settingsIntegrations.slackCheckingMembers')
+      : t('settingsIntegrations.slackMembersNotChecked');
   }
   if (row.memberCount === null) {
-    return `${row.matched} ${row.matched === 1 ? 'member' : 'members'} on your team`;
+    return t('settingsIntegrations.slackMembersOnTeam', { count: row.matched });
   }
-  const members = row.memberCount === 1 ? 'member' : 'members';
-  const verb = row.matched === 1 ? 'is' : 'are';
-  return `${row.matched} of ${row.memberCount} ${members} ${verb} on your team`;
+  return t('settingsIntegrations.slackMembersOfTotal', {
+    count: row.matched,
+    total: row.memberCount,
+  });
 }
 
 export function runLabel(run: ImportRun | undefined): string {
-  if (!run) return 'Find public Slack channels to import.';
+  const none = () => t('settingsIntegrations.slackRunNone');
+  if (!run) return none();
   return match(run.status)
-    .with('running', () => 'Finding channels and checking members…')
-    .with('ready', () => 'Channels ready to import')
-    .with('failed', () => 'Could not find channels')
-    .with('importing', () => 'Importing channels…')
-    .with('completed', () => 'Import complete')
-    .with('dismissed', () => 'Find public Slack channels to import.')
-    .exhaustive(() => 'Find public Slack channels to import.');
+    .with('running', () => t('settingsIntegrations.slackRunRunning'))
+    .with('ready', () => t('settingsIntegrations.slackRunReady'))
+    .with('failed', () => t('settingsIntegrations.slackRunFailed'))
+    .with('importing', () => t('settingsIntegrations.slackRunImporting'))
+    .with('completed', () => t('settingsIntegrations.slackRunCompleted'))
+    .with('dismissed', none)
+    .exhaustive(none);
 }

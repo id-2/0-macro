@@ -17,7 +17,7 @@ function Message(props: {
   return (
     <div class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-surface/85 p-6 text-center text-ink">
       <Show when={props.busy}>
-        <Spinner size="lg" decorative />
+        <Spinner motion="sync" size="lg" decorative />
       </Show>
       <Show when={props.icon}>
         {(icon) => {

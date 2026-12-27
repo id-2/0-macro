@@ -368,7 +368,7 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
               >
                 Внешняя ссылка
               </button>
-              <div class="my-1 h-px bg-line" />
+              <div class="my-1 h-px bg-edge-muted" />
               <button
                 type="button"
                 role="menuitem"

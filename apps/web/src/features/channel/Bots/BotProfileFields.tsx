@@ -1,3 +1,4 @@
+import { RoxMark } from '@core/component/RoxMark';
 import UploadIcon from '@icon/system/regular/upload-simple.svg';
 import { Button } from '@ui';
 import { Show } from 'solid-js';
@@ -45,7 +46,19 @@ export function BotProfileFields(props: {
           disabled={props.uploadingAvatar}
           onClick={props.onUploadAvatar}
         >
-          <UploadIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
+          <Show
+            when={props.uploadingAvatar}
+            fallback={
+              <UploadIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
+            }
+          >
+            <RoxMark
+              monochrome
+              state="upload"
+              size={12}
+              class="size-3 touch:size-6 shrink-0 pointer-events-none"
+            />
+          </Show>
           {props.uploadingAvatar ? 'Uploading…' : 'Upload'}
         </Button>
       </div>

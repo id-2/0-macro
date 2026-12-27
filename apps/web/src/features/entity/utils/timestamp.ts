@@ -38,6 +38,14 @@ export function formatTimestamp(date: DateValue): string {
   return ru ? format(value, 'dd.MM.yy') : format(value, 'M/d/yy');
 }
 
+/** The day and short month in Russian order, such as "21 дек.". */
+function russianMonthDay(date: DateValue): string {
+  return toDate(date).toLocaleDateString('ru-RU', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
 /**
  * Formats a timestamp into a relative human-readable string.
  * - Under 60 minutes: "X minutes ago"
@@ -79,7 +87,7 @@ export function formatRelativeTimestamp(
   }
 
   if (isSameYear(date, now)) {
-    return format(date, 'MMM d');
+    return ru ? russianMonthDay(date) : format(date, 'MMM d');
   }
 
   return ru ? format(date, 'dd.MM.yy') : format(date, 'M/d/yy');
@@ -127,6 +135,12 @@ export function formatCompactRelativeTimestamp(value: string): string {
  */
 export function formatDateAndTime(date: DateValue): string {
   const d = typeof date === 'string' ? new Date(date) : date;
+  if (interfaceLanguage() === 'ru') {
+    const day = isSameYear(d, new Date())
+      ? russianMonthDay(d)
+      : format(d, 'dd.MM.yy');
+    return `${day}, ${format(d, 'HH:mm')}`;
+  }
   const dateLabel = isSameYear(d, new Date())
     ? format(d, 'MMM d')
     : format(d, 'M/d/yy');

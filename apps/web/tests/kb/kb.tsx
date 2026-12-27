@@ -17,6 +17,7 @@ import { authKeys } from '@queries/auth/keys';
 import type { UserInfoData } from '@queries/auth/user-info';
 import { queryClient } from '@queries/client';
 import { storageServiceClient } from '@service-storage/client';
+import { MemoryRouter, Route } from '@solidjs/router';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import {
   createSignal,
@@ -278,20 +279,27 @@ async function bootFixtureInner() {
     }));
   };
 
+  // The inspector navigates to source documents, so it needs a router.
+  const Fixture = () => (
+    <QueryClientProvider client={queryClient}>
+      <UserContextProvider>
+        <div class="relative h-dvh w-screen overflow-hidden bg-surface text-ink">
+          <Show when={viewMount()} keyed>
+            {(state) => <KbView initial={state.initial} />}
+          </Show>
+          <KbCmdKHarness onNavigatePath={navigatePath} />
+          <FloatRegionHost />
+          <ToastRegion />
+        </div>
+      </UserContextProvider>
+    </QueryClientProvider>
+  );
+
   render(
     () => (
-      <QueryClientProvider client={queryClient}>
-        <UserContextProvider>
-          <div class="relative h-dvh w-screen overflow-hidden bg-surface text-ink">
-            <Show when={viewMount()} keyed>
-              {(state) => <KbView initial={state.initial} />}
-            </Show>
-            <KbCmdKHarness onNavigatePath={navigatePath} />
-            <FloatRegionHost />
-            <ToastRegion />
-          </div>
-        </UserContextProvider>
-      </QueryClientProvider>
+      <MemoryRouter>
+        <Route path="/" component={Fixture} />
+      </MemoryRouter>
     ),
     root
   );
