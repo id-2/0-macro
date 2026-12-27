@@ -43,7 +43,7 @@ use crate::service::{
     },
     owner_allocations, owner_capacity,
     owner_change::{Change, ChangeError},
-    owner_directory, owner_membership, owner_policy, owner_services, owner_supply,
+    owner_directory, owner_feed, owner_membership, owner_policy, owner_services, owner_supply,
     owner_team_limits,
 };
 
@@ -605,6 +605,7 @@ impl AuditFilter {
                         | "allocations"
                         | "team_limits"
                         | "admins"
+                        | "feed"
                 )
             )
         {
@@ -669,6 +670,7 @@ enum Domain {
     Allocations,
     TeamLimits,
     Admins,
+    Feed,
 }
 
 impl Domain {
@@ -683,6 +685,7 @@ impl Domain {
             Self::Allocations => "allocations",
             Self::TeamLimits => "team_limits",
             Self::Admins => "admins",
+            Self::Feed => "feed",
         }
     }
 
@@ -697,6 +700,7 @@ impl Domain {
             Self::Allocations => owner_allocations::read(conn, query).await,
             Self::TeamLimits => owner_team_limits::read(conn, query).await,
             Self::Admins => owner_admins::read(conn, query).await,
+            Self::Feed => owner_feed::read(conn, query).await,
         }
     }
 
@@ -738,6 +742,10 @@ impl Domain {
                 let (change, action) = owner_admins::prepare(conn, input).await?;
                 (change, Prepared::Admins(action))
             }
+            Self::Feed => {
+                let (change, action) = owner_feed::prepare(conn, input).await?;
+                (change, Prepared::Feed(action))
+            }
             Self::Capacity => {
                 return Err(ChangeError::Invalid);
             }
@@ -756,6 +764,7 @@ enum Prepared {
     Allocations(owner_allocations::Prepared),
     TeamLimits(owner_team_limits::Prepared),
     Admins(owner_admins::Prepared),
+    Feed(owner_feed::Prepared),
 }
 
 impl Prepared {
@@ -774,6 +783,7 @@ impl Prepared {
             Self::Allocations(action) => action.apply(conn, owner, command_id).await,
             Self::TeamLimits(action) => action.apply(conn, owner, command_id).await,
             Self::Admins(action) => action.apply(conn, owner, command_id).await,
+            Self::Feed(action) => action.apply(conn, owner, command_id).await,
         }
     }
 }
@@ -1312,7 +1322,7 @@ async fn read_events(
         'event_id',event_id,'request_id',request_id,'occurred_at',occurred_at,
         'phase',phase,'operation',operation,'action',action,'command_id',command_id,
         'scope',scope,'reason',reason,'outcome',outcome,'replay_of',replay_of)
-        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity','supply','allocations','team_limits','admins') THEN '{}'::jsonb
+        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity','supply','allocations','team_limits','admins','feed') THEN '{}'::jsonb
            ELSE jsonb_build_object('before',before_value,'after',after_value) END
         || CASE WHEN $2 THEN '{}'::jsonb ELSE jsonb_build_object(
             'actor_account_id',actor_account_id,'target_id',target_id) END AS event

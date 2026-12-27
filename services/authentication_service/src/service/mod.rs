@@ -10,6 +10,7 @@ pub(crate) mod owner_bot_limit;
 pub(crate) mod owner_capacity;
 pub(crate) mod owner_change;
 pub(crate) mod owner_directory;
+pub(crate) mod owner_feed;
 pub(crate) mod owner_membership;
 pub(crate) mod owner_policy;
 pub mod owner_reporting;
