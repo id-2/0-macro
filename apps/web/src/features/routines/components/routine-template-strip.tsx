@@ -63,10 +63,13 @@ export function RoutineChain(props: {
         class="size-2.5 shrink-0 text-ink-placeholder"
         aria-hidden="true"
       />
-      <Show when={props.actionAi}>
-        <SparkleIcon class="size-3 shrink-0 text-accent" aria-hidden="true" />
-      </Show>
-      <span class="min-w-0 wrap-anywhere">{props.action}</span>
+      {/* One item, so the sparkle wraps along with what AI does. */}
+      <span class="flex min-w-0 items-center gap-1.5">
+        <Show when={props.actionAi}>
+          <SparkleIcon class="size-3 shrink-0 text-accent" aria-hidden="true" />
+        </Show>
+        <span class="min-w-0 wrap-anywhere">{props.action}</span>
+      </span>
     </span>
   );
 }
@@ -140,7 +143,7 @@ export function RoutineTemplateStrip(props: {
   return (
     <section
       aria-label={t('routinesUi.templates')}
-      class="grid min-w-0 gap-2.5 px-4 pb-2 pt-4 @max-[760px]/routines:px-3"
+      class="grid min-w-0 gap-2.5 pb-2 pt-4"
     >
       <div class="flex min-w-0 items-center gap-2">
         <h2 class="text-sm font-semibold text-ink">
@@ -155,8 +158,9 @@ export function RoutineTemplateStrip(props: {
           {t('routinesUi.allTemplates')}
         </Button>
       </div>
-      {/* Narrow panes scroll the cards sideways. */}
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2.5 @max-[760px]/routines:-mx-3 @max-[760px]/routines:auto-cols-[15rem] @max-[760px]/routines:grid-flow-col @max-[760px]/routines:grid-cols-none @max-[760px]/routines:overflow-x-auto @max-[760px]/routines:px-3 @max-[760px]/routines:pb-1">
+      {/* Four templates: one row, or two even ones. Narrow panes scroll the
+          cards sideways. */}
+      <div class="grid grid-cols-4 gap-2.5 @max-[960px]/routines:grid-cols-2 @max-[760px]/routines:-mx-3 @max-[760px]/routines:auto-cols-[15rem] @max-[760px]/routines:grid-flow-col @max-[760px]/routines:grid-cols-none @max-[760px]/routines:overflow-x-auto @max-[760px]/routines:px-3 @max-[760px]/routines:pb-1">
         <For each={props.templates}>
           {(template) => (
             <StarterTemplateCard

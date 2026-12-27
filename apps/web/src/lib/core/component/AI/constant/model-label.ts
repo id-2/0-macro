@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 /**
  * Readable model names, shared by every surface that shows one: the chat and
  * agent composers, the session side panel, and the transcript.
@@ -162,7 +163,7 @@ export function modelLabel(
   name?: string,
   description?: string | null
 ): string {
-  if (!id) return 'Model';
+  if (!id) return t('aiStudio.model');
   const resolvedDefault = defaultModelName(id, name, description);
   if (resolvedDefault) {
     // A slug is read as a name; a name ("Opus 5 (1M context)") is kept.

@@ -491,6 +491,18 @@ export default {
   couldNotStopSharing: 'Не удалось закрыть доступ',
   pleaseTryAgain2: 'Попробуйте ещё раз',
   allRepositories: 'Все репозитории',
+  valueCount: {
+    one: '{{count}} значение',
+    few: '{{count}} значения',
+    many: '{{count}} значений',
+    other: '{{count}} значения',
+  },
+  repositoryCount: {
+    one: '{{count}} репозиторий',
+    few: '{{count}} репозитория',
+    many: '{{count}} репозиториев',
+    other: '{{count}} репозитория',
+  },
   connectYourGithubAccountSoThisRoutine:
     'Подключите аккаунт GitHub, чтобы автоматизация запускалась по событиям GitHub.',
   connectYourGithubAccountToRunThis:

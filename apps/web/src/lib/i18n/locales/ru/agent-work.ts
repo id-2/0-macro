@@ -67,6 +67,7 @@ export default {
   statusFilter: 'Статус',
   pullRequestFilter: 'Запрос на слияние',
   chat: 'Чат',
+  agent: 'Агент',
   code: 'Код',
   idle: 'Неактивна',
   open: 'Открыт',

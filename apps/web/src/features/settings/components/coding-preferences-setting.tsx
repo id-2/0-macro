@@ -6,6 +6,7 @@ import {
   useSetCodingPreferencesMutation,
 } from '@queries/agents/coding-preferences';
 import type { CodingPreferencesBody } from '@service-agent-harness/client';
+import { match } from 'ts-pattern';
 import { DefaultRepository } from '../DefaultRepository';
 import { SettingsCard, SettingsSection } from '../primitives';
 import { PreferenceSwitchRow } from './preference-switch-row';
@@ -35,11 +36,18 @@ export function CodingPreferencesSetting() {
   const PreferenceRow = (props: {
     preference: keyof CodingPreferencesBody;
     label: string;
-    description: string;
+    on: string;
+    off: string;
+    /** What it decides, while whether it is on isn't known. */
+    about: string;
   }) => (
     <PreferenceSwitchRow
       label={props.label}
-      description={props.description}
+      description={match(saved(props.preference))
+        .with(true, () => props.on)
+        .with(false, () => props.off)
+        .with(undefined, () => props.about)
+        .exhaustive()}
       value={saved(props.preference)}
       loading={preferences.isPending}
       onRetry={() => fireAndForget(preferences.refetch(), 'coding-preferences')}
@@ -59,20 +67,16 @@ export function CodingPreferencesSetting() {
         <PreferenceRow
           preference="createTasks"
           label={t('aiStudio.createTasks')}
-          description={
-            saved('createTasks') === false
-              ? t('aiStudio.createTasksOff')
-              : t('aiStudio.createTasksOn')
-          }
+          on={t('aiStudio.createTasksOn')}
+          off={t('aiStudio.createTasksOff')}
+          about={t('aiStudio.createTasksAbout')}
         />
         <PreferenceRow
           preference="openPullRequests"
           label={t('aiStudio.openPullRequests')}
-          description={
-            saved('openPullRequests') === false
-              ? t('aiStudio.openPullRequestsOff')
-              : t('aiStudio.openPullRequestsOn')
-          }
+          on={t('aiStudio.openPullRequestsOn')}
+          off={t('aiStudio.openPullRequestsOff')}
+          about={t('aiStudio.openPullRequestsAbout')}
         />
       </SettingsCard>
     </SettingsSection>

@@ -50,7 +50,8 @@ function RepositoryScopeLabel(props: { trigger: EventTriggerDraft }) {
   const label = () => {
     const repositories = props.trigger.github?.repositories ?? [];
     if (!repositories.length) return t('routinesUi.allRepositories');
-    if (repositories.length > 1) return `${repositories.length} repositories`;
+    if (repositories.length > 1)
+      return t('routinesUi.repositoryCount', { count: repositories.length });
     return repositories[0];
   };
   return <span title={label()}>{label()}</span>;

@@ -483,6 +483,11 @@ export default {
   couldNotStopSharing: 'Could not stop sharing',
   pleaseTryAgain2: 'Please try again',
   allRepositories: 'All repositories',
+  valueCount: { one: '{{count}} value', other: '{{count}} values' },
+  repositoryCount: {
+    one: '{{count}} repository',
+    other: '{{count}} repositories',
+  },
   connectYourGithubAccountSoThisRoutine:
     'Connect your GitHub account so this routine can run on GitHub events.',
   connectYourGithubAccountToRunThis:

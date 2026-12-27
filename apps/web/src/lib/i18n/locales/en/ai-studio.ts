@@ -7,11 +7,15 @@ export default {
   settingLoadFailed: 'Could not load this setting',
   retry: 'Retry',
   createTasks: 'Create tasks',
+  createTasksAbout:
+    'Whether the agent looks for similar work and creates a Rox task before it changes code.',
   createTasksOn:
     'On: before changing code, the agent looks for related work and links the session to a Rox task, creating one when none fits.',
   createTasksOff:
     'Off: sessions start without a task. You can still ask for one in the prompt.',
   openPullRequests: 'Open pull requests',
+  openPullRequestsAbout:
+    'Whether the agent hands its work over as a pull request.',
   openPullRequestsOn:
     'On: the agent delivers its work as a pull request and links it to the session.',
   openPullRequestsOff:
@@ -48,4 +52,20 @@ export default {
   setUpOwnAgent: 'Set up your own agent',
   paired: 'Paired',
   managePaired: 'Manage paired machines',
+  modelsConnect: 'Connect the machine to load models.',
+  modelsUnsupported: 'This machine does not provide model discovery.',
+  modelsFailed: 'Could not load models from this machine.',
+  modelsLoading: 'Loading models…',
+  modelsNone: 'This machine returned no models.',
+  attachImagesUnsupported:
+    'Image attachments are not supported in agent sessions yet.',
+  attachUnsupported: 'Could not attach this item to the agent session.',
+  attachFailed: 'Could not load an attachment. Please try again.',
+  model: 'Model',
+  loadingComposer: 'Loading agent composer',
+  loadingRoutines: 'Loading routines',
+  loadingConnections: 'Loading connections',
+  loadingAgents: 'Loading agents',
+  agents: 'Agents',
+  create: 'New',
 };

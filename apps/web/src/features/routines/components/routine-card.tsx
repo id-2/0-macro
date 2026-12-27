@@ -51,9 +51,7 @@ function RoutineState(props: { row: RoutineRow }) {
       <span aria-hidden="true">·</span>
       <Show
         when={props.row.lastRun}
-        fallback={
-          <span class="min-w-0 truncate">{t('routinesList.notRunYet')}</span>
-        }
+        fallback={<span class="min-w-0">{t('routinesList.notRunYet')}</span>}
       >
         {(run) => (
           // Above the name's hit area, so hovering it shows the outcome.
@@ -63,7 +61,7 @@ function RoutineState(props: { row: RoutineRow }) {
           >
             <span
               class={cn(
-                'block min-w-0 truncate',
+                'line-clamp-2 min-w-0 wrap-break-word',
                 run().outcome === 'failed' && 'text-failure'
               )}
             >
@@ -86,8 +84,8 @@ function RoutineState(props: { row: RoutineRow }) {
 }
 
 /**
- * Two lines under the name, the same height in every state: what starts it,
- * then whether it is on and how it last ran, or its run in progress with Stop.
+ * Under the name: what starts it, then whether it is on and how it last ran, or
+ * its run in progress with Stop. The state wraps rather than hide when it ran.
  */
 function RoutineByline(props: {
   row: RoutineRow;
@@ -99,7 +97,7 @@ function RoutineByline(props: {
       <Tooltip label={props.row.whenDetails ?? props.row.when} class="min-w-0">
         <span class="block min-w-0 truncate">{props.row.when}</span>
       </Tooltip>
-      <div class="flex h-4 min-w-0 items-center gap-1.5">
+      <div class="flex min-h-4 min-w-0 flex-wrap items-center gap-x-1.5">
         <Show
           when={props.row.status === 'Running'}
           fallback={<RoutineState row={props.row} />}

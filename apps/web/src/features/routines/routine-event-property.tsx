@@ -1,4 +1,4 @@
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 import { PropertyValueIcon } from '@property/component/propertyValue';
 import { useQuickAccessEntities } from '@property/editors/selectors/entityUtils';
 import { formatOptionValue } from '@property/utils/formatting';
@@ -159,11 +159,13 @@ export function RoutineEventValueLabel(props: {
     return entities.items().find((item) => item.id === id)?.data.name;
   };
   const label = () => {
-    if (props.values.length > 2) return `${props.values.length} values`;
-    const names = props.values.map(valueName);
-    return names.every(Boolean)
-      ? names.join(' or ')
-      : `${props.values.length} selected`;
+    const count = props.values.length;
+    const names = props.values.flatMap((id) => valueName(id) ?? []);
+    return count > 2 || names.length < count
+      ? t('routinesUi.valueCount', { count })
+      : new Intl.ListFormat(formatLocale(), { type: 'disjunction' }).format(
+          names
+        );
   };
   return <Show when={props.values.length}>{label()} · </Show>;
 }

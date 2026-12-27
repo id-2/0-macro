@@ -65,6 +65,7 @@ export default {
   statusFilter: 'Status',
   pullRequestFilter: 'Pull request',
   chat: 'Chat',
+  agent: 'Agent',
   code: 'Code',
   idle: 'Idle',
   open: 'Open',

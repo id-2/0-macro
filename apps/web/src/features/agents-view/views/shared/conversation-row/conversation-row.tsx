@@ -58,6 +58,10 @@ export function ConversationRow(props: {
     props.conversation.type === 'agent_session'
       ? props.conversation.bot?.name
       : undefined;
+  const kindLabel = () =>
+    props.conversation.type === 'agent_session'
+      ? t('agentWork.agent')
+      : t('agentWork.chat');
   const statusLabel = () => {
     if (props.conversation.type !== 'agent_session') return undefined;
     return failed()
@@ -103,7 +107,7 @@ export function ConversationRow(props: {
       <ConversationRowStatus />
       <ConversationRowTitle
         age={compactAge(timestamp(), Date.now(), formatLocale())}
-        detail={model() ?? agent() ?? t('agentWork.chat')}
+        detail={model() ?? agent() ?? kindLabel()}
       >
         <Show
           when={
