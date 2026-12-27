@@ -104,12 +104,13 @@ export function KbNavigationTree(props: {
         <button
           type="button"
           data-testid="kb-nav-inbox"
+          aria-current={isInboxActive() ? 'true' : undefined}
           onClick={() => nav.selectScope({ kind: 'inbox' })}
           class={cn(
-            'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors',
+            'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left outline-accent/70 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
             isInboxActive()
-              ? 'bg-surface-active font-medium text-ink'
-              : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+              ? 'bg-active font-medium text-ink'
+              : 'text-ink-muted hover:bg-hover hover:text-ink'
           )}
         >
           <span class="flex min-w-0 items-center gap-2">
@@ -125,7 +126,7 @@ export function KbNavigationTree(props: {
       {/* Databases & Nested Groups */}
       <div class="flex flex-col gap-1">
         <div class="flex items-center justify-between px-2">
-          <span class="text-[11px] font-medium uppercase tracking-wider text-ink-extra-muted">
+          <span class="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
             {t('kb.navDatabases')}
           </span>
           <Button
@@ -173,6 +174,9 @@ export function KbNavigationTree(props: {
                       <button
                         type="button"
                         data-testid={`kb-nav-group-${group.projectId}`}
+                        aria-current={
+                          isGroupActive(group.projectId) ? 'true' : undefined
+                        }
                         style={{ 'padding-left': `${depth * 12 + 8}px` }}
                         onClick={() =>
                           nav.selectScope({
@@ -182,17 +186,17 @@ export function KbNavigationTree(props: {
                           })
                         }
                         class={cn(
-                          'flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md pr-2 py-1 text-left transition-colors',
+                          'flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md pr-2 py-1 text-left outline-accent/70 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
                           isGroupActive(group.projectId)
-                            ? 'bg-surface-active font-medium text-ink'
-                            : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+                            ? 'bg-active font-medium text-ink'
+                            : 'text-ink-muted hover:bg-hover hover:text-ink'
                         )}
                       >
                         <span class="flex min-w-0 items-center gap-1.5">
                           <FolderSimpleIcon class="size-3.5 shrink-0" />
                           <span class="truncate">{group.name}</span>
                         </span>
-                        <span class="text-[11px] tabular-nums text-ink-extra-muted">
+                        <span class="text-[11px] tabular-nums text-ink-muted">
                           {group.recordCount}
                         </span>
                       </button>
@@ -228,6 +232,9 @@ export function KbNavigationTree(props: {
                       <button
                         type="button"
                         data-testid={`kb-nav-db-${database.id}`}
+                        aria-current={
+                          isDatabaseActive(database.id) ? 'true' : undefined
+                        }
                         onClick={() =>
                           nav.selectScope({
                             kind: 'database',
@@ -235,10 +242,10 @@ export function KbNavigationTree(props: {
                           })
                         }
                         class={cn(
-                          'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left transition-colors',
+                          'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left outline-accent/70 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
                           isDatabaseActive(database.id)
-                            ? 'bg-surface-active font-medium text-ink'
-                            : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+                            ? 'bg-active font-medium text-ink'
+                            : 'text-ink-muted hover:bg-hover hover:text-ink'
                         )}
                       >
                         <BooksIcon class="size-3.5 shrink-0" />
@@ -292,7 +299,7 @@ export function KbNavigationTree(props: {
       {/* Smart Groups with live match counts */}
       <div class="flex flex-col gap-1">
         <div class="flex items-center justify-between px-2">
-          <span class="text-[11px] font-medium uppercase tracking-wider text-ink-extra-muted">
+          <span class="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
             {t('kb.navSmartGroups')}
           </span>
           <Button
@@ -317,6 +324,9 @@ export function KbNavigationTree(props: {
                   <button
                     type="button"
                     data-testid={`kb-nav-smart-group-${smartGroup.id}`}
+                    aria-current={
+                      isSmartGroupActive(smartGroup.id) ? 'true' : undefined
+                    }
                     onClick={() =>
                       nav.selectScope({
                         kind: 'smartGroup',
@@ -324,10 +334,10 @@ export function KbNavigationTree(props: {
                       })
                     }
                     class={cn(
-                      'flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2 py-1 text-left transition-colors',
+                      'flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2 py-1 text-left outline-accent/70 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
                       isSmartGroupActive(smartGroup.id)
-                        ? 'bg-surface-active font-medium text-ink'
-                        : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+                        ? 'bg-active font-medium text-ink'
+                        : 'text-ink-muted hover:bg-hover hover:text-ink'
                     )}
                   >
                     <span class="flex min-w-0 items-center gap-1.5">
@@ -390,7 +400,7 @@ export function KbNavigationTree(props: {
                   databaseId: activeDbId(),
                 });
               }}
-              class="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+              class="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-ink-muted transition-colors hover:bg-hover hover:text-ink"
             >
               <SparkleIcon class="size-3.5 shrink-0" />
               <span class="truncate">{t('kb.navManageSmartRules')}</span>
@@ -405,13 +415,13 @@ export function KbNavigationTree(props: {
 
       {/* Database-wide Tags */}
       <div class="flex flex-col gap-1">
-        <span class="px-2 text-[11px] font-medium uppercase tracking-wider text-ink-extra-muted">
+        <span class="px-2 text-[11px] font-medium uppercase tracking-wider text-ink-muted">
           {t('kb.navTags')}
         </span>
         <Show
           when={nav.visibleTags().length > 0}
           fallback={
-            <p class="px-2 py-1 text-[11px] text-ink-extra-muted">
+            <p class="px-2 py-1 text-[11px] text-ink-muted">
               {t('kb.navAllTagsEmpty')}
             </p>
           }
@@ -422,14 +432,15 @@ export function KbNavigationTree(props: {
                 <button
                   type="button"
                   data-testid={`kb-nav-tag-${tag.name}`}
+                  aria-current={isTagActive(tag.name) ? 'true' : undefined}
                   onClick={() =>
                     nav.selectScope({ kind: 'tag', tagName: tag.name })
                   }
                   class={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left transition-colors',
+                    'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left outline-accent/70 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
                     isTagActive(tag.name)
-                      ? 'bg-surface-active font-medium text-ink'
-                      : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+                      ? 'bg-active font-medium text-ink'
+                      : 'text-ink-muted hover:bg-hover hover:text-ink'
                   )}
                 >
                   <span class="flex min-w-0 items-center gap-1.5">
@@ -438,7 +449,7 @@ export function KbNavigationTree(props: {
                   </span>
                   <span
                     data-testid={`kb-nav-tag-count-${tag.name}`}
-                    class="text-[11px] tabular-nums text-ink-extra-muted"
+                    class="text-[11px] tabular-nums text-ink-muted"
                   >
                     {tag.count}
                   </span>

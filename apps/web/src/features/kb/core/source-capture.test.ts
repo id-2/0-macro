@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectCaptureSourceKind } from './source-capture';
+import { captureScenario, detectCaptureSourceKind } from './source-capture';
 
 describe('detectCaptureSourceKind', () => {
   it('routes known hosts to their connectors', () => {
@@ -44,5 +44,36 @@ describe('detectCaptureSourceKind', () => {
     expect(detectCaptureSourceKind('not a url')).toBeNull();
     expect(detectCaptureSourceKind('file:///etc/hosts')).toBeNull();
     expect(detectCaptureSourceKind('')).toBeNull();
+  });
+});
+
+describe('captureScenario', () => {
+  const typed = { telegram: false, url: '', content: '' };
+
+  it('fetches a URL only while no text is pasted', () => {
+    const url = 'https://arxiv.org/abs/2401.00001';
+    expect(captureScenario({ ...typed, url })).toEqual({
+      kind: 'fetch',
+      source: 'arxiv',
+    });
+    expect(captureScenario({ ...typed, url, content: 'text' })).toEqual({
+      kind: 'noteWithSource',
+    });
+  });
+
+  it('tells an empty form, a bad URL, and a plain note apart', () => {
+    expect(captureScenario({ ...typed, content: '  ' }).kind).toBe('empty');
+    expect(captureScenario({ ...typed, url: 'ftp://example.com' }).kind).toBe(
+      'invalidUrl'
+    );
+    expect(captureScenario({ ...typed, content: 'text' }).kind).toBe('note');
+  });
+
+  it('ignores the URL of a Telegram export, which needs its text', () => {
+    const telegram = { ...typed, telegram: true, url: 'https://example.com' };
+    expect(captureScenario(telegram).kind).toBe('telegramEmpty');
+    expect(captureScenario({ ...telegram, content: '{}' }).kind).toBe(
+      'telegram'
+    );
   });
 });
