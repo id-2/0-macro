@@ -5,18 +5,12 @@ import { useSplitLayout } from '@components/app/split-layout/layout';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { openInNewSplitForMention } from '@core/util/openInNewSplit';
-<<<<<<< HEAD
-||||||| 969dd62ca1
-import { getItemPreview, isAccessiblePreviewItem } from '@queries/preview';
-=======
 import {
   getItemPreview,
   isAccessiblePreviewItem,
   isDatabaseRowPreviewItem,
 } from '@queries/preview';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import { Telemetry } from '@rox-one/observability';
-import { getItemPreview, isAccessiblePreviewItem } from '@queries/preview';
 import { openDatabaseRow } from './database-route';
 
 /** Capture the database's source panel before the authorized preview resolves. */

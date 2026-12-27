@@ -83,7 +83,6 @@ function BlockUnknownContent() {
           </Show>
         </div>
         <div class="w-full grow relative overflow-hidden">
-<<<<<<< HEAD
           <DocumentProviderHost
             documentId={blockId}
             name={fileName() ?? ''}
@@ -91,29 +90,6 @@ function BlockUnknownContent() {
             canEdit={canEdit()}
             file={file}
             builtin={() => (
-              <Show
-                when={spreadsheet()}
-                fallback={
-                  <UnknownFilePreview
-                    file={blockMetadataSignal.get()}
-                    fileName={fileName()}
-                    convertingTo={convertingTo()}
-                    onShare={openShare}
-                    onDownload={() =>
-                      fireAndForget(downloadDocument(), 'unknown-file')
-                    }
-                  />
-                }
-              >
-                <Suspense fallback={<SpreadsheetSkeleton />}>
-                  <UploadedWorkbook />
-                </Suspense>
-              </Show>
-            )}
-||||||| 969dd62ca1
-          <Show
-            when={spreadsheet()}
-            fallback={
               <UnknownFilePreview
                 file={blockMetadataSignal.get()}
                 fileName={fileName()}
@@ -123,20 +99,7 @@ function BlockUnknownContent() {
                   fireAndForget(downloadDocument(), 'unknown-file')
                 }
               />
-            }
-          >
-            <Suspense fallback={<SpreadsheetSkeleton />}>
-              <UploadedWorkbook />
-            </Suspense>
-          </Show>
-=======
-          <UnknownFilePreview
-            file={blockMetadataSignal.get()}
-            fileName={fileName()}
-            convertingTo={convertingTo()}
-            onShare={openShare}
-            onDownload={() => fireAndForget(downloadDocument(), 'unknown-file')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+            )}
           />
         </div>
       </div>

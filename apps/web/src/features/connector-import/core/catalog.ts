@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
-import { displayName } from '@core/constant/brand';
 import { integrationId } from '@core/connectors/integration-id';
+import { displayName } from '@core/constant/brand';
 import {
   enableAsanaImport,
   enableAttioImport,
@@ -40,21 +40,6 @@ import type {
 export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   files: {
     category: 'files',
-<<<<<<< HEAD
-    headline: 'Import files into Drive',
-    pitch:
-      'Your native documents and files live in Drive. Import copies from Notion, Google Drive, Dropbox, and more.',
-    action: 'Import files',
-    dialogDescription:
-      'Connect an app, then pick what to bring into your Drive with the agent.',
-||||||| 969dd62ca1
-    headline: 'Bring your files to Macro',
-    pitch:
-      'Import docs and files from Notion, Google Drive, Dropbox, and more.',
-    action: 'Import files',
-    dialogDescription:
-      'Connect an app, then pick what to bring into your Drive with the agent.',
-=======
     get headline() {
       return t('connectorImport.filesHeadline');
     },
@@ -73,7 +58,6 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get appsLabel() {
       return t('connectorImport.filesAppsLabel');
     },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     items: 'documents and files',
     destination: 'my Drive',
     providers: [
@@ -90,15 +74,9 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
         // Drive comes with the Google integration's grant.
         appSlug: 'google',
         name: 'Google Drive',
-<<<<<<< HEAD
-        detail: 'Import docs, PDFs, and files',
-||||||| 969dd62ca1
-        detail: 'Docs, PDFs, and files',
-=======
         get detail() {
           return t('connectorImport.detailDocsPdfsAndFiles');
         },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         icon: IconGoogleDrive as ImportIcon,
         ledger: 'google_drive',
         ledgerFlag: enableGoogleDriveImport,
@@ -140,21 +118,6 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   },
   tasks: {
     category: 'tasks',
-<<<<<<< HEAD
-    headline: `Bring your tasks to ${displayName}`,
-    pitch:
-      'Import issues and tasks from Linear, Jira, Asana, GitHub, and more.',
-    action: 'Import tasks',
-    dialogDescription:
-      'Connect an app, then pick which tasks to bring over with the agent.',
-||||||| 969dd62ca1
-    headline: 'Bring your tasks to Macro',
-    pitch:
-      'Import issues and tasks from Linear, Jira, Asana, GitHub, and more.',
-    action: 'Import tasks',
-    dialogDescription:
-      'Connect an app, then pick which tasks to bring over with the agent.',
-=======
     get headline() {
       return t('connectorImport.tasksHeadline');
     },
@@ -173,7 +136,6 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get appsLabel() {
       return t('connectorImport.tasksAppsLabel');
     },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     items: 'issues and tasks',
     destination: `${displayName} tasks`,
     providers: [
@@ -244,19 +206,6 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   },
   crm: {
     category: 'crm',
-<<<<<<< HEAD
-    headline: `Bring your customers to ${displayName}`,
-    pitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
-    action: 'Import customers',
-    dialogDescription:
-      'Connect an app, and the agent brings its companies and contacts into your CRM.',
-||||||| 969dd62ca1
-    headline: 'Bring your customers to Macro',
-    pitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
-    action: 'Import customers',
-    dialogDescription:
-      'Connect an app, and the agent brings its companies and contacts into your CRM.',
-=======
     get headline() {
       return t('connectorImport.crmHeadline');
     },
@@ -275,7 +224,6 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get appsLabel() {
       return t('connectorImport.crmAppsLabel');
     },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     items: 'companies and contacts',
     destination: `the ${displayName} CRM`,
     providers: [
@@ -329,34 +277,6 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   channels: {
     category: 'channels',
     get headline() {
-<<<<<<< HEAD
-      return t('connectorImport.createOrImportChannels');
-    },
-    get pitch() {
-      return t('connectorImport.importSlackChannelsPitch');
-    },
-    get action() {
-      return t('connectorImport.importFromSlack');
-    },
-    get dialogDescription() {
-      return t('connectorImport.connectSlackDescription');
-    },
-    get items() {
-      return t('connectorImport.channels');
-    },
-    get destination() {
-      return `${displayName} ${t('connectorImport.channels')}`;
-    },
-||||||| 969dd62ca1
-    headline: 'Create or import channels',
-    pitch:
-      'Import Slack channels and members, with or without message history.',
-    action: 'Import from Slack',
-    dialogDescription:
-      'Connect Slack to pick channels with the agent, or upload an export to bring history.',
-    items: 'channels',
-    destination: 'Macro channels',
-=======
       return t('connectorImport.channelsHeadline');
     },
     get pitch() {
@@ -375,20 +295,13 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
       return t('connectorImport.channelsAppsLabel');
     },
     items: 'channels',
-    destination: 'Macro channels',
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+    destination: `${displayName} channels`,
     providers: [
       {
         appSlug: 'slack',
         name: 'Slack',
         get detail() {
-<<<<<<< HEAD
-          return t('connectorImport.channels');
-||||||| 969dd62ca1
-        detail: 'Channels',
-=======
           return t('connectorImport.detailChannels');
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         },
         icon: IconSlack as ImportIcon,
         ledger: 'slack',

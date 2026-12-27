@@ -188,42 +188,16 @@ export function PrDetailActions(props: {
                 }}
               />
             </HeaderActionGroup>
-<<<<<<< HEAD
             <HeaderActionGroup label={t('prPage.sharing')}>
-              <Tooltip label={t('prPage.sharePullRequest')}>
-                <HeaderActionButton
-                  grouped
-                  label={t('prPage.share')}
-                  icon={
-                    <IconShared class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-                  }
-                  onClick={openShare}
-                />
-              </Tooltip>
-||||||| 969dd62ca1
-            <HeaderActionGroup label="Sharing">
-              <Tooltip label="Share pull request">
-                <HeaderActionButton
-                  grouped
-                  label="Share"
-                  icon={
-                    <IconShared class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-                  }
-                  onClick={openShare}
-                />
-              </Tooltip>
-=======
-            <HeaderActionGroup label="Sharing">
               <HeaderActionButton
                 grouped
-                label="Share"
-                tooltip="Share pull request"
+                label={t('prPage.share')}
+                tooltip={t('prPage.sharePullRequest')}
                 icon={
                   <IconShared class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
                 }
                 onClick={openShare}
               />
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               <CopyButton
                 as={ButtonGroup.Button}
                 variant="ghost"

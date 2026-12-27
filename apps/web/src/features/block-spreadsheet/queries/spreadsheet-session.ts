@@ -193,26 +193,13 @@ export function createSpreadsheetSession(
   }
 
   async function startEditor(): Promise<void> {
-<<<<<<< HEAD
-    const version = manager.doc.getMap('spreadsheetMeta').get('formatVersion');
-    if (version !== undefined && version !== SPREADSHEET_FORMAT_VERSION) {
-      setError('This spreadsheet uses a newer format. Update Rox to open it.');
-      return;
-||||||| 969dd62ca1
-    const version = manager.doc.getMap('spreadsheetMeta').get('formatVersion');
-    if (version !== undefined && version !== SPREADSHEET_FORMAT_VERSION) {
-      setError(
-        'This spreadsheet uses a newer format. Update Macro to open it.'
-      );
-      return;
-=======
     const sheetsVersion = manager.doc
       .getMap(SHEETS_META_CONTAINER)
       .get('schema_version');
     if (sheetsVersion !== undefined) {
       if (sheetsVersion !== SHEETS_CORE_SCHEMA_VERSION) {
         setError(
-          'This spreadsheet uses a newer format. Update Macro to open it.'
+          'This spreadsheet uses a newer format. Update Rox to open it.'
         );
         return;
       }
@@ -222,11 +209,10 @@ export function createSpreadsheetSession(
         .get('formatVersion');
       if (version !== undefined && version !== SPREADSHEET_FORMAT_VERSION) {
         setError(
-          'This spreadsheet uses a newer format. Update Macro to open it.'
+          'This spreadsheet uses a newer format. Update Rox to open it.'
         );
         return;
       }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
     // Persist the base before accepting edits so a crash can always replay
     // WAL entries against a valid snapshot on the next load.

@@ -36,7 +36,6 @@ import { SessionAgentRuntime } from '@app/features/runtime-sharing/views/Session
 import { requestAgentDetail } from '@app/features/settings/agentSettingsState';
 import { LocalRuntimePrompt } from '@app/features/settings/components/local-runtime-prompt';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
-import { interfaceLanguage } from '@app/lib/i18n';
 import { t } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { SidePanel, useSidePanel } from '@components/app/side-panel';
@@ -130,37 +129,10 @@ function SessionContent(props: {
   onDeleted: (sessionId: string) => void;
   notificationSource: NotificationSource;
 }) {
-<<<<<<< HEAD
   const { openSettings } = useSettingsState();
-  const {
-    accessDenied,
-    loadFailed,
-    loadRetryable,
-    metadata,
-    retryLoad,
-    session,
-    sessionId,
-    shownModel,
-    startupError,
-    retryStartup,
-    turn,
-  } = useAgentSession();
+  const { loadFailed, metadata, session, sessionId, shownModel, turn } =
+    useAgentSession();
   const ownBot = useOwnPersonalBot(() => session()?.botId);
-||||||| 969dd62ca1
-  const {
-    accessDenied,
-    loadFailed,
-    loadRetryable,
-    metadata,
-    retryLoad,
-    session,
-    sessionId,
-    startupError,
-    retryStartup,
-  } = useAgentSession();
-=======
-  const { loadFailed, metadata, session, sessionId } = useAgentSession();
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   const searchTarget = createAgentRouteTarget();
   const panel = useSplitPanelOrThrow();
   // A narrow touch pane hands the session to the agent block once measured,
@@ -238,65 +210,6 @@ function SessionContent(props: {
         defaultOpen={false}
         persistKey="agent"
       >
-<<<<<<< HEAD
-        {/* Touch shows the session's own header, as a standalone session
-            does at phone width. */}
-        <SplitHeaderScope.Root when={isTouchDevice()}>
-          <Show
-            when={isTouchDevice()}
-            fallback={
-              <Topbar
-                title={title()}
-                titleContent={
-                  <>
-                    <StaticSplitLabel
-                      weight="normal"
-                      label={title()}
-                      icon={
-                        <Show
-                          when={modelProvider(shownModel())}
-                          fallback={
-                            <EntityIcon
-                              targetType="chat"
-                              size="xs"
-                              class="shrink-0"
-                            />
-                          }
-                        >
-                          <ProviderIcon
-                            model={shownModel()}
-                            class="size-4 shrink-0"
-||||||| 969dd62ca1
-        {/* Touch shows the session's own header, as a standalone session
-            does at phone width. */}
-        <SplitHeaderScope.Root when={isTouchDevice()}>
-          <Show
-            when={isTouchDevice()}
-            fallback={
-              <Topbar
-                title={title()}
-                titleContent={
-                  <>
-                    <StaticSplitLabel
-                      weight="normal"
-                      label={title()}
-                      icon={
-                        <Show
-                          when={modelProvider(
-                            metadata()?.model ?? session()?.model
-                          )}
-                          fallback={
-                            <EntityIcon
-                              targetType="chat"
-                              size="xs"
-                              class="shrink-0"
-                            />
-                          }
-                        >
-                          <ProviderIcon
-                            model={metadata()?.model ?? session()?.model}
-                            class="size-4 shrink-0"
-=======
         <Show
           when={isTouchDevice()}
           fallback={
@@ -309,355 +222,21 @@ function SessionContent(props: {
                     label={title()}
                     icon={
                       <Show
-                        when={modelProvider(
-                          metadata()?.model ?? session()?.model
-                        )}
+                        when={modelProvider(shownModel())}
                         fallback={
                           <EntityIcon
                             targetType="chat"
                             size="xs"
                             class="shrink-0"
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                           />
-<<<<<<< HEAD
-                        </Show>
-                      }
-                    />
-                    <Show when={entity()}>
-                      {(current) => (
-                        <>
-                          <SessionCommands
-                            entity={current()}
-                            onDeleted={props.onDeleted}
-                          />
-                          <SplitTitleFileMenu>
-                            <SplitFileMenu
-                              id={current().id}
-                              itemType="agent_session"
-                              entityKind="agent"
-                              name={title()}
-                              entity={current()}
-                              permissions={permissions()}
-                              onDelete={props.onDeleted}
-                              ops={agentSessionFileOperations(
-                                session(),
-                                permissions(),
-                                setArchived,
-                                autoArchive()
-                              )}
-                              tools={[
-                                {
-                                  label: () => {
-                                    const provider =
-                                      session()?.external?.provider;
-                                    return provider
-                                      ? interfaceLanguage() === 'en'
-                                        ? `Open in ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
-                                        : `Открыть в ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
-                                      : interfaceLanguage() === 'en'
-                                        ? 'Open externally'
-                                        : 'Открыть во внешнем окне';
-                                  },
-                                  icon: ArrowSquareOut,
-                                  condition: () =>
-                                    Boolean(session()?.external?.url),
-                                  action: () => {
-                                    const url = session()?.external?.url;
-                                    if (url) openExternalUrl(url);
-                                  },
-                                },
-                                {
-                                  get label() {
-                                    return interfaceLanguage() === 'en'
-                                      ? 'Share'
-                                      : 'Поделиться';
-                                  },
-                                  icon: ShareIcon,
-                                  action: openShare,
-                                },
-                              ]}
-                            />
-                          </SplitTitleFileMenu>
-                        </>
-                      )}
-                    </Show>
-                  </>
-                }
-              >
-                <Show when={session()?.taskId}>
-                  {(taskId) => <AgentTaskChip taskId={taskId()} />}
-                </Show>
-                <Show when={session()?.pullRequestUrl}>
-                  {(url) => <AgentPullRequestChip url={url()} />}
-                </Show>
-                <Show when={sessionId()}>
-                  {(id) => (
-                    <ShareTrigger
-                      onClick={openShare}
-                      id={id()}
-                      blockType="agent"
-                      hotkeyScope={panel.splitHotkeyScope}
-                    />
-                  )}
-                </Show>
-                <ChangesToggle />
-                <SidePanel.Toggle />
-              </Topbar>
-            }
-          >
-            <SplitHeaderScope.TopBar />
-            <SessionMobileHeader onDeleted={props.onDeleted} />
-            <Show when={entity()}>
-              {(current) => (
-                <SessionCommands
-                  entity={current()}
-                  onDeleted={props.onDeleted}
-                />
-              )}
-            </Show>
-          </Show>
-          <div class="relative min-h-0 min-w-0 flex-1">
-            <SidePanel.Layout
-              headerToggle={false}
-              floating
-              persistentFloating={persistentFloating()}
-            >
-              <AgentSidePanelSections />
-              <section
-                class="page pane size-full min-w-0 @container/agent-session"
-                data-active
-                aria-label={
-                  interfaceLanguage() === 'en'
-                    ? 'Agent session'
-                    : 'Сессия агента'
-                }
-              >
-                <Show
-                  when={!loadFailed()}
-                  fallback={
-                    <Show
-                      when={startupError()}
-                      fallback={
-                        <Show
-                          when={accessDenied()}
-                          fallback={
-                            <LoadErrorPanel
-                              title={
-                                interfaceLanguage() === 'en'
-                                  ? 'Unable to load this session'
-                                  : 'Не удалось загрузить эту сессию'
-                              }
-                              onRetry={loadRetryable() ? retryLoad : undefined}
-                            />
-                          }
-                        >
-                          <EmptyStatePanel
-                            centered
-                            title={
-                              interfaceLanguage() === 'en'
-                                ? "You don't have access to this session"
-                                : 'У вас нет доступа к этой сессии'
-                            }
-                            description={
-                              interfaceLanguage() === 'en'
-                                ? 'Ask a participant to share it with you.'
-                                : 'Попросите участника поделиться ею с вами.'
-                            }
-                          />
-                        </Show>
-                      }
-                    >
-                      {(error) => (
-                        <EmptyStatePanel
-                          centered
-                          title={
-                            interfaceLanguage() === 'en'
-                              ? 'The agent could not be started'
-                              : 'Не удалось запустить агента'
-                          }
-                          description={error()}
-                          primaryAction={
-                            retryStartup()
-                              ? {
-                                  label:
-                                    interfaceLanguage() === 'en'
-                                      ? 'Retry'
-                                      : 'Повторить',
-                                  onClick: () => retryStartup()?.(),
-                                }
-                              : undefined
-                          }
-||||||| 969dd62ca1
-                        </Show>
-                      }
-                    />
-                    <Show when={entity()}>
-                      {(current) => (
-                        <>
-                          <SessionCommands
-                            entity={current()}
-                            onDeleted={props.onDeleted}
-                          />
-                          <SplitTitleFileMenu>
-                            <SplitFileMenu
-                              id={current().id}
-                              itemType="agent_session"
-                              entityKind="agent"
-                              name={title()}
-                              entity={current()}
-                              permissions={permissions()}
-                              onDelete={props.onDeleted}
-                              ops={agentSessionFileOperations(
-                                session(),
-                                permissions(),
-                                setArchived,
-                                autoArchive()
-                              )}
-                              tools={[
-                                {
-                                  label: () => {
-                                    const provider =
-                                      session()?.external?.provider;
-                                    return provider
-                                      ? `Open in ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
-                                      : 'Open externally';
-                                  },
-                                  icon: ArrowSquareOut,
-                                  condition: () =>
-                                    Boolean(session()?.external?.url),
-                                  action: () => {
-                                    const url = session()?.external?.url;
-                                    if (url) openExternalUrl(url);
-                                  },
-                                },
-                                {
-                                  label: 'Share',
-                                  icon: ShareIcon,
-                                  action: openShare,
-                                },
-                              ]}
-                            />
-                          </SplitTitleFileMenu>
-                        </>
-                      )}
-                    </Show>
-                  </>
-                }
-              >
-                <Show when={session()?.taskId}>
-                  {(taskId) => <AgentTaskChip taskId={taskId()} />}
-                </Show>
-                <Show when={session()?.pullRequestUrl}>
-                  {(url) => <AgentPullRequestChip url={url()} />}
-                </Show>
-                <Show when={sessionId()}>
-                  {(id) => (
-                    <ShareTrigger
-                      onClick={openShare}
-                      id={id()}
-                      blockType="agent"
-                      hotkeyScope={panel.splitHotkeyScope}
-                    />
-                  )}
-                </Show>
-                <ChangesToggle />
-                <SidePanel.Toggle />
-              </Topbar>
-            }
-          >
-            <SplitHeaderScope.TopBar />
-            <SessionMobileHeader onDeleted={props.onDeleted} />
-            <Show when={entity()}>
-              {(current) => (
-                <SessionCommands
-                  entity={current()}
-                  onDeleted={props.onDeleted}
-                />
-              )}
-            </Show>
-          </Show>
-          <div class="relative min-h-0 min-w-0 flex-1">
-            <SidePanel.Layout
-              headerToggle={false}
-              floating
-              persistentFloating={persistentFloating()}
-            >
-              <AgentSidePanelSections />
-              <section
-                class="page pane size-full min-w-0 @container/agent-session"
-                data-active
-                aria-label="Agent session"
-              >
-                <Show
-                  when={!loadFailed()}
-                  fallback={
-                    <Show
-                      when={startupError()}
-                      fallback={
-                        <Show
-                          when={accessDenied()}
-                          fallback={
-                            <LoadErrorPanel
-                              title="Unable to load this session"
-                              onRetry={loadRetryable() ? retryLoad : undefined}
-                            />
-                          }
-                        >
-                          <EmptyStatePanel
-                            centered
-                            title="You don't have access to this session"
-                            description="Ask a participant to share it with you."
-                          />
-                        </Show>
-                      }
-                    >
-                      {(error) => (
-                        <EmptyStatePanel
-                          centered
-                          title="The agent could not be started"
-                          description={error()}
-                          primaryAction={
-                            retryStartup()
-                              ? {
-                                  label: 'Retry',
-                                  onClick: () => retryStartup()?.(),
-                                }
-                              : undefined
-                          }
-=======
                         }
                       >
                         <ProviderIcon
-                          model={metadata()?.model ?? session()?.model}
+                          model={shownModel()}
                           class="size-4 shrink-0"
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                         />
-<<<<<<< HEAD
-                      )}
-                    </Show>
-                  }
-                >
-                  <AgentPreviewBanner />
-                  <LiveArchiveContext
-                    sessionId={sessionId()}
-                    ownerId={session()?.ownerId}
-                  />
-                  <ConnectorsOutageBanner
-                    dismissible
-                    class="mx-4 mt-3 shrink-0"
-||||||| 969dd62ca1
-                      )}
-                    </Show>
-                  }
-                >
-                  <AgentPreviewBanner />
-                  <ConnectorsOutageBanner
-                    dismissible
-                    class="mx-4 mt-3 shrink-0"
-=======
                       </Show>
                     }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   />
                   <Show when={entity()}>
                     {(current) => (
@@ -752,6 +331,10 @@ function SessionContent(props: {
             >
               <Show when={!loadFailed()} fallback={<SessionLoadFailure />}>
                 <AgentPreviewBanner />
+                <LiveArchiveContext
+                  sessionId={sessionId()}
+                  ownerId={session()?.ownerId}
+                />
                 <ConnectorsOutageBanner
                   dismissible
                   class="mx-4 mt-3 shrink-0"
@@ -776,29 +359,6 @@ function SessionContent(props: {
                               <ArchivedSessionFooter session={current()} />
                             )}
                           </Show>
-<<<<<<< HEAD
-                          <SessionBotRequests
-                            botId={ownBot()?.id}
-                            botName={ownBot()?.name}
-                            sessionId={sessionId()}
-                            turn={turn()}
-                          />
-                          <AgentComposer
-                            autofocus={!searchTarget()}
-                            input={ChatSessionInput}
-                            onOpenAgentSettings={() => {
-                              // The editor opens on this agent when the viewer manages it.
-                              const botId = session()?.botId;
-                              if (botId) requestAgentDetail(botId);
-                              openSettings('Agents');
-                            }}
-                          />
-||||||| 969dd62ca1
-                          <AgentComposer
-                            autofocus={!searchTarget()}
-                            input={ChatSessionInput}
-                          />
-=======
                         }
                       >
                         <ChangesHandoff />
@@ -811,9 +371,22 @@ function SessionContent(props: {
                           {(botId) => (
                             <SessionAgentRuntime botId={botId()} class="px-1" />
                           )}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                         </Show>
-                        <AgentComposer autofocus={!searchTarget()} />
+                        <SessionBotRequests
+                          botId={ownBot()?.id}
+                          botName={ownBot()?.name}
+                          sessionId={sessionId()}
+                          turn={turn()}
+                        />
+                        <AgentComposer
+                          autofocus={!searchTarget()}
+                          onOpenAgentSettings={() => {
+                            // The editor opens on this agent when the viewer manages it.
+                            const botId = session()?.botId;
+                            if (botId) requestAgentDetail(botId);
+                            openSettings('Agents');
+                          }}
+                        />
                       </Show>
                     </div>
                   </SessionClearance>

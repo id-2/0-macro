@@ -1,4 +1,3 @@
-import { interfaceLanguage } from '@app/lib/i18n';
 import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import {
@@ -33,21 +32,12 @@ export function MobileAgentPicker(props: AgentPickerProps) {
   const macro = () => props.agents.find((agent) => agent.id === ROX_PERSONA_ID);
   const catalog = createComposerModels(() => browsing() ?? macro());
   const model = () => props.modelOverride ?? props.selected?.defaultModel;
-  const tr = (ru: string, en: string) =>
-    interfaceLanguage() === 'en' ? en : ru;
   const label = () =>
     props.selected?.id === ROX_PERSONA_ID
       ? modelLabel(model())
-<<<<<<< HEAD
-      : (props.selected?.name ?? tr('Выбрать агента', 'Choose agent'));
-||||||| 969dd62ca1
-      : (props.selected?.name ?? 'Choose agent');
-=======
       : (props.selected?.name ?? t('agentsView.chooseAgent'));
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   const matches = (text: string) =>
     text.toLocaleLowerCase().includes(query().trim().toLocaleLowerCase());
-  const suggestedLabel = () => tr('Рекомендуемые', 'Suggested');
   const modelSections = createMemo(() => {
     const options = catalog.models().map((option) => ({
       id: option.id,
@@ -58,13 +48,6 @@ export function MobileAgentPicker(props: AgentPickerProps) {
     const search = query().trim().toLowerCase();
     return (
       showAll() || search || frontier.length === 0
-<<<<<<< HEAD
-        ? providers
-        : [{ label: suggestedLabel(), options: frontier }]
-||||||| 969dd62ca1
-        ? providers
-        : [{ label: 'Suggested', options: frontier }]
-=======
         ? providers.map((section) => ({ ...section, suggested: false }))
         : [
             {
@@ -73,7 +56,6 @@ export function MobileAgentPicker(props: AgentPickerProps) {
               suggested: true,
             },
           ]
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     )
       .map((section) => ({
         label: section.label,
@@ -92,24 +74,10 @@ export function MobileAgentPicker(props: AgentPickerProps) {
     );
   const searchLabel = () =>
     browsing() || showAll()
-<<<<<<< HEAD
-      ? tr('Поиск моделей', 'Search models')
-||||||| 969dd62ca1
-      ? 'Search models'
-=======
       ? t('agentControls.searchModels')
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       : macro()
-<<<<<<< HEAD
-        ? tr('Поиск агентов и моделей', 'Search agents and models')
-        : tr('Поиск агентов', 'Search agents');
-||||||| 969dd62ca1
-        ? 'Search agents and models'
-        : 'Search agents';
-=======
         ? t('agentControls.searchAgentsModels')
         : t('agentsView.searchAgents');
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   const changeOpen = (next: boolean) => {
     setOpen(next);
     if (!next) {
@@ -140,13 +108,7 @@ export function MobileAgentPicker(props: AgentPickerProps) {
         as={Button}
         variant="ghost"
         size="sm"
-<<<<<<< HEAD
-        aria-label={tr('Агент', 'Agent')}
-||||||| 969dd62ca1
-        aria-label="Agent"
-=======
         aria-label={t('agentsView.agentPicker')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         title={label()}
         class={
           props.showModelLabel
@@ -171,36 +133,13 @@ export function MobileAgentPicker(props: AgentPickerProps) {
       </MobileDrawer.Trigger>
       <MobileDrawer.Portal>
         <MobileDrawer.Overlay />
-<<<<<<< HEAD
-        <MobileDrawer.Content
-          aria-label={tr(
-            'Выберите агента или модель',
-            'Choose an agent or model'
-          )}
-        >
-||||||| 969dd62ca1
-        <MobileDrawer.Content aria-label="Choose an agent or model">
-=======
         <MobileDrawer.Content aria-label={t('agentControls.modelSelector')}>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           <MobileDrawer.Handle />
           <div class="flex items-center gap-2 px-4 pb-3">
             <Show when={browsing() || showAll()}>
               <Button
                 aria-label={
                   showAll()
-<<<<<<< HEAD
-                    ? tr('Назад к рекомендуемым', 'Back to Suggested')
-                    : tr('Назад к агентам', 'Back to agents')
-                }
-                tooltip={
-                  showAll()
-                    ? tr('Назад к рекомендуемым', 'Back to Suggested')
-                    : tr('Назад к агентам', 'Back to agents')
-||||||| 969dd62ca1
-                aria-label={showAll() ? 'Back to Suggested' : 'Back to agents'}
-                tooltip={showAll() ? 'Back to Suggested' : 'Back to agents'}
-=======
                     ? t('agentsView.backToSuggested')
                     : t('agentsView.backToAgents')
                 }
@@ -208,7 +147,6 @@ export function MobileAgentPicker(props: AgentPickerProps) {
                   showAll()
                     ? t('agentsView.backToSuggested')
                     : t('agentsView.backToAgents')
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 }
                 variant="ghost"
                 size="icon-md"
@@ -225,51 +163,23 @@ export function MobileAgentPicker(props: AgentPickerProps) {
             </Show>
             <h2 class="min-w-0 flex-1 truncate font-medium">
               {showAll()
-<<<<<<< HEAD
-                ? tr('Все модели', 'All models')
-||||||| 969dd62ca1
-                ? 'All models'
-=======
                 ? t('agentControls.allModels')
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 : (browsing()?.name ??
                   (macro()
-<<<<<<< HEAD
-                    ? tr('Агенты и модели', 'Agents and models')
-                    : tr('Выберите агента', 'Choose an agent')))}
-||||||| 969dd62ca1
-                  (macro() ? 'Agents and models' : 'Choose an agent'))}
-=======
                     ? t('agentsView.agentsAndModels')
                     : t('agentsView.chooseAnAgent')))}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             </h2>
             <Show when={browsing()}>
               {(agent) => (
                 <Button
                   variant="ghost"
                   size="sm"
-<<<<<<< HEAD
-                  aria-label={tr(
-                    `Использовать по умолчанию: ${agent().name}`,
-                    `Use ${agent().name} default`
-                  )}
-||||||| 969dd62ca1
-                  aria-label={`Use ${agent().name} default`}
-=======
                   aria-label={t('agentsView.useAgentDefault', {
                     agent: agent().name,
                   })}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   onClick={() => choose(agent())}
                 >
-<<<<<<< HEAD
-                  {tr('По умолчанию', 'Use default')}
-||||||| 969dd62ca1
-                  Use default
-=======
                   {t('agentsView.useDefault')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 </Button>
               )}
             </Show>
@@ -336,17 +246,7 @@ export function MobileAgentPicker(props: AgentPickerProps) {
                 when={
                   !showAll() &&
                   !query() &&
-<<<<<<< HEAD
-                  modelSections().some(
-                    (section) => section.label === suggestedLabel()
-                  )
-||||||| 969dd62ca1
-                  modelSections().some(
-                    (section) => section.label === 'Suggested'
-                  )
-=======
                   modelSections().some((section) => section.suggested)
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 }
               >
                 <MobileDrawer.Section class="rounded-none bg-transparent p-0">
@@ -357,15 +257,7 @@ export function MobileAgentPicker(props: AgentPickerProps) {
                     }}
                   >
                     <SquaresFour class="size-4 shrink-0 text-ink-muted" />
-<<<<<<< HEAD
-                    <span class="flex-1">
-                      {tr('Ещё модели', 'More models')}
-                    </span>
-||||||| 969dd62ca1
-                    <span class="flex-1">More models</span>
-=======
                     <span class="flex-1">{t('agentControls.moreModels')}</span>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                     <CaretRight class="size-4" />
                   </MobileDrawer.Item>
                 </MobileDrawer.Section>
@@ -373,13 +265,7 @@ export function MobileAgentPicker(props: AgentPickerProps) {
               <Show when={modelSections().length === 0}>
                 <p role="status" class="px-4 py-3 text-sm text-ink-muted">
                   {query()
-<<<<<<< HEAD
-                    ? tr('Подходящих моделей нет', 'No matching models')
-||||||| 969dd62ca1
-                  {query() ? 'No matching models' : catalog.message()}
-=======
                     ? t('agentsView.noMatchingModels')
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                     : catalog.message()}
                 </p>
               </Show>
@@ -423,26 +309,12 @@ export function MobileAgentPicker(props: AgentPickerProps) {
                             </MobileDrawer.Item>
                             <Show when={!agent.unavailableReason}>
                               <Button
-<<<<<<< HEAD
-                                aria-label={tr(
-                                  `Модели для ${agent.name}`,
-                                  `Models for ${agent.name}`
-                                )}
-                                tooltip={tr(
-                                  `Модели для ${agent.name}`,
-                                  `Models for ${agent.name}`
-                                )}
-||||||| 969dd62ca1
-                                aria-label={`Models for ${agent.name}`}
-                                tooltip={`Models for ${agent.name}`}
-=======
                                 aria-label={t('agentsView.modelsFor', {
                                   agent: agent.name,
                                 })}
                                 tooltip={t('agentsView.modelsFor', {
                                   agent: agent.name,
                                 })}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                                 variant="ghost"
                                 size="icon-md"
                                 class="mr-1 size-11 shrink-0"
@@ -461,26 +333,13 @@ export function MobileAgentPicker(props: AgentPickerProps) {
               <Show when={!props.loading && !macro() && groups().length === 0}>
                 <p role="status" class="px-4 py-3 text-sm text-ink-muted">
                   {query()
-<<<<<<< HEAD
-                    ? tr('Подходящих агентов нет', 'No matching agents')
-                    : tr('Нет доступных агентов', 'No agents available')}
-||||||| 969dd62ca1
-                  {query() ? 'No matching agents' : 'No agents available'}
-=======
                     ? t('agentsView.noMatchingAgents')
                     : t('agentsView.noAgents')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 </p>
               </Show>
               <Show when={props.loading}>
                 <MenuRowsSkeleton
-<<<<<<< HEAD
-                  label={tr('Загрузка агентов', 'Loading agents')}
-||||||| 969dd62ca1
-                  label="Loading agents"
-=======
                   label={t('agentsView.loadingAgents')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   leading="avatar"
                   class="px-2"
                 />
@@ -497,13 +356,7 @@ export function MobileAgentPicker(props: AgentPickerProps) {
                 }}
               >
                 <Plus class="size-4" />
-<<<<<<< HEAD
-                {tr('Создать агента', 'Create agent')}
-||||||| 969dd62ca1
-                Create agent
-=======
                 {t('agentsView.createAgent')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               </Button>
             </div>
           </MobileDrawer.ScrollBody>

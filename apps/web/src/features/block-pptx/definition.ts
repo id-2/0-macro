@@ -4,10 +4,6 @@ import {
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
 import { lazy } from '@core/util/lazy';
-<<<<<<< HEAD
-||||||| 969dd62ca1
-import { fetchBinaryDocumentData } from '@queries/storage/binary-document';
-=======
 import { failedContentReason } from '@core/util/preview-pending';
 import { catchToResult, type ResultError } from '@core/util/result';
 import {
@@ -17,9 +13,7 @@ import {
 import { seedDocumentMetadata } from '@queries/storage/document-metadata';
 import { fetchFileDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
 import { openOfficeDocument } from '@queries/storage/office-runtime';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import { NOOP_SPAN } from '@rox-one/observability';
-import { fetchBinaryDocumentData } from '@queries/storage/binary-document';
 import { DocumentContentState } from '@service-storage/generated/schemas/documentContentState';
 import { err, ok } from 'neverthrow';
 import { PptxSkeleton } from './components/pptx-skeleton';

@@ -897,19 +897,7 @@ export function MarkdownPopup(props: {
               when={canEdit()}
               fallback={
                 <>
-                  <Show when={shouldShowQuoteCardButton()}>
-              <Toolbar.Button
-                aria-label={t('markdownEditor.quoteCard')}
-                size="icon-sm"
-                tooltip={t('markdownEditor.quoteCard')}
-                onClick={() =>
-                  fireAndForget(handleSaveQuoteCard(), 'markdown-quote-card')
-                }
-              >
-                <QuotesIcon class="size-4" />
-              </Toolbar.Button>
-            </Show>
-            <Show when={ENABLE_MARKDOWN_COMMENTS && canComment()}>
+                  <Show when={ENABLE_MARKDOWN_COMMENTS && canComment()}>
                     <CommentButton onClick={handleInsertComment} />
                   </Show>
                   <Toolbar.Button
@@ -949,9 +937,26 @@ export function MarkdownPopup(props: {
                   </Show>
                 }
                 commentButton={
-                  <Show when={ENABLE_MARKDOWN_COMMENTS && canComment()}>
-                    <CommentButton onClick={handleInsertComment} />
-                  </Show>
+                  <>
+                    <Show when={shouldShowQuoteCardButton()}>
+                      <Toolbar.Button
+                        aria-label={t('markdownEditor.quoteCard')}
+                        size="icon-sm"
+                        tooltip={t('markdownEditor.quoteCard')}
+                        onClick={() =>
+                          fireAndForget(
+                            handleSaveQuoteCard(),
+                            'markdown-quote-card'
+                          )
+                        }
+                      >
+                        <QuotesIcon class="size-4" />
+                      </Toolbar.Button>
+                    </Show>
+                    <Show when={ENABLE_MARKDOWN_COMMENTS && canComment()}>
+                      <CommentButton onClick={handleInsertComment} />
+                    </Show>
+                  </>
                 }
               />
             </Show>

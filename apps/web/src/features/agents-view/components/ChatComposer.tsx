@@ -8,6 +8,8 @@ import {
   DictationPanel,
 } from '@app/features/dictation/components/dictation-controls';
 import { createComposerDictation } from '@app/features/dictation/composer-dictation';
+import { ComposerSourceBanner } from '@app/lib/extension-host/views/composer-banner';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import { InputProvider } from '@channel/Input/context';
 import { Input } from '@channel/Input/Input';
@@ -18,6 +20,7 @@ import { preloadAgentFold } from '@core/agent-fold/client';
 import { createComposerItemDrop } from '@core/component/AI/primitives/create-composer-item-drop';
 import { buildConfig } from '@core/component/LexicalMarkdown/builder/MarkdownConfigBuilder';
 import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownShell';
+import { insertExtensionMention } from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/utils/mentionHandlers';
 import {
   TYPE_AGENT_COMMAND_SYMBOL_COMMAND,
   TYPE_AT_SYMBOL_COMMAND,
@@ -451,35 +454,9 @@ export function ChatComposer(props: {
           editorConnected = true;
           if (props.draft) placeCaretAfterDraft();
         }}
-<<<<<<< HEAD
-        placeholder={
-          isTouchDevice()
-            ? // Phones are too narrow for the full mention and skills hint.
-              interfaceLanguage() === 'en'
-              ? 'Message Rox AI'
-              : 'Написать Rox AI'
-            : (props.placeholder ??
-              (interfaceLanguage() === 'en'
-                ? 'Type @ to mention docs, people, or channels, / for skills'
-                : 'Введите @ для упоминания документов, людей или каналов, / для навыков'))
-        }
-        ariaLabel={
-          interfaceLanguage() === 'en' ? 'Message the agent' : 'Написать агенту'
-        }
-||||||| 969dd62ca1
-        placeholder={
-          isTouchDevice()
-            ? // Phones are too narrow for the full mention and skills hint.
-              'Message Macro AI'
-            : (props.placeholder ??
-              'Type @ to mention docs, people, or channels, / for skills')
-        }
-        ariaLabel="Message the agent"
-=======
         disabled={readOnly()}
         placeholder={placeholder()}
         ariaLabel={t('agentsView.messageTheAgent')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         autofocus={
           !isTouchDevice() &&
           !readOnly() &&
@@ -511,17 +488,7 @@ export function ChatComposer(props: {
           <div
             class="composer-drawer-content"
             role="group"
-<<<<<<< HEAD
-            aria-label={
-              interfaceLanguage() === 'en'
-                ? 'Conversation settings'
-                : 'Настройки диалога'
-            }
-||||||| 969dd62ca1
-            aria-label="Conversation settings"
-=======
             aria-label={t('agentsView.conversationSettings')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           >
             {props.drawer}
           </div>
@@ -551,9 +518,40 @@ export function ChatComposer(props: {
           session={!!props.session}
           disabled={disabled()}
           onFocusScopeChange={setAddControlsActive}
+          insertPackageRow={
+            props.session
+              ? (item) => insertExtensionMention(editor.lexical, item)
+              : undefined
+          }
         />
       )}
     />
+  );
+  // Extensions attach to an open session's composer, never a new chat's.
+  const sourceBanner = () => (
+    <Show when={props.session}>
+      {(session) => <ComposerSourceBanner sessionId={session().sessionId} />}
+    </Show>
+  );
+  const composerAccessory = () => (
+    <Show when={props.session}>
+      {(session) => (
+        <AdditiveSlot
+          slot="composer-accessory"
+          props={{ sessionId: session().sessionId }}
+        />
+      )}
+    </Show>
+  );
+  const sendMenu = () => (
+    <Show when={props.session}>
+      {(session) => (
+        <AdditiveSlot
+          slot="composer-send-menu"
+          props={{ sessionId: session().sessionId, conversation: 'agent' }}
+        />
+      )}
+    </Show>
   );
   const sendControl = () => (
     <Show
@@ -565,13 +563,7 @@ export function ChatComposer(props: {
             <SendButton
               appearance="composer"
               class="touch:bg-transparent touch:text-ink touch:data-disabled:bg-transparent"
-<<<<<<< HEAD
-              aria-label={interfaceLanguage() === 'en' ? 'Send' : 'Отправить'}
-||||||| 969dd62ca1
-              aria-label="Send"
-=======
               aria-label={t('agentsView.send')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               title={props.blockedReason}
               disabled={
                 !hasContent() ||
@@ -597,16 +589,8 @@ export function ChatComposer(props: {
       }
     >
       <Button
-<<<<<<< HEAD
-        aria-label={interfaceLanguage() === 'en' ? 'Stop' : 'Остановить'}
-        tooltip={interfaceLanguage() === 'en' ? 'Stop' : 'Остановить'}
-||||||| 969dd62ca1
-        aria-label="Stop"
-        tooltip="Stop"
-=======
         aria-label={t('agentsView.stop')}
         tooltip={t('agentsView.stop')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         variant="secondary"
         size="icon-md"
         disabled={disabled()}
@@ -681,6 +665,7 @@ export function ChatComposer(props: {
               >
                 {repositoryDrawer()}
               </Show>
+              {sourceBanner()}
               {requestOptions.panel()}
               <ComposerSurface
                 ref={itemDrop.ref}
@@ -708,17 +693,7 @@ export function ChatComposer(props: {
                   <Show when={canAttach()}>
                     <Input.DropOverlay
                       class="rounded-[28px] touch:rounded-[32px]"
-<<<<<<< HEAD
-                      hint={
-                        interfaceLanguage() === 'en'
-                          ? 'Drop files here to send them to the agent'
-                          : 'Перетащите файлы сюда, чтобы отправить их агенту'
-                      }
-||||||| 969dd62ca1
-                      hint="Drop files here to send them to the agent"
-=======
                       hint={t('agentsView.dropFiles')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                     />
                   </Show>
                   <div
@@ -760,17 +735,7 @@ export function ChatComposer(props: {
                         data-composer-controls
                         class="order-2 ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 touch:max-sm:group-data-[composer-compact=true]/composer:flex-initial"
                         role="group"
-<<<<<<< HEAD
-                        aria-label={
-                          interfaceLanguage() === 'en'
-                            ? 'Composer settings'
-                            : 'Настройки ввода'
-                        }
-||||||| 969dd62ca1
-                        aria-label="Composer settings"
-=======
                         aria-label={t('agentsView.composerSettings')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       >
                         <Show
                           when={
@@ -782,17 +747,7 @@ export function ChatComposer(props: {
                           <div
                             class="min-w-0 max-w-full"
                             role="group"
-<<<<<<< HEAD
-                            aria-label={
-                              interfaceLanguage() === 'en'
-                                ? 'Conversation settings'
-                                : 'Настройки диалога'
-                            }
-||||||| 969dd62ca1
-                            aria-label="Conversation settings"
-=======
                             aria-label={t('agentsView.conversationSettings')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                             hidden={!drawerOpen()}
                           >
                             {props.drawer}
@@ -806,6 +761,7 @@ export function ChatComposer(props: {
                                 : 'contents'
                             }
                           >
+                            {composerAccessory()}
                             <div class="min-w-0">{props.selector}</div>
                             {requestOptions.trigger()}
                             {turnOptionsControl()}
@@ -813,6 +769,7 @@ export function ChatComposer(props: {
                               dictation={dictation}
                               disabled={disabled()}
                             />
+                            {sendMenu()}
                           </div>
                           {sendControl()}
                         </div>
@@ -831,6 +788,7 @@ export function ChatComposer(props: {
           <MobileComposerDrawer open={!!drawerOpen()}>
             {props.drawer}
           </MobileComposerDrawer>
+          {sourceBanner()}
           {/* Also open while chips of active options show. */}
           <MobileComposerDrawer open={requestOptions.visible()}>
             {requestOptions.panel()}
@@ -859,10 +817,12 @@ export function ChatComposer(props: {
               {/* File pickers and portaled menus must survive focus leaving the editor. */}
               <Show when={props.onAttachFiles}>{attachControl()}</Show>
               <div class="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
+                {composerAccessory()}
                 <div class="min-w-0">{props.selector}</div>
                 {requestOptions.trigger()}
                 {turnOptionsControl()}
                 <DictationButton dictation={dictation} disabled={disabled()} />
+                {sendMenu()}
                 {sendControl()}
               </div>
             </MobileComposerControls>

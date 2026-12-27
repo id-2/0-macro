@@ -1,17 +1,3 @@
-<<<<<<< HEAD
-import {
-  enableAsanaImport,
-  enableAttioImport,
-  enableClickupImport,
-  enableGoogleDriveImport,
-} from '@core/constant/featureFlags';
-||||||| 969dd62ca1
-import {
-  enableAttioImport,
-  enableGoogleDriveImport,
-} from '@core/constant/featureFlags';
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import { describe, expect, it } from 'vitest';
 import { agentImportHandoff } from './agent-handoff';
 import {
@@ -29,17 +15,11 @@ const flagged = {
     provider.appSlug === 'hubspot'
       ? {
           ...provider,
-<<<<<<< HEAD
           flag: {
             key: 'enable-example-import',
             override: undefined,
             fallback: false,
           },
-||||||| 969dd62ca1
-          flag: { key: 'enable-example-import', override: undefined },
-=======
-          flag: { key: 'enable-asana-import' as const },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         }
       : provider
   ),
@@ -104,9 +84,7 @@ describe('offered import providers', () => {
   });
 
   it("runs Macro's Drive importer once its flag is on", () => {
-    const reviewed = drive(
-      (flag) => flag.key === enableGoogleDriveImport.key
-    );
+    const reviewed = drive((flag) => flag.key === enableGoogleDriveImport.key);
     expect(reviewed.ledger).toBe('google_drive');
     const handoff = agentImportHandoff(files, reviewed);
     expect(handoff.input).toBe('Import my Google Drive into Rox.');
