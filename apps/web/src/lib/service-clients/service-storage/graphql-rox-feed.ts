@@ -3,8 +3,8 @@ import type { AnyVariables } from '@urql/core';
 import {
   type AddFeedCommentInput,
   AddFeedPostCommentDocument,
-  type CreateFeedPostInput,
   CreateFeedPostDocument,
+  type CreateFeedPostInput,
   type FeedCommentFieldsFragment,
   type FeedItemsFilter,
   type FeedPostFieldsFragment,

@@ -63,7 +63,11 @@ export function FeedPosts(props: {
     setSelected(id);
   };
   const dropForm = (id: string) =>
-    setForms(produce((all) => void delete all[id]));
+    setForms(
+      produce((all) => {
+        delete all[id];
+      })
+    );
   const done = (id: string, message: string) => {
     if (draftId() === id) setDraftId(undefined);
     result.refetch();

@@ -51,7 +51,7 @@ export function applyFeedPostAction(
       ...post,
       viewerBookmarked: !post.viewerBookmarked,
     }))
-    .exhaustive();
+    .exhaustive(() => post);
 }
 
 /** The action that takes `action` back from `post`, as it was before it. */
