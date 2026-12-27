@@ -30,6 +30,7 @@ const ACTIONS = [
   'allocations',
   'team_limits',
   'admins',
+  'feed',
 ];
 
 /**

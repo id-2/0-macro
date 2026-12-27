@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { For, Match, Switch } from 'solid-js';
+import { createUniqueId, For, Match, Show, Switch } from 'solid-js';
 import {
   type CommandDraft,
   CommandRunner,
@@ -88,21 +88,40 @@ export function TextField(props: {
       currentTarget: HTMLInputElement | HTMLTextAreaElement;
     }
   ) => props.onInput(event.currentTarget.value);
+  const hintId = createUniqueId();
+  const describedBy = () => (props.hint ? hintId : undefined);
   return (
-    <label>
-      {props.label}
-      {props.rows ? (
-        <textarea rows={props.rows} value={props.value} onInput={onInput} />
-      ) : (
-        <input
-          type={props.type ?? 'text'}
-          value={props.value}
-          disabled={props.disabled}
-          onInput={onInput}
-        />
-      )}
-      {props.hint && <span class="owner-note">{props.hint}</span>}
-    </label>
+    <div>
+      <label>
+        {props.label}
+        <Show
+          when={props.rows}
+          fallback={
+            <input
+              type={props.type ?? 'text'}
+              value={props.value}
+              disabled={props.disabled}
+              aria-describedby={describedBy()}
+              onInput={onInput}
+            />
+          }
+        >
+          {(rows) => (
+            <textarea
+              rows={rows()}
+              value={props.value}
+              aria-describedby={describedBy()}
+              onInput={onInput}
+            />
+          )}
+        </Show>
+      </label>
+      <Show when={props.hint}>
+        <div id={hintId} class="owner-note">
+          {props.hint}
+        </div>
+      </Show>
+    </div>
   );
 }
 
@@ -147,14 +166,4 @@ export function ChoiceField(props: {
       </select>
     </label>
   );
-}
-
-const DATE_TIME = new Intl.DateTimeFormat('ru-RU', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-export function dateTime(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : DATE_TIME.format(date);
 }

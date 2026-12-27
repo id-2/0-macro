@@ -535,7 +535,7 @@ function writeSitemapAndRobots(
 }
 
 const JOURNEY_SEO: PageSeo = {
-  title: 'Macro — The unified workspace for your company.',
+  title: 'Rox — The unified workspace for your company.',
   description:
     'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
   path: '/',
@@ -591,7 +591,7 @@ async function main(): Promise<void> {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(
       out,
-      `<!doctype html><html><head><meta name="robots" content="noindex"><title>Downloading Macro</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Macro</a></body></html>`
+      `<!doctype html><html><head><meta name="robots" content="noindex"><title>Downloading Rox</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Rox</a></body></html>`
     );
   }
   const homepage = await renderHomepage();
@@ -623,7 +623,7 @@ function journeyHtml(seo: PageSeo, structuredData: string[] = []): string {
 const start = journeyHtml({
   ...JOURNEY_SEO,
   path: '/start',
-  title: 'Get started with Macro',
+  title: 'Get started with Rox',
   noindex: true,
 });
 fs.mkdirSync(path.join(DIST_DIR, 'start'), { recursive: true });

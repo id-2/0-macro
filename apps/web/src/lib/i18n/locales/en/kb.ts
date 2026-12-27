@@ -75,8 +75,11 @@ export default {
   },
 
   listSearchPlaceholder: 'Search records, content, or rox://kb/…',
+  listSearchLabel: 'Search Knowledge Base',
   listDropzoneHint:
-    'Drop PDF, Markdown, HTML, EML, TXT, or image files to capture into Inbox',
+    'Drop PDF, Markdown, HTML, EML, TXT, PNG, JPG, or WebP files here, up to {{limit}} MB each',
+  listProcessingHint:
+    'Text from documents and emails is extracted for search. Images are kept as they are, without text recognition.',
   listSortBy: 'Sort by',
   listSortDirection: 'Sort order',
   listSortRank: 'Relevance',
@@ -94,17 +97,25 @@ export default {
   listEmptyTitle: 'No Knowledge Base records here',
   listEmptyDescription:
     'Capture files, notes, emails, or web pages to build this collection.',
+  listEmptyInboxTitle: 'Inbox is empty',
+  listEmptyInboxDescription:
+    'New files, notes, emails, and web pages land here until you file them in a group.',
+  listEmptySmartGroupTitle: 'Nothing matches this Smart Group',
+  listEmptySmartGroupDescription:
+    'Records appear here by themselves once they match its conditions.',
+  listEmptyTagTitle: 'No records with this tag',
+  listEmptyTagDescription: 'Add the tag to a record in its Tags tab.',
+  listNoMatchesTitle: 'No matching records',
+  listNoMatchesDescription: 'Nothing in “{{scope}}” matches “{{query}}”.',
+  listClearSearch: 'Clear search',
   listCaptureToast: {
     one: 'Captured {{count}} record into Knowledge Base',
     other: 'Captured {{count}} records into Knowledge Base',
   },
   listCaptureError: 'Failed to capture file or note.',
   sourceCaptureError: 'Could not fetch or read that source.',
-  sourceCaptureInvalidUrl: 'Enter an http or https URL.',
+  sourceCaptureInvalidUrl: 'Enter a URL that starts with http:// or https://.',
 
-  inspectorNoSelection: 'Select a record to inspect',
-  inspectorNoSelectionDescription:
-    'View metadata, extracted preview, bidirectional links, See Also suggestions, and tags.',
   inspectorTabsLabel: 'Inspector tabs',
   inspectorTabInfo: 'Info',
   inspectorTabPreview: 'Preview',
@@ -122,6 +133,14 @@ export default {
   inspectorSourceUrlLabel: 'Source URL',
   inspectorSourceBlockLabel: 'Quoted from',
   inspectorSourceBlockOpen: 'Open source',
+  captureSourceUpload: 'File upload',
+  captureSourceDragDrop: 'Drag and drop',
+  captureSourceQuickCapture: 'Quick note',
+  captureSourceWebClipper: 'Web page',
+  captureSourceMailForward: 'Email',
+  captureSourceShare: 'Share menu',
+  captureSourceMcp: 'Connected app',
+  captureSourceSeed: 'Sample data',
   inspectorCreatedLabel: 'Created',
   inspectorUpdatedLabel: 'Updated',
   inspectorMoveGroupPlaceholder: 'Move to group…',
@@ -178,11 +197,18 @@ export default {
   dialogCaptureSourceUrlLabel: 'Origin URL (optional)',
   dialogCaptureSourceUrlPlaceholder: 'https://example.com/article',
   dialogCaptureSourceUrlHint:
-    'Leave Content empty to fetch the article, feed, X post, YouTube video, arXiv paper, or Reddit thread at this URL.',
+    'The article, feed, X post, YouTube video, arXiv paper, or Reddit thread at this URL will be fetched. Its title comes from the source.',
   dialogCaptureTelegramExport: 'Telegram export',
   dialogCaptureContentLabel: 'Content',
   dialogCaptureContentPlaceholder:
     'Paste Markdown, HTML, plain text, or raw RFC 5322 email…',
+  dialogCaptureHintEmpty:
+    'To add a record, enter a URL, paste text, or give it a title. A URL alone is fetched for you; pasted text is saved as it is.',
+  dialogCaptureHintNoteWithSource:
+    'Your pasted text will be saved, with the URL as its source. The page itself is not fetched.',
+  dialogCaptureHintNote: 'A note will be saved from the pasted text.',
+  dialogCaptureHintTelegram:
+    'Paste the JSON of a Telegram chat export into Content. Title and URL are not used.',
   dialogCaptureTagsLabel: 'Tags (comma separated)',
   dialogCaptureTagsPlaceholder: 'research, architecture',
   dialogSmartGroupCreateTitle: 'New Smart Group',

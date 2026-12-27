@@ -1,5 +1,6 @@
 import { getAllowedHttpUrl } from '@core/util/url';
 import { createSignal, For, Show } from 'solid-js';
+import { formatCount, OwnerTime } from '../present';
 import {
   categoryName,
   type FeedCategoryRow,
@@ -19,7 +20,6 @@ import {
 import {
   CheckField,
   ChoiceField,
-  dateTime,
   FeedAction,
   type OnDone,
   ReadState,
@@ -217,7 +217,11 @@ function PostStatus(props: { item: FeedItemRow; onDone: OnDone }) {
     <section class="owner-stack">
       <h3>Публикация</h3>
       <Show when={props.item.published_at}>
-        {(at) => <p class="owner-note">Впервые вышла {dateTime(at())}</p>}
+        {(at) => (
+          <p class="owner-note">
+            Вышла <OwnerTime value={at()} />
+          </p>
+        )}
       </Show>
       <div class="owner-row-actions owner-actions-inline">
         <For each={NEXT_STATUSES[props.item.status]}>
@@ -438,8 +442,9 @@ function PostCounters(props: { item: FeedItemRow; onDone: OnDone }) {
     <section class="owner-stack">
       <h3>Счётчики</h3>
       <p>
-        Просмотры: {props.item.views_count} · плюсы: {props.item.upvotes} ·
-        минусы: {props.item.downvotes}
+        Просмотры: {formatCount(props.item.views_count)} · плюсы:{' '}
+        {formatCount(props.item.upvotes)} · минусы:{' '}
+        {formatCount(props.item.downvotes)}
       </p>
       <p class="owner-note">
         Обнуление стирает просмотры, голоса и реакции этой записи без возврата.
@@ -478,7 +483,7 @@ function PostHistory(props: {
                     Версия {entry.revision}: {historyLabel(entry.action)}
                   </div>
                   <div class="owner-note">
-                    {dateTime(entry.created_at)} · учётная запись{' '}
+                    <OwnerTime value={entry.created_at} /> · учётная запись{' '}
                     {entry.actor_account_id}
                   </div>
                   <Show when={entry.snapshot.title}>

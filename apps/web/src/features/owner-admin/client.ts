@@ -28,6 +28,7 @@ export type OwnerDomain =
   | 'membership'
   | 'policy'
   | 'services'
+  | 'overview'
   | 'capacity'
   | 'supply'
   | 'allocations'

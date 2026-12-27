@@ -1,8 +1,7 @@
 import { BlockRegistry } from '@core/block';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { LiveIndicators } from '@core/component/LiveIndicators';
-import RoxBrandLoader from '@icon/rox-brand-loader.svg';
-import RoxGridLoader from '@icon/rox-grid-noise-loader.svg';
+import { RoxMark } from '@core/component/RoxMark';
 import Acorn from '@icon/system/regular/acorn.svg?component-solid';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import Subtract from '@icon/system/regular/subtract.svg?component-solid';
@@ -204,8 +203,8 @@ const App: Component = () => {
         />
       </div>
       <div class="flex flex-wrap gap-2 justify-center">
-        <RoxBrandLoader class="text-accent size-24" />
-        <RoxGridLoader class="text-accent size-24" />
+        <RoxMark state="loading" class="size-24" />
+        <RoxMark state="thinking" monochrome class="text-accent size-24" />
       </div>
     </div>
   );

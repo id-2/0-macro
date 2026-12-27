@@ -49,7 +49,7 @@ export function ProviderRow(props: {
             />
           </Show>
         </span>
-        <span class="block truncate text-xs text-ink-muted">
+        <span class="block break-words text-xs text-ink-muted">
           {props.provider.detail}
         </span>
       </span>

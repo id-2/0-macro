@@ -18,6 +18,7 @@ import UploadIcon from '@icon/system/regular/upload-simple.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { Dropdown } from '@ui';
 import { For, type ParentProps, Show } from 'solid-js';
+import { CreateMenuChoices } from './components/create-menu-scroll-hint';
 import { KeepTextFieldMenu } from './components/redesign/keep-text-field-menu';
 import { useDriveView } from './context/drive-context';
 import { useDriveRedesign } from './context/drive-redesign-context';
@@ -158,7 +159,11 @@ export function DriveRedesignCreateMenu(props: {
     });
 
   return (
-    <Dropdown placement={isToolbar() ? 'bottom-end' : 'bottom-start'}>
+    // Not modal, so the page's other New button opens on the first press.
+    <Dropdown
+      modal={false}
+      placement={isToolbar() ? 'bottom-end' : 'bottom-start'}
+    >
       <Dropdown.Trigger
         as={ViewCreateButton}
         presentation={props.presentation ?? 'sidebar'}
@@ -166,7 +171,11 @@ export function DriveRedesignCreateMenu(props: {
         aria-label={label()}
       />
       <Dropdown.Content class="max-h-[75vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto">
-        <DriveCreateMenuItems onStartInlineFolder={props.onStartInlineFolder} />
+        <CreateMenuChoices>
+          <DriveCreateMenuItems
+            onStartInlineFolder={props.onStartInlineFolder}
+          />
+        </CreateMenuChoices>
       </Dropdown.Content>
     </Dropdown>
   );

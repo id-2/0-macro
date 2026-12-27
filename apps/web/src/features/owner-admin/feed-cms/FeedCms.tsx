@@ -1,12 +1,12 @@
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import { OwnerEmpty } from '../OwnerAdmin';
+import { OwnerTime } from '../present';
 import { FeedCategories } from './FeedCategories';
 import { FeedPosts } from './FeedPosts';
 import { FeedSources } from './FeedSources';
 import { feedCommand } from './model';
 import {
   ChoiceField,
-  dateTime,
   FeedAction,
   type OnDone,
   ReadState,
@@ -164,9 +164,9 @@ function FeedComments(props: { search: string; onDone: OnDone }) {
               <li>
                 <div style={{ 'min-width': '0', flex: '1 1 260px' }}>
                   <div class="owner-note">
-                    {comment.author_name} · {dateTime(comment.created_at)} · к
-                    записи «{comment.item_title}»
-                    {comment.hidden ? ' · скрыт' : ''}
+                    {comment.author_name} ·{' '}
+                    <OwnerTime value={comment.created_at} /> · к записи «
+                    {comment.item_title}»{comment.hidden ? ' · скрыт' : ''}
                   </div>
                   <p
                     style={{

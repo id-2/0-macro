@@ -262,6 +262,7 @@ export function CheckStateIcon(props: {
         <Spinner
           decorative
           animated={props.animated}
+          track="current"
           class={cn(iconSize('size-5'), 'text-alert-ink')}
         />
       </Show>

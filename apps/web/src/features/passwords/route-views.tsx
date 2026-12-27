@@ -141,6 +141,7 @@ function PasswordsTeamView() {
                       isCurrent,
                       signal: viewer.signal,
                     }),
+                    personal: current.personal,
                     metadata,
                     recipients,
                     // A personal vault is shared with no one.

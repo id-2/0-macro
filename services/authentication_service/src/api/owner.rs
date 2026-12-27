@@ -43,8 +43,8 @@ use crate::service::{
     },
     owner_allocations, owner_capacity,
     owner_change::{Change, ChangeError},
-    owner_directory, owner_feed, owner_membership, owner_policy, owner_services, owner_supply,
-    owner_team_limits,
+    owner_directory, owner_feed, owner_membership, owner_overview, owner_policy, owner_services,
+    owner_supply, owner_team_limits,
 };
 
 pub(super) const CSRF: &str = "x-rox-owner-csrf";
@@ -606,6 +606,7 @@ impl AuditFilter {
                         | "team_limits"
                         | "admins"
                         | "feed"
+                        | "overview"
                 )
             )
         {
@@ -671,6 +672,7 @@ enum Domain {
     TeamLimits,
     Admins,
     Feed,
+    Overview,
 }
 
 impl Domain {
@@ -686,6 +688,7 @@ impl Domain {
             Self::TeamLimits => "team_limits",
             Self::Admins => "admins",
             Self::Feed => "feed",
+            Self::Overview => "overview",
         }
     }
 
@@ -701,6 +704,7 @@ impl Domain {
             Self::TeamLimits => owner_team_limits::read(conn, query).await,
             Self::Admins => owner_admins::read(conn, query).await,
             Self::Feed => owner_feed::read(conn, query).await,
+            Self::Overview => owner_overview::read(conn, query).await,
         }
     }
 
@@ -746,7 +750,7 @@ impl Domain {
                 let (change, action) = owner_feed::prepare(conn, input).await?;
                 (change, Prepared::Feed(action))
             }
-            Self::Capacity => {
+            Self::Capacity | Self::Overview => {
                 return Err(ChangeError::Invalid);
             }
         })
@@ -1205,6 +1209,12 @@ async fn transact(
                 )
     );
     let account_quotas = matches!(&op, Ok(Operation::Read(read)) if is_account_quotas_read(read));
+    let summary = match &op {
+        Ok(Operation::Read(read)) if matches!(read.domain, Domain::Overview | Domain::Services) => {
+            Some((read.domain, read.query.clone()))
+        }
+        _ => None,
+    };
     let mut conn = state.db.acquire().await?;
     if policy {
         // Waiting inside REPEATABLE READ would freeze a pre-lock snapshot.
@@ -1266,6 +1276,15 @@ async fn transact(
     };
     event.record(&mut tx, "result", outcome).await?;
     tx.commit().await?;
+    if let (Ok(_), Some((domain, query))) = (&result, summary) {
+        // These pages scan whole tables. Account closure waits only seconds for
+        // the journal lock, so they run after it is released.
+        let mut page = conn.begin().await?;
+        sqlx::query!("SET TRANSACTION READ ONLY")
+            .execute(&mut *page)
+            .await?;
+        return Ok(domain.read(&mut page, query).await?);
+    }
     drop(conn);
     match result {
         Ok(value) if supply_dashboard => Ok(
@@ -1299,7 +1318,15 @@ async fn apply(
             let (ids, next) = filter.snapshot(conn, event.request_id).await?;
             read_events(conn, &ids, next, false).await
         }
-        Operation::Read(read) => Ok(read.domain.read(conn, read.query).await?),
+        Operation::Read(read) => {
+            // `transact` reads a summary once the journal lock is released.
+            match read.domain {
+                Domain::Overview => owner_overview::window_hours(&read.query).map(|_| Value::Null),
+                Domain::Services => owner_services::check(&read.query).map(|()| Value::Null),
+                domain => domain.read(conn, read.query).await,
+            }
+            .map_err(Failure::from)
+        }
         Operation::Download(id) => download(conn, auth, owner, id).await,
         Operation::Preview(command) => preview(conn, state, auth, owner, &command, event).await,
         Operation::Execute(proof) => execute(conn, state, auth, owner, &proof, event).await,

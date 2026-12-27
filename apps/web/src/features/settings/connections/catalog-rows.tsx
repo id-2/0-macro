@@ -1,4 +1,5 @@
 import { useImportFlags } from '@app/features/connector-import/primitives/import-flags';
+import { t } from '@app/lib/i18n';
 import { useInfiniteScrollSentinel } from '@app/lib/primitives/infinite-scroll-sentinel';
 import { toast } from '@core/component/Toast/Toast';
 import { ConnectorIcon } from '@core/connectors/ConnectorIcon';
@@ -6,9 +7,11 @@ import { createConnectAction } from '@core/connectors/connect-action';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { CatalogApp, ConnectorCatalogSearch } from '@queries/connectors';
 import { Button } from '@ui';
-import { Skeleton } from '@ui/components/Skeleton';
+import { Spinner } from '@ui/components/Spinner';
 import { type Accessor, createSignal, For, Show } from 'solid-js';
+import { SettingsRowsSkeleton } from '../components/settings-skeletons';
 import { ConnectAction } from '../integration-ui';
+import { connectionFacts } from './connection-facts';
 import { connectorDescription, ImportAction } from './import-action';
 import { IntegrationListRow } from './integrations-list';
 
@@ -18,6 +21,47 @@ function catalogCategories(entry: CatalogApp): string[] {
     .map((category) => category.trim())
     .filter(Boolean)
     .slice(0, 2);
+}
+
+/**
+ * How much of the app catalog the list holds. It stays until the last page is
+ * in, so a partial catalog never reads as the whole one.
+ */
+export function CatalogProgress(props: {
+  catalog: ConnectorCatalogSearch;
+  count: number;
+  /** A search narrows the catalog, so its end isn't the catalog's end. */
+  searching: boolean;
+}) {
+  const query = () => props.catalog.query;
+  const text = () => {
+    if (props.count === 0) return undefined;
+    const params = { count: props.count };
+    if (query().isFetching)
+      return t('settingsIntegrations.catalogLoadingMore', params);
+    if (query().hasNextPage || query().isError)
+      return t('settingsIntegrations.catalogPartial', params);
+    return props.searching
+      ? undefined
+      : t('settingsIntegrations.catalogComplete', params);
+  };
+  return (
+    <p
+      role="status"
+      class="flex min-h-4 items-center gap-1.5 text-xs text-ink-muted"
+    >
+      <Show when={text()}>
+        {(message) => (
+          <>
+            <Show when={query().isFetching}>
+              <Spinner size="sm" decorative />
+            </Show>
+            {message()}
+          </>
+        )}
+      </Show>
+    </p>
+  );
 }
 
 /** Catalog apps not yet connected, loading more as the list scrolls. */
@@ -47,31 +91,29 @@ export function CatalogRows(props: {
         }
       >
         <div class="flex items-center justify-center gap-3 px-3 py-6 text-sm text-ink-muted">
-          Couldn't load the app catalog.
+          {t('settingsIntegrations.catalogFailed')}
           <Button
             variant="secondary"
             size="sm"
             onClick={() => props.catalog.query.refetch()}
           >
-            Retry
+            {t('common.retry')}
           </Button>
         </div>
       </Show>
       <Show when={props.catalog.query.isFetching}>
-        <Skeleton.Root
-          label="Loading apps"
-          class="grid grid-cols-1 gap-2 px-3 py-2 @lg:grid-cols-2"
-        >
-          <For each={[0, 1, 2, 3]}>
-            {() => <Skeleton.Box radius="xl" class="h-16 w-full" />}
-          </For>
-        </Skeleton.Root>
+        <SettingsRowsSkeleton
+          label={t('settingsIntegrations.catalogLoading')}
+          count={3}
+          leading="icon"
+          control="button"
+        />
       </Show>
       <Show when={props.catalog.query.isFetchNextPageError}>
         <div class="flex items-center justify-center gap-3 py-4 text-sm text-ink-muted">
-          Couldn't load more apps.
+          {t('settingsIntegrations.catalogMoreFailed')}
           <Button variant="secondary" size="sm" onClick={loadMore}>
-            Retry
+            {t('common.retry')}
           </Button>
         </div>
       </Show>
@@ -82,7 +124,11 @@ export function CatalogRows(props: {
           !props.catalog.query.isError
         }
       >
-        <div ref={setSentinel} class="h-px" aria-hidden="true" />
+        <div ref={setSentinel} class="flex justify-center py-4">
+          <Button variant="secondary" size="sm" onClick={loadMore}>
+            {t('settingsIntegrations.catalogLoadMore')}
+          </Button>
+        </div>
       </Show>
     </>
   );
@@ -94,31 +140,45 @@ function CatalogRow(props: { entry: CatalogApp }) {
   const { connect, busy } = createConnectAction({
     key: () => props.entry.key,
     name,
-    onConnected: () => toast.success(`${name()} connected`),
+    onConnected: () =>
+      toast.success(t('settingsIntegrations.connectedToast', { name: name() })),
   });
+
+  const startConnect = () => fireAndForget(connect(), 'connections-settings');
 
   return (
     <IntegrationListRow
-      icon={
+      icon={() => (
         <ConnectorIcon
           appSlug={props.entry.slug}
           iconUrl={props.entry.iconUrl}
           class="size-5"
         />
-      }
+      )}
       name={name()}
       kind="mcp"
       description={connectorDescription(props.entry.slug, name(), flagOn)}
+      about={props.entry.description ?? undefined}
       categories={catalogCategories(props.entry)}
+      facts={connectionFacts({ kind: 'app', name: name() })}
       status="available"
+      onConnect={startConnect}
     >
-      <ImportAction appSlug={props.entry.slug} name={name()} />
-      <ConnectAction
-        label="Connect"
-        ariaLabel={busy() ? `Connecting ${name()}` : `Connect ${name()}`}
-        loading={busy()}
-        onClick={() => fireAndForget(connect(), 'connections-settings')}
-      />
+      {(row) => (
+        <>
+          <ImportAction appSlug={props.entry.slug} name={name()} />
+          <ConnectAction
+            label={t('settingsIntegrations.connect')}
+            ariaLabel={
+              busy()
+                ? t('settingsIntegrations.connectingNamed', { name: name() })
+                : t('settingsIntegrations.connectNamed', { name: name() })
+            }
+            loading={busy()}
+            onClick={row.openDetails}
+          />
+        </>
+      )}
     </IntegrationListRow>
   );
 }

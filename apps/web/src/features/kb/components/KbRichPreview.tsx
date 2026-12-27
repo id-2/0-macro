@@ -66,7 +66,7 @@ function renderInlines(
                 type="button"
                 data-testid={`kb-md-link-${tok().recordId}`}
                 onClick={() => onOpenKbRecord?.(tok().recordId)}
-                class="inline-flex items-center gap-1 rounded px-1 text-accent underline underline-offset-2 hover:bg-surface-hover"
+                class="inline-flex items-center gap-1 rounded px-1 text-accent underline underline-offset-2 hover:bg-hover"
               >
                 <LinkIcon class="size-3 shrink-0" />
                 <span>{tok().label}</span>
@@ -212,7 +212,7 @@ export function KbRichPreview(props: KbRichPreviewProps) {
               href={url()}
               download={props.fileName || `kb-${props.recordId}`}
               data-testid="kb-download-original-link"
-              class="inline-flex items-center gap-1.5 rounded-md border border-edge-muted bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+              class="inline-flex items-center gap-1.5 rounded-md border border-edge-muted bg-hover px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-hover"
             >
               <DownloadSimpleIcon class="size-3.5" />
               <span>{t('kb.actionDownloadOriginal')}</span>

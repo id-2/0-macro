@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
 import { OwnerEmpty } from '../OwnerAdmin';
+import { OwnerTime } from '../present';
 import {
   categoryName,
   EMPTY_POST,
@@ -13,13 +14,7 @@ import {
   STATUS_LABELS,
 } from './model';
 import { NewPost, PostCard } from './PostCard';
-import {
-  ChoiceField,
-  dateTime,
-  type OnDone,
-  ReadState,
-  useFeedRead,
-} from './parts';
+import { ChoiceField, type OnDone, ReadState, useFeedRead } from './parts';
 
 /** The list of posts with its filters, and the post being edited beside it. */
 export function FeedPosts(props: {
@@ -153,7 +148,7 @@ export function FeedPosts(props: {
                         {STATUS_LABELS[item.status]} · {FEED_LABELS[item.feed]}{' '}
                         · {item.source_name} ·{' '}
                         {categoryName(item.category_slug, props.categories)} ·{' '}
-                        {dateTime(item.updated_at)}
+                        <OwnerTime value={item.updated_at} />
                         <Show when={item.rank > 0}>
                           {' '}
                           · закреплена, вес {item.rank}

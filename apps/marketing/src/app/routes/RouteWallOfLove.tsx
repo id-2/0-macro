@@ -29,6 +29,7 @@ export function RouteWallOfLove() {
   });
   setPageSeo({
     title: 'Wall of love · Macro',
+    keepTitle: true,
     description:
       'Real people on X, LinkedIn and thousands of support channels.',
     path: '/wall-of-love',

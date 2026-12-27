@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
 import DotsThreeIcon from '@icon/system/regular/dots-three.svg';
@@ -43,14 +44,14 @@ export function ConnectionMore(props: {
     <Show when={props.items.length > 0}>
       <Dropdown>
         <Dropdown.Trigger
-          aria-label="More"
+          aria-label={t('settingsIntegrations.more')}
           variant="ghost"
           size="icon-md"
           class="text-ink-muted hover:text-ink touch:min-h-11 touch:min-w-11"
         >
           <DotsThreeIcon class="size-5" />
         </Dropdown.Trigger>
-        <Dropdown.Content class="w-48">
+        <Dropdown.Content class="min-w-48 max-w-80">
           <Dropdown.Group>
             <For each={props.items}>
               {(item) => (
