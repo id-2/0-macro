@@ -9,7 +9,7 @@ export const ContactsRouteView = withAuth(() => (
     to={{
       type: 'component',
       id: 'channels',
-      entryMetadata: { search: { channels: { list: 'contacts' } } },
+      entryMetadata: { search: { channels: { list: ['contacts'] } } },
     }}
     mergeHistory
   />

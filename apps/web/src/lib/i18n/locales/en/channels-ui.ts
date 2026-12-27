@@ -166,4 +166,24 @@ export default {
   inviteNoticeTitle: 'An email invitation will be sent',
   inviteNotice:
     'No Rox account was found for {{emails}}. When you send the message, they get it by email with an invitation to Rox. Nothing is sent before that.',
+  tourOpenEntry: 'Open a channel or DM to continue',
+  tourOpenHint: 'Select a channel or DM to see this feature highlighted.',
+  tourTitle: 'Channels',
+  tourVideo: 'What Rox learned from Slack/Superhuman',
+  tourListTitle: 'Channels and DMs, together',
+  tourListText:
+    'Browse your channels and direct messages, keep favorites close, and search for a conversation from the sidebar.',
+  tourCreateTitle: 'Bring your team into the room',
+  tourCreateText:
+    'Use New to create a channel or start a direct message. Conversations you join appear in the sidebar.',
+  tourThreadTitle: 'Follow a thread, keep the context',
+  tourThreadText:
+    'Open a conversation, then reply to a message in a thread. The discussion stays attached to the original message instead of getting lost in the channel.',
+  tourComposerTitle: 'Bring agents and work into chat',
+  tourComposerText:
+    'Type @ to mention a teammate or agent, or link a document, task, or call. Everyone in the conversation can follow the shared context they have access to.',
+  tourCallTitle: 'Go from messages to a call',
+  tourCallText:
+    'Use the phone button to start or join a call in this conversation. The call stays connected to the channel so the team can return to its context.',
+  tourShowList: 'Show the channel list to continue',
 };

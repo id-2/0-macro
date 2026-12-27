@@ -111,7 +111,7 @@ export function ContactsPane(props: ContactsPaneProps) {
         >
           {list.isSearching()
             ? t('contacts.searching')
-            : t('contacts.count', { count: count() })}
+            : `${t('contacts.count', { count: count() })} · ${t(`contacts.source_${list.filter()}`)}`}
         </p>
       </Show>
       <Show when={list.loadFailed() || list.searchFailed()}>

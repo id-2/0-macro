@@ -440,7 +440,7 @@ function ChannelsViewRoot(props: {
                 </MaybeSoupEntityActionDrawerManager>
               }
             >
-              <ViewTour tour={channelsTour} />
+              <ViewTour tour={channelsTour()} />
               <Show
                 when={!threadsTab()}
                 fallback={
