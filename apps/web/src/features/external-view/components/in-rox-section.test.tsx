@@ -33,6 +33,7 @@ it('lists readable chats with unread counts and marks read-only ones', () => {
   render(() => (
     <InMacroChats
       label="WhatsApp"
+      connection="connected"
       chats={[
         {
           id: 'group-design',
@@ -100,6 +101,7 @@ it('sorts chats into direct messages, groups and one section per community, like
   render(() => (
     <InMacroChats
       label="WhatsApp"
+      connection="connected"
       chats={[
         {
           id: 'chat-ana',
@@ -167,4 +169,30 @@ it('sorts chats into direct messages, groups and one section per community, like
   fireEvent.click(screen.getByRole('button', { name: 'Communities' }));
   expect(sections.isOpen('communities')).toBe(false);
   expect(screen.getByLabelText('5 unread messages')).toBeTruthy();
+});
+
+it('says why there are no chats, by the state of the account', () => {
+  const notes = (
+    ['checking', 'unknown', 'not-connected', 'signed-out', 'connected'] as const
+  ).map((connection) => {
+    const { container, unmount } = render(() => (
+      <InMacroChats
+        label="WhatsApp"
+        connection={connection}
+        chats={[]}
+        isPending={false}
+        isError={false}
+        activeChatId={undefined}
+        isOpen={() => true}
+        onOpenChange={() => {}}
+        onOpenChat={() => {}}
+        onRetry={() => {}}
+      />
+    ));
+    const note = container.textContent;
+    unmount();
+    return note;
+  });
+  expect(new Set(notes).size).toBe(notes.length);
+  expect(notes).not.toContain('');
 });

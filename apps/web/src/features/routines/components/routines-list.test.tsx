@@ -365,9 +365,9 @@ describe('routines list', () => {
           .map((heading) => heading.textContent)
       ).toEqual(['When something happens', 'On a schedule']);
       expect(card('Morning briefing').textContent).toContain(
-        'Weekdays at 9:00 AMRan 9:00 AM'
+        'Weekdays at 9:00 AMOn·Last run 9:00 AM'
       );
-      // A compact card: its name and one line on its state, no description.
+      // A compact card: its name, what starts it and its state, no description.
       expect(card('Morning briefing').textContent).not.toContain(
         'Sum up my day'
       );
@@ -444,7 +444,7 @@ describe('routines list', () => {
       };
       const props = setup({ rows: [], discover });
       expect(
-        screen.getByRole('heading', { name: 'Nothing is running yet' })
+        screen.getByRole('heading', { name: 'No routines yet' })
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'New routine' }));
       expect(props.onCreate).toHaveBeenCalledOnce();

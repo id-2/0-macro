@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CheckIcon from '@icon/system/regular/check.svg';
 import CircleDashedIcon from '@icon/system/regular/circle-dashed.svg';
 import { Button, Card, Spinner } from '@ui';
@@ -50,7 +51,10 @@ export function RoutineDraftProgress(props: {
   onCancel(): void;
 }) {
   return (
-    <section aria-label="Drafting your routine" class="grid gap-2">
+    <section
+      aria-label={t('routinesUi.draftingYourRoutine')}
+      class="grid gap-2"
+    >
       <Card variant="filled" depth={3} class="grid gap-3 px-3.5 pb-2.5 pt-3">
         <p class="text-[15px] leading-[22px] text-ink-muted wrap-anywhere">
           {props.request}
@@ -66,15 +70,14 @@ export function RoutineDraftProgress(props: {
         </ol>
         <div class="flex items-center justify-between gap-3">
           <span class="text-xs text-ink-muted">
-            Close this anytime. Drafting carries on, and you'll be told when
-            it's ready.
+            {t('routinesUi.closeThisAnytimeDraftingCarriesOnAnd')}
           </span>
           <Button
             size="md"
             variant="secondary"
             onClick={() => props.onCancel()}
           >
-            Cancel draft
+            {t('routinesUi.cancelDraft')}
           </Button>
         </div>
       </Card>

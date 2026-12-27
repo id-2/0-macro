@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { RoutineTask } from '@service-scheduled-action/generated/schemas';
 import {
   type CodeStepDraft,
@@ -74,7 +75,7 @@ export function pendingCodeReview(
       : [];
   });
   return {
-    reason: latest.reason ?? 'This routine’s code needs an update.',
+    reason: latest.reason ?? t('routinesUi.thisRoutineSCodeNeedsAnUpdate'),
     sdk: latest.toSdk,
     proposal:
       latest.task && changes.length

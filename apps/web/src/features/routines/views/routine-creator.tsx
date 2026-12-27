@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ClockIcon from '@icon/system/regular/clock.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, EntityComposer } from '@ui';
@@ -28,19 +29,19 @@ export function RoutineCreatorView(props: {
         <ClockIcon class="ml-2 mt-1 size-4 shrink-0 text-ink-muted" />
         <div class="flex min-w-0 flex-1 flex-col gap-0.5 px-1">
           <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">
-            New routine
+            {t('routinesUi.newRoutine')}
           </h2>
           <p class="text-sm text-ink-muted">
-            Automate work you repeat and keep things moving.
+            {t('routinesUi.automateWorkYouRepeatAndKeepThings')}
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={props.onStartFresh}>
-          Start fresh
+          {t('routinesUi.startFresh')}
         </Button>
         <Button
           size="icon-md"
           variant="ghost"
-          aria-label="Close routine composer"
+          aria-label={t('routinesUi.closeRoutineComposer')}
           onClick={() => props.onClose()}
         >
           <XIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />

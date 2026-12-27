@@ -17,6 +17,7 @@ import agentScreen from './ru/agent-screen';
 import agentSetup from './ru/agent-setup';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
+import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
@@ -141,6 +142,7 @@ import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
 export default {
   agentUi,
+  aiStudio,
   channelUi,
   routinesUi,
   routineCatalog,

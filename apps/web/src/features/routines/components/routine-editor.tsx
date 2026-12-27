@@ -137,7 +137,7 @@ export function RoutineEditor(props: {
   showHistory?: boolean;
   /** A new routine not yet saved: no tabs or menu; `footer` saves it. */
   creating?: boolean;
-  /** Below the sections, e.g. a new routine's Cancel and Create. */
+  /** Under the page, in view however far it is scrolled: a draft's bar. */
   footer?: JSX.Element;
   /** Runs loaded for the Runs tab's count. */
   runCount?: number;
@@ -161,13 +161,28 @@ export function RoutineEditor(props: {
 }) {
   const tabs = () =>
     props.showHistory === false
-      ? [{ value: 'settings', label: 'Overview', count: undefined }]
+      ? [
+          {
+            value: 'settings',
+            label: t('routinesUi.overview'),
+            count: undefined,
+          },
+        ]
       : [
-          { value: 'settings', label: 'Overview', count: undefined },
-          { value: 'history', label: 'Runs', count: props.runCount },
+          {
+            value: 'settings',
+            label: t('routinesUi.overview'),
+            count: undefined,
+          },
+          {
+            value: 'history',
+            label: t('routinesUi.runs'),
+            count: props.runCount,
+          },
         ];
   const breadcrumbName = () =>
-    props.draft.name.trim() || (props.creating ? 'New routine' : 'Untitled');
+    props.draft.name.trim() ||
+    (props.creating ? t('routinesUi.newRoutine') : t('routinesUi.untitled'));
   const firstTrigger = () => {
     const first = props.draft.triggers?.[0];
     return first ? triggerKind(first) : undefined;
@@ -193,10 +208,10 @@ export function RoutineEditor(props: {
         {(item) => (
           <ViewBreadcrumbs.ReturnButton
             onClick={item.onSelect}
-            aria-label="Back to routines"
-            tooltip="Routines"
+            aria-label={t('routinesUi.backToRoutines')}
+            tooltip={t('routinesUi.routines')}
           >
-            Routines
+            {t('routinesUi.routines')}
           </ViewBreadcrumbs.ReturnButton>
         )}
       </ViewBreadcrumbs.Item>
@@ -240,18 +255,18 @@ export function RoutineEditor(props: {
         <Show when={!props.mobile}>
           <ViewShell.TopBar
             class="gap-x-3 gap-y-2 touch:flex @max-[600px]/routine:h-auto @max-[600px]/routine:flex-wrap"
-            aria-label="Routine toolbar"
+            aria-label={t('routinesUi.routineToolbar')}
           >
             <ViewShell.TopBarTitle class="max-w-fit @max-[600px]/routine:flex-1">
               <ViewBreadcrumbs.Outlet
-                aria-label="Routine location"
+                aria-label={t('routinesUi.routineLocation')}
                 class="min-w-0 @max-[600px]/routine:flex-1"
               />
             </ViewShell.TopBarTitle>
             <Show when={!props.creating}>
               <div class="shrink-0 @max-[600px]/routine:order-last @max-[600px]/routine:w-full">
                 <TabSelector class="w-fit touch:pointer-events-auto">
-                  <TabSelector.List aria-label="Routine details">
+                  <TabSelector.List aria-label={t('routinesUi.routineDetails')}>
                     <For each={tabs()}>
                       {(tab) => (
                         <TabSelector.Tab value={tab.value}>
@@ -281,7 +296,7 @@ export function RoutineEditor(props: {
         <Show when={props.mobile && !props.creating}>
           <div class="shrink-0 px-4 pt-3">
             <TabSelector class="w-fit">
-              <TabSelector.List aria-label="Routine details">
+              <TabSelector.List aria-label={t('routinesUi.routineDetails')}>
                 <For each={tabs()}>
                   {(tab) => (
                     <TabSelector.Tab value={tab.value}>
@@ -305,9 +320,9 @@ export function RoutineEditor(props: {
         </Show>
         <TabSelector.Panel
           value="settings"
-          class="relative min-h-0 flex-1 outline-none"
+          class="relative flex min-h-0 flex-1 flex-col outline-none"
         >
-          <div class="size-full overflow-y-auto">
+          <div class="min-h-0 w-full flex-1 overflow-y-auto">
             <div class="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-10 pb-18 pt-10 @max-[600px]/routine:px-4 touch:pt-6">
               <header class="flex min-w-0 flex-col gap-3">
                 {/* The tile the routines list shows for it. */}
@@ -329,8 +344,8 @@ export function RoutineEditor(props: {
                   >
                     <InlineTitleEditor
                       value={props.draft.name}
-                      placeholder="Routine name"
-                      ariaLabel="Routine name"
+                      placeholder={t('routinesUi.routineName')}
+                      ariaLabel={t('routinesUi.routineName')}
                       class="text-[28px] leading-[34px]"
                       onRename={(name) =>
                         props.onChange((draft) => ({ ...draft, name }))
@@ -371,11 +386,14 @@ export function RoutineEditor(props: {
               </header>
               <Show when={props.notice}>{(notice) => notice()}</Show>
               <RoutineSection
-                label="Trigger"
-                aside={props.nextRun && `Next run: ${props.nextRun}`}
+                label={t('routinesUi.trigger')}
+                aside={
+                  props.nextRun &&
+                  t('routinesUi.nextRunWhen', { when: props.nextRun })
+                }
               >
                 <fieldset
-                  aria-label="Routine triggers"
+                  aria-label={t('routinesUi.routineTriggers')}
                   disabled={props.disabled}
                   inert={props.disabled}
                   class="grid min-w-0"
@@ -399,13 +417,16 @@ export function RoutineEditor(props: {
                   </Show>
                 </fieldset>
               </RoutineSection>
-              <RoutineSection label="Steps" aside={props.stepsAside}>
+              <RoutineSection
+                label={t('routinesUi.steps')}
+                aside={props.stepsAside}
+              >
                 {/* Each step is its own card. */}
                 <fieldset
                   disabled={props.disabled}
                   inert={props.disabled}
                   class="min-w-0"
-                  aria-label="Routine steps"
+                  aria-label={t('routinesUi.routineSteps')}
                 >
                   {props.steps}
                 </fieldset>
@@ -413,15 +434,15 @@ export function RoutineEditor(props: {
               <Show when={props.connections}>
                 {(connections) => (
                   <RoutineSection
-                    label="Connections"
-                    aside="Apps Ask AI steps can use, on top of the agent’s own"
+                    label={t('routinesUi.connections')}
+                    aside={t('routinesUi.appsAskAiStepsCanUseOn')}
                   >
                     <RoutineSurface>
                       <fieldset
                         disabled={props.disabled}
                         inert={props.disabled}
                         class="min-w-0"
-                        aria-label="Routine connections"
+                        aria-label={t('routinesUi.routineConnections')}
                       >
                         {connections()}
                       </fieldset>
@@ -431,7 +452,7 @@ export function RoutineEditor(props: {
               </Show>
               <Show when={props.settings}>
                 {(settings) => (
-                  <RoutineSection label="Runs & notifications">
+                  <RoutineSection label={t('routinesUi.runsNotifications')}>
                     <RoutineSurface>{settings()}</RoutineSurface>
                   </RoutineSection>
                 )}
@@ -451,15 +472,15 @@ export function RoutineEditor(props: {
                   <div class="grid gap-2 empty:hidden">{feedback()}</div>
                 )}
               </Show>
-              <Show when={props.footer}>
-                {(footer) => (
-                  <div class="flex items-center justify-end gap-2">
-                    {footer()}
-                  </div>
-                )}
-              </Show>
             </div>
           </div>
+          <Show when={props.footer}>
+            {(footer) => (
+              <div class="shrink-0 border-t border-edge-muted bg-panel touch:pb-(--mobile-content-inset-bottom,0px)">
+                {footer()}
+              </div>
+            )}
+          </Show>
         </TabSelector.Panel>
         <TabSelector.Panel
           value="history"

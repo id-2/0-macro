@@ -1,7 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { SponsorshipView } from '@service-scheduled-action/sponsorship';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { RoutineSponsorshipConsent } from './routine-schedule-settings';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 function baseView(overrides: Partial<SponsorshipView> = {}): SponsorshipView {
   return {
@@ -55,9 +59,7 @@ describe('RoutineSponsorshipConsent', () => {
 
     expect(screen.getByText('Daily Inbox Triage')).toBeTruthy();
     expect(screen.getByText('Summarize emails')).toBeTruthy();
-    expect(
-      screen.getByText(/On events: email\.message_received/)
-    ).toBeTruthy();
+    expect(screen.getByText(/On events: email\.message_received/)).toBeTruthy();
     expect(
       screen.getByText(/actions or trigger conditions changed/i)
     ).toBeTruthy();

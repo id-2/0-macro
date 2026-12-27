@@ -5,8 +5,9 @@ import {
   isOnDefault,
   resolveConversationDefault,
   savedConversationDefault,
+  startingAgent,
 } from './conversation-defaults';
-import { buildAgentRoster } from './roster';
+import { buildAgentRoster, ROX_PERSONA_ID } from './roster';
 
 const MACHINE = '0b9c7d1e-6f43-4c1a-9d5e-2b8a3f4e5c6d';
 const CODER = '7d2f1c3a-1e4b-4a8f-9c6d-5b3e2a1f0c9d';
@@ -280,5 +281,47 @@ describe('savedConversationDefault', () => {
       agentId: CODER,
       model: undefined,
     });
+  });
+});
+
+describe('startingAgent', () => {
+  const start = (
+    input: Partial<Parameters<typeof startingAgent>[0]> = {},
+    connected = true
+  ) => {
+    const result = startingAgent({
+      agents: roster(connected),
+      settling: false,
+      recent: [],
+      ...input,
+    });
+    return result && [result.agent.id, result.reason];
+  };
+
+  it('prefers the pick, then the saved default, then the last used, then Rox', () => {
+    expect(
+      start({ picked: CODER, saved: ROX_PERSONA_ID, recent: [ROX_PERSONA_ID] })
+    ).toEqual([CODER, 'picked']);
+    expect(start({ saved: CODER, recent: [ROX_PERSONA_ID] })).toEqual([
+      CODER,
+      'saved',
+    ]);
+    expect(start({ recent: [CODER] })).toEqual([CODER, 'recent']);
+    expect(start()).toEqual([ROX_PERSONA_ID, 'standard']);
+  });
+
+  it('skips a last used agent that cannot start, once that is known', () => {
+    expect(start({ recent: [CODER] }, false)).toEqual([
+      ROX_PERSONA_ID,
+      'standard',
+    ]);
+    expect(start({ recent: [CODER], settling: true }, false)).toEqual([
+      CODER,
+      'recent',
+    ]);
+  });
+
+  it('has none without agents', () => {
+    expect(start({ agents: [] })).toBeUndefined();
   });
 });

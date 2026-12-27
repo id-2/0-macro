@@ -26,14 +26,14 @@ export function createRoutineComposer(
       ? {
           ...restored,
           triggers: restored.triggers ?? [],
-          enabled: restored.enabled ?? true,
+          enabled: restored.enabled ?? false,
         }
       : // As Start fresh leaves it: no trigger and no steps yet.
         {
           ...createEmptyDraft(defaultModel),
           triggers: [],
           steps: [],
-          enabled: true,
+          enabled: false,
         }
   );
   const [attempted, setAttempted] = createSignal(false);

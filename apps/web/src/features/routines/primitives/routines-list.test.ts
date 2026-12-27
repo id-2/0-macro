@@ -1,9 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot } from 'solid-js';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { RoutineListSource } from '../context/routine-sources';
 import type { RoutineSnapshot } from '../core/routine';
 import { createEmptyDraft } from '../core/routine-draft';
 import { createRoutineRows } from './routines-list';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 function routine(
   id: string,
