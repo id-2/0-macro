@@ -1,4 +1,9 @@
-import '@app/lib/i18n/vitest.setup';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+  t,
+} from '@app/lib/i18n';
 import type { InputAttachmentData } from '@channel/Input/types';
 import { CURSOR_MODELS } from '@core/component/AI/constant/cursor-models.fixture';
 import { Model } from '@core/component/AI/constant/model';
@@ -2219,7 +2224,7 @@ describe('agent-led new conversation', () => {
       // runtime (opens Settings → Runtimes) and keeps the reason as a tooltip.
       expect(offline.textContent).toContain('Reconnect machine');
       expect(
-        within(picker).queryByText('Connect the machine to load models.')
+        within(picker).queryByText(t('aiStudio.modelsConnect'))
       ).toBeNull();
       expect(within(picker).queryByText('Models')).toBeNull();
       const unavailable = within(offline).getByRole(

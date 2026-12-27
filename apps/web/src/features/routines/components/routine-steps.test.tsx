@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -7,7 +8,15 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { StepAuthor } from '../context/routine-slots';
 import {
   agentStep,
@@ -17,6 +26,9 @@ import {
 import type { RoutineTriggerDraft } from '../core/routine-triggers';
 import { RoutineSteps, RoutineStepsSummary } from './routine-step-editor';
 import type { RoutineStepSlots } from './routine-steps';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@core/mobile/isMobile', () => ({ isMobile: () => false }));
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));

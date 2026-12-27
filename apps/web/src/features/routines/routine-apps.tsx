@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createConnectAction } from '@core/connectors/connect-action';
 import { integrationId } from '@core/connectors/integration-id';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -38,7 +39,7 @@ export function RoutineApps(props: {
     );
   const label = () =>
     props.apps.length === 0
-      ? 'Add apps'
+      ? t('routinesUi.addApps')
       : props.apps.map((app) => app.server_name).join(', ');
 
   return (
@@ -53,10 +54,14 @@ export function RoutineApps(props: {
           <Popover.Trigger
             ref={triggerRef}
             aria-label={
-              props.apps.length === 0 ? 'Add required apps' : 'Required apps'
+              props.apps.length === 0
+                ? t('routinesUi.addRequiredApps')
+                : t('routinesUi.requiredApps')
             }
             title={
-              missing() ? 'Connect every app this routine requires' : label()
+              missing()
+                ? t('routinesUi.connectEveryAppThisRoutineRequires')
+                : label()
             }
             class={badgeTriggerClasses({
               variant: 'outline',
@@ -82,7 +87,7 @@ export function RoutineApps(props: {
           size="sm"
         >
           <PlusIcon class="size-3.5" />
-          Add connection
+          {t('routinesUi.addConnection')}
         </Popover.Trigger>
       </Show>
       <Popover.Portal
@@ -98,11 +103,12 @@ export function RoutineApps(props: {
           onFocusOutside={(event) => event.preventDefault()}
         >
           <Popover.Title class="text-sm font-medium">
-            {props.variant === 'button' ? 'Connections' : 'Required apps'}
+            {props.variant === 'button'
+              ? t('routinesUi.connections')
+              : t('routinesUi.requiredApps')}
           </Popover.Title>
           <Popover.Description class="mb-3 mt-1 text-xs text-ink-muted">
-            Every run gets these apps on top of the agent's own. Connect each
-            one before the routine can be saved or run.
+            {t('routinesUi.everyRunGetsTheseAppsOnTop')}
           </Popover.Description>
           <ConnectorAppPicker
             selected={props.apps}
@@ -134,8 +140,8 @@ export function RoutineConnectApp(props: { app: RoutineApp }) {
   return (
     <span ref={anchor} class="contents">
       <ConnectAction
-        label="Connect"
-        ariaLabel={`Connect ${props.app.server_name}`}
+        label={t('routinesUi.connect')}
+        ariaLabel={t('routinesUi.connectName', { name: props.app.server_name })}
         loading={busy()}
         onClick={() => fireAndForget(connect(), 'routines')}
       />

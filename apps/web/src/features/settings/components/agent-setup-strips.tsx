@@ -1,4 +1,5 @@
 import { AGENTS_TOUR } from '@app/features/agents-view/tour';
+import { t } from '@app/lib/i18n';
 import TerminalIcon from '@icon/system/regular/terminal-window.svg';
 import CursorIcon from '@icon/wide-cursor-ide.svg';
 import { useCursorApiKeyStatusQuery } from '@queries/auth/cursor-api-key';
@@ -13,11 +14,11 @@ import { SettingsSurface } from '../primitives';
 function SetupStrip(props: {
   icon: JSX.Element;
   title: string;
-  /** What the action acts on, for its accessible name. */
-  subject: string;
   description: string;
   status?: string;
   action: string;
+  /** The action's accessible name: it also says what it acts on. */
+  actionLabel: string;
   onAction: () => void;
 }) {
   return (
@@ -40,7 +41,7 @@ function SetupStrip(props: {
           variant="ghost"
           size="sm"
           class="text-ink"
-          aria-label={`${props.action} ${props.subject}`}
+          aria-label={props.actionLabel}
           onClick={props.onAction}
         >
           {props.action}
@@ -64,7 +65,11 @@ export function AgentSetupStrips(props: {
   const setup = tourTarget(AGENTS_TOUR.agentSetup);
 
   return (
-    <section ref={setup} aria-label="Agent setup" class="flex flex-col gap-3">
+    <section
+      ref={setup}
+      aria-label={t('aiStudio.setupLabel')}
+      class="flex flex-col gap-3"
+    >
       <Show
         when={!cursorStatus.isPending && !harnesses.isPending}
         fallback={<SetupStripsSkeleton />}
@@ -74,10 +79,10 @@ export function AgentSetupStrips(props: {
           fallback={
             <SetupStrip
               icon={<CursorIcon />}
-              title="Connect Cursor"
-              subject="Cursor"
-              description="Use your Cursor subscription to run agents in Rox."
-              action="Connect"
+              title={t('aiStudio.cursorConnectTitle')}
+              description={t('aiStudio.cursorConnectDescription')}
+              action={t('aiStudio.connect')}
+              actionLabel={t('aiStudio.connectCursor')}
               onAction={props.onCursor}
             />
           }
@@ -85,10 +90,10 @@ export function AgentSetupStrips(props: {
           <SetupStrip
             icon={<CursorIcon />}
             title="Cursor"
-            subject="Cursor"
-            description="Runs on your Cursor plan."
-            status="Connected"
-            action="Manage"
+            description={t('aiStudio.cursorConnectedDescription')}
+            status={t('aiStudio.connected')}
+            action={t('aiStudio.manage')}
+            actionLabel={t('aiStudio.manageCursor')}
             onAction={props.onCursor}
           />
         </Show>
@@ -97,23 +102,23 @@ export function AgentSetupStrips(props: {
           fallback={
             <SetupStrip
               icon={<TerminalIcon />}
-              title="Bring your own agent"
-              subject="your own agent"
-              description="Pair Claude Code, Codex, or another local agent with macrod."
-              action="Set up"
+              title={t('aiStudio.ownAgentTitle')}
+              description={t('aiStudio.ownAgentDescription')}
+              action={t('aiStudio.setUp')}
+              actionLabel={t('aiStudio.setUpOwnAgent')}
               onAction={props.onSetUpRuntime}
             />
           }
         >
           <SetupStrip
             icon={<TerminalIcon />}
-            title="Bring your own agent"
-            subject="paired machines"
+            title={t('aiStudio.ownAgentTitle')}
             description={paired()
               .map((harness) => harness.name)
               .join(', ')}
-            status="Paired"
-            action="Manage"
+            status={t('aiStudio.paired')}
+            action={t('aiStudio.manage')}
+            actionLabel={t('aiStudio.managePaired')}
             onAction={props.onManageRuntimes}
           />
         </Show>
@@ -125,7 +130,10 @@ export function AgentSetupStrips(props: {
 /** The two setup strips while their connection state loads. */
 function SetupStripsSkeleton() {
   return (
-    <Skeleton.Root label="Loading agent setup" class="flex flex-col gap-3">
+    <Skeleton.Root
+      label={t('aiStudio.setupLoading')}
+      class="flex flex-col gap-3"
+    >
       <For each={[0, 1]}>
         {() => (
           <SettingsSurface class="flex items-center gap-3.5 py-3 pr-4 pl-3.5">

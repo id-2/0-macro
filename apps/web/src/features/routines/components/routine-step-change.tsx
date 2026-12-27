@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CheckIcon from '@icon/system/regular/check.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
@@ -58,8 +59,8 @@ export function StepChange(props: {
           data-step-change
           type="text"
           class="min-w-0 flex-1 bg-transparent text-sm text-ink caret-accent outline-none placeholder:text-ink-placeholder"
-          aria-label="Change this step"
-          placeholder="Change this step… “also include overdue tasks”"
+          aria-label={t('routinesUi.changeThisStep')}
+          placeholder={t('routinesUi.changeThisStepAlsoIncludeOverdueTasks')}
           value={instruction()}
           disabled={pending()}
           onInput={(event) => setInstruction(event.currentTarget.value)}
@@ -79,7 +80,7 @@ export function StepChange(props: {
           variant="ghost"
           onClick={() => props.onCancel()}
         >
-          Cancel
+          {t('routinesUi.cancel')}
         </Button>
         <Button
           type="submit"
@@ -87,7 +88,7 @@ export function StepChange(props: {
           variant="primary"
           disabled={pending() || !instruction().trim()}
         >
-          {pending() ? 'Rewriting…' : 'Change'}
+          {pending() ? t('routinesUi.rewriting') : t('routinesUi.change')}
         </Button>
       </form>
       <Show when={error()}>
@@ -111,13 +112,19 @@ export function changedValues(before: Knob[], after: Knob[]): string[] {
   const lines: string[] = [];
   for (const knob of after) {
     const old = before.find((item) => item.name === knob.name);
-    if (!old) lines.push(`New: ${knob.label} (${knobText(knob)})`);
+    if (!old)
+      lines.push(
+        t('routinesUi.newLabelValue', {
+          label: knob.label,
+          value: knobText(knob),
+        })
+      );
     else if (old.value !== knob.value)
       lines.push(`${knob.label}: ${knobText(old)} → ${knobText(knob)}`);
   }
   for (const old of before)
     if (!after.some((knob) => knob.name === old.name))
-      lines.push(`Removed: ${old.label}`);
+      lines.push(t('routinesUi.removedLabel', { label: old.label }));
   return lines;
 }
 
@@ -138,7 +145,10 @@ export function StepRevision(props: {
   const problems = () =>
     props.after.problems?.length ? props.after.problems : undefined;
   return (
-    <section aria-label="Rewritten step" class="grid min-w-0 gap-3">
+    <section
+      aria-label={t('routinesUi.rewrittenStep')}
+      class="grid min-w-0 gap-3"
+    >
       <p class="text-base leading-8 text-ink-muted">
         <For each={words()}>{(part) => <WordChange part={part} />}</For>
       </p>
@@ -155,15 +165,14 @@ export function StepRevision(props: {
           fallback={
             <span class="flex items-center gap-1.5 text-sm text-ink">
               <CheckIcon class="size-3.5 shrink-0 text-success" />
-              Rewritten and checked
+              {t('routinesUi.rewrittenAndChecked')}
             </span>
           }
         >
           {(problems) => (
             <div role="alert" class="grid min-w-0 gap-1.5">
               <span class="text-sm text-failure">
-                Rewritten, but it doesn’t type-check against Rox’s SDK, so it
-                can’t be kept. Undo and try saying it differently.
+                {t('routinesUi.rewrittenButItDoesnTTypeCheck')}
               </span>
               <For each={problems()}>
                 {(problem) => (
@@ -178,7 +187,7 @@ export function StepRevision(props: {
         <span class="text-xs text-ink-muted">
           <Show
             when={values().length ? values() : undefined}
-            fallback="Your values stay as they are."
+            fallback={t('routinesUi.yourValuesStayAsTheyAre')}
           >
             {(lines) => lines().join(' · ')}
           </Show>
@@ -191,7 +200,7 @@ export function StepRevision(props: {
             disabled={!!problems()}
             onClick={() => props.onKeep()}
           >
-            Keep
+            {t('routinesUi.keep')}
           </Button>
           <Button
             type="button"
@@ -199,7 +208,7 @@ export function StepRevision(props: {
             variant="ghost"
             onClick={() => props.onUndo()}
           >
-            Undo
+            {t('routinesUi.undo')}
           </Button>
           <Button
             type="button"
@@ -208,7 +217,9 @@ export function StepRevision(props: {
             aria-expanded={showCode()}
             onClick={() => setShowCode(!showCode())}
           >
-            {showCode() ? 'Hide code changes' : 'Show code changes'}
+            {showCode()
+              ? t('routinesUi.hideCodeChanges')
+              : t('routinesUi.showCodeChanges')}
           </Button>
         </div>
       </div>
@@ -254,7 +265,7 @@ function CodeChanges(props: { before: string; after: string }) {
     );
   return (
     <pre
-      aria-label="Code changes"
+      aria-label={t('routinesUi.codeChanges')}
       class="max-h-80 min-w-0 select-text select-children overflow-auto rounded-xl border border-edge-frame bg-control py-2 font-mono text-xs leading-relaxed"
     >
       <For each={lines()}>

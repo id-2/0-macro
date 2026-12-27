@@ -38,7 +38,10 @@ type UsageRow = {
  */
 export function Keys(props: { search: string }) {
   const owner = useOwnerAdmin();
-  const accounts = useOwnerQuery<{ items: AccountKeys[]; next_offset: number | null }>(
+  const accounts = useOwnerQuery<{
+    items: AccountKeys[];
+    next_offset: number | null;
+  }>(
     () => `keys:accounts:${props.search.trim()}`,
     (ctx) =>
       owner
@@ -48,7 +51,9 @@ export function Keys(props: { search: string }) {
           ...(props.search.trim() ? { search: props.search.trim() } : {}),
           limit: 25,
         })
-        .then((page) => page as { items: AccountKeys[]; next_offset: number | null })
+        .then(
+          (page) => page as { items: AccountKeys[]; next_offset: number | null }
+        )
   );
   const [selected, setSelected] = createSignal<string | undefined>(undefined);
 
@@ -60,10 +65,18 @@ export function Keys(props: { search: string }) {
         выполняются из кабинета — здесь эти действия недоступны по границе
         допуска.
       </p>
-      <Show when={!accounts.loading()} fallback={<OwnerLoading label="Загружаю ключи…" />}>
+      <Show
+        when={!accounts.loading()}
+        fallback={<OwnerLoading label="Загружаю ключи…" />}
+      >
         <Show
           when={!accounts.error()}
-          fallback={<OwnerErrorView error={accounts.error()!} onRetry={accounts.refetch} />}
+          fallback={
+            <OwnerErrorView
+              error={accounts.error()!}
+              onRetry={accounts.refetch}
+            />
+          }
         >
           <ObjectSplit
             items={accounts.data()?.items ?? []}
@@ -74,7 +87,9 @@ export function Keys(props: { search: string }) {
             onSelect={setSelected}
             renderRow={(item) => (
               <div>
-                <div>{item.display_name ?? item.handle ?? <OwnerUnknown />}</div>
+                <div>
+                  {item.display_name ?? item.handle ?? <OwnerUnknown />}
+                </div>
                 <div class="owner-note">
                   ключей: {(item.application_keys ?? []).length} · операций:{' '}
                   {(item.key_operations ?? []).length}
@@ -92,7 +107,10 @@ export function Keys(props: { search: string }) {
 function AccountKeysCard(props: { account: AccountKeys }) {
   const owner = useOwnerAdmin();
   const [keyId, setKeyId] = createSignal<string | undefined>(undefined);
-  const usage = useOwnerQuery<{ items: UsageRow[]; next_offset: number | null }>(
+  const usage = useOwnerQuery<{
+    items: UsageRow[];
+    next_offset: number | null;
+  }>(
     () => (keyId() ? `keys:usage:${keyId()}` : undefined),
     (ctx) =>
       owner
@@ -102,7 +120,9 @@ function AccountKeysCard(props: { account: AccountKeys }) {
           key_id: keyId(),
           limit: 25,
         })
-        .then((page) => page as { items: UsageRow[]; next_offset: number | null })
+        .then(
+          (page) => page as { items: UsageRow[]; next_offset: number | null }
+        )
   );
   const totals = createMemo(() => {
     const rows = usage.data()?.items ?? [];
@@ -156,10 +176,14 @@ function AccountKeysCard(props: { account: AccountKeys }) {
                       class="owner-btn"
                       aria-pressed={keyId() === appKey.id}
                       onClick={() =>
-                        setKeyId((current) => (current === appKey.id ? undefined : appKey.id))
+                        setKeyId((current) =>
+                          current === appKey.id ? undefined : appKey.id
+                        )
                       }
                     >
-                      {keyId() === appKey.id ? 'Скрыть расход' : 'Показать расход'}
+                      {keyId() === appKey.id
+                        ? 'Скрыть расход'
+                        : 'Показать расход'}
                     </button>
                   </td>
                 </tr>
@@ -196,17 +220,27 @@ function AccountKeysCard(props: { account: AccountKeys }) {
           </tbody>
         </table>
       </Show>
-      <button type="button" class="owner-btn" disabled title="Выдача и отзыв ключей выполняются из кабинета, а не из консоли владельца">
+      <button
+        type="button"
+        class="owner-btn"
+        disabled
+        title="Выдача и отзыв ключей выполняются из кабинета, а не из консоли владельца"
+      >
         Выдать ключ (недоступно здесь)
       </button>
       <Show when={keyId()}>
         <h4>
           Расход по ключу <code>{keyId()}</code>
         </h4>
-        <Show when={!usage.loading()} fallback={<OwnerLoading label="Считаю расход…" />}>
+        <Show
+          when={!usage.loading()}
+          fallback={<OwnerLoading label="Считаю расход…" />}
+        >
           <Show
             when={!usage.error()}
-            fallback={<OwnerErrorView error={usage.error()!} onRetry={usage.refetch} />}
+            fallback={
+              <OwnerErrorView error={usage.error()!} onRetry={usage.refetch} />
+            }
           >
             <dl class="owner-kv">
               <div>
@@ -253,7 +287,8 @@ function AccountKeysCard(props: { account: AccountKeys }) {
                         <td>{row.input_tokens ?? <OwnerUnknown />}</td>
                         <td>{row.output_tokens ?? <OwnerUnknown />}</td>
                         <td>
-                          {row.cost_usd === null || row.cost_usd === undefined ? (
+                          {row.cost_usd === null ||
+                          row.cost_usd === undefined ? (
                             <OwnerUnknown note="Цена строки неизвестна" />
                           ) : (
                             row.cost_usd.toFixed(6)

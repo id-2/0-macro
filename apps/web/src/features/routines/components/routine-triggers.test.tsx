@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   DEFAULT_LANGUAGE,
   Language,

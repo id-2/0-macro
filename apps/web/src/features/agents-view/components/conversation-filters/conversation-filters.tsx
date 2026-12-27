@@ -63,7 +63,7 @@ const STATUS_OPTIONS: ListControlOption<StatusFilter>[] = [
   {
     id: 'idle',
     get label() {
-      return t('agentWork.idle');
+      return t('agentWork.rowReady');
     },
     icon: () => <SessionStatusGlyph state="idle" />,
   },

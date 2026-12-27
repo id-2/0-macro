@@ -1,8 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { useQuickAccessEntities } from '@property/editors/selectors/entityUtils';
 import { PropertyEntitySelector } from '@property/editors/selectors/PropertyEntitySelector';
 import { Tabs } from '@ui';
 import { Show, Suspense } from 'solid-js';
-import { match } from 'ts-pattern';
 import { RoutinePickerSkeleton } from './components/routine-skeletons';
 import {
   callEventScopeLabel,
@@ -16,27 +16,19 @@ type ScopeProps = {
   events?: readonly RoutineEventName[];
 };
 
-function entityLabel(kind: ScopeProps['kind']) {
-  return match(kind)
-    .with('CHANNEL', () => 'channel')
-    .with('DOCUMENT', () => 'document')
-    .with('TASK', () => 'task')
-    .with('THREAD', () => 'email thread')
-    .with('CALL_RECORD', () => 'call')
-    .exhaustive();
-}
-
 export function RoutineEventScopeLabel(props: ScopeProps) {
   const entities = useQuickAccessEntities(() => props.kind);
   const label = () => {
-    const singular = entityLabel(props.kind);
     if (props.kind === 'CALL_RECORD' && props.ids === undefined)
       return callEventScopeLabel(props.events ?? ['call.ended']);
-    if (props.ids === undefined) return `Any ${singular}`;
-    if (!props.ids.length) return `Choose ${singular}s`;
-    if (props.ids.length > 1) return `${props.ids.length} ${singular}s`;
+    if (props.ids === undefined) return t(`routinesUi.scope_any_${props.kind}`);
+    if (!props.ids.length) return t(`routinesUi.scope_choose_${props.kind}`);
+    if (props.ids.length > 1)
+      return t(`routinesUi.scope_count_${props.kind}`, {
+        total: props.ids.length,
+      });
     const entity = entities.items().find((item) => item.id === props.ids?.[0]);
-    return entity?.data.name ?? `Selected ${singular}`;
+    return entity?.data.name ?? t(`routinesUi.scope_selected_${props.kind}`);
   };
   return (
     <Show
@@ -56,7 +48,11 @@ export function RoutineEntityPicker(props: {
   onChange: (ids: string[]) => void;
 }) {
   return (
-    <Suspense fallback={<RoutinePickerSkeleton label="Loading items" search />}>
+    <Suspense
+      fallback={
+        <RoutinePickerSkeleton label={t('routinesUi.loadingItems')} search />
+      }
+    >
       <div class="overflow-hidden rounded-lg border border-edge-muted">
         <PropertyEntitySelector
           config={{
@@ -78,17 +74,22 @@ export function RoutineEventScope(
     onChange: (ids: string[] | undefined) => void;
   }
 ) {
-  const singular = () => entityLabel(props.kind);
   return (
     <div class="grid gap-1.5">
-      <span class="text-xs font-medium">Applies to</span>
+      <span class="text-xs font-medium">{t('routinesUi.appliesTo')}</span>
       <Tabs
-        aria-label="Applies to"
+        aria-label={t('routinesUi.appliesTo')}
         size="sm"
         fullWidth
         options={[
-          { value: 'any', label: `Any ${singular()}` },
-          { value: 'specific', label: `Specific ${singular()}s` },
+          {
+            value: 'any',
+            label: t(`routinesUi.scope_any_${props.kind}`),
+          },
+          {
+            value: 'specific',
+            label: t(`routinesUi.scope_specific_${props.kind}`),
+          },
         ]}
         value={props.ids === undefined ? 'any' : 'specific'}
         onChange={(value) => props.onChange(value === 'any' ? undefined : [])}
@@ -97,14 +98,14 @@ export function RoutineEventScope(
         when={props.ids}
         fallback={
           <p class="text-xs text-ink-muted">
-            Every {singular()} you can access.
+            {t(`routinesUi.scope_every_${props.kind}`)}
           </p>
         }
       >
         {(ids) => (
           <RoutineEntityPicker
             entityType={props.kind}
-            placeholder={`Search ${singular()}s…`}
+            placeholder={t(`routinesUi.scope_search_${props.kind}`)}
             ids={ids()}
             onChange={props.onChange}
           />

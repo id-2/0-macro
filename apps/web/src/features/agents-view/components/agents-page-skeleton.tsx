@@ -6,7 +6,7 @@ import type { AgentsPage } from '../core/pages';
 /** The new-conversation page: greeting over the composer, in its own layout. */
 export function NewChatSkeleton() {
   return (
-    <Skeleton.Root label={t('agentsView.loadingComposer')} class="contents">
+    <Skeleton.Root label={t('aiStudio.loadingComposer')} class="contents">
       <section class="page newchat" data-active>
         <div class="col">
           <div class="greeting">
@@ -25,7 +25,7 @@ export function AgentsPageSkeleton(props: { page: AgentsPage }) {
     .with('new', () => <NewChatSkeleton />)
     .with('routines', () => (
       <Skeleton.Table
-        label={t('agentsView.loadingRoutines')}
+        label={t('aiStudio.loadingRoutines')}
         rows={6}
         class="p-6"
       />
@@ -33,7 +33,9 @@ export function AgentsPageSkeleton(props: { page: AgentsPage }) {
     .with('agents', 'connections', 'archived', (page) => (
       <Skeleton.List
         label={
-          page === 'connections' ? 'Loading connections' : 'Loading agents'
+          page === 'connections'
+            ? t('aiStudio.loadingConnections')
+            : t('aiStudio.loadingAgents')
         }
         variant="entity"
         count={6}

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { authorizeGithub } from '@core/auth/authorize-github';
 import { toast } from '@core/component/Toast/Toast';
 import {
@@ -26,12 +27,12 @@ export function createGithubConnection(): Accessor<GithubConnection> {
     try {
       const linked = await authorizeGithub(
         (callbackUrl) => init.mutateAsync(callbackUrl),
-        'Failed to connect GitHub'
+        t('routinesUi.failedToConnectGithub')
       );
-      if (linked) toast.success('GitHub connected');
+      if (linked) toast.success(t('routinesUi.githubConnected'));
     } catch (error) {
       console.error('connect github failed', error);
-      toast.failure('Failed to connect GitHub');
+      toast.failure(t('routinesUi.failedToConnectGithub'));
     }
   };
   return () => ({

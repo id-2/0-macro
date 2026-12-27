@@ -6,21 +6,27 @@ import {
   useSetAutoArchivePreferencesMutation,
 } from '@queries/agents/auto-archive-preferences';
 import type { AutoArchivePreferencesBody } from '@service-agent-harness/client';
-import { ToggleSwitch } from '@ui';
-import { SettingsCard, SettingsRow, SettingsSection } from '../primitives';
+import { SettingsCard, SettingsSection } from '../primitives';
+import { PreferenceSwitchRow } from './preference-switch-row';
 
 /** When the user's agent sessions archive themselves; each session can override. */
 export function AutoArchiveSetting() {
   const preferences = useAutoArchivePreferencesQuery();
   const setPreferences = useSetAutoArchivePreferencesMutation();
 
-  const toggle = async (
-    current: AutoArchivePreferencesBody,
+  const saved = (preference: keyof AutoArchivePreferencesBody) =>
+    preferences.isPending ? undefined : preferences.data?.[preference];
+
+  const save = async (
     preference: keyof AutoArchivePreferencesBody,
     enabled: boolean
   ) => {
+    if (preferences.isPending || !preferences.data) return;
     try {
-      await setPreferences.mutateAsync({ ...current, [preference]: enabled });
+      await setPreferences.mutateAsync({
+        ...preferences.data,
+        [preference]: enabled,
+      });
     } catch {
       toast.failure(t('entityActions.toastAutoArchiveFailed'));
     }
@@ -31,22 +37,21 @@ export function AutoArchiveSetting() {
     label: string;
     description: string;
   }) => (
-    <SettingsRow label={props.label} description={props.description}>
-      <ToggleSwitch
-        size="md"
-        label={props.label}
-        labelClass="sr-only"
-        checked={preferences.isSuccess && preferences.data[props.preference]}
-        disabled={!preferences.isSuccess}
-        onChange={(enabled) => {
-          if (!preferences.isSuccess) return;
-          fireAndForget(
-            toggle(preferences.data, props.preference, enabled),
-            'auto-archive-preferences'
-          );
-        }}
-      />
-    </SettingsRow>
+    <PreferenceSwitchRow
+      label={props.label}
+      description={props.description}
+      value={saved(props.preference)}
+      loading={preferences.isPending}
+      onRetry={() =>
+        fireAndForget(preferences.refetch(), 'auto-archive-preferences')
+      }
+      onChange={(enabled) =>
+        fireAndForget(
+          save(props.preference, enabled),
+          'auto-archive-preferences'
+        )
+      }
+    />
   );
 
   return (
@@ -54,7 +59,7 @@ export function AutoArchiveSetting() {
       title={t('agentAutoArchive.title')}
       description={t('agentAutoArchive.description')}
     >
-      <SettingsCard>
+      <SettingsCard class="@container">
         <PreferenceRow
           preference="onPullRequestMerged"
           label={t('agentAutoArchive.pullRequestsMerge')}

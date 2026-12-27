@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TEST_CATALOG, testTemplate } from '../tests/catalog';
 import { createEmptyDraft, validateRoutineDraft } from './routine-draft';
 import {
@@ -7,6 +8,9 @@ import {
   templateChain,
   templateDraft,
 } from './routine-templates';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock(
   '@property/identifiers',
