@@ -1,6 +1,5 @@
 import {
   MarkdownDetail,
-  MarkdownDetailBodyState,
   type MarkdownDetailContext,
 } from '@app/features/drive-view/views/MarkdownDetail';
 import { t } from '@app/lib/i18n';
@@ -15,14 +14,6 @@ export type TaskDetailProps = {
   onDelete?: () => void;
   children?: (context: TaskDetailContext) => JSX.Element;
 };
-
-export function TaskDetailBodyState(props: {
-  error?: unknown;
-  actionLabel?: string;
-  onAction?: () => void;
-}) {
-  return <MarkdownDetailBodyState entityLabel="task" {...props} />;
-}
 
 /** Renders one task document without owning view navigation or breadcrumbs. */
 export function TaskDetail(props: TaskDetailProps) {

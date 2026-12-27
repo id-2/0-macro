@@ -11184,6 +11184,8 @@
     "tasksProjects.tourTitle": "b3a60e61a5",
     "tasksProjects.tourVideoTitle": "c94eaf2711",
     "tasksProjects.untitledProject": "1b5a65c3cd",
+    "tasksProjects.taskDisplayFailed": "This task couldn’t be displayed.",
+    "tasksProjects.fileDisplayFailed": "This file couldn’t be displayed.",
     "tasksView.accessForPerson": "e59f60f9da",
     "tasksView.addCollaborators": "9906a14dcf",
     "tasksView.addDescription": "94123522b7",

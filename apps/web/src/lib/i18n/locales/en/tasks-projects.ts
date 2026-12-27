@@ -40,6 +40,8 @@ export default {
   projectNotShared:
     'Your team does not get access. Only you and people you share the project with can open it.',
   taskSharedWithTeam: 'Everyone on the team can open and edit the task.',
+  taskDisplayFailed: 'This task couldn’t be displayed.',
+  fileDisplayFailed: 'This file couldn’t be displayed.',
   tourTitle: 'Tasks',
   tourVideoTitle: 'Rox Tasks',
   tourSidebarEntry: 'Show the task sidebar to continue',
