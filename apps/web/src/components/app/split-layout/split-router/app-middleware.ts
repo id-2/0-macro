@@ -31,6 +31,10 @@ import { composeDraftSearch } from '@app/features/email-compose/compose-route-dr
 import { URL_PARAMS as EMAIL_URL_PARAMS } from '@app/features/email-thread/core/location';
 import { EMAIL_DETAIL_SEARCH_NAMESPACE } from '@app/features/email-view/email-route';
 import {
+  legacyHubLinkPath,
+  settingsHubSearch,
+} from '@app/features/settings/variant-c/hub-route';
+import {
   formatPanePath,
   replacePaneSearchParams,
   routeParams,
@@ -301,6 +305,25 @@ function redirectLegacyRoutes(
   return redirect(path);
 }
 
+/** `/settings/<hub>?tab=<section>` links from before sections lived in pane search. */
+function redirectLegacySettingsHub({
+  to,
+  cause,
+  externalSearch,
+  redirect,
+}: SplitRouterMiddlewareContext): SplitRouterMiddlewareResult | undefined {
+  if (cause !== 'initial' && cause !== 'external') return;
+  if (to.location.search?.[settingsHubSearch.namespace]) return;
+  if (paneRootMatch(to.location.route)?.id !== 'settings') return;
+
+  const subTab = new URLSearchParams(externalSearch).get('tab');
+  const { tab } = routeParams(to.location.route);
+  if (!subTab || typeof tab !== 'string') return;
+
+  const path = legacyHubLinkPath(tab, subTab);
+  return path ? redirect(path) : undefined;
+}
+
 /** On external entry, copy legacy detail query keys into the destination pane.
  * Keep repeated values and let explicit pane-local values take precedence. */
 function migrateLegacySearch({
@@ -443,6 +466,7 @@ export function createAppSplitRouterMiddleware(
     (context) => redirectLegacyRoutes(context, state),
     (context) => openCrmRecordByAddress(context, state.findCrmRecordByAddress),
     redirectLegacyCrmPipeline,
+    redirectLegacySettingsHub,
     migrateLegacySearch,
     // Last, so it records the entry that remains after every redirect.
     recordNavigationBreadcrumb,
