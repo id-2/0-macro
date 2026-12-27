@@ -9,6 +9,18 @@ from apply import run_engine
 
 
 class RoxRebrandTests(unittest.TestCase):
+    def test_runtime_target_survives_the_asset_rebrand(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for schema in ("packages/sdk/specs/agent-harness.json", "apps/web/src/lib/service-clients/service-agent-harness/openapi.json"):
+                path = root / schema
+                path.parent.mkdir(parents=True)
+                path.write_text('{"enum":["in-memory","macrod"],"icon":"/macro-favicon.svg"}')
+                run_engine(root)
+                self.assertEqual(json.loads(path.read_text()), {
+                    "enum": ["in-memory", "macrod"], "icon": "/rox-mark.png"
+                })
+
     def test_authored_postmortem_content_survives_legacy_import_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

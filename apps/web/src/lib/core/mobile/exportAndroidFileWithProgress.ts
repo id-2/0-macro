@@ -1,6 +1,7 @@
+import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
 import XIcon from '@icon/system/regular/x.svg';
-import { createSignal } from 'solid-js';
+import { createComponent, createSignal } from 'solid-js';
 import { type AndroidFileAction, exportAndroidFile } from './androidFiles';
 
 /** Keep long Blob transfers visible and cancelable before launching a file action. */
@@ -28,6 +29,17 @@ export async function exportAndroidFileWithProgress(
       get title() {
         return `Preparing file… ${Math.round(progress() * 100)}%`;
       },
+      icon: (props) =>
+        createComponent(RoxMark, {
+          state: action === 'save' ? 'download' : 'loading',
+          size: 16,
+          get class() {
+            return props.class;
+          },
+          get progress() {
+            return progress();
+          },
+        }),
       actions: [
         {
           label: 'Cancel',
