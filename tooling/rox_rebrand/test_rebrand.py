@@ -545,6 +545,11 @@ checksum = "unchanged-third-party-checksum"
             with self.subTest(rel):
                 self.assertEqual(rewrite_text_content(rel, text), text)
 
+    def test_older_installed_programs_are_still_recognized(self):
+        text = '"roxd" | "macrod" => Self::Macrod,'
+        rel = "crates/ai/sessions/agent_harness/core/src/telemetry.rs"
+        self.assertEqual(rewrite_text_content(rel, text), text)
+
     def test_older_session_links_keep_the_former_domain(self):
         text = r"/https:\/\/(?:[\w-]+\.)?(?:rox\.one|macro\.com)\/app\/agent/"
         self.assertEqual(rewrite_text_content("apps/web/src/features/block-pr/data/pr-origin.ts", text), text)
