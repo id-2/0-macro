@@ -42,6 +42,8 @@ export type PermissionSpec = {
   title: LocalizedText;
   access: 'read' | 'write';
   scope: string;
+  /** Hosts, tool or object types the manifest names for the scope. */
+  scopeNames?: string[];
   required: boolean;
   /** Why the package needs it; shown beside the permission. */
   reason: LocalizedText;
@@ -62,7 +64,13 @@ export type ConnectionSpec = {
   reason: LocalizedText;
 };
 
-export type DependencySpec = { id: string; range: string; optional: boolean };
+export type DependencySpec = {
+  id: string;
+  /** The package's display name, when this build carries its manifest. */
+  name?: string;
+  range: string;
+  optional: boolean;
+};
 
 export type SourceKind = 'adaptation' | 'clean-room' | 'original';
 
@@ -84,7 +92,12 @@ export type ExtensionListing = {
   dependencies: DependencySpec[];
   access: AccessLevel;
   /** The service's compatibility verdict for this Rox build. */
-  compat: { ok: boolean; reason?: LocalizedText };
+  compat: {
+    ok: boolean;
+    reason?: LocalizedText;
+    /** Rox versions the release declares. */
+    range?: { min: string; below: string };
+  };
   firstRun?: { label: LocalizedText };
   /** Present when the signed index revoked the listed release. */
   revocation?: { reason: LocalizedText };
@@ -110,6 +123,8 @@ export type SlotHolderEntry = {
   qualifier: string;
   winner: string | null;
   candidates: string[];
+  /** Display names of the winner and candidates, by package id. */
+  names?: Record<string, string>;
   choice: string;
 };
 
@@ -118,6 +133,8 @@ export type ExtensionPack = {
   name: string;
   description: string;
   packages: string[];
+  /** Display names, by package id. */
+  names?: Record<string, string>;
 };
 
 export type ActiveTheme = {
@@ -129,6 +146,8 @@ export type ActiveTheme = {
 
 export type ContributionToggle = {
   contributionId: string;
+  /** The part's name from the manifest, when it has one. */
+  title?: string;
   disabled: boolean;
   updatedAt: string;
 };
@@ -186,7 +205,8 @@ export type ExtensionProfile = {
   name: string;
   kind: 'personal' | 'team';
   isDefault: boolean;
-  enabledCount: number;
+  /** Installed extensions, whether on or off. */
+  installedCount: number;
 };
 
 export type ProfileList = {
@@ -236,6 +256,7 @@ export type Plan = {
   consent: 'required' | 'not_required';
   expiresAt: string;
   effect: {
+    /** Display names, or ids for packages this build doesn't carry. */
     newDependencies: string[];
     permissionsAdded: PermissionSpec[];
     permissionsRemoved: PermissionSpec[];
