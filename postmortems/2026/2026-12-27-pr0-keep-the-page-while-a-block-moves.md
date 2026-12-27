@@ -9,6 +9,8 @@ paths:
   - "apps/web/src/lib/core/util/reloadForNewerBuild.ts"
   - "apps/web/src/features/database/primitives/table-controller.ts"
   - "apps/web/src/features/database/primitives/draft-rows.ts"
+crates:
+  - "web"
 severity: user-facing
 source: written
 ---
