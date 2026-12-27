@@ -89,7 +89,8 @@ rollback the older one. Pass the same `--owner-account` each time.
   its account id ([runbook](../runbooks/rox-owner-admin.md)), then repeat the
   check. Do not edit the table by hand.
 - **No owner has a usable passkey:** do not release until an owner has added
-  one to their account: commands in the owner console need it. For the account in `ROX_OWNER_ACCOUNT_ID` only the passkey pinned by
+  one to their account: commands in the owner console need it. For the account
+  in `ROX_OWNER_ACCOUNT_ID` only the passkey pinned by
   `ROX_OWNER_PASSKEY_SHA256` counts, when that is set.
 - **Another account drops out:** decide whether it should, before the release.
 
