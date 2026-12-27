@@ -251,12 +251,6 @@ export const organise = {
       trigger: 'context menu item',
       source: ['src/features/soup/createSoupEntityActions.ts'],
       viewports: ['desktop'],
-<<<<<<< HEAD
-      flag: 'enable-desktop-tabs-v2',
-||||||| 969dd62ca1
-      flag: 'enable-desktop-tabs',
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     },
     {
       id: 'AL-091',

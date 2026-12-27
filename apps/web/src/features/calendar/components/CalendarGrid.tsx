@@ -524,19 +524,14 @@ function CalendarGridHost(props: {
     <>
       <div
         class="calendar-view size-full min-w-0 min-h-0 overflow-hidden"
-<<<<<<< HEAD
         data-highlight-weekends={props.highlightWeekends ? 'true' : undefined}
         data-show-working-hours={props.showWorkingHours ? 'true' : undefined}
-||||||| 969dd62ca1
-      <div class="calendar-view size-full min-w-0 min-h-0 overflow-hidden">
-=======
         on:mousedown={{ capture: true, handleEvent: props.onPress }}
         on:touchstart={{
           capture: true,
           passive: true,
           handleEvent: props.onPress,
         }}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       >
         <FullCalendar.Host
           tabIndex={-1}

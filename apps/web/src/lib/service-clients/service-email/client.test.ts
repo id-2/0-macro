@@ -1,5 +1,6 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { err, ok } from 'neverthrow';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 const fetchWithToken = vi.hoisted(() => vi.fn());
 vi.mock('@core/constant/servers', async (importOriginal) => ({
@@ -13,6 +14,10 @@ vi.mock('@core/util/fetchWithToken', () => ({ fetchWithToken }));
 
 import { emailClient } from './client';
 import { schedulingClient } from './scheduling';
+
+beforeEach(() => {
+  setInterfaceLanguage(Language.en);
+});
 
 it.each([
   ['credentials_unreadable', 'credentials_unreadable'],
@@ -56,7 +61,6 @@ it('scopes settings polling to the inbox and adds the email host once', async ()
   );
 });
 
-<<<<<<< HEAD
 it('opts mail import uploads in to compact receipts and reads one item', async () => {
   fetchWithToken.mockResolvedValue(ok({}));
   const signal = new AbortController().signal;
@@ -76,8 +80,8 @@ it('opts mail import uploads in to compact receipts and reads one item', async (
     'https://gateway.example/email/email/imports/job%2F1/items/key%201',
     { signal, personalSession: true }
   );
-||||||| 969dd62ca1
-=======
+});
+
 it('finishes a link with the token its consent returned', async () => {
   fetchWithToken.mockResolvedValue(ok({ link_id: 'link-1' }));
   await emailClient.init({
@@ -92,7 +96,6 @@ it('finishes a link with the token its consent returned', async () => {
     completion_token: 'consent-token',
     force_share: 'true',
   });
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 });
 
 async function initFailure(status: number, body: string) {
@@ -167,7 +170,7 @@ it.each([
     expect(result.isErr()).toBe(true);
     if (result.isErr())
       expect(result.error[0].message).toBe(
-        'This message is too large to open in Macro (over 25 MB).'
+        'This message is too large to open in Rox (over 25 MB).'
       );
   }
 );

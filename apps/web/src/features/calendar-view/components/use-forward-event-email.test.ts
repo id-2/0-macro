@@ -9,16 +9,9 @@ import {
 } from '@app/features/calendar/types';
 import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { err, ok } from 'neverthrow';
-<<<<<<< HEAD
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { forwardEventEmail } from './use-forward-event-email';
+import { openEventEmail } from './use-open-event-email';
 
 beforeAll(() => {
   setInterfaceLanguage('en');
@@ -26,16 +19,6 @@ beforeAll(() => {
 afterAll(() => {
   setInterfaceLanguage(DEFAULT_LANGUAGE);
 });
-
-import { useForwardEventEmail } from './use-forward-event-email';
-||||||| 969dd62ca1
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useForwardEventEmail } from './use-forward-event-email';
-=======
-import { describe, expect, it, vi } from 'vitest';
-import { forwardEventEmail } from './use-forward-event-email';
-import { openEventEmail } from './use-open-event-email';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 const linkedCopy: CalendarEvent = {
   id: '["event","occurrence"]',

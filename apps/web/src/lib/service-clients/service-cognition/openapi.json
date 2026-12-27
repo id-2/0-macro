@@ -8837,7 +8837,6 @@
           "doc",
           "pptx",
           "xlsx",
-          "eml",
           "db",
           "sqlite",
           "sqlite3",
@@ -8875,7 +8874,8 @@
           "ovf",
           "iso",
           "img",
-          "swf"
+          "swf",
+          "eml"
         ]
       },
       "FinishConnectRequest": {
@@ -11099,19 +11099,6 @@
           }
         }
       },
-<<<<<<< HEAD
-      "SetBotSkillRequest": {
-        "type": "object",
-        "description": "Whether the bot may use the skill.",
-        "required": ["enabled"],
-        "properties": {
-          "enabled": {
-            "type": "boolean",
-            "description": "`true` turns the skill on, which only the owner in person may do."
-          }
-        }
-||||||| 969dd62ca1
-=======
       "ServerAuth": {
         "oneOf": [
           {
@@ -11177,7 +11164,17 @@
           }
         ],
         "description": "Authentication configuration supplied when adding or updating a custom MCP\nserver."
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+      },
+      "SetBotSkillRequest": {
+        "type": "object",
+        "description": "Whether the bot may use the skill.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "`true` turns the skill on, which only the owner in person may do."
+          }
+        }
       },
       "SetPricingRequest": {
         "type": "object",

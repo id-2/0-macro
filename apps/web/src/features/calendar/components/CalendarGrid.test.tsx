@@ -203,7 +203,6 @@ describe('CalendarGrid chips', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-<<<<<<< HEAD
   it('applies weekend highlight, working hours attributes, and FullCalendar businessHours', () => {
     const [highlightWeekends, setHighlightWeekends] = createSignal(true);
     const [showWorkingHours, setShowWorkingHours] = createSignal(true);
@@ -249,8 +248,8 @@ describe('CalendarGrid chips', () => {
     expect(view?.hasAttribute('data-highlight-weekends')).toBe(false);
     expect(view?.hasAttribute('data-show-working-hours')).toBe(false);
     expect(handle?.api()?.getOption('businessHours')).toBe(false);
-||||||| 969dd62ca1
-=======
+  });
+
   // Class web-cal-move-before-create: when this fails, a new event's chip can
   // be picked up while its create is still out, and the drop is refused (the
   // server would get an id it never issued), so the event snaps back.
@@ -950,7 +949,6 @@ describe('CalendarGrid chips', () => {
         timeZone: 'Asia/Tokyo',
       },
     });
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   });
 });
 

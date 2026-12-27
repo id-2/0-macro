@@ -470,39 +470,12 @@ export function MobileSectionsView(props: {
   );
   return (
     <div class="flex size-full min-h-0 flex-col">
-<<<<<<< HEAD
-      <ChannelsMobileView
-        source={source}
-        top={props.top}
-        pinned={props.pinned}
-        openPreview={props.openPreview}
-        searchQuery=""
-        onClearSearch={() => {}}
-        horizontalPins
-        scrollKey={selected()}
-        preferences={preferences()}
-        includePinnedInList={selected() !== 'all'}
-        onRowsOnScreen={(rows) => setRowsOnScreen({ tab: selected(), rows })}
-        onLoadMore={loadMoreMembers()}
-||||||| 969dd62ca1
-      <ChannelsMobileView
-        source={source}
-        pinned={props.pinned}
-        openPreview={props.openPreview}
-        searchQuery=""
-        onClearSearch={() => {}}
-        horizontalPins
-        scrollKey={selected()}
-        preferences={preferences()}
-        includePinnedInList={selected() !== 'all'}
-        onRowsOnScreen={(rows) => setRowsOnScreen({ tab: selected(), rows })}
-        onLoadMore={loadMoreMembers()}
-=======
       <Show
         when={selected() === 'rox_mates'}
         fallback={
           <ChannelsMobileView
             source={source}
+            top={props.top}
             pinned={props.pinned}
             openPreview={props.openPreview}
             searchQuery=""
@@ -526,7 +499,6 @@ export function MobileSectionsView(props: {
             </Show>
           </ChannelsMobileView>
         }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       >
         {/* Teammates, not conversations: their own list under the pills. */}
         <div class="scrollbar-hidden size-full min-h-0 overflow-y-auto overscroll-none">

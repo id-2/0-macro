@@ -1,5 +1,4 @@
 export default {
-<<<<<<< HEAD
   loadingSlackImport: 'Loading Slack import',
   bringSlackToRox: 'Bring Slack to Rox',
   importFromSlack: 'Import from Slack',
@@ -71,10 +70,8 @@ export default {
   localFileProtectionFailed: 'The local file could not be protected.',
   importReceiptRecoveryFailed:
     'The job receipt could not be recovered. Retry with the same import.',
-  finalizationNotConfirmed:
-    'Finalization was not confirmed. Retry or cancel.',
-  cancellationNotConfirmed:
-    'Cancellation was not confirmed. Retry cancel.',
+  finalizationNotConfirmed: 'Finalization was not confirmed. Retry or cancel.',
+  cancellationNotConfirmed: 'Cancellation was not confirmed. Retry cancel.',
   progressRefreshFailed:
     'Progress could not be refreshed. The server import may still be running.',
   slackExport: 'Slack export',
@@ -121,9 +118,8 @@ export default {
   importChannelsWithoutHistory: 'Import channels without history',
   importChannelsWithoutHistoryDetails:
     'Copy public channels and teammates. No Slack admin role needed.',
-||||||| 969dd62ca1
-=======
-  filesHeadline: 'Bring your files to Macro',
+
+  filesHeadline: 'Bring your files to Rox',
   filesPitch:
     'Import docs and files from Notion, Google Drive, Dropbox, and more.',
   filesAction: 'Import files',
@@ -131,7 +127,7 @@ export default {
     'Connect an app, then pick what to bring into your Drive with the agent.',
   filesDismiss: 'Dismiss file import',
   filesAppsLabel: 'Apps to import files from',
-  tasksHeadline: 'Bring your tasks to Macro',
+  tasksHeadline: 'Bring your tasks to Rox',
   tasksPitch:
     'Import issues and tasks from Linear, Jira, Asana, GitHub, and more.',
   tasksAction: 'Import tasks',
@@ -139,7 +135,7 @@ export default {
     'Connect an app, then pick which tasks to bring over with the agent.',
   tasksDismiss: 'Dismiss task import',
   tasksAppsLabel: 'Apps to import tasks from',
-  crmHeadline: 'Bring your customers to Macro',
+  crmHeadline: 'Bring your customers to Rox',
   crmPitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
   crmAction: 'Import customers',
   crmDialogDescription:
@@ -169,12 +165,7 @@ export default {
   detailRecordsFromABase: 'Records from a base',
   detailChannels: 'Channels',
   securityNote: 'Encrypted in transit and at rest.',
-  connected: 'Connected',
-  connect: 'Connect',
-  connecting: 'Connecting…',
   connectNamed: 'Connect {{name}}',
-  import: 'Import',
   importFromNamed: 'Import from {{name}}',
   connectFailed: 'Couldn’t connect {{name}}',
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 };

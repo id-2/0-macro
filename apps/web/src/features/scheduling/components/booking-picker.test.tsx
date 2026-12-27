@@ -485,9 +485,9 @@ describe('BookingPicker', () => {
     expect(onReceipt).not.toHaveBeenCalled();
   });
 
-<<<<<<< HEAD
   it('aligns Monday-first weekday headers with the calendar grid columns', () => {
     const source: BookingSource = {
+      days: vi.fn().mockResolvedValue(october),
       slots: vi.fn().mockResolvedValue([nineAm]),
       book: vi.fn().mockResolvedValue(receipt),
     };
@@ -522,8 +522,8 @@ describe('BookingPicker', () => {
     } finally {
       setInterfaceLanguage('en');
     }
-||||||| 969dd62ca1
-=======
+  });
+
   it('keeps every day closed while the month’s days are read', async () => {
     const month = deferred<typeof october>();
     const source: BookingSource = {
@@ -821,6 +821,5 @@ describe('BookingPicker', () => {
 
     const november20 = await openDay('Friday, November 20, 2026');
     await waitFor(() => expect(document.activeElement).toBe(november20));
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   });
 });

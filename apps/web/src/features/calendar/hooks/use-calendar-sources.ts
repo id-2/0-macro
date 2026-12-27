@@ -30,15 +30,11 @@ export function useCalendarSources() {
         preferences.accountColors[
           calendar.emailLinkId ?? calendar.emailAddress ?? calendar.id
         ];
-<<<<<<< HEAD
       const isRox = calendar.provider === 'rox';
-||||||| 969dd62ca1
-=======
       const providerColor = providerCalendarColor(
         calendar.provider,
         calendar.color
       );
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       return {
         id: calendar.id,
         provider: calendar.provider,

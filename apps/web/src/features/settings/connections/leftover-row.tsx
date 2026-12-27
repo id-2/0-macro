@@ -132,15 +132,9 @@ export function LeftoverRow(props: {
 
   const askRemove = (connected: boolean) =>
     setDisconnect({
-<<<<<<< HEAD
-      title: connected ? 'Disconnect from Rox' : 'Remove',
-||||||| 969dd62ca1
-      title: connected ? 'Disconnect from Macro' : 'Remove',
-=======
       title: connected
         ? t('settingsIntegrations.disconnectTitle')
         : t('settingsIntegrations.removeTitle'),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       body: connected
         ? t('settingsIntegrations.disconnectBody', {
             app: props.leftover.title,

@@ -120,16 +120,8 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
             }
           >
             <Match when={withImap()}>
-<<<<<<< HEAD
-              Читайте письма и отвечайте на них в Rox через почтовый ящик вашего
-              адреса входа.
-||||||| 969dd62ca1
-              Read and reply to messages in Macro using the inbox for your
-              sign-in address.
-=======
-              Read and reply to messages in Macro by connecting your sign-in
-              address over IMAP. You can disconnect anytime.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+              Читайте письма и отвечайте на них в Rox, подключив адрес входа по
+              IMAP. Отключить его можно в любой момент.
             </Match>
             <Match when={withMicrosoft()}>
               {/* Fixed breaks: line 2 is 60–80% of line 1, and line 1 is no
@@ -283,32 +275,6 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
                 : 'Продолжить с Microsoft'}
           </SecondaryProviderButton>
         </Show>
-<<<<<<< HEAD
-        <Show when={withImap() && props.onConnectImap}>
-          <SecondaryProviderButton
-            disabled={blocked()}
-            onClick={() => props.onConnectImap?.()}
-          >
-            <EnvelopeIcon class="size-5 shrink-0" aria-hidden="true" />
-            <span class="ph-no-capture min-w-0 truncate">
-              Подключить {props.imapAddress}
-            </span>
-          </SecondaryProviderButton>
-        </Show>
-||||||| 969dd62ca1
-        <Show when={withImap() && props.onConnectImap}>
-          <SecondaryProviderButton
-            disabled={blocked()}
-            onClick={() => props.onConnectImap?.()}
-          >
-            <EnvelopeIcon class="size-5 shrink-0" aria-hidden="true" />
-            <span class="ph-no-capture min-w-0 truncate">
-              Connect {props.imapAddress}
-            </span>
-          </SecondaryProviderButton>
-        </Show>
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         <Show when={withImap() && props.onChooseAccount}>
           <SecondaryProviderButton
             disabled={blocked()}

@@ -795,24 +795,24 @@ describe('Agents', () => {
 
   it("offers no permissions for an agent on an agent teammate's computer", () => {
     const teammateComputer = {
-      ...MACROD_HARNESS,
+      ...ROXD_HARNESS,
       id: '9d2e3f1c-4b8a-4d5c-8f9e-2b3c4d5e6f1a',
       name: 'Tom’s computer',
       team_agent_user_id: 'macro|tom@agents.macro.invalid',
     };
-    harnessMocks.query.data = [MACROD_HARNESS, teammateComputer];
+    harnessMocks.query.data = [ROXD_HARNESS, teammateComputer];
     const owner = { type: 'user', user_id: 'macro|user@example.com' };
     const onHarness = (id: string, name: string, harnessId: string) => ({
       bot: { id, kind: 'owned', owner, name, handle: id, has_agent: true },
       instructions: '',
-      harness: 'macrod',
+      harness: 'roxd',
       harness_id: harnessId,
       default_model: 'codex',
       channel_scope: 'all',
       channel_ids: [],
     });
     agentMocks.query.data = [
-      onHarness('agent-helper', 'Helper', MACROD_HARNESS.id),
+      onHarness('agent-helper', 'Helper', ROXD_HARNESS.id),
       onHarness('agent-teammate', 'Tom', teammateComputer.id),
     ];
 
@@ -1517,7 +1517,6 @@ describe('Agents', () => {
     });
   });
 
-<<<<<<< HEAD
   it.each([
     [
       'bot_limit_reached',
@@ -1591,11 +1590,11 @@ describe('Agents', () => {
     fireEvent.click(within(form).getByLabelText('Team'));
     expect(within(form).queryByRole('alert')).toBeNull();
     expect((create as HTMLButtonElement).disabled).toBe(false);
-||||||| 969dd62ca1
-=======
+  });
+
   it('keeps a team agent off a machine its team does not share', async () => {
-    harnessMocks.query.data = [MACROD_HARNESS];
-    modelMocks.queries[`macrod:${MACROD_HARNESS.id}`] = successfulModels([
+    harnessMocks.query.data = [ROXD_HARNESS];
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
       { id: 'claude-code', name: 'Claude Code' },
     ]);
     render(() => <Agents {...agentsPageProps} />);
@@ -1626,8 +1625,8 @@ describe('Agents', () => {
     await waitFor(() =>
       expect(agentMocks.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          harness: 'macrod',
-          harnessId: MACROD_HARNESS.id,
+          harness: 'roxd',
+          harnessId: ROXD_HARNESS.id,
           teamId: undefined,
         })
       )
@@ -1636,9 +1635,9 @@ describe('Agents', () => {
 
   it('makes a team agent on a machine shared with the team', async () => {
     harnessMocks.query.data = [
-      { ...MACROD_HARNESS, shared_team_ids: ['team-1'] },
+      { ...ROXD_HARNESS, shared_team_ids: ['team-1'] },
     ];
-    modelMocks.queries[`macrod:${MACROD_HARNESS.id}`] = successfulModels([
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
       { id: 'claude-code', name: 'Claude Code' },
     ]);
     render(() => <Agents {...agentsPageProps} />);
@@ -1658,13 +1657,12 @@ describe('Agents', () => {
     await waitFor(() =>
       expect(agentMocks.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          harness: 'macrod',
-          harnessId: MACROD_HARNESS.id,
+          harness: 'roxd',
+          harnessId: ROXD_HARNESS.id,
           teamId: 'team-1',
         })
       )
     );
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   });
 
   it("saves a new agent's API key after the agent, for its model's provider", async () => {

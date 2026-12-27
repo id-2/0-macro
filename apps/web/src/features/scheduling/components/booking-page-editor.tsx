@@ -152,18 +152,12 @@ export function BookingPageEditor(props: {
                 profile={props.profile}
                 heading={
                   <Field
-<<<<<<< HEAD
-                    label={t('scheduling.pageEditorDisplayName')}
-||||||| 969dd62ca1
-                  <Field label="Display name" labelClass="sr-only" class="mt-3">
-=======
                     error={
                       props.error?.rule === 'pageName'
                         ? props.error.message
                         : undefined
                     }
-                    label="Display name"
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+                    label={t('scheduling.pageEditorDisplayName')}
                     labelClass="sr-only"
                     class="mt-3"
                   >
@@ -182,18 +176,12 @@ export function BookingPageEditor(props: {
                 }
                 introduction={
                   <Field
-<<<<<<< HEAD
-                    label={t('scheduling.pageEditorIntroduction')}
-||||||| 969dd62ca1
-                  <Field label="Introduction" labelClass="sr-only" class="mt-4">
-=======
                     error={
                       props.error?.rule === 'pageDescription'
                         ? props.error.message
                         : undefined
                     }
-                    label="Introduction"
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+                    label={t('scheduling.pageEditorIntroduction')}
                     labelClass="sr-only"
                     class="mt-4"
                   >

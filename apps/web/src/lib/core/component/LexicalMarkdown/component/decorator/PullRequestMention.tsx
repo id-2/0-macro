@@ -18,15 +18,6 @@ import ChatCircle from '@icon/system/regular/chat-circle.svg';
 import GitMerge from '@icon/system/regular/git-merge.svg';
 import GitPullRequest from '@icon/system/regular/git-pull-request.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
-<<<<<<< HEAD
-||||||| 969dd62ca1
-import { useGithubLinkStatusQuery } from '@queries/auth/github-link';
-import { queryReadyGate } from '@queries/gate';
-import {
-  usePrMentionQuery,
-  usePullRequestByGithubKeyQuery,
-} from '@queries/storage/pr-mention';
-=======
 import {
   type GithubLink,
   useGithubLinkStatusQuery,
@@ -38,19 +29,12 @@ import {
   usePrMentionQuery,
   usePullRequestByGithubKeyQuery,
 } from '@queries/storage/pr-mention';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import {
   $isPullRequestMentionNode,
   BACKGROUND_UPDATE_TAGS,
   isGithubPullRequestUrl,
   type PullRequestMentionDecoratorProps,
 } from '@rox-one/lexical-core';
-import { useGithubLinkStatusQuery } from '@queries/auth/github-link';
-import { queryReadyGate } from '@queries/gate';
-import {
-  usePrMentionQuery,
-  usePullRequestByGithubKeyQuery,
-} from '@queries/storage/pr-mention';
 import type {
   ForeignEntity,
   GithubPullRequestCheckRun,

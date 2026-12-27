@@ -104,12 +104,10 @@ export default defineConfig(async (environment) => {
           emailLabels: resolve(directory, 'email-labels/index.html'),
           eventMentionKeys: resolve(directory, 'event-mention-keys/index.html'),
           crmContactEmail: resolve(directory, 'crm-contact-email/index.html'),
-<<<<<<< HEAD
           extensionTestBundle: resolve(
             directory,
             'extension-test-bundle/index.html'
-||||||| 969dd62ca1
-=======
+          ),
           crmRecordUnavailable: resolve(
             directory,
             'crm-record-unavailable/index.html'
@@ -122,7 +120,6 @@ export default defineConfig(async (environment) => {
           pipelineAssigneePicker: resolve(
             directory,
             'pipeline-assignee-picker/index.html'
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           ),
           pipelineViewSettings: resolve(
             directory,

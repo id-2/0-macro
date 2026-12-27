@@ -558,16 +558,7 @@ function Toggle(
 
   return (
     <Show when={ctx.hasSections() || local.open !== undefined}>
-<<<<<<< HEAD
-      <HeaderActionGroup
-        label={isRu() ? 'Подробности' : 'Details'}
-        size={local.size}
-      >
-||||||| 969dd62ca1
-      <HeaderActionGroup label="Details" size={local.size}>
-=======
       <HeaderActionGroup label={t('entityActions.details')} size={local.size}>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         <ButtonGroup.Button
           variant="ghost"
           size={size()}
@@ -579,31 +570,6 @@ function Toggle(
             local.class
           )}
           tooltip={{
-<<<<<<< HEAD
-            content: isRu()
-              ? isTouchDevice()
-                ? open()
-                  ? 'Скрыть подробности'
-                  : 'Показать подробности'
-                : open()
-                  ? 'Скрыть боковую панель'
-                  : 'Показать боковую панель'
-              : isTouchDevice()
-                ? open()
-                  ? 'Hide details'
-                  : 'Show details'
-                : open()
-                  ? 'Hide Side Panel'
-                  : 'Show Side Panel',
-||||||| 969dd62ca1
-            content: isTouchDevice()
-              ? open()
-                ? 'Hide details'
-                : 'Show details'
-              : open()
-                ? 'Hide Side Panel'
-                : 'Show Side Panel',
-=======
             content: isTouchDevice()
               ? open()
                 ? t('entityActions.hideDetails')
@@ -611,7 +577,6 @@ function Toggle(
               : open()
                 ? t('entityActions.hideSidePanel')
                 : t('entityActions.showSidePanel'),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             hotkey: TOKENS.block.toggleSidePanel,
           }}
           aria-haspopup={isTouchDevice() ? 'dialog' : undefined}

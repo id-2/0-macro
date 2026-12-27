@@ -15,8 +15,8 @@ import { MaybeSoupEntityActionDrawerManager } from '@app/features/soup';
 import { withEntityNotifications } from '@app/features/soup/entity-notifications';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { TutorialPill } from '@app/features/video-tutorials';
-import { SplitRouter } from '@app/lib/split-router';
 import { t } from '@app/lib/i18n';
+import { SplitRouter } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { ChannelDetailLayout } from '@channel/Channel/ChannelDetailLayout';
 import {
@@ -436,31 +436,7 @@ function ChannelsViewRoot(props: {
               <Show
                 when={!threadsTab()}
                 fallback={
-<<<<<<< HEAD
-                  <Suspense
-                    fallback={
-                      <Skeleton.List
-                        label={t('channelsUi.loadingThreads')}
-                        variant="thread"
-                        count={6}
-                        class="p-3"
-                      />
-                    }
-                  >
-||||||| 969dd62ca1
-                  <Suspense
-                    fallback={
-                      <Skeleton.List
-                        label="Loading threads"
-                        variant="thread"
-                        count={6}
-                        class="p-3"
-                      />
-                    }
-                  >
-=======
                   <Suspense fallback={<ChannelThreadsSkeleton />}>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                     <DesktopChannelThreads sources={sources} />
                   </Suspense>
                 }

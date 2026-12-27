@@ -23,16 +23,13 @@ import {
 } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import {
-<<<<<<< HEAD
-  enableRoxOverhaulCalendar,
-  isFeatureEnabled,
-} from '@core/constant/featureFlags';
-||||||| 969dd62ca1
-=======
   desktopPromptBottomInset,
   desktopPromptReach,
 } from '@core/component/Toast/desktop-prompt-reach';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+import {
+  enableRoxOverhaulCalendar,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { isMobile } from '@core/mobile/isMobile';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { useGraphqlCalendarHost } from '@queries/calendar/graphql/flag';
@@ -498,29 +495,15 @@ export function Workspace(props: {
           onViewChange={calendarView.setPeriodView}
         >
           {(active) => (
-<<<<<<< HEAD
-            <WorkspaceContent
-              headerLeading={props.headerLeading}
-              gridPager={active.gridPager}
-              claimPreviewNavigation={claimPreviewNavigation}
-              mode={props.mode}
-              onModeChange={props.onModeChange}
-            />
-||||||| 969dd62ca1
-            <WorkspaceContent
-              headerLeading={props.headerLeading}
-              gridPager={active.gridPager}
-              claimPreviewNavigation={claimPreviewNavigation}
-            />
-=======
             <CalendarTaskMembershipProvider>
               <WorkspaceContent
                 headerLeading={props.headerLeading}
                 gridPager={active.gridPager}
                 claimPreviewNavigation={claimPreviewNavigation}
+                mode={props.mode}
+                onModeChange={props.onModeChange}
               />
             </CalendarTaskMembershipProvider>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           )}
         </CalendarWorkspaceNavigation>
       </CalendarComposerHost>

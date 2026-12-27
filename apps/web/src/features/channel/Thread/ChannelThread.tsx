@@ -1,10 +1,10 @@
+import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import { useMessageViewerOverride } from '@core/messages/message-transport';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { getDisplayName, tryRoxId } from '@core/user';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { MarkMessageNotifications } from '@notifications/components/MarkMessageNotifications';
-import { t } from '@app/lib/i18n';
 import { MessageReadVisibilityProvider } from '@notifications/components/MessageReadVisibility';
 import { queryReadyGate } from '@queries/gate';
 import { useThreadRepliesQuery } from '@queries/messages/thread-replies';
@@ -447,29 +447,15 @@ export function ChannelThread(props: ThreadProps) {
               </Show>
               <Suspense
                 fallback={
-<<<<<<< HEAD
-                  <Skeleton.List
-                    label={t('channelUi.loadingReplies')}
-                    variant="message"
-                    count={2}
-                  />
-||||||| 969dd62ca1
-                  <Skeleton.List
-                    label="Loading replies"
-                    variant="message"
-                    count={2}
-                  />
-=======
                   <Thread.RepliesContainer
                     flat={props.monorail || props.repliesAsRoots}
                   >
                     <Skeleton.List
-                      label="Loading replies"
+                      label={t('channelUi.loadingReplies')}
                       variant="channel-message"
                       count={2}
                     />
                   </Thread.RepliesContainer>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 }
               >
                 <Thread.RepliesContainer
@@ -582,24 +568,14 @@ function ThreadReadBoundary(props: ParentProps<{ available: boolean }>) {
     <MessageReadVisibilityProvider>
       <Suspense
         fallback={
-<<<<<<< HEAD
-          <Skeleton.List
-            label={t('channelUi.loadingMessage')}
-            variant="message"
-            count={1}
-          />
-||||||| 969dd62ca1
-          <Skeleton.List label="Loading message" variant="message" count={1} />
-=======
           <span class="flex w-full justify-center">
             <Skeleton.List
-              label="Loading message"
+              label={t('channelUi.loadingMessage')}
               variant="channel-message"
               count={1}
               class="macro-message-width"
             />
           </span>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         }
       >
         <Show when={props.available}>{props.children}</Show>

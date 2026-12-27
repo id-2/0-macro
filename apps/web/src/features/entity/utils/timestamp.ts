@@ -1,5 +1,4 @@
-import { interfaceLanguage } from '@app/lib/i18n';
-import { formatLocale } from '@app/lib/i18n';
+import { formatLocale, interfaceLanguage } from '@app/lib/i18n';
 import type { DateValue } from '@core/util/date';
 import {
   differenceInDays,
@@ -25,16 +24,6 @@ import {
 export function formatTimestamp(date: DateValue): string {
   const value = toDate(date);
   if (Number.isNaN(value.getTime())) return 'Invalid Date';
-<<<<<<< HEAD
-  const ru = interfaceLanguage() === 'ru';
-  if (isToday(value)) {
-    return ru ? format(value, 'HH:mm') : format(value, 'h:mm a');
-  }
-||||||| 969dd62ca1
-  if (isToday(value)) {
-    return format(value, 'h:mm a');
-  }
-=======
   // The cached formatters are pinned to UTC: shifting by the system offset
   // gives the local wall-clock time and follows system time-zone changes.
   const wallClock = new Date(
@@ -44,27 +33,9 @@ export function formatTimestamp(date: DateValue): string {
     wallClock
   );
 }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
-<<<<<<< HEAD
-  if (isSameYear(value, new Date())) {
-    return ru
-      ? value.toLocaleDateString('ru-RU', { month: 'short', day: 'numeric' })
-      : format(value, 'MMM d');
-  }
-||||||| 969dd62ca1
-  if (isSameYear(value, new Date())) {
-    return format(value, 'MMM d');
-  }
-=======
 type TimestampKind = 'time' | 'monthDay' | 'date';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
-<<<<<<< HEAD
-  return ru ? format(value, 'dd.MM.yy') : format(value, 'M/d/yy');
-||||||| 969dd62ca1
-  return format(value, 'M/d/yy');
-=======
 const TIMESTAMP_FORMAT_OPTIONS: Record<
   TimestampKind,
   Intl.DateTimeFormatOptions
@@ -96,7 +67,6 @@ function timestampKind(value: Date): TimestampKind {
   if (isToday(value)) return 'time';
   if (isSameYear(value, new Date())) return 'monthDay';
   return 'date';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }
 
 /**

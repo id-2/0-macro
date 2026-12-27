@@ -82,15 +82,7 @@ export function ContinueButton(props: {
         {props.secondary}
         <button
           type="button"
-<<<<<<< HEAD
           aria-label={props.label ?? 'Продолжить'}
-          title={props.label ?? 'Продолжить'}
-||||||| 969dd62ca1
-          aria-label={props.label ?? 'Continue'}
-          title={props.label ?? 'Continue'}
-=======
-          aria-label={props.label ?? 'Continue'}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           disabled={props.disabled}
           onClick={props.onClick}
           class="flex min-h-14 min-w-44 max-w-full items-center justify-center gap-4 rounded-full bg-ink px-7 py-3.5 text-base font-medium text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ink disabled:opacity-40"

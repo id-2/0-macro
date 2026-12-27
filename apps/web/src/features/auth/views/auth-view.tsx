@@ -139,43 +139,6 @@ export function AuthView(props: {
             <Stepper.Step>
               <LoginPicker
                 showApple={props.showApple}
-<<<<<<< HEAD
-                onApple={() =>
-                  fireAndForget(context.startSso('apple', props.intent), 'auth')
-                }
-||||||| 969dd62ca1
-                showMicrosoft={props.showMicrosoft === true}
-                onGoogle={() =>
-                  fireAndForget(
-                    context.startSso('google', props.intent),
-                    'auth'
-                  )
-                }
-                onMicrosoft={() =>
-                  fireAndForget(
-                    context.startSso('microsoft', props.intent),
-                    'auth'
-                  )
-                }
-                onApple={() =>
-                  fireAndForget(context.startSso('apple', props.intent), 'auth')
-                }
-=======
-                showMicrosoft={props.showMicrosoft === true}
-                onGoogle={() => {
-                  props.onBeforeLoginSso?.();
-                  fireAndForget(
-                    context.startSso('google', props.intent),
-                    'auth'
-                  );
-                }}
-                onMicrosoft={() => {
-                  props.onBeforeLoginSso?.();
-                  fireAndForget(
-                    context.startSso('microsoft', props.intent),
-                    'auth'
-                  );
-                }}
                 onApple={() => {
                   props.onBeforeLoginSso?.();
                   fireAndForget(
@@ -183,7 +146,6 @@ export function AuthView(props: {
                     'auth'
                   );
                 }}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 onEmail={login.chooseEmail}
               />
             </Stepper.Step>

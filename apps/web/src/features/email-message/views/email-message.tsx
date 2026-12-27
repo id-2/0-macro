@@ -26,14 +26,12 @@ import { type EmailAttachment, isCalendarFile } from '../core/email-message';
 import { inlineContentIds, isShownInline } from '../core/inline-images';
 import type { ReadReceipt } from '../core/read-receipt';
 import { ReadReceiptHistory } from './read-receipt-history';
-
 export interface InvitationRenderOptions {
   /** Called before a card action opens something else in the app. */
   onNavigate?: () => void;
   /** The card is shown inside the calendar file it came from. */
   inCalendarFile?: boolean;
 }
-
 export interface EmailMessageViewProps {
   message: EmailMessage;
   renderInvitation?: (
@@ -54,7 +52,7 @@ export interface EmailMessageViewProps {
   allowHover: boolean;
   isExpanded: boolean;
   /** Seen above a reply the reader sent from here: the send's fold takes
-   *  effect at once, so the reply appears where it stays. */
+   * effect at once, so the reply appears where it stays. */
   aboveSentReply?: boolean;
   onExpand?: () => void;
   onExpandedChange?: (expanded: boolean) => void;
@@ -70,16 +68,14 @@ export interface EmailMessageViewProps {
   onOpenAttachment?: (attachment: EmailAttachment) => Promise<void>;
   onDownloadAttachment?: (attachment: EmailAttachment) => void;
   /** The reply to this message: its reply box, saved reply or Reply… bar. It
-   *  stays mounted while the message is collapsed, and its clicks and keys
-   *  never expand the message. */
+   * stays mounted while the message is collapsed, and its clicks and keys
+   * never expand the message. */
   reply?: JSX.Element;
 }
-
 const DISCLOSURE_SUMMARY =
   'flex min-h-10 list-none items-center gap-1.5 text-sm text-ink-muted [&::-webkit-details-marker]:hidden';
 const DISCLOSURE_CARET =
   'size-3.5 shrink-0 text-ink-subtle transition-transform group-open:rotate-90 motion-reduce:transition-none';
-
 export function EmailMessageView(props: EmailMessageViewProps) {
   const [expandedHeader, setExpandedHeader] = createSignal(false);
   const isBodyExpanded = () => props.isExpanded;
@@ -200,31 +196,26 @@ export function EmailMessageView(props: EmailMessageViewProps) {
       />
     </div>
   );
-
   // Hide attachments that are referenced in inline images
   const shownInline = createMemo(() =>
     inlineContentIds(props.message.body_html_sanitized ?? '')
   );
-
   const visibleAttachments = createMemo(() => {
     return props.message.attachments.filter((a) => {
       if (!a.db_id) return false;
       return !isShownInline(a.content_id, shownInline());
     });
   });
-
   const imageAttachmentsWithSfs = createMemo(() => {
     return visibleAttachments().filter(
       (a) => a.mime_type?.startsWith('image/') && a.sfs_id
     );
   });
-
   const videoAttachmentsWithSfs = createMemo(() => {
     return visibleAttachments().filter(
       (a) => a.mime_type?.startsWith('video/') && a.sfs_id
     );
   });
-
   return (
     <MessageCard
       messageId={props.message.db_id}
@@ -249,259 +240,10 @@ export function EmailMessageView(props: EmailMessageViewProps) {
           />
         }
       >
-<<<<<<< HEAD
-        <div class="flex flex-col min-w-0 gap-2 overflow-hidden">
-          <EmailMessageTopBar
-            message={props.message}
-            focused={props.isSelected}
-            setExpandedBodyId={(_id, expanded) =>
-              props.onExpandedChange?.(expanded)
-            }
-            isBodyExpanded={isBodyExpanded}
-            expandedHeader={expandedHeader}
-            setExpandedHeader={setExpandedHeader}
-            setFocusedMessageId={() => props.onSelect?.()}
-            onReply={props.onReply}
-            onSaveToKb={props.onSaveToKb}
-            isTouch={props.isTouch}
-            viewerEmail={props.viewerEmail}
-            readReceipt={props.readReceipt}
-            hiddenActions={
-              props.onReply
-                ? props.hiddenActions
-                : ['reply', 'reply-all', 'forward']
-            }
-            avatar={
-              <div class="shrink-0 flex justify-center items-center size-6">
-                {props.renderAvatar?.(props.message)}
-              </div>
-            }
-          />
-          {props.renderOperation?.(props.message)}
-          {/* Keyed by component so thread refreshes keep each card's state. */}
-          <Key each={invitationGroups()} by={(group) => group.primary.id}>
-            {(group) => {
-              const primary = renderInvitation(group().primary);
-              return (
-                <div>
-                  {primary}
-                  <Show when={group().related.length > 0}>
-                    <details class="group border-t border-edge-muted">
-                      <summary class={DISCLOSURE_SUMMARY}>
-                        <CaretRight class={DISCLOSURE_CARET} />
-                        View {group().related.length} related{' '}
-                        {group().related.length === 1
-                          ? 'occurrence'
-                          : 'occurrences'}
-                      </summary>
-                      <Key each={group().related} by={(invite) => invite.id}>
-                        {(invite) => renderInvitation(invite())}
-                      </Key>
-                    </details>
-                  </Show>
-                </div>
-              );
-            }}
-          </Key>
-          <Show when={invitationGroups().length > 0} fallback={body()}>
-            {/* The card replaces the body; the original stays one click away. */}
-            <details class="group mb-3 border-t border-edge-muted">
-              <summary class={DISCLOSURE_SUMMARY}>
-                <CaretRight class={DISCLOSURE_CARET} />
-                View original email
-              </summary>
-              {body()}
-            </details>
-          </Show>
-          {/* Image attachments */}
-          <Show when={imageAttachmentsWithSfs().length > 0}>
-            <div class="flex flex-wrap gap-2 mt-2">
-              <ImageGalleryPreview
-                images={imageAttachmentsWithSfs().map((a) => ({
-                  id: a.sfs_id!,
-                }))}
-                variant="small"
-                attachmentIds={imageAttachmentsWithSfs().map((a) => a.db_id!)}
-              />
-            </div>
-          </Show>
-
-          {/* Video attachments */}
-          <Show when={videoAttachmentsWithSfs().length > 0}>
-            <For each={videoAttachmentsWithSfs()}>
-              {(attachment) => (
-                <VideoPreview id={attachment.sfs_id!} variant="dynamic" />
-              )}
-            </For>
-          </Show>
-
-          {/* One chip per received file, of any type. Previews stay above. */}
-          <Show when={visibleAttachments().length > 0}>
-            <div class="flex flex-row overflow-x-scroll mt-2 gap-2">
-              {/* Keyed so a thread refresh keeps each chip, and with it the
-                  calendar file dialog's focus target. */}
-              <Key
-                each={visibleAttachments()}
-                by={(attachment) => attachment.db_id}
-              >
-                {(attachment) => (
-                  <EmailAttachmentPill
-                    attachment={{
-                      fileName: attachment().filename ?? '',
-                      mimeType: attachment().mime_type ?? undefined,
-                    }}
-                    onClick={
-                      props.onOpenAttachment
-                        ? (chip) => openAttachment(attachment(), chip)
-                        : undefined
-                    }
-                    opening={isOpening(attachment().db_id)}
-                    onDownload={
-                      props.onDownloadAttachment && !attachment().reference_url
-                        ? () => props.onDownloadAttachment?.(attachment())
-                        : undefined
-                    }
-                  />
-                )}
-              </Key>
-            </div>
-          </Show>
-
-          {/* Draft attachments */}
-          <Show
-            when={
-              props.message.attachments_draft.length > 0 ||
-              props.message.attachments_forwarded.length > 0
-            }
-||||||| 969dd62ca1
-        <div class="flex flex-col min-w-0 gap-2 overflow-hidden">
-          <EmailMessageTopBar
-            message={props.message}
-            focused={props.isSelected}
-            setExpandedBodyId={(_id, expanded) =>
-              props.onExpandedChange?.(expanded)
-            }
-            isBodyExpanded={isBodyExpanded}
-            expandedHeader={expandedHeader}
-            setExpandedHeader={setExpandedHeader}
-            setFocusedMessageId={() => props.onSelect?.()}
-            onReply={props.onReply}
-            isTouch={props.isTouch}
-            viewerEmail={props.viewerEmail}
-            readReceipt={props.readReceipt}
-            hiddenActions={
-              props.onReply
-                ? props.hiddenActions
-                : ['reply', 'reply-all', 'forward']
-            }
-            avatar={
-              <div class="shrink-0 flex justify-center items-center size-6">
-                {props.renderAvatar?.(props.message)}
-              </div>
-            }
-          />
-          {props.renderOperation?.(props.message)}
-          {/* Keyed by component so thread refreshes keep each card's state. */}
-          <Key each={invitationGroups()} by={(group) => group.primary.id}>
-            {(group) => {
-              const primary = renderInvitation(group().primary);
-              return (
-                <div>
-                  {primary}
-                  <Show when={group().related.length > 0}>
-                    <details class="group border-t border-edge-muted">
-                      <summary class={DISCLOSURE_SUMMARY}>
-                        <CaretRight class={DISCLOSURE_CARET} />
-                        View {group().related.length} related{' '}
-                        {group().related.length === 1
-                          ? 'occurrence'
-                          : 'occurrences'}
-                      </summary>
-                      <Key each={group().related} by={(invite) => invite.id}>
-                        {(invite) => renderInvitation(invite())}
-                      </Key>
-                    </details>
-                  </Show>
-                </div>
-              );
-            }}
-          </Key>
-          <Show when={invitationGroups().length > 0} fallback={body()}>
-            {/* The card replaces the body; the original stays one click away. */}
-            <details class="group mb-3 border-t border-edge-muted">
-              <summary class={DISCLOSURE_SUMMARY}>
-                <CaretRight class={DISCLOSURE_CARET} />
-                View original email
-              </summary>
-              {body()}
-            </details>
-          </Show>
-          {/* Image attachments */}
-          <Show when={imageAttachmentsWithSfs().length > 0}>
-            <div class="flex flex-wrap gap-2 mt-2">
-              <ImageGalleryPreview
-                images={imageAttachmentsWithSfs().map((a) => ({
-                  id: a.sfs_id!,
-                }))}
-                variant="small"
-                attachmentIds={imageAttachmentsWithSfs().map((a) => a.db_id!)}
-              />
-            </div>
-          </Show>
-
-          {/* Video attachments */}
-          <Show when={videoAttachmentsWithSfs().length > 0}>
-            <For each={videoAttachmentsWithSfs()}>
-              {(attachment) => (
-                <VideoPreview id={attachment.sfs_id!} variant="dynamic" />
-              )}
-            </For>
-          </Show>
-
-          {/* One chip per received file, of any type. Previews stay above. */}
-          <Show when={visibleAttachments().length > 0}>
-            <div class="flex flex-row overflow-x-scroll mt-2 gap-2">
-              {/* Keyed so a thread refresh keeps each chip, and with it the
-                  calendar file dialog's focus target. */}
-              <Key
-                each={visibleAttachments()}
-                by={(attachment) => attachment.db_id}
-              >
-                {(attachment) => (
-                  <EmailAttachmentPill
-                    attachment={{
-                      fileName: attachment().filename ?? '',
-                      mimeType: attachment().mime_type ?? undefined,
-                    }}
-                    onClick={
-                      props.onOpenAttachment
-                        ? (chip) => openAttachment(attachment(), chip)
-                        : undefined
-                    }
-                    opening={isOpening(attachment().db_id)}
-                    onDownload={
-                      props.onDownloadAttachment && !attachment().reference_url
-                        ? () => props.onDownloadAttachment?.(attachment())
-                        : undefined
-                    }
-                  />
-                )}
-              </Key>
-            </div>
-          </Show>
-
-          {/* Draft attachments */}
-          <Show
-            when={
-              props.message.attachments_draft.length > 0 ||
-              props.message.attachments_forwarded.length > 0
-            }
-=======
         <TranslationProvider source={translationSource}>
           <div
             ref={props.onExpandedBodyElement}
             class="flex flex-col min-w-0 gap-2 overflow-hidden"
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           >
             <EmailMessageTopBar
               message={props.message}
@@ -514,6 +256,7 @@ export function EmailMessageView(props: EmailMessageViewProps) {
               setExpandedHeader={setExpandedHeader}
               setFocusedMessageId={() => props.onSelect?.()}
               onReply={props.onReply}
+              onSaveToKb={props.onSaveToKb}
               isTouch={props.isTouch}
               viewerEmail={props.viewerEmail}
               readReceipt={props.readReceipt}
@@ -592,7 +335,6 @@ export function EmailMessageView(props: EmailMessageViewProps) {
                 />
               </div>
             </Show>
-
             {/* Video attachments */}
             <Show when={videoAttachmentsWithSfs().length > 0}>
               <For each={videoAttachmentsWithSfs()}>
@@ -601,12 +343,11 @@ export function EmailMessageView(props: EmailMessageViewProps) {
                 )}
               </For>
             </Show>
-
             {/* One chip per received file, of any type. Previews stay above. */}
             <Show when={visibleAttachments().length > 0}>
               <div class="flex flex-row overflow-x-scroll mt-2 gap-2">
                 {/* Keyed so a thread refresh keeps each chip, and with it the
-                  calendar file dialog's focus target. */}
+calendar file dialog's focus target. */}
                 <Key
                   each={visibleAttachments()}
                   by={(attachment) => attachment.db_id}
@@ -638,7 +379,6 @@ export function EmailMessageView(props: EmailMessageViewProps) {
                 </Key>
               </div>
             </Show>
-
             {/* Draft attachments */}
             <Show
               when={

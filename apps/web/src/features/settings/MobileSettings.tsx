@@ -10,8 +10,8 @@ import { UserIcon } from '@core/component/UserIcon';
 import {
   enableAgentNotifications,
   enableConversationDefaults,
-  enableRoxSettingsVariantC,
   enableCustomTaskStatuses,
+  enableRoxSettingsVariantC,
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
@@ -41,7 +41,6 @@ import {
   type SettingsHubId,
 } from './variant-c/hub-config';
 import { SettingsHubContent } from './variant-c/SettingsHubContent';
-
 export function MobileSettings() {
   const settings = useMobileSettings();
   const macroComputers = useRoxComputersRollout();
@@ -89,9 +88,7 @@ export function MobileSettings() {
       t('settingsNav.yourAccount')
     );
   };
-
   return (
-<<<<<<< HEAD
     <AccountScopeProvider>
       <MobileSettingsSheet
         open={settings.open()}
@@ -142,6 +139,7 @@ export function MobileSettings() {
         calendarTimeZone={calendarTimeZone()}
         calendarTeamSharing={calendarTeamSharing()}
         conversationDefaults={conversationDefaults().enabled}
+        customTaskStatuses={customTaskStatuses().enabled}
         name={displayName()}
         email={email() ?? ''}
         headerAccessory={
@@ -169,6 +167,7 @@ export function MobileSettings() {
             </Show>
           </Suspense>
         }
+        accountNotice={<ManagedByIndicator />}
         onClose={settings.close}
         onNavigate={(nextPage) => {
           setSubTabOverride(undefined);
@@ -178,44 +177,6 @@ export function MobileSettings() {
           fireAndForget(logout(), 'logout');
         }}
         renderPage={(page) => (
-||||||| 969dd62ca1
-    <MobileSettingsSheet
-      open={settings.open()}
-      page={settings.page()}
-      groups={navGroups()}
-      searchGroups={searchGroups()}
-      emailRowStyle={false}
-      outlook={outlook()}
-      macroComputers={macroComputers().enabled}
-      agentNotifications={agentNotifications().enabled}
-      whatsappLinked={whatsappLinked().enabled}
-      calendarTimeZone={calendarTimeZone()}
-      calendarTeamSharing={calendarTeamSharing()}
-      conversationDefaults={conversationDefaults().enabled}
-      name={displayName()}
-      email={email() ?? ''}
-      avatar={
-        <Suspense fallback={<span>{displayName().slice(0, 1)}</span>}>
-=======
-    <MobileSettingsSheet
-      open={settings.open()}
-      page={settings.page()}
-      groups={navGroups()}
-      searchGroups={searchGroups()}
-      emailRowStyle={false}
-      outlook={outlook()}
-      macroComputers={macroComputers().enabled}
-      agentNotifications={agentNotifications().enabled}
-      whatsappLinked={whatsappLinked().enabled}
-      calendarTimeZone={calendarTimeZone()}
-      calendarTeamSharing={calendarTeamSharing()}
-      conversationDefaults={conversationDefaults().enabled}
-      customTaskStatuses={customTaskStatuses().enabled}
-      name={displayName()}
-      email={email() ?? ''}
-      avatar={
-        <Suspense fallback={<span>{displayName().slice(0, 1)}</span>}>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           <Show
             when={variantCEnabled()}
             fallback={
@@ -252,35 +213,8 @@ export function MobileSettings() {
               );
             })()}
           </Show>
-<<<<<<< HEAD
         )}
       />
     </AccountScopeProvider>
-||||||| 969dd62ca1
-        </Suspense>
-      }
-      onClose={settings.close}
-      onNavigate={settings.selectPage}
-      onLogout={() => {
-        fireAndForget(logout(), 'logout');
-      }}
-      renderPage={(page) => (
-        <SettingsTabContent tab={page} teamId={settings.teamId()} phone />
-      )}
-    />
-=======
-        </Suspense>
-      }
-      accountNotice={<ManagedByIndicator />}
-      onClose={settings.close}
-      onNavigate={settings.selectPage}
-      onLogout={() => {
-        fireAndForget(logout(), 'logout');
-      }}
-      renderPage={(page) => (
-        <SettingsTabContent tab={page} teamId={settings.teamId()} phone />
-      )}
-    />
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   );
 }

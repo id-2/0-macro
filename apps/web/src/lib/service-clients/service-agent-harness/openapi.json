@@ -7315,7 +7315,11 @@
         "description": "Editable fields for ai inference, before submission and identity resolution.",
         "additionalProperties": false
       },
-<<<<<<< HEAD
+      "AllowScope": {
+        "type": "string",
+        "description": "How far an approval reaches.",
+        "enum": ["once", "session"]
+      },
       "AnswerActionRequest": {
         "type": "object",
         "description": "Body answering a request.",
@@ -7326,13 +7330,6 @@
             "description": "The answer."
           }
         }
-||||||| 969dd62ca1
-=======
-      "AllowScope": {
-        "type": "string",
-        "description": "How far an approval reaches.",
-        "enum": ["once", "session"]
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       },
       "AnswerToolApprovalRequest": {
         "type": "object",

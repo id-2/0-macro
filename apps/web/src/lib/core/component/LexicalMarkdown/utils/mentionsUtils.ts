@@ -433,7 +433,6 @@ export type RoutineMentionItem = {
   data: { id: string; name: string };
 };
 
-<<<<<<< HEAD
 /**
  * A row an enabled package's `composerSource` returned. The host inserts it
  * as plain text or a Markdown link, so it stays readable once the package
@@ -447,8 +446,9 @@ export type ExtensionMentionItem = {
     label: string;
     detail?: string;
     insert?: { kind: 'link'; href: string } | { kind: 'text'; text: string };
-||||||| 969dd62ca1
-=======
+  };
+};
+
 /** A CRM pipeline the viewer can open; mentioning it links to it and shares nothing. */
 export type PipelineMentionItem = {
   kind: 'pipeline';
@@ -469,7 +469,6 @@ export type DatabaseRowMentionItem = {
     databaseName: string;
     databaseAppearance?: EntityAppearance;
     updatedAt: string;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   };
 };
 

@@ -366,7 +366,7 @@ export function EmailCard(props: { class?: string } = {}) {
                 <Match when={removeTarget()?.lastWithAccess}>
                   Remove <span class="text-ink">{removeTarget()?.email}</span>?
                   No one else has access to it, so this clears all of its email
-                  data from Macro and cannot be undone.
+                  data from Rox and cannot be undone.
                 </Match>
               </Switch>
             </Dialog.Description>
