@@ -3,6 +3,7 @@ import {
   runCreateAction,
   useCreatableEnabled,
 } from '@app/features/command/Launcher';
+import { useSupportViewer } from '@app/features/support-desk/primitives/support-access';
 import { TutorialPill } from '@app/features/video-tutorials';
 import { t } from '@app/lib/i18n';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
@@ -17,7 +18,19 @@ import { useChannelsView } from '../channels-view-context';
 export function ChatEmptyDetail() {
   const { list, setList } = useChannelsView();
   const isCreatableEnabled = useCreatableEnabled();
+  const support = useSupportViewer();
   const choosingContact = () => list() === 'contacts';
+  const answering = () => list() === 'support' && support()?.isOperator;
+  const heading = () => {
+    if (answering()) return t('supportDesk.choose');
+    if (choosingContact()) return t('contacts.chooseContact');
+    return t('channelsUi.selectConversation');
+  };
+  const hint = () => {
+    if (answering()) return t('supportDesk.chooseHint');
+    if (choosingContact()) return t('contacts.chooseContactHint');
+    return t('channelsUi.emptyHint');
+  };
 
   return (
     <>
@@ -32,17 +45,9 @@ export function ChatEmptyDetail() {
             aria-hidden="true"
             class="mb-2 size-32 text-ink-muted"
           />
-          <h2 class="text-base font-medium text-ink">
-            {choosingContact()
-              ? t('contacts.chooseContact')
-              : t('channelsUi.selectConversation')}
-          </h2>
-          <p class="text-sm leading-5 text-balance text-ink-muted">
-            {choosingContact()
-              ? t('contacts.chooseContactHint')
-              : t('channelsUi.emptyHint')}
-          </p>
-          <Show when={isCreatableEnabled('channel')}>
+          <h2 class="text-base font-medium text-ink">{heading()}</h2>
+          <p class="text-sm leading-5 text-balance text-ink-muted">{hint()}</p>
+          <Show when={!answering() && isCreatableEnabled('channel')}>
             <div class="mt-3 flex flex-wrap justify-center gap-2">
               <Button
                 variant="primary"
@@ -62,7 +67,7 @@ export function ChatEmptyDetail() {
               </Button>
             </div>
           </Show>
-          <Show when={!choosingContact()}>
+          <Show when={!answering() && !choosingContact()}>
             <Button
               variant="ghost"
               size="md"

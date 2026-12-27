@@ -55,8 +55,9 @@ import { ChannelsMobileView } from './components/ChannelsMobileView';
 import { ChannelsTouchSidebar } from './components/ChannelsTouchSidebar';
 import { ChannelsViewMain } from './components/ChannelsViewMain';
 import { ChannelThreadsView } from './components/ChannelThreadsView';
-import { ChatContacts, ChatListSwitch } from './components/ChatContacts';
+import { ChatListSwitch } from './components/ChatContacts';
 import { ChatEmptyDetail } from './components/ChatEmptyDetail';
+import { ChatListPane, SupportOr } from './components/ChatSupport';
 import { PendingDirectMessageDetail } from './components/PendingDirectMessageDetail';
 import {
   RailBotStrip,
@@ -303,7 +304,6 @@ function ChannelsViewRoot(props: {
     sectionsEnabled,
     selectedChannel,
     setSelectedChannel,
-    list,
   } = useChannelsView();
   const threadsTab = () => !isTouchDevice() && tab() === 'threads';
   // Threads fill Main like a conversation, so going back leaves them first.
@@ -383,29 +383,31 @@ function ChannelsViewRoot(props: {
                   </div>
                 }
               >
-                <Show when={list() === 'chats'} fallback={<ChatContacts />}>
-                  <Show
-                    when={isTouchDevice()}
-                    fallback={
-                      <DesktopChannelsRail
-                        sources={listSources}
-                        listedInChat={listedInChat}
-                        localChannels={localChannels}
-                        searchOpen={railSearchOpen()}
-                        onSearchOpenChange={setRailSearchOpen}
-                      />
-                    }
-                  >
-                    <ChannelsTouchSidebar>
-                      <MaybeSoupEntityActionDrawerManager>
-                        <MobileChannelsList
+                <ChatListPane
+                  chats={
+                    <Show
+                      when={isTouchDevice()}
+                      fallback={
+                        <DesktopChannelsRail
                           sources={listSources}
+                          listedInChat={listedInChat}
                           localChannels={localChannels}
+                          searchOpen={railSearchOpen()}
+                          onSearchOpenChange={setRailSearchOpen}
                         />
-                      </MaybeSoupEntityActionDrawerManager>
-                    </ChannelsTouchSidebar>
-                  </Show>
-                </Show>
+                      }
+                    >
+                      <ChannelsTouchSidebar>
+                        <MaybeSoupEntityActionDrawerManager>
+                          <MobileChannelsList
+                            sources={listSources}
+                            localChannels={localChannels}
+                          />
+                        </MaybeSoupEntityActionDrawerManager>
+                      </ChannelsTouchSidebar>
+                    </Show>
+                  }
+                />
               </Suspense>
             </ViewShell.Aside>
           </Show>
@@ -430,12 +432,14 @@ function ChannelsViewRoot(props: {
                       </div>
                     }
                   >
-                    <Show when={list() === 'chats'} fallback={<ChatContacts />}>
-                      <MobileChannelsList
-                        sources={listSources}
-                        localChannels={localChannels}
-                      />
-                    </Show>
+                    <ChatListPane
+                      chats={
+                        <MobileChannelsList
+                          sources={listSources}
+                          localChannels={localChannels}
+                        />
+                      }
+                    />
                   </Suspense>
                 </MaybeSoupEntityActionDrawerManager>
               }
@@ -624,7 +628,11 @@ export function ChannelDetailRouteView() {
           <Show
             when={pendingId()}
             keyed
-            fallback={<ChannelDetailRouteContent />}
+            fallback={
+              <SupportOr>
+                <ChannelDetailRouteContent />
+              </SupportOr>
+            }
           >
             {(id) => <PendingDirectMessageDetail pendingId={id} />}
           </Show>

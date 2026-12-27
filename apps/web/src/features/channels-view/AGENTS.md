@@ -17,6 +17,8 @@ projections, and routed conversation detail.
   personal bots, shared with Agents; `useMyBots` gives a viewer their first one.
 - `components/ChatContacts.tsx`: contacts (`features/contacts`) in the list's
   place; `list` in the view state and the `list` search param choose it.
+- `components/ChatSupport.tsx`: the support channels (`features/support-desk`) in
+  the same place, only for the people who answer as support.
 
 ## Gotchas
 

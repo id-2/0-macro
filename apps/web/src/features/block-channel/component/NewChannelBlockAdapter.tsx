@@ -13,6 +13,7 @@ import {
   useBlockEntityCommands,
 } from '@app/features/next-soup/actions';
 import { AgentDmRuntimeStatus } from '@app/features/runtime-sharing/views/AgentDmRuntimeStatus';
+import { MemberSupportPeople } from '@app/features/support-desk/views/support-people';
 import { useTeammateSidebar } from '@app/features/teammate-sidebar/context/teammate-sidebar';
 import { useHeaderScreenHarnessId } from '@app/features/teammate-sidebar/primitives/header-screen';
 import {
@@ -139,6 +140,7 @@ import {
 } from 'solid-js';
 import { ActiveCallHeader } from '../../channel/Call/views/ActiveCallHeader';
 import { useChannelBlockName } from './channel-block-name';
+import { SupportConversationBlock } from './SupportConversationBlock';
 import { ChannelTopLeft } from './Top';
 
 const CHANNEL_STATE_ENTRY_KEY = 'channel.state';
@@ -463,7 +465,11 @@ export function NewChannelBlockAdapter(props: BlockChannelProps) {
   if (isPendingDirectMessageId(blockId)) {
     return <PendingDirectMessageBlock pendingId={blockId} />;
   }
-  return <ChannelBlockAdapter {...props} />;
+  return (
+    <SupportConversationBlock channelId={blockId}>
+      <ChannelBlockAdapter {...props} />
+    </SupportConversationBlock>
+  );
 }
 
 function ChannelBlockAdapter(props: BlockChannelProps) {
@@ -788,6 +794,11 @@ function ChannelBlockAdapter(props: BlockChannelProps) {
                   props={{ conversation: 'channel', conversationId: channelId }}
                 />
               </div>
+              <Show when={activeTab() === 'messages'}>
+                <div class="touch:pt-(--mobile-content-inset-top) empty:hidden">
+                  <MemberSupportPeople channelId={channelId} />
+                </div>
+              </Show>
               <div
                 class="flex min-h-0 flex-1 flex-col"
                 data-channel-tab-content

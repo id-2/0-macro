@@ -1,6 +1,10 @@
 import { useViewShell, ViewSidebar } from '@app/components/view-shell';
 import type { ContactEntry } from '@app/features/contacts/core/contact-entries';
 import { ContactsPane } from '@app/features/contacts/views/contacts-pane';
+import {
+  useSupportChannels,
+  useSupportViewer,
+} from '@app/features/support-desk/primitives/support-access';
 import { t } from '@app/lib/i18n';
 import { pendingDirectMessageRecipient } from '@channel/primitives/pending-direct-messages';
 import { useSplitLayout } from '@components/app/split-layout/layout';
@@ -15,10 +19,36 @@ import {
 import { Tabs } from '@ui';
 import { createSignal, Show } from 'solid-js';
 import { useChannelsView } from '../channels-view-context';
+import type { ChannelsList } from '../types';
 
-/** Switches Chat's list between conversations and contacts. */
+/**
+ * Switches Chat's list between conversations and contacts and, for the people
+ * who answer as support, the support channels.
+ */
 export function ChatListSwitch() {
   const { list, setList } = useChannelsView();
+  const support = useSupportViewer();
+  const { channels } = useSupportChannels();
+  const waiting = () =>
+    (channels() ?? []).filter(({ unreadCount }) => unreadCount > 0).length;
+  const options = (): { value: ChannelsList; label: string }[] => [
+    { value: 'chats', label: t('contacts.chats') },
+    { value: 'contacts', label: t('contacts.contacts') },
+    ...(support()?.isOperator
+      ? [
+          {
+            value: 'support' as const,
+            label:
+              waiting() > 0
+                ? `${t('supportDesk.tab')} ${waiting()}`
+                : t('supportDesk.tab'),
+          },
+        ]
+      : []),
+  ];
+  // A list kept from when the viewer still answered as support.
+  const shown = () =>
+    options().some(({ value }) => value === list()) ? list() : 'chats';
   return (
     <div class="shrink-0 px-(--sidebar-gutter) touch:px-(--mobile-chrome-gutter) touch:pt-2 touch:pb-3">
       <Tabs
@@ -26,11 +56,8 @@ export function ChatListSwitch() {
         fullWidth
         size="md"
         touch="inset"
-        options={[
-          { value: 'chats', label: t('contacts.chats') },
-          { value: 'contacts', label: t('contacts.contacts') },
-        ]}
-        value={list()}
+        options={options()}
+        value={shown()}
         onChange={setList}
       />
     </div>

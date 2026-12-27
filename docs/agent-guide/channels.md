@@ -22,6 +22,25 @@ too, and `/app/contacts` redirects to Chat with `sN.channels.list=contacts`.
 With no conversation open the detail offers **Start a message**, **Create
 channel**, and **Open contacts**.
 
+## Support channels
+
+Where a deployment has a support desk, every workspace has one team channel,
+"Служба поддержки x {team handle}", with all its members and the support account.
+
+- **Members** open it like any channel. A row under the header counts the people
+  in it and who is online; it opens to the full list. They can write at any time.
+- **People who answer as support** get a third list beside Chats and Contacts,
+  **Support** (`sN.channels.list=support`): one row per workspace with its team
+  name, last message, and unread count. Opening a row shows the same messages the
+  members see, with their authors.
+- Answers go out from the support account, and the composer header says so. A
+  reply that didn't arrive stays in the conversation with **Retry** and
+  **Discard**; Retry never posts it twice.
+- **Reply in thread** on a message answers under it.
+- A new question notifies everyone who answers as support; the notification opens
+  that workspace's conversation.
+- No online or offline mark means the server doesn't know.
+
 ## Deleting a channel
 
 The channel owner can permanently delete their channel, including a direct
