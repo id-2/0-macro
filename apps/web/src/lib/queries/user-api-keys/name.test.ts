@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MAX_USER_API_KEY_NAME_LEN, normalizeUserApiKeyName } from './name';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('normalizeUserApiKeyName', () => {
   it('trims surrounding whitespace', () => {

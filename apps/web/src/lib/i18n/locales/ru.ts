@@ -91,19 +91,26 @@ import searchOperators from './ru/search-operators';
 import searchResults from './ru/search-results';
 import settingsAccount from './ru/settings-account';
 import settingsAgents from './ru/settings-agents';
+import settingsApiKeys from './ru/settings-api-keys';
 import settingsAppearance from './ru/settings-appearance';
 import settingsBilling from './ru/settings-billing';
 import settingsDownloads from './ru/settings-downloads';
 import settingsEmail from './ru/settings-email';
 import settingsIntegrations from './ru/settings-integrations';
 import settingsLanguage from './ru/settings-language';
+import settingsMail from './ru/settings-mail';
 import settingsNativeApp from './ru/settings-native-app';
 import settingsNav from './ru/settings-nav';
 import settingsNavigation from './ru/settings-navigation';
 import settingsNotifications from './ru/settings-notifications';
+import settingsRelay from './ru/settings-relay';
+import settingsRoxMailbox from './ru/settings-rox-mailbox';
 import settingsSearch from './ru/settings-search';
 import settingsShortcuts from './ru/settings-shortcuts';
+import settingsSignature from './ru/settings-signature';
+import settingsTags from './ru/settings-tags';
 import settingsTasks from './ru/settings-tasks';
+import settingsTeam from './ru/settings-team';
 import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
@@ -198,11 +205,18 @@ export default {
   myBots,
   nav,
   settingsAccount,
+  settingsApiKeys,
   settingsAppearance,
+  settingsMail,
   settingsNavigation,
   settingsNotifications,
+  settingsRelay,
+  settingsRoxMailbox,
   settingsSearch,
   settingsShortcuts,
+  settingsSignature,
+  settingsTags,
+  settingsTeam,
   syncedBlock,
   notificationsInbox,
   passwords,
