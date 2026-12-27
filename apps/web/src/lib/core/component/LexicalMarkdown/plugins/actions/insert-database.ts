@@ -1,13 +1,13 @@
 import { toast } from '@core/component/Toast/Toast';
 import { recordMention, untrackMention } from '@core/signal/mention';
 import { isFocusUnclaimed } from '@core/util/unclaimedFocus';
+import { createDatabase } from '@queries/storage/databases';
 import {
   $convertMentionToCard,
   $createAwaitNode,
   $createDocumentMentionNode,
   $isAwaitNode,
 } from '@rox-one/lexical-core';
-import { createDatabase } from '@queries/storage/databases';
 import {
   $createParagraphNode,
   $getNodeByKey,

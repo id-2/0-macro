@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recentListLabels } from './recent-list-labels';
 
-const EMPTY = { entities: [] };
+const EMPTY = { entities: [], groups: undefined };
 const loaded = {
   data: EMPTY,
   error: null,

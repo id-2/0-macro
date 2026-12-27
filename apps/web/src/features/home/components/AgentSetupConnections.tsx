@@ -74,8 +74,13 @@ export function AgentSetupConnections(props: {
           await connectConnector({ key, container: props.container() });
           break;
       }
-    } catch {
-      toast.failure(connectFailureMessage(key, setupCopy().writeFailed));
+    } catch (error) {
+      toast.failure(
+        connectFailureMessage(
+          { error, key, name: provider.label },
+          setupCopy().writeFailed
+        )
+      );
     } finally {
       setBusy(undefined);
     }

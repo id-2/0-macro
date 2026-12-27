@@ -102,14 +102,14 @@ describe('slash menu actions', () => {
     expect(ids(false)).toEqual(['paragraph']);
   });
 
-  it('offers synced blocks only once every open tab can read them', () => {
+  it('offers new kinds of block only once every open tab can read them', () => {
     const withNewBlocks: Action[] = [
       ...actions,
       ...['synced-block', 'callout', 'toggle'].map((id) => ({
         id,
         name: id,
         keywords: [id],
-        category: 'Elements' as const,
+        category: ActionCategory.DATA,
         icon,
         action: run,
       })),

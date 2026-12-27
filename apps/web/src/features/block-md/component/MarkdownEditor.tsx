@@ -90,6 +90,7 @@ import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { onElementConnect } from '@core/util/onElementConnect';
 import { bufToString } from '@core/util/string';
+import { useDocTags } from '@property/tags';
 import type { LoroManager } from '@rox-one/collaboration/collab/manager';
 import {
   $isInlineSearchNode,
@@ -97,7 +98,6 @@ import {
   type PeerIdValidator,
 } from '@rox-one/lexical-core';
 import { Telemetry } from '@rox-one/observability';
-import { useDocTags } from '@property/tags';
 import { EntityType } from '@service-properties/generated/schemas/entityType';
 import { isIOS } from '@solid-primitives/platform';
 import { createCallback } from '@solid-primitives/rootless';
