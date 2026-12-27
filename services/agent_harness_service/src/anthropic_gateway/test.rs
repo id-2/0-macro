@@ -2856,6 +2856,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                     ConfirmSponsorshipRequest {
                         ceiling_micro_usd,
                         ends_at: None,
+                        scope_digest: None,
                     },
                 )
                 .await

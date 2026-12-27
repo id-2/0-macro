@@ -1,5 +1,6 @@
 import type { SponsorshipView } from '@service-scheduled-action/sponsorship';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
 import { describe, expect, it, vi } from 'vitest';
 import { RoutineSponsorshipConsent } from './routine-schedule-settings';
 
@@ -71,8 +72,35 @@ describe('RoutineSponsorshipConsent', () => {
     expect(onConfirm).toHaveBeenCalledWith({
       ceilingMicroUsd: 12_500_000,
       endsAt: undefined,
+      scopeDigest: 'scope-abc',
     });
     expect(onRevoke).not.toHaveBeenCalled();
+  });
+
+  it('keeps the typed ceiling when the routine changed and confirms the terms now shown', () => {
+    const onConfirm = vi.fn();
+    const [view, setView] = createSignal(baseView());
+    render(() => (
+      <RoutineSponsorshipConsent
+        view={view()}
+        pending={false}
+        onConfirm={onConfirm}
+        onRevoke={vi.fn()}
+      />
+    ));
+    fireEvent.input(screen.getByLabelText(/Spending ceiling/i), {
+      target: { value: '12.50' },
+    });
+
+    setView({ ...baseView(), scopeDigest: 'scope-changed' });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Re-confirm sponsorship/i })
+    );
+    expect(onConfirm).toHaveBeenCalledWith({
+      ceilingMicroUsd: 12_500_000,
+      endsAt: undefined,
+      scopeDigest: 'scope-changed',
+    });
   });
 
   it('allows the owner to revoke confirmed consent', () => {

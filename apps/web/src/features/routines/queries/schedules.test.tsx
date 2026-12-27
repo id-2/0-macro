@@ -1,3 +1,4 @@
+import { thrownResultErrorHasCode } from '@core/util/result';
 import { queryClient } from '@queries/client';
 import { connectorKeys } from '@queries/connectors/keys';
 import type { ScheduledAction } from '@service-scheduled-action/generated/schemas';
@@ -11,6 +12,7 @@ import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scheduledActionKeys } from './keys';
 import {
+  useConfirmSponsorshipMutation,
   useCreateScheduleMutation,
   useRunScheduleNowMutation,
   useSchedulesQuery,
@@ -22,8 +24,15 @@ const createSchedule = vi.hoisted(() => vi.fn());
 const runNow = vi.hoisted(() => vi.fn());
 const track = vi.hoisted(() => vi.fn());
 const listSchedules = vi.hoisted(() => vi.fn());
+const confirmSponsorship = vi.hoisted(() => vi.fn());
 vi.mock('@service-scheduled-action/client', () => ({
-  scheduledActionClient: { setEnabled, createSchedule, runNow, listSchedules },
+  scheduledActionClient: {
+    setEnabled,
+    createSchedule,
+    runNow,
+    listSchedules,
+    confirmSponsorship,
+  },
 }));
 vi.mock('@app/lib/analytics', () => ({ analytics: { track } }));
 vi.mock('@queries/client', async () => {
@@ -208,6 +217,38 @@ describe('routine activation', () => {
     await expect(pausing).rejects.toThrow('Routine changed');
     expect(schedules()).toEqual([{ ...routine, claimed }, other]);
   });
+});
+
+it('reads the terms again when the server refuses to confirm outdated ones', async () => {
+  const { queryKey } = scheduledActionKeys.sponsorship({
+    scheduleId: routine.id,
+  });
+  queryClient.setQueryData(queryKey, { scopeDigest: 'shown' });
+  confirmSponsorship.mockResolvedValueOnce(
+    err([{ code: 'CONFLICT', message: 'The routine changed' }])
+  );
+  let confirm!: ReturnType<typeof useConfirmSponsorshipMutation>;
+  function Probe() {
+    confirm = useConfirmSponsorshipMutation();
+    return null;
+  }
+  dispose = render(
+    () => (
+      <QueryClientProvider client={queryClient}>
+        <Probe />
+      </QueryClientProvider>
+    ),
+    document.createElement('div')
+  );
+
+  const refused = await confirm
+    .mutateAsync({
+      scheduleId: routine.id,
+      body: { ceilingMicroUsd: 1_000_000, scopeDigest: 'shown' },
+    })
+    .catch((error: unknown) => error);
+  expect(thrownResultErrorHasCode(refused, 'CONFLICT')).toBe(true);
+  expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
 });
 
 describe('routine analytics', () => {

@@ -64,6 +64,8 @@ export type SponsorshipView = {
 export type ConfirmSponsorshipRequest = {
   ceilingMicroUsd: number;
   endsAt?: string;
+  /** The `scopeDigest` of the view the person agrees to. */
+  scopeDigest?: string;
 };
 
 export type RevokeSponsorshipRequest = {

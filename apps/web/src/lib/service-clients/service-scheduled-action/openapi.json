@@ -5858,6 +5858,10 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Optional expiration timestamp; must be in the future if present."
+          },
+          "scopeDigest": {
+            "type": ["string", "null"],
+            "description": "The `scopeDigest` of the view the person is agreeing to. The routine may have changed\nsince they opened it; then the confirmation is refused. Absent from older clients."
           }
         }
       },

@@ -95,7 +95,10 @@ export function RoutineDetail(props: {
   const source = createRoutineDetailSource(() => props.scheduleId, userId, {
     onError: (title, error) =>
       toast.alert(title, {
-        subtext: runRefusalMessage(error) ?? getErrorMessage(error),
+        subtext:
+          error === undefined
+            ? undefined
+            : (runRefusalMessage(error) ?? getErrorMessage(error)),
       }),
     onDuplicated: (id) => {
       toast.success('Duplicated');
