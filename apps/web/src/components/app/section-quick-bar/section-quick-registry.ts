@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { QuickActionTile, SectionQuickId } from './types';
 
 export type SectionQuickMeta = {
@@ -24,7 +25,7 @@ export const SECTION_QUICK_META: Record<SectionQuickId, SectionQuickMeta> = {
   mail: {
     id: 'mail',
     label: 'Почта',
-    description: 'Новое письмо',
+    description: 'Новое письмо, непрочитанные и избранные',
   },
   agents: {
     id: 'agents',
@@ -86,11 +87,39 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
   mail: [
     {
       id: 'mail-compose',
-      title: 'Написать письмо',
-      description: 'Открыть редактор нового сообщения',
+      get title() {
+        return t('mailView.quickCompose');
+      },
+      get description() {
+        return t('mailView.quickComposeDescription');
+      },
       icon: 'note-pencil',
       tone: 'accent',
       actionKey: 'compose',
+    },
+    {
+      id: 'mail-unread',
+      get title() {
+        return t('mailView.quickUnread');
+      },
+      get description() {
+        return t('mailView.quickUnreadDescription');
+      },
+      icon: 'list-checks',
+      tone: 'success',
+      actionKey: 'filter-unread',
+    },
+    {
+      id: 'mail-favorites',
+      get title() {
+        return t('mailView.quickFavorites');
+      },
+      get description() {
+        return t('mailView.quickFavoritesDescription');
+      },
+      icon: 'star',
+      tone: 'neutral',
+      actionKey: 'open-favorites',
     },
   ],
   agents: [

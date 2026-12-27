@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui';
 import { createEffect, createMemo, For, on, onCleanup, Show } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
@@ -373,7 +374,11 @@ export function CalendarLoadingSkeleton(props: {
   // the calendar's cells.
   return (
     <Show when={targets.length > 0}>
-      <Skeleton.Root label="Loading events" delay={0} class="sr-only">
+      <Skeleton.Root
+        label={t('calendarExtra.loadingEvents')}
+        delay={0}
+        class="sr-only"
+      >
         <For each={targets}>
           {(target) => (
             <Portal mount={target.element}>

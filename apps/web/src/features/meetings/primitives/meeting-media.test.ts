@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeMediaStream,
   fakeMediaAccess,
@@ -7,6 +8,8 @@ import {
   stubMediaStream,
 } from '../tests/fake-media';
 import { createMeetingMedia, type MeetingMediaAccess } from './meeting-media';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 function setup(request: MeetingMediaAccess['request']) {
   return createRoot((dispose) => ({

@@ -46,13 +46,18 @@ import {
   Suspense,
   Switch,
 } from 'solid-js';
+import { EmailAppliedFilters } from './components/EmailAppliedFilters';
 import { EmailFilterDrawer } from './components/EmailFilterDrawer';
 import { EmailHeader, EmailViewBreadcrumbItem } from './components/EmailHeader';
 import { EmailList } from './components/EmailList';
 import { EmailReader, EmailReaderEmpty } from './components/EmailReader';
 import { EmailSearchSuggestionList } from './components/EmailSearchSuggestionList';
 import { EmailSidebar } from './components/EmailSidebar';
-import { canSearchEmailTab } from './constants';
+import {
+  canFilterUnread,
+  canSearchEmailTab,
+  DEFAULT_EMAIL_TAB,
+} from './constants';
 import { focusEmailSearchResults } from './email-search-focus';
 import { EmailViewProvider, useEmailView } from './email-view-context';
 import { EMAIL_SAVED_VIEW_KIND } from './filters/email-saved-view';
@@ -108,7 +113,7 @@ function EmailViewBreadcrumbs(props: ParentProps) {
 function EmailListFallback() {
   return (
     <div class="size-full min-h-0 min-w-0 overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
-      <SoupListSkeleton label="Loading email" />
+      <SoupListSkeleton label={t('mailView.loading')} />
     </div>
   );
 }
@@ -147,6 +152,8 @@ function DesktopEmailPanes(props: {
     selectedThread,
     composing,
     closeThread,
+    setTab,
+    setFilters,
   } = useEmailView();
   // Without the reading pane beside it, an open thread replaces the list.
   useListReturn(() =>
@@ -192,6 +199,17 @@ function DesktopEmailPanes(props: {
     canSearch: () => canSearchEmailTab(state.tab),
   });
 
+  const quickActions = {
+    'filter-unread': () => {
+      const onlyUnread = state.facets.read?.includes('unread') ?? false;
+      if (!canFilterUnread(state.tab)) setTab(DEFAULT_EMAIL_TAB);
+      setFilters({
+        facets: { ...state.facets, read: onlyUnread ? [] : ['unread'] },
+      });
+    },
+    'open-favorites': () => setTab('favorites'),
+  };
+
   const listColumn = (beside?: 'reader') => (
     <>
       <ViewTour tour={emailTour} />
@@ -214,7 +232,11 @@ function DesktopEmailPanes(props: {
         )}
       </Show>
       <ViewShell.Content class="flex flex-col">
-        <SectionQuickBar sectionId="mail" class="shrink-0" />
+        <SectionQuickBar
+          sectionId="mail"
+          class="shrink-0"
+          actions={quickActions}
+        />
         <div class="min-h-0 flex-1">{props.list}</div>
       </ViewShell.Content>
     </>
@@ -491,7 +513,7 @@ function EmailViewRoot() {
     focusEmailSearchResults(panel, listElement());
 
   onMount(() => {
-    panel.handle.setDisplayName('Email');
+    panel.handle.setDisplayName(t('viewMenus.mail'));
     panel.handle.updateMeta?.({ splitPanelLayout: 'composable' });
   });
 
@@ -532,6 +554,7 @@ function EmailViewRoot() {
       <Match when={true}>
         <div class="flex size-full min-h-0 min-w-0 flex-col">
           <EmailSavedViewWarning />
+          <EmailAppliedFilters />
           <div class="min-h-0 flex-1">
             <Suspense fallback={<EmailListFallback />}>
               <TraceFlow

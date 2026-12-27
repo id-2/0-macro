@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { slugBotHandle, validateBotForm } from '../botForm';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('bot form', () => {
   it('turns a display name into a valid mention handle', () => {

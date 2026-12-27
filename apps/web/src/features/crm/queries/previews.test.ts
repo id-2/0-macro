@@ -1,12 +1,15 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CrmPreviews } from '@service-storage/generated/schemas/crmPreviews';
 import type { CrmPreviewsRequest } from '@service-storage/generated/schemas/crmPreviewsRequest';
 import { err, ok } from 'neverthrow';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   canonicalRecordId,
   fetchCrmRecordPreviews,
   MAX_PREVIEW_IDS,
 } from './previews';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const COMPANY_NAMED = '019a0000-0000-7000-8000-000000000001';
 const COMPANY_DOMAIN = '019a0000-0000-7000-8000-000000000002';

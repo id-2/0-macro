@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import ArchiveIcon from '@icon/system/regular/archive.svg';
 import UndoIcon from '@icon/system/regular/arrow-u-up-left.svg';
@@ -69,8 +70,7 @@ function VisibilityControl(props: RecordVisibilityActionProps) {
   const [failed, setFailed] = createSignal(false);
   const [submitting, setSubmitting] = createSignal(false);
   const permissionHintId = createUniqueId();
-  const permissionHint =
-    'Ask a team admin or owner to archive or restore this record.';
+  const permissionHint = t('crmExtra.visibilityPermission');
   let alive = true;
   let button: HTMLButtonElement | undefined;
   // Read when the change starts: a pending button is disabled and drops focus.
@@ -114,7 +114,8 @@ function VisibilityControl(props: RecordVisibilityActionProps) {
       pane?.focus({ preventScroll: true });
     });
   });
-  const label = () => (props.hidden ? 'Restore' : 'Archive');
+  const label = () =>
+    props.hidden ? t('crmExtra.restore') : t('crmExtra.archive');
   const pending = () => props.pending || submitting();
   // An icon button names itself in a tooltip; a labelled one reads as text.
   const tooltip = () => {
@@ -124,7 +125,22 @@ function VisibilityControl(props: RecordVisibilityActionProps) {
   const chip = () => props.hidden && !props.labelled;
   const text = () => {
     if (chip()) return label();
-    return `${label()} ${props.kind === 'company' ? 'company' : 'person'}`;
+    if (props.kind === 'company')
+      return props.hidden
+        ? t('crmExtra.restoreCompany')
+        : t('crmExtra.archiveCompany');
+    return props.hidden
+      ? t('crmExtra.restorePerson')
+      : t('crmExtra.archivePerson');
+  };
+  const confirmTitle = () => {
+    if (props.kind === 'company')
+      return props.hidden
+        ? t('crmExtra.restoreCompanyTitle')
+        : t('crmExtra.archiveCompanyTitle');
+    return props.hidden
+      ? t('crmExtra.restorePersonTitle')
+      : t('crmExtra.archivePersonTitle');
   };
   const submit = () => {
     if (!props.canManage || pending() || props.parentPending) return;
@@ -202,7 +218,7 @@ function VisibilityControl(props: RecordVisibilityActionProps) {
       </Show>
       <Show when={failed() && !confirming()}>
         <span role="alert" class="text-xs text-failure">
-          Could not restore. Try again.
+          {t('crmExtra.restoreFailed')}
         </span>
       </Show>
       <ConfirmDialog
@@ -219,11 +235,13 @@ function VisibilityControl(props: RecordVisibilityActionProps) {
         }}
         title={
           props.hidden && props.parentArchived
-            ? 'Restore the company first'
-            : `${label()} ${props.kind === 'company' ? 'company' : 'person'}?`
+            ? t('crmExtra.restoreCompanyFirst')
+            : confirmTitle()
         }
         confirmLabel={
-          props.hidden && props.parentArchived ? 'Open company' : label()
+          props.hidden && props.parentArchived
+            ? t('crmExtra.openCompany')
+            : label()
         }
         pending={pending()}
         onConfirm={() => {
@@ -239,13 +257,10 @@ function VisibilityControl(props: RecordVisibilityActionProps) {
               when={props.hidden}
               fallback={
                 <>
-                  Archive <span class="font-medium text-ink">{props.name}</span>{' '}
-                  for your team. The record and its history are kept, and you
-                  can restore it later.
+                  {t('crmExtra.archiveBody', { name: props.name })}
                   <Show when={props.kind === 'company'}>
                     {' '}
-                    All of its people will also be archived, and team email
-                    syncing will be turned off.
+                    {t('crmExtra.archiveBodyPeople')}
                   </Show>
                 </>
               }
@@ -254,26 +269,20 @@ function VisibilityControl(props: RecordVisibilityActionProps) {
                 when={props.parentArchived}
                 fallback={
                   <>
-                    Restore{' '}
-                    <span class="font-medium text-ink">{props.name}</span> to
-                    your team's visible CRM lists.
+                    {t('crmExtra.restoreBody', { name: props.name })}
                     <Show when={props.kind === 'company'}>
                       {' '}
-                      All of its people will also be restored, including people
-                      archived individually. Email syncing resumes unless a
-                      company domain is blocked for the team.
+                      {t('crmExtra.restoreBodyPeople')}
                     </Show>
                   </>
                 }
               >
-                This person is archived with their company. Open the company to
-                review and confirm restoring it and all its people. Email
-                syncing resumes unless a company domain is blocked for the team.
+                {t('crmExtra.archivedPersonParent')}
               </Show>
             </Show>
             <Show when={failed()}>
               <p role="alert" class="mt-3 text-failure">
-                Could not save the change. Try again or cancel.
+                {t('crmExtra.changeRetryOrCancel')}
               </p>
             </Show>
           </>

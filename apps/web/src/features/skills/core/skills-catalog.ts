@@ -310,6 +310,8 @@ export type BindingTarget = {
   kind: SkillBindingTargetKind;
   id: string;
   name: string;
+  /** It runs outside Rox, where nothing reads the skills pinned to it. */
+  ignoresPins?: boolean;
 };
 
 /** The name of what a binding points at; undefined when it isn't in the lists. */
@@ -322,7 +324,24 @@ export function bindingTargetName(
   )?.name;
 }
 
-/** The items of one kind that are not bound to the skill yet, by name. */
+/**
+ * Whether a pin does nothing: no runtime reads a teammate's pins, or those of
+ * an agent that runs outside Rox.
+ */
+export function isBindingIgnored(
+  binding: Pick<SkillBindingRecord, 'targetKind' | 'targetId'>,
+  targets: readonly BindingTarget[]
+): boolean {
+  return (
+    binding.targetKind === 'teammate' ||
+    targets.some(
+      ({ kind, id, ignoresPins }) =>
+        ignoresPins && kind === binding.targetKind && id === binding.targetId
+    )
+  );
+}
+
+/** The items of one kind a skill can still be pinned to, by name. */
 export function unboundTargets(
   targets: readonly BindingTarget[],
   kind: SkillBindingTargetKind,
@@ -332,6 +351,7 @@ export function unboundTargets(
     .filter(
       (target) =>
         target.kind === kind &&
+        !target.ignoresPins &&
         !bindings.some(
           (binding) =>
             binding.targetKind === kind && binding.targetId === target.id

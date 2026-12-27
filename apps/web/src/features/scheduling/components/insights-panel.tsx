@@ -115,6 +115,7 @@ function Metric(props: {
   lowerIsBetter?: boolean;
 }) {
   const improved = () =>
+    props.previous !== 0 &&
     props.value !== props.previous &&
     (props.lowerIsBetter
       ? props.value < props.previous
@@ -135,8 +136,10 @@ function Metric(props: {
       </div>
       <p class="text-2xl font-medium tracking-tight tabular-nums">
         {Number.isInteger(props.value)
-          ? props.value.toLocaleString()
-          : props.value.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+          ? props.value.toLocaleString(formatLocale())
+          : props.value.toLocaleString(formatLocale(), {
+              maximumFractionDigits: 1,
+            })}
         <Show when={props.unit}>
           <span class="ml-1 text-base font-normal text-ink-muted">
             {props.unit}
@@ -144,16 +147,31 @@ function Metric(props: {
         </Show>
       </p>
       <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-        <span
-          class="rounded px-1.5 py-0.5 font-medium tabular-nums"
-          classList={{
-            'bg-success-bg text-success-ink': improved(),
-            'bg-surface-2 text-ink-muted': !improved(),
-          }}
+        <Show
+          when={insightComparison(props.value, props.previous)}
+          fallback={
+            <span
+              aria-description={t('schedulingExtra.comparisonUnavailableWhy')}
+            >
+              {t('schedulingExtra.comparisonUnavailable')}
+            </span>
+          }
         >
-          {insightComparison(props.value, props.previous)}
-        </span>
-        <span>{t('scheduling.fromLastPeriod')}</span>
+          {(comparison) => (
+            <>
+              <span
+                class="rounded px-1.5 py-0.5 font-medium tabular-nums"
+                classList={{
+                  'bg-success-bg text-success-ink': improved(),
+                  'bg-surface-2 text-ink-muted': !improved(),
+                }}
+              >
+                {comparison()}
+              </span>
+              <span>{t('scheduling.fromLastPeriod')}</span>
+            </>
+          )}
+        </Show>
       </div>
     </div>
   );
@@ -559,7 +577,7 @@ export function InsightsPanel(props: {
                 disabled={!canDownload()}
               >
                 <DownloadIcon class="size-4" />
-                Download
+                {t('schedulingExtra.download')}
               </Button>
               {filters()}
             </div>

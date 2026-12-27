@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import EmptyStateEmailGraphic from '@design/empty-state-email.svg';
 import { Tabs } from '@ui';
 import { createSignal, Match, Switch } from 'solid-js';
@@ -29,13 +30,24 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
     mail.block
   );
 
+  const emptyTitle = () => {
+    const signal = signalView() === 'signal';
+    if (view() === 'me')
+      return signal
+        ? t('crmExtra.noSignalContactMe')
+        : t('crmExtra.noEmailsContactMe');
+    return signal
+      ? t('crmExtra.noSignalContact')
+      : t('crmExtra.noEmailsContact');
+  };
+
   return (
     <RecordSection
-      title="Emails"
+      title={t('crmExtra.emails')}
       search={search()}
       onSearchChange={setSearch}
       createAction={{
-        label: 'New email',
+        label: t('crmExtra.newEmail'),
         onClick: () => crm.openEmailComposer(email()),
       }}
       actions={
@@ -49,23 +61,23 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
           }}
         >
           <Tabs
-            aria-label="Email importance"
+            aria-label={t('crmExtra.emailImportance')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'signal', label: 'Signal' },
-              { value: 'all', label: 'All' },
+              { value: 'signal', label: t('crmExtra.signal') },
+              { value: 'all', label: t('crmExtra.all') },
             ]}
             value={signalView()}
             onChange={setSignalView}
           />
           <Tabs
-            aria-label="Email inboxes"
+            aria-label={t('crmExtra.emailInboxes')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'team', label: 'Team' },
-              { value: 'me', label: 'Me' },
+              { value: 'team', label: t('crmExtra.team') },
+              { value: 'me', label: t('crmExtra.me') },
             ]}
             value={view()}
             onChange={setView}
@@ -83,10 +95,10 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
             fallback={
               <CrmListEmpty
                 graphic={EmptyStateEmailGraphic}
-                title={`No ${signalView() === 'signal' ? 'signal emails' : 'emails'} with this contact ${view() === 'me' ? 'in your inbox' : 'yet'}.`}
-                description="Email this contact to start a conversation."
+                title={emptyTitle()}
+                description={t('crmExtra.emailThisContact')}
                 action={{
-                  label: 'New email',
+                  label: t('crmExtra.newEmail'),
                   onClick: () => crm.openEmailComposer(email()),
                 }}
               />
@@ -95,13 +107,13 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
             <Match when={mail.block() === 'archived'}>
               <CrmListEmpty
                 graphic={EmptyStateEmailGraphic}
-                title="Emails are hidden while this person is archived."
+                title={t('crmExtra.emailsArchivedPerson')}
               />
             </Match>
             <Match when={mail.block() === 'syncOff'}>
               <CrmListEmpty
                 graphic={EmptyStateEmailGraphic}
-                title="Email sync is disabled for this person's company."
+                title={t('crmExtra.emailSyncOffPerson')}
               />
             </Match>
           </Switch>

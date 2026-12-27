@@ -14,7 +14,7 @@ import { CallJoinPreview } from './call/CalendarCallPresentation';
 interface EventContentProps {
   event: CalendarEvent;
   renderProps: {
-    event: { allDay: boolean };
+    event: { allDay: boolean; classNames?: readonly string[] };
     view: { type: string };
     timeText: string;
   };
@@ -51,6 +51,9 @@ export function EventContent(props: EventContentProps) {
     !isRenderedAllDay() && props.renderProps.view.type === 'timeGridDay';
   const selfResponseStatus = () =>
     props.event.attendees.find((attendee) => attendee.isSelf)?.responseStatus;
+  /** The composer's unsaved block, styled by the same class in calendar.css. */
+  const isDraft = () =>
+    props.renderProps.event.classNames?.includes('calendar-composer-preview');
   const everyoneElseDeclined = () => hasEveryoneElseDeclined(props.event);
   const usesSingleLineLayout = () => {
     const duration =
@@ -110,11 +113,16 @@ export function EventContent(props: EventContentProps) {
           <Show when={everyoneElseDeclined()}>
             <span
               role="img"
-              aria-label="Everyone else declined"
-              title="Everyone else declined"
+              aria-label={t('calendarExtra.everyoneDeclined')}
+              title={t('calendarExtra.everyoneDeclined')}
               class="calendar-event-everyone-declined-indicator flex size-2.5 shrink-0 items-center justify-center rounded-[2px]"
             >
               <ExclamationIcon aria-hidden="true" class="size-2" />
+            </span>
+          </Show>
+          <Show when={isDraft()}>
+            <span class="calendar-event-draft-tag shrink-0 rounded-sm border border-current border-dashed px-1 text-xxs leading-tight">
+              {t('calendarExtra.draftTag')}
             </span>
           </Show>
           <span

@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { mediaPlugin } from '@core/component/LexicalMarkdown/plugins/media';
 import { staticFileIdEndpoint } from '@core/constant/servers';
 import { $dfs } from '@lexical/utils';
@@ -6,9 +7,11 @@ import { $isImageNode, $isVideoNode } from '@rox-one/lexical-core';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import type { LexicalEditor } from 'lexical';
 import type { ComponentProps } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createEmailEditor } from '../tests/editor';
 import { EmailComposeToolbar } from './compose-toolbar';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const uploads = vi.hoisted(() => [] as PromiseWithResolvers<string>[]);
 vi.mock('@core/util/uploadFile', () => ({

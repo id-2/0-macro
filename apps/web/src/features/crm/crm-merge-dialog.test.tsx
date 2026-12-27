@@ -1,8 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import type { ParentProps } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { MergeRecordType } from './core/merge';
 import { CrmMergeModal } from './crm-merge-dialog';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const state = vi.hoisted(() => ({
   allowed: true,

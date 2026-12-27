@@ -1,11 +1,14 @@
 import { normalizeFacetSelection } from '@app/features/soup/filters/facets/selection';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EmailListFilters } from '../email-view-context';
 import type { EmailTab, EmailViewState } from '../types';
 import { emailTabFilterState } from './email-saved-view';
 import { useEmailFilters } from './use-email-filters';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   view: undefined as unknown,

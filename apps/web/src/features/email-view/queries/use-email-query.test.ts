@@ -1,4 +1,5 @@
 import type { LocalDraft } from '@app/features/email-compose/core/local-draft';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { EmailEntity } from '@entity/types/entity';
 import {
   emailFolderWrite,
@@ -9,10 +10,18 @@ import type { useSearchSoupQuery } from '@queries/soup/search';
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
 import { batch, createEffect, createRoot, createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { EmailTab } from '../types';
 import {
-  EMPTY_PAGES_LOAD_MORE_LABEL,
+  emptyPagesLoadMoreLabel,
   MAX_PAGES_PER_LOAD,
 } from './advance-empty-pages';
 import { buildEmailSoupInput } from './email-query';
@@ -22,6 +31,8 @@ import {
   type EmailDataSourceItem,
   useEmailDataSource,
 } from './use-email-query';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const localDrafts = vi.hoisted(() => ({ read: (): LocalDraft[] => [] }));
 // A test can swap in signals for the label list.
@@ -1134,7 +1145,7 @@ describe('Email list query transitions', () => {
     await vi.waitFor(() =>
       expect(root.source.items().at(-1)).toMatchObject({
         kind: 'load-more',
-        label: EMPTY_PAGES_LOAD_MORE_LABEL,
+        label: emptyPagesLoadMoreLabel(),
       })
     );
     expect(root.searchNext).toHaveBeenCalledTimes(MAX_PAGES_PER_LOAD);

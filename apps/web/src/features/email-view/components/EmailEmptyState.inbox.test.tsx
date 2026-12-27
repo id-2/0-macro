@@ -52,6 +52,8 @@ vi.mock('../email-view-context', () => ({
     },
     parsedSearch: () => ({ query: fixture.search }),
     filtersChanged: () => fixture.filtered,
+    inboxOptions: () =>
+      fixture.links.map((link) => ({ id: link.id, label: link.id })),
   }),
 }));
 vi.mock('@ui', () => ({

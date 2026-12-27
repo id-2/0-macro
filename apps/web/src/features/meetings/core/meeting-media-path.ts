@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type {
   CallMediaPath,
   CallSessionConnectMetadata,
@@ -56,6 +57,6 @@ export function meetingConnectMetadata(
   return {
     nativeCallKey: meetingNativeCallKey(call.callId),
     // The system call screen shows the key when there is no title.
-    channelTitle: call.title.trim() || 'Call',
+    channelTitle: call.title.trim() || t('meetings.call'),
   };
 }

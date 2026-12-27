@@ -17,7 +17,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createLabelCollapse } from '@core/signal/create-label-collapse';
 import { Tabs } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
-import { createSignal, onCleanup, Show } from 'solid-js';
+import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
 import { composeEmail } from '../compose-email';
 import {
   canSearchEmailTab,
@@ -97,10 +97,15 @@ export function EmailViewBreadcrumbItem() {
               />
             </Show>
             <span class="truncate @max-[720px]/view-shell:hidden">
-              {tabTitle()}
+              {item.isActive() || !inboxSelected()
+                ? tabTitle()
+                : t('mailView.folderWithTab', {
+                    folder: tabTitle(),
+                    tab: emailShownViewTitle(shownTab()),
+                  })}
             </span>
             <span class="hidden @max-[720px]/view-shell:inline">
-              {inboxSelected() ? 'Inbox' : 'Email'}
+              {inboxSelected() ? t('viewMenus.inbox') : t('viewMenus.mail')}
             </span>
           </>
         );
@@ -159,12 +164,21 @@ export function EmailHeader(props: EmailHeaderProps) {
     watchContent: true,
   });
   // Icons only when the labels go: the tabs show an option's icon beside its label.
-  const inboxTabs = () =>
+  // The open tab also carries its icon, so its state does not rest on the fill
+  // alone. Getters keep each option's identity, so switching keeps the focus.
+  const inboxTabs = createMemo(() =>
     EMAIL_INBOX_TAB_IDS.filter(isVisible).map((id) => ({
       value: id,
-      label: EMAIL_TAB_LABELS[id],
-      icon: collapsed('tabs') ? EMAIL_TAB_ICONS[id] : undefined,
-    }));
+      get label() {
+        return EMAIL_TAB_LABELS[id];
+      },
+      get icon() {
+        return collapsed('tabs') || state.tab === id
+          ? EMAIL_TAB_ICONS[id]
+          : undefined;
+      },
+    }))
+  );
 
   useViewTabHotkeys<EmailTab>({
     scopeId: panel.splitHotkeyScope,
@@ -192,7 +206,7 @@ export function EmailHeader(props: EmailHeaderProps) {
     scopeId: panel.splitHotkeyScope,
     enabled: panel.isPanelActive,
     filter: {
-      description: 'Filter email',
+      description: t('mailView.filterEmail'),
       condition: () => state.tab !== 'scheduled',
       run: () => {
         setFilterOpen(true);
@@ -223,7 +237,9 @@ export function EmailHeader(props: EmailHeaderProps) {
           >
             <Show
               when={props.tabOnly}
-              fallback={<ViewBreadcrumbs.Outlet aria-label="Email location" />}
+              fallback={
+                <ViewBreadcrumbs.Outlet aria-label={t('mailView.location')} />
+              }
             >
               <h2 class="flex min-w-0 items-center gap-2 px-1 text-sm font-medium text-ink">
                 <Show when={savedViewActive()}>
@@ -249,7 +265,7 @@ export function EmailHeader(props: EmailHeaderProps) {
                 setInboxTabsElement(element);
                 tourTarget(EMAIL_TOUR.signalNoise)(element);
               }}
-              aria-label="Inbox view"
+              aria-label={t('mailView.inboxViews')}
               size="md"
               class="shrink-0"
               iconOnly={collapsed('tabs')}
@@ -273,7 +289,7 @@ export function EmailHeader(props: EmailHeaderProps) {
         </Show>
         <div class="contents @max-[640px]/split-header:hidden">
           <ViewCreateButton
-            aria-label="New email"
+            aria-label={t('mailView.newEmail')}
             onClick={() => composeEmail(openWithSplit, state.inboxIds)}
           />
         </div>
@@ -281,7 +297,7 @@ export function EmailHeader(props: EmailHeaderProps) {
       <Show when={canSearch()}>
         <ListHeaderSearch
           ref={searchTarget}
-          label="Search email"
+          label={t('emailViews.searchEmail')}
           placeholder={t('emailViews.searchAllMail')}
           value={state.search}
           onValueChange={(search) => setState('search', search)}
