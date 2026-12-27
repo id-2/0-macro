@@ -45,7 +45,7 @@
 | `macro-access`, `macro-api` | `apps/web/*`, `packages/sdk/*` | имена заголовков доступа в описаниях API; клиенты их уже отправляют |
 | `macro-agent` | `.agents/*`, `crates/*`, `docs/*`, `nix/macro-box/*`, `packages/*` | имя службы агента внутри MicroVM и её файлов запуска |
 | `macro-code` | `crates/*` | имя заголовка `x-macro-code-execution` в загрузчике Deno |
-| `macro-box` | `checks/*`, `crates/*`, `docs/*`, `nix/hosts/*`, `nix/macro-box/*`, `packages/*`, `services/*`, `tooling/*` | имя подсистемы MicroVM, которая в дереве и на машинах до сих пор называется `macro-box` |
+| `macro-box` | `checks/*`, `crates/*`, `docs/*`, `nix/hosts/*`, `postmortems/*`, `nix/macro-box/*`, `packages/*`, `services/*`, `tooling/*` | имя подсистемы MicroVM, которая в дереве и на машинах до сих пор называется `macro-box` |
 | `macro-lifecycle` | `crates/*`, `docs/*`, `infra/local/*`, `infra/openbao/*` | имена политик жизненного цикла секретов OpenBao |
 | `macro-audit` | `crates/*`, `infra/local/*`, `infra/openbao/*` | имена аудита в спецификации и в сценариях OpenBao |
 | `macro-generated` | `crates/*`, `tooling/*` | английское «macro-generated» о типах, порождённых макросом, а не о продукте |
