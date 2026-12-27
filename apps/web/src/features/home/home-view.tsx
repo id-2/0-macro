@@ -8,18 +8,13 @@ import {
 import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
-import { FeedDockPanel } from '@app/features/feed/FeedDockPanel';
 import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage } from '@app/lib/i18n';
-import {
-  createSearchParams,
-  SplitRouter,
-  useNavigate,
-} from '@app/lib/split-router';
+import { createSearchParams, SplitRouter } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
-import { feedRoute, homeCalendarRoute } from '@app/routes/routes';
+import { homeCalendarRoute } from '@app/routes/routes';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
@@ -49,7 +44,9 @@ import {
 import { Skeleton } from '@ui';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { createMemo, For, onMount, Show, Suspense } from 'solid-js';
+import { conversationState } from '../agents-view/core/conversation-state';
 import { HomeBentoView } from './bento/HomeBentoView';
+import { recentListLabels } from './bento/recent-list-labels';
 import type { RecentSessionItem } from './bento/widgets/AskRoxAndSessionsRow';
 import type { DenseWidgetItem } from './bento/widgets/OperationalWidgets';
 import { HomeChatStart } from './components/HomeChatStart';
@@ -388,7 +385,6 @@ function formatShortAge(value: EntityData['updatedAt']): string | undefined {
 
 function HomeBentoConnected() {
   const layout = useSplitLayout();
-  const navigate = useNavigate();
   const userId = useUserId();
   const roster = createAgentRosterSource();
   const { setDraft } = createPersistedComposerDraft(
@@ -415,7 +411,10 @@ function HomeBentoConnected() {
       'home-open-entity'
     );
 
-  const liveEntities = createMemo(() => recentSoup.data?.entities ?? []);
+  // The list isn't readable while its first request is pending.
+  const liveEntities = createMemo(() =>
+    recentSoup.isPending ? [] : (recentSoup.data?.entities ?? [])
+  );
 
   /** A widget's newest entities of its kind, each opening on click. */
   const widgetItems = (
@@ -492,19 +491,24 @@ function HomeBentoConnected() {
       .slice(0, 8)
   );
 
-  const activeAgentsCount = createMemo(
-    () =>
-      liveEntities().filter((e) => e.type === 'agent_session').length ||
-      roster.roster().length
+  const listLabels = createMemo(() => recentListLabels(recentSoup));
+  const workingAgents = createMemo(() =>
+    listLabels().pending
+      ? undefined
+      : liveEntities().filter(
+          (entity) =>
+            entity.type === 'agent_session' &&
+            conversationState(entity.status, entity.turnState) === 'working'
+        ).length
   );
 
   return (
     <HomeBentoView
       statusMetrics={{
-        roxdOnline: true,
-        activeAgents: activeAgentsCount(),
-        syncLabel: recentSoup.isFetching ? 'Обновление…' : 'Синхронизировано',
+        workingAgents: workingAgents(),
+        syncLabel: listLabels().sync,
       }}
+      pendingLabel={listLabels().pending}
       recentSessions={recentSessions()}
       driveItems={driveItems()}
       chatItems={chatItems()}
@@ -514,38 +518,16 @@ function HomeBentoConnected() {
       crmItems={crmItems()}
       calendarItems={calendarItems()}
       onOpenSection={openSection}
-      onRunShortcut={(item) => {
-        const combo = item.keys.join('');
-        if (combo === '⌘J') {
-          const el = document.querySelector<HTMLTextAreaElement>(
-            '[data-testid="ask-rox-input"]'
-          );
-          el?.focus();
-          return;
-        }
-        if (combo === '⌘1') openSection('home');
-        else if (combo === '⌘2') openSection('documents');
-        else if (combo === '⌘3') openSection('channels');
-        else if (combo === 'GT') openSection('tasks');
-        else if (combo === '⌘K') {
-          window.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'k', metaKey: true })
-          );
-        }
-      }}
       onOpenSession={(session) => {
         const entity = sessionEntities().find(({ id }) => id === session.id);
         if (entity) openEntity(entity);
       }}
-      onAskRoxSubmit={(payload) => {
-        const fullPrompt = payload.prompt.trim();
-        if (!fullPrompt) return;
-
+      onAskRoxSubmit={(prompt) => {
         const firstAgent = roster.roster()[0];
         if (firstAgent) {
           const id = startPendingSession({
             botId: firstAgent.botId,
-            prompt: fullPrompt,
+            prompt,
             userId: userId(),
             submitSurface: 'home',
           });
@@ -558,7 +540,7 @@ function HomeBentoConnected() {
 
         // Preserve user's prompt in the shared Home composer draft when no
         // agent runtime is ready yet instead of discarding it.
-        setDraft(fullPrompt);
+        setDraft(prompt);
         openSection('agents');
       }}
       renderActivityDock={() => (
@@ -566,7 +548,7 @@ function HomeBentoConnected() {
           when={activityItems().length > 0}
           fallback={
             <div class="py-3 text-[11px] text-ink-extra-muted">
-              Пока нет активности
+              {listLabels().pending ?? 'Пока нет активности'}
             </div>
           }
         >
@@ -589,16 +571,6 @@ function HomeBentoConnected() {
             </For>
           </div>
         </Show>
-      )}
-      renderNewsDock={() => (
-        <FeedDockPanel
-          onOpenFullFeed={() => {
-            fireAndForget(
-              navigate({ route: feedRoute, params: {} }),
-              'home-open-feed'
-            );
-          }}
-        />
       )}
     />
   );
