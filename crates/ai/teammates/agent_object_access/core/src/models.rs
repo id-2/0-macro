@@ -51,7 +51,7 @@ impl ObjectKind {
     pub fn metadata_fields(self) -> &'static [&'static str] {
         match self {
             Self::EmailMessage => &["id", "type", "date", "labels", "has_attachments"],
-            Self::Document => &["id", "type", "updated_at", "size"],
+            Self::Document => &["id", "type", "updated_at"],
         }
     }
 }
@@ -467,6 +467,10 @@ pub struct AccessRequest {
     pub task: Uuid,
     /// Why, in the agent's words; untrusted, never logged.
     pub reason: String,
+    /// [`crate::contents::digest`] of the document text `fragment` selected
+    /// when the agent asked. A range names positions, so an edit could put
+    /// other text under one the person approved.
+    pub fragment_digest: Option<Vec<u8>>,
     /// Stored status; see [`Self::status_at`].
     pub status: RequestStatus,
     /// When it was answered.

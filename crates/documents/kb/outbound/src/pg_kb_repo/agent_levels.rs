@@ -4,9 +4,9 @@
 
 use std::collections::HashSet;
 
-use entity_access_outbound::documents_withheld_from_agent;
+use entity_access_outbound::{documents_withheld_from_agent, refuse_document_to_agent};
 use kb_core::models::{KbError, KbRecordDetail, KbRecordSummary};
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use uuid::Uuid;
 
 use super::PgKbRepo;
@@ -16,6 +16,13 @@ fn stored_id(id: &str) -> String {
     Uuid::parse_str(id).map_or_else(|_| id.to_owned(), |id| id.to_string())
 }
 
+/// `user_id` when it names an agent. Every agent account has a well-formed
+/// user id, so an id that is not one names no agent.
+fn agent(user_id: &str) -> Option<RoxUserId<Lowercase<'_>>> {
+    let user = RoxUserId::parse_from_str(user_id).ok()?.lowercase();
+    user.is_agent_account().then_some(user)
+}
+
 impl PgKbRepo {
     /// Whether each of `ids` is withheld from `user_id`; a person has none.
     async fn withheld(
@@ -23,12 +30,7 @@ impl PgKbRepo {
         user_id: &str,
         ids: impl Iterator<Item = &str>,
     ) -> Result<HashSet<String>, KbError> {
-        // Every agent account has a well-formed user id, so an id that is not
-        // one names no agent.
-        let Some(user) = RoxUserIdStr::parse_from_str(user_id)
-            .ok()
-            .filter(|user| user.is_agent_account())
-        else {
+        let Some(user) = agent(user_id) else {
             return Ok(HashSet::new());
         };
         let ids: Vec<String> = ids.map(stored_id).collect();
@@ -38,18 +40,20 @@ impl PgKbRepo {
         Ok(withheld.into_keys().collect())
     }
 
-    /// Answers as for a missing record when its owner keeps it from `user_id`.
+    /// Answers as for a missing record when its owner keeps it from
+    /// `user_id`, and logs that for the owner.
     pub(super) async fn refuse_withheld(
         &self,
         user_id: &str,
         document_id: &str,
     ) -> Result<(), KbError> {
-        let withheld = self.withheld(user_id, std::iter::once(document_id)).await?;
-        if withheld.is_empty() {
-            Ok(())
-        } else {
-            Err(KbError::NotFound)
-        }
+        let Some(user) = agent(user_id) else {
+            return Ok(());
+        };
+        let withheld = refuse_document_to_agent(&self.pool, &user, &stored_id(document_id))
+            .await
+            .map_err(anyhow::Error::from)?;
+        withheld.map_or(Ok(()), |_| Err(KbError::NotFound))
     }
 
     /// Leaves out the records kept from `user_id`. Being found says something

@@ -2,10 +2,13 @@
 //! task scoping, the external model flag and the denial log.
 use super::*;
 use agent_object_access_core::{
+    contents::{AgentTasks, ObjectContents, ObjectMetadata},
     models::{CharRange, Decision, EmailPart, Need},
     service::{AgentObjectAccess, NewAccessRequest},
 };
 use rox_db_migrator::ROX_DB_MIGRATIONS;
+
+mod read_requested;
 
 async fn person(pool: &PgPool, email: &str) -> RoxUserIdStr<'static> {
     let account = Uuid::now_v7();
@@ -29,6 +32,44 @@ async fn person(pool: &PgPool, email: &str) -> RoxUserIdStr<'static> {
     .await
     .expect("user");
     user(id).expect("fixture")
+}
+
+/// Every object is the owner's and has text; every task is the agent's.
+struct Anything;
+
+#[async_trait]
+impl ObjectContents for Anything {
+    async fn metadata(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: &ObjectRef,
+    ) -> Result<Option<ObjectMetadata>, AccessError> {
+        Ok(Some(ObjectMetadata::default()))
+    }
+
+    async fn text(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: &ObjectRef,
+    ) -> Result<Option<String>, AccessError> {
+        Ok(Some("text".into()))
+    }
+
+    async fn attachment_text(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: &ObjectRef,
+        _: &str,
+    ) -> Result<Option<String>, AccessError> {
+        Ok(Some("text".into()))
+    }
+}
+
+#[async_trait]
+impl AgentTasks for Anything {
+    async fn works_on(&self, _: &RoxUserIdStr<'_>, _: Uuid) -> Result<bool, AccessError> {
+        Ok(true)
+    }
 }
 
 struct Fixture {
@@ -150,13 +191,21 @@ async fn approved_fragment_reads_only_within_its_task(pool: PgPool) {
 
     let request = fixture
         .access
-        .request(fixture.ask(&message, task, AccessLevel::ReadFragment))
+        .request(
+            fixture.ask(&message, task, AccessLevel::ReadFragment),
+            &Anything,
+            &Anything,
+        )
         .await
         .expect("request");
     assert_eq!(
         fixture
             .access
-            .request(fixture.ask(&message, task, AccessLevel::ReadFragment))
+            .request(
+                fixture.ask(&message, task, AccessLevel::ReadFragment),
+                &Anything,
+                &Anything,
+            )
             .await
             .unwrap_err(),
         AccessError::Conflict

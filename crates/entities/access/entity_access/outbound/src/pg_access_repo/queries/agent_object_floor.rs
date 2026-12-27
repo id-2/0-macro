@@ -1,5 +1,9 @@
 //! What a person withheld from an agent: the standing levels of
-//! `agent_object_access` below `read_content`.
+//! `agent_object_access` below `read_content`, and content an external model
+//! may not see. Whatever an agent opens enters its conversation, and every
+//! agent's model is external today, so content without that permission is
+//! withheld here, where it would be read. An executor that keeps content
+//! inside Rox would make this depend on where the agent runs.
 //!
 //! A share says who may open an object. A person may still keep an object
 //! shared with an agent closed to it, so an agent's access is its share only
@@ -9,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use agent_object_access_core::models::{AccessLevel as AgentLevel, ObjectKind};
+use agent_object_access_core::models::{AccessLevel as AgentLevel, DenyReason, ObjectKind};
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
@@ -54,13 +58,58 @@ struct LevelledObject {
     id: String,
 }
 
+/// A stored level.
+#[derive(Clone, Copy)]
+struct StandingLevel {
+    level: AgentLevel,
+    external_model: bool,
+}
+
+impl StandingLevel {
+    /// What agents had before levels existed.
+    const CURRENT_BEHAVIOUR: Self = Self {
+        level: AgentLevel::CURRENT_BEHAVIOUR,
+        external_model: true,
+    };
+
+    fn parse(level: &str, external_model: bool) -> Result<Self, sqlx::Error> {
+        let level = AgentLevel::parse(level)
+            .ok_or_else(|| sqlx::Error::Decode("unknown agent object access level".into()))?;
+        Ok(Self {
+            level,
+            external_model,
+        })
+    }
+
+    /// The level left when it keeps content from the agent, and why.
+    fn withholds(self) -> Option<(AgentLevel, DenyReason)> {
+        if self.level < AgentLevel::ReadContent {
+            Some((self.level, DenyReason::BelowLevel))
+        } else if !self.external_model {
+            // Everything below content stays open.
+            Some((AgentLevel::ReadMetadata, DenyReason::ExternalModel))
+        } else {
+            None
+        }
+    }
+}
+
+/// An object withheld from an agent, and the person's object that decided.
+struct Withheld {
+    level: AgentLevel,
+    reason: DenyReason,
+    owner: String,
+    kind: ObjectKind,
+    object: String,
+}
+
 /// An agent's standing levels on some objects of one kind.
 #[derive(Default)]
 struct StandingLevels {
     /// By owner.
-    defaults: HashMap<String, AgentLevel>,
+    defaults: HashMap<String, StandingLevel>,
     /// By object, then owner.
-    grants: HashMap<String, HashMap<String, AgentLevel>>,
+    grants: HashMap<String, HashMap<String, StandingLevel>>,
 }
 
 impl StandingLevels {
@@ -84,7 +133,7 @@ impl StandingLevels {
         let mut levels = Self::default();
         let defaults = sqlx::query!(
             r#"
-            SELECT user_id, level
+            SELECT user_id, level, external_model
             FROM agent_object_access_defaults
             WHERE agent_user_id = $1 AND object_kind = $2 AND user_id = ANY($3)
             "#,
@@ -95,11 +144,12 @@ impl StandingLevels {
         .fetch_all(&mut *tx)
         .await?;
         for row in defaults {
-            levels.defaults.insert(row.user_id, parse(&row.level)?);
+            let level = StandingLevel::parse(&row.level, row.external_model)?;
+            levels.defaults.insert(row.user_id, level);
         }
         let grants = sqlx::query!(
             r#"
-            SELECT user_id, object_id, level
+            SELECT user_id, object_id, level, external_model
             FROM agent_object_access_grants
             WHERE agent_user_id = $1
               AND object_kind = $2
@@ -117,45 +167,137 @@ impl StandingLevels {
         .fetch_all(&mut *tx)
         .await?;
         for row in grants {
+            let level = StandingLevel::parse(&row.level, row.external_model)?;
             levels
                 .grants
                 .entry(row.object_id)
                 .or_default()
-                .insert(row.user_id, parse(&row.level)?);
+                .insert(row.user_id, level);
         }
         Ok(levels)
     }
 
     /// The level held on `object`: its own, else its owner's default, else
     /// what agents had before levels existed.
-    fn on(&self, object: &LevelledObject) -> AgentLevel {
+    fn on(&self, object: &LevelledObject) -> StandingLevel {
         self.grants
             .get(&object.id)
             .and_then(|by_owner| by_owner.get(&object.owner))
             .or_else(|| self.defaults.get(&object.owner))
             .copied()
-            .unwrap_or(AgentLevel::CURRENT_BEHAVIOUR)
+            .unwrap_or(StandingLevel::CURRENT_BEHAVIOUR)
     }
 }
 
-fn parse(level: &str) -> Result<AgentLevel, sqlx::Error> {
-    AgentLevel::parse(level)
-        .ok_or_else(|| sqlx::Error::Decode("unknown agent object access level".into()))
-}
-
-/// Keeps the lowest level of each object that is below `read_content`.
+/// Keeps the lowest level that withholds each `id`. `object` is the person's
+/// object the level is on, which for a thread or a saved attachment is a
+/// message.
 fn withhold<Id: std::hash::Hash + Eq>(
-    withheld: &mut HashMap<Id, AgentLevel>,
+    withheld: &mut HashMap<Id, Withheld>,
     id: Id,
-    level: AgentLevel,
+    kind: ObjectKind,
+    object: LevelledObject,
+    level: StandingLevel,
 ) {
-    if level >= AgentLevel::ReadContent {
+    let Some((level, reason)) = level.withholds() else {
+        return;
+    };
+    if withheld
+        .get(&id)
+        .is_some_and(|lowest| lowest.level <= level)
+    {
         return;
     }
+    withheld.insert(
+        id,
+        Withheld {
+            level,
+            reason,
+            owner: object.owner,
+            kind,
+            object: object.id,
+        },
+    );
+}
+
+fn levels<Id: std::hash::Hash + Eq>(withheld: HashMap<Id, Withheld>) -> HashMap<Id, AgentLevel> {
     withheld
-        .entry(id)
-        .and_modify(|lowest| *lowest = (*lowest).min(level))
-        .or_insert(level);
+        .into_iter()
+        .map(|(id, withheld)| (id, withheld.level))
+        .collect()
+}
+
+/// Puts a refusal in the person's log, once an hour for the same one: agents
+/// retry. The refusal stands when it cannot be logged.
+async fn log_refusal(pool: &PgPool, agent: &str, withheld: &Withheld) {
+    if withheld.object.is_empty() {
+        // A thread without messages: there is no object to name.
+        return;
+    }
+    let need = match withheld.reason {
+        DenyReason::ExternalModel => "external_model",
+        DenyReason::BelowLevel | DenyReason::OutsideTask => "read_content",
+    };
+    let logged = sqlx::query!(
+        r#"
+        INSERT INTO agent_object_access_denials (
+            id, agent_user_id, user_id, object_kind, object_id, need, reason
+        )
+        SELECT $1, $2, $3, $4, $5, $6, $7
+        WHERE NOT EXISTS (
+            SELECT 1 FROM agent_object_access_denials earlier
+            WHERE earlier.user_id = $3
+              AND earlier.decided_at > now() - interval '1 hour'
+              AND earlier.agent_user_id = $2
+              AND earlier.object_kind = $4
+              AND earlier.object_id = $5
+              AND earlier.need = $6
+              AND earlier.reason = $7
+              AND earlier.task_id IS NULL
+        )
+        "#,
+        Uuid::now_v7(),
+        agent,
+        withheld.owner,
+        withheld.kind.as_str(),
+        withheld.object,
+        need,
+        withheld.reason.as_str(),
+    )
+    .execute(pool)
+    .await;
+    if let Err(error) = logged {
+        tracing::error!(?error, "refusal to an agent was not logged for its person");
+    }
+}
+
+/// For an agent opening one document: the level it holds instead when the
+/// owner withholds the content, which is then logged for them.
+pub async fn refuse_document_to_agent(
+    pool: &PgPool,
+    user: &RoxUserId<Lowercase<'_>>,
+    document_id: &str,
+) -> Result<Option<AgentLevel>, sqlx::Error> {
+    let withheld = withheld_documents(pool, user, &[document_id.to_owned()]).await?;
+    let Some(withheld) = withheld.get(document_id) else {
+        return Ok(None);
+    };
+    log_refusal(pool, user.as_ref(), withheld).await;
+    Ok(Some(withheld.level))
+}
+
+/// [`refuse_document_to_agent`], for an email thread.
+pub async fn refuse_thread_to_agent(
+    pool: &PgPool,
+    user: &RoxUserId<Lowercase<'_>>,
+    thread_id: Uuid,
+) -> Result<Option<AgentLevel>, sqlx::Error> {
+    let withheld = withheld_threads(pool, user, &[thread_id]).await?;
+    let Some(withheld) = withheld.get(&thread_id) else {
+        return Ok(None);
+    };
+    log_refusal(pool, user.as_ref(), withheld).await;
+    Ok(Some(withheld.level))
 }
 
 /// The documents among `document_ids` whose owner keeps their content from
@@ -165,12 +307,22 @@ fn withhold<Id: std::hash::Hash + Eq>(
 /// A document saved from an email attachment is also withheld while the
 /// message it came from is. Tasks are documents in storage but another kind
 /// of object, so a document level leaves them alone.
-#[tracing::instrument(err, skip_all, fields(document_count = document_ids.len()))]
 pub async fn documents_withheld_from_agent(
     pool: &PgPool,
     user: &RoxUserId<Lowercase<'_>>,
     document_ids: &[String],
 ) -> Result<HashMap<String, AgentLevel>, sqlx::Error> {
+    withheld_documents(pool, user, document_ids)
+        .await
+        .map(levels)
+}
+
+#[tracing::instrument(err, skip_all, fields(document_count = document_ids.len()))]
+async fn withheld_documents(
+    pool: &PgPool,
+    user: &RoxUserId<Lowercase<'_>>,
+    document_ids: &[String],
+) -> Result<HashMap<String, Withheld>, sqlx::Error> {
     let mut withheld = HashMap::new();
     if document_ids.is_empty()
         || !user.is_agent_account()
@@ -200,7 +352,8 @@ pub async fn documents_withheld_from_agent(
     let levels = StandingLevels::load(&mut tx, agent, ObjectKind::Document, &documents).await?;
     for document in documents {
         let level = levels.on(&document);
-        withhold(&mut withheld, document.id, level);
+        let id = document.id.clone();
+        withhold(&mut withheld, id, ObjectKind::Document, document, level);
     }
 
     // The fences keep each lookup by key whatever the planner expects.
@@ -239,8 +392,15 @@ pub async fn documents_withheld_from_agent(
         })
         .unzip();
     let levels = StandingLevels::load(&mut tx, agent, ObjectKind::EmailMessage, &messages).await?;
-    for (document, message) in documents.into_iter().zip(&messages) {
-        withhold(&mut withheld, document, levels.on(message));
+    for (document, message) in documents.into_iter().zip(messages) {
+        let level = levels.on(&message);
+        withhold(
+            &mut withheld,
+            document,
+            ObjectKind::EmailMessage,
+            message,
+            level,
+        );
     }
     tx.commit().await?;
     Ok(withheld)
@@ -252,12 +412,20 @@ pub async fn documents_withheld_from_agent(
 ///
 /// A thread is read whole, so one withheld message withholds it. A thread
 /// without messages follows its owner's level for all their mail.
-#[tracing::instrument(err, skip_all, fields(thread_count = thread_ids.len()))]
 pub async fn threads_withheld_from_agent(
     pool: &PgPool,
     user: &RoxUserId<Lowercase<'_>>,
     thread_ids: &[Uuid],
 ) -> Result<HashMap<Uuid, AgentLevel>, sqlx::Error> {
+    withheld_threads(pool, user, thread_ids).await.map(levels)
+}
+
+#[tracing::instrument(err, skip_all, fields(thread_count = thread_ids.len()))]
+async fn withheld_threads(
+    pool: &PgPool,
+    user: &RoxUserId<Lowercase<'_>>,
+    thread_ids: &[Uuid],
+) -> Result<HashMap<Uuid, Withheld>, sqlx::Error> {
     let mut withheld = HashMap::new();
     if thread_ids.is_empty() || !user.is_agent_account() || !has_levels(pool, user.as_ref()).await?
     {
@@ -301,8 +469,15 @@ pub async fn threads_withheld_from_agent(
         .unzip();
     let levels =
         StandingLevels::load(&mut tx, user.as_ref(), ObjectKind::EmailMessage, &messages).await?;
-    for (thread, message) in threads.into_iter().zip(&messages) {
-        withhold(&mut withheld, thread, levels.on(message));
+    for (thread, message) in threads.into_iter().zip(messages) {
+        let level = levels.on(&message);
+        withhold(
+            &mut withheld,
+            thread,
+            ObjectKind::EmailMessage,
+            message,
+            level,
+        );
     }
     tx.commit().await?;
     Ok(withheld)

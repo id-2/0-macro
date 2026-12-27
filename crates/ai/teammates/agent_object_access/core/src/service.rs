@@ -5,9 +5,10 @@ use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::{
+    contents::{AgentTasks, ObjectContents, Opened, digest, select},
     models::{
-        AccessLevel, AccessRequest, AgentDefault, Answer, Decision, Denial, FragmentSelector,
-        Grant, MAX_OBJECT_ID, MAX_REASON, Need, ObjectRef, RequestStatus,
+        AccessLevel, AccessRequest, AgentDefault, Answer, Decision, Denial, EmailPart,
+        FragmentSelector, Grant, MAX_OBJECT_ID, MAX_REASON, Need, ObjectRef, RequestStatus,
     },
     policy::decide,
     ports::{AccessError, AccessRepository, Holdings},
@@ -76,6 +77,77 @@ fn check_fragment(
     }
 }
 
+fn check_request(new: &NewAccessRequest) -> Result<(), AccessError> {
+    check_object(&new.object)?;
+    if new.level == AccessLevel::Hidden {
+        return Err(invalid("hidden is not something to ask for"));
+    }
+    check_fragment(&new.object, new.level, new.fragment.as_ref())?;
+    let reason_length = new.reason.trim().chars().count();
+    if reason_length == 0 || new.reason.chars().count() > MAX_REASON || new.reason.contains('\0') {
+        return Err(invalid("reason must be 1 to 500 characters"));
+    }
+    Ok(())
+}
+
+/// What an agent needs to be given what `request` asks for. Whatever an agent
+/// reads enters its conversation, which goes to a model outside Rox: every
+/// session's model is external today. So content needs the external model
+/// flag as well, and is checked here, where it is read: later the
+/// conversation no longer tells which object a text came from.
+fn need_of(request: &AccessRequest) -> Need {
+    match request.level {
+        AccessLevel::Hidden | AccessLevel::Discover => Need::Discover,
+        AccessLevel::ReadMetadata => Need::ReadMetadata,
+        AccessLevel::ReadFragment | AccessLevel::ReadContent | AccessLevel::Modify => {
+            Need::ExternalModel(request.fragment.clone())
+        }
+    }
+}
+
+async fn open(
+    request: &AccessRequest,
+    contents: &dyn ObjectContents,
+) -> Result<Opened, AccessError> {
+    let (owner, object) = (&request.owner, &request.object);
+    let opened = match (request.level, &request.fragment) {
+        (AccessLevel::Hidden | AccessLevel::Discover, _) => contents
+            .metadata(owner, object)
+            .await?
+            .map(|_| Opened::Exists),
+        (AccessLevel::ReadMetadata, _) => contents
+            .metadata(owner, object)
+            .await?
+            .map(Opened::Metadata),
+        (
+            _,
+            Some(FragmentSelector::Email {
+                part: EmailPart::Attachment,
+                attachment_id,
+            }),
+        ) => contents
+            .attachment_text(owner, object, attachment_id.as_deref().unwrap_or_default())
+            .await?
+            .map(Opened::Text),
+        (_, Some(FragmentSelector::Document { range })) => {
+            match contents.text(owner, object).await? {
+                None => None,
+                Some(text) => {
+                    let text = select(&text, *range);
+                    if request.fragment_digest != Some(digest(text)) {
+                        return Err(AccessError::Changed);
+                    }
+                    Some(Opened::Text(text.to_owned()))
+                }
+            }
+        }
+        (_, None | Some(FragmentSelector::Email { .. })) => {
+            contents.text(owner, object).await?.map(Opened::Text)
+        }
+    };
+    opened.ok_or(AccessError::NotFound)
+}
+
 impl<R: AccessRepository> AgentObjectAccess<R> {
     /// Over `repository`.
     pub fn new(repository: R) -> Self {
@@ -83,9 +155,9 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
     }
 
     /// May `agent`, working on `task`, do `need` with `owner`'s `object`
-    /// now? `task` must come from the agent's verified session, never from
-    /// what the agent sent. A refusal is logged without content; when it
-    /// cannot be, or storage fails, the error must be treated as a refusal.
+    /// now? `task` must be one [`AgentTasks::works_on`] confirmed. A refusal
+    /// is logged without content; when it cannot be, or storage fails, the
+    /// error must be treated as a refusal.
     pub async fn check(
         &self,
         agent: &RoxUserIdStr<'static>,
@@ -183,28 +255,83 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         self.repository.revoke(owner, grant, Utc::now()).await
     }
 
-    /// Ask the person for a level on their object, for one task.
-    pub async fn request(&self, new: NewAccessRequest) -> Result<AccessRequest, AccessError> {
-        self.request_at(new, Utc::now()).await
+    /// Ask the person for a level on their object, for one of the agent's
+    /// own open tasks. An object that is not theirs and one hidden from the
+    /// agent are both [`AccessError::NotFound`], so asking tells nothing.
+    pub async fn request(
+        &self,
+        new: NewAccessRequest,
+        contents: &dyn ObjectContents,
+        tasks: &dyn AgentTasks,
+    ) -> Result<AccessRequest, AccessError> {
+        check_request(&new)?;
+        if !tasks.works_on(&new.agent, new.task).await? {
+            return Err(invalid("not an open task assigned to the agent"));
+        }
+        let (agent, owner, object) = (&new.agent, &new.owner, &new.object);
+        let sees = self
+            .check(agent, owner, object, Some(new.task), &Need::Discover)
+            .await?;
+        if sees != Decision::Allow || contents.metadata(owner, object).await?.is_none() {
+            return Err(AccessError::NotFound);
+        }
+        let fragment_digest = match &new.fragment {
+            Some(FragmentSelector::Document { range }) => {
+                let text = contents.text(owner, object).await?;
+                let text = text.ok_or(AccessError::NotFound)?;
+                Some(digest(select(&text, *range)))
+            }
+            _ => None,
+        };
+        self.request_at(new, fragment_digest, Utc::now()).await
+    }
+
+    /// Read what one of the agent's approved requests opened, for `task`, the
+    /// one the agent says it works on. Only the request's own task opens it,
+    /// while that is an open task of the agent's; anything else is a logged
+    /// refusal.
+    pub async fn read_requested(
+        &self,
+        agent: &RoxUserIdStr<'static>,
+        request: Uuid,
+        task: Uuid,
+        contents: &dyn ObjectContents,
+        tasks: &dyn AgentTasks,
+    ) -> Result<(AccessRequest, Opened), AccessError> {
+        let request = self.agent_request(agent, request).await?;
+        if request.status != RequestStatus::Approved {
+            return Err(AccessError::Conflict);
+        }
+        let task = tasks.works_on(agent, task).await?.then_some(task);
+        self.allow_requested(&request, task).await?;
+        let opened = open(&request, contents).await?;
+        // Again after the read, which can be slow: a grant revoked meanwhile
+        // opens nothing.
+        self.allow_requested(&request, task).await?;
+        Ok((request, opened))
+    }
+
+    async fn allow_requested(
+        &self,
+        request: &AccessRequest,
+        task: Option<Uuid>,
+    ) -> Result<(), AccessError> {
+        let need = need_of(request);
+        match self
+            .check(&request.agent, &request.owner, &request.object, task, &need)
+            .await?
+        {
+            Decision::Allow => Ok(()),
+            Decision::Deny(reason) => Err(AccessError::Refused(reason)),
+        }
     }
 
     async fn request_at(
         &self,
         new: NewAccessRequest,
+        fragment_digest: Option<Vec<u8>>,
         now: DateTime<Utc>,
     ) -> Result<AccessRequest, AccessError> {
-        check_object(&new.object)?;
-        if new.level == AccessLevel::Hidden {
-            return Err(invalid("hidden is not something to ask for"));
-        }
-        check_fragment(&new.object, new.level, new.fragment.as_ref())?;
-        let reason_length = new.reason.trim().chars().count();
-        if reason_length == 0
-            || new.reason.chars().count() > MAX_REASON
-            || new.reason.contains('\0')
-        {
-            return Err(invalid("reason must be 1 to 500 characters"));
-        }
         let request = AccessRequest {
             id: Uuid::now_v7(),
             agent: new.agent,
@@ -215,6 +342,7 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
             external_model: new.external_model,
             task: new.task,
             reason: new.reason,
+            fragment_digest,
             status: RequestStatus::Open,
             answered_at: None,
             created_at: now,
@@ -263,6 +391,20 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
             future(expires_at, now)?;
         }
         self.repository.answer(owner, request, answer, now).await
+    }
+
+    /// The levels the person set for agents; one without a level for a kind
+    /// has [`AccessLevel::CURRENT_BEHAVIOUR`].
+    pub async fn defaults(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+    ) -> Result<Vec<AgentDefault>, AccessError> {
+        self.repository.defaults_of(owner, 500).await
+    }
+
+    /// What the person has granted agents and not taken back, newest first.
+    pub async fn grants(&self, owner: &RoxUserIdStr<'_>) -> Result<Vec<Grant>, AccessError> {
+        self.repository.grants_of(owner, 200).await
     }
 
     /// The person's logged refusals, newest first.

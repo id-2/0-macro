@@ -159,27 +159,30 @@ async fn a_manager_credential_stops_while_the_person_keeps_a_kind_from_the_agent
             .is_some()
     );
 
-    for (level, works) in [
-        ("discover", false),
-        ("read_content", true),
-        ("hidden", false),
+    for (level, external_model, works) in [
+        ("discover", true, false),
+        ("read_content", true, true),
+        ("read_content", false, false),
+        ("hidden", true, false),
     ] {
         sqlx::query!(
             r#"
             INSERT INTO agent_object_access_defaults
                 (agent_user_id, user_id, object_kind, level, external_model)
-            VALUES ($1, $2, 'document', $3, true)
-            ON CONFLICT (agent_user_id, user_id, object_kind) DO UPDATE SET level = $3
+            VALUES ($1, $2, 'document', $3, $4)
+            ON CONFLICT (agent_user_id, user_id, object_kind) DO UPDATE
+            SET level = $3, external_model = $4
             "#,
             AGENT_ID,
             USER_ID,
             level,
+            external_model,
         )
         .execute(&pool)
         .await
         .unwrap();
         let owner = repo.find_key_owner(AGENT_MANAGER_KEY).await.unwrap();
-        assert_eq!(owner.is_some(), works, "{level}");
+        assert_eq!(owner.is_some(), works, "{level} {external_model}");
     }
 
     // The agent's own key and the person's are not the manager credential.

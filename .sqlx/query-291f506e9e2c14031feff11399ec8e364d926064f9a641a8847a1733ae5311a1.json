@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, reason, status, answered_at, created_at, expires_at\n            FROM agent_object_access_requests\n            WHERE id = $1 AND user_id = $2\n            FOR UPDATE\n            ",
+  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, reason, fragment_digest, status, answered_at,\n                   created_at, expires_at\n            FROM agent_object_access_requests\n            WHERE id = $1 AND user_id = $2\n            FOR UPDATE\n            ",
   "describe": {
     "columns": [
       {
@@ -55,21 +55,26 @@
       },
       {
         "ordinal": 10,
+        "name": "fragment_digest",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 11,
         "name": "status",
         "type_info": "Text"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "answered_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "expires_at",
         "type_info": "Timestamptz"
       }
@@ -91,11 +96,12 @@
       false,
       false,
       false,
+      true,
       false,
       true,
       false,
       false
     ]
   },
-  "hash": "6abdfe9ea55b8553b2058a17da4be98cdd370820cabd5717e1f4a960fd6a8d9e"
+  "hash": "291f506e9e2c14031feff11399ec8e364d926064f9a641a8847a1733ae5311a1"
 }

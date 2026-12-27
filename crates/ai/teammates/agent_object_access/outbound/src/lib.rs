@@ -13,6 +13,9 @@ use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::{PgPool, Postgres, Transaction, types::Json};
 use uuid::Uuid;
 
+pub mod contents;
+pub mod tasks;
+
 #[cfg(test)]
 mod test;
 
@@ -139,6 +142,7 @@ struct RequestRow {
     external_model: bool,
     task_id: Uuid,
     reason: String,
+    fragment_digest: Option<Vec<u8>>,
     status: String,
     answered_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
@@ -162,6 +166,7 @@ impl TryFrom<RequestRow> for AccessRequest {
             external_model: row.external_model,
             task: row.task_id,
             reason: row.reason,
+            fragment_digest: row.fragment_digest,
             status: RequestStatus::parse(&row.status).ok_or_else(|| corrupt("status"))?,
             answered_at: row.answered_at,
             created_at: row.created_at,
@@ -272,6 +277,67 @@ impl AccessRepository for PgAccessRepository {
         .collect::<Result<Vec<_>, _>>()?;
         transaction.commit().await.map_err(database_error)?;
         Ok(Holdings { default, grants })
+    }
+
+    async fn defaults_of(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        limit: i64,
+    ) -> Result<Vec<AgentDefault>, AccessError> {
+        sqlx::query!(
+            r#"
+            SELECT agent_user_id, object_kind, level, external_model
+            FROM agent_object_access_defaults
+            WHERE user_id = $1
+            ORDER BY agent_user_id, object_kind
+            LIMIT $2
+            "#,
+            owner.as_ref(),
+            limit,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(database_error)?
+        .into_iter()
+        .map(|row| {
+            Ok(AgentDefault {
+                agent: user(row.agent_user_id)?,
+                owner: owner.clone().into_owned(),
+                kind: kind(&row.object_kind)?,
+                level: level(&row.level)?,
+                external_model: row.external_model,
+            })
+        })
+        .collect()
+    }
+
+    async fn grants_of(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        limit: i64,
+    ) -> Result<Vec<Grant>, AccessError> {
+        sqlx::query_as!(
+            GrantRow,
+            r#"
+            SELECT id, agent_user_id, user_id, object_kind, object_id, level,
+                   fragment AS "fragment: Json<FragmentSelector>",
+                   external_model, task_id, request_id, created_at, expires_at
+            FROM agent_object_access_grants
+            WHERE user_id = $1
+              AND revoked_at IS NULL
+              AND (expires_at IS NULL OR expires_at > now())
+            ORDER BY id DESC
+            LIMIT $2
+            "#,
+            owner.as_ref(),
+            limit,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(database_error)?
+        .into_iter()
+        .map(Grant::try_from)
+        .collect()
     }
 
     async fn set_default(&self, default: &AgentDefault) -> Result<(), AccessError> {
@@ -388,9 +454,10 @@ impl AccessRepository for PgAccessRepository {
             r#"
             INSERT INTO agent_object_access_requests (
                 id, agent_user_id, user_id, object_kind, object_id, level, fragment,
-                external_model, task_id, reason, status, created_at, expires_at
+                external_model, task_id, reason, status, created_at, expires_at,
+                fragment_digest
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open', $11, $12)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open', $11, $12, $13)
             ON CONFLICT (agent_user_id, user_id, object_kind, object_id, level, task_id)
                 WHERE status = 'open'
             DO NOTHING
@@ -407,6 +474,7 @@ impl AccessRepository for PgAccessRepository {
             request.reason,
             request.created_at,
             request.expires_at,
+            request.fragment_digest,
         )
         .execute(&mut *transaction)
         .await
@@ -427,7 +495,8 @@ impl AccessRepository for PgAccessRepository {
             r#"
             SELECT id, agent_user_id, user_id, object_kind, object_id, level,
                    fragment AS "fragment: Json<FragmentSelector>",
-                   external_model, task_id, reason, status, answered_at, created_at, expires_at
+                   external_model, task_id, reason, fragment_digest, status, answered_at,
+                   created_at, expires_at
             FROM agent_object_access_requests
             WHERE id = $1 AND agent_user_id = $2
             "#,
@@ -452,7 +521,8 @@ impl AccessRepository for PgAccessRepository {
             r#"
             SELECT id, agent_user_id, user_id, object_kind, object_id, level,
                    fragment AS "fragment: Json<FragmentSelector>",
-                   external_model, task_id, reason, status, answered_at, created_at, expires_at
+                   external_model, task_id, reason, fragment_digest, status, answered_at,
+                   created_at, expires_at
             FROM agent_object_access_requests
             WHERE user_id = $1 AND status = 'open' AND expires_at > $2
             ORDER BY created_at DESC
@@ -483,7 +553,8 @@ impl AccessRepository for PgAccessRepository {
             r#"
             SELECT id, agent_user_id, user_id, object_kind, object_id, level,
                    fragment AS "fragment: Json<FragmentSelector>",
-                   external_model, task_id, reason, status, answered_at, created_at, expires_at
+                   external_model, task_id, reason, fragment_digest, status, answered_at,
+                   created_at, expires_at
             FROM agent_object_access_requests
             WHERE id = $1 AND user_id = $2
             FOR UPDATE

@@ -3,7 +3,10 @@
 use crate::sql_types::AccessLevel;
 pub(crate) mod queries;
 
-pub use queries::agent_object_floor::{documents_withheld_from_agent, threads_withheld_from_agent};
+pub use queries::agent_object_floor::{
+    documents_withheld_from_agent, refuse_document_to_agent, refuse_thread_to_agent,
+    threads_withheld_from_agent,
+};
 pub use queries::agent_session_access::accessible_session_ids;
 pub use queries::email_thread_shares::{
     SharedEmailThread, project_email_threads, project_shared_email_threads, shared_email_threads,
@@ -129,10 +132,10 @@ async fn document_level_for_agent(
     let (Some(user_id), Some(_)) = (user_id, level) else {
         return Ok(level);
     };
-    let withheld = documents_withheld_from_agent(pool, user_id, &[document_id.to_owned()])
+    let withheld = refuse_document_to_agent(pool, user_id, document_id)
         .await
         .map_err(access_error)?;
-    let Some(agent_level) = withheld.get(document_id) else {
+    let Some(agent_level) = withheld else {
         return Ok(level);
     };
     tracing::info!(
@@ -153,10 +156,10 @@ async fn thread_level_for_agent(
     let (Some(user_id), Some(_)) = (user_id, level) else {
         return Ok(level);
     };
-    let withheld = threads_withheld_from_agent(pool, user_id, &[thread_id])
+    let withheld = refuse_thread_to_agent(pool, user_id, thread_id)
         .await
         .map_err(access_error)?;
-    let Some(agent_level) = withheld.get(&thread_id) else {
+    let Some(agent_level) = withheld else {
         return Ok(level);
     };
     tracing::info!(

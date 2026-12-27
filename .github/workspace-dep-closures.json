@@ -4430,7 +4430,12 @@
       "crates/ai/teammates/agent_object_access",
       "crates/ai/teammates/agent_object_access/core",
       "crates/ai/teammates/agent_object_access/outbound",
+      "crates/databases/system_properties",
+      "crates/databases/system_properties/core",
+      "crates/email/email_utils",
       "crates/types/ids/rox_user_id",
+      "crates/types/models/document_sub_type",
+      "crates/types/models/properties_types",
       "crates/types/primitives/cowlike",
       "crates/workspace_hack"
     ],

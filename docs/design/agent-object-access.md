@@ -7,7 +7,8 @@ sharing (`View | Comment | Edit | Owner`) is unchanged; this applies to
 agents only and is enforced on the server.
 
 Code: `crates/ai/teammates/agent_object_access` (policy in
-`core/src/policy.rs`, storage in `outbound/src/lib.rs`), tables in
+`core/src/policy.rs`, reads in `core/src/contents.rs`, storage in
+`outbound/src/lib.rs`), tables in
 `20261223019800_agent_object_access.sql`.
 
 ## Levels
@@ -27,6 +28,13 @@ Lowest first; each includes the ones below it.
 may read goes to an external model only when the holding that lets it read
 that content also carries the flag. The flag alone exports nothing.
 
+Whatever an agent reads enters its conversation, and every agent's model is
+external today, on hosted and self-hosted computers alike. So the flag is
+checked where content is read, and content without it is refused there: later
+the conversation no longer tells which object a text came from. An executor
+that keeps content inside Rox would replace that constant with a fact about
+where the agent runs.
+
 ## Entities and allow-lists
 
 The first entities are email messages and documents; tasks, notes, channel
@@ -35,7 +43,7 @@ messages and agent results follow.
 | Kind | `read_metadata` fields |
 | --- | --- |
 | `email_message` | `id`, `type`, `date`, `labels`, `has_attachments` |
-| `document` | `id`, `type`, `updated_at`, `size` |
+| `document` | `id`, `type`, `updated_at` |
 
 Subjects, senders, titles and bodies are content and stay out; titles are
 placeholders below `read_content`.
@@ -49,9 +57,9 @@ placeholders below `read_content`.
 
 A granted document range covers every range inside it; an email selector
 covers exactly itself. Offsets name characters of the document as it is
-when read; the enforcement slice for documents must bind a range grant to
-the revision the person approved, so an edit cannot move other text under
-it.
+when read, so a request stores a SHA-256 of the text its range selected, and
+a read whose text no longer matches is refused as `changed`: an edit cannot
+move other text under an approved range.
 
 ## What the agent holds on an object
 
@@ -60,6 +68,9 @@ it.
    `external_model` (what agents had before graded levels).
 2. Task grants: each approved request adds its level, fragment and flag for
    its task only, until it expires or is revoked.
+
+A standing level only ever covers what is shared with the agent. A task grant
+covers one of the person's own objects, shared or not.
 
 A need checked through `AgentObjectAccess::check` is allowed when any one
 holding allows it. A refusal is logged with
@@ -80,19 +91,40 @@ An agent asks the person for a level on one object, for one task, with a
 reason (its untrusted text, shown quoted, never logged). One open request per
 agent, object, level and task; unanswered requests lapse after 24 hours.
 Approving records the grant in the same transaction as the answer; only the
-person asked can answer.
+person asked can answer. The task must be an open one assigned to the agent.
+An object that is not the person's, or is `hidden` from the agent, answers
+`not_found` either way, so asking tells nothing.
+
+## Reading through an approved request
+
+`POST /agent-object-access/agent/requests/{id}/read` with `{"taskId": "…"}`
+returns exactly what was approved: nothing but the object's id, its
+allow-listed properties, the fragment, or all of its text. The agent says
+which task it works on, because no run carries a verified task; the server
+confirms that it is open and assigned to the agent, and that it is the
+request's task. So an approval ends when its task is closed or reassigned. An
+agent with several open tasks can name any of them: what it cannot do is use
+an approval after that task, or for a task that is not its own.
+
+`below_level`, `outside_task` and `external_model` are refusals (403) and are
+logged. `changed` (409) means the range was edited: ask again. `no_text` (422)
+means there is nothing to read as text: only Markdown, extracted PDF and DOCX
+text, message bodies without the quoted replies, and attachments saved as such
+documents have it. The grant is checked again after the text is read, so a
+revocation during a slow read wins.
 
 ## Enforcement
 
-A standing level below `read_content` closes the object to the agent
-wherever a person's share would open it:
+A standing level below `read_content`, or content without `external_model`,
+closes the object to the agent wherever a person's share would open it. With
+only the flag missing, the agent holds `read_metadata`:
 
 | Path | Below `read_content` |
 | --- | --- |
-| Opening a document or email thread (`entity_access_outbound`) | Refused, as if not shared; logged as a trace event with the id and level. |
+| Opening a document or email thread (`entity_access_outbound`) | Refused, as if not shared, and logged for the owner. |
 | Soup lists | `hidden` is left out. `discover` and up is a placeholder in a plain list by time (the update time only from `read_metadata`), and left out of filtered, grouped, name- or property-sorted, frecency, touched, notified and attention lists, where being listed says something about the content. |
 | Search and block search | Left out: a match reveals content. |
-| Knowledge base (`kb_outbound`) | Records, files, search, smart groups and links leave it out; edits are refused as not found. |
+| Knowledge base (`kb_outbound`) | Records, files, search, smart groups and links leave it out; opening and edits are refused as not found, and logged for the owner. |
 | Folder contents and tree, history, unread marks | Left out. |
 | An account-manager credential (`rox_authorization_outbound`) | The whole credential stops, because it acts as the person and later checks cannot see the agent. It works again once nothing is kept from the agent. |
 
@@ -100,15 +132,20 @@ An email thread is read whole, so one withheld message withholds its thread.
 A document saved from an attachment follows its message. A mailbox's levels
 are those of the account the mailbox belongs to, not of its delegates. Tasks
 are stored as documents but are another kind of object, so levels leave them
-alone. If levels cannot be read, or reading them takes over five seconds, the
+alone.
+
+A refusal on these paths is logged once an hour for the same agent, object
+and reason, because agents retry; a thread's names the message that closed
+it. Leaving an object out of a list or a search refuses nothing and is not
+logged. A refusal that cannot be logged still refuses.
+
+If levels cannot be read, or reading them takes over five seconds, the
 read fails.
 
-Not enforced yet:
+Not covered:
 
-- An approved request opens nothing: no route reads through it.
-- `external_model` is stored and shown but blocks nothing.
-- Refusals on the paths above are not in the person's denial log.
-- `labels`, `has_attachments` and `size` are not shown at `read_metadata`.
+- `labels` and `has_attachments` are not shown at `read_metadata` in lists;
+  a read through an approved request returns them.
 - Counts of grouped lists and of knowledge base groups still include withheld
   objects.
 - A manager credential stops only for what its own person withholds. Through
@@ -129,9 +166,8 @@ Not enforced yet:
 3. The request card in `apps/web/src/features/agent-requests`.
 4. Standing levels on the shared read paths for email and documents (see
    Enforcement).
-5. Reads through an approved request: a route that serves the granted
-   fragment or content for its task, calls `check`, and records refusals in
-   the person's log.
-6. The `external_model` check in the agent runtime before content enters a
-   model call.
-7. The remaining entities, one at a time.
+5. Reads through an approved request, the external model block and the
+   person's log (see above), with `GET …/defaults`, `GET …/grants` and
+   `DELETE …/grants/{id}` for the settings page: Settings, Agents, in
+   `apps/web/src/features/settings/components/agent-object-access-setting.tsx`.
+6. The remaining entities, one at a time.

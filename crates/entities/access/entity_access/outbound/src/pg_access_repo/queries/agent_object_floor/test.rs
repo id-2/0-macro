@@ -1,4 +1,5 @@
 use crate::PgAccessRepository;
+use agent_object_access_core::models::AccessLevel as AgentLevel;
 use entity_access_core::{
     models::{AccessLevel, EntityType},
     ports::AccessRepository,
@@ -40,7 +41,7 @@ async fn set_default(pool: &PgPool, kind: &str, level: &str) {
     sqlx::query!(
         "INSERT INTO agent_object_access_defaults
              (agent_user_id, user_id, object_kind, level, external_model)
-         VALUES ($1, $2, $3, $4, false)
+         VALUES ($1, $2, $3, $4, true)
          ON CONFLICT (agent_user_id, user_id, object_kind) DO UPDATE SET level = EXCLUDED.level",
         AGENT,
         OWNER,
@@ -65,7 +66,7 @@ async fn grant(pool: &PgPool, grant: TestGrant<'_>) {
         "INSERT INTO agent_object_access_grants
              (id, agent_user_id, user_id, object_kind, object_id, level, external_model,
               task_id, expires_at, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, false, $7,
+         VALUES ($1, $2, $3, $4, $5, $6, true, $7,
                  now() + $8::float8 * interval '1 hour', now() - interval '2 days')",
         Uuid::now_v7(),
         AGENT,
@@ -300,4 +301,127 @@ async fn an_opened_document_keeps_its_share_level(pool: PgPool) {
             .unwrap(),
         Some(AccessLevel::View)
     );
+}
+
+async fn close_external_models(pool: &PgPool) {
+    sqlx::query!("UPDATE agent_object_access_defaults SET external_model = false")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn content_no_external_model_may_see_is_closed_but_not_its_existence(pool: PgPool) {
+    seed(&pool).await;
+    set_default(&pool, "document", "read_content").await;
+    close_external_models(&pool).await;
+    assert_eq!(
+        opens(&pool, AGENT).await,
+        ["task", "agent_own", "thread", "empty_thread"]
+    );
+    assert_eq!(opens(&pool, PERSON).await, SHARED);
+    let document = DOCUMENT.to_string();
+    let withheld = super::documents_withheld_from_agent(&pool, &user(AGENT), &[document.clone()])
+        .await
+        .unwrap();
+    assert_eq!(withheld, [(document, AgentLevel::ReadMetadata)].into());
+}
+
+async fn logged(pool: &PgPool) -> Vec<(String, String, String, String)> {
+    sqlx::query!(
+        "SELECT object_kind, object_id, need, reason FROM agent_object_access_denials
+         WHERE agent_user_id = $1 AND user_id = $2 AND task_id IS NULL
+         ORDER BY decided_at, id",
+        AGENT,
+        OWNER,
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|row| (row.object_kind, row.object_id, row.need, row.reason))
+    .collect()
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_refused_open_is_logged_for_the_owner_once_an_hour(pool: PgPool) {
+    seed(&pool).await;
+    set_default(&pool, "document", "discover").await;
+    set_default(&pool, "email_message", "read_content").await;
+    sqlx::query!(
+        "UPDATE agent_object_access_defaults SET external_model = false
+         WHERE object_kind = 'email_message'"
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let repo = PgAccessRepository::new(pool.clone());
+    let agent = user(AGENT);
+    let entry = |kind: &str, id: String, need: &str, reason: &str| {
+        (kind.to_owned(), id, need.to_owned(), reason.to_owned())
+    };
+    let document = DOCUMENT.to_string();
+    let refused = entry("document", document.clone(), "read_content", "below_level");
+
+    for _ in 0..3 {
+        let level = repo.get_document_access(&document, Some(&agent)).await;
+        assert_eq!(level.unwrap(), None);
+    }
+    assert_eq!(logged(&pool).await, [refused.clone()]);
+
+    // A list only leaves the object out: nobody was refused.
+    let ids = [document.clone(), ATTACHED.to_string()];
+    repo.get_documents_access(&ids, &agent).await.unwrap();
+    // An open one, and a person, are not refused either.
+    let task = TASK.to_string();
+    repo.get_document_access(&task, Some(&agent)).await.unwrap();
+    let person = user(PERSON);
+    repo.get_document_access(&document, Some(&person))
+        .await
+        .unwrap();
+    assert_eq!(logged(&pool).await.len(), 1);
+
+    // A thread is refused for one of its messages, which the log names; a
+    // thread without any has none to name.
+    for thread in [THREAD, EMPTY_THREAD] {
+        let level = repo
+            .get_thread_access(&thread.to_string(), Some(&agent))
+            .await;
+        assert_eq!(level.unwrap(), None);
+    }
+    let entries = logged(&pool).await;
+    assert_eq!(entries.len(), 2);
+    let (kind, message, need, reason) = &entries[1];
+    assert_eq!(
+        (kind.as_str(), need.as_str(), reason.as_str()),
+        ("email_message", "external_model", "external_model")
+    );
+    assert!([FIRST_MESSAGE, SECOND_MESSAGE].contains(&message.parse().unwrap()));
+
+    // An hour later the same refusal is news again.
+    sqlx::query!(
+        "UPDATE agent_object_access_denials SET decided_at = now() - interval '61 minutes'"
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    repo.get_document_access(&document, Some(&agent))
+        .await
+        .unwrap();
+    assert_eq!(logged(&pool).await.len(), 3);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_refusal_that_cannot_be_logged_still_refuses(pool: PgPool) {
+    seed(&pool).await;
+    set_default(&pool, "document", "hidden").await;
+    sqlx::query!("DROP TABLE agent_object_access_denials")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let repo = PgAccessRepository::new(pool);
+    let level = repo
+        .get_document_access(&DOCUMENT.to_string(), Some(&user(AGENT)))
+        .await;
+    assert_eq!(level.unwrap(), None);
 }

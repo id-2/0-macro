@@ -1459,6 +1459,13 @@ async fn run_server() -> anyhow::Result<()> {
                 agent_credentials::rollout::PgAgentCreators::new(db.clone()),
             ),
         }),
+        contents: Arc::new(agent_object_access_outbound::contents::PgObjectContents {
+            pool: db.clone(),
+            live: crate::outbound::agent_object_contents::LexicalMarkdown(
+                documents_outbound::clients::LexicalDocuments::new(lexical_client.clone()),
+            ),
+        }),
+        tasks: Arc::new(agent_object_access_outbound::tasks::PgAgentTasks { pool: db.clone() }),
         authorization: authorization_state.clone(),
     };
     consumer_tracker.spawn(crate::agent_approvals_delivery::run(
