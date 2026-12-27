@@ -174,7 +174,7 @@ async fn share_link_enable_writes_one_audit_and_repeated_enable_does_not_duplica
     pool: Pool<Postgres>,
 ) {
     migrate_for_test(&pool).await;
-    sqlx::raw_sql(include_str!("../../../fixtures/projects_test_data.sql"))
+    sqlx::raw_sql(include_str!("../../fixtures/projects_test_data.sql"))
         .execute(&pool)
         .await
         .unwrap();
@@ -227,7 +227,7 @@ async fn share_link_enable_writes_one_audit_and_repeated_enable_does_not_duplica
 #[sqlx::test(migrations = false)]
 async fn concurrent_first_enable_writes_only_one_audit(pool: Pool<Postgres>) {
     migrate_for_test(&pool).await;
-    sqlx::raw_sql(include_str!("../../../fixtures/projects_test_data.sql"))
+    sqlx::raw_sql(include_str!("../../fixtures/projects_test_data.sql"))
         .execute(&pool)
         .await
         .unwrap();
@@ -431,7 +431,7 @@ async fn preview_preserves_found_and_missing_input_entries(
     let repo = test_repo(pool);
     let missing = "10000000-0000-0000-0000-000000000099".to_owned();
     let previews = repo
-        .batch_get_project_preview(&[CHILD_ID.to_owned(), missing.clone()])
+        .batch_get_project_preview(&[CHILD_ID.to_owned(), missing.clone()], None)
         .await?;
 
     match &previews[0] {
@@ -444,6 +444,38 @@ async fn preview_preserves_found_and_missing_input_entries(
     match &previews[1] {
         ProjectPreviewV2::DoesNotExist(project) => assert_eq!(project.id, missing),
         ProjectPreviewV2::Found(_) => panic!("missing project should not be found"),
+    }
+    Ok(())
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("projects_test_data"))
+)]
+async fn trashed_project_previews_only_for_its_owner(pool: Pool<Postgres>) -> anyhow::Result<()> {
+    let repo = test_repo(pool);
+    let trashed = "10000000-0000-0000-0000-000000000004".to_owned();
+    let ids = [trashed.clone(), CHILD_ID.to_owned()];
+    let Owner::User(owner_id) = project_owner() else {
+        panic!("the fixture's projects belong to a user");
+    };
+    let other = RoxUserIdStr::try_from("macro|preview-other@example.com")?;
+
+    for viewer in [None, Some(other)] {
+        let previews = repo.batch_get_project_preview(&ids, viewer.clone()).await?;
+        assert!(
+            matches!(&previews[0], ProjectPreviewV2::DoesNotExist(project) if project.id == trashed),
+            "{viewer:?} must not see the trashed project"
+        );
+        assert!(matches!(&previews[1], ProjectPreviewV2::Found(project) if project.id == CHILD_ID));
+    }
+
+    let previews = repo.batch_get_project_preview(&ids, Some(owner_id)).await?;
+    match &previews[0] {
+        ProjectPreviewV2::Found(project) => {
+            assert_eq!(project.path, vec!["Root", "Deleted child"]);
+        }
+        ProjectPreviewV2::DoesNotExist(_) => panic!("the owner still sees its trashed project"),
     }
     Ok(())
 }
@@ -1397,6 +1429,7 @@ async fn a_scoped_session_cant_file_a_folder_in_a_shared_one(
         assert_refused(repo.create_project(create_in(ROOT_ID)).await);
         assert_refused(
             repo.edit_project(EditProjectArgs {
+                actor_id: None,
                 project_id: OWNER_ONLY_ID.to_owned(),
                 name: None,
                 update_parent: true,
@@ -1484,6 +1517,7 @@ async fn soft_delete_detaches_nested_project_backing_folder_and_rename_syncs_ini
     // Renaming the backing folder syncs `initiative.name`.
     let renamed = repo
         .edit_project(EditProjectArgs {
+            actor_id: None,
             project_id: backing.id.clone(),
             name: Some("Client Portal v2".to_owned()),
             update_parent: false,

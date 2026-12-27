@@ -3,6 +3,11 @@ import { expect, type Page, test } from '@playwright/test';
 const FIXTURE = '/tests/functional/routine-task-plan/index.html';
 const OWNER = 'macro|owner@example.com';
 const RUN = { type: 'agent', id: 'run-1' };
+const MISSING_CONSENT = {
+  error:
+    'Paid runs are paused until the responsible user confirms sponsorship consent.',
+  reason: 'missing_consent',
+};
 const PLAN = {
   outcome: 'plan',
   goal: 'A digest of unpaid invoices is in #finance',
@@ -25,7 +30,11 @@ const STEPS = [
 /** The scheduler, as far as a plan needs it. */
 async function stubScheduler(
   page: Page,
-  options: { confirmations?: (number | 'lost')[] } = {}
+  options: {
+    confirmations?: (number | 'lost')[];
+    /** Its payer hasn't agreed to pay for its AI. */
+    unpaid?: boolean;
+  } = {}
 ) {
   const calls = {
     previews: [] as string[],
@@ -35,6 +44,26 @@ async function stubScheduler(
   const confirmations = [...(options.confirmations ?? [])];
   let routine: Record<string, unknown> | undefined;
   let reads = 0;
+  let consent: Record<string, unknown> = {
+    jobId: 'routine-1',
+    jobName: 'Invoice digest',
+    configurationRevision: 1,
+    requiresPaidSponsorship: true,
+    enabled: false,
+    status: 'unconfirmed',
+    scopeDigest: 'scope',
+    termsDigest: 'terms',
+    payerUserId: OWNER,
+    membershipGeneration: 1,
+    actions: [],
+    triggerConditions: {
+      kind: 'cron',
+      description: 'Daily',
+      hasConditions: false,
+    },
+    term: { startsAt: '2026-01-01T00:00:00Z' },
+    ceilingMicroUsd: 5_000_000,
+  };
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('https://**', (route) => route.abort());
   await page.route(
@@ -102,10 +131,24 @@ async function stubScheduler(
         calls.confirmed.push(body());
         const answer = confirmations.shift() ?? 200;
         if (answer === 'lost') return route.abort('connectionreset');
+        if (answer === 402)
+          return route.fulfill({ status: 402, json: MISSING_CONSENT });
+        // Code runs first, so the answer comes before the agent's session.
         return route.fulfill({
           status: answer,
-          json: { action_id: 'routine-1', resource: RUN },
+          json: {
+            action_id: 'routine-1',
+            chat_id: null,
+            resource: null,
+            run_id: 'record-1',
+          },
         });
+      }
+      if (call === 'GET /routine-1/sponsorship' && options.unpaid)
+        return route.fulfill({ json: consent });
+      if (call === 'POST /routine-1/sponsorship/confirm') {
+        consent = { ...consent, status: 'confirmed', termsVersion: 1 };
+        return route.fulfill({ json: consent });
       }
       if (call === 'GET /routine-1/history')
         return route.fulfill({
@@ -205,6 +248,34 @@ test('a refused confirmation starts over with a new one', async ({ page }) => {
   expect(
     new Set(calls.confirmed.map((sent) => sent.confirmation_id)).size
   ).toBe(3);
+});
+
+test('a run nobody agreed to pay for says so, and where to agree', async ({
+  page,
+}) => {
+  await stubScheduler(page, { confirmations: [402, 200], unpaid: true });
+  await createFromPlan(page);
+  const panel = page.getByRole('region', { name: 'Plan', exact: true });
+  const toConsent = panel.getByRole('button', {
+    name: 'Go to payment consent',
+  });
+  const consent = page.getByRole('region', {
+    name: 'Payment sponsorship consent',
+  });
+  // Said before the first confirmation, not only once it is refused.
+  await expect(toConsent).toBeVisible();
+  await panel.getByRole('button', { name: 'Review plan' }).click();
+  await panel.getByRole('button', { name: 'Confirm and run once' }).click();
+  await expect(panel.getByRole('status')).toContainText(
+    'You haven’t agreed to pay for its AI yet'
+  );
+  await toConsent.click();
+  await expect(consent).toBeFocused();
+  await consent.getByRole('button', { name: 'Confirm sponsorship' }).click();
+  await expect(toConsent).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Review again' }).click();
+  await panel.getByRole('button', { name: 'Confirm and run once' }).click();
+  await expect(panel.getByRole('status')).toContainText('Running');
 });
 
 test('leaving a plan gives the task back and creates nothing', async ({

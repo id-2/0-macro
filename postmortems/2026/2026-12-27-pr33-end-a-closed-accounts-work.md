@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(accounts): stop a closed account's routines and finish its cleanup"
 date: 2026-12-27
 area: "accounts"

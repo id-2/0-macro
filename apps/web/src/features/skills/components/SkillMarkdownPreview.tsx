@@ -8,7 +8,7 @@ export function SkillMarkdownPreview(props: { markdownBody: string }) {
   return (
     <div class="flex flex-col gap-3">
       <Show when={parsed().frontmatterEntries.length > 0}>
-        <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-edge-subtle bg-surface-subtle px-3 py-2">
+        <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-edge-muted bg-surface-subtle px-3 py-2">
           <For each={parsed().frontmatterEntries}>
             {([key, value]) => (
               <Badge size="sm" variant="secondary">
@@ -58,7 +58,7 @@ export function SkillMarkdownPreview(props: { markdownBody: string }) {
 
               <Match when={block.kind === 'code' && block}>
                 {(codeBlock) => (
-                  <pre class="overflow-x-auto rounded-lg border border-edge-subtle bg-surface-subtle p-3 font-mono text-xs text-ink">
+                  <pre class="overflow-x-auto rounded-lg border border-edge-muted bg-surface-subtle p-3 font-mono text-xs text-ink">
                     <code>{codeBlock().code}</code>
                   </pre>
                 )}

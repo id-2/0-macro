@@ -307,6 +307,8 @@ export default {
   moveToDocumentLost:
     'Не удалось перенести блок, а его документ закрылся раньше, чем блок удалось вернуть.',
   moveToDocumentLostCopied: 'Его текст скопирован в буфер обмена.',
+  moveToDocumentDiscussionFailed:
+    'Блок перенесён, но часть комментариев к нему осталась в этом документе.',
   moveToDocumentLinkFailed:
     'Блок перенесён, но его постоянная ссылка всё ещё ведёт сюда.',
   outlineChanged:

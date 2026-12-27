@@ -218,6 +218,11 @@ export function OutlineActions(props: {
           actions: [open],
         });
         return props.onClose();
+      case 'discussion-failed':
+        toast.failure(t('markdownEditor.moveToDocumentDiscussionFailed'), {
+          actions: [open],
+        });
+        return props.onClose();
       case 'missing':
         setMoving(undefined);
         return props.onMissing();

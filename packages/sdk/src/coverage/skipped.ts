@@ -427,6 +427,9 @@ export const staticFilesBacklog =
   [] as const satisfies readonly (keyof StaticFilesSdk)[];
 
 export const storageExcluded = [
+  // A discussion follows its text when the editor moves a block; moved on its
+  // own it would leave the text behind.
+  'entityMessageMoveThread',
   // Superseded in the SDK by createCrmPipelineWithFields, which also takes
   // stages and fields.
   'createCrmPipeline',
