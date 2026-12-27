@@ -3,7 +3,11 @@ use crate::service::test::{changes, check, checks, one_of_each, review, setup};
 use rox_uuid::Uuid;
 
 fn card(facts: Vec<Fact>) -> Card {
-    Card::new(Integrity::Intact, facts)
+    let latest = facts.iter().rev().find_map(|fact| match fact {
+        Fact::Changes(changes) => Some(changes.changeset_id),
+        _ => None,
+    });
+    Card::new(Integrity::Intact, facts, latest)
 }
 
 /// The groups that show something plus the ones listed as missing.
@@ -105,11 +109,35 @@ fn a_new_result_drops_the_checks_and_review_of_the_old_one() {
 }
 
 #[test]
+fn checks_of_another_repository_do_not_count_for_the_same_commit() {
+    let passed = Checks {
+        repository: "https://github.com/example/other".to_owned(),
+        ..checks(vec![check(Some("success"))])
+    };
+    let card = card(vec![Fact::Changes(changes()), Fact::Checks(passed)]);
+    assert_eq!(card.checks, None);
+    assert_eq!(card.verdict, Verdict::Unverified);
+}
+
+#[test]
+fn a_result_that_may_not_be_the_latest_passes_on_nothing() {
+    let passed = Fact::Checks(checks(vec![check(Some("success"))]));
+    let approved = Fact::Review(review(Decision::Approved));
+    for latest in [None, Some(Uuid::from_u128(99))] {
+        let facts = vec![Fact::Changes(changes()), passed.clone(), approved.clone()];
+        let card = Card::new(Integrity::Intact, facts, latest);
+        assert_eq!(card.verdict, Verdict::Outdated);
+        assert!(!card.verdict.auto_approvable());
+        assert!(card.review.is_some(), "what was decided still shows");
+    }
+}
+
+#[test]
 fn a_tampered_log_overrules_an_approval() {
-    let card = Card::new(Integrity::Broken { sequence: 9 }, one_of_each());
+    let card = Card::new(Integrity::Broken { sequence: 9 }, one_of_each(), None);
     assert_eq!(card.verdict, Verdict::Tampered);
     // Even with no fact left to read.
-    let card = Card::new(Integrity::Broken { sequence: 1 }, vec![]);
+    let card = Card::new(Integrity::Broken { sequence: 1 }, vec![], None);
     assert_eq!(card.verdict, Verdict::Tampered);
     assert!(card.integrity.is_some());
 }

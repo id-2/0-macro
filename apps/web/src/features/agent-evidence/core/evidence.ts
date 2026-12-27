@@ -18,6 +18,7 @@ export type EvidenceMissingReason = 'not_recorded' | 'not_supported';
 export type EvidenceVerdict =
   | 'tampered'
   | 'no_result'
+  | 'outdated'
   | 'changes_requested'
   | 'approved'
   | 'review_required'
@@ -71,11 +72,20 @@ export function hasSomethingToShow(evidence: Pick<Evidence, 'verdict'>) {
   return evidence.verdict !== 'no_result';
 }
 
+/**
+ * A record that was altered cannot carry a decision, and neither can a result
+ * that may already have been replaced. The server refuses both.
+ */
+export function takesReview(evidence: Pick<Evidence, 'verdict'>) {
+  return evidence.verdict !== 'tampered' && evidence.verdict !== 'outdated';
+}
+
 export type VerdictTone = 'success' | 'alert' | 'failure' | 'neutral';
 
 const VERDICT_TONES: Record<EvidenceVerdict, VerdictTone> = {
   tampered: 'failure',
   no_result: 'neutral',
+  outdated: 'alert',
   changes_requested: 'alert',
   approved: 'success',
   review_required: 'alert',

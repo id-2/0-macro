@@ -1,6 +1,7 @@
 //! The card: the latest of each fact, all nine groups answered for, and what
 //! follows from them.
 
+use rox_uuid::Uuid;
 use serde::Serialize;
 
 use crate::chain::Integrity;
@@ -61,6 +62,9 @@ pub enum Verdict {
     Tampered,
     /// There is no result to judge.
     NoResult,
+    /// The latest capture has not ended with this result, so there may be a
+    /// newer one that nobody has seen.
+    Outdated,
     /// A person asked for changes to this result.
     ChangesRequested,
     /// A person approved this result.
@@ -109,31 +113,32 @@ pub struct Card {
 
 impl Card {
     /// The card of a log that verified as `integrity` and holds `facts`.
+    /// `latest` is the session's latest result, when that is known.
     #[must_use]
-    pub fn new(integrity: Integrity, facts: Vec<Fact>) -> Self {
+    pub fn new(integrity: Integrity, facts: Vec<Fact>, latest: Option<Uuid>) -> Self {
         let logged = !facts.is_empty() || integrity != Integrity::Intact;
         let (mut setup, mut changes, mut actions) = (None, None, None);
-        let (mut checks, mut review) = (None, None);
+        let (mut checks, mut reviews) = (None, Vec::new());
         for fact in facts {
             match fact {
                 Fact::Setup(fact) => setup = Some(fact),
                 Fact::Changes(fact) => changes = Some(fact),
                 Fact::Actions(fact) => actions = Some(fact),
                 Fact::Checks(fact) => checks = Some(fact),
-                Fact::Review(fact) => review = Some(fact),
+                Fact::Review(fact) => reviews.push(fact),
             }
         }
         // Checks and decisions speak for the result they were made on only.
         let checks = checks.filter(|checks: &Checks| {
             changes.as_ref().is_some_and(|changes: &Changes| {
-                changes.head_sha.as_ref() == Some(&checks.head_sha)
+                changes.repository.as_ref() == Some(&checks.repository)
+                    && changes.head_sha.as_ref() == Some(&checks.head_sha)
             })
         });
-        let review = review.filter(|review: &Review| {
-            changes
-                .as_ref()
-                .is_some_and(|changes: &Changes| changes.changeset_id == review.changeset_id)
-        });
+        let result = changes.as_ref().map(|changes| changes.changeset_id);
+        let review = reviews
+            .into_iter()
+            .rfind(|review: &Review| Some(review.changeset_id) == result);
 
         let not_recorded = |group, present: bool| {
             (!present).then_some(Missing {
@@ -168,6 +173,7 @@ impl Card {
         let verdict = verdict(
             integrity,
             changes.as_ref(),
+            latest,
             checks.as_ref(),
             review.as_ref(),
         );
@@ -187,6 +193,7 @@ impl Card {
 fn verdict(
     integrity: Integrity,
     changes: Option<&Changes>,
+    latest: Option<Uuid>,
     checks: Option<&Checks>,
     review: Option<&Review>,
 ) -> Verdict {
@@ -196,6 +203,9 @@ fn verdict(
     let Some(changes) = changes else {
         return Verdict::NoResult;
     };
+    if latest != Some(changes.changeset_id) {
+        return Verdict::Outdated;
+    }
     match review.map(|review| review.decision) {
         Some(Decision::Approved) => return Verdict::Approved,
         Some(Decision::ChangesRequested) => return Verdict::ChangesRequested,

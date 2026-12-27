@@ -25,13 +25,15 @@ head row, `agent_result_evidence`. An event is one of:
 | `setup` | agent, model, harness, compute size, task, SHA-256 of the instructions | when the first turn is under way, and when it changes |
 | `changes` | repository, base and head commit, changed files with line counts, whether check rules changed | after each turn, once the changes are captured |
 | `actions` | recorded workspace actions counted by verb, action and entity type, and the ids of the code invocations behind them | after each turn |
-| `checks` | the head commit's check runs: name, status, conclusion | after each turn, and when the card is opened or reviewed |
+| `checks` | the repository, the head commit and its check runs: name, status, conclusion | after each turn, and when the card is opened or reviewed |
 | `review` | the decision, who made it, which result it is about | when a person decides |
 
 An event is appended only when it differs from the last one of its kind. The
 card shows the latest of each. A recorder reads the end of the log before it
 reads the fact, and its append fails if the log has moved since. It then reads
 the fact again, so a slow recorder cannot put an older result after a newer one.
+A review is appended the same way: it lands only right after the log it was
+checked against, so it cannot land after a newer result.
 
 ## Nine groups
 
@@ -46,8 +48,8 @@ listed under `missing` with a reason, never left out.
 | Access | always missing for now: nothing records which grants a session used |
 | Actions | `actions` |
 | Changes | `changes`: head commit and files |
-| Checks | `checks`, only for the head commit shown |
-| Review | `review`, only for the changeset shown |
+| Checks | `checks`, only for the repository and head commit shown |
+| Review | the last `review` of the changeset shown |
 | Integrity | the log itself |
 
 `actions` counts what reached the activity history. A runtime's own shell and
@@ -73,22 +75,28 @@ A result that changes what it is judged by cannot pass on its checks alone.
 `rules.rs` lists those files: agent instructions (`AGENTS.md`, `CLAUDE.md`,
 `.agents/`, `.claude/` and the like), CI workflows and actions, commit hooks,
 code owners, the usual check runners' files (`justfile`, `sgconfig.yml`, linter
-settings), and top-level `checks/` and `rules/`. The comparison is the diff
+settings, `vitest.config.*` and other test runners' configurations), and
+top-level `checks/` and `rules/`. The comparison is the diff
 itself: a file that differs between base and head is one whose hash at the start
 differs from its hash at the check. When the file list was cut to fit, the
 answer is "unknown" and is treated the same way.
 
-Tests are not on the list. Agents are expected to change them, and flagging each
-one would make the flag meaningless. The file list shows them.
+Tests are not on the list, nor are manifests such as `package.json` and
+`Cargo.toml`, which can also hold check commands. Agents are expected to change
+them, and flagging each one would make the flag meaningless. The file list shows
+them.
 
 The verdict is derived on every read, first match wins:
 
 1. `tampered`: the log does not verify. A review of such a result is refused.
 2. `no_result`: nothing was captured.
-3. `changes_requested` or `approved`: a person decided on this result.
-4. `review_required`: check rules changed, or it is unknown whether they did.
-5. `checks_failed`, `checks_pending`, or `unverified` when there are no checks.
-6. `checks_passed`: every check finished, at least one succeeded, none failed.
+3. `outdated`: the latest capture did not end with this result. It failed, is
+   still running, or its result is not logged yet, so a newer one may exist that
+   nobody has judged. A review is refused until a capture succeeds.
+4. `changes_requested` or `approved`: a person decided on this result.
+5. `review_required`: check rules changed, or it is unknown whether they did.
+6. `checks_failed`, `checks_pending`, or `unverified` when there are no checks.
+7. `checks_passed`: every check finished, at least one succeeded, none failed.
 
 Only `checks_passed` sets `autoApprovable`. Anything that approves results
 without a person must read that field. Nothing in the product does so today.

@@ -2439,8 +2439,11 @@ these defaults; selecting a file in the tree expands it.
 The side panel's **Evidence** section shows once the session has a result. It
 opens with a verdict, then a row for each of nine groups, and a group with
 nothing recorded says so. When the agent changed the rules its result is checked
-by, the verdict is **Needs a person to review it** and the files are listed.
-**Approve** and **Request changes** show for viewers who can edit the session.
+by, the files are listed and the verdict is **Needs a person to review it**
+until someone decides; the decision then replaces it. After a capture that
+failed or is still running, the verdict is **There may be a newer result**, and
+an edited record comes before every other verdict. **Approve** and **Request
+changes** show for viewers who can edit the session, except on those two.
 See [the design](../design/agent-result-evidence.md).
 
 An agent's references to changed files in its reply are links: markdown links

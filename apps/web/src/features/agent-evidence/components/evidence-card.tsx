@@ -15,6 +15,7 @@ import {
   missingReason,
   repositoryName,
   shortHash,
+  takesReview,
   verdictTone,
 } from '../core/evidence';
 
@@ -38,6 +39,7 @@ const MISSING_LABELS: Record<EvidenceMissingReason, TranslationKey> = {
 const VERDICT_LABELS: Record<EvidenceVerdict, TranslationKey> = {
   tampered: 'agentEvidence.verdictTampered',
   no_result: 'agentEvidence.verdictNoResult',
+  outdated: 'agentEvidence.verdictOutdated',
   changes_requested: 'agentEvidence.verdictChangesRequested',
   approved: 'agentEvidence.verdictApproved',
   review_required: 'agentEvidence.verdictReviewRequired',
@@ -127,12 +129,7 @@ export function EvidenceCard(props: {
           )}
         </Group>
       </SidePanel.Grid>
-      {/* A record that was altered cannot carry a decision. */}
-      <Show
-        when={
-          props.onReview && props.evidence.verdict !== 'tampered' && changes()
-        }
-      >
+      <Show when={props.onReview && takesReview(props.evidence) && changes()}>
         {(result) => (
           <div class="flex flex-wrap gap-2">
             <Button

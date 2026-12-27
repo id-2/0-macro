@@ -38,6 +38,7 @@ export default {
   missingNotSupported: 'Not recorded by Rox yet',
   verdictTampered: 'This record was edited and cannot be trusted',
   verdictNoResult: 'No result yet',
+  verdictOutdated: 'There may be a newer result. Refresh the changes to check.',
   verdictChangesRequested: 'Changes requested',
   verdictApproved: 'Approved',
   verdictReviewRequired: 'Needs a person to review it',

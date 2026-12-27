@@ -26,6 +26,10 @@ fn instructions_and_checks_are_rules_and_ordinary_code_is_not() {
         "checks/run.py",
         "Justfile",
         "apps/web/biome.json",
+        ".config/nextest.toml",
+        "apps/web/vitest.config.ts",
+        "apps/web/tests/mobile.playwright.config.ts",
+        "packages/a/vitest.transport.config.ts",
     ] {
         assert!(is_rule(path), "{path}");
     }
@@ -35,6 +39,8 @@ fn instructions_and_checks_are_rules_and_ordinary_code_is_not() {
         "docs/agents.md.txt",
         "crates/rules/src/lib.rs",
         "src/service/test.rs",
+        "src/app.config.ts",
+        "src/vitest.config-reader.test.ts",
     ] {
         assert!(!is_rule(path), "{path}");
     }
@@ -42,13 +48,16 @@ fn instructions_and_checks_are_rules_and_ordinary_code_is_not() {
 
 #[test]
 fn moving_a_rule_away_changes_it() {
-    let files = [changed("docs/old.md", Some("CLAUDE.md"))];
-    assert_eq!(
-        rule_changes(&files, false),
-        RuleChanges::Changed {
-            paths: vec!["docs/old.md".to_owned()]
-        }
-    );
+    for rule in ["CLAUDE.md", "vitest.config.ts", ".config/nextest.toml"] {
+        let files = [changed("docs/old.md", Some(rule))];
+        assert_eq!(
+            rule_changes(&files, false),
+            RuleChanges::Changed {
+                paths: vec!["docs/old.md".to_owned()]
+            },
+            "{rule}"
+        );
+    }
 }
 
 #[test]

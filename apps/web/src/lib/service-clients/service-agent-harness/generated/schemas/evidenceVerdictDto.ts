@@ -15,6 +15,7 @@ export type EvidenceVerdictDto =
 export const EvidenceVerdictDto = {
   tampered: 'tampered',
   no_result: 'no_result',
+  outdated: 'outdated',
   changes_requested: 'changes_requested',
   approved: 'approved',
   review_required: 'review_required',

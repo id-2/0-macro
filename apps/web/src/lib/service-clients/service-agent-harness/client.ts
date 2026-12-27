@@ -598,6 +598,8 @@ export const agentHarnessServiceClient = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(review),
+        // Only a person may review, not a token that a program could hold.
+        personalSession: true,
       }
     );
   },

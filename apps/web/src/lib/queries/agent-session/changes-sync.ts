@@ -30,12 +30,17 @@ export async function invalidateAgentSessionChanges(
   await queryClient.invalidateQueries(filters);
 }
 
-/** Refetch the evidence behind one session's result. */
+/**
+ * Refetch the evidence behind one session's result. A read already under way
+ * may predate the change, so it is dropped.
+ */
 export async function invalidateAgentSessionEvidence(
   sessionId: string
 ): Promise<void> {
-  await queryClient.invalidateQueries({
+  const filters = {
     queryKey: agentSessionEvidenceKeys.card(sessionId).queryKey,
     exact: true,
-  });
+  };
+  await queryClient.cancelQueries(filters);
+  await queryClient.invalidateQueries(filters);
 }

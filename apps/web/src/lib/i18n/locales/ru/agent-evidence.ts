@@ -46,6 +46,8 @@ export default {
   missingNotSupported: 'Rox пока это не записывает',
   verdictTampered: 'Запись изменена, доверять ей нельзя',
   verdictNoResult: 'Результата пока нет',
+  verdictOutdated:
+    'Возможно, есть более новый результат. Обновите изменения, чтобы проверить.',
   verdictChangesRequested: 'Запрошены изменения',
   verdictApproved: 'Одобрено',
   verdictReviewRequired: 'Нужна проверка человеком',

@@ -27,10 +27,11 @@ export function EvidenceSection(props: {
   const query = useAgentSessionEvidenceQuery(() => props.sessionId);
   const review = useReviewAgentSessionEvidenceMutation();
   usePending('agent.evidence', () => query.isPending);
-  // Reading `data` while pending would suspend the panel, and while failed
-  // would throw.
+  // Reading `data` while pending would suspend the panel, and after a failed
+  // first load would throw. A failed refetch keeps the card.
   const evidence = (): Evidence | undefined => {
-    const data = query.isSuccess ? query.data : undefined;
+    const data =
+      query.isPending || query.isLoadingError ? undefined : query.data;
     return data && hasSomethingToShow(data) ? data : undefined;
   };
 

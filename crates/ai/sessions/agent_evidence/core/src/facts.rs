@@ -138,9 +138,11 @@ pub struct CheckFact {
     pub conclusion: Option<String>,
 }
 
-/// The check runs of one commit.
+/// The check runs of one commit of one repository.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Checks {
+    /// The repository they ran in, as the result names it.
+    pub repository: String,
     /// The commit they ran on.
     pub head_sha: String,
     /// The runs, by name.
@@ -210,6 +212,16 @@ impl Fact {
             Self::Actions(_) => FactKind::Actions,
             Self::Checks(_) => FactKind::Checks,
             Self::Review(_) => FactKind::Review,
+        }
+    }
+
+    /// Whether this, coming later, takes the place of `known`. A review does
+    /// so for its own result only: a session can return to an earlier result.
+    #[must_use]
+    pub fn replaces(&self, known: &Self) -> bool {
+        match (self, known) {
+            (Self::Review(new), Self::Review(known)) => new.changeset_id == known.changeset_id,
+            _ => self.kind() == known.kind(),
         }
     }
 }

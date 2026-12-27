@@ -26,7 +26,15 @@ const RULE_FILES: &[&str] = &[
     ".oxlintrc.json",
     "biome.json",
     "biome.jsonc",
+    "nextest.toml",
+    "pytest.ini",
+    "deny.toml",
+    "knip.ts",
 ];
+
+/// Tools whose settings are in files such as `vitest.config.ts` and
+/// `mobile.playwright.config.ts`.
+const RULE_TOOLS: &[&str] = &["vitest", "playwright", "jest", "cypress", "eslint"];
 
 /// Directories that hold such files, wherever they are.
 const RULE_DIRECTORIES: &[&str] = &[
@@ -90,10 +98,16 @@ fn is_rule(path: &str) -> bool {
     let path = path.to_ascii_lowercase();
     let (directories, name) = path.rsplit_once('/').unwrap_or(("", &path));
     RULE_FILES.contains(&name)
+        || is_tool_config(name)
         || RULE_PREFIXES.iter().any(|prefix| path.starts_with(prefix))
         // The name too: `.agents` may itself be a symlink.
         || directories
             .split('/')
             .chain([name])
             .any(|part| RULE_DIRECTORIES.contains(&part))
+}
+
+fn is_tool_config(name: &str) -> bool {
+    let mut parts = name.split('.');
+    parts.clone().any(|part| part == "config") && parts.any(|part| RULE_TOOLS.contains(&part))
 }

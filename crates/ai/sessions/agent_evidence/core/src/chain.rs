@@ -110,7 +110,7 @@ pub enum Integrity {
 }
 
 /// Recomputes the chain of a session as its events are read, in order, and
-/// keeps the latest fact of each kind.
+/// keeps the latest fact of each kind, for reviews that of each result.
 #[derive(Debug)]
 pub struct Verification {
     session: AgentSessionId,
@@ -149,7 +149,7 @@ impl Verification {
                 self.broken = true;
                 return;
             };
-            self.facts.retain(|known| known.kind() != fact.kind());
+            self.facts.retain(|known| !fact.replaces(known));
             self.facts.push(fact);
             self.verified = Head {
                 events: event.sequence,

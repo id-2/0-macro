@@ -296,6 +296,7 @@
     "agentEvidence.verdictChecksPassed": "b63c39d9e1",
     "agentEvidence.verdictChecksPending": "052330fbf6",
     "agentEvidence.verdictNoResult": "923bbb00d4",
+    "agentEvidence.verdictOutdated": "6c7880ee9b",
     "agentEvidence.verdictReviewRequired": "e5d9dcaf07",
     "agentEvidence.verdictTampered": "8357150344",
     "agentEvidence.verdictUnverified": "7118bbf311",

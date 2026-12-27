@@ -3,7 +3,7 @@ use agent_evidence_core::facts::Fact;
 
 #[test]
 fn an_empty_card_names_all_nine_groups_as_missing() {
-    let card = Card::new(Integrity::Intact, vec![]);
+    let card = Card::new(Integrity::Intact, vec![], None);
     let json = serde_json::to_value(AgentSessionEvidenceResponse::from(card)).unwrap();
     assert_eq!(json["missing"].as_array().unwrap().len(), 9);
     assert_eq!(json["verdict"], "no_result");
@@ -26,7 +26,11 @@ fn changed_rules_are_named_and_keep_the_result_from_passing() {
             paths: vec!["CLAUDE.md".to_owned()],
         },
     };
-    let card = Card::new(Integrity::Intact, vec![Fact::Changes(changes)]);
+    let card = Card::new(
+        Integrity::Intact,
+        vec![Fact::Changes(changes)],
+        Some(Uuid::from_u128(1)),
+    );
     let json = serde_json::to_value(AgentSessionEvidenceResponse::from(card)).unwrap();
     assert_eq!(json["changes"]["rules"], "changed");
     assert_eq!(json["changes"]["changedRulePaths"][0], "CLAUDE.md");

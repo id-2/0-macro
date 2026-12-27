@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use agent_changes_core::model::AttemptOutcome;
 use agent_changes_core::ports::ChangesetRepo;
 use agent_evidence_core::facts::{
     ActionCount, Actions, Changes, CheckFact, Checks, Setup, instructions_sha256,
@@ -75,6 +76,20 @@ impl<Changesets: ChangesetRepo> SessionFacts for PgSessionFacts<Changesets> {
         Ok(changes.changeset.as_ref().map(Changes::from))
     }
 
+    async fn latest_result(
+        &self,
+        session: AgentSessionId,
+    ) -> Result<Option<Uuid>, rootcause::Report> {
+        let latest = self.changesets.get(session).await?;
+        let captured = latest
+            .attempt
+            .is_some_and(|attempt| attempt.outcome == Some(AttemptOutcome::Captured));
+        Ok(latest
+            .changeset
+            .filter(|_| captured)
+            .map(|changeset| changeset.id.as_uuid()))
+    }
+
     #[tracing::instrument(skip(self), err, fields(agent.session.id = %session))]
     async fn actions(&self, session: AgentSessionId) -> Result<Option<Actions>, rootcause::Report> {
         let mut rows = sqlx::query!(
@@ -132,10 +147,13 @@ impl<Changesets: ChangesetRepo> SessionFacts for PgSessionFacts<Changesets> {
     async fn checks(
         &self,
         session: AgentSessionId,
+        repository: &str,
         head_sha: &str,
     ) -> Result<Option<Checks>, rootcause::Report> {
-        // One pull request is stored once per GitHub source that sees it; the
-        // copy refreshed last is the current one.
+        // The session's link can move to another repository before that one's
+        // result is captured, so its checks count only for `repository`. One
+        // pull request is stored once per GitHub source that sees it; the copy
+        // refreshed last is the current one.
         let stored = sqlx::query_scalar!(
             r#"
             SELECT pull_request.metadata -> 'checks' AS "checks!"
@@ -145,6 +163,7 @@ impl<Changesets: ChangesetRepo> SessionFacts for PgSessionFacts<Changesets> {
                     SELECT lower(substring(session.pull_request_url FROM '^https://github\.com/([^/]+/[^/]+/pull/[0-9]+)'))
                     FROM agent_session session
                     WHERE session.id = $1
+                        AND starts_with(lower(session.pull_request_url), lower($3) || '/pull/')
                 )
                 AND pull_request.metadata -> 'head' ->> 'sha' = $2
                 AND jsonb_typeof(pull_request.metadata -> 'checks') = 'array'
@@ -153,6 +172,7 @@ impl<Changesets: ChangesetRepo> SessionFacts for PgSessionFacts<Changesets> {
             "#,
             session.as_uuid(),
             head_sha,
+            repository,
         )
         .fetch_optional(&self.pool)
         .await
@@ -173,6 +193,7 @@ impl<Changesets: ChangesetRepo> SessionFacts for PgSessionFacts<Changesets> {
         // GitHub returns them in no fixed order; a new order is not news.
         runs.sort();
         Ok(Some(Checks {
+            repository: repository.to_owned(),
             head_sha: head_sha.to_owned(),
             runs,
         }))

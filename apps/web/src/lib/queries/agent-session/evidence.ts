@@ -42,11 +42,11 @@ export function useReviewAgentSessionEvidenceMutation() {
       throwOnErr(() =>
         agentHarnessServiceClient.reviewEvidence(sessionId, review)
       ),
-    onSuccess: (card, { sessionId }) => {
-      queryClient.setQueryData(
-        agentSessionEvidenceKeys.card(sessionId).queryKey,
-        card
-      );
+    onSuccess: async (card, { sessionId }) => {
+      const { queryKey } = agentSessionEvidenceKeys.card(sessionId);
+      // A read from before the review would overwrite it.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, card);
     },
     onError: (_error, { sessionId }) =>
       invalidateAgentSessionEvidence(sessionId),

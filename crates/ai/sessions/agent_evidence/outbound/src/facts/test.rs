@@ -1,6 +1,8 @@
 use super::*;
 use crate::testing::seed_session;
+use agent_changes_core::model::{Changeset, ChangesetId, ChangesetRange, ChangesetSource, GitRef};
 use agent_changes_outbound::postgres::PgChangesetRepo;
+use chrono::Utc;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 fn facts(pool: &PgPool) -> PgSessionFacts<PgChangesetRepo> {
@@ -87,6 +89,46 @@ async fn actions_are_counted_with_the_invocations_behind_them(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_result_is_the_latest_only_while_the_last_capture_ended_with_it(pool: PgPool) {
+    let session = seed_session(&pool).await;
+    let changesets = PgChangesetRepo::new(pool.clone());
+    assert_eq!(facts(&pool).latest_result(session).await.unwrap(), None);
+
+    let changeset = Changeset {
+        id: ChangesetId::new(),
+        session,
+        source: ChangesetSource::GithubPullRequest,
+        range: ChangesetRange {
+            repository: Some("https://github.com/example/app".to_owned()),
+            base: GitRef::named("main"),
+            head: GitRef::named("work"),
+        },
+        files: vec![],
+        additions: 0,
+        deletions: 0,
+        patch_bytes: 0,
+        truncated: false,
+        captured_at: Utc::now(),
+    };
+    let captured = Some(changeset.id.as_uuid());
+    changesets
+        .record_changeset(&changeset, None, Utc::now())
+        .await
+        .unwrap();
+    assert_eq!(facts(&pool).latest_result(session).await.unwrap(), captured);
+
+    changesets.begin_attempt(session, Utc::now()).await.unwrap();
+    assert_eq!(facts(&pool).latest_result(session).await.unwrap(), None);
+    changesets
+        .record_failure(session, AttemptOutcome::Failed, None, Utc::now())
+        .await
+        .unwrap();
+    assert_eq!(facts(&pool).latest_result(session).await.unwrap(), None);
+    let kept = facts(&pool).changes(session).await.unwrap().unwrap();
+    assert_eq!(Some(kept.changeset_id), captured);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn checks_are_those_of_the_asked_commit_in_the_freshest_copy(pool: PgPool) {
     let session = seed_session(&pool).await;
     sqlx::query!(
@@ -127,12 +169,29 @@ async fn checks_are_those_of_the_asked_commit_in_the_freshest_copy(pool: PgPool)
         .unwrap();
     }
 
-    let checks = facts(&pool).checks(session, "head").await.unwrap().unwrap();
+    let repository = "https://github.com/example/app";
+    let checks = facts(&pool)
+        .checks(session, repository, "head")
+        .await
+        .unwrap()
+        .unwrap();
     let runs: Vec<_> = checks
         .runs
         .iter()
         .map(|run| (run.name.as_str(), run.conclusion.as_deref()))
         .collect();
     assert_eq!(runs, [("build", None), ("test", Some("success"))]);
-    assert_eq!(facts(&pool).checks(session, "gone").await.unwrap(), None);
+    for (repository, head_sha) in [
+        (repository, "gone"),
+        // The session was linked to this pull request after another
+        // repository's result with the same head was captured.
+        ("https://github.com/example/ap", "head"),
+        ("https://github.com/other/app", "head"),
+    ] {
+        let checks = facts(&pool)
+            .checks(session, repository, head_sha)
+            .await
+            .unwrap();
+        assert_eq!(checks, None, "{repository} {head_sha}");
+    }
 }

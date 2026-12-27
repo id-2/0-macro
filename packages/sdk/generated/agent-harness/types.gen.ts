@@ -2643,7 +2643,7 @@ export type EvidenceSetupDto = {
 /**
  * What the evidence amounts to.
  */
-export type EvidenceVerdictDto = 'tampered' | 'no_result' | 'changes_requested' | 'approved' | 'review_required' | 'checks_failed' | 'checks_pending' | 'unverified' | 'checks_passed';
+export type EvidenceVerdictDto = 'tampered' | 'no_result' | 'outdated' | 'changes_requested' | 'approved' | 'review_required' | 'checks_failed' | 'checks_pending' | 'unverified' | 'checks_passed';
 
 /**
  * A bounded SDK operation observed during execution; not an authorization or write receipt.

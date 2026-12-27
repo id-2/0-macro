@@ -1,6 +1,7 @@
 //! What the evidence service needs from outside.
 
 use agent_session_core::model::AgentSessionId;
+use rox_uuid::Uuid;
 
 use crate::chain::{Event, Head};
 use crate::facts::{Actions, Changes, Checks, FactKind, Setup};
@@ -19,16 +20,25 @@ pub trait SessionFacts: Send + Sync + 'static {
         session: AgentSessionId,
     ) -> impl Future<Output = Result<Option<Changes>, rootcause::Report>> + Send;
 
+    /// The id of its latest result. `None` when that is not known: the last
+    /// capture is still running or did not end with a result.
+    fn latest_result(
+        &self,
+        session: AgentSessionId,
+    ) -> impl Future<Output = Result<Option<Uuid>, rootcause::Report>> + Send;
+
     /// What its agent did in the workspace; `None` when nothing.
     fn actions(
         &self,
         session: AgentSessionId,
     ) -> impl Future<Output = Result<Option<Actions>, rootcause::Report>> + Send;
 
-    /// The checks known for `head_sha` of the session's pull request.
+    /// The checks known for `head_sha` in `repository`; `None` when the
+    /// session's pull request is in another one.
     fn checks(
         &self,
         session: AgentSessionId,
+        repository: &str,
         head_sha: &str,
     ) -> impl Future<Output = Result<Option<Checks>, rootcause::Report>> + Send;
 }

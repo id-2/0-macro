@@ -80,6 +80,9 @@ pub enum EvidenceVerdictDto {
     Tampered,
     /// There is no result to judge.
     NoResult,
+    /// The latest capture has not ended with this result, so there may be a
+    /// newer one. It cannot be reviewed until a capture succeeds.
+    Outdated,
     /// A person asked for changes to this result.
     ChangesRequested,
     /// A person approved this result.
@@ -101,6 +104,7 @@ impl From<Verdict> for EvidenceVerdictDto {
         match verdict {
             Verdict::Tampered => Self::Tampered,
             Verdict::NoResult => Self::NoResult,
+            Verdict::Outdated => Self::Outdated,
             Verdict::ChangesRequested => Self::ChangesRequested,
             Verdict::Approved => Self::Approved,
             Verdict::ReviewRequired => Self::ReviewRequired,

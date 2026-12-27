@@ -16,7 +16,7 @@ use rox_uuid::Uuid;
 use tracing::Instrument as _;
 
 use crate::card::{Card, Verdict};
-use crate::chain::{Event, Verification};
+use crate::chain::{Event, Head, Verification};
 use crate::facts::{Decision, Fact, FactKind, Review};
 use crate::ports::{EvidenceLog, SessionFacts};
 
@@ -35,7 +35,7 @@ pub enum EvidenceError {
     /// The caller may not do this.
     #[error("the caller may not act on this session's evidence")]
     Forbidden,
-    /// The session's result is no longer the one the reviewer saw.
+    /// The session's result is not, or may not be, the one the reviewer saw.
     #[error("the result changed since it was opened")]
     ResultMoved,
     /// The log does not verify, so no decision can rest on it.
@@ -64,23 +64,6 @@ pub trait AgentEvidence: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Card, EvidenceError>> + Send;
 }
 
-/// Something to add to the log.
-enum New {
-    /// Whatever this kind is when its place in the log is known.
-    Observed(FactKind),
-    /// A person's decision.
-    Decided(Review),
-}
-
-impl New {
-    const fn kind(&self) -> FactKind {
-        match self {
-            Self::Observed(kind) => *kind,
-            Self::Decided(_) => FactKind::Review,
-        }
-    }
-}
-
 /// Records evidence from `Facts` in `Log`.
 pub struct AgentEvidenceService<Facts, Log> {
     facts: Facts,
@@ -95,7 +78,7 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidenceService<Facts, Log> {
 
     /// Record who runs `session`, if that is new.
     pub async fn record_setup(&self, session: AgentSessionId) -> Result<(), rootcause::Report> {
-        self.record(session, New::Observed(FactKind::Setup)).await
+        self.record(session, FactKind::Setup).await
     }
 
     /// Record everything about `session` that changed since the last time.
@@ -107,7 +90,7 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidenceService<Facts, Log> {
             FactKind::Changes,
             FactKind::Checks,
         ] {
-            self.record(session, New::Observed(kind)).await?;
+            self.record(session, kind).await?;
         }
         Ok(())
     }
@@ -124,13 +107,13 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidenceService<Facts, Log> {
             FactKind::Actions => self.facts.actions(session).await?.map(Fact::Actions),
             FactKind::Checks => {
                 let changes = self.facts.changes(session).await?;
-                match changes.and_then(|changes| changes.head_sha) {
-                    Some(head_sha) => self
+                match changes.map(|changes| (changes.repository, changes.head_sha)) {
+                    Some((Some(repository), Some(head_sha))) => self
                         .facts
-                        .checks(session, &head_sha)
+                        .checks(session, &repository, &head_sha)
                         .await?
                         .map(Fact::Checks),
-                    None => None,
+                    _ => None,
                 }
             }
             // A person decides; there is nothing to observe.
@@ -138,23 +121,21 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidenceService<Facts, Log> {
         })
     }
 
-    /// Append `new` unless it repeats the last fact of its kind.
-    async fn record(&self, session: AgentSessionId, new: New) -> Result<(), rootcause::Report> {
-        let kind = new.kind();
+    /// Append what `kind` is now unless it repeats the last fact of its kind.
+    async fn record(
+        &self,
+        session: AgentSessionId,
+        kind: FactKind,
+    ) -> Result<(), rootcause::Report> {
         for _ in 0..MAX_APPEND_ATTEMPTS {
             // The end of the log is read before the fact. Whoever appends in
             // between makes our append fail, so a slow observer cannot put an
             // older result after a newer one.
             let tail = self.log.tail(session, kind).await?;
-            let fact = match &new {
-                New::Observed(kind) => self.current(session, *kind).await?,
-                New::Decided(review) => Some(Fact::Review(review.clone())),
-            };
-            let Some(fact) = fact else {
+            let Some(fact) = self.current(session, kind).await? else {
                 return Ok(());
             };
-            let payload = serde_json::to_string(&fact)
-                .map_err(|error| rootcause::report!("serialize evidence: {error}"))?;
+            let payload = payload(&fact)?;
             if tail.latest.as_ref() == Some(&payload) {
                 return Ok(());
             }
@@ -169,6 +150,11 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidenceService<Facts, Log> {
     }
 
     async fn read(&self, session: AgentSessionId) -> Result<Card, EvidenceError> {
+        Ok(self.read_with_head(session).await?.1)
+    }
+
+    /// The card, and where the log it was read from ends.
+    async fn read_with_head(&self, session: AgentSessionId) -> Result<(Head, Card), EvidenceError> {
         let mut verification = Verification::new(session);
         let head = loop {
             let (head, events) = self
@@ -182,11 +168,17 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidenceService<Facts, Log> {
             }
         };
         let (integrity, facts) = verification.finish(&head);
-        let card = Card::new(integrity, facts);
+        // Read after the log: a result captured since makes the card outdated.
+        let latest = self
+            .facts
+            .latest_result(session)
+            .await
+            .map_err(EvidenceError::Storage)?;
+        let card = Card::new(integrity, facts, latest);
         if card.verdict == Verdict::Tampered {
             tracing::error!(%session, ?integrity, "an evidence log does not verify");
         }
-        Ok(card)
+        Ok((head, card))
     }
 }
 
@@ -215,27 +207,56 @@ impl<Facts: SessionFacts, Log: EvidenceLog> AgentEvidence for AgentEvidenceServi
             .get_authenticated_user()
             .map_err(|_| EvidenceError::Forbidden)?
             .to_string();
-        // What was decided on must be in the log before the decision.
-        self.observe(session)
-            .await
-            .map_err(EvidenceError::Storage)?;
-        let card = self.read(session).await?;
-        if card.verdict == Verdict::Tampered {
-            return Err(EvidenceError::Tampered);
-        }
-        if card.changes.map(|changes| changes.changeset_id) != Some(changeset_id) {
-            return Err(EvidenceError::ResultMoved);
-        }
         let review = Review {
             changeset_id,
             reviewer,
             decision,
         };
-        self.record(session, New::Decided(review))
-            .await
-            .map_err(EvidenceError::Storage)?;
-        self.read(session).await
+        let payload = payload(&Fact::Review(review.clone())).map_err(EvidenceError::Storage)?;
+        for _ in 0..MAX_APPEND_ATTEMPTS {
+            // What was decided on must be in the log before the decision.
+            self.observe(session)
+                .await
+                .map_err(EvidenceError::Storage)?;
+            let (head, card) = self.read_with_head(session).await?;
+            match card.verdict {
+                Verdict::Tampered => return Err(EvidenceError::Tampered),
+                Verdict::Outdated => return Err(EvidenceError::ResultMoved),
+                _ => {}
+            }
+            if card.changes.as_ref().map(|changes| changes.changeset_id) != Some(changeset_id) {
+                return Err(EvidenceError::ResultMoved);
+            }
+            if card.review.as_ref() == Some(&review) {
+                return Ok(card);
+            }
+            // The decision only lands right after the log that was just
+            // judged. If a newer result got in first, judge again.
+            let event = Event::next(
+                session,
+                &head,
+                FactKind::Review,
+                payload.clone(),
+                Utc::now(),
+            );
+            if self
+                .log
+                .append(session, &event)
+                .await
+                .map_err(EvidenceError::Storage)?
+            {
+                return self.read(session).await;
+            }
+        }
+        Err(EvidenceError::Storage(rootcause::report!(
+            "the evidence log kept moving; the review was not recorded"
+        )))
     }
+}
+
+/// A fact as the log stores it.
+fn payload(fact: &Fact) -> Result<String, rootcause::Report> {
+    serde_json::to_string(fact).map_err(|error| rootcause::report!("serialize evidence: {error}"))
 }
 
 fn session_of<T: RequiredPermission>(

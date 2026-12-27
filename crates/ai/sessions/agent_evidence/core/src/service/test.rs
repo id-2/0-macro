@@ -8,6 +8,7 @@ use crate::ports::Tail;
 use crate::rules::RuleChanges;
 use agent_changes_core::model::FileChangeKind;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
+use tokio::sync::Notify;
 
 const REVIEWER: &str = "macro|reviewer@example.com";
 
@@ -52,6 +53,7 @@ pub(crate) fn check(conclusion: Option<&str>) -> CheckFact {
 
 pub(crate) fn checks(runs: Vec<CheckFact>) -> Checks {
     Checks {
+        repository: "https://github.com/example/example".to_owned(),
         head_sha: "head".to_owned(),
         runs,
     }
@@ -93,9 +95,16 @@ pub(crate) fn one_of_each() -> Vec<Fact> {
     ]
 }
 
+#[derive(Default)]
+struct Script {
+    result: Option<Changes>,
+    runs: Vec<CheckFact>,
+    capture_failed: bool,
+}
+
 /// Facts a test can change between calls.
 #[derive(Clone, Default)]
-struct Scripted(Arc<Mutex<(Option<Changes>, Vec<CheckFact>)>>);
+struct Scripted(Arc<Mutex<Script>>);
 
 impl SessionFacts for Scripted {
     async fn setup(&self, _: AgentSessionId) -> Result<Option<Setup>, rootcause::Report> {
@@ -103,7 +112,13 @@ impl SessionFacts for Scripted {
     }
 
     async fn changes(&self, _: AgentSessionId) -> Result<Option<Changes>, rootcause::Report> {
-        Ok(self.0.lock().unwrap().0.clone())
+        Ok(self.0.lock().unwrap().result.clone())
+    }
+
+    async fn latest_result(&self, _: AgentSessionId) -> Result<Option<Uuid>, rootcause::Report> {
+        let facts = self.0.lock().unwrap();
+        let latest = facts.result.as_ref().filter(|_| !facts.capture_failed);
+        Ok(latest.map(|changes| changes.changeset_id))
     }
 
     async fn actions(&self, _: AgentSessionId) -> Result<Option<Actions>, rootcause::Report> {
@@ -113,17 +128,20 @@ impl SessionFacts for Scripted {
     async fn checks(
         &self,
         _: AgentSessionId,
+        repository: &str,
         head_sha: &str,
     ) -> Result<Option<Checks>, rootcause::Report> {
         Ok(Some(Checks {
+            repository: repository.to_owned(),
             head_sha: head_sha.to_owned(),
-            runs: self.0.lock().unwrap().1.clone(),
+            runs: self.0.lock().unwrap().runs.clone(),
         }))
     }
 }
 
+/// The log, and a signal for every append.
 #[derive(Clone)]
-struct MemoryLog(Arc<Mutex<(Head, Vec<Event>)>>);
+struct MemoryLog(Arc<Mutex<(Head, Vec<Event>)>>, Arc<Notify>);
 
 impl EvidenceLog for MemoryLog {
     async fn tail(&self, _: AgentSessionId, kind: FactKind) -> Result<Tail, rootcause::Report> {
@@ -148,6 +166,7 @@ impl EvidenceLog for MemoryLog {
             link: event.link,
         };
         log.1.push(event.clone());
+        self.1.notify_one();
         Ok(true)
     }
 
@@ -172,8 +191,15 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let facts = Scripted::default();
-    *facts.0.lock().unwrap() = (Some(changes()), vec![check(None)]);
-    let log = MemoryLog(Arc::new(Mutex::new((Head::EMPTY, vec![]))));
+    *facts.0.lock().unwrap() = Script {
+        result: Some(changes()),
+        runs: vec![check(None)],
+        capture_failed: false,
+    };
+    let log = MemoryLog(
+        Arc::new(Mutex::new((Head::EMPTY, vec![]))),
+        Arc::new(Notify::new()),
+    );
     Fixture {
         service: AgentEvidenceService::new(facts.clone(), log.clone()),
         facts,
@@ -205,7 +231,7 @@ async fn only_what_changed_is_logged_again() {
     assert_eq!(fx.logged(), ["setup", "actions", "changes", "checks"]);
 
     // Opening the card picks up a check that ended after the turn.
-    fx.facts.0.lock().unwrap().1 = vec![check(Some("success"))];
+    fx.facts.0.lock().unwrap().runs = vec![check(Some("success"))];
     let card = fx.service.card(&fx.access()).await.unwrap();
     assert_eq!(card.verdict, Verdict::ChecksPassed);
     assert_eq!(fx.logged().len(), 5);
@@ -227,10 +253,17 @@ impl SessionFacts for Overtaken {
     async fn changes(&self, session: AgentSessionId) -> Result<Option<Changes>, rootcause::Report> {
         let seen = self.facts.changes(session).await?;
         if !std::mem::replace(&mut *self.overtaken.lock().unwrap(), true) {
-            self.facts.0.lock().unwrap().0 = Some(later_changes());
+            self.facts.0.lock().unwrap().result = Some(later_changes());
             self.other.observe(session).await?;
         }
         Ok(seen)
+    }
+
+    async fn latest_result(
+        &self,
+        session: AgentSessionId,
+    ) -> Result<Option<Uuid>, rootcause::Report> {
+        self.facts.latest_result(session).await
     }
 
     async fn actions(&self, session: AgentSessionId) -> Result<Option<Actions>, rootcause::Report> {
@@ -240,9 +273,10 @@ impl SessionFacts for Overtaken {
     async fn checks(
         &self,
         session: AgentSessionId,
+        repository: &str,
         head_sha: &str,
     ) -> Result<Option<Checks>, rootcause::Report> {
-        self.facts.checks(session, head_sha).await
+        self.facts.checks(session, repository, head_sha).await
     }
 }
 
@@ -275,7 +309,7 @@ async fn a_slow_observer_does_not_put_an_old_result_after_a_new_one() {
 async fn a_log_longer_than_a_page_is_verified_to_its_end() {
     let fx = fixture();
     for id in 0..(2 * READ_PAGE as u128) {
-        fx.facts.0.lock().unwrap().0 = Some(Changes {
+        fx.facts.0.lock().unwrap().result = Some(Changes {
             changeset_id: Uuid::from_u128(100 + id),
             ..changes()
         });
@@ -305,7 +339,7 @@ async fn a_review_counts_for_the_result_the_reviewer_saw() {
     assert_eq!(card.review.unwrap().reviewer, REVIEWER);
 
     // The agent pushes again before the next decision.
-    fx.facts.0.lock().unwrap().0 = Some(later_changes());
+    fx.facts.0.lock().unwrap().result = Some(later_changes());
     let refused = fx
         .service
         .review(&fx.access(), seen, Decision::Approved)
@@ -313,6 +347,97 @@ async fn a_review_counts_for_the_result_the_reviewer_saw() {
     assert!(matches!(refused, Err(EvidenceError::ResultMoved)));
     let card = fx.service.card(&fx.access()).await.unwrap();
     assert_eq!(card.verdict, Verdict::ChecksPending);
+}
+
+#[tokio::test]
+async fn after_a_failed_capture_the_old_result_neither_passes_nor_takes_a_review() {
+    let fx = fixture();
+    fx.facts.0.lock().unwrap().runs = vec![check(Some("success"))];
+    let card = fx.service.card(&fx.access()).await.unwrap();
+    assert!(card.verdict.auto_approvable());
+
+    fx.facts.0.lock().unwrap().capture_failed = true;
+    let card = fx.service.card(&fx.access()).await.unwrap();
+    assert_eq!(card.verdict, Verdict::Outdated);
+    let review = fx
+        .service
+        .review(&fx.access(), changes().changeset_id, Decision::Approved)
+        .await;
+    assert!(matches!(review, Err(EvidenceError::ResultMoved)));
+}
+
+/// Lets another observer record a newer result right before a review lands.
+struct Raced {
+    log: MemoryLog,
+    facts: Scripted,
+    other: AgentEvidenceService<Scripted, MemoryLog>,
+}
+
+impl EvidenceLog for Raced {
+    async fn tail(
+        &self,
+        session: AgentSessionId,
+        kind: FactKind,
+    ) -> Result<Tail, rootcause::Report> {
+        self.log.tail(session, kind).await
+    }
+
+    async fn append(
+        &self,
+        session: AgentSessionId,
+        event: &Event,
+    ) -> Result<bool, rootcause::Report> {
+        if event.kind == FactKind::Review.to_string() {
+            self.facts.0.lock().unwrap().result = Some(later_changes());
+            self.other.observe(session).await?;
+        }
+        self.log.append(session, event).await
+    }
+
+    async fn read(
+        &self,
+        session: AgentSessionId,
+        after: i64,
+        limit: usize,
+    ) -> Result<(Head, Vec<Event>), rootcause::Report> {
+        self.log.read(session, after, limit).await
+    }
+}
+
+#[tokio::test]
+async fn a_review_overtaken_by_a_new_result_is_refused_and_not_logged() {
+    let fx = fixture();
+    let access = fx.access();
+    let raced = AgentEvidenceService::new(
+        fx.facts.clone(),
+        Raced {
+            log: fx.log.clone(),
+            facts: fx.facts,
+            other: fx.service,
+        },
+    );
+    let refused = raced
+        .review(&access, changes().changeset_id, Decision::Approved)
+        .await;
+    assert!(matches!(refused, Err(EvidenceError::ResultMoved)));
+    let log = fx.log.0.lock().unwrap();
+    assert!(!log.1.iter().any(|event| event.kind == "review"));
+}
+
+#[tokio::test]
+async fn a_decision_shows_again_when_the_session_returns_to_its_result() {
+    let fx = fixture();
+    for (result, decision) in [
+        (changes(), Decision::Approved),
+        (later_changes(), Decision::ChangesRequested),
+    ] {
+        let id = result.changeset_id;
+        fx.facts.0.lock().unwrap().result = Some(result);
+        fx.service.review(&fx.access(), id, decision).await.unwrap();
+    }
+    fx.facts.0.lock().unwrap().result = Some(changes());
+    let card = fx.service.card(&fx.access()).await.unwrap();
+    assert_eq!(card.verdict, Verdict::Approved);
 }
 
 #[tokio::test]
@@ -351,18 +476,15 @@ async fn a_receipt_for_another_kind_of_entity_or_without_a_person_is_refused() {
     ));
 }
 
-/// Spawned work is done once nothing but the test holds the service.
 #[tokio::test]
 async fn a_turn_records_its_start_and_its_end() {
     let fx = fixture();
     let (log, session) = (fx.log.clone(), fx.session);
-    let evidence = Arc::new(fx.service);
-    let recorder = RecordTurns::new(Arc::clone(&evidence));
+    let recorder = RecordTurns::new(Arc::new(fx.service));
     recorder.turn_under_way(session);
     recorder.after_capture(session);
-    drop(recorder);
-    while Arc::strong_count(&evidence) > 1 {
-        tokio::task::yield_now().await;
+    while log.0.lock().unwrap().1.len() < 4 {
+        log.1.notified().await;
     }
     let mut kinds: Vec<_> = log
         .0

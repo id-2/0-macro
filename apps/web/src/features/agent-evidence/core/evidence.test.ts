@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { countChecks, missingReason, repositoryName } from './evidence';
+import {
+  countChecks,
+  missingReason,
+  repositoryName,
+  takesReview,
+} from './evidence';
 
 describe('countChecks', () => {
   it('counts a conclusion it does not know as failed, and skips skipped runs', () => {
@@ -24,6 +29,15 @@ describe('missingReason', () => {
     };
     expect(missingReason(evidence, 'access')).toBe('not_supported');
     expect(missingReason(evidence, 'checks')).toBeUndefined();
+  });
+});
+
+describe('takesReview', () => {
+  it('refuses an edited record and a result that may have been replaced', () => {
+    expect(takesReview({ verdict: 'tampered' })).toBe(false);
+    expect(takesReview({ verdict: 'outdated' })).toBe(false);
+    expect(takesReview({ verdict: 'review_required' })).toBe(true);
+    expect(takesReview({ verdict: 'approved' })).toBe(true);
   });
 });
 
