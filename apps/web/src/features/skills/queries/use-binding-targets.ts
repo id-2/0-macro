@@ -5,6 +5,12 @@ import { queryReadyGate } from '@queries/gate';
 import { type Accessor, createMemo } from 'solid-js';
 import type { BindingTarget } from '../core/skills-catalog';
 
+/** Rox's own runtime, the only one that adds an agent's pinned skills. */
+const ROX_HARNESSES: ReadonlySet<string> = new Set([
+  'in-memory',
+  'macro-inmem',
+]);
+
 /**
  * The agents and routines the person manages, as places to pin a skill. The
  * server finds an agent's skills by its bot id and a routine's by its
@@ -21,9 +27,13 @@ export function useBindingTargets(): Accessor<{
   return createMemo(() => {
     const items: BindingTarget[] = [];
     if (queryReadyGate(agents)) {
-      for (const { bot } of agents.data) {
-        items.push({ kind: 'agent', id: bot.id, name: bot.name });
-        items.push({ kind: 'teammate', id: bot.id, name: bot.name });
+      for (const { bot, harness } of agents.data) {
+        items.push({
+          kind: 'agent',
+          id: bot.id,
+          name: bot.name,
+          ignoresPins: !ROX_HARNESSES.has(harness),
+        });
       }
     }
     if (queryReadyGate(schedules)) {

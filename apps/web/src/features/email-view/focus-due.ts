@@ -1,5 +1,6 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { parseLocalDate } from '@core/util/local-date';
-import { differenceInCalendarDays, format, isSameYear } from 'date-fns';
+import { differenceInCalendarDays, isSameYear } from 'date-fns';
 
 type EmailFocusDue = {
   label: string;
@@ -17,11 +18,19 @@ function daysAhead(due: Date, now: Date): number {
 
 function dueLabel(due: Date, now: Date): string {
   const days = daysAhead(due, now);
-  if (days === 0) return 'Due today';
-  if (days === 1) return 'Due tomorrow';
-  if (days < DAYS_AS_WEEKDAY) return `Due ${format(due, 'EEE')}`;
-  if (isSameYear(due, now)) return `Due ${format(due, 'MMM d')}`;
-  return `Due ${format(due, 'MMM d, yyyy')}`;
+  if (days === 0) return t('mailView.dueToday');
+  if (days === 1) return t('mailView.dueTomorrow');
+  const date = due.toLocaleDateString(
+    formatLocale(),
+    days < DAYS_AS_WEEKDAY
+      ? { weekday: 'short' }
+      : {
+          month: 'short',
+          day: 'numeric',
+          year: isSameYear(due, now) ? undefined : 'numeric',
+        }
+  );
+  return t('mailView.dueOn', { date });
 }
 
 /**
@@ -37,14 +46,23 @@ export function emailFocusDue(
   const due = parseLocalDate(dueOn);
   if (!due) return undefined;
 
-  const fullDate = format(due, 'EEEE, MMMM d, yyyy');
+  const fullDate = due.toLocaleDateString(formatLocale(), {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
   if (daysAhead(due, now) < 0) {
-    return { label: 'Overdue', title: `Was due ${fullDate}`, overdue: true };
+    return {
+      label: t('mailView.overdue'),
+      title: t('mailView.wasDueOn', { date: fullDate }),
+      overdue: true,
+    };
   }
 
   return {
     label: dueLabel(due, now),
-    title: `Due ${fullDate}`,
+    title: t('mailView.dueOn', { date: fullDate }),
     overdue: false,
   };
 }

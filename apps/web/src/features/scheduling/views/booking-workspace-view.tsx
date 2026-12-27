@@ -711,14 +711,15 @@ export function BookingWorkspaceView(props: {
                       size="sm"
                       onClick={current.source.reload}
                     >
-                      Try again
+                      {t('schedulingExtra.tryAgain')}
                     </Button>
                   </div>
                 </Show>
                 <Show when={!current.scope().canEdit}>
                   <p class="mb-4 rounded-lg bg-surface-2 p-3 text-sm text-ink-muted">
-                    Only team owners and admins can edit {current.scope().name}{' '}
-                    scheduling.
+                    {t('schedulingExtra.readOnlyTeam', {
+                      name: current.scope().name,
+                    })}
                   </p>
                 </Show>
                 <Show when={search.tab === 'links' && owner() === current}>
@@ -744,7 +745,7 @@ export function BookingWorkspaceView(props: {
                       !isTouchDevice() ? (
                         <div class="flex items-center gap-2">
                           <ViewSidebar.Title caret={false}>
-                            Bookings
+                            {t('schedulingExtra.bookings')}
                           </ViewSidebar.Title>
                           <div class="hidden @min-[900px]/split-header:flex">
                             <OwnerBadge scope={current.scope()} />

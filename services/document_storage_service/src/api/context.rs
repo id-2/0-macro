@@ -3,6 +3,7 @@ use contacts_core::service::SqsContactsIngress;
 use contacts_outbound::ingress::SqsContactsQueue;
 use feature_flags_outbound::posthog::PostHogFeatureFlags;
 
+use crate::support_desk::{DssSupportState, SupportPresence};
 use crate::{config::Config, service::s3::S3};
 use axum::extract::FromRef;
 use channels_inbound::{axum_router::ChannelsRouterState, list_router::ChannelListRouterState};
@@ -22,6 +23,8 @@ use documents_outbound::pg_document_repo::PgDocumentRepo;
 use documents_outbound::s3_upload_url::S3UploadUrlAdapter;
 use dynamodb_client::DynamodbClient;
 use entity_access_outbound::PgAccessRepository;
+use support_desk_inbound::notifications::SupportNotificationSender;
+use support_desk_outbound::pg_support_repo::PgSupportRepo;
 use {
     account_manager_core::service::AccountManagerServiceImpl,
     account_manager_inbound::axum_router::AccountManagerRouterState,
@@ -604,12 +607,16 @@ pub(crate) type DssChannelService = ChannelServiceImpl<
         ChannelSideEffectService<
             PgChannelSideEffectContext,
             ConnectionGatewayChannelRealtimePublisher,
-            NotificationChannelSender<
-                NotificationIngressType,
-                NotificationReaderCompletion<
-                    agent_tools::ToolNotificationService,
-                    notification_outbound::withdrawal::PgNotificationWithdrawal,
+            SupportNotificationSender<
+                NotificationChannelSender<
+                    NotificationIngressType,
+                    NotificationReaderCompletion<
+                        agent_tools::ToolNotificationService,
+                        notification_outbound::withdrawal::PgNotificationWithdrawal,
+                    >,
                 >,
+                PgSupportRepo,
+                SupportPresence,
             >,
             ContactsChannelDispatcher<
                 ListWritesGate<SqsContactsIngress<SqsContactsQueue>, PostHogFeatureFlags>,
@@ -1300,6 +1307,8 @@ pub(crate) struct ApiContext {
     pub projects_state: ProjectsState,
     pub channels_state: DssChannelsState,
     pub messages_state: DssMessagesState,
+    /// The support desk: one support conversation per workspace.
+    pub support_state: DssSupportState,
     pub guest_chat_service: Arc<dyn messages_core::service::guest_chat::GuestChatApi>,
     pub annotation_service: Arc<DssAnnotationService>,
     /// Shared channel service, for calling channel domain operations outside

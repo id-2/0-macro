@@ -144,13 +144,13 @@ export default {
   bindingRemoveLabel: 'Unpin from “{{name}}”',
   bindingAddTitle: 'Pin to an agent or routine',
   bindingAddHint:
-    'A pinned skill is always added. It keeps the chosen version until you update the pin.',
+    'A pinned skill is always added and keeps the chosen version until you update the pin. This works for routines and for agents that run in Rox; agents on Cursor or your own machine don’t read pins.',
+  bindingIgnored:
+    'This pin has no effect: only routines and agents that run in Rox read pinned skills.',
   bindingChooseAgent: 'Choose an agent',
   bindingChooseRoutine: 'Choose a routine',
-  bindingChooseTeammate: 'Choose a teammate',
-  bindingNoneAgent: 'You have no agents left to pin it to.',
+  bindingNoneAgent: 'No agent that runs in Rox is left to pin it to.',
   bindingNoneRoutine: 'You have no routines left to pin it to.',
-  bindingNoneTeammate: 'You have no teammates left to pin it to.',
   bindingEnterId: 'Enter an ID instead',
   bindingPickFromList: 'Pick from the list',
   bindingTargetsError:

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -16,7 +17,7 @@ import { CodexConnection } from '../components/CodexConnection';
 export function CodexHarness() {
   return (
     <Suspense
-      fallback={<SettingsActionSkeleton label="Loading Codex connection" />}
+      fallback={<SettingsActionSkeleton label={t('codexConnection.loading')} />}
     >
       <CodexHarnessContent />
     </Suspense>
@@ -39,7 +40,7 @@ function CodexHarnessContent() {
     try {
       setAttempt(await begin.mutateAsync());
     } catch {
-      setError('Could not start ChatGPT sign-in. Please try again.');
+      setError(t('codexConnection.startFailed'));
     }
   };
   const cancelLogin = async () => {
@@ -50,7 +51,7 @@ function CodexHarnessContent() {
       await cancel.mutateAsync(current.attemptId);
       setAttempt(undefined);
     } catch {
-      setError('Could not cancel sign-in. Please try again.');
+      setError(t('codexConnection.cancelFailed'));
     }
   };
   const disconnectAccount = async () => {
@@ -59,18 +60,16 @@ function CodexHarnessContent() {
       await disconnect.mutateAsync();
       setAttempt(undefined);
     } catch {
-      setError('Could not disconnect ChatGPT. Please try again.');
+      setError(t('codexConnection.disconnectFailed'));
     }
   };
   const save = async (config: { environmentId: string }) => {
     setError(undefined);
     try {
       await configure.mutateAsync(config);
-      toast.success('Codex settings saved');
+      toast.success(t('codexConnection.saved'));
     } catch {
-      setError(
-        'Could not save Codex settings. Check the environment, then retry.'
-      );
+      setError(t('codexConnection.saveFailed'));
     }
   };
   return (
@@ -110,9 +109,9 @@ function CodexHarnessContent() {
           error={
             error() ??
             (connection.isError
-              ? 'Could not load your Codex connection. Refresh to retry.'
+              ? t('codexConnection.loadFailed')
               : status.isError
-                ? 'Could not check sign-in. Cancel and try again.'
+                ? t('codexConnection.checkFailed')
                 : undefined)
           }
           onConnect={() => fireAndForget(startLogin(), 'codex-settings')}

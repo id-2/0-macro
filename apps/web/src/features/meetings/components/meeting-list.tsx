@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import { Button, CopyButton } from '@ui';
 import { For, Show } from 'solid-js';
@@ -28,11 +29,13 @@ export function MeetingList(props: {
             <div class="flex items-center justify-between gap-3">
               <span class="font-medium text-ink truncate">{meeting.title}</span>
               <Show when={meeting.active}>
-                <span class="text-xs text-accent shrink-0">In progress</span>
+                <span class="text-xs text-accent shrink-0">
+                  {t('meetings.inProgress')}
+                </span>
               </Show>
             </div>
             <input
-              aria-label={`Call link for ${meeting.title}`}
+              aria-label={t('meetings.callLinkFor', { title: meeting.title })}
               readOnly
               value={meeting.url}
               onFocus={(event) => event.currentTarget.select()}
@@ -47,7 +50,7 @@ export function MeetingList(props: {
                     variant="primary"
                     onClick={() => props.onJoin(meeting)}
                   >
-                    Join call
+                    {t('meetings.joinCall')}
                   </Button>
                   <CopyButton
                     size="sm"
@@ -55,7 +58,7 @@ export function MeetingList(props: {
                     onClick={() => props.onCopy(meeting)}
                     icon={<CopyIcon class="size-4" />}
                   >
-                    Copy link
+                    {t('meetings.copyLink')}
                   </CopyButton>
                   <Button
                     size="sm"
@@ -63,7 +66,7 @@ export function MeetingList(props: {
                     class="ml-auto"
                     onClick={() => props.onRequestRevoke(meeting.id)}
                   >
-                    Revoke link
+                    {t('meetings.revokeLink')}
                   </Button>
                 </div>
               }
@@ -79,7 +82,7 @@ export function MeetingList(props: {
                   disabled={props.revokingId === meeting.id}
                   onClick={() => props.onRequestRevoke(undefined)}
                 >
-                  Keep link
+                  {t('meetings.keepLink')}
                 </Button>
                 <Button
                   size="sm"
@@ -88,8 +91,8 @@ export function MeetingList(props: {
                   onClick={() => props.onRevoke(meeting.id)}
                 >
                   {props.revokingId === meeting.id
-                    ? 'Revoking…'
-                    : 'Revoke link'}
+                    ? t('meetings.revoking')
+                    : t('meetings.revokeLink')}
                 </Button>
               </div>
             </Show>

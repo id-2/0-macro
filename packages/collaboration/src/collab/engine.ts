@@ -344,6 +344,23 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     }
   }
 
+  /**
+   * Take in everything the server holds now. Unlike the catch-up a start or a
+   * reconnect runs in the background, it throws when that fails, for a writer
+   * that must not build on an old version.
+   */
+  public async pull(): Promise<void> {
+    const updates = await this.syncs.live.requestUpdatesSince(
+      this.loroManager.doc.version()
+    );
+    if (updates.isErr() || !updates.value)
+      throw new Error('could not read the latest version of the document');
+    if (updates.value.length === 0) return;
+    const outcome = await this.handleRemoteUpdate(updates.value);
+    if (outcome !== 'applied')
+      throw new Error(`could not apply the latest version (${outcome})`);
+  }
+
   public onStateUpdate(stateUpdate: StateUpdate<S> | undefined) {
     if (!this._isRunning || !stateUpdate) return;
 

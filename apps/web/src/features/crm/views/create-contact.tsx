@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ThrownResultError } from '@core/util/result';
@@ -16,24 +17,24 @@ import {
 
 // A plausible address; the server enforces the real rules.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const INVALID_EMAIL = 'Enter an email like jane@example.com, or leave it empty';
+const invalidEmail = () => t('crmExtra.invalidEmail');
 // Matches the server's display-name limit.
 const MAX_NAME_CHARS = 200;
-const NAME_TOO_LONG = `Use a name of ${MAX_NAME_CHARS} characters or fewer`;
+const nameTooLong = () => t('crmExtra.nameTooLong', { count: MAX_NAME_CHARS });
 
 export function contactCreationError(cause: unknown): string {
   if (cause instanceof ThrownResultError) {
     if (cause.errors.some((e) => e.code === 'CONFLICT')) {
-      return 'A contact with this email already exists.';
+      return t('crmExtra.contactExists');
     }
     if (cause.errors.some((e) => e.code === 'FORBIDDEN')) {
-      return "CRM isn't enabled for your team.";
+      return t('crmExtra.crmNotEnabled');
     }
     if (cause.errors.some((e) => e.code === 'BAD_REQUEST')) {
-      return 'Check the name and email, then try again.';
+      return t('crmExtra.checkNameEmail');
     }
   }
-  return 'Failed to create contact. Try again.';
+  return t('crmExtra.contactCreateFailed');
 }
 
 /** Explicitly select any company, including one without a domain. */
@@ -107,15 +108,15 @@ export function CreateContactModal(props: {
   async function submit() {
     if (createContactMutation.isPending) return;
     if (!contactName()) {
-      setError('Enter a name');
+      setError(t('crmExtra.enterName'));
       return;
     }
     if (Array.from(contactName()).length > MAX_NAME_CHARS) {
-      setError(NAME_TOO_LONG);
+      setError(nameTooLong());
       return;
     }
     if (contactEmail() && !EMAIL_PATTERN.test(contactEmail())) {
-      setError(INVALID_EMAIL);
+      setError(invalidEmail());
       return;
     }
 
@@ -128,7 +129,7 @@ export function CreateContactModal(props: {
       });
       resetAndClose();
       if (id) props.onCreated(id);
-      else toast.success('Contact queued for creation');
+      else toast.success(t('crmExtra.contactQueued'));
     } catch (cause) {
       console.error('Failed to create contact', cause);
       setError(contactCreationError(cause));
@@ -145,7 +146,7 @@ export function CreateContactModal(props: {
         <Panel.Body>
           <form
             class="h-full min-h-0"
-            aria-label="New contact"
+            aria-label={t('crmExtra.newContact')}
             onSubmit={(event) => {
               event.preventDefault();
               fireAndForget(submit(), 'crm');
@@ -165,16 +166,19 @@ export function CreateContactModal(props: {
             {/* In the dialog's depth-0 Panel: nested layers measure from a split's depth. */}
             <EntityComposer.Root depth={1}>
               <EntityComposer.Header>
-                <Dialog.Title class="sr-only">New contact</Dialog.Title>
+                <Dialog.Title class="sr-only">
+                  {t('crmExtra.newContact')}
+                </Dialog.Title>
                 <EntityComposer.Title class="mb-0 min-w-0 flex-1 self-center">
                   <input
                     autofocus
-                    aria-label="Contact name"
-                    placeholder="Contact name"
+                    aria-label={t('crmExtra.contactName')}
+                    placeholder={t('crmExtra.contactName')}
                     autocomplete="off"
                     data-1p-ignore
                     aria-invalid={
-                      error() === 'Enter a name' || error() === NAME_TOO_LONG
+                      error() === t('crmExtra.enterName') ||
+                      error() === nameTooLong()
                     }
                     class="ph-no-capture w-full min-w-0 text-xl/7 font-medium outline-none bg-transparent placeholder:text-ink-placeholder"
                     value={name()}
@@ -188,8 +192,8 @@ export function CreateContactModal(props: {
                 <Button
                   variant="ghost"
                   tabIndex={-1}
-                  aria-label="Close"
-                  tooltip="Close"
+                  aria-label={t('crmExtra.close')}
+                  tooltip={t('crmExtra.close')}
                   size="icon-md"
                   disabled={createContactMutation.isPending}
                   onClick={close}
@@ -205,13 +209,13 @@ export function CreateContactModal(props: {
                   />
                   <span class="flex min-w-0 items-center">
                     <input
-                      aria-label="Email"
+                      aria-label={t('crmExtra.email')}
                       type="email"
-                      placeholder="Email (optional), like jane@example.com"
+                      placeholder={t('crmExtra.emailOptional')}
                       autocomplete="off"
                       spellcheck={false}
                       data-1p-ignore
-                      aria-invalid={error() === INVALID_EMAIL}
+                      aria-invalid={error() === invalidEmail()}
                       class="ph-no-capture field-sizing-content max-w-full bg-transparent text-ink outline-none placeholder:text-ink-placeholder"
                       value={email()}
                       disabled={createContactMutation.isPending}
@@ -251,8 +255,8 @@ export function CreateContactModal(props: {
                   disabled={!canSubmit()}
                 >
                   {createContactMutation.isPending
-                    ? 'Creating…'
-                    : 'Create Contact'}
+                    ? t('crmExtra.creating')
+                    : t('crmExtra.createContact')}
                 </EntityComposer.Submit>
               </EntityComposer.Footer>
             </EntityComposer.Root>

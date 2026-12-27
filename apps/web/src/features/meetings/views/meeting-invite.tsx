@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import UserPlus from '@icon/system/regular/user-plus.svg';
 import { Popover } from '@kobalte/core/popover';
@@ -35,8 +36,11 @@ export function MeetingInvite(props: {
           disabled={props.disabled}
           aria-label={
             selectedPeople().length
-              ? `Invite Teammates, ${selectedPeople().length} selected: ${selectedNames()}`
-              : 'Invite Teammates'
+              ? t('meetings.inviteSelected', {
+                  count: selectedPeople().length,
+                  names: selectedNames(),
+                })
+              : t('meetings.inviteTeammates')
           }
           class="w-full bg-hover text-ink [--avatar-group-separator:var(--color-hover)] not-touch:not-disabled:hover:bg-active not-touch:not-disabled:hover:[--avatar-group-separator:var(--color-active)] focus-visible:outline-2 focus-visible:outline-accent"
         >
@@ -45,7 +49,7 @@ export function MeetingInvite(props: {
             fallback={
               <>
                 <UserPlus class="size-5" />
-                Invite Teammates
+                {t('meetings.inviteTeammates')}
               </>
             }
           >
@@ -71,12 +75,14 @@ export function MeetingInvite(props: {
       <Popover.Portal>
         <Layer depth={3}>
           <Popover.Content class="menu-surface z-action-menu w-80 max-w-[calc(100vw-2rem)] menu-open-animation">
-            <Popover.Title class="sr-only">Invite teammates</Popover.Title>
+            <Popover.Title class="sr-only">
+              {t('meetings.inviteTeammatesTitle')}
+            </Popover.Title>
             <Show when={open()}>
               <Suspense
                 fallback={
                   <Skeleton.List
-                    label="Loading teammates"
+                    label={t('meetings.loadingTeammates')}
                     variant="entity"
                     count={4}
                   />
@@ -86,7 +92,7 @@ export function MeetingInvite(props: {
                   when={!props.source.loading()}
                   fallback={
                     <Skeleton.List
-                      label="Loading teammates"
+                      label={t('meetings.loadingTeammates')}
                       variant="entity"
                       count={4}
                     />
@@ -106,7 +112,7 @@ export function MeetingInvite(props: {
                           size="sm"
                           onClick={props.source.refresh}
                         >
-                          Retry
+                          {t('meetings.retry')}
                         </Button>
                       </div>
                     }
@@ -115,7 +121,7 @@ export function MeetingInvite(props: {
                       config={{
                         isMultiSelect: true,
                         specificEntityType: 'USER',
-                        placeholder: 'Search teammates…',
+                        placeholder: t('meetings.searchTeammates'),
                         users: props.source.people,
                         allowCustomEmail: false,
                       }}

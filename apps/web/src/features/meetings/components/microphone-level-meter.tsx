@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import Microphone from '@icon/system/regular/microphone.svg';
 import MicrophoneSlash from '@icon/system/regular/microphone-slash.svg';
 import { Index, Show } from 'solid-js';
@@ -20,7 +21,7 @@ export function MicrophoneLevelMeter(props: {
       </Show>
       <div
         role="meter"
-        aria-label="Microphone level"
+        aria-label={t('meetings.micLevel')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={props.enabled ? Math.round(props.level * 100) : 0}
@@ -39,7 +40,7 @@ export function MicrophoneLevelMeter(props: {
         </Index>
       </div>
       <span class="shrink-0">
-        {props.enabled ? 'Speak to test your mic' : 'Mic is off'}
+        {props.enabled ? t('meetings.speakToTest') : t('meetings.micOff')}
       </span>
     </div>
   );

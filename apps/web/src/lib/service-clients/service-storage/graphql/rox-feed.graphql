@@ -1,0 +1,91 @@
+fragment FeedPostFields on GraphqlFeedItem {
+  id
+  sourceType
+  sourceName
+  domain
+  categorySlug
+  title
+  summary
+  url
+  mediaUrl
+  authorId
+  authorName
+  upvotes
+  downvotes
+  viewsCount
+  publishedAt
+  sourceRole
+  sourceDescription
+  sourceUrl
+  viewerVote
+  viewerBookmarked
+  commentsCount
+  reactions {
+    emoji
+    count
+    mine
+  }
+}
+
+fragment FeedCommentFields on GraphqlFeedComment {
+  id
+  itemId
+  authorName
+  body
+  visibility
+  createdAt
+  isOwnComment
+}
+
+query RoxFeedPage($limit: Int!, $filter: FeedItemsFilter!) {
+  roxFeedItems(limit: $limit, filter: $filter) {
+    ...FeedPostFields
+  }
+}
+
+query RoxFeedCategories {
+  roxFeedCategories {
+    slug
+    group
+    labelRu
+    labelEn
+  }
+}
+
+query RoxFeedComments($itemId: ID!) {
+  roxFeedComments(itemId: $itemId) {
+    ...FeedCommentFields
+  }
+}
+
+mutation VoteFeedPost($input: VoteFeedItemInput!) {
+  voteFeedItem(input: $input) {
+    ...FeedPostFields
+  }
+}
+
+mutation ToggleFeedPostReaction($itemId: ID!, $emoji: String!) {
+  toggleFeedReaction(itemId: $itemId, emoji: $emoji) {
+    ...FeedPostFields
+  }
+}
+
+mutation ToggleFeedPostBookmark($itemId: ID!) {
+  toggleFeedBookmark(itemId: $itemId)
+}
+
+mutation RecordFeedPostView($itemId: ID!) {
+  recordFeedView(itemId: $itemId)
+}
+
+mutation CreateFeedPost($input: CreateFeedPostInput!) {
+  createFeedPost(input: $input) {
+    ...FeedPostFields
+  }
+}
+
+mutation AddFeedPostComment($input: AddFeedCommentInput!) {
+  addFeedComment(input: $input) {
+    ...FeedCommentFields
+  }
+}

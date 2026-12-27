@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MediaViewerDialog } from '@channel/Media/MediaViewerDialog';
 import type { MediaItem } from '@channel/Media/media-items';
 import { toast } from '@core/component/Toast/Toast';
@@ -54,7 +55,7 @@ export function createAttachmentViewer() {
           })
           .catch(() => {
             tab?.close();
-            toast.failure('Unable to open this attachment');
+            toast.failure(t('mailCompose.attachmentOpenFailed'));
           });
       };
     }

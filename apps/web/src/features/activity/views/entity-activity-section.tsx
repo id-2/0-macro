@@ -97,7 +97,7 @@ export function EntityActivitySection(props: EntityActivitySectionProps) {
               <SidePanel.EmptyPill label={t('activity.unavailable')} />
             </Match>
             <Match when={state.view().t === 'empty'}>
-              <SidePanel.EmptyPill label="No activity yet" />
+              <SidePanel.EmptyPill label={t('activity.sectionEmpty')} />
             </Match>
             <Match when={ready()}>
               {(current) => <ReadyActivityList events={current().events} />}
@@ -268,7 +268,7 @@ function FoldToggle(props: { expanded: boolean; onToggle: () => void }) {
         />
       </span>
       <span class="flex min-h-8 min-w-0 flex-1 items-center rounded-lg px-1 text-ink hover:bg-hover/30">
-        {props.expanded ? 'Show less' : 'View all activities'}
+        {props.expanded ? t('activity.showLess') : t('activity.viewAll')}
       </span>
     </button>
   );

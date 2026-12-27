@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import type { Accessor } from 'solid-js';
@@ -32,7 +33,7 @@ export function registerCcBccHotkeys(options: {
   registerHotkey({
     hotkey: 'shift+cmd+c',
     scopeId: options.scopeId,
-    description: 'Edit "Cc" recipients',
+    description: t('mailCompose.editCc'),
     keyDownHandler: edit(options.cc),
     runWithInputFocused: true,
     hotkeyToken: TOKENS.email.compose.edit.ccRecipients,
@@ -41,7 +42,7 @@ export function registerCcBccHotkeys(options: {
   registerHotkey({
     hotkey: 'shift+cmd+b',
     scopeId: options.scopeId,
-    description: 'Edit "Bcc" recipients',
+    description: t('mailCompose.editBcc'),
     keyDownHandler: edit(options.bcc),
     runWithInputFocused: true,
     hotkeyToken: TOKENS.email.compose.edit.bccRecipients,

@@ -51,7 +51,7 @@ export function CrmActivityTasks(props: { title?: JSX.Element }) {
               {
                 type: 'document',
                 id: task.id,
-                name: task.fallbackName ?? 'Task',
+                name: task.fallbackName ?? t('crmExtra.taskFallback'),
                 fileType: 'md',
                 subType: { type: 'task' },
               },
@@ -130,27 +130,32 @@ function ActivityTasksBody(props: {
       </Show>
       <div class="min-h-0 flex-1">
         <TasksContent
-          loadingContent={<CrmListSkeleton label="Loading tasks" />}
+          loadingContent={
+            <CrmListSkeleton label={t('crmExtra.loadingTasks')} />
+          }
           errorContent={
             <CrmListError
-              title="Tasks couldn’t be loaded."
+              title={t('crmExtra.tasksFailed')}
               onRetry={() => source.refresh()}
             />
           }
           emptyContent={
             state.search.trim() && source.hasMore() ? (
-              <span>Search more results to find matching tasks.</span>
+              <span>{t('crmExtra.searchMoreTasks')}</span>
             ) : state.search.trim() ? (
               <CrmListSearchEmpty
-                title="No tasks match this search"
+                title={t('crmExtra.noTasksMatch')}
                 onClearSearch={() => setState('search', '')}
               />
             ) : (
               <CrmListEmpty
-                title="No tasks linked yet"
+                title={t('crmExtra.noTasksLinked')}
                 graphic={EmptyStateTasksGraphic}
-                description="Create a task and choose a company or person to keep your follow-ups here."
-                action={{ label: 'New task', onClick: openCreateTask }}
+                description={t('crmExtra.noTasksLinkedHint')}
+                action={{
+                  label: t('crmExtra.newTask'),
+                  onClick: openCreateTask,
+                }}
               />
             )
           }

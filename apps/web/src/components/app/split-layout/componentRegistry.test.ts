@@ -23,6 +23,9 @@ it('registers the native Calendar Search destination with its own shell', () => 
     splitPanelLayout: 'composable',
   });
 });
+it('opens the news feed, which has a route but no rail item', () => {
+  expect(() => resolveComponent('feed')).not.toThrow();
+});
 it('opens a restored New Home split', () => {
   expect(() => resolveComponent('new-home')).not.toThrow();
 });

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg?component-solid';
 import InfoIcon from '@icon/system/regular/info.svg';
 import XIcon from '@icon/system/regular/x.svg?component-solid';
@@ -46,7 +47,7 @@ export function SignatureContent(props: {
     <div
       ref={mountEl}
       role="region"
-      aria-label={props.label ?? 'Signature preview'}
+      aria-label={props.label ?? t('mailCompose.signaturePreview')}
       class="ph-no-capture min-w-0 overflow-auto rounded-lg bg-[white] px-4 py-3 text-base [contain:content]"
     />
   );
@@ -85,22 +86,22 @@ export function SignaturePreview(props: {
               class="size-3 transition-transform"
               classList={{ '-rotate-90': !expanded() }}
             />
-            Signature
+            {t('mailCompose.signature')}
           </button>
           {/* Hover-only guidance; hidden on mobile where tooltips never show
               (Settings still points mobile users to desktop). */}
           <Show when={!props.mobile}>
-            <Tooltip label="Edit your signature in Settings → Email." as="span">
+            <Tooltip label={t('mailCompose.editSignature')} as="span">
               <InfoIcon class="size-3.5 text-ink-muted" />
             </Tooltip>
           </Show>
         </div>
         <Show when={props.dismissable !== false}>
-          <Tooltip label="Don't include signature" as="span">
+          <Tooltip label={t('mailCompose.noSignature')} as="span">
             <button
               type="button"
               class="-m-1 rounded-md p-1 text-ink-muted hover:bg-hover hover:text-ink"
-              aria-label="Don't include signature"
+              aria-label={t('mailCompose.noSignature')}
               onClick={() => props.onDismiss()}
             >
               <XIcon class="size-3.5" />

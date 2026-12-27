@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { holdAutomaticReload } from '@core/util/reloadForNewerBuild';
 import { Telemetry } from '@rox-one/observability';
@@ -71,11 +72,11 @@ export function createMeetingSession(capabilities: MeetingSessionCapabilities) {
   ) {
     if (joining() || disposed) return;
     if (issuedSession && capabilities.isInCall()) {
-      setError('Leave your current call before joining this one.');
+      setError(t('meetings.leaveCurrent'));
       return;
     }
     if (displayName !== undefined && !displayName.trim()) {
-      setError('Enter your name to join the call.');
+      setError(t('meetings.nameRequired'));
       return;
     }
     const attempt = ++generation;
@@ -124,7 +125,7 @@ export function createMeetingSession(capabilities: MeetingSessionCapabilities) {
       // clicked. Check the shared call state after its cleanup has finished.
       if (capabilities.isInCall()) {
         joinTrace.setAttr('meeting.join.outcome', 'already_in_call');
-        setError('Leave your current call before joining this one.');
+        setError(t('meetings.leaveCurrent'));
         return;
       }
       const prepare = capabilities.prepare;
@@ -194,7 +195,7 @@ export function createMeetingSession(capabilities: MeetingSessionCapabilities) {
       }
       if (disposed || attempt !== generation) return;
       issuedSession = undefined;
-      setError('Could not join the call. Check your connection and try again.');
+      setError(t('meetings.joinFailed'));
       setCredentials(undefined);
       console.error('Failed to join meeting', cause);
     } finally {

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Show } from 'solid-js';
 import {
   ActivityRowDetail,
@@ -12,6 +13,7 @@ import {
   useActivityContext,
 } from '../context/activity-context';
 import { entryAction, entryHead, type FeedEntry } from '../core/collapse-runs';
+import { entityTypeLabel } from '../core/entity-type-label';
 import type { RailEnds } from '../core/feed-rows';
 import { createEntityOpener } from '../primitives/entity-opener';
 
@@ -42,6 +44,18 @@ export function ActivityTimelineRow(props: {
     return action.kind === 'property-changed' ? action.property : undefined;
   });
 
+  const block = () => opener()?.display.blockOrFileType();
+  const typeLabel = () => entityTypeLabel(head().entityType, block());
+  const openable = () =>
+    opener()?.handlers !== undefined &&
+    (Boolean(block()) || Boolean(opener()?.display.nativeProjectId?.()));
+  const openLabel = () =>
+    openable()
+      ? t('activity.openItem', {
+          name: `${typeLabel()} ${opener()?.display.name() ?? ''}`,
+        })
+      : undefined;
+
   const valuesBelow = () =>
     props.valuesBelow
       ? changeWithValues(entryAction(props.entry), definition())
@@ -55,7 +69,10 @@ export function ActivityTimelineRow(props: {
         showActor={props.showActor}
         rail={props.rail}
         display={opener()?.display}
-        rowProps={opener()?.handlers}
+        rowProps={openable() ? opener()?.handlers : undefined}
+        openLabel={openLabel()}
+        typeLabel={typeLabel()}
+        unnamed={opener() === undefined}
         propertyDefinition={definition()}
         propertyValuesBelow={valuesBelow() !== undefined}
       />
@@ -63,7 +80,7 @@ export function ActivityTimelineRow(props: {
         {(change) => (
           <ActivityRowDetail
             railBelow={props.rail?.below ?? false}
-            contentProps={opener()?.handlers}
+            contentProps={openable() ? opener()?.handlers : undefined}
           >
             <PropertyChangeValues action={change()} definition={definition()} />
           </ActivityRowDetail>

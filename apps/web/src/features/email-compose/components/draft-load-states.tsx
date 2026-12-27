@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Button } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { type JSX, onMount, Show } from 'solid-js';
@@ -13,9 +14,9 @@ export function DraftLoadError(props: {
   onMount(() => props.onMountRetry?.(retry));
   return (
     <div role="alert" class="flex flex-wrap items-center gap-2 py-3 text-sm">
-      <p class="min-w-0 flex-1">Unable to load this draft</p>
+      <p class="min-w-0 flex-1">{t('mailCompose.draftLoadFailed')}</p>
       <Button ref={retry} size="sm" variant="secondary" onClick={props.onRetry}>
-        Retry
+        {t('mailCompose.retry')}
       </Button>
     </div>
   );
@@ -66,7 +67,7 @@ export function PendingReply(props: {
             onBack={mobileCompose().onClose}
             attachRef={() => {}}
             onSend={() => {}}
-            sendLabel="Send"
+            sendLabel={t('mailCompose.send')}
             sendDisabled
             sending={false}
             editingDisabled
@@ -91,7 +92,7 @@ export function ReplyDraftSkeleton(props: {
   watermark: boolean;
 }) {
   return (
-    <Skeleton.Root label="Loading draft">
+    <Skeleton.Root label={t('mailCompose.draftLoading')}>
       <Show
         when={props.mobile}
         fallback={

@@ -10,7 +10,7 @@ import {
   bookingTimelineValue,
   snapBookingNotice,
 } from '../core/booking-rule-timeline';
-import { DAY_UNITS } from '../core/booking-units';
+import { DAY_UNITS, describeBookingValue } from '../core/booking-units';
 import type { EventType, EventValidationIssue } from '../core/types';
 import { BookingFieldInfo } from './booking-field-info';
 import { BookingTimeInput } from './booking-time-input';
@@ -113,13 +113,13 @@ export function BookingRange(props: {
   };
   const describeNotice = () =>
     props.draft.noticeMinutes === 0
-      ? 'Immediately'
+      ? t('schedulingExtra.immediately')
       : formatBookingNotice(props.draft.noticeMinutes);
   const describeHorizon = () =>
-    `${props.draft.horizonDays} ${props.draft.horizonDays === 1 ? 'day' : 'days'}`;
+    describeBookingValue(props.draft.horizonDays, DAY_UNITS);
   const horizonLabel = () =>
     props.draft.horizonDays > SLIDER_MAX_DAYS
-      ? `30 days+ (exact value ${describeHorizon()})`
+      ? t('schedulingExtra.exactValue', { value: describeHorizon() })
       : describeHorizon();
   const keyboard = (field: RangeField, event: KeyboardEvent) => {
     if (props.disabled) return;

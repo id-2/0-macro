@@ -1,4 +1,4 @@
-import { interfaceLanguage } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { ThrownResultError, throwOnErr } from '@core/util/result';
 import { queryClient } from '@queries/client';
 import { type Span, Telemetry } from '@rox-one/observability';
@@ -46,9 +46,7 @@ function validateReceipt(receipt: BookingReceipt): BookingReceipt {
     typeof receipt.scheduleTimeZone !== 'string' ||
     !receipt.scheduleTimeZone
   ) {
-    throw new Error(
-      'The booking response is incomplete. Retry the original request.'
-    );
+    throw new Error(t('schedulingExtra.receiptIncomplete'));
   }
   return receipt;
 }

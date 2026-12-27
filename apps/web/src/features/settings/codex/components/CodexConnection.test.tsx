@@ -1,6 +1,7 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { chooseSelectOption } from '../../tests/select-helpers';
 import { CodexConnection } from './CodexConnection';
 
@@ -31,6 +32,8 @@ const login = {
   verificationUrl: 'https://auth.openai.com/codex/device',
   expiresAt: '2026-09-16T12:00:00Z',
 };
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('Codex connection', () => {
   it('identifies a connection by account when email is unavailable', () => {

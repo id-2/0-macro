@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { joinChannelCall } from '@channel/Call/join-channel-call';
 import { NewMeetingButton } from '@channel/Call/NewMeetingButton';
 import { RecipientSelector } from '@core/component/RecipientSelector';
@@ -66,7 +67,7 @@ export function NewCallButton(props: { presentation?: 'sidebar' | 'toolbar' }) {
                 });
           channelId = result.channel_id;
         } catch {
-          toast.failure('Failed to create channel for call');
+          toast.failure(t('meetings.channelForCallFailed'));
           return;
         }
       }
@@ -75,8 +76,8 @@ export function NewCallButton(props: { presentation?: 'sidebar' | 'toolbar' }) {
       setIsOpen(false);
       reset();
     } catch (err) {
-      console.error('Failed to start call', err);
-      toast.failure('Failed to start call');
+      console.error(t('meetings.startFailed'), err);
+      toast.failure(t('meetings.startFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -107,7 +108,7 @@ export function NewCallButton(props: { presentation?: 'sidebar' | 'toolbar' }) {
                   <XIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
                 </Dialog.CloseButton>
                 <Dialog.Title as="span" class="text-sm font-medium p-0 m-0">
-                  New Call
+                  {t('meetings.newCallTitle')}
                 </Dialog.Title>
               </div>
               <div class="flex flex-col p-4 gap-4">
@@ -115,12 +116,15 @@ export function NewCallButton(props: { presentation?: 'sidebar' | 'toolbar' }) {
                   createSource={useCombinedRecipientSource}
                   selectedOptions={selectedOptions()}
                   setSelectedOptions={setSelectedOptions}
-                  placeholder="To: Rox users or email addresses"
+                  placeholder={t('meetings.recipientsPlaceholder')}
                   triedToSubmit={triedToSubmit}
                   focusOnMount
                   triggerMode="input"
                 />
-                <div class="flex justify-end">
+                <div class="flex items-center justify-between gap-3">
+                  <p class="text-xs text-ink-muted">
+                    {t('meetings.dialogHint')}
+                  </p>
                   <Button
                     variant="primary"
                     size="sm"
@@ -128,7 +132,9 @@ export function NewCallButton(props: { presentation?: 'sidebar' | 'toolbar' }) {
                     onClick={handleStartCall}
                   >
                     <PhoneCallIcon class="size-3.5" />
-                    {isSubmitting() ? 'Starting...' : 'Start Call'}
+                    {isSubmitting()
+                      ? t('meetings.startingDots')
+                      : t('meetings.startCallTitle')}
                   </Button>
                 </div>
               </div>

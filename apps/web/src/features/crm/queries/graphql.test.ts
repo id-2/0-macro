@@ -1,9 +1,12 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CacheHost, SearchDocumentWire } from '@graphql-cache/index';
 import { INITIAL_CACHE_REVISION } from '@graphql-cache/index';
 import type { GraphqlCrmCompanyQuickAccessFieldsFragment } from '@service-storage/graphql/generated/graphql';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { responseToEntity } from './company-entity';
 import { materializeCachedGraphqlCrmCompanies as materializePage } from './graphql';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const access = vi.hoisted(() => ({ allowed: true }));
 const hydration = { run: vi.fn() };

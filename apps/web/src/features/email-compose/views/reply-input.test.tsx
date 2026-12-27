@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -6,10 +7,12 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { ErrorBoundary, type JSX } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import { createComposeContext } from '../tests/capabilities';
 import { ReplyInputView } from './reply-input';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const capture = vi.hoisted(() => vi.fn());
 // Stop at the controller boundary: this suite verifies which restored content

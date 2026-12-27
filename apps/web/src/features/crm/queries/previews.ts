@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { ResultError } from '@core/util/result';
 import type { PreviewItem } from '@queries/preview/types';
 import type { storageServiceClient } from '@service-storage/client';
@@ -173,7 +174,8 @@ export async function fetchCrmRecordPreviews(
       continue;
     }
     if (company.mergedInto && canonical) merged.companies.add(canonical);
-    const name = company.name ?? company.primaryDomain ?? 'Unknown Company';
+    const name =
+      company.name ?? company.primaryDomain ?? t('crmExtra.unknownCompany');
     previews.push({
       ...base,
       access: 'access',

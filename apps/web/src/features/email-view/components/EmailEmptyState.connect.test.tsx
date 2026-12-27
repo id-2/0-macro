@@ -1,17 +1,29 @@
 /** @vitest-environment jsdom */
+
 import { HomeEmptyState } from '@app/features/home/components/HomeEmptyState';
 import {
   AddInboxFlow,
   openAddInboxFlow,
 } from '@app/features/inbox/AddInboxFlow';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { useAddInboxFlow } from '@core/email-link';
 import { Telemetry } from '@rox-one/observability';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { ImperativeDialogHost } from '@ui';
 import { ok } from 'neverthrow';
 import { createSignal, Show } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { EmailEmptyState } from './EmailEmptyState';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const providers = vi.hoisted(() => vi.fn());
 const mail = vi.hoisted(() => ({

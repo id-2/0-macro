@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getUploadFileSize } from '@core/mobile/nativeStagedUpload';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type Span, Telemetry } from '@rox-one/observability';
@@ -50,7 +51,7 @@ export function createDraftTransfer(options: {
     if (pendingMove && pendingMove.destinationInboxId !== destination.id) {
       throw new DraftTransferRejected(
         'pending_other_inbox',
-        'Retry the previous inbox change before choosing another inbox.'
+        t('mailCompose.retryPreviousInbox')
       );
     }
     if (!pendingMove) {
@@ -64,7 +65,7 @@ export function createDraftTransfer(options: {
       if (size > attachmentLimitBytes(destination.provider))
         throw new DraftTransferRejected(
           'attachment_limit',
-          'These attachments exceed the destination inbox’s size limit.'
+          t('mailCompose.attachmentsTooBigInbox')
         );
       await span.span('email.draft_transfer.save', async (save) => {
         try {
@@ -79,7 +80,7 @@ export function createDraftTransfer(options: {
       if (!options.session.serverConfirmed())
         throw new DraftTransferRejected(
           'unconfirmed_draft',
-          'Reconnect and let the draft finish saving before changing inboxes.'
+          t('mailCompose.reconnectBeforeInbox')
         );
       setPending({
         operationId: uuidv7(),

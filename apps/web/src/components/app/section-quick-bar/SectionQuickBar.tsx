@@ -15,6 +15,7 @@ import PlusCircleIcon from '@icon/system/regular/plus-circle.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
 import RobotIcon from '@icon/system/regular/robot.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
+import StarIcon from '@icon/system/regular/star.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import WarningCircleIcon from '@icon/system/regular/warning-circle.svg';
 import { Popover } from '@kobalte/core/popover';
@@ -45,6 +46,7 @@ const ICON_MAP: Record<string, IconComponent> = {
   'plus-circle': PlusCircleIcon,
   pulse: PulseIcon,
   robot: RobotIcon,
+  star: StarIcon,
   users: UsersIcon,
   'warning-circle': WarningCircleIcon,
 };

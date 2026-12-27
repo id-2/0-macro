@@ -1,14 +1,21 @@
+import { t } from '@app/lib/i18n';
 import type { Bot } from '@service-storage/generated/schemas/bot';
 import { z } from 'zod';
 
 const botFormSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a bot name.').max(128),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => t('settingsBots.nameRequired') })
+    .max(128),
   handle: z
     .string()
     .trim()
-    .min(1, 'Enter a mention handle.')
-    .max(64, 'Mention handle must be 64 characters or fewer.')
-    .regex(/^[a-z0-9_-]+$/, "Use lowercase letters, numbers, '-' or '_' only."),
+    .min(1, { error: () => t('settingsBots.handleRequired') })
+    .max(64, { error: () => t('settingsBots.handleTooLong') })
+    .regex(/^[a-z0-9_-]+$/, {
+      error: () => t('settingsBots.handleCharacters'),
+    }),
   description: z.string().trim().max(500),
   avatarUrl: z.string().trim(),
   hasAgent: z.boolean(),

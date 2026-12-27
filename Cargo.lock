@@ -4196,6 +4196,7 @@ dependencies = [
  "rox_env_var",
  "rox_event_broker_core",
  "rox_event_broker_outbound",
+ "rox_feed",
  "rox_kms",
  "rox_middleware",
  "rox_queues",
@@ -10293,6 +10294,7 @@ dependencies = [
  "kb_core",
  "kb_inbound",
  "kb_outbound",
+ "last_online_tracker_outbound",
  "lexical_client",
  "lexical_mention_extractor",
  "lru 0.16.4",
@@ -10403,6 +10405,9 @@ dependencies = [
  "sqs_client",
  "sqs_worker",
  "static_file_service_client",
+ "support_desk_core",
+ "support_desk_inbound",
+ "support_desk_outbound",
  "sync_service_bebop_schema",
  "sync_service_client",
  "system_properties_core",
@@ -28157,6 +28162,66 @@ dependencies = [
  "suggestions_db_utils",
  "thiserror 2.0.18",
  "tracing",
+ "workspace-hack",
+]
+
+[[package]]
+name = "support_desk_core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "rox_user_id",
+ "serde",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "support_desk_inbound"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "channels_core",
+ "chrono",
+ "entity_access_core",
+ "entity_access_inbound",
+ "messages_core",
+ "messages_inbound",
+ "model_error_response",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "rox_user_id",
+ "serde",
+ "support_desk_core",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "support_desk_outbound"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "last_online_tracker_core",
+ "last_online_tracker_outbound",
+ "rox_db_migrator",
+ "rox_user_id",
+ "rox_uuid",
+ "sqlx",
+ "support_desk_core",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 

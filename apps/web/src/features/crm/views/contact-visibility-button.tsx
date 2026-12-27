@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Button } from '@ui';
 import { createSignal, Show } from 'solid-js';
 import { RecordArchivedStatus } from '../components/record-archived-status';
@@ -56,7 +57,7 @@ export function ContactVisibilityButton(props: {
           labelled={props.labelled}
           recordId={current().id}
           kind="contact"
-          name={current().name ?? current().email ?? 'Contact'}
+          name={current().name ?? current().email ?? t('crmExtra.contact')}
           hidden={hidden()}
           parentArchived={parentHidden()}
           parentPending={hidden() && !!current().companyId && parentPending()}
@@ -75,7 +76,7 @@ export function ContactVisibilityButton(props: {
                 () => onSuccess(),
                 () => {
                   onError();
-                  context.feedback.failure('Could not update person');
+                  context.feedback.failure(t('crmExtra.personUpdateFailed'));
                 }
               );
           }}
@@ -94,7 +95,7 @@ export function ContactVisibilityButton(props: {
               size="sm"
               onClick={() => parent.query.refetch()}
             >
-              Retry company check
+              {t('crmExtra.retryCompanyCheck')}
             </Button>
           </Show>
         </RecordArchivedStatus>

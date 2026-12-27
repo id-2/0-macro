@@ -42,6 +42,10 @@ export type MyActivityState = {
   loadMore: () => void;
   /** Retry the failed next page. The one way to page again after a failure. */
   retryMore: () => void;
+  /** Read the selected feed again after its first page failed. */
+  retryFeed: () => void;
+  /** Read the overview again after it failed. */
+  retryOverview: () => void;
 };
 
 /**
@@ -139,5 +143,15 @@ export function createMyActivityState(
       fetchNext();
     },
     retryMore: fetchNext,
+    retryFeed: () =>
+      fireAndForget(
+        feedQuery().refetch({ requestPolicy: 'network-only' }),
+        'activity'
+      ),
+    retryOverview: () =>
+      fireAndForget(
+        overviewQuery.refetch({ requestPolicy: 'network-only' }),
+        'activity-overview'
+      ),
   };
 }
