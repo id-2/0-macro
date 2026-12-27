@@ -29,7 +29,8 @@ resizing it.
 Authentication templates use `https://rox.one/app/rox-mark.png`, served from
 `apps/web/public/rox-mark.png`. This static 1024 × 1024 PNG is generated from
 `apps/web/public/rox-mark.svg` and scales down in the email template.
-The opaque background keeps the mark legible when an email client changes colors.
+Its dark tile keeps the mark legible when an email client changes colors; only the
+rounded corners are transparent.
 Use the existing SVG as the source when regenerating the raster asset.
 
 Deploy the web asset before rolling out the authentication or FusionAuth templates.

@@ -9,7 +9,7 @@ fn fact(model: &str) -> Fact {
     Fact::Setup(Setup {
         agent_id: Uuid::from_u128(1),
         model: model.to_owned(),
-        harness: "macrod".to_owned(),
+        harness: "roxd".to_owned(),
         compute: "default".to_owned(),
         task_id: None,
         instructions_sha256: None,
