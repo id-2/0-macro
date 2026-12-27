@@ -43,6 +43,16 @@ export function latestPlan(messages: FoldedMessage[]): PlanEntry[] | undefined {
 }
 
 /**
+ * How the latest run ended; undefined while one is going, and before the
+ * first. It is not the session's status: a session whose last run failed is
+ * still ready for another message.
+ */
+export function lastRunStop(messages: FoldedMessage[]) {
+  const reply = messages.findLast((message) => message.author.kind !== 'user');
+  return reply?.stop ?? undefined;
+}
+
+/**
  * Every tool call in the transcript, in order, descending into the calls a
  * subagent made: a file the subagent edited is a file the session edited.
  */
