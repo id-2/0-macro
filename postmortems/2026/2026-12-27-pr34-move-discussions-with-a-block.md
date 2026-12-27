@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 34
 title: "fix(markdown): move a block's discussions with it to another document"
 date: 2026-12-27
 area: "markdown"
@@ -21,7 +21,7 @@ source: written
 
 # fix(markdown): move a block's discussions with it to another document
 
-[#0](https://github.com/macro-inc/macro/pull/0).
+[#34](https://github.com/rox-one/rox/pull/34).
 
 ## Symptom
 
