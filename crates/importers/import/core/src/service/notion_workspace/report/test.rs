@@ -982,8 +982,8 @@ fn typed_people_counts_from_identically_named_sources_stay_distinct() {
     assert_eq!(
         report.warnings,
         vec![
-            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Macro users and were omitted.",
-            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Macro users and were omitted.",
+            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Rox users and were omitted.",
+            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Rox users and were omitted.",
         ]
     );
 }

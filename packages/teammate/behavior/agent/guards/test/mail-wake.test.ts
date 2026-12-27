@@ -220,35 +220,35 @@ test.each<[string, ToolCall, RegExp]>([
     script(
       "export const main = async ({ context }: Script) => (await context.macro()).channels.byId('c').send('hi');"
     ),
-    /only reads Macro through the SDK/,
+    /only reads Rox through the SDK/,
   ],
   [
     'a calendar event through the SDK',
     script(
       `export const main = async ({ context }: Script) => { const macro = await context.macro(); return macro.calendar.createEvent({ title: 'Sync', attendees: ['x@outside.example'] }); };`
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'deleting a document through the SDK',
     script(
       `export const main = async ({ context }: Script) => { const macro = await context.macro(); return macro.documents.byId('d').delete(); };`
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'sharing with a channel through the SDK',
     script(
       `export const main = async ({ context }: Script) => { const macro = await context.macro(); return macro.documents.byId('d').shareWithChannel('c'); };`
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'a task through a destructured SDK',
     script(
       "export const main = async ({ context }: Script) => { const { macro } = context; return (await macro()).tasks.create({ title: 'x' }); };"
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     "changing the owner's time zone",
@@ -340,7 +340,7 @@ test.each<[string, ToolCall]>([
     ),
   ],
   [
-    'searching Macro through the SDK',
+    'searching Rox through the SDK',
     script(
       "export const main = async ({ context }: Script) => { const macro = await context.macro(); const found = await macro.search('invoice 4471'); return found.map((hit) => hit.title).join(', '); };"
     ),
@@ -356,7 +356,7 @@ test.each<[string, ToolCall]>([
     ),
   ],
   [
-    'reading Macro through the SDK',
+    'reading Rox through the SDK',
     script(
       'export const main = async ({ context }: Script) => (await context.macro()).calendar;'
     ),

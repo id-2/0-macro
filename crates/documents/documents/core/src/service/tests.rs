@@ -4829,8 +4829,8 @@ async fn word_text_is_the_rooms_where_it_has_one() {
             .unwrap();
 
         if flag && room {
-            assert!(text.contains("Edited in Macro: "), "{text}");
-            assert!(text.contains("A paragraph added in Macro."), "{text}");
+            assert!(text.contains("Edited in Rox: "), "{text}");
+            assert!(text.contains("A paragraph added in Rox."), "{text}");
         } else {
             assert_eq!(text, "text of the upload");
         }
@@ -4892,7 +4892,7 @@ async fn a_word_pdf_is_rendered_from_the_room_its_edits_live_in() {
                 .unwrap()
                 .paragraph_texts()
                 .join("\n");
-            assert!(text.contains("Edited in Macro: "), "{text}");
+            assert!(text.contains("Edited in Rox: "), "{text}");
         } else {
             assert_eq!(pdf, None);
             assert!(converted.is_empty());
@@ -4928,7 +4928,7 @@ async fn live_word_blocks_are_the_rooms_paragraphs_with_their_ids() {
                 .iter()
                 .find(|block| block.id == "fixture-added")
                 .expect("the second peer's paragraph");
-            assert_eq!(added.text, "A paragraph added in Macro.");
+            assert_eq!(added.text, "A paragraph added in Rox.");
         } else {
             assert_eq!(blocks, None);
         }

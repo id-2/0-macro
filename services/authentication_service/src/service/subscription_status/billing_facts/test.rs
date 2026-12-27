@@ -19,7 +19,7 @@ fn billing() -> SubscriptionBillingFacts {
                 price_id: stripe::PriceId::from_str("price_large_recorded").unwrap(),
                 quantity: 1,
                 unit_amount: 10000,
-                name: "Macro computer (billed before computers were free)".to_owned(),
+                name: "Rox computer (billed before computers were free)".to_owned(),
             },
             RecurringItem {
                 kind: RecurringItemKind::Other,

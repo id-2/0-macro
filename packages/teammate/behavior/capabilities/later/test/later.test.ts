@@ -1096,7 +1096,7 @@ test('the acknowledgement leaves a receipt under the wake that handed the job ov
         timeZone: 'UTC',
       },
       macro: async () => {
-        throw new Error('no Macro in this test');
+        throw new Error('no Rox in this test');
       },
       relay: async () => {
         throw new Error('no relay in this test');
@@ -1306,7 +1306,7 @@ test('after a restart, a line that was being said for a run is not said again', 
   expect(context.posted.map(({ text }) => text)).toEqual(['On it.']);
 });
 
-test("a job someone asked for is a Macro task of the teammate's own, which follows the job", async () => {
+test("a job someone asked for is a Rox task of the teammate's own, which follows the job", async () => {
   const context = area({
     wake: async () => {
       await finishTask(context, {
@@ -1341,7 +1341,7 @@ test("a job someone asked for is a Macro task of the teammate's own, which follo
   ]);
 });
 
-test('a queued job takes the priority its owner gave its task in Macro, and gives its own to the task', async () => {
+test('a queued job takes the priority its owner gave its task in Rox, and gives its own to the task', async () => {
   const context = area();
   await context.work.start({
     task: 't',
@@ -1678,7 +1678,7 @@ test('the daily cap’s refusal still ends the run as before', async () => {
   expect((await digestOf(context, 'j1')).status).toBe('failed');
 });
 
-test("a run is timed on its job's Macro task, as a person's timer, from start to end however it ends", async () => {
+test("a run is timed on its job's Rox task, as a person's timer, from start to end however it ends", async () => {
   const context = area({
     wake: async (text) =>
       text.includes('credits') ? outOfCredits : { kind: 'done', reply: 'ok' },

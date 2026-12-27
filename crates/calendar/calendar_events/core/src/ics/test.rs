@@ -159,7 +159,7 @@ fn a_macro_call_leaves_neither_its_join_line_nor_its_link_as_the_location() {
 fn the_join_line_an_event_got_before_the_rename_goes_too() {
     let mut event = export(all_day());
     event.description = Some(format!(
-        "<p>Bring the budget draft</p>\n<p>Join Macro call: <a href=\"{CALL_URL}\">{CALL_URL}</a></p>"
+        "<p>Bring the budget draft</p>\n<p>Join Rox call: <a href=\"{CALL_URL}\">{CALL_URL}</a></p>"
     ));
     event.location = Some(CALL_URL.to_string());
 

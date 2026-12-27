@@ -85,7 +85,7 @@ test('the system prompt is the same for every call: what differs goes in the fir
   });
   expect(
     first.startsWith(
-      'BRIEF\n\nYou just joined call call-1 in Macro channel ch-1'
+      'BRIEF\n\nYou just joined call call-1 in Rox channel ch-1'
     )
   ).toBe(true);
   expect(first).toContain(
@@ -242,7 +242,7 @@ test("post_chat posts in this call's chat and tells the brain; a failure comes b
   expect(failed.ok).toBe(false);
   expect(failed.said).toContain('403');
   expect(events).toEqual([
-    ['brain.post_chat', { chars: 23 }],
+    ['brain.post_chat', { chars: 21 }],
     ['brain.post_chat', { error: 'Error: 403' }],
   ]);
 });

@@ -459,7 +459,7 @@ pub enum ComputerAdminError {
     #[error("not confirmed: type the computer or user id you named exactly")]
     Unconfirmed,
     /// The user id is not a Macro user id.
-    #[error("the user id is not a Macro user id")]
+    #[error("the user id is not a Rox user id")]
     UserId,
     /// This service runs no computers.
     #[error("this service runs no computers")]

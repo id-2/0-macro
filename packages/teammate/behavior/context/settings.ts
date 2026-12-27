@@ -63,7 +63,7 @@ export const parseSettings = (
 ): ParsedSettings => {
   if (text === undefined)
     throw new Error(
-      `${file} is missing: Macro writes it when the agent is invited; copy agent.example.json to run one by hand`
+      `${file} is missing: Rox writes it when the agent is invited; copy agent.example.json to run one by hand`
     );
   const json = parsedJson(text, file);
   const parsed = Settings.safeParse(json);

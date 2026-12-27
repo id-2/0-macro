@@ -87,7 +87,7 @@ pub fn validate_profile(profile: &Profile, team: bool) -> Result<(), Error> {
             return invalid("Scheduling type does not match the profile");
         }
         if event.rox_call && event.google_meet {
-            return invalid("Choose either a Macro call or Google Meet");
+            return invalid("Choose either a Rox call or Google Meet");
         }
         if team && event.email_link_id.is_some() {
             return invalid("Team booking links book on each host's primary account");

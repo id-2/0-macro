@@ -478,7 +478,7 @@ pub enum AgentAdminError {
     #[error(transparent)]
     Invite(AgentInviteError),
     /// A user id is not a Macro user id.
-    #[error("the user id is not a Macro user id")]
+    #[error("the user id is not a Rox user id")]
     UserId,
     /// No such agent.
     #[error("no such agent")]

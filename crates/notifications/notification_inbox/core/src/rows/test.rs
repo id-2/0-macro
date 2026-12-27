@@ -872,7 +872,7 @@ fn a_requested_review_offers_the_pull_request() {
     );
     assert_eq!(
         listed[0].actor, None,
-        "GitHub users are not Macro principals"
+        "GitHub users are not Rox principals"
     );
 }
 

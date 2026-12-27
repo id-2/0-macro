@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from apply import run_engine, rewrite_text_content
+from visible_name import rename_visible_name
 
 
 class RoxRebrandTests(unittest.TestCase):
@@ -676,6 +677,35 @@ checksum = "unchanged-third-party-checksum"
             self.assertTrue((sqlx_dir / f"query-{exp_h}.json").is_file())
             self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
 
+    def test_visible_name_in_programs_changes_only_string_literals(self):
+        rust = (
+            '// Macro owns this.\n'
+            'const LOST: &str = "Macro cannot read this";\n'
+            'let raw = r#"{"text":"Macro is thinking"}"#;\n'
+            'let client = Macro::new();\n'
+            'let sql = "SELECT id FROM t WHERE name = \'Macro\'";\n'
+            'let ns = "Macro/Email";\n'
+        )
+        self.assertEqual(
+            rename_visible_name("crates/ai/example/core/src/lib.rs", rust),
+            rust.replace('"Macro cannot', '"Rox cannot').replace('"text":"Macro', '"text":"Rox'),
+        )
+
+    def test_visible_name_keeps_the_sdk_class_and_names_looked_up_later(self):
+        for text in (
+            "const hint = 'import { Macro } from \"@rox-one/sdk\"';\n",
+            "const folder = 'Macro Archive';\n",
+            "const channel = 'Macro Support x someone';\n",
+        ):
+            self.assertEqual(rename_visible_name("services/example/src/a.ts", text), text)
+
+    def test_visible_name_changes_prompts_and_leaves_developer_documents(self):
+        text = "Use the real Macro SDK: import {Macro} from sdk.\n"
+        self.assertEqual(
+            rename_visible_name("crates/ai/example/src/prompt.md", text),
+            "Use the real Rox SDK: import {Macro} from sdk.\n",
+        )
+        self.assertEqual(rename_visible_name("crates/ai/example/SPEC.md", text), text)
 
 if __name__ == "__main__":
     unittest.main()

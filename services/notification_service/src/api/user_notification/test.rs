@@ -53,7 +53,7 @@ fn to_typed_row_ping() {
     let metadata = serde_json::json!({
         "body": "All 3 services are live.",
         "entityName": "Deploy plan",
-        "agent": { "id": "00000000-0000-0000-0000-00000000a2a2", "name": "Macro" }
+        "agent": { "id": "00000000-0000-0000-0000-00000000a2a2", "name": "Rox" }
     });
     let row = make_row("ping", metadata);
     let typed = to_typed_row(row).expect("should deserialize ping");
@@ -63,7 +63,7 @@ fn to_typed_row_ping() {
             assert_eq!(meta.entity_name.as_deref(), Some("Deploy plan"));
             assert_eq!(
                 meta.agent.as_ref().map(|agent| agent.name.as_str()),
-                Some("Macro")
+                Some("Rox")
             );
         }
         _ => panic!("expected Ping variant"),

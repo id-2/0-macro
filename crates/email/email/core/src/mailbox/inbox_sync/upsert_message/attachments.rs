@@ -154,7 +154,7 @@ where
                 "skipped attachment deleted before it could be imported"
             ),
             // keep processing if it fails, best effort
-            Err(e) => tracing::error!("Failed to upload attachment to Macro: {e}"),
+            Err(e) => tracing::error!("Failed to upload attachment to Rox: {e}"),
         }
     }
 

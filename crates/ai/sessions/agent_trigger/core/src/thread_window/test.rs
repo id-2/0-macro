@@ -129,7 +129,7 @@ fn bot_thread() -> Vec<ThreadMessage> {
     messages[1].sender = ChannelSender::new_from_bot(BotId::TEST_A);
     messages[1].name = Some("pickle".to_owned());
     messages[2].sender = ChannelSender::new_from_bot(BotId::TEST_B);
-    messages[2].name = Some("Macro".to_owned());
+    messages[2].name = Some("Rox".to_owned());
     messages
 }
 

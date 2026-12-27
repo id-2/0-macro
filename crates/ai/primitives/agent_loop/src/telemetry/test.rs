@@ -150,7 +150,7 @@ fn every_model_call_records_its_size_by_part_even_with_telemetry_off() {
         false,
     );
     let mut system_prompt = SystemPrompt::default();
-    system_prompt.push_shared(PromptSection::Preamble, "You are Macro.\n");
+    system_prompt.push_shared(PromptSection::Preamble, "You are Rox.\n");
     system_prompt.push(PromptSection::Memory, "prefers Rust");
     telemetry.set_prompt(
         &system_prompt,

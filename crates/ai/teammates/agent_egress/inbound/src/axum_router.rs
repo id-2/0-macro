@@ -216,7 +216,7 @@ impl IntoResponse for GitRefusal {
         if unauthenticated {
             response.headers_mut().insert(
                 http::header::WWW_AUTHENTICATE,
-                http::HeaderValue::from_static(r#"Basic realm="Macro egress", charset="UTF-8""#),
+                http::HeaderValue::from_static(r#"Basic realm="Rox egress", charset="UTF-8""#),
             );
         }
         response
@@ -331,7 +331,7 @@ impl IntoResponse for Refusal {
             }
             EgressError::OutOfScope => "This agent was not given that MCP server.",
             EgressError::RepoUnavailable(_) => {
-                "This session's repository is not reachable with Macro's GitHub App."
+                "This session's repository is not reachable with Rox's GitHub App."
             }
             EgressError::MethodNotAllowed(_) => "That method is not allowed here.",
             EgressError::RequestTooLarge => "That request body is too large.",
