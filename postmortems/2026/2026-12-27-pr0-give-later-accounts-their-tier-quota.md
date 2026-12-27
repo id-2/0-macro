@@ -5,6 +5,8 @@ date: 2026-12-27
 area: accounts
 paths:
   - "services/authentication_service/src/service/owner_supply_sync.rs"
+crates:
+  - "authentication_service"
 severity: user-facing
 source: written
 ---
