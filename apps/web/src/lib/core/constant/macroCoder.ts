@@ -13,7 +13,7 @@ export const ROX_CODER_BOT_ID = '00000000-0000-0000-0000-00000000a9e7';
 export const ROX_CODER_PRINCIPAL_ID = `bot|${ROX_CODER_BOT_ID}`;
 
 /** Display name for Macro Coding Agent. */
-export const ROX_CODER_NAME = 'Macro Coding Agent';
+export const ROX_CODER_NAME = 'Rox Coder';
 
 /** Handle used to find Macro Coding Agent in the mention typeahead (`@coder`). */
 export const ROX_CODER_HANDLE = 'coder';
