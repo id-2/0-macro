@@ -36,6 +36,8 @@ const updatedTitles: Record<string, string> = {
   '/tasks': 'Rox Tasks — Task management for people and agents',
 };
 
+const renamed = (title: string) => title.replace(/\bMacro\b/g, 'Rox');
+
 const linksByRoute = new Map<string, string[]>();
 const documentsByRoute = new Map<string, ReturnType<typeof parse>>();
 const indexedRoutes = baseline.routes.filter(
@@ -85,9 +87,12 @@ for (const previous of indexedRoutes) {
   );
   if (previous.path !== '/') {
     const expectedTitle =
-      updatedTitles[previous.path] ??
-      previous.title.replace(/\bMacro\b/g, 'Rox');
-    assert.equal(doc.title, expectedTitle, `${previous.path}: title changed`);
+      updatedTitles[previous.path] ?? renamed(previous.title);
+    // Articles keep the company name they were written with.
+    const title = previous.path.startsWith('/posts/')
+      ? renamed(doc.title)
+      : doc.title;
+    assert.equal(title, expectedTitle, `${previous.path}: title changed`);
   }
   for (const type of previous.schemaTypes)
     assert(

@@ -4,6 +4,11 @@ import { APP_BASE_URL } from './utilBaseUrl';
 export interface PageSeo {
   /** Document/og title, e.g. 'Jobs at Rox'. */
   title: string;
+  /**
+   * Leave the company name in the title as written. For articles, customer
+   * stories and testimonials: a rename would change who the statement is about.
+   */
+  keepTitle?: boolean;
   /** Meta description (aim for ~150-160 chars). */
   description: string;
   /** Canonical path, e.g. '/jobs'. Query strings and hashes are never canonical. */
@@ -154,7 +159,9 @@ function upsertCanonical(href: string): void {
  */
 export function setPageSeo(page: PageSeo): void {
   // The tab and social preview share the app name, including legacy routes.
-  const seo = { ...page, title: page.title.replace(/\bMacro\b/g, SITE_NAME) };
+  const seo = page.keepTitle
+    ? page
+    : { ...page, title: page.title.replace(/\bMacro\b/g, SITE_NAME) };
   if (isServer) {
     serverSeo = seo;
     return;
