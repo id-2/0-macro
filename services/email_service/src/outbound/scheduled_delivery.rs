@@ -12,7 +12,7 @@ use crate::util::gmail::send::{
     generate_email_threading_headers, threading_headers,
 };
 use anyhow::Context;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use email_api_client_core::models::{EmailApiError, PreparedSendMessage, SendRequest, SentIds};
 use email_core::ports::EmailMessageEnqueuer as _;
 use email_types::service::{
@@ -93,6 +93,10 @@ pub struct ScheduledDeliveryAdapter {
     /// Local `@rox.one` directory and inbound projection store.
     pub rox_inbound_store: crate::composition::api::PgInboundStore,
 }
+
+/// How long a repeat of a Resend request is safe. Resend keeps an idempotency
+/// key for 24 hours; the hour less covers the time one delivery takes.
+const RESEND_KEY_LIFETIME: chrono::Duration = chrono::Duration::hours(23);
 
 /// Context obtained only by winning an atomic database claim.
 pub struct ScheduledClaim {
@@ -530,7 +534,7 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
             }
             None => {
                 if claim.link.provider == UserProvider::Rox {
-                    return Ok(None);
+                    return self.resubmit_rox(claim).await;
                 }
                 let Some(header) = claim.delivery.message_id_header.as_deref() else {
                     return Ok(None);
@@ -760,6 +764,39 @@ impl ScheduledDeliveryAdapter {
         })))
     }
 
+    /// Submits an unconfirmed `@rox.one` message again. Resend answers a repeat
+    /// of a request it accepted with the first answer and sends nothing, and
+    /// refuses the key for a request that differs; a mailbox at Rox drops a
+    /// Message-ID it already has. Every failure leaves the send unconfirmed,
+    /// because the first submission may have gone out.
+    #[tracing::instrument(skip_all, fields(
+        link_id = %claim.link.id, message_id = %claim.delivery.schedule.message_id,
+        claim_id = %claim.delivery.token.0,
+    ), err)]
+    async fn resubmit_rox(&self, claim: &ScheduledClaim) -> anyhow::Result<Option<SentDelivery>> {
+        if claim.delivery.message_id_header.is_none()
+            || !may_resubmit(claim.delivery.submitted_at, Utc::now())
+        {
+            return Ok(None);
+        }
+        let prepared = match self.prepare(claim).await {
+            Ok(prepared) => prepared,
+            Err(PreparationError::AwaitingParent) => return Ok(None),
+            Err(PreparationError::Retry(error) | PreparationError::Failed(error)) => {
+                return Err(error);
+            }
+        };
+        tracing::info!(
+            event = "email_send.reconciliation_source",
+            source = "resubmitted",
+            "unconfirmed @rox.one send submitted again under its idempotency key"
+        );
+        match self.send_prepared(claim, prepared).await {
+            Ok(sent) => Ok(Some(sent)),
+            Err(SubmissionError::Rejected(error) | SubmissionError::Uncertain(error)) => Err(error),
+        }
+    }
+
     async fn send_prepared_rox(
         &self,
         rox: PreparedRoxSend,
@@ -779,8 +816,9 @@ impl ScheduledDeliveryAdapter {
 
         let mut sent_attachments = Vec::with_capacity(rox.attachments.len());
         let mut resend_attachments = Vec::with_capacity(rox.attachments.len());
-        for attachment in &rox.attachments {
-            let att_uuid = rox_uuid::generate_uuid_v7();
+        for (idx, attachment) in rox.attachments.iter().enumerate() {
+            // A repeated submission writes the same objects again.
+            let att_uuid = Uuid::new_v5(&rox.message_db_id, format!("attachment-{idx}").as_bytes());
             let object_key = format!("rox-att/{}/{}/{}", rox.link_id, rox.message_db_id, att_uuid);
             let sha256 = format!("{:x}", Sha256::digest(&attachment.data));
             let size_bytes = i64::try_from(attachment.data.len()).map_err(|_| {
@@ -949,7 +987,14 @@ impl ScheduledDeliveryAdapter {
                         headers: headers.clone(),
                         attachments: resend_attachments.clone(),
                     };
-                    let key = format!("rox-send-{}-bcc-{idx}", rox.message_db_id);
+                    // The first request takes the key of a send with outside To or
+                    // Cc: if a mailbox at Rox opened or closed since the first
+                    // submission, Resend refuses the changed request instead of
+                    // delivering the message again.
+                    let key = match idx {
+                        0 => format!("rox-send-{}", rox.message_db_id),
+                        _ => format!("rox-send-{}-bcc-{idx}", rox.message_db_id),
+                    };
                     let id = self
                         .resend_transport
                         .send_with_idempotency_key(&key, &payload)
@@ -1150,6 +1195,11 @@ impl ScheduledDeliveryAdapter {
             provider_thread_id,
         }))
     }
+}
+
+/// Whether Resend still keeps the idempotency key of a send submitted then.
+fn may_resubmit(submitted_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    submitted_at.is_some_and(|submitted| now - submitted < RESEND_KEY_LIFETIME)
 }
 
 fn classify_preparation_error(error: anyhow::Error) -> PreparationError {

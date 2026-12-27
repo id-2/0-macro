@@ -27,9 +27,9 @@ import { did, saw } from './ledger/record';
 
 const SUBJECT = 'Held numbers';
 const UNCONFIRMED_HERE =
-  'Delivery unconfirmed. Your email may already have been sent. Check your sent mail. We will not resend automatically.';
+  'Delivery unconfirmed. Your email may already have been sent. Check your sent mail. It may still go out within a day.';
 const UNCONFIRMED_ELSEWHERE =
-  'Delivery unconfirmed. Check sent mail; we will not resend automatically.';
+  'Delivery unconfirmed. Check sent mail; it may still go out within a day.';
 
 test.describe('a send this device holds, in a Gmail inbox', () => {
   // The rows of a send this device holds come from its own journal and the

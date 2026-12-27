@@ -1,5 +1,6 @@
 //! Fenced delivery and recovery. An uncertain provider submission is reconciled,
-//! never automatically repeated. No database lock spans provider work.
+//! never repeated unless the provider itself drops repeats of it (see
+//! [`ScheduledMessageSender::reconcile`]). No database lock spans provider work.
 
 use std::time::Instant;
 use uuid::Uuid;
@@ -58,7 +59,8 @@ pub const PREPARATION_RETRY_SECONDS: i32 = 60;
 pub enum DeliveryMode {
     /// No provider submission has begun; preparation and delivery are safe.
     Send,
-    /// Submission may have succeeded; only provider lookup is safe.
+    /// Submission may have succeeded; only [`ScheduledMessageSender::reconcile`]
+    /// is safe.
     Reconcile,
     /// Submission may have succeeded, its provider answer was never recorded,
     /// and the lookup window has passed: the send stays unconfirmed.
@@ -173,13 +175,16 @@ pub trait ScheduledMessageSender<Claim, Sent>: Sync {
         prepared: Self::Prepared,
     ) -> impl Future<Output = Result<Sent, SubmissionError>> + Send;
     /// Adopt the provider ids recorded at acceptance, or else find a previously
-    /// submitted message by its persisted Message-ID.
+    /// submitted message by its persisted Message-ID. A provider without lookup
+    /// may get the same submission again, but only under an idempotency key it
+    /// still honours, so a message it accepted isn't sent twice.
     fn reconcile(&self, claim: &Claim)
     -> impl Future<Output = anyhow::Result<Option<Sent>>> + Send;
 }
 
 /// Deliver or reconcile one queue item. No failure after the submission boundary
-/// can release delivery authority for another automatic send.
+/// can release delivery authority for another automatic send; what is safe to
+/// repeat is up to [`ScheduledMessageSender::reconcile`].
 #[tracing::instrument(skip(repo, sender), fields(phase = tracing::field::Empty, mode = tracing::field::Empty), err)]
 pub async fn deliver_scheduled<R, S>(
     repo: &R,
