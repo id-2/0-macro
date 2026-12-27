@@ -93,3 +93,40 @@ test('opens the person behind a spend row', async ({ page }) => {
   await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   await expect(page.getByText('Показан один человек.')).toBeVisible();
 });
+
+test('keeps no limit, an inherited limit and a zero limit apart', async ({
+  page,
+}) => {
+  await openConsole(page, 'allocations', 1280);
+  await expect(page.getByLabel('Лимит anna')).toHaveValue('');
+  await expect(page.getByLabel('Лимит boris')).toHaveValue('45');
+  await expect(page.getByLabel('Лимит vera')).toHaveValue('0');
+  // Only a personal limit can be given back to the plan.
+  await expect(
+    page.getByRole('button', { name: 'Вернуть лимит тарифа' })
+  ).toHaveCount(1);
+});
+
+test('compares an older policy version with the live one', async ({ page }) => {
+  await openConsole(page, 'rules', 1280);
+  await page.getByRole('button', { name: 'Сравнить с действующей' }).click();
+  const difference = page.getByRole('table').filter({ hasText: 'Станет' });
+  await expect(difference.getByRole('row')).toHaveCount(3);
+  await expect(difference.getByText('Изменено')).toBeVisible();
+  await expect(difference.getByText('Убрано')).toBeVisible();
+});
+
+for (const width of [390, 1280]) {
+  test(`names the next step of a pool at ${width}px`, async ({ page }) => {
+    await openConsole(page, 'supply', width);
+    const summary = page.getByRole('table', { name: 'Сводка пулов' });
+    await expect(summary.getByText('привязано 0 из 1')).toBeVisible();
+    await expect(
+      summary.getByText('Привяжите источник к маршруту шлюза')
+    ).toBeAttached();
+    await summary.getByRole('button', { name: 'Основной пул' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Закрыть редактор' })
+    ).toBeVisible();
+  });
+}
