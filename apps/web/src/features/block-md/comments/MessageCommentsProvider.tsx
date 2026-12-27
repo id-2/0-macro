@@ -422,7 +422,11 @@ export const MessageCommentsProvider: VoidComponent<{
     editor.registerCommand(
       BLOCK_MOVE_COMMAND,
       (phase) => {
-        blocksMoving += phase === 'started' ? 1 : -1;
+        // This view may have opened after the move started.
+        blocksMoving = Math.max(
+          0,
+          blocksMoving + (phase === 'started' ? 1 : -1)
+        );
         if (!blocksMoving) {
           refreshBlockElements(false);
           detachRemovedThreads();
