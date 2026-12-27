@@ -43,6 +43,9 @@ vi.mock('@queries/storage/projects', () => ({}));
 vi.mock('@ui', () => ({}));
 vi.mock('@ui/components/Hotkey', () => ({}));
 vi.mock('./mobile/MobileCreateSheet', () => ({}));
+vi.mock('./use-new-agent-command', () => ({
+  useNewAgentCommand: () => ({ id: 'New agent', enabled: () => false }),
+}));
 
 describe('create-menu keyboard shortcuts', () => {
   it('keeps every create shortcut reachable', () => {

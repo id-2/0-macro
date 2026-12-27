@@ -8,20 +8,22 @@ export function CreateMenuAction(props: {
   shiftHeld?: boolean;
   onChoose: (item: CreatableBlock) => void;
 }) {
+  const action = () =>
+    props.item.actionLabel ??
+    t('create.createItem', { label: props.item.label });
   return (
     <Button
       size="md"
       variant="primary"
       class="h-8 rounded-full px-4 font-medium"
-      aria-label={t(
-        props.shiftHeld ? 'create.createItemInNewSplit' : 'create.createItem',
-        { label: props.item.label }
-      )}
+      aria-label={
+        props.shiftHeld
+          ? t('create.createItemInNewSplit', { label: props.item.label })
+          : action()
+      }
       onClick={() => props.onChoose(props.item)}
     >
-      {props.shiftHeld
-        ? t('create.createInNewSplit')
-        : t('create.createItem', { label: props.item.label })}
+      {props.shiftHeld ? t('create.createInNewSplit') : action()}
       <Hotkey
         shortcut={props.shiftHeld ? 'shift+enter' : 'enter'}
         class="text-xs opacity-55"
