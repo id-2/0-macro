@@ -199,8 +199,13 @@ const accounts = {
     display_name: `Человек ${index + 1}`,
     status: index === 4 ? 'pending' : 'active',
     created_at: at(60 * 24 * (index + 3)),
+    registered_at: at(60 * 24 * (index === 1 ? 400 : index + 3)),
+    last_seen_at: index === 4 ? null : at(index * 700 + 10),
+    connected: index === 0,
     company_status: 'none',
     teams: index % 2 ? [id(50)] : [],
+    workspaces:
+      index % 2 ? [{ team_id: id(50), name: 'Мастерская', role: 'admin' }] : [],
     passkeys: index,
     application_keys: [],
     key_operations: [],
@@ -223,6 +228,134 @@ const accounts = {
   })),
 };
 
+const activity = {
+  signins: {
+    count: 14,
+    refused: 2,
+    last_at: at(130),
+    recorded_since: at(60 * 24 * 3),
+  },
+  devices: [
+    {
+      kind: 'ios',
+      count: 2,
+      registered_at: at(60 * 24 * 90),
+      last_used_at: at(200),
+    },
+    {
+      kind: 'android',
+      count: 1,
+      registered_at: at(60 * 24 * 10),
+      last_used_at: null,
+    },
+  ],
+  passkeys: { count: 2, last_used_at: at(130) },
+  not_recorded: ['web_client', 'desktop_client'],
+};
+
+const spend = {
+  next_offset: null,
+  people: { [id(1)]: { username: 'anna', display_name: 'Человек 1' } },
+  items: [
+    {
+      usage_id: 1,
+      occurred_at: at(20),
+      model: 'rox-r1-max',
+      input_tokens: 48_200,
+      output_tokens: 3100,
+      cost_usd: 0.412,
+      account_id: id(1),
+    },
+    {
+      usage_id: 2,
+      occurred_at: at(45),
+      model: 'model-without-a-price',
+      input_tokens: 900,
+      output_tokens: 0,
+      cost_usd: null,
+      account_id: null,
+    },
+  ],
+};
+
+const teams = {
+  next_offset: null,
+  teams: [
+    {
+      team_id: id(50),
+      name: 'Мастерская',
+      archived: false,
+      member_count: 24,
+      version: 3,
+      owner_account_id: id(1),
+    },
+  ],
+};
+const team = {
+  team_id: id(50),
+  name: 'Мастерская',
+  version: 3,
+  archived: false,
+  owner_account_id: id(1),
+  owner_conflict: false,
+  membership_conflict: false,
+  people: {
+    [id(1)]: { username: 'anna', display_name: 'Человек 1' },
+    [id(2)]: { username: 'boris', display_name: null },
+  },
+  members: [
+    { account_id: id(1), role: 'owner', active: true, crm_access: true },
+    { account_id: id(2), role: 'member', active: true, crm_access: false },
+  ],
+  invites: [
+    {
+      invite_id: id(300),
+      role: 'member',
+      created_at: at(400),
+      delivery: 'sent',
+    },
+  ],
+  applications: [],
+  channels: [],
+  published_channels: [],
+  agents: [],
+  orphaned_jobs: [],
+  history: [],
+  next_offset: null,
+};
+
+const event = (
+  eventId: number,
+  command: number | null,
+  operation: string,
+  phase: string,
+  outcome: string,
+  action: string,
+  minutesAgo: number
+) => ({
+  event_id: eventId,
+  request_id: id(500 + eventId),
+  command_id: command === null ? null : id(command),
+  actor_account_id: id(1),
+  operation,
+  phase,
+  outcome,
+  action,
+  target_id: command === null ? null : id(2),
+  reason: command === null ? null : 'entitlement_change',
+  occurred_at: at(minutesAgo),
+});
+const journal = {
+  next_before: null,
+  events: [
+    event(5, null, 'read', 'result', 'allowed', 'overview', 4),
+    event(4, 400, 'execute', 'result', 'applied', 'directory', 9),
+    event(3, 400, 'execute', 'attempt', 'started', 'directory', 9),
+    event(2, 400, 'preview', 'result', 'allowed', 'directory', 10),
+    event(1, 400, 'preview', 'attempt', 'started', 'directory', 10),
+  ],
+};
+
 export function answer(
   domain: string,
   query: Record<string, unknown>
@@ -231,7 +364,10 @@ export function answer(
   if (domain === 'services') return services;
   if (domain === 'supply')
     return { telemetry_state: 'not_configured', pools: [] };
-  if (domain === 'audit') return { events: [], next_before: null };
+  if (domain === 'audit') return journal;
+  if (domain === 'membership') return query.team_id ? team : teams;
   if (domain === 'directory' && query.view === 'accounts') return accounts;
+  if (domain === 'directory' && query.view === 'activity') return activity;
+  if (domain === 'directory' && query.view === 'usage') return spend;
   return { items: [], teams: [], next_offset: null };
 }

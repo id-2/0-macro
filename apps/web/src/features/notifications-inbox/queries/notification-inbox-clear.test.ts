@@ -535,7 +535,7 @@ describe('createNotificationInboxSource: Clear all', () => {
     expect(rowIds()).toContain('document:doc-a#task');
   });
 
-  it('keeps hiding a row the read after a clear still lists when a change of filter cuts the next read short', async () => {
+  it('shows no row of the last filter, a cleared one included, when a change of filter cuts the next read short', async () => {
     vi.useFakeTimers();
     const [scope, setScope] = createSignal<InboxScope>({
       rowTypes: ALL_INBOX_ROW_TYPES,
@@ -561,8 +561,8 @@ describe('createNotificationInboxSource: Clear all', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     setScope({ rowTypes: ALL_INBOX_ROW_TYPES });
     await flush();
-
-    expect(rowIds()).not.toContain('document:doc-a#task');
+    // The new filter shows its own loading, so no row of the last one stays.
+    expect(rowIds()).toBeUndefined();
   });
 
   it('shows what an undo restored when its reply and hint are lost and the first read of the clear fails', async () => {

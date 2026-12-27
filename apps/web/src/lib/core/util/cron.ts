@@ -1,3 +1,4 @@
+import { formatLocale } from '@app/lib/i18n';
 /**
  * Cron expressions as the Rust backend reads them.
  *
@@ -125,7 +126,7 @@ export function formatTimeLabel(value: string): string {
   if (!isValidTime(value)) return value;
   const [hour, minute] = value.split(':').map(Number);
   const date = new Date(2026, 0, 1, hour, minute);
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(formatLocale(), {
     hour: 'numeric',
     minute: '2-digit',
   }).format(date);

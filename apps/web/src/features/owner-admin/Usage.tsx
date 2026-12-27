@@ -1,7 +1,12 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { type BotsSpend, fetchBotsSpend } from './bot-spend';
 import {
-  formatUnknown,
+  AccountPicker,
+  fromLocalInput,
+  MomentInput,
+  PersonName,
+} from './controls';
+import {
   OwnerEmpty,
   OwnerErrorView,
   OwnerLoading,
@@ -9,6 +14,18 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import {
+  formatCount,
+  formatDateTime,
+  formatUsd,
+  OwnerNumber,
+  OwnerSource,
+  OwnerTime,
+} from './present';
+
+const PAGE_SIZE = 100;
+const HOUR_MS = 3600 * 1000;
+const INTERVAL_HOURS = { '24h': 24, '7d': 24 * 7, '30d': 24 * 30 } as const;
 
 type UsageRow = {
   usage_id: number;
@@ -30,52 +47,35 @@ type UsageRow = {
   manual_plan_tier?: string | null;
 };
 
-function endOfInterval(start: string, interval: '24h' | '7d' | '30d'): string {
-  const base = new Date(start).getTime();
-  const hours = interval === '24h' ? 24 : interval === '7d' ? 24 * 7 : 24 * 30;
-  return new Date(base + hours * 3600 * 1000).toISOString();
-}
+type UsagePage = {
+  items: UsageRow[];
+  next_offset: number | null;
+  /** Names of the accounts in the rows, by account id. */
+  people?: Record<
+    string,
+    { username?: string | null; display_name?: string | null } | undefined
+  >;
+};
 
+type Period = { from: string; until: string };
 type LoadBots = typeof fetchBotsSpend;
 
 /** What bots spent on their own over the page's period, apart from the chat. */
-function BotsSpendLine(props: { from: string; load: LoadBots }) {
-  const owner = useOwnerAdmin();
-  const window = createMemo(() => {
-    if (props.from)
-      return {
-        from: props.from,
-        until: endOfInterval(props.from, owner.interval()),
-      };
-    const until = new Date();
-    const length =
-      Date.parse(endOfInterval(until.toISOString(), owner.interval())) -
-      until.getTime();
-    return {
-      from: new Date(until.getTime() - length).toISOString(),
-      until: until.toISOString(),
-    };
-  });
+function BotsSpendLine(props: { period: Period; load: LoadBots }) {
   const result = useOwnerQuery<BotsSpend>(
-    () => {
-      const { from, until } = window();
-      // A half-typed date asks nothing.
-      return Number.isNaN(Date.parse(from))
-        ? undefined
-        : `bots:${from}:${until}`;
-    },
-    (ctx) => props.load(ctx, window())
+    () => `bots:${props.period.from}:${props.period.until}`,
+    (ctx) => props.load(ctx, props.period)
   );
 
   return (
     <div>
-      <dt>Боты (фоновая работа), USD</dt>
+      <dt>Боты, фоновая работа</dt>
       <dd>
         <Show when={result.loading()}>
           <OwnerLoading label="Считаю расход ботов…" />
         </Show>
         <Show when={result.error()}>
-          <OwnerUnknown note="Расход ботов не прочитан" />{' '}
+          <OwnerUnknown label="Расход ботов не прочитан" />{' '}
           <button type="button" class="owner-btn" onClick={result.refetch}>
             Прочитать расход ботов ещё раз
           </button>
@@ -83,7 +83,7 @@ function BotsSpendLine(props: { from: string; load: LoadBots }) {
         <Show when={result.data()}>
           {(spend) => (
             <>
-              <strong>{spend().usd.toFixed(4)}</strong>
+              <strong>{formatUsd(spend().usd)}</strong>
               <span class="owner-note">
                 {' '}
                 · обращений к ИИ: {spend().calls}
@@ -99,124 +99,183 @@ function BotsSpendLine(props: { from: string; load: LoadBots }) {
   );
 }
 
+type Sum = { priced: number; unpriced: number; cost: number };
+
+/** Adds up the known prices and counts the rows that have none. */
+function sumCost(rows: readonly UsageRow[]): Sum {
+  const sum = { priced: 0, unpriced: 0, cost: 0 };
+  for (const row of rows) {
+    if (row.cost_usd === null || row.cost_usd === undefined) sum.unpriced += 1;
+    else {
+      sum.priced += 1;
+      sum.cost += row.cost_usd;
+    }
+  }
+  return sum;
+}
+
+function Cost(props: { rows: readonly UsageRow[] }) {
+  const sum = createMemo(() => sumCost(props.rows));
+  return (
+    <>
+      <Show
+        when={sum().priced > 0 || sum().unpriced === 0}
+        fallback={<OwnerUnknown label="Цена неизвестна" />}
+      >
+        {formatUsd(sum().cost)}
+      </Show>
+      <Show when={sum().unpriced > 0}>
+        <span class="owner-note">
+          {' '}
+          и ещё {formatCount(sum().unpriced)} без цены, в сумму не вошли
+        </span>
+      </Show>
+    </>
+  );
+}
+
 /**
- * Spend (U9 read side): usage ledger with filters, client-side totals and a
- * selection summary. Unknown prices stay unknown — they never collapse to 0.
+ * Spend: the usage ledger with filters, totals of the loaded rows and of the
+ * selected ones. Unknown prices stay unknown: they never collapse to 0.
  */
 export function Usage(props: { search: string; loadBots?: LoadBots }) {
   const owner = useOwnerAdmin();
   const [from, setFrom] = createSignal('');
   const [model, setModel] = createSignal('');
-  const [selected, setSelected] = createSignal<Set<number>>(new Set());
+  const [person, setPerson] = createSignal('');
+  const [selected, setSelected] = createSignal<number[]>([]);
+  // Pages after the first belong to one query; another filter starts over.
+  const [more, setMore] = createSignal<{
+    query?: object;
+    pages: UsagePage[];
+    failed: boolean;
+  }>({ pages: [], failed: false });
+  const [loadingMore, setLoadingMore] = createSignal(false);
 
+  const period = createMemo<Period>(() => {
+    const length = INTERVAL_HOURS[owner.interval()] * HOUR_MS;
+    const start = fromLocalInput(from());
+    const begin = start ? Date.parse(start) : Date.now() - length;
+    return {
+      from: new Date(begin).toISOString(),
+      until: new Date(begin + length).toISOString(),
+    };
+  });
   const query = createMemo(() => {
-    const start = from().trim();
-    const body: Record<string, unknown> = { view: 'usage', limit: 100 };
-    if (start) {
-      body.from = start;
-      body.until = endOfInterval(start, owner.interval());
-    }
-    if (model().trim()) body.model = model().trim();
-    if (props.search.trim()) {
-      // Search narrows by account, key or model depending on the entered id.
-      body.search = undefined;
-      const needle = props.search.trim();
-      if (/^[0-9a-f-]{36}$/i.test(needle)) body.account_id = needle;
-      else body.model = needle;
-    }
-    return body;
+    const needle = props.search.trim();
+    const isId = /^[0-9a-f-]{36}$/i.test(needle);
+    const account = person() || (isId ? needle : '');
+    const name = model().trim() || (isId ? '' : needle);
+    return {
+      view: 'usage',
+      limit: PAGE_SIZE,
+      ...period(),
+      ...(account ? { account_id: account } : {}),
+      ...(name ? { model: name } : {}),
+    };
   });
 
-  const result = useOwnerQuery<{
-    items: UsageRow[];
-    next_offset: number | null;
-  }>(
+  const result = useOwnerQuery<UsagePage>(
     () => `spend:${JSON.stringify(query())}`,
-    (ctx) =>
-      owner
+    async (ctx) => {
+      const page = await owner
         .client()
-        .readDomain(ctx, owner.csrf() ?? '', 'directory', query())
-        .then((page) => {
-          owner.setFreshness(`обновлено ${new Date().toLocaleTimeString()}`);
-          return page as { items: UsageRow[]; next_offset: number | null };
-        })
+        .readDomain(ctx, owner.csrf() ?? '', 'directory', query());
+      owner.setFreshness(`обновлено ${new Date().toLocaleTimeString('ru-RU')}`);
+      return page as UsagePage;
+    }
   );
+  const pages = createMemo(() => {
+    const first = result.data();
+    if (!first) return [];
+    return [first, ...(more().query === query() ? more().pages : [])];
+  });
+  const rows = createMemo(() => pages().flatMap((page) => page.items));
+  const nextOffset = () => pages().at(-1)?.next_offset ?? null;
+  const personOf = (id: string) =>
+    pages().find((page) => page.people?.[id])?.people?.[id];
+  const picked = createMemo(() =>
+    rows().filter((row) => selected().includes(row.usage_id))
+  );
+  const total = (field: 'input_tokens' | 'output_tokens') =>
+    rows().reduce((sum, row) => sum + (row[field] ?? 0), 0);
 
-  const rows = createMemo(() => result.data()?.items ?? []);
-  const totals = createMemo(() => {
-    let input = 0;
-    let output = 0;
-    let cost: number | null = 0;
-    let unknownCost = 0;
-    for (const row of rows()) {
-      input += row.input_tokens ?? 0;
-      output += row.output_tokens ?? 0;
-      if (row.cost_usd === null || row.cost_usd === undefined) {
-        cost = null;
-        unknownCost += 1;
-      } else if (cost !== null) {
-        cost += row.cost_usd;
+  const loadMore = async () => {
+    const offset = nextOffset();
+    if (offset === null || loadingMore()) return;
+    const asked = query();
+    const request = owner.beginRequest();
+    const isStale = () =>
+      request.context.signal.aborted ||
+      owner.epoch() !== request.epoch ||
+      query() !== asked;
+    const loaded = more().query === asked ? more().pages : [];
+    setLoadingMore(true);
+    try {
+      const page = (await owner
+        .client()
+        .readDomain(request.context, owner.csrf() ?? '', 'directory', {
+          ...asked,
+          offset,
+        })) as UsagePage;
+      if (!isStale()) {
+        setMore({ query: asked, pages: [...loaded, page], failed: false });
       }
-    }
-    return { input, output, cost, unknownCost, rows: rows().length };
-  });
-  const selection = createMemo(() => {
-    const picked = rows().filter((row) => selected().has(row.usage_id));
-    let cost: number | null = 0;
-    let unknown = 0;
-    for (const row of picked) {
-      if (row.cost_usd === null || row.cost_usd === undefined) {
-        cost = null;
-        unknown += 1;
-      } else if (cost !== null) {
-        cost += row.cost_usd;
+    } catch {
+      if (!isStale()) {
+        setMore({ query: asked, pages: loaded, failed: true });
       }
+    } finally {
+      request.finish();
+      setLoadingMore(false);
     }
-    return { count: picked.length, cost, unknown };
-  });
-  const costText = createMemo(() => {
-    const cost = totals().cost;
-    return cost === null ? undefined : cost.toFixed(4);
-  });
-  const selectionCostText = createMemo(() => {
-    const cost = selection().cost;
-    return cost === null ? undefined : `${cost.toFixed(4)} USD`;
-  });
-
-  const toggle = (id: number, checked: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
   };
+  const toggle = (id: number, checked: boolean) =>
+    setSelected((current) =>
+      checked ? [...current, id] : current.filter((item) => item !== id)
+    );
 
   return (
-    <section aria-label="Расход" class="owner-section">
+    <section aria-label="Расход" class="owner-section owner-stack">
       <h2>Расход</h2>
-      <div class="owner-form">
+      <p>
+        Период: с {formatDateTime(period().from, owner.timezone())} до{' '}
+        {formatDateTime(period().until, owner.timezone())}. Длину периода задаёт
+        переключатель сверху.
+      </p>
+      <div class="owner-form owner-form-grid">
+        <MomentInput label="Начало периода" value={from()} onChange={setFrom} />
         <label>
-          Начало периода (ISO)
-          <input
-            aria-label="Начало периода"
-            placeholder="2026-12-01T00:00:00Z"
-            value={from()}
-            onInput={(event) => setFrom(event.currentTarget.value)}
-          />
-        </label>
-        <label>
-          Модель
+          Модель, точное название
           <input
             aria-label="Модель"
             value={model()}
             onInput={(event) => setModel(event.currentTarget.value)}
           />
         </label>
+        <AccountPicker label="Человек" value={person()} onChange={setPerson} />
       </div>
+      <Show when={from() || person()}>
+        <div class="owner-row-actions owner-actions-inline">
+          <Show when={from()}>
+            <button type="button" class="owner-btn" onClick={() => setFrom('')}>
+              До текущего момента
+            </button>
+          </Show>
+          <Show when={person()}>
+            <button
+              type="button"
+              class="owner-btn"
+              onClick={() => setPerson('')}
+            >
+              Все люди
+            </button>
+          </Show>
+        </div>
+      </Show>
       <dl class="owner-kv">
         <BotsSpendLine
-          from={from().trim()}
+          period={period()}
           load={props.loadBots ?? fetchBotsSpend}
         />
       </dl>
@@ -230,102 +289,150 @@ export function Usage(props: { search: string; loadBots?: LoadBots }) {
             <OwnerErrorView error={result.error()!} onRetry={result.refetch} />
           }
         >
-          <dl class="owner-kv">
+          <dl class="owner-kv" aria-label="Итоги">
             <div>
-              <dt>Строк</dt>
-              <dd>{totals().rows}</dd>
+              <dt>Обращений к моделям</dt>
+              <dd>
+                {formatCount(rows().length)}
+                <Show when={nextOffset() !== null}>
+                  <span class="owner-note">
+                    {' '}
+                    загружено, за период есть ещё. Итоги ниже только по
+                    загруженным
+                  </span>
+                </Show>
+              </dd>
             </div>
             <div>
               <dt>Входящие токены</dt>
-              <dd>{totals().input}</dd>
+              <dd>{formatCount(total('input_tokens'))}</dd>
             </div>
             <div>
               <dt>Исходящие токены</dt>
-              <dd>{totals().output}</dd>
+              <dd>{formatCount(total('output_tokens'))}</dd>
             </div>
             <div>
-              <dt>Стоимость, USD</dt>
+              <dt>Стоимость</dt>
               <dd>
-                {costText() ?? (
-                  <span>
-                    <OwnerUnknown
-                      note={`${totals().unknownCost} строк без цены — итог неизвестен, не ноль`}
-                    />{' '}
-                    <span class="owner-note">
-                      (без цены: {totals().unknownCost})
-                    </span>
-                  </span>
-                )}
+                <Cost rows={rows()} />
               </dd>
             </div>
-            <div>
-              <dt>Выбрано</dt>
-              <dd>
-                {selection().count} ·{' '}
-                {selectionCostText() ?? (
-                  <OwnerUnknown note="Цена части выбранных строк неизвестна" />
-                )}
-              </dd>
-            </div>
+            <Show when={picked().length > 0}>
+              <div>
+                <dt>Выбрано строк: {formatCount(picked().length)}</dt>
+                <dd>
+                  <Cost rows={picked()} />
+                </dd>
+              </div>
+            </Show>
           </dl>
           <Show
             when={rows().length > 0}
-            fallback={<OwnerEmpty label="Пусто: расхода за период нет" />}
-          >
-            <table class="owner-table">
-              <thead>
-                <tr>
-                  <th aria-label="Выбрать">✓</th>
-                  <th>Время</th>
-                  <th>Модель</th>
-                  <th>Вход</th>
-                  <th>Выход</th>
-                  <th>USD</th>
-                  <th>Учётная запись</th>
-                </tr>
-              </thead>
-              <tbody>
-                <For each={rows()}>
-                  {(row) => (
-                    <tr>
-                      <td>
-                        <input
-                          type="checkbox"
-                          aria-label={`Выбрать строку ${row.usage_id}`}
-                          checked={selected().has(row.usage_id)}
-                          onChange={(event) =>
-                            toggle(row.usage_id, event.currentTarget.checked)
-                          }
-                        />
-                      </td>
-                      <td>{formatUnknown(row.occurred_at)}</td>
-                      <td>{row.model ?? <OwnerUnknown />}</td>
-                      <td>{row.input_tokens ?? <OwnerUnknown />}</td>
-                      <td>{row.output_tokens ?? <OwnerUnknown />}</td>
-                      <td>
-                        {row.cost_usd === null || row.cost_usd === undefined ? (
-                          <OwnerUnknown note="Цена строки неизвестна" />
-                        ) : (
-                          row.cost_usd.toFixed(6)
-                        )}
-                      </td>
-                      <td>
-                        <code>{row.account_id ?? '—'}</code>
-                      </td>
-                    </tr>
-                  )}
-                </For>
-              </tbody>
-            </table>
-          </Show>
-          <Show
-            when={
-              result.data()?.next_offset !== null &&
-              result.data()?.next_offset !== undefined
+            fallback={
+              <OwnerEmpty label="За период обращений к моделям не записано" />
             }
           >
-            <div class="owner-note">
-              Есть ещё строки: уточните период или фильтры.
+            <div class="owner-table-scroll">
+              <table class="owner-table">
+                <thead>
+                  <tr>
+                    <th>В сумму</th>
+                    <th>Время</th>
+                    <th>Модель</th>
+                    <th class="owner-num">Входящие токены</th>
+                    <th class="owner-num">Исходящие токены</th>
+                    <th class="owner-num">Стоимость</th>
+                    <th>Человек</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <For each={rows()}>
+                    {(row) => (
+                      <tr>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`Добавить в сумму строку ${row.usage_id}`}
+                            checked={selected().includes(row.usage_id)}
+                            onChange={(event) =>
+                              toggle(row.usage_id, event.currentTarget.checked)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <OwnerTime value={row.occurred_at} />
+                        </td>
+                        <td>{row.model ?? <OwnerUnknown />}</td>
+                        <td class="owner-num">
+                          <OwnerNumber value={row.input_tokens} />
+                        </td>
+                        <td class="owner-num">
+                          <OwnerNumber value={row.output_tokens} />
+                        </td>
+                        <td class="owner-num">
+                          {row.cost_usd === null ||
+                          row.cost_usd === undefined ? (
+                            <OwnerUnknown label="Цена неизвестна" />
+                          ) : (
+                            formatUsd(row.cost_usd)
+                          )}
+                        </td>
+                        <td>
+                          <Show
+                            when={row.account_id}
+                            fallback={
+                              <OwnerUnknown
+                                label="не связан"
+                                note="Запись сделана до привязки к аккаунту"
+                              />
+                            }
+                          >
+                            {(id) => (
+                              <>
+                                <Show
+                                  when={personOf(id())}
+                                  fallback={<code>{id()}</code>}
+                                >
+                                  {(found) => (
+                                    <>
+                                      <PersonName person={found()} />
+                                      <OwnerSource value={id()} />
+                                    </>
+                                  )}
+                                </Show>{' '}
+                                <button
+                                  type="button"
+                                  class="owner-chip"
+                                  onClick={() => owner.openPerson(id())}
+                                >
+                                  Открыть
+                                </button>
+                              </>
+                            )}
+                          </Show>
+                        </td>
+                      </tr>
+                    )}
+                  </For>
+                </tbody>
+              </table>
+            </div>
+          </Show>
+          <Show when={more().query === query() && more().failed}>
+            <p role="alert" class="owner-status owner-status-error">
+              Следующие строки не загрузились. Попробуйте ещё раз.
+            </p>
+          </Show>
+          <Show when={nextOffset() !== null}>
+            <div class="owner-row-actions">
+              <button
+                type="button"
+                class="owner-btn"
+                disabled={loadingMore()}
+                onClick={loadMore}
+              >
+                {loadingMore() ? 'Загружаю…' : 'Загрузить ещё'}
+              </button>
             </div>
           </Show>
         </Show>

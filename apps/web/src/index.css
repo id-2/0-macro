@@ -408,6 +408,19 @@ body.tauri-ios {
   );
 }
 
+/* `inset` is not a theme color: Tailwind would then read `ring-inset` as a ring
+   in that color, and every inset focus ring would vanish into its surface. It
+   is a background only, read where it is used so that layers can change it. */
+@layer theme {
+  :root {
+    --color-inset: var(--theme-inset, var(--layer-inset));
+  }
+}
+
+@theme inline {
+  --background-color-inset: var(--color-inset);
+}
+
 @theme {
   /* Reading sizes at a 16px root; rem units preserve accessibility scaling. */
   --text-base: 0.9375rem;
@@ -454,7 +467,6 @@ body.tauri-ios {
   /* Component-facing semantic assignments. A theme may override the two
      layer-relative colors; otherwise they resolve through the nearest Layer. */
   --color-surface: var(--theme-surface, var(--layer-surface));
-  --color-inset: var(--theme-inset, var(--layer-inset));
   --color-ink: var(--color-content-0);
   --color-ink-muted: var(--color-content-1);
   --color-ink-subtle: var(--color-content-2);

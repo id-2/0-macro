@@ -17,6 +17,7 @@ import agentScreen from './ru/agent-screen';
 import agentSetup from './ru/agent-setup';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
+import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
@@ -78,6 +79,7 @@ import messageActions from './ru/message-actions';
 import mobile from './ru/mobile';
 import myBots from './ru/my-bots';
 import nav from './ru/nav';
+import notificationText from './ru/notification-text';
 import notificationsInbox from './ru/notifications-inbox';
 import passwords from './ru/passwords';
 import planRaise from './ru/plan-raise';
@@ -96,6 +98,7 @@ import roxAccount from './ru/rox-account';
 import runtimeSharing from './ru/runtime-sharing';
 import scheduling from './ru/scheduling';
 import schedulingExtra from './ru/scheduling-extra';
+import searchFilters from './ru/search-filters';
 import searchOperators from './ru/search-operators';
 import searchResults from './ru/search-results';
 import settingsAccount from './ru/settings-account';
@@ -152,6 +155,7 @@ export default {
   mailCompose,
   mailView,
   agentUi,
+  aiStudio,
   channelUi,
   routinesUi,
   routineCatalog,
@@ -244,6 +248,7 @@ export default {
   settingsTeam,
   settingsUsage,
   syncedBlock,
+  notificationText,
   notificationsInbox,
   passwords,
   planRaise,
@@ -258,6 +263,7 @@ export default {
   roxAccount,
   runtimeSharing,
   scheduling,
+  searchFilters,
   searchOperators,
   searchResults,
   agentObjectAccess,

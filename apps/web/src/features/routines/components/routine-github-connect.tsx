@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import GithubIcon from '@icon/mcp-github.svg';
 import { Button } from '@ui';
 
@@ -17,7 +18,7 @@ export function RoutineGithubConnect(props: {
         onClick={props.onConnect}
       >
         <GithubIcon class="size-3.5" />
-        Connect GitHub
+        {t('routinesUi.connectGithub')}
       </Button>
     </div>
   );

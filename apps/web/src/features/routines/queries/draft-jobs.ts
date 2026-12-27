@@ -1,13 +1,14 @@
 import { handleAiUsageLimitError } from '@app/features/paywall/ai-usage-limit-handling';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode, throwOnErr } from '@core/util/result';
 import { sleep } from '@core/util/sleep';
-import { Telemetry } from '@rox-one/observability';
 import {
   queryAccountSession,
   queryAccountSessionPending,
 } from '@queries/auth/account-scope';
 import { queryClient } from '@queries/client';
+import { Telemetry } from '@rox-one/observability';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { DraftJob } from '@service-scheduled-action/generated/schemas';
 import { queryOptions, useQuery } from '@tanstack/solid-query';
@@ -15,8 +16,8 @@ import type { Accessor } from 'solid-js';
 import type { ScheduleDraft } from '../core/draft';
 import { clampDescription } from '../core/routine-draft';
 import {
-  COMPOSE_FAILED,
   type ComposerContext,
+  composeFailed,
   draftContext,
   draftFromRoutine,
   RETRY_DELAY_MS,
@@ -30,9 +31,8 @@ import {
 } from './draft-jobs-sync';
 import { scheduledActionKeys } from './keys';
 
-const TOO_MANY =
-  'Too many routines are drafting. Wait for one to finish, or cancel one.';
-const SIGNED_IN_AGAIN = 'You signed in again while this draft was starting.';
+const tooMany = () => t('routinesUi.tooManyDrafts');
+const signedInAgain = () => t('routinesUi.signedInAgain');
 
 /**
  * The caller's routine drafts: the background drafts New routine started,
@@ -166,7 +166,7 @@ export async function startDraftJob(
       if (queryAccountSession() !== login) {
         span.setAttr('routine.draft.attempts', attempts);
         span.setAttr('routine.draft.outcome', 'login_replaced');
-        return SIGNED_IN_AGAIN;
+        return signedInAgain();
       }
       response = await send();
       attempts = 2;
@@ -178,16 +178,16 @@ export async function startDraftJob(
       span.error('Routine draft start failed');
       handleAiUsageLimitError(response.error);
       if (response.error.some((error) => error.code === 'TOO_MANY')) {
-        return TOO_MANY;
+        return tooMany();
       }
-      return requestFailure(response.error, COMPOSE_FAILED);
+      return requestFailure(response.error, composeFailed());
     }
     const job = response.value;
     span.setAttr('routine.draft.id', job.id);
     // The job is the previous login's: this one may be another account's.
     if (queryAccountSession() !== login) {
       span.setAttr('routine.draft.outcome', 'login_replaced');
-      return SIGNED_IN_AGAIN;
+      return signedInAgain();
     }
     span.setAttr('routine.draft.outcome', job.state);
     // One that finished already (refused at once, or a resend of a start
@@ -253,7 +253,7 @@ export function draftFromJob(
   job: ReadyDraftJob,
   defaultModel: string
 ): ScheduleDraft | string {
-  if (job.draft.outcome !== 'routine') return COMPOSE_FAILED;
+  if (job.draft.outcome !== 'routine') return composeFailed();
   const draft = draftFromRoutine(job.draft, defaultModel);
   if (typeof draft === 'string') return draft;
   const description = clampDescription(job.request.description);

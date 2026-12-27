@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { NotificationType } from '@core/types';
 import { getDisplayNameParts, tryRoxId } from '@core/user';
 import type { NotificationStack } from '@notifications';
@@ -5,7 +6,11 @@ import {
   entityDiscussionVerb,
   isEntityDiscussionEvent,
 } from '@notifications/entity-discussion';
-import { getNotificationAction } from '@notifications/notification-metadata';
+import {
+  agentRunOutcome,
+  agentRunVerb,
+  getNotificationAction,
+} from '@notifications/notification-metadata';
 import {
   getNotificationAgentSender,
   getUniqueAgentSenders,
@@ -13,10 +18,10 @@ import {
 import { createMemo } from 'solid-js';
 import type { Notification } from '../types/notification';
 import {
+  countFrom,
+  countOfType,
   getActionVerb,
   getGithubSenderLogin,
-  getTypeNoun,
-  getTypePreposition,
   getUniqueGithubLogins,
   getUniqueSenderIds,
   isGithubNotificationType,
@@ -43,6 +48,8 @@ function actionFor(
       metadata?.tag === 'computer_setup')
   )
     return getNotificationAction(notification);
+  if (notification && metadata?.tag === 'agent_session_settled')
+    return agentRunVerb(agentRunOutcome(notification));
   return getActionVerb(type);
 }
 
@@ -164,19 +171,29 @@ export function NotificationDescription(props: NotificationDescriptionProps) {
 
     // Stack with multiple senders
     if (hasMultipleSenders()) {
-      const senderCount = senderLabels().length;
-      if (senderCount === 2) {
-        return `${count()} ${getTypeNoun(type, count())} ${getTypePreposition(type)} ${sender} and ${secondarySenderLabel()}`;
-      }
+      const first = sender ?? '';
       // Three or more senders: "13 messages from Peter and 5 others"
-      return `${count()} ${getTypeNoun(type, count())} ${getTypePreposition(type)} ${sender} and ${additionalSenderCount()} ${additionalSenderCount() === 1 ? 'other' : 'others'}`;
+      const names =
+        additionalSenderCount() === 1
+          ? t('notificationText.listTwo', {
+              first,
+              second: secondarySenderLabel() ?? '',
+            })
+          : t('notificationText.namesAndMore', {
+              first,
+              count: additionalSenderCount(),
+            });
+      return countFrom(type, count(), names);
     }
 
     // Stack with single sender: "Peter: 13 messages"
     if (sender) {
-      return `${sender}: ${count()} ${getTypeNoun(type, count())}`;
+      return t('notificationText.stackFromOne', {
+        sender,
+        things: countOfType(type, count()),
+      });
     }
-    return `${count()} ${getTypeNoun(type, count())}`;
+    return countOfType(type, count());
   };
 
   return <>{description()}</>;

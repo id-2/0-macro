@@ -113,6 +113,9 @@ const OWNER_NAVIGATION: readonly [
   { label: SECTION_LABELS.audit, sections: ['audit'] },
 ];
 
+/** Sections drawn by the directory: lists of people, teams and companies. */
+const DIRECTORY_SECTIONS = ['people', 'companies', 'teams', 'spaces'] as const;
+
 export function isOwnerSection(
   value: string | undefined
 ): value is OwnerSection {
@@ -140,6 +143,10 @@ export type OwnerAdminContextValue = {
     { view: 'pool' | 'account'; id: string } | undefined
   >;
   openAllocations: (view: 'pool' | 'account', id: string) => void;
+  /** The one person the people section shows, or everyone when unset. */
+  personTarget: Accessor<string | undefined>;
+  openPerson: (accountId: string) => void;
+  showEveryone: () => void;
   /** Monotonic key: every session/object switch that must discard late data. */
   epoch: Accessor<number>;
   beginRequest: () => {
@@ -185,6 +192,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     view: 'pool' | 'account';
     id: string;
   }>();
+  const [personTarget, setPersonTarget] = createSignal<string>();
   const rememberSudo = (expiresAt?: string | null) => {
     const deadline = expiresAt ? Date.parse(expiresAt) : 0;
     setSudoExpiresAt(deadline > Date.now() ? deadline : 0);
@@ -234,6 +242,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     setCsrf(undefined);
     setSudoExpiresAt(0);
     setAllocationTarget(undefined);
+    setPersonTarget(undefined);
     setAdmission({ state: 'loading' });
     setEpoch((n) => n + 1);
     setFreshness(undefined);
@@ -288,6 +297,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     setSectionState(next);
     props.onSectionChange?.(next);
     if (next !== 'allocations') setAllocationTarget(undefined);
+    if (next !== 'people') setPersonTarget(undefined);
     // Section switch bumps the epoch so a late response from the previous
     // section can never paint over the new one.
     setEpoch((n) => n + 1);
@@ -329,6 +339,12 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
       setAllocationTarget({ view, id });
       setSection('allocations');
     },
+    personTarget,
+    openPerson: (accountId) => {
+      setPersonTarget(accountId);
+      setSection('people');
+    },
+    showEveryone: () => setPersonTarget(undefined),
     epoch,
     beginRequest,
     closeSession,
@@ -1198,6 +1214,8 @@ export function OwnerAdminRoot() {
     void owner.section();
     setSearch('');
   });
+  const directorySection = () =>
+    DIRECTORY_SECTIONS.find((name) => name === owner.section());
   const denied = createMemo(() => {
     const admission = owner.admission();
     return admission.state === 'denied' ? admission : undefined;
@@ -1324,29 +1342,8 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'admins'}>
                 <Admins />
               </Match>
-              <Match
-                when={
-                  owner.section() === 'people' ||
-                  owner.section() === 'companies'
-                }
-              >
-                <Directory
-                  search={search()}
-                  initialTab={
-                    owner.section() === 'companies' ? 'companies' : 'people'
-                  }
-                />
-              </Match>
-              <Match
-                when={
-                  owner.section() === 'teams' || owner.section() === 'spaces'
-                }
-              >
-                <Directory
-                  search={search()}
-                  initialTab="teams"
-                  spaces={owner.section() === 'spaces'}
-                />
+              <Match when={directorySection()}>
+                {(name) => <Directory search={search()} section={name()} />}
               </Match>
               <Match when={owner.section() === 'keys'}>
                 <Keys search={search()} />

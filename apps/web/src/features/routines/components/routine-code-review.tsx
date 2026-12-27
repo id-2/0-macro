@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import WarningIcon from '@icon/system/regular/warning-circle.svg';
 import { Button } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
@@ -16,14 +17,14 @@ export function CodeReviewNotice(props: {
   const [open, setOpen] = createSignal(false);
   return (
     <section
-      aria-label="Code update needed"
+      aria-label={t('routinesUi.codeUpdateNeeded')}
       class="grid min-w-0 gap-3 rounded-xl border border-failure/30 bg-failure-bg px-4 py-3"
     >
       <div class="flex min-w-0 gap-2.5">
         <WarningIcon class="mt-0.5 size-4 shrink-0 text-failure" />
         <div class="grid min-w-0 gap-1">
           <span class="text-sm font-medium text-ink">
-            Paused: its code needs an update
+            {t('routinesUi.pausedItsCodeNeedsAnUpdate')}
           </span>
           <span class="select-text whitespace-pre-wrap text-sm text-ink-muted">
             {props.review.reason}
@@ -34,7 +35,7 @@ export function CodeReviewNotice(props: {
         when={props.review.proposal}
         fallback={
           <span class="text-xs text-ink-muted">
-            Ask AI on this routine to update its code, then turn it back on.
+            {t('routinesUi.askAiOnThisRoutineToUpdate')}
           </span>
         }
       >
@@ -48,8 +49,14 @@ export function CodeReviewNotice(props: {
                       {change.title}
                     </span>
                     <div class="grid min-w-0 gap-2 @[40rem]/routine:grid-cols-2">
-                      <CodeBlock label="Before" source={change.before} />
-                      <CodeBlock label="Proposed" source={change.after} />
+                      <CodeBlock
+                        label={t('routinesUi.before')}
+                        source={change.before}
+                      />
+                      <CodeBlock
+                        label={t('routinesUi.proposed')}
+                        source={change.after}
+                      />
                     </div>
                   </div>
                 )}
@@ -61,7 +68,7 @@ export function CodeReviewNotice(props: {
                 disabled={props.pending}
                 onClick={() => props.onApprove()}
               >
-                Approve and resume
+                {t('routinesUi.approveAndResume')}
               </Button>
               <Button
                 variant="secondary"
@@ -69,7 +76,9 @@ export function CodeReviewNotice(props: {
                 aria-expanded={open()}
                 onClick={() => setOpen(!open())}
               >
-                {open() ? 'Hide the update' : 'Review the update'}
+                {open()
+                  ? t('routinesUi.hideTheUpdate')
+                  : t('routinesUi.reviewTheUpdate')}
               </Button>
             </div>
           </>

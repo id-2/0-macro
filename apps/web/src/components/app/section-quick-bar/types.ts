@@ -21,6 +21,8 @@ export type QuickActionKey =
   | 'filter-unread'
   | 'open-favorites'
   | 'new-agent'
+  | 'open-prompts'
+  | 'open-logs'
   | 'filter-today'
   | 'filter-overdue'
   | 'view-board'

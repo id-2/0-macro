@@ -1,9 +1,12 @@
+import { t } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Button, ConfirmDialog, ToggleSwitch } from '@ui';
+import { ConfirmDialog } from '@ui';
 import type { ComponentProps } from 'solid-js';
 import { type Component, createSignal, For, Show } from 'solid-js';
+import { DraftBar } from '../components/draft-bar';
+import { DraftOutcomeCard } from '../components/draft-outcome';
 import { RoutineEditor } from '../components/routine-editor';
 import { TemplateMissingValues } from '../components/template-missing';
 import { TemplateReview } from '../components/template-review';
@@ -13,6 +16,7 @@ import type {
   RoutineDraftStorage,
 } from '../context/routine-sources';
 import type { CreatedRoutineItem, ScheduleDraft } from '../core/draft';
+import { draftOutcome } from '../core/draft-outcome';
 import { withNewDraftSteps } from '../core/routine-draft';
 import { routineTexts } from '../core/template';
 import { templateReview, withPickedItemsShared } from '../core/template-draft';
@@ -30,7 +34,7 @@ function CreatedItems(props: {
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
         <span>{props.label}</span>
         <For each={props.items}>{(item) => <props.Item item={item} />}</For>
-        <span>They stay even if you don't create the routine.</span>
+        <span>{t('routinesUi.theyStayEvenIfYouDonT')}</span>
       </div>
     </Show>
   );
@@ -178,8 +182,8 @@ export function RoutineNewView(props: {
             defaultModel: props.defaultModel,
             decisionsEnabled: props.decisionsEnabled,
             connected,
-            runsAs: () => 'You',
-            runsAsDescription: 'Steps and AI act with your access.',
+            runsAs: () => t('routinesUi.you'),
+            runsAsDescription: t('routinesUi.stepsAndAiActWithYourAccess'),
             missing: () => ({
               triggers: review()?.triggers ?? [],
               knobs: review()?.knobs ?? [],
@@ -189,48 +193,38 @@ export function RoutineNewView(props: {
           creating
           draft={draft()}
           appearance={draft().appearance}
-          off={draft().enabled === false}
           onChange={change}
           disabled={pending()}
           tab="settings"
           onTab={() => {}}
           onBack={cancel}
           notice={
-            <Show when={draft().template && review()}>
-              {(state) => (
-                <TemplateReview
-                  authorName={props.nameOf(draft().template?.author ?? '')}
-                  total={state().total}
-                  asked={state().asked}
-                  missing={state().missing}
-                  pending={pending()}
-                  onCreate={createRoutine}
-                  onShow={showField}
-                />
-              )}
-            </Show>
-          }
-          meta={
-            <ToggleSwitch
-              class="flex-row-reverse"
-              label="Enabled"
-              labelClass="text-sm font-medium text-ink"
-              checked={draft().enabled ?? true}
-              disabled={pending()}
-              onChange={(enabled) =>
-                change((current) => ({ ...current, enabled }))
-              }
-            />
+            <>
+              <Show when={draft().template && review()}>
+                {(state) => (
+                  <TemplateReview
+                    authorName={props.nameOf(draft().template?.author ?? '')}
+                    total={state().total}
+                    asked={state().asked}
+                    missing={state().missing}
+                    pending={pending()}
+                    onCreate={createRoutine}
+                    onShow={showField}
+                  />
+                )}
+              </Show>
+              <DraftOutcomeCard outcome={draftOutcome(draft())} />
+            </>
           }
           feedback={
             <>
               <CreatedItems
-                label="Created for this routine:"
+                label={t('routinesUi.createdForThisRoutine')}
                 items={(draft().created ?? []).filter((item) => item.used)}
                 Item={props.CreatedItem}
               />
               <CreatedItems
-                label="Created, not used by this routine:"
+                label={t('routinesUi.createdNotUsedByThisRoutine')}
                 items={(draft().created ?? []).filter((item) => !item.used)}
                 Item={props.CreatedItem}
               />
@@ -262,28 +256,26 @@ export function RoutineNewView(props: {
             </>
           }
           footer={
-            <>
-              <Button variant="ghost" disabled={pending()} onClick={cancel}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                disabled={pending() || missing().length > 0}
-                onClick={createRoutine}
-              >
-                {pending() ? 'Creating…' : 'Create routine'}
-              </Button>
-            </>
+            <DraftBar
+              enabled={draft().enabled ?? false}
+              pending={pending()}
+              incomplete={missing().length > 0}
+              onEnabled={(enabled) =>
+                change((current) => ({ ...current, enabled }))
+              }
+              onCancel={cancel}
+              onCreate={createRoutine}
+            />
           }
         />
       </div>
       <ConfirmDialog
         open={confirming()}
         onOpenChange={setConfirming}
-        title="Discard this routine?"
-        body="It hasn't been created, so its triggers and steps will be lost."
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
+        title={t('routinesUi.discardThisRoutine')}
+        body={t('routinesUi.itHasnTBeenCreatedSoIts')}
+        confirmLabel={t('routinesUi.discard')}
+        cancelLabel={t('routinesUi.keepEditing')}
         tone="danger"
         onConfirm={() => {
           setConfirming(false);

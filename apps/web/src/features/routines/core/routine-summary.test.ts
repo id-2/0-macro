@@ -1,7 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { RoutineStep } from '@service-scheduled-action/generated/schemas';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { stepsFromWire } from './routine-steps';
 import { instructionsGist, summarizeWork } from './routine-summary';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const steps = (wire: RoutineStep[]) => stepsFromWire(wire) ?? [];
 const code = (title: string): RoutineStep => ({
