@@ -24658,6 +24658,7 @@
     ],
     "kb_capture": [
       "crates/documents/kb_capture",
+      "crates/email/email_utils",
       "crates/platform/http/egress_guard",
       "crates/workspace_hack"
     ],
@@ -24725,6 +24726,7 @@
       "crates/documents/kb/core",
       "crates/documents/kb/outbound",
       "crates/documents/kb_capture",
+      "crates/email/email_utils",
       "crates/email/generic_email_domains",
       "crates/entities/access/entity_access",
       "crates/entities/access/entity_access/core",
