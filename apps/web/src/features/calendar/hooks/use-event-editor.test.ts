@@ -128,7 +128,7 @@ const savedEvent: CalendarEvent = {
   visibleCalendars: [],
   location: 'https://rox.one/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF',
   description:
-    '<p>Join Macro call: <a href="https://rox.one/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF">https://rox.one/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF</a></p>',
+    '<p>Join Rox call: <a href="https://rox.one/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF">https://rox.one/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF</a></p>',
 };
 
 beforeEach(() => {
@@ -182,7 +182,7 @@ describe('editing event times', () => {
     });
   }
 
-  it('preserves pasted Macro links when saving unrelated edits', async () => {
+  it('preserves pasted Rox links when saving unrelated edits', async () => {
     const { editor, form, event, dispose } = editorFor({
       location: savedEvent.location,
       description: '<p>Meeting notes</p>',
@@ -200,7 +200,7 @@ describe('editing event times', () => {
     }
   });
 
-  it('leaves detaching the previous provider conference to the Macro call write', async () => {
+  it('leaves detaching the previous provider conference to the Rox call write', async () => {
     const { editor, form, dispose } = editorFor(
       {
         conferenceProvider: 'google_meet',
@@ -509,7 +509,7 @@ describe('editing event times', () => {
   );
 });
 
-describe('scheduling a Macro call', () => {
+describe('scheduling a Rox call', () => {
   it.each(['off', 'loading'] as const)(
     'saves a calendar event without creating a call when the flag is %s',
     async (state) => {
@@ -543,7 +543,7 @@ describe('scheduling a Macro call', () => {
     }
   );
 
-  it('creates the event with its Macro call in a single write', async () => {
+  it('creates the event with its Rox call in a single write', async () => {
     const saved = vi.fn();
     const [editor, dispose] = createRoot(
       (dispose) =>
@@ -633,7 +633,7 @@ describe('scheduling a Macro call', () => {
   });
 
   it.each(['off', 'loading'] as const)(
-    'preserves an existing Macro link without syncing it while %s',
+    'preserves an existing Rox link without syncing it while %s',
     async (state) => {
       mocks.quickCalls = state === 'loading';
       mocks.quickCallsLoading = state === 'loading';
@@ -723,7 +723,7 @@ describe('scheduling a Macro call', () => {
     ['google_meet', 'https://meet.google.com/abc-defg-hij'],
     ['microsoft_teams', 'https://teams.microsoft.com/l/meetup-join/abc'],
   ] as const)(
-    'keeps the %s meeting of an event carrying both links when a save keeps its Macro call',
+    'keeps the %s meeting of an event carrying both links when a save keeps its Rox call',
     async (conferenceProvider, conferenceUrl) => {
       const event = { ...savedEvent, conferenceUrl, conferenceProvider };
       const [editor, dispose] = createRoot(
@@ -786,7 +786,7 @@ describe('scheduling a Macro call', () => {
     }
   });
 
-  it('creates a Macro call alone when the composer opened with a remembered Google Meet', async () => {
+  it('creates a Rox call alone when the composer opened with a remembered Google Meet', async () => {
     const [editor, form, dispose] = createRoot(
       (dispose) =>
         [
@@ -844,7 +844,7 @@ describe('scheduling a Macro call', () => {
   });
 
   it.each(['none', 'google_meet'] as const)(
-    'does not attach a Macro call when %s is selected',
+    'does not attach a Rox call when %s is selected',
     async (conferenceChoice) => {
       const saved = vi.fn();
       const [editor, dispose] = createRoot(
@@ -881,7 +881,7 @@ describe('scheduling a Macro call', () => {
   );
 
   it.each(['none', 'google_meet'] as const)(
-    'removes a saved Macro link when changed to %s',
+    'removes a saved Rox link when changed to %s',
     async (conferenceChoice) => {
       const event = {
         ...savedEvent,
@@ -924,7 +924,7 @@ describe('scheduling a Macro call', () => {
     }
   );
 
-  it('adds a Macro call when an event without a call switches to Macro', async () => {
+  it('adds a Rox call when an event without a call switches to Rox', async () => {
     const event = { ...savedEvent, location: 'Meeting room', description: '' };
     const [editor, dispose] = createRoot(
       (dispose) =>
@@ -1227,7 +1227,7 @@ describe('scheduling a Macro call', () => {
   });
   it('retries a failed create from scratch instead of patching a saved event', async () => {
     mocks.createEvent.mockRejectedValueOnce(
-      new Error('the Macro call for the event could not be created')
+      new Error('the Rox call for the event could not be created')
     );
     const saved = vi.fn();
     const [editor, dispose] = createRoot(
@@ -1245,7 +1245,7 @@ describe('scheduling a Macro call', () => {
     try {
       await editor.save(values);
       expect(mocks.failure).toHaveBeenCalledWith('Failed to create event', {
-        subtext: 'the Macro call for the event could not be created',
+        subtext: 'the Rox call for the event could not be created',
       });
       expect(editor.saveError()).toBeDefined();
       expect(saved).not.toHaveBeenCalled();
@@ -1647,7 +1647,7 @@ describe('closing once a save is queued', () => {
     }
   });
 
-  it('keeps an edit that adds a Macro call open until the call is linked', async () => {
+  it('keeps an edit that adds a Rox call open until the call is linked', async () => {
     const server = queuedMutation(mocks.updateEvent);
     const { hook, dispose, saved } = editor(
       { ...savedEvent, location: '', description: '' },

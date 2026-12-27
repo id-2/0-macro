@@ -824,17 +824,17 @@ describe('describeInboxCard', () => {
           tag: 'agent_session_settled',
           content: {
             sessionName: 'Build the tracker',
-            botName: 'Macro',
+            botName: 'Rox',
             excerpt: `Update ${id}`,
           },
         },
       }) as unknown as UnifiedNotification;
     const row: NotificationInboxRow = {
       ...stack('agent', [settled('2'), settled('1')]),
-      actor: { kind: 'agent', name: 'Macro' },
+      actor: { kind: 'agent', name: 'Rox' },
     };
     expect(describeInboxCard(row, people)).toEqual({
-      who: 'Macro finished',
+      who: 'Rox finished',
       what: 'Build the tracker',
       body: 'Update 2',
     });

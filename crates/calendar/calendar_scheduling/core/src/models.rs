@@ -431,7 +431,7 @@ pub enum SettingsRule {
     #[error("Scheduling type does not match the profile")]
     Mode,
     /// Multiple conferencing providers selected.
-    #[error("Choose either a Macro call or Google Meet")]
+    #[error("Choose either a Rox call or Google Meet")]
     MeetingType,
     /// Team link pins a personal account.
     #[error("Team booking links book on each host's primary account")]
@@ -458,7 +458,7 @@ pub enum SettingsRule {
     #[error("Choose one of your connected accounts for this booking link")]
     EmailLinkId,
     /// Selected inbox cannot add a video conference.
-    #[error("This account can't add video meetings. Choose a Macro call or a custom location.")]
+    #[error("This account can't add video meetings. Choose a Rox call or a custom location.")]
     VideoMeetings,
     /// New manual approvals are unsupported.
     #[error("Manual approval is not available yet. Use automatic confirmation.")]

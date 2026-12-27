@@ -1120,7 +1120,7 @@ describe('what the cache knows about a pull request', () => {
     ).toBeUndefined();
   });
 
-  it('reads a settled miss or a failed lookup as not openable in Macro', async () => {
+  it('reads a settled miss or a failed lookup as not openable in Rox', async () => {
     queryClient.setQueryData(byKey, null);
     expect(readCachedPullRequest({ githubKey: entity.foreignEntityId })).toBe(
       null
@@ -1162,7 +1162,7 @@ describe('what the cache knows about a pull request', () => {
     );
   });
 
-  it('keeps a confirmed record through a failed refetch, and prefers the Macro id', async () => {
+  it('keeps a confirmed record through a failed refetch, and prefers the Rox id', async () => {
     queryClient.setQueryData(byKey, null);
     queryClient.setQueryData(byId, entity);
     await failed(byId);

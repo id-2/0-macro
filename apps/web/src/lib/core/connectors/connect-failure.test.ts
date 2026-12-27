@@ -72,7 +72,7 @@ describe('connectFailureMessage', () => {
     expect(linear(new Error('failed'))).toBe(FALLBACK);
   });
 
-  it("says a connect the connection service refused is Macro's to fix", async () => {
+  it("says a connect the connection service refused is Rox's to fix", async () => {
     const error = await rejectionFor(
       json(502, {
         code: 'connect_misconfigured',

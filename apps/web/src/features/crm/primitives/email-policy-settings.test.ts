@@ -780,7 +780,7 @@ describe('an unsaved edit across a remount', () => {
   });
 });
 
-describe('rewriting the rules with Macro', () => {
+describe('rewriting the rules with Rox', () => {
   const REWRITTEN = {
     schema_version: 1,
     include: [
@@ -893,7 +893,7 @@ describe('rewriting the rules with Macro', () => {
     expect(settings.state.rewriting).toBe(false);
   });
 
-  it('asks Macro nothing while the draft is not a rule set', async () => {
+  it('asks Rox nothing while the draft is not a rule set', async () => {
     const { settings, rewrite } = mount();
     settings.beginEdit();
     settings.edit('{"schema_version":1,');
@@ -904,7 +904,7 @@ describe('rewriting the rules with Macro', () => {
     expect(rewrite).not.toHaveBeenCalled();
   });
 
-  it('holds the draft and Save while Macro rewrites, and drops a result after the editor closed', async () => {
+  it('holds the draft and Save while Rox rewrites, and drops a result after the editor closed', async () => {
     const { settings, rewrite } = mount();
     const pending =
       Promise.withResolvers<Awaited<ReturnType<typeof rewrite>>>();

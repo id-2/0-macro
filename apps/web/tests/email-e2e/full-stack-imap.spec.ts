@@ -207,7 +207,7 @@ for (const mobile of [false, true]) {
                 .getByRole('dialog')
                 .getByRole('textbox', { name: 'Use `@` to reference files' })
             : replyEditor(page);
-          await editor.pressSequentially('Confirmed in Macro.');
+          await editor.pressSequentially('Confirmed in Rox.');
           await page.getByRole('button', { name: 'Send email' }).click();
           await expect
             .poll(

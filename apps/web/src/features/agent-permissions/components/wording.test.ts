@@ -90,7 +90,7 @@ describe('methodsTitle', () => {
 
 describe('proposalQuestion', () => {
   it('names an entity every proposed kind shares once, after the verbs', () => {
-    const segments = proposalQuestion('Macro', [
+    const segments = proposalQuestion('Rox', [
       { target: { entity: 'tasks', kind: 'write' }, proposed: 'allow' },
       { target: { entity: 'tasks', kind: 'delete' }, proposed: 'allow' },
     ]);
@@ -102,7 +102,7 @@ describe('proposalQuestion', () => {
 
   it('gives each kind its own things when they differ', () => {
     const words = highlighted(
-      proposalQuestion('Macro', [
+      proposalQuestion('Rox', [
         { target: { entity: 'tasks', kind: 'write' }, proposed: 'allow' },
         { target: { entity: 'channels', kind: 'send' }, proposed: 'allow' },
       ])
@@ -113,7 +113,7 @@ describe('proposalQuestion', () => {
 
   it('highlights a single method by its key', () => {
     const words = highlighted(
-      proposalQuestion('Macro', [
+      proposalQuestion('Rox', [
         { target: { method: 'Task.rename' }, proposed: 'allow' },
       ])
     );
@@ -121,7 +121,7 @@ describe('proposalQuestion', () => {
   });
 
   it('asks plainly, without highlights, when a change is not an allow', () => {
-    const segments = proposalQuestion('Macro', [
+    const segments = proposalQuestion('Rox', [
       { target: { kind: 'send' }, proposed: 'ask' },
     ]);
     expect(highlighted(segments)).toEqual([]);

@@ -19,7 +19,7 @@ const PARTICIPANTS = [
 ];
 
 describe('otherMemberAddresses', () => {
-  it('lists the Macro members other than the viewer, lowercased', () => {
+  it('lists the Rox members other than the viewer, lowercased', () => {
     expect(
       otherMemberAddresses(PARTICIPANTS, 'MACRO|Viewer@example.com')
     ).toEqual(['ana@example.com', 'bo@example.org']);
@@ -175,7 +175,7 @@ describe('outsideMemberMatch', () => {
 });
 
 describe('participantOutsideMembers', () => {
-  it('lists other Macro members off the viewer domain, without names or agents', () => {
+  it('lists other Rox members off the viewer domain, without names or agents', () => {
     expect(
       participantOutsideMembers(
         [

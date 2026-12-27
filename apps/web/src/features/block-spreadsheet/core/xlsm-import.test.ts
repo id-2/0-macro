@@ -164,7 +164,7 @@ describe('macro-enabled workbook import', () => {
     );
   });
 
-  it("still refuses macros in Macro's own export check", async () => {
+  it("still refuses macros in Rox's own export check", async () => {
     expect(() => inspectXlsxArchive(fixture('poi-simple-macro.xlsm'))).toThrow(
       'must not contain macros'
     );

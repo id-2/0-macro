@@ -17,7 +17,7 @@ describe('agent import handoff', () => {
     expect(handoff.instructions).toContain('never edit or delete');
   });
 
-  it("imports HubSpot through Macro's CRM importer", () => {
+  it("imports HubSpot through Rox's CRM importer", () => {
     const crm = IMPORT_CATEGORIES.crm;
     const hubspot = crm.providers.find((p) => p.appSlug === 'hubspot')!;
     const handoff = agentImportHandoff(crm, hubspot);
@@ -27,7 +27,7 @@ describe('agent import handoff', () => {
     expect(handoff.instructions).not.toContain('CreateImportEntity');
   });
 
-  it("imports Attio through Macro's CRM importer", () => {
+  it("imports Attio through Rox's CRM importer", () => {
     const crm = IMPORT_CATEGORIES.crm;
     const attio = crm.providers.find((p) => p.appSlug === 'attio')!;
     const handoff = agentImportHandoff(crm, attio);
@@ -38,7 +38,7 @@ describe('agent import handoff', () => {
     expect(handoff.instructions).not.toContain('CreateImportEntity');
   });
 
-  it("imports the Notion workspace through Macro's importer", () => {
+  it("imports the Notion workspace through Rox's importer", () => {
     const files = IMPORT_CATEGORIES.files;
     const notion = files.providers.find((p) => p.appSlug === 'notion')!;
     const handoff = agentImportHandoff(files, notion);
@@ -55,7 +55,7 @@ describe('agent import handoff', () => {
     expect(instructions).not.toContain('CreateImportEntity');
   });
 
-  it("imports Google Drive through Macro's Drive importer", () => {
+  it("imports Google Drive through Rox's Drive importer", () => {
     const files = IMPORT_CATEGORIES.files;
     // The catalog row as declared, before its rollout flag is applied.
     const drive = files.providers.find((p) => p.appSlug === 'google')!;

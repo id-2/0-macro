@@ -33,11 +33,11 @@ export function DesktopHandoff(props: {
         tabindex="-1"
         class="mt-8 font-[Roboto_Slab_Variable] text-[clamp(26px,7.4vw,30px)] font-[315] leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance]"
       >
-        Macro is better on desktop.
+        Rox is better on desktop.
       </h1>
       <p class="mt-5 max-w-[340px] font-[Inter_Variable] text-sm leading-6 text-ink-muted [text-wrap:balance]">
-        Your workspace is ready. Open rox.one on your computer, and get the
-        app to keep up from your phone.
+        Your workspace is ready. Open rox.one on your computer, and get the app
+        to keep up from your phone.
       </p>
       <div class="mt-9 flex w-full max-w-xs flex-col items-stretch gap-3">
         <a

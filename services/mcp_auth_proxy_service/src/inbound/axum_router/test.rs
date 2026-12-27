@@ -177,14 +177,14 @@ async fn registration_under_a_reserved_name_is_a_bad_request() {
             .uri("/register")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(format!(
-                r#"{{"client_name":"Macro","redirect_uris":["{TRUSTED_REDIRECT_URI}"]}}"#
+                r#"{{"client_name":"Rox","redirect_uris":["{TRUSTED_REDIRECT_URI}"]}}"#
             )))
             .expect("request should build"),
     )
     .await;
 
     assert_eq!(registration.status, StatusCode::BAD_REQUEST);
-    assert_eq!(registration.body, "client_name may not be Macro's own name");
+    assert_eq!(registration.body, "client_name may not be Rox's own name");
 }
 
 async fn register_client(harness: &Harness, redirect_uri: &str) -> String {
@@ -505,8 +505,8 @@ async fn authorize_explains_how_to_reconnect_an_unregister_client() {
     .await;
 
     assert_eq!(response.status, StatusCode::BAD_REQUEST);
-    assert!(response.body.contains("remove the Macro MCP connection"));
-    assert!(response.body.contains("add it again, and sign in to Macro"));
+    assert!(response.body.contains("remove the Rox MCP connection"));
+    assert!(response.body.contains("add it again, and sign in to Rox"));
     assert_eq!(response.location, None);
     assert!(!harness.inflight.has_pending());
 }
@@ -949,7 +949,7 @@ async fn email_sign_in_delivers_a_code_the_client_can_redeem() {
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(flow.harness.email_codes.requested(), [EMAIL_ADDRESS]);
     assert!(
-        sent.body.contains("has a Macro account, we sent it a"),
+        sent.body.contains("has a Rox account, we sent it a"),
         "the page must not say a code went to an address that may have no account: {}",
         sent.body
     );
@@ -1025,7 +1025,7 @@ async fn a_refused_address_stays_in_the_email_field() {
 
     assert_eq!(refused.status, StatusCode::OK);
     assert!(
-        refused.body.contains("sign in to Macro."),
+        refused.body.contains("sign in to Rox."),
         "{}",
         refused.body
     );

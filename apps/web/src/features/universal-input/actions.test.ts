@@ -113,7 +113,7 @@ vi.mock('@app/features/block-agent/context/pending-session', () => ({
 vi.mock('@app/features/agents-view/queries/agent-roster-source', () => ({
   createAgentRosterSource: () => ({
     roster: () => [
-      { id: 'macro', kind: 'agent', name: 'Macro' },
+      { id: 'macro', kind: 'agent', name: 'Rox' },
       { id: 'writer', botId: 'writer', kind: 'agent', name: 'Writer' },
     ],
     loading: () => mocks.rosterLoading,

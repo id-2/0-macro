@@ -20,14 +20,14 @@ function KbShellInner() {
       {/* Desktop 3-pane condensed split & Mobile single-pane list/detail switch */}
       <div class="grid h-full min-h-0 flex-1 grid-cols-1 lg:grid-cols-[240px_minmax(320px,1.05fr)_minmax(360px,1fr)]">
         {/* Left Navigation Tree (Desktop static pane) */}
-        <aside class="hidden min-h-0 border-r border-edge-subtle lg:block">
+        <aside class="hidden min-h-0 border-r border-edge-muted lg:block">
           <KbNavigationTree />
         </aside>
 
         {/* Center List Pane (hidden on mobile when inspecting a record) */}
         <section
           class={cn(
-            'min-h-0 border-r border-edge-subtle',
+            'min-h-0 border-r border-edge-muted',
             hasSelectedRecord() ? 'hidden lg:block' : 'block'
           )}
         >

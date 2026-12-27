@@ -87,7 +87,7 @@ test('explains a computer connected to another account, without retrying', async
   });
   await expect(
     dialog.getByText(
-      'This computer is connected to another Macro account. Sign in with that account to run agents here.'
+      'This computer is connected to another Rox account. Sign in with that account to run agents here.'
     )
   ).toBeVisible();
   await expect(

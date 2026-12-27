@@ -10,6 +10,8 @@
 
 У действующих страниц в `apps/web`, `apps/marketing` и `apps/marketing/public/startups` дополнительно проверяется отдельное слово `Macro` в заголовке (`<title>`). У сборки CEF проверяется имя пакета в `apps/web/tauri/desktop-cef/Cargo.toml`, а у проверочной сборки — прежние идентификатор и схема ссылки в `apps/web/tests/native/tauri.e2e.conf.json`. Для этих проверок прежнего имени исключения не действуют; обычная проверка документации и тестовых образцов сохраняется.
 
+Отдельное слово `Macro` в тексте, который видят люди (подписи, окна, переводы, уведомления), проверяет `tooling/rox_rebrand/visible_name.py`. Там же записано, где слово остаётся данными: идентификаторы сохранённых тем, строки уже отправленных приглашений, класс SDK.
+
 | Имя | Где | Почему |
 | --- | --- | --- |
 | `macro_user`, `macro_organization` | `crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs` | входные JWT claims `macro_user_id`, `macro_organization_id` сохраняются как aliases действующих токенов; parser предпочитает новые `rox_*` claims, а regression tests проверяют legacy и dual-claim токены |
@@ -43,7 +45,7 @@
 | `macro-access`, `macro-api` | `apps/web/*`, `packages/sdk/*` | имена заголовков доступа в описаниях API; клиенты их уже отправляют |
 | `macro-agent` | `.agents/*`, `crates/*`, `docs/*`, `nix/macro-box/*`, `packages/*` | имя службы агента внутри MicroVM и её файлов запуска |
 | `macro-code` | `crates/*` | имя заголовка `x-macro-code-execution` в загрузчике Deno |
-| `macro-box` | `checks/*`, `crates/*`, `docs/*`, `nix/hosts/*`, `nix/macro-box/*`, `packages/*`, `services/*`, `tooling/*` | имя подсистемы MicroVM, которая в дереве и на машинах до сих пор называется `macro-box` |
+| `macro-box` | `checks/*`, `crates/*`, `docs/*`, `nix/hosts/*`, `postmortems/*`, `nix/macro-box/*`, `packages/*`, `services/*`, `tooling/*` | имя подсистемы MicroVM, которая в дереве и на машинах до сих пор называется `macro-box` |
 | `macro-lifecycle` | `crates/*`, `docs/*`, `infra/local/*`, `infra/openbao/*` | имена политик жизненного цикла секретов OpenBao |
 | `macro-audit` | `crates/*`, `infra/local/*`, `infra/openbao/*` | имена аудита в спецификации и в сценариях OpenBao |
 | `macro-generated` | `crates/*`, `tooling/*` | английское «macro-generated» о типах, порождённых макросом, а не о продукте |

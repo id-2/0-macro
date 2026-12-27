@@ -482,7 +482,7 @@ where
             let (server_slug, server_name) = match destination {
                 // Session-scoped previews spend nobody's access; exempt above.
                 McpDestination::Macro | McpDestination::Preview => {
-                    (ROX_SERVER_SLUG.to_owned(), "Macro".to_owned())
+                    (ROX_SERVER_SLUG.to_owned(), "Rox".to_owned())
                 }
                 McpDestination::Connected(slug) => {
                     (slug.as_str().to_owned(), grant.display_name(slug))

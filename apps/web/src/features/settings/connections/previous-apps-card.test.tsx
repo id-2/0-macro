@@ -116,7 +116,7 @@ describe('previousAppRows', () => {
     expect(previousAppsActionable(rows)).toBe(true);
   });
 
-  it('leaves out email apps whose mail already syncs in Macro', () => {
+  it('leaves out email apps whose mail already syncs in Rox', () => {
     const rows = previousAppRows(
       [
         ...APPS,

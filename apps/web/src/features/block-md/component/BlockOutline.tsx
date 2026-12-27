@@ -170,7 +170,7 @@ export function BlockOutline(props: {
           tooltip={t('common.close')}
           onClick={props.onClose}
         >
-          <Close />
+          <Close class="size-4 touch:size-5" />
         </Button>
       </div>
       <Show when={lostTarget()}>

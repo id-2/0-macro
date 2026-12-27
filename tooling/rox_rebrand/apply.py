@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+from visible_name import rename_visible_name  # noqa: E402
 from rules import (  # noqa: E402
     EXPLICIT_FILE_RENAMES,
     FORBIDDEN_THIRD_PARTY_TRACKER_IDS,
@@ -650,6 +651,9 @@ def rewrite_text_content(rel: str, text: str) -> str:
         text = text.replace("macro://", "rox://")
     if rel.startswith("apps/web/tauri/") and rel.endswith("crash_reporter.cfg"):
         text = text.replace("ProductName=Macro", "ProductName=Rox")
+
+    # 12. The bare name in text people read
+    text = rename_visible_name(rel, text)
 
     return text if text != orig else orig
 

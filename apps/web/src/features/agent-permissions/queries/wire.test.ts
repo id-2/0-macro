@@ -196,7 +196,7 @@ describe('permission tool results', () => {
     ).toBe(3);
   });
 
-  it('selects the cards only for Macro’s internal server', () => {
+  it('selects the cards only for Rox’s internal server', () => {
     expect(isShowPermissions(call('ShowPermissions', show))).toBe(true);
     expect(isChangePermissions(call('ChangePermissions', change))).toBe(true);
     expect(

@@ -242,7 +242,7 @@ export async function syncedIn(
         found = page.items.find((item) => item.name === subject);
         return found !== undefined;
       },
-      { message: `Macro never synced "${subject}"`, timeout: 60_000 }
+      { message: `Rox never synced "${subject}"`, timeout: 60_000 }
     )
     .toBe(true);
   return found as { id: string };

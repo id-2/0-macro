@@ -925,7 +925,7 @@ it('sends one quote from a reply reopened on the body built to send it', async (
 
 // When this fails, a saved reply whose quoted message was itself sent from
 // Macro reopens with the quote the user had shown folded away.
-it('reopens a saved reply quoting a message sent from Macro as it was left', () => {
+it('reopens a saved reply quoting a message sent from Rox as it was left', () => {
   const quoted = message('quoted', {
     from: { name: 'Ada Lovelace', email: 'ada@example.com' },
     to: [{ email: 'me@example.com' }],

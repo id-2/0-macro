@@ -561,7 +561,7 @@ describe('conferencing selection', () => {
     expect(controller.submitValues()?.conference).toBeUndefined();
   });
 
-  it('carries changes between Macro, no link, and Google Meet through submission', () => {
+  it('carries changes between Rox, no link, and Google Meet through submission', () => {
     const controller = controllerFor({ title: 'Planning' });
     controller.setField('conference', 'none');
     expect(controller.submitValues()?.conferenceChoice).toBe('none');
@@ -574,7 +574,7 @@ describe('conferencing selection', () => {
     expect(controller.submitValues()?.conference).toBeUndefined();
   });
 
-  it('clears existing provider conferencing when switching to Macro', () => {
+  it('clears existing provider conferencing when switching to Rox', () => {
     const controller = controllerFor(
       { title: 'Planning', conference: 'google_meet' },
       { isEdit: true }
@@ -603,7 +603,7 @@ describe('conferencing selection', () => {
 
   // A failed create reopens with the call it was saved with.
   it.each(['google_meet', 'microsoft_teams'] as const)(
-    'sends no provider conferencing when a new event opened with %s switches to Macro or no call',
+    'sends no provider conferencing when a new event opened with %s switches to Rox or no call',
     (provider) => {
       const controller = controllerFor({
         title: 'Planning',
@@ -622,7 +622,7 @@ describe('conferencing selection', () => {
     ['google_meet', 'google'],
     ['microsoft_teams', 'outlook'],
   ] as const)(
-    'sends no provider conferencing when a new event leaves its remembered %s for Macro',
+    'sends no provider conferencing when a new event leaves its remembered %s for Rox',
     (provider, accountId) => {
       const controller = controllerFor(
         { title: 'Planning', calendarId: 'work' },

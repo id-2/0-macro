@@ -9,7 +9,7 @@ import type {
   ShowPermissionsResult,
 } from '../../../src/features/agent-permissions/core/model';
 
-export const AGENT = 'Macro';
+export const AGENT = 'Rox';
 export const OWNER = 'Eric';
 /** The title of the subagent run whose program waits (a child session). */
 export const SUBAGENT = 'Audit the CRM contacts';
@@ -167,7 +167,7 @@ export const CHANNELS_PROPOSAL: ChangePermissionsResult = {
   agentId: 'bot-macro',
   policyId: 'policy-1',
   sessionId: 'session-1',
-  reason: 'Always allow sending messages within Macro.',
+  reason: 'Always allow sending messages within Rox.',
   applied: [],
   proposed: [
     {

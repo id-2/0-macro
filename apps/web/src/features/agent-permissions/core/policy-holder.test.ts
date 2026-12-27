@@ -8,7 +8,7 @@ const HARNESSES = [
 ];
 
 describe('hasPermissionsPolicy', () => {
-  it('gives an agent in Macro, Cursor or on a person’s runtime a policy', () => {
+  it('gives an agent in Rox, Cursor or on a person’s runtime a policy', () => {
     expect(hasPermissionsPolicy(undefined, HARNESSES)).toBe(true);
     expect(hasPermissionsPolicy('laptop', HARNESSES)).toBe(true);
     expect(hasPermissionsPolicy('team-computer', HARNESSES)).toBe(true);
