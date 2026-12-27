@@ -57,6 +57,11 @@ The activity tabs show CRM-linked content, not the whole app: Sales Tasks and
 Sales Calls require a Companies or Contacts reference; Sales Notes are linked Markdown
 documents (excluding tasks, snippets, and skills); Sales Email is your own mailbox's
 threads with CRM company domains or contact addresses. Lists page as you scroll.
+The desktop `Pipeline` quick action opens the pipeline last opened here, else the
+first one; with none it opens the create dialog, and while pipelines load or fail
+it says so in a toast. An empty Companies or People list says whether the
+collection is empty or the named filters hide it; People also explains that chat
+contacts live elsewhere and links to them.
 Empty CRM scope never falls back to all content. Activity loads directly with a
 server-resolved scope; it does not fetch every company and contact first. Hidden
 companies and contacts stay excluded even for admins. A loading failure offers

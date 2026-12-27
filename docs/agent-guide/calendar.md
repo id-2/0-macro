@@ -28,6 +28,10 @@ calendar account metadata and other conferencing providers keep their original U
   Day on phones and Week on desktop. Event links preserve occurrence identity.
 - Desktop has one navigation-first row: previous/next, Today, and the title on
   the left; view tabs/menu and New on the right. Booking links live in the sidebar.
+  The grid's time zone (`GMT+3`) sits beside the title until the title collapses.
+  With no connected rooms, `Meeting rooms` explains who can add one and offers
+  calendar settings, a request to copy for an administrator, and the way back.
+  An unsaved event block in the grid carries a `Draft` tag.
   Search occupies no lane while its feature flag is off.
 - Phone header islands open navigation, month selection, Today, and Search.
   The drawer lists views, account calendars, booking links, and Settings.
