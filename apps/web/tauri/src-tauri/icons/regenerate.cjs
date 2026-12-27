@@ -5,6 +5,7 @@ const { dirname, resolve } = require('node:path');
 const sharp = require('sharp');
 
 const master = readFileSync(resolve(__dirname, '../../../public/rox-mark.svg'), 'utf8');
+const retinaSuffix = '@2x';
 const apple = '../gen/apple/Assets.xcassets';
 const android = '../gen/android/app/src/main/res';
 const glyph = master.match(/<path [^>]+\/>/g);
@@ -33,7 +34,7 @@ async function desktop() {
   for (const size of [32, 64, 128]) {
     write(`${size}x${size}.png`, await render(master, size));
   }
-  write('128x128@2x.png', await render(master, 256));
+  write(`128x128${retinaSuffix}.png`, await render(master, 256));
   write('icon.png', await render(master, 512));
   write('StoreLogo.png', await render(master, 50));
   for (const size of [30, 44, 71, 89, 107, 142, 150, 284, 310]) {
@@ -70,7 +71,7 @@ async function macOS() {
         top: inset, bottom: inset, left: inset, right: inset,
         background: '#00000000',
       }).png({ compressionLevel: 9 }).toBuffer();
-      const suffix = scale === 2 ? '@2x' : '';
+      const suffix = scale === 2 ? retinaSuffix : '';
       write(`icon.iconset/icon_${points}x${points}${suffix}.png`, bytes);
       chunks.push(chunk(scale === 2 ? retina : normal, bytes));
     }
@@ -92,7 +93,7 @@ async function appleAssets() {
   write('macos/Rox.icon/Assets/mobile.png', await render(square, 1024, true));
   const images = [];
   for (const scale of [1, 2, 3]) {
-    const filename = `LaunchMark@${scale}x.png`;
+    const filename = `LaunchMark-${scale}x.png`;
     images.push({ idiom: 'universal', filename, scale: `${scale}x` });
     write(`${apple}/LaunchMark.imageset/${filename}`, await render(master, scale * 96));
   }
