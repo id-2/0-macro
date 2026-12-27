@@ -1,0 +1,26 @@
+/** The model list in the composer, agents and settings. */
+export default {
+  suggested: 'Рекомендуемые',
+  choose: 'Выберите модель',
+  backToSuggested: 'К рекомендуемым',
+  all: 'Все модели',
+  search: 'Поиск моделей',
+  none: 'Нет доступных моделей.',
+  noMatches: 'По этому запросу моделей нет.',
+  more: 'Другие модели',
+  setFailed: 'Не удалось сохранить модель по умолчанию',
+  setEffortFailed: 'Не удалось сохранить глубину рассуждений по умолчанию',
+  loading: 'Загружаем модели',
+  cursorFailed: 'Не удалось загрузить модели Cursor.',
+  retry: 'Повторить',
+  cursorUnsupported: 'Cursor не позволяет выбирать модель.',
+  defaultModel: 'Модель по умолчанию',
+  locked: '{{name}}, нужен другой тариф',
+  savedUnavailable: '{{name}} (сохранена, недоступна)',
+  matches: {
+    one: 'Найдена {{count}} модель',
+    few: 'Найдено {{count}} модели',
+    many: 'Найдено {{count}} моделей',
+    other: 'Найдено {{count}} модели',
+  },
+};

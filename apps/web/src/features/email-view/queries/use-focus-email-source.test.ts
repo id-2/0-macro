@@ -1,8 +1,11 @@
 import { createTagFacetContext } from '@app/features/soup';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { EmailEntity, EmailFocus } from '@entity';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EmailDataSourceInput } from './use-email-query';
 import { buildFocusRows, selectFocusEmails } from './use-focus-email-source';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // Exercise the pure selection without UI barrels or live connections.
 vi.mock('@queries/email/focus', () => ({ useEmailFocusQuery: vi.fn() }));

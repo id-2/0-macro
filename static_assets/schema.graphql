@@ -882,6 +882,15 @@ type CompleteMutationRoot {
 	"""
 	voteFeedItem(input: VoteFeedItemInput!): GraphqlFeedItem!
 	"""
+	Add the current user's reaction to a feed item, or take it back.
+	"""
+	toggleFeedReaction(itemId: ID!, emoji: String!): GraphqlFeedItem!
+	"""
+	Count the current user once among those who opened a feed item, and
+	return how many have.
+	"""
+	recordFeedView(itemId: ID!): Int!
+	"""
 	Toggle bookmark status on a feed item for the current user.
 	"""
 	toggleFeedBookmark(itemId: ID!): Boolean!
@@ -2774,6 +2783,29 @@ input FavoritesFilterInput {
 	Restrict to favorites with these entity ids.
 	"""
 	entityIds: [ID!]! = []
+}
+
+"""
+Which page of which feed to read. All fields are optional: a request with
+none reads the newest posts of the combined feed.
+"""
+input FeedItemsFilter {
+	"""
+	`all` (the default), `rox` or `community`.
+	"""
+	feed: String
+	"""
+	Only these categories; empty for every category.
+	"""
+	categorySlugs: [String!]
+	"""
+	Only posts the viewer saved, whatever feed they are shown in.
+	"""
+	bookmarked: Boolean
+	"""
+	The last post of the previous page.
+	"""
+	after: ID
 }
 
 """
@@ -7240,6 +7272,28 @@ type GraphqlFavorite {
 }
 
 """
+A category posts are filed under.
+"""
+type GraphqlFeedCategory {
+	"""
+	Stable key, as in `GraphqlFeedItem.categorySlug`.
+	"""
+	slug: String!
+	"""
+	`topic`, `department`, `industry` or `everyday_life`.
+	"""
+	group: String!
+	"""
+	Russian name; `null` when the client translates the slug itself.
+	"""
+	labelRu: String
+	"""
+	English name; `null` when the client translates the slug itself.
+	"""
+	labelEn: String
+}
+
+"""
 Sanitized GraphQL comment view respecting strict `private_anon` stripping.
 """
 type GraphqlFeedComment {
@@ -7353,6 +7407,58 @@ type GraphqlFeedItem {
 	Creation timestamp in RFC 3339 format.
 	"""
 	createdAt: String!
+	"""
+	When the post was first published, in RFC 3339 format.
+	"""
+	publishedAt: String!
+	"""
+	What the source is: `rox` for Rox's own editors, `external` for an
+	outside publication, `partner` for a partner. `null` for a community
+	post, whose source is its author.
+	"""
+	sourceRole: String
+	"""
+	The editors' description of the source.
+	"""
+	sourceDescription: String
+	"""
+	The source's own site.
+	"""
+	sourceUrl: String
+	"""
+	The viewer's vote: `-1`, `0` or `1`.
+	"""
+	viewerVote: Int!
+	"""
+	Whether the viewer saved the post.
+	"""
+	viewerBookmarked: Boolean!
+	"""
+	Comments the viewer can read.
+	"""
+	commentsCount: Int!
+	"""
+	Reactions left on the post; an emoji nobody used is absent.
+	"""
+	reactions: [GraphqlFeedReaction!]!
+}
+
+"""
+How many people left one reaction on a post.
+"""
+type GraphqlFeedReaction {
+	"""
+	The emoji.
+	"""
+	emoji: String!
+	"""
+	How many people left it.
+	"""
+	count: Int!
+	"""
+	Whether the viewer is among them.
+	"""
+	mine: Boolean!
 }
 
 """
@@ -16719,7 +16825,11 @@ type SoupQueryRoot {
 	"""
 	Curated and community items in Rox Feed.
 	"""
-	roxFeedItems(sourceType: String, categorySlug: String, limit: Int): [GraphqlFeedItem!]!
+	roxFeedItems(sourceType: String, categorySlug: String, limit: Int, filter: FeedItemsFilter): [GraphqlFeedItem!]!
+	"""
+	Categories Rox Feed posts can be filed under.
+	"""
+	roxFeedCategories: [GraphqlFeedCategory!]!
 	"""
 	ACL-sanitized comments for a Rox Feed item.
 	"""

@@ -642,14 +642,14 @@ describe('SupplyPools', () => {
       expect(screen.getByText(/Овербукинг 133%/)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByText('429 Cooldown'));
+    fireEvent.click(screen.getByText('Пауза на 45 минут'));
     await waitFor(() => {
       expect(
-        screen.getByText('Перевести «Claude Max #1» в 429 cooldown')
+        screen.getByText('Поставить «Claude Max #1» на паузу на 45 минут')
       ).toBeTruthy();
     });
     fireEvent.click(
-      screen.getByText('Перевести «Claude Max #1» в 429 cooldown')
+      screen.getByText('Поставить «Claude Max #1» на паузу на 45 минут')
     );
     await waitFor(() => {
       expect(previewSpy).toHaveBeenCalledTimes(1);

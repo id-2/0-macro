@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { CrmQueryDependencies } from './dependencies';
 /**
  * CRM saved views: named snapshots of the Customers view state.
@@ -73,8 +74,8 @@ export function usePersonalCrmViews(deps: CrmQueryDependencies) {
         ),
       onSuccess: () => invalidate(),
       onError: (error: Error) => {
-        console.error('Failed to save view', error);
-        deps.feedback.failure('Failed to save view');
+        console.error(t('crmExtra.viewSaveFailed'), error);
+        deps.feedback.failure(t('crmExtra.viewSaveFailed'));
       },
     }),
     () => deps.client
@@ -92,8 +93,8 @@ export function usePersonalCrmViews(deps: CrmQueryDependencies) {
         ),
       onSuccess: () => invalidate(),
       onError: (error: Error) => {
-        console.error('Failed to rename view', error);
-        deps.feedback.failure('Failed to rename view');
+        console.error(t('crmExtra.viewRenameFailed'), error);
+        deps.feedback.failure(t('crmExtra.viewRenameFailed'));
       },
     }),
     () => deps.client
@@ -108,8 +109,8 @@ export function usePersonalCrmViews(deps: CrmQueryDependencies) {
         ),
       onSuccess: () => invalidate(),
       onError: (error: Error) => {
-        console.error('Failed to delete view', error);
-        deps.feedback.failure('Failed to delete view');
+        console.error(t('crmExtra.viewDeleteFailed'), error);
+        deps.feedback.failure(t('crmExtra.viewDeleteFailed'));
       },
     }),
     () => deps.client
@@ -143,8 +144,8 @@ export function usePersonalCrmViews(deps: CrmQueryDependencies) {
       },
       onSuccess: () => invalidate(),
       onError: (error: Error) => {
-        console.error('Failed to set default view', error);
-        deps.feedback.failure('Failed to set default view');
+        console.error(t('crmExtra.viewDefaultFailed'), error);
+        deps.feedback.failure(t('crmExtra.viewDefaultFailed'));
       },
     }),
     () => deps.client
@@ -182,8 +183,8 @@ export function useTeamCrmViews(
       { defaultTeamViewId: id ?? null },
       {
         onError: (error: Error) => {
-          console.error('Failed to set default team view', error);
-          deps.feedback.failure('Failed to set default team view');
+          console.error(t('crmExtra.teamViewDefaultFailed'), error);
+          deps.feedback.failure(t('crmExtra.teamViewDefaultFailed'));
         },
       }
     );
@@ -203,8 +204,8 @@ export function useTeamCrmViews(
       { teamViews: (current) => [...current, view] },
       {
         onError: (error: Error) => {
-          console.error('Failed to save team view', error);
-          deps.feedback.failure('Failed to save team view');
+          console.error(t('crmExtra.teamViewSaveFailed'), error);
+          deps.feedback.failure(t('crmExtra.teamViewSaveFailed'));
         },
       }
     );
@@ -221,8 +222,8 @@ export function useTeamCrmViews(
       },
       {
         onError: (error: Error) => {
-          console.error('Failed to delete team view', error);
-          deps.feedback.failure('Failed to delete team view');
+          console.error(t('crmExtra.teamViewDeleteFailed'), error);
+          deps.feedback.failure(t('crmExtra.teamViewDeleteFailed'));
         },
       }
     );

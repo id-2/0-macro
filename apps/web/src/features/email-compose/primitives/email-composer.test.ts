@@ -1,11 +1,22 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { $getRoot } from 'lexical';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import { decodeBase64Utf8 } from '../core/decode-base64';
 import { createComposeContext } from '../tests/capabilities';
 import { mountEmailComposer } from '../tests/composer';
 import { resetScheduledNoticesForTests } from './email-send-schedule';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // Keep the scheduling fixtures in the future regardless of the wall clock.
 beforeEach(() => vi.useFakeTimers({ now: new Date('2026-09-01T12:00:00Z') }));

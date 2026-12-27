@@ -1,4 +1,5 @@
 import { ViewBreadcrumbs } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import { CrmRecordIcon } from '@core/component/CrmRecordIcon';
 import {
@@ -46,7 +47,8 @@ const recordKey = (record: CrmRecordRef) => `${record.type}:${record.id}`;
 
 export function createRecordName(record: CrmRecordRef): () => string {
   const fallback =
-    record.name || (record.type === 'company' ? 'Company' : 'Contact');
+    record.name ||
+    (record.type === 'company' ? t('crmExtra.company') : t('crmExtra.contact'));
   if (record.type === 'company') {
     const { company } = useCompanyQuery(() => record.id);
     return () => company()?.name ?? fallback;
@@ -139,7 +141,10 @@ export function CrmRecordDetail(props: CrmRecordDetailProps) {
         order={0}
       >
         {(item) => (
-          <Tooltip label={`Back to ${props.viewName}`} class="min-w-0">
+          <Tooltip
+            label={t('crmExtra.backTo', { name: props.viewName })}
+            class="min-w-0"
+          >
             <ViewBreadcrumbs.Button
               isActive={item.isActive()}
               onClick={item.onSelect}
@@ -194,7 +199,7 @@ export function CrmRecordDetail(props: CrmRecordDetailProps) {
           <div class="flex h-12 min-w-0 shrink-0 items-center gap-2 px-3 touch:gap-3 touch:border-b touch:border-edge-muted touch:px-4 touch:h-auto touch:min-h-12 touch:pt-[calc(var(--mobile-content-inset-top,var(--safe-top,0px))+0.5rem)] touch:pb-2 mobile:flex-wrap">
             {props.navigation}
             <ViewBreadcrumbs.Outlet
-              aria-label="CRM record location"
+              aria-label={t('crmExtra.recordLocation')}
               class="min-w-0 shrink mobile:flex-1"
             />
             <div class="min-w-0 not-touch:overflow-x-auto mobile:order-last mobile:flex mobile:basis-full">
@@ -326,7 +331,13 @@ function RecordContent(props: {
       >
         <Suspense
           fallback={
-            <CrmRecordSkeleton label={`Loading ${props.record.type}`} />
+            <CrmRecordSkeleton
+              label={
+                props.record.type === 'company'
+                  ? t('crmExtra.loadingCompany')
+                  : t('crmExtra.loadingContact')
+              }
+            />
           }
         >
           <ParamsProvider state={params}>{props.children}</ParamsProvider>
@@ -344,13 +355,17 @@ function DetailError(props: {
 }) {
   return (
     <div class="flex size-full flex-col items-center justify-center gap-3 text-sm text-ink-muted">
-      <p>This {props.record} couldn’t be loaded.</p>
+      <p>
+        {props.record === 'company'
+          ? t('crmExtra.companyLoadFailed')
+          : t('crmExtra.contactLoadFailed')}
+      </p>
       <div class="flex gap-2">
         <Button variant="secondary" size="sm" onClick={props.onRetry}>
-          Try again
+          {t('crmExtra.tryAgain')}
         </Button>
         <Button variant="ghost" size="sm" onClick={props.onBack}>
-          {props.nested ? 'Go back' : 'Back to view'}
+          {props.nested ? t('crmExtra.goBack') : t('crmExtra.backToView')}
         </Button>
       </div>
     </div>

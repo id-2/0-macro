@@ -8,6 +8,7 @@ import {
   testFacets,
 } from '@app/features/soup';
 import { withEntityNotifications } from '@app/features/soup/entity-notifications';
+import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -29,7 +30,7 @@ import {
 import { EMAIL_FACETS } from '../filters/email-facets';
 import {
   advanceEmptyPages,
-  EMPTY_PAGES_LOAD_MORE_LABEL,
+  emptyPagesLoadMoreLabel,
 } from './advance-empty-pages';
 import { buildEmailSoupInput } from './email-query';
 import type {
@@ -243,9 +244,9 @@ export function useReminderEmailSource(
       collection.hasNextPage || loadingMore() || pending() || failed().length
     );
   const loadMoreLabel = () => {
-    if (error()) return 'Couldn’t load more email. Try again';
-    if (aliasAdvance.stoppedShort()) return EMPTY_PAGES_LOAD_MORE_LABEL;
-    return 'Load More';
+    if (error()) return t('mailView.loadMoreFailed');
+    if (aliasAdvance.stoppedShort()) return emptyPagesLoadMoreLabel();
+    return t('mailView.loadMore');
   };
   const built = createMemo((): EmailDataSourceItem[] => {
     const rows: EmailDataSourceItem[] = buildFlatSoupRows(entities());

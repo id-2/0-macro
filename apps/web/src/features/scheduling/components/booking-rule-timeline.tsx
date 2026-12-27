@@ -140,9 +140,11 @@ export function BookingRuleTimeline(props: {
         </div>
       </Show>
       <span id={descriptionId} class="sr-only">
-        {props.marks.length > 2 ? 'Scaled time. ' : ''}
-        Arrow keys adjust by one {props.days ? 'day' : 'minute'}. The manual
-        input below accepts exact values. {props.error}
+        {props.marks.length > 2 ? `${t('schedulingExtra.sliderScaled')} ` : ''}
+        {props.days
+          ? t('schedulingExtra.sliderByDay')
+          : t('schedulingExtra.sliderByMinute')}{' '}
+        {props.error}
       </span>
     </Slider>
   );

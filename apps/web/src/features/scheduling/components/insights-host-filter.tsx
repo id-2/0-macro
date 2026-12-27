@@ -77,7 +77,7 @@ function HostListbox(props: {
                 role="status"
                 class="px-2 py-3 text-center text-xs text-ink-muted"
               >
-                No hosts found
+                {t('schedulingExtra.noHosts')}
               </div>
             }
           >

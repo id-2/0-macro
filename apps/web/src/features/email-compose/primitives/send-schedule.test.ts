@@ -1,7 +1,16 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { emailKeys } from '@queries/email/keys';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { createComponent, createRoot, createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import type {
   EmailComposeContext,
@@ -13,6 +22,8 @@ import { createComposeContext } from '../tests/capabilities';
 import { mountEmailComposer } from '../tests/composer';
 import { mountReplyComposer } from '../tests/reply';
 import { resetScheduledNoticesForTests } from './email-send-schedule';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(resetScheduledNoticesForTests);
 

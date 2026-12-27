@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { EmailFocus } from '@entity';
 import { match } from 'ts-pattern';
 
@@ -21,19 +22,19 @@ export function emailFocusReason(
   focus: Pick<EmailFocus, 'category' | 'needsReply' | 'needsFollowUp'>
 ): EmailFocusReason | undefined {
   if (focus.needsReply) {
-    return { label: 'Reply needed', fill: 'var(--color-warning)' };
+    return { label: t('mailView.replyNeeded'), fill: 'var(--color-warning)' };
   }
 
   if (focus.needsFollowUp) {
-    return { label: 'Follow up', fill: 'var(--color-blue)' };
+    return { label: t('mailView.followUp'), fill: 'var(--color-blue)' };
   }
 
   return match(focus.category)
     .returnType<EmailFocusReason | undefined>()
-    .with('CALENDAR', () => ({ label: 'Calendar change' }))
-    .with('CUSTOMER', () => ({ label: 'Customer' }))
-    .with('TEAM', () => ({ label: 'Teammate' }))
-    .with('KNOWN', () => ({ label: 'Contact' }))
+    .with('CALENDAR', () => ({ label: t('mailView.calendarChange') }))
+    .with('CUSTOMER', () => ({ label: t('mailView.customer') }))
+    .with('TEAM', () => ({ label: t('mailView.teammate') }))
+    .with('KNOWN', () => ({ label: t('mailView.contact') }))
     .with('OTHER', 'OUTREACH', 'AUTOMATED', 'LOW_RELEVANCE', () => undefined)
     .exhaustive(() => undefined);
 }

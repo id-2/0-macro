@@ -1,14 +1,15 @@
 import { analytics } from '@app/lib/analytics';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
-import { Telemetry } from '@rox-one/observability';
 import { ensureEmailAttachmentPublic } from '@queries/email/integration';
+import { Telemetry } from '@rox-one/observability';
 
 export const makeAttachmentPublic = async (attachmentId: string) => {
   const result = await ensureEmailAttachmentPublic(attachmentId);
   if (!result) return;
   if (!result.isErr()) {
-    toast.success('Recipients can now view this file', {
-      subtext: 'File share permissions have been updated to public view-only',
+    toast.success(t('mailCompose.recipientsCanView'), {
+      subtext: t('mailCompose.sharedPublic'),
     });
     analytics.track('share_entity', {
       entityType: 'email_attachment',
@@ -17,8 +18,8 @@ export const makeAttachmentPublic = async (attachmentId: string) => {
       accessLevel: 'view',
     });
   } else {
-    toast.alert('Recipients may not be able to view this file', {
-      subtext: 'Please consult the document owner to change share permissions',
+    toast.alert(t('mailCompose.recipientsCannotView'), {
+      subtext: t('mailCompose.askOwner'),
     });
     Telemetry.error('Failed to make attachment public', {
       errors: JSON.stringify(result.error),

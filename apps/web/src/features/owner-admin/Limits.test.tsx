@@ -42,6 +42,8 @@ beforeEach(() => {
   });
 });
 
+const DAILY_CAP = { id: 'daily-cap', level: 'account', subject: 'spend' };
+
 const POLICY_PAGE = {
   version: 3,
   current_version: 3,
@@ -193,7 +195,7 @@ describe('policy draft commands', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Режим JSON' }));
     const editor = screen.getByLabelText('Черновик политики в JSON');
     fireEvent.input(editor, {
-      target: { value: JSON.stringify({ rules: [{ id: 'daily-cap' }] }) },
+      target: { value: JSON.stringify({ rules: [DAILY_CAP] }) },
     });
     fireEvent.click(screen.getByText('Сохранить черновик'));
     await waitFor(() => {
@@ -219,7 +221,7 @@ describe('policy draft commands', () => {
     fireEvent.input(editor, {
       target: {
         value: JSON.stringify({
-          rules: [{ id: 'daily-cap' }, { id: 'extra' }],
+          rules: [DAILY_CAP, { id: 'extra' }],
         }),
       },
     });

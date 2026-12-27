@@ -72,4 +72,13 @@ describe('groupEventsByDay', () => {
       { kind: 'single', event: expect.objectContaining({ id: 'c' }) },
     ]);
   });
+
+  it('names the days in the language of the interface', () => {
+    const titles = groupEventsByDay([
+      event('today', todayAt(10)),
+      event('older', '2020-01-01T10:00:00.000Z'),
+    ]).map((group) => group.label);
+    expect(titles[0]).toBe('Сегодня');
+    expect(titles[1]).not.toMatch(/[A-Za-z]/);
+  });
 });

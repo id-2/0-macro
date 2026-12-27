@@ -48,9 +48,11 @@ export function useEmailViewHotkeys(options: UseEmailViewHotkeysOptions) {
   registerHotkey({
     hotkey: 'escape',
     scopeId: options.scopeId,
-    description: `Back to ${
-      EMAIL_TABS.find((item) => item.id === DEFAULT_EMAIL_TAB)?.label
-    }`,
+    description: () =>
+      t('mailView.backToTab', {
+        tab:
+          EMAIL_TABS.find((item) => item.id === DEFAULT_EMAIL_TAB)?.label ?? '',
+      }),
     condition: () =>
       options.enabled() &&
       options.listHasKeyboard() &&
@@ -67,13 +69,13 @@ export function useEmailViewHotkeys(options: UseEmailViewHotkeysOptions) {
   registerHotkey({
     hotkey: 'z',
     scopeId: options.scopeId,
-    description: 'Undo',
+    description: () => t('mailView.undo'),
     condition: () => options.enabled() && undo.canUndo(),
     keyDownHandler: (e) => {
       // A held key would undo one action per repeat.
       if (e?.repeat) return true;
       fireAndForget(
-        undo.undo({ onError: () => toast.failure('Failed to undo') }),
+        undo.undo({ onError: () => toast.failure(t('mailView.undoFailed')) }),
         'email-view-hotkeys'
       );
       return true;

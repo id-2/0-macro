@@ -288,7 +288,7 @@ export function AvailabilityCalendar(props: {
                     </span>
                     <Show when={column().overridden}>
                       <span class="text-[9px] text-ink-extra-muted">
-                        Override
+                        {t('schedulingExtra.override')}
                       </span>
                     </Show>
                   </div>

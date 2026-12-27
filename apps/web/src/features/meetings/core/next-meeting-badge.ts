@@ -1,10 +1,11 @@
+import { t } from '@app/lib/i18n';
 import type { UpcomingCalendarEvent } from './upcoming-calendar-events';
 
 /** How far ahead of a meeting the badge starts counting down. */
 export const NEXT_MEETING_BADGE_HORIZON_MS = 60 * 60_000;
 
 export type NextMeetingBadge =
-  | { kind: 'now'; label: 'Now' }
+  | { kind: 'now'; label: string }
   | { kind: 'soon'; label: string; minutes: number };
 
 /**
@@ -25,7 +26,8 @@ export function nextMeetingBadge(
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
       continue;
     }
-    if (start <= nowMs && nowMs < end) return { kind: 'now', label: 'Now' };
+    if (start <= nowMs && nowMs < end)
+      return { kind: 'now', label: t('meetings.now') };
     if (start > nowMs) soonest = Math.min(soonest, start);
   }
   const untilMs = soonest - nowMs;

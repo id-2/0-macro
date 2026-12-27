@@ -29,8 +29,10 @@ import botScenarios from './ru/bot-scenarios';
 import botSchedule from './ru/bot-schedule';
 import botSpend from './ru/bot-spend';
 import calendar from './ru/calendar';
+import calendarExtra from './ru/calendar-extra';
 import calendarPrompt from './ru/calendar-prompt';
 import calls from './ru/calls';
+import callsView from './ru/calls-view';
 import changesView from './ru/changes-view';
 import channelComposer from './ru/channel-composer';
 import channelLabels from './ru/channel-labels';
@@ -38,6 +40,7 @@ import channelNotificationStacks from './ru/channel-notification-stacks';
 import channelSections from './ru/channel-sections';
 import channelUi from './ru/channel-ui';
 import channelsUi from './ru/channels-ui';
+import codexConnection from './ru/codex-connection';
 import commandMenu from './ru/command-menu';
 import commands from './ru/commands';
 import common from './ru/common';
@@ -48,6 +51,7 @@ import connectorRemoval from './ru/connector-removal';
 import contacts from './ru/contacts';
 import create from './ru/create';
 import crm from './ru/crm';
+import crmExtra from './ru/crm-extra';
 import crmRecord from './ru/crm-record';
 import databaseAnswers from './ru/database-answers';
 import dictation from './ru/dictation';
@@ -62,16 +66,22 @@ import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
 import externalConversation from './ru/external-conversation';
+import feed from './ru/feed';
+import feedCategories from './ru/feed-categories';
 import githubConnect from './ru/github-connect';
 import home from './ru/home';
 import imap from './ru/imap';
 import importJobs from './ru/import-jobs';
 import kb from './ru/kb';
 import localRuntime from './ru/local-runtime';
+import mailCompose from './ru/mail-compose';
 import mailImport from './ru/mail-import';
+import mailView from './ru/mail-view';
 import markdownEditor from './ru/markdown-editor';
+import meetings from './ru/meetings';
 import messageActions from './ru/message-actions';
 import mobile from './ru/mobile';
+import modelPicker from './ru/model-picker';
 import myBots from './ru/my-bots';
 import nav from './ru/nav';
 import notificationText from './ru/notification-text';
@@ -92,6 +102,7 @@ import routinesUi from './ru/routines-ui';
 import roxAccount from './ru/rox-account';
 import runtimeSharing from './ru/runtime-sharing';
 import scheduling from './ru/scheduling';
+import schedulingExtra from './ru/scheduling-extra';
 import searchFilters from './ru/search-filters';
 import searchOperators from './ru/search-operators';
 import searchResults from './ru/search-results';
@@ -100,6 +111,7 @@ import settingsAgents from './ru/settings-agents';
 import settingsApiKeys from './ru/settings-api-keys';
 import settingsAppearance from './ru/settings-appearance';
 import settingsBilling from './ru/settings-billing';
+import settingsBots from './ru/settings-bots';
 import settingsDownloads from './ru/settings-downloads';
 import settingsEmail from './ru/settings-email';
 import settingsIntegrations from './ru/settings-integrations';
@@ -125,6 +137,7 @@ import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
+import supportDesk from './ru/support-desk';
 import syncedBlock from './ru/synced-block';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
@@ -142,6 +155,12 @@ import video from './ru/video';
 import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
 export default {
+  crmExtra,
+  schedulingExtra,
+  calendarExtra,
+  meetings,
+  mailCompose,
+  mailView,
   agentUi,
   aiStudio,
   channelUi,
@@ -151,6 +170,8 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  feed,
+  feedCategories,
   changesView,
   reviewsView,
   accountManager,
@@ -181,6 +202,7 @@ export default {
   calendar,
   calendarPrompt,
   calls,
+  callsView,
   channelComposer,
   channelLabels,
   channelNotificationStacks,
@@ -193,6 +215,7 @@ export default {
   connectorRemoval,
   create,
   contacts,
+  supportDesk,
   crm,
   crmRecord,
   databaseAnswers,
@@ -256,6 +279,9 @@ export default {
   searchResults,
   agentObjectAccess,
   settingsAgents,
+  modelPicker,
+  codexConnection,
+  settingsBots,
   settingsBilling,
   settingsDownloads,
   settingsEmail,

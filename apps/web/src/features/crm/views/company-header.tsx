@@ -54,7 +54,7 @@ function Description(props: { text: string }) {
           onClick={() => setExpanded(!expanded())}
           class="text-xs text-ink-muted underline hover:text-ink"
         >
-          {expanded() ? 'Show less' : 'Show more'}
+          {expanded() ? t('crmExtra.showLess') : t('crmExtra.showMore')}
         </button>
       </Show>
     </div>
@@ -68,8 +68,8 @@ function TitleEditor(props: { company: CrmCompanyEntity }) {
   return (
     <InlineTitleEditor
       value={props.company.name}
-      placeholder="Company"
-      ariaLabel="Company name"
+      placeholder={t('crmExtra.company')}
+      ariaLabel={t('crmExtra.companyName')}
       class="w-full text-2xl"
       onRename={(name) =>
         renameMutation.mutate({ companyId: props.company.id, name })
@@ -137,7 +137,7 @@ function LastInteracted(props: { at: DateValue }) {
     <Tooltip label={formatDateAndTime(props.at)}>
       <span class="inline-flex items-center gap-1 self-start text-xs text-ink-muted">
         <ClockIcon class="size-3" />
-        Last interacted {formatRelativeTimestamp(props.at)}
+        {t('crmExtra.lastInteracted')} {formatRelativeTimestamp(props.at)}
       </span>
     </Tooltip>
   );
@@ -167,7 +167,7 @@ export function CompanyHeader(props: { company?: CrmCompanyEntity }) {
           <Show
             when={props.company}
             fallback={
-              <Skeleton.Root label="Loading company">
+              <Skeleton.Root label={t('crmExtra.loadingCompany')}>
                 <Skeleton.Line size="title" width={192} />
               </Skeleton.Root>
             }
@@ -194,7 +194,10 @@ export function CompanyHeader(props: { company?: CrmCompanyEntity }) {
       <Show
         when={props.company}
         fallback={
-          <Skeleton.Root label="Loading company details" class="flex gap-2">
+          <Skeleton.Root
+            label={t('crmExtra.loadingCompanyDetails')}
+            class="flex gap-2"
+          >
             <Skeleton.Box radius="full" class="h-7 w-32" />
             <Skeleton.Box radius="full" class="h-7 w-24" />
             <Skeleton.Box radius="full" class="h-7 w-28" />
@@ -204,7 +207,7 @@ export function CompanyHeader(props: { company?: CrmCompanyEntity }) {
         {(company) => (
           <div
             class="flex flex-wrap items-center gap-2"
-            aria-label="Company details"
+            aria-label={t('crmExtra.companyDetails')}
           >
             <Show when={company().id} keyed>
               {(_id) => (
