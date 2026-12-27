@@ -121,6 +121,27 @@ async fn test_get_muted_users_empty(pool: Pool<Postgres>) {
 
 #[sqlx::test(
     migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("user_languages"))
+)]
+async fn a_users_language_is_their_own_else_their_teams(pool: Pool<Postgres>) {
+    let own = test_user("own@test.com");
+    let team = test_user("team@test.com");
+    let neither = test_user("neither@test.com");
+    let absent = test_user("absent@test.com");
+
+    let languages = pool
+        .get_languages(&[own.clone(), team.clone(), neither, absent])
+        .await
+        .unwrap();
+
+    assert_eq!(
+        languages,
+        HashMap::from([(own, Language::English), (team, Language::Russian)])
+    );
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("unsubscribed_users"))
 )]
 async fn test_get_unsubscribed_users(pool: Pool<Postgres>) {

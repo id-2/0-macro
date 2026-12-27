@@ -9,6 +9,7 @@ use crate::device_registration::DeviceRegistrationDbOps;
 use crate::section_settings::section_settings_for_recipients;
 use chrono::{DateTime, Utc};
 use entity_kind::{Entity, EntityType};
+use model_user::Language;
 use notification_core::agent_session_settings::AgentSessionNotificationSettings;
 use notification_core::channel_settings::ChannelNotificationSettings;
 use notification_core::models::device::DeviceType;
@@ -413,6 +414,13 @@ pub trait NotificationDbOps: DeviceRegistrationDbOps + Send + Sync + 'static {
         >,
     > + Send;
 
+    /// The interface language of each user who has one: their own, else
+    /// their team's.
+    fn get_languages<'a>(
+        &self,
+        user_ids: &[RoxUserIdStr<'a>],
+    ) -> impl std::future::Future<Output = Result<HashMap<RoxUserIdStr<'static>, Language>, Report>> + Send;
+
     /// Get device endpoints for the given users.
     fn get_device_endpoints<'a>(
         &self,
@@ -682,6 +690,36 @@ impl NotificationDbOps for PgPool {
         Report,
     > {
         section_settings_for_recipients(self, user_ids).await
+    }
+
+    async fn get_languages<'a>(
+        &self,
+        user_ids: &[RoxUserIdStr<'a>],
+    ) -> Result<HashMap<RoxUserIdStr<'static>, Language>, Report> {
+        let ids: Vec<String> = user_ids.iter().map(|id| id.to_string()).collect();
+        let rows = sqlx::query!(
+            r#"
+            SELECT person.id, COALESCE(person.language, (
+                SELECT team.language FROM team_user AS member
+                JOIN team ON team.id = member.team_id
+                WHERE member.user_id = person.id AND team.language IS NOT NULL
+                LIMIT 1
+            )) AS "language: Language"
+            FROM "User" AS person
+            WHERE person.id = ANY($1)
+            "#,
+            &ids
+        )
+        .fetch_all(self)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .filter_map(|row| {
+                let user_id = RoxUserIdStr::parse_from_str(&row.id).ok()?.into_owned();
+                Some((user_id, row.language?))
+            })
+            .collect())
     }
 
     async fn get_device_endpoints<'a>(
@@ -1744,6 +1782,13 @@ impl<D: NotificationDbOps + Send + Sync> NotificationRepository for DbNotificati
         Report,
     > {
         self.db.get_channel_section_settings(user_ids).await
+    }
+
+    async fn get_languages<'a>(
+        &self,
+        user_ids: &[RoxUserIdStr<'a>],
+    ) -> Result<HashMap<RoxUserIdStr<'static>, Language>, Report> {
+        self.db.get_languages(user_ids).await
     }
 
     async fn get_device_endpoints<'a>(
