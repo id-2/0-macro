@@ -95,6 +95,9 @@ vi.mock('@rox-one/lexical-core/markdown-golden', () => ({}));
 vi.mock('@ui', () => ({}));
 vi.mock('@ui/components/Hotkey', () => ({}));
 vi.mock('./mobile/MobileCreateSheet', () => ({}));
+vi.mock('./use-new-agent-command', () => ({
+  useNewAgentCommand: () => ({ id: 'New agent', enabled: () => false }),
+}));
 vi.mock('./DetailsLauncher', () => ({
   default: (props: LauncherInnerProps) => (
     <button onClick={() => props.onClose(false)}>

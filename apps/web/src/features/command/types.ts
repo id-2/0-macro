@@ -22,6 +22,8 @@ export type CreatableBlock = Omit<HotkeyRegistrationOptions, 'scopeId'> & {
   /** Display text, in the interface language. */
   label: string;
   launcherHint?: string;
+  /** What the create menu's button says, when "Create: label" misleads. */
+  actionLabel?: string;
   blockName: CreatableName;
   altHotkeyToken?: HotkeyToken;
   /**

@@ -34,6 +34,8 @@ export type InboxDecision = 'approve' | 'deny' | 'accept' | 'decline';
 export type InboxRowAction =
   /** Open what the row is about. */
   | { kind: 'open' }
+  /** Open the session whose last run failed, to see why and go on. */
+  | { kind: 'continue' }
   /** Answer the agent waiting for the viewer. */
   | { kind: 'answer' }
   /** Review the pull request at `url`, outside Macro. */

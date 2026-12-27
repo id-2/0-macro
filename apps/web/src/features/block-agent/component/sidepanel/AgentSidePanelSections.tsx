@@ -27,10 +27,15 @@ import { useAttachmentReferencesQuery } from '@queries/storage/attachment-refere
 import { TruncatedText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, For, Show, Suspense } from 'solid-js';
+import { match } from 'ts-pattern';
 import { useAgentSession } from '../../context/AgentSessionContext';
 import { shownSessionModel } from '../../state/session-model';
 import { sessionStatus } from '../../state/session-status';
-import { activityCounts, latestPlan } from '../../state/session-summary';
+import {
+  activityCounts,
+  lastRunStop,
+  latestPlan,
+} from '../../state/session-summary';
 import { CountSummary, SessionStatusPill, TodoList } from '../../ui';
 import { AgentPullRequestChip } from '../AgentPullRequestChip';
 import { AgentTaskChip } from '../AgentTaskChip';
@@ -41,6 +46,17 @@ import {
   showsSessionHarness,
 } from '../compose-agent-session-options';
 
+const lastRunLabel = (stop: NonNullable<ReturnType<typeof lastRunStop>>) =>
+  match(stop.kind)
+    .with('failed', () => t('common.agentLastRunFailed'))
+    .with('cancelled', () => t('common.agentLastRunCancelled'))
+    .with('max_tokens', 'max_turn_requests', () =>
+      t('common.agentLastRunLimited')
+    )
+    .with('refusal', () => t('common.agentLastRunRefused'))
+    .with('end_turn', 'other', () => t('common.agentLastRunFinished'))
+    .exhaustive();
+
 export function AgentSidePanelSections() {
   const state = useAgentSession();
   const { sessionId, session, bot, metadata, messages } = state;
@@ -50,6 +66,7 @@ export function AgentSidePanelSections() {
     return model && shownSessionModel(model, session()?.harness);
   };
   const plan = createMemo(() => latestPlan(messages()));
+  const lastRun = createMemo(() => lastRunStop(messages()));
   const changes = useOptionalChanges();
   const files = () => changes?.model.files() ?? [];
   const activity = createMemo(() => activityCounts(messages()));
@@ -77,6 +94,20 @@ export function AgentSidePanelSections() {
           <SidePanel.Row label={t('common.status')}>
             <SessionStatusPill status={sessionStatus(metadata())} />
           </SidePanel.Row>
+          <Show when={lastRun()}>
+            {(stop) => (
+              <SidePanel.Row label={t('common.agentLastRun')}>
+                <SidePanel.Pill>
+                  <span
+                    class="truncate"
+                    classList={{ 'text-failure': stop().kind === 'failed' }}
+                  >
+                    {lastRunLabel(stop())}
+                  </span>
+                </SidePanel.Pill>
+              </SidePanel.Row>
+            )}
+          </Show>
           <Show when={bot()?.name}>
             {(name) => (
               <SidePanel.Row label={t('common.agent')}>

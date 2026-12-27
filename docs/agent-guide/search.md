@@ -12,6 +12,12 @@ desktop Search lists nothing and shows its empty state, which points to `⌘K`
 filter live as you type; no Enter needed. `Ctrl+K` is usually faster for
 jump-to-entity; `/` opens workspace search when no editor is focused.
 
+The empty state says what Search covers and offers types to start from
+(`soup-view/search-start-state.tsx`): with typed search on, one writes its
+`type:` operator in the field; off, it sets the Type filter. A search that
+finds nothing while filters narrow it says so and offers **Search without
+filters**, and one that still waits for a word (`-budget`) asks for the word.
+
 Typed search is behind the `enable-search-operators` flag: on in dev and local
 builds, the Experimental Features cohort in production. With it off, the Search
 view shows its facet filter row under the header instead (`Type`, then the

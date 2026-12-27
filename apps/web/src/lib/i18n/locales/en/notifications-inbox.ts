@@ -9,6 +9,7 @@ export default {
 
   // Row actions
   actionOpen: 'Open',
+  actionContinue: 'See the error and continue',
   actionAnswer: 'Answer',
   actionReview: 'Review',
   actionApprove: 'Approve',

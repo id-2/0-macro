@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
@@ -22,7 +23,7 @@ export function SearchFiltersRow() {
   registerHotkey({
     hotkey: 'f',
     scopeId: panel.splitHotkeyScope,
-    description: 'Filter by type',
+    description: () => t('searchFilters.filterByType'),
     hotkeyToken: TOKENS.soup.filter,
     keyDownHandler: () => {
       setTypeMenuOpen(true);
@@ -49,7 +50,9 @@ export function SearchFilterControls(props: {
   const facets = useSearchFacets(props.controller, props.tags);
   return (
     <div
-      aria-label="Search filters"
+      role="group"
+      data-search-filters
+      aria-label={t('searchFilters.title')}
       class="flex items-center gap-1.5 flex-wrap min-w-0"
     >
       <For each={facets()}>

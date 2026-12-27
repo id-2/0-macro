@@ -343,6 +343,7 @@ export const TOKENS = {
     reminder: 'create.reminder',
     agent: 'create.agent',
     agentNewSplit: 'create.agentNewSplit',
+    newAgent: 'create.newAgent',
     database: 'create.database',
     databaseNewSplit: 'create.databaseNewSplit',
     form: 'create.form',

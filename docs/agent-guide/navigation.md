@@ -1236,8 +1236,12 @@ first, followed by the remaining choices in this order: **Docs** (Document, Snip
 (Task, Project, Reminder), **AI** (Agent, Routine, Skill), and **Other** (Code and
 any uncategorized entries). Only available entries appear.
 Recent items appear only at the top, not again in their categories. With no
-history, the list starts with Document. Hover or keyboard navigation updates the right detail panel;
-click a row or press Enter to start that creation flow. List icons are monochrome:
+history, the list starts with Document. Keyboard navigation moves the selection and the right detail panel.
+Hovering a row only previews it: the panel describes it under **Preview. Click the row to create it.**, while the
+selected row, the main button and Enter keep the selection, and the preview ends when the pointer leaves the list.
+Click a row or press Enter to start that creation flow. The agent entry reads **Chat with agent** and its button
+**Start agent chat**: it starts a session. **New agent** (`J` in shortcut mode), for team
+administrators who may invite agents, creates an agent instead. List icons are monochrome:
 muted normally and full ink on the selected row. The detail panel centers
 its block-colored icon tile with a solid theme-aware fill and shared glass rim,
 and description over
