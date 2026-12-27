@@ -7,6 +7,8 @@ Deterministic, idempotent codemod and patch runner that transforms upstream
 
 - `rules.py` — crate, package, path, identifier, and allowlist rules.
 - `apply.py` — CLI (`--apply`, `--check`, `--reset-pure-rebrand`, `--sqlx-only`).
+- `visible_name.py` — the bare name in text people read, and where it is data;
+  as a script it lists leftovers (`check-old-brand.sh` runs it).
 - `test_rebrand.py` — unit tests for idempotency, SQLx hash updates, and guards.
 
 ## Boundaries
