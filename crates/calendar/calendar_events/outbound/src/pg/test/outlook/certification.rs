@@ -354,7 +354,7 @@ async fn an_event_macro_cannot_read_keeps_the_calendar_uncertified_without_resca
     assert_eq!(
         team_view(&repo, &owner).await,
         unavailable(),
-        "teammates would read the event Macro could not read as free time"
+        "teammates would read the event Rox could not read as free time"
     );
     let before = scan(&repo, whole.id).await;
     discover(&repo, vec![discovered_calendar("primary")]).await;

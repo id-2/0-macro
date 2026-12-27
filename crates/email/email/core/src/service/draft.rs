@@ -1034,7 +1034,7 @@ async fn render_markdown_body(
         input.body_text.is_some() || input.body_html.is_some() || input.body_rox.is_some();
     if has_other_body {
         return Err(EmailErr::InvalidDraft(
-            "A Markdown body cannot be combined with a text, HTML or Macro body".into(),
+            "A Markdown body cannot be combined with a text, HTML or Rox body".into(),
         ));
     }
 

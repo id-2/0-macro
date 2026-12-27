@@ -48,7 +48,7 @@ fn describe(steps: &[StepProblems]) -> String {
                 .map(|id| format!(" of sub-routine `{id}`"))
                 .unwrap_or_default();
             format!(
-                "code step \"{}\"{within} doesn't type-check against Macro's SDK; fix these problems and save again:\n\n{}",
+                "code step \"{}\"{within} doesn't type-check against Rox's SDK; fix these problems and save again:\n\n{}",
                 step.title,
                 step.problems.join("\n\n")
             )

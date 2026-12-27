@@ -163,7 +163,7 @@ async fn refuse_programs<Authorization: RoxAuthorizationService>(
         return (
             StatusCode::FORBIDDEN,
             Json(ErrorResponse {
-                message: "An agent's program cannot create a database webhook: its URL is a lasting secret. Tell the user to create one in the database's settings in Macro.".into(),
+                message: "An agent's program cannot create a database webhook: its URL is a lasting secret. Tell the user to create one in the database's settings in Rox.".into(),
             }),
         )
             .into_response();

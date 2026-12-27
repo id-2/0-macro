@@ -1333,7 +1333,7 @@ async fn fake_live_word(
 }
 
 const LIVE_BLOCKS: &str = r#"{"blocks":[
-    {"id":"1","text":"MUTUAL NON-DISCLOSURE AGREEMENT, edited in Macro"},
+    {"id":"1","text":"MUTUAL NON-DISCLOSURE AGREEMENT, edited in Rox"},
     {"id":"2","text":""},
     {"id":"7","text":"Each party keeps the other's information confidential."}
 ]}"#;
@@ -1431,7 +1431,7 @@ async fn a_word_room_change_indexes_the_live_paragraphs_by_block(pool: sqlx::PgP
         chunks,
         [(
             "block:1",
-            "MUTUAL NON-DISCLOSURE AGREEMENT, edited in Macro\nEach party keeps the other's information confidential."
+            "MUTUAL NON-DISCLOSURE AGREEMENT, edited in Rox\nEach party keeps the other's information confidential."
         )]
     );
     assert!(

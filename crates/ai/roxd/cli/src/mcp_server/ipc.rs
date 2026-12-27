@@ -160,7 +160,7 @@ impl DaemonIpcState {
         if !self.adopted_sessions.is_connected_to_gateway() {
             return IpcResponse::Error {
                 code: IpcErrorCode::GatewayOffline,
-                message: "roxd is running, but its connection to Macro's runtime gateway is currently offline. Check network connectivity and try again.".to_owned(),
+                message: "roxd is running, but its connection to Rox's runtime gateway is currently offline. Check network connectivity and try again.".to_owned(),
                 retryable: true,
             };
         }
@@ -277,7 +277,7 @@ impl DaemonIpcState {
                 };
                 return IpcResponse::Error {
                     code: IpcErrorCode::ApiError,
-                    message: format!("could not create Macro session: {error}"),
+                    message: format!("could not create Rox session: {error}"),
                     retryable,
                 };
             }

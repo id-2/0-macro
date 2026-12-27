@@ -651,7 +651,7 @@ async fn depth_notices(service: &Service, owner: &RoxUserIdStr<'static>) -> Vec<
         .unwrap()
         .warnings
         .into_iter()
-        .filter(|warning| warning.contains("nested deeper than Macro folders go"))
+        .filter(|warning| warning.contains("nested deeper than Rox folders go"))
         .collect()
 }
 
@@ -697,7 +697,7 @@ async fn pages_nested_deeper_than_folders_go_are_filed_in_the_deepest_folder(poo
     assert_eq!(
         depth_notices(&service, &owner).await,
         [
-            "Page “Level 99” is nested deeper than Macro folders go, so it and everything under it were filed in the folder of the page above it."
+            "Page “Level 99” is nested deeper than Rox folders go, so it and everything under it were filed in the folder of the page above it."
         ]
     );
 }
@@ -762,7 +762,7 @@ async fn a_root_moved_deep_files_what_no_longer_fits_in_the_deepest_folder(pool:
     assert_eq!(
         depth_notices(&service, &owner).await,
         [
-            "Page “Level 4” is nested deeper than Macro folders go, so it and everything under it were filed in the folder of the page above it."
+            "Page “Level 4” is nested deeper than Rox folders go, so it and everything under it were filed in the folder of the page above it."
         ]
     );
 }

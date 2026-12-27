@@ -255,7 +255,7 @@ pub enum ConnectorsHttpError {
     #[error("this account's connections are managed by its owner")]
     ManagedElsewhere,
     /// Only a person in the app manages someone else's connections.
-    #[error("only a person in Macro can manage this account's connections")]
+    #[error("only a person in Rox can manage this account's connections")]
     NotAPerson,
 }
 

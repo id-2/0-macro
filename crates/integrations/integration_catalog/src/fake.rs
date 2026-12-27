@@ -424,7 +424,7 @@ impl FakeConnectors {
             },
         );
         let native = Arc::new(FakeSource {
-            info: info(NATIVE, "Macro", false, ApiTraits::default()),
+            info: info(NATIVE, "Rox", false, ApiTraits::default()),
             store: self.store.clone(),
             apps: native_apps,
         });
@@ -459,7 +459,7 @@ impl FakeConnectors {
         let hosted = Arc::new(FakeSource {
             info: info(
                 HOSTED,
-                "Macro",
+                "Rox",
                 false,
                 ApiTraits {
                     names_account: true,

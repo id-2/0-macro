@@ -1308,7 +1308,7 @@ fn a_failure_reads_from_its_kind_never_the_providers_text() {
         &ImportError::Notion(NotionError::AccessLost),
         ImportSource::Notion,
     );
-    assert!(lost.contains("Notion no longer accepts Macro"), "{lost}");
+    assert!(lost.contains("Notion no longer accepts Rox"), "{lost}");
 }
 
 /// A yes the chat sends while the plan is being made approves nothing, and

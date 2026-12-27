@@ -73,7 +73,7 @@ impl fmt::Display for SpiffeEnvironment {
 
 /// A certificate URI SAN is not a valid internal Macro SPIFFE identity.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0:?} is not a valid Macro SPIFFE identity")]
+#[error("{0:?} is not a valid Rox SPIFFE identity")]
 pub struct InvalidSpiffeIdentity(pub String);
 
 /// Parsed internal Macro SPIFFE identity (`spiffe://rox.one/<env>/<service>`).

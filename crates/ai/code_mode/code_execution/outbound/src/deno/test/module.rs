@@ -327,7 +327,7 @@ export async function main({{ module }}) {{
     );
     for refused in ["macroByName", "redirectToMacro"] {
         assert!(
-            field(refused).contains("was refused: a module can't reach Macro"),
+            field(refused).contains("was refused: a module can't reach Rox"),
             "{refused}: {}",
             field(refused)
         );

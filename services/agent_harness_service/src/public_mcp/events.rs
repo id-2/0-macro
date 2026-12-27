@@ -279,7 +279,7 @@ impl From<CompileError> for EventsError {
     fn from(error: CompileError) -> Self {
         match error {
             CompileError::Refused(reason) => Self::InvalidParams(format!(
-                "this request cannot be expressed as a Macro event filter: {reason}"
+                "this request cannot be expressed as a Rox event filter: {reason}"
             )),
             CompileError::NotAdmitted(error) => Self::NotAdmitted(error.to_string()),
             CompileError::Internal(report) => Self::Internal(report),

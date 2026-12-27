@@ -1211,7 +1211,7 @@ fn tracker_failure_kind(error: &import_tracker_core::model::TrackerError) -> Run
 }
 
 /// What a run or row refused a folder for depth reads.
-const FOLDER_TOO_DEEP: &str = "Macro folders can’t nest this deep. Move the import’s Notion folders nearer the top of your folders and import again.";
+const FOLDER_TOO_DEEP: &str = "Rox folders can’t nest this deep. Move the import’s Notion folders nearer the top of your folders and import again.";
 
 /// A write failure whose text Macro wrote: a canned reason and the title of
 /// the reviewed object it stopped at, never a provider's text. The run's
@@ -1289,7 +1289,7 @@ fn notion_failure_text(error: &NotionError) -> Option<&'static str> {
         NotionError::Upstream {
             status: 400 | 422, ..
         } => "Notion couldn’t return this item’s content.",
-        NotionError::Decode(_) => "Notion returned data Macro couldn’t read.",
+        NotionError::Decode(_) => "Notion returned data Rox couldn’t read.",
         NotionError::IncompleteViewList => "Notion only returned part of the database’s tab list.",
         NotionError::Transport { .. } | NotionError::Upstream { .. } => {
             "Notion couldn’t complete the request."

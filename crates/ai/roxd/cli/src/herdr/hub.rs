@@ -553,13 +553,11 @@ async fn steer(inner: &Inner, session: &str, request: FromPane) -> Result<(), St
     };
     let target = inner.lock().control_target(session);
     let Some((rox_session, owner)) = target else {
-        return Err(
-            "this session was not opened by this macrod run; steer it from Macro".to_owned(),
-        );
+        return Err("this session was not opened by this macrod run; steer it from Rox".to_owned());
     };
     inner
         .api
         .control(rox_session, &owner, action, None)
         .await
-        .map_err(|error| format!("Macro refused: {error}"))
+        .map_err(|error| format!("Rox refused: {error}"))
 }

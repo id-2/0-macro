@@ -722,7 +722,7 @@ async fn a_tools_call_to_an_app_nothing_serves_says_it_is_not_available() {
         .as_str()
         .expect("a text content block");
     assert!(
-        text.contains("Datadog is not available in Macro right now"),
+        text.contains("Datadog is not available in Rox right now"),
         "{text}"
     );
     assert!(!text.contains("m-connect-app"), "{text}");

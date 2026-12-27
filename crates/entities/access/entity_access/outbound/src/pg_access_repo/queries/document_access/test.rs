@@ -327,7 +327,7 @@ const LEGACY_STARTER_NAMES: [&str; 4] = [
     "Macro how to guide",
     "Intro to tasks",
     "Advanced task features",
-    "How we use tasks at Macro",
+    "How we use tasks at Rox",
 ];
 
 /// The id a starter document took from its owner's id before starter ids were

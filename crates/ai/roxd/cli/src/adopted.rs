@@ -443,7 +443,7 @@ impl AdoptedSessionManager {
         let session = self.ensure_in_memory(&record);
 
         if session.prompt_pending.load(Ordering::SeqCst) {
-            return Err(invalid_params("cannot reload during a Macro prompt"));
+            return Err(invalid_params("cannot reload during a Rox prompt"));
         }
         if let Some(cancel) = lock(&session.tailer_cancel).take() {
             cancel.cancel();
@@ -451,7 +451,7 @@ impl AdoptedSessionManager {
 
         let mut live_guard = session.live.lock().await;
         if session.prompt_pending.load(Ordering::SeqCst) {
-            return Err(invalid_params("cannot reload during a Macro prompt"));
+            return Err(invalid_params("cannot reload during a Rox prompt"));
         }
         if let Ok(latest) = self.store.load(id) {
             record = latest;

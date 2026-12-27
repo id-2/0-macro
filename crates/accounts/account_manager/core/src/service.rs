@@ -39,7 +39,7 @@ fn page_size(limit: u32) -> u32 {
     limit.clamp(1, MAX_HISTORY_PAGE)
 }
 /// Refusal for a person's side of a grant made without their own session.
-pub const NEEDS_SESSION: &str = "A person asks for, approves or rescopes an account manager only from the Macro app, signed in. An API key, an API token or a program can't.";
+pub const NEEDS_SESSION: &str = "A person asks for, approves or rescopes an account manager only from the Rox app, signed in. An API key, an API token or a program can't.";
 
 /// Refusal for a pair that doesn't share a team.
 pub const NOT_TEAMMATES: &str =

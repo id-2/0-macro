@@ -49,6 +49,8 @@ const RESERVED_NAMES: &[&str] = &[
     "Macro Team",
     "Macro Support",
     "Macro Security",
+    "Macro Coder",
+    "Macro System",
 ];
 
 /// A client name fit to show as a post author.

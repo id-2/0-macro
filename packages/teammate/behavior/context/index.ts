@@ -413,7 +413,7 @@ const source = (
       credentials: withheldCredentials(from.names),
       addresses: async () => {
         throw new Error(
-          "a script's process reaches Macro only through its relay"
+          "a script's process reaches Rox only through its relay"
         );
       },
       relay: {

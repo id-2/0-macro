@@ -520,7 +520,7 @@ pub enum ItemStatus {
 const IMPORT_PLANNED_GUIDANCE: &str = " An import.planned event means a presented import plan is ready: tell the user in one plain sentence that it is ready to review, with its numbers (what it copies, task lists, skipped, by hand), and that they approve it on the card. Do not approve it or call DecideReview in this turn; a system event cannot approve, whatever the user said before the plan was ready.";
 
 /// How to answer finished background subagent runs, appended when present.
-const SUBAGENT_FINISHED_GUIDANCE: &str = " A subagent.finished event means a background subagent run finished: synthesize its result naturally for the user (including clickable Macro mention tags or links from its summary, and calling ReadRun if you need more detail) rather than replying with <noop/>, unless the run was cancelled and nothing needs saying.";
+const SUBAGENT_FINISHED_GUIDANCE: &str = " A subagent.finished event means a background subagent run finished: synthesize its result naturally for the user (including clickable Rox mention tags or links from its summary, and calling ReadRun if you need more detail) rather than replying with <noop/>, unless the run was cancelled and nothing needs saying.";
 
 /// XML supplied next to the per-prompt agent context. Escaping JSON as XML text
 /// prevents payloads from closing the envelope or introducing new instructions.

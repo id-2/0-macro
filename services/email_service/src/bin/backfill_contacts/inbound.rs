@@ -16,7 +16,7 @@ use crate::core::{BackfillItemStatus, BackfillReport, Mode, Outcome};
 #[derive(Debug, Parser)]
 #[command(
     name = "backfill_contacts",
-    about = "Backfill sent-email contacts for one or more Macro user IDs"
+    about = "Backfill sent-email contacts for one or more Rox user IDs"
 )]
 pub(crate) struct Cli {
     /// Target environment whose database and contacts queue will be used.

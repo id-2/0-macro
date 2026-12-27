@@ -145,7 +145,7 @@ fn tokens_not_issued_by_fusionauth_for_this_application_are_rejected() {
             "issued-at out of range",
             hs256(with("iat", u64::MAX.into())),
         ),
-        ("Macro API token", rox_api_token),
+        ("Rox API token", rox_api_token),
         ("not a JWT", "not-a-jwt".into()),
     ];
 

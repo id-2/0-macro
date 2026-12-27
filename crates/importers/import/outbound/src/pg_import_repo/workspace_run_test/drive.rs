@@ -531,7 +531,7 @@ impl Macro {
     fn pool(&self) -> &PgPool {
         self.pool
             .get()
-            .expect("the fake Macro is attached to the test database")
+            .expect("the fake Rox is attached to the test database")
     }
 
     /// Read back what the import's statements did to the documents table:

@@ -495,7 +495,7 @@ pub async fn get_or_create_call_handler<
 
 /// Why a program may not get a call token: it would reach the model and the
 /// transcript, and it outlives the run and cannot be revoked.
-const PROGRAM_TOKEN_REFUSAL: &str = "An agent's program cannot get a call token: it would reach you and outlive the run. Tell the user to start or join the call in Macro.";
+const PROGRAM_TOKEN_REFUSAL: &str = "An agent's program cannot get a call token: it would reach you and outlive the run. Tell the user to start or join the call in Rox.";
 
 /// Refuse a call token to any program ([`is_program_run`]): its credential's
 /// signed agent or routine claim, which a program cannot shed, or the
@@ -563,7 +563,7 @@ async fn refuse_program_link<Auth: RoxAuthorizationService>(
     if program {
         tracing::warn!("refused a meeting link to a program");
         return CallHttpError::from(CallError::Forbidden(
-            "An agent's program cannot make a meeting link for a call: anyone holding it can join as a guest. Tell the user to share the call from Macro.".to_string(),
+            "An agent's program cannot make a meeting link for a call: anyone holding it can join as a guest. Tell the user to share the call from Rox.".to_string(),
         ))
         .into_response();
     }

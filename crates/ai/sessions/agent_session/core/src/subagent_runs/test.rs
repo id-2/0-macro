@@ -593,7 +593,7 @@ fn sanitize_title_trims_and_breaks_cleanly() {
     );
     let long = sanitize_title(
         "",
-        "You are seeding the user's Macro workspace with realistic FAKE business data for a fictional paper company.",
+        "You are seeding the user's Rox workspace with realistic FAKE business data for a fictional paper company.",
     );
     assert!(long.ends_with('…'));
     assert!(long.chars().count() <= 61);
@@ -2661,7 +2661,7 @@ fn held_run_log(
     let pending = |status| ToolApprovalNotice {
         approval_id: "approval-1".to_owned(),
         server_slug: "macro-sdk".to_owned(),
-        server_name: "Macro".to_owned(),
+        server_name: "Rox".to_owned(),
         tool_name: "ExecuteCode".to_owned(),
         arguments: serde_json::json!({"methods": ["Document.list"], "sdk": "export async function main() {}"}),
         requested_by: Some(test_owner().as_ref().to_owned()),
@@ -2729,7 +2729,7 @@ async fn a_held_runs_snapshot_lists_its_pending_approvals_until_answered() {
         serde_json::json!([{
             "approvalId": "approval-1",
             "serverSlug": "macro-sdk",
-            "serverName": "Macro",
+            "serverName": "Rox",
             "toolName": "ExecuteCode",
             "arguments": {"methods": ["Document.list"], "sdk": "export async function main() {}"},
             "requestedBy": "macro|owner@example.com",

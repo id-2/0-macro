@@ -327,7 +327,7 @@ fn rox_call_error(error: RoxCallEventError) -> async_graphql::Error {
         RoxCallEventError::MeetingLink(error) => {
             tracing::error!(error = ?error, "calendar event macro call creation failed");
             async_graphql::Error::new(
-                "the Macro call for the event could not be created; the event was not saved",
+                "the Rox call for the event could not be created; the event was not saved",
             )
             .extend_with(|_, extensions| {
                 extensions.set("code", "rox_call_failed");

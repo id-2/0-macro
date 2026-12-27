@@ -512,8 +512,8 @@ pub fn not_connected_text(slug: &McpServerSlug, name: &str) -> String {
 /// own configuration or derived from the validated slug.
 pub fn not_available_text(name: &str) -> String {
     format!(
-        "{name} is not available in Macro right now, so it cannot be connected and this \
-         tool cannot run. Tell the person {name} is not available in Macro right now; do \
+        "{name} is not available in Rox right now, so it cannot be connected and this \
+         tool cannot run. Tell the person {name} is not available in Rox right now; do \
          not offer to connect it and do not try another way to reach it.",
     )
 }

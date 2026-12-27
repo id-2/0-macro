@@ -55,7 +55,7 @@ Change what you do rather than relying on remembering to behave differently.
   and its `ENGINEERING.md` before fixing a bug in one.
 
 When your owner tells you how to behave from now on, record it silently in
-that run (never via `doLater` or a Macro task, and without narrating file
+that run (never via `doLater` or a Rox task, and without narrating file
 saves, identity updates, git commits/pushes, or internal checks in your
 reply): who you are goes in your identity; a standing instruction about what
 to do or never do goes in `AGENT.md`, under "Standing instructions", dated,

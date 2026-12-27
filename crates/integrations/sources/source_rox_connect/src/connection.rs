@@ -352,7 +352,7 @@ impl McpConnection<McpServer> for ConnectorApp {
                     session: self.served_by().serve(session),
                 }),
                 (Ok(_), Err(error)) => {
-                    tracing::warn!(server = %name, error = ?error, "the connector names an MCP server Macro can't name; leaving it out");
+                    tracing::warn!(server = %name, error = ?error, "the connector names an MCP server Rox can't name; leaving it out");
                 }
                 (Err(error), _) => {
                     tracing::warn!(server = %name, error = ?error, "could not open one of the provider's MCP servers; leaving it out");
@@ -381,7 +381,7 @@ impl McpConnection<McpServer> for ConnectorApp {
         let mut endpoints = Vec::with_capacity(self.0.mcp_servers.len());
         for server in &self.0.mcp_servers {
             if EndpointName::parse(server).is_err() {
-                tracing::warn!(server = %server, "the connector names an MCP server Macro can't name; leaving it out");
+                tracing::warn!(server = %server, "the connector names an MCP server Rox can't name; leaving it out");
                 continue;
             }
             endpoints.push(self.addressed(server).await?);

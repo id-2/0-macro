@@ -94,7 +94,7 @@ export const transcriptPage = ({
     '',
     `Ended ${atText(at)}. With ${people.join(', ') || 'nobody else'}.`,
     source === 'macro'
-      ? "Transcript: Macro's recording of the call."
+      ? "Transcript: Rox's recording of the call."
       : 'Transcript: what you heard and said on the call (it was not recorded).',
     '',
     '## Summary',

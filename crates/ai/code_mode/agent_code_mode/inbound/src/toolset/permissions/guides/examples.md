@@ -1,6 +1,6 @@
 # Example programs
 
-Every program here is in Macro's SDK language (the language topic has the rules). Copy turn_id from the current prompt's hidden invocation context into ExecuteCode, and choose acting_as explicitly: prefer requester, owner only when the request needs the session owner's access. One account authenticates every operation in the execution.
+Every program here is in Rox's SDK language (the language topic has the rules). Copy turn_id from the current prompt's hidden invocation context into ExecuteCode, and choose acting_as explicitly: prefer requester, owner only when the request needs the session owner's access. One account authenticates every operation in the execution.
 
 Every execution costs a model turn, so write the whole job as one program when its steps need no judgment from the person in between, and return what the answer needs (IDs, names, outcomes, failures). The language topic shows check-then-create; when it returns duplicates, tell the person nothing was created and ask whether to create the task anyway.
 

@@ -221,7 +221,7 @@ export const sendVoiceSamples = (
 export const profileModule = module({
   name: 'profile',
   summary:
-    'Your own face, name, role and call voice in Macro: change them when someone asks.',
+    'Your own face, name, role and call voice in Rox: change them when someone asks.',
   file: import.meta.path,
   functions: { updateMyProfile, listVoices, sendVoiceSamples, setVoice },
 });

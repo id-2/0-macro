@@ -84,17 +84,17 @@ test.each<[string, ToolCall, RegExp]>([
   [
     'requesting managed account access',
     from('account-manager', 'requestAccountAccess'),
-    /managed Macro account/,
+    /managed Rox account/,
   ],
   [
     'approving managed account access',
     from('account-manager', 'approveAccountAccess'),
-    /managed Macro account/,
+    /managed Rox account/,
   ],
   [
-    'using a managed Macro client',
+    'using a managed Rox client',
     from('account-manager', 'managedMacro'),
-    /managed Macro account/,
+    /managed Rox account/,
   ],
   [
     'reaching raw accountManager port',
@@ -108,35 +108,35 @@ test.each<[string, ToolCall, RegExp]>([
     script(
       "export const main = async ({ context }: Script) => { const m = await context.macro(); return m.accountManagers.askToManage(m.users.byId('macro|owner@example.com')); };"
     ),
-    /raw ports|only reads Macro/,
+    /raw ports|only reads Rox/,
   ],
   [
     'calling macro.accountManagers.byId().approve via SDK',
     script(
       "export const main = async ({ context }: Script) => { const m = await context.macro(); return m.accountManagers.byId('g1').approve(); };"
     ),
-    /raw ports|only reads Macro/,
+    /raw ports|only reads Rox/,
   ],
   [
     'calling macro.accountManagers.byId().accept via SDK',
     script(
       "export const main = async ({ context }: Script) => { const m = await context.macro(); return m.accountManagers.byId('g1').accept(); };"
     ),
-    /raw ports|only reads Macro/,
+    /raw ports|only reads Rox/,
   ],
   [
     'calling approve on a handle via SDK',
     script(
       "export const main = async ({ context }: Script) => { const m = await context.macro(); return m.harnesses.byId('h1').approve(); };"
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'calling accept on a handle via SDK',
     script(
       "export const main = async ({ context }: Script) => { const m = await context.macro(); return m.harnesses.byId('h1').accept(); };"
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'destructuring accountManagers from SDK',
@@ -211,9 +211,7 @@ test.each<[string, ToolCall, RegExp]>([
   ],
   [
     'a hidden import',
-    script(
-      "const chat = await import('@rox-one/teammate/capabilities/chat');"
-    ),
+    script("const chat = await import('@rox-one/teammate/capabilities/chat');"),
     /imports the functions it calls by name/,
   ],
   [
@@ -285,35 +283,35 @@ test.each<[string, ToolCall, RegExp]>([
     script(
       "export const main = async ({ context }: Script) => (await context.macro()).channels.byId('c').send('hi');"
     ),
-    /only reads Macro through the SDK/,
+    /only reads Rox through the SDK/,
   ],
   [
     'a calendar event through the SDK',
     script(
       `export const main = async ({ context }: Script) => { const macro = await context.macro(); return macro.calendar.createEvent({ title: 'Sync', attendees: ['x@outside.example'] }); };`
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'deleting a document through the SDK',
     script(
       `export const main = async ({ context }: Script) => { const macro = await context.macro(); return macro.documents.byId('d').delete(); };`
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'sharing with a channel through the SDK',
     script(
       `export const main = async ({ context }: Script) => { const macro = await context.macro(); return macro.documents.byId('d').shareWithChannel('c'); };`
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     'a task through a destructured SDK',
     script(
       "export const main = async ({ context }: Script) => { const { macro } = context; return (await macro()).tasks.create({ title: 'x' }); };"
     ),
-    /only reads Macro/,
+    /only reads Rox/,
   ],
   [
     "changing the owner's time zone",
@@ -405,7 +403,7 @@ test.each<[string, ToolCall]>([
     ),
   ],
   [
-    'searching Macro through the SDK',
+    'searching Rox through the SDK',
     script(
       "export const main = async ({ context }: Script) => { const macro = await context.macro(); const found = await macro.search('invoice 4471'); return found.map((hit) => hit.title).join(', '); };"
     ),
@@ -421,7 +419,7 @@ test.each<[string, ToolCall]>([
     ),
   ],
   [
-    'reading Macro through the SDK',
+    'reading Rox through the SDK',
     script(
       'export const main = async ({ context }: Script) => (await context.macro()).calendar;'
     ),

@@ -285,8 +285,8 @@ pub fn render_systemd_unit(spec: &ServiceUnitSpec) -> Result<String, ServiceUnit
     spec.validate_common()?;
 
     let description = match &spec.profile {
-        Some(profile) => format!("Macro agent daemon (macrod, profile {profile})"),
-        None => "Macro agent daemon (macrod)".to_owned(),
+        Some(profile) => format!("Rox agent daemon (macrod, profile {profile})"),
+        None => "Rox agent daemon (macrod)".to_owned(),
     };
     let condition_config = match &spec.profile {
         Some(profile) => format!("%h/.macrod/profiles/{profile}.toml"),
@@ -437,8 +437,8 @@ pub fn render_windows_task_xml(spec: &ServiceUnitSpec) -> Result<String, Service
         .ok_or(ServiceUnitError::MissingWindowsUserId)?;
 
     let description = match &spec.profile {
-        Some(profile) => format!("Macro agent daemon (macrod, profile {profile})"),
-        None => "Macro agent daemon (macrod)".to_owned(),
+        Some(profile) => format!("Rox agent daemon (macrod, profile {profile})"),
+        None => "Rox agent daemon (macrod)".to_owned(),
     };
     let args = service_args(spec.profile.as_ref()).join(" ");
     let escaped_description = xml_escape(&description);

@@ -58,7 +58,7 @@ pub(crate) fn mailbox_error(error: AgentMailboxError) -> ErrorResponse {
             "internal error".to_owned()
         }
         AgentMailboxError::KeyRefused => {
-            tracing::error!("the mail provider refused Macro's key");
+            tracing::error!("the mail provider refused Rox's key");
             "internal error".to_owned()
         }
         other => other.to_string(),

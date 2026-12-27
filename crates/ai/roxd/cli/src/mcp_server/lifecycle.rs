@@ -622,8 +622,8 @@ fn format_connect_response(id: Value, response: IpcResponse) -> Value {
 
 fn render_connect_text(output: &ConnectToolOutput) -> String {
     let verb = match output.status {
-        ConnectStatus::Connected => "Connected to Macro",
-        ConnectStatus::AlreadyConnected => "Already connected to Macro",
+        ConnectStatus::Connected => "Connected to Rox",
+        ConnectStatus::AlreadyConnected => "Already connected to Rox",
     };
     let mode_note = match output.mode {
         macrod_core::domain::SteeringMode::Bidirectional => "live bidirectional steering",
@@ -642,21 +642,21 @@ fn format_status_output(id: Value, status: StatusToolOutput) -> Value {
     let text = if status.connected {
         let url = status.url.as_deref().unwrap_or("");
         let mode = status.mode.map_or("unknown", |m| m.as_str());
-        format!("Connected to Macro ({mode}): {url}")
+        format!("Connected to Rox ({mode}): {url}")
     } else {
         match status.daemon_status {
             DaemonStatus::Running => {
-                "Not connected to Macro (local macrod daemon is running). Run `/macro-rc` or call `rox_remote_connect` to link this session.".to_owned()
+                "Not connected to Rox (local macrod daemon is running). Run `/macro-rc` or call `rox_remote_connect` to link this session.".to_owned()
             }
             DaemonStatus::GatewayOffline => {
-                "Not connected to Macro (local macrod daemon is running, but gateway is offline)."
+                "Not connected to Rox (local macrod daemon is running, but gateway is offline)."
                     .to_owned()
             }
             DaemonStatus::Stopped => {
-                "Not connected to Macro (roxd is paired but not currently running).".to_owned()
+                "Not connected to Rox (roxd is paired but not currently running).".to_owned()
             }
             DaemonStatus::Unpaired => {
-                "Not connected to Macro (macrod is not paired on this machine yet).".to_owned()
+                "Not connected to Rox (macrod is not paired on this machine yet).".to_owned()
             }
             DaemonStatus::AutoStarted => "roxd auto-started; not yet connected.".to_owned(),
         }
@@ -667,10 +667,10 @@ fn format_status_output(id: Value, status: StatusToolOutput) -> Value {
 
 fn format_disconnect_output(id: Value, output: DisconnectToolOutput) -> Value {
     let text = if output.disconnected {
-        "Disconnected this session from Macro remote control. Existing history remains in Macro."
+        "Disconnected this session from Rox remote control. Existing history remains in Rox."
             .to_owned()
     } else {
-        "This session was not connected to Macro remote control.".to_owned()
+        "This session was not connected to Rox remote control.".to_owned()
     };
     let structured = serde_json::to_value(&output).ok();
     tool_result_response(id, &text, structured, false)
@@ -755,7 +755,7 @@ async fn mint_pairing_response(
             session_state.track_pairing_poller(target.config_path.clone(), handle);
 
             let text = format!(
-                "Macro is not paired on this machine yet.\n\
+                "Rox is not paired on this machine yet.\n\
                  1. Open {approval_url} (code: {code}) to approve this machine.\n\
                  2. `macrod` is waiting in the background to save your credentials automatically once approved; then run `/macro-rc` again.",
             );
@@ -774,14 +774,14 @@ async fn mint_pairing_response(
         Ok(Err(error)) => tool_result_response(
             id,
             &format!(
-                "Macro is not paired on this machine yet, and starting pairing failed: {error}. Run `roxd` to pair and try `/macro-rc` again."
+                "Rox is not paired on this machine yet, and starting pairing failed: {error}. Run `roxd` to pair and try `/macro-rc` again."
             ),
             Some(json!({ "daemon_status": DaemonStatus::Unpaired })),
             true,
         ),
         Err(_) => tool_result_response(
             id,
-            "Macro is not paired on this machine yet, and contacting Macro to mint a pairing code timed out. Run `roxd` to pair and try `/macro-rc` again.",
+            "Rox is not paired on this machine yet, and contacting Rox to mint a pairing code timed out. Run `roxd` to pair and try `/macro-rc` again.",
             Some(json!({ "daemon_status": DaemonStatus::Unpaired })),
             true,
         ),

@@ -701,7 +701,7 @@ pub(super) fn hold_coder_to_staff(
     if kind == AgentKind::SandboxedCoder && !owner.is_some_and(is_macro_staff) {
         tracing::warn!(
             bot_id = %bot,
-            "refusing a sandboxed coder session to an owner outside Macro staff"
+            "refusing a sandboxed coder session to an owner outside Rox staff"
         );
         return Err(AgentSessionError::Forbidden.into());
     }
@@ -717,7 +717,7 @@ pub(super) fn coder_refused(session: &AgentSession) -> Result<bool> {
 
 /// Why a prompt to a sandboxed coder session owned outside staff is refused.
 const CODER_STAFF_ONLY: &str =
-    "This coding agent runs only for Macro staff, so this session cannot run again.";
+    "This coding agent runs only for Rox staff, so this session cannot run again.";
 
 /// Seeds [`refusal_message_id`], so a redelivered refusal finds its message.
 const REFUSAL_MESSAGE_NAMESPACE: rox_uuid::Uuid =

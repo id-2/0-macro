@@ -30,7 +30,7 @@ use rmcp::model::{ClientConfig, Implementation, ProtocolVersion};
 use rmcp::service::RunningService;
 
 /// Our MCP client publishes this name to servers on-connect.
-pub const MCP_CLIENT_NAME: &str = "Macro";
+pub const MCP_CLIENT_NAME: &str = "Rox";
 
 /// A connected MCP server session.
 pub type McpServer = RunningService<RoleClient, ClientConfig>;

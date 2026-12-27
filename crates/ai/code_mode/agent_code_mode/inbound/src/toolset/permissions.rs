@@ -85,13 +85,13 @@ pub struct PermissionsExecuteCode {
     pub turn_id: rox_uuid::Uuid,
     /// The program in Macro's SDK language.
     #[schemars(
-        description = "The program in Macro's SDK language (TypeScript with the rules in this description), at most 64 KiB: a module whose one export is async function main({macro, session, execution, module}: CodeContext), returning {data: ...}. Code mode analyzes the SDK methods it may call, checks them against this agent's permissions and type-checks it before it runs."
+        description = "The program in Rox's SDK language (TypeScript with the rules in this description), at most 64 KiB: a module whose one export is async function main({macro, session, execution, module}: CodeContext), returning {data: ...}. Code mode analyzes the SDK methods it may call, checks them against this agent's permissions and type-checks it before it runs."
     )]
     pub sdk: String,
     /// Plain TypeScript the program calls.
     #[serde(default)]
     #[schemars(
-        description = "Optional plain TypeScript module, at most 64 KiB, exporting functions the program calls as await module.<name>(...) with plain data. It has no Macro access, no credentials and no SDK."
+        description = "Optional plain TypeScript module, at most 64 KiB, exporting functions the program calls as await module.<name>(...) with plain data. It has no Rox access, no credentials and no SDK."
     )]
     pub module: Option<String>,
     /// Deadline including queueing and API calls.
@@ -265,7 +265,7 @@ pub struct LanguageToolsDescription {
 #[serde(deny_unknown_fields)]
 #[schemars(
     title = "DescribeCodeTools",
-    description = "Find Macro SDK methods for ExecuteCode and learn Macro's SDK language, the TypeScript subset ExecuteCode's sdk is written in. Before writing a program, pass task, a short description of what the program must do, to receive the index of every relevant SDK entity in one call; skip it only when the indexes you need are already in context. An index lists each class, method and type by symbol with its signature; read the symbols you need with ReadCodeDocs. Never guess a method, its arguments or its result's fields. Request up to five entity names together for their indexes. Request topics for guides: language (the rules), errors (fixing a refused program), module, examples, search and ai. With no arguments, returns the compact entity catalog."
+    description = "Find Rox SDK methods for ExecuteCode and learn Rox's SDK language, the TypeScript subset ExecuteCode's sdk is written in. Before writing a program, pass task, a short description of what the program must do, to receive the index of every relevant SDK entity in one call; skip it only when the indexes you need are already in context. An index lists each class, method and type by symbol with its signature; read the symbols you need with ReadCodeDocs. Never guess a method, its arguments or its result's fields. Request up to five entity names together for their indexes. Request topics for guides: language (the rules), errors (fixing a refused program), module, examples, search and ai. With no arguments, returns the compact entity catalog."
 )]
 pub struct LanguageDescribeCodeTools {
     /// What the next program must do; selects relevant references.

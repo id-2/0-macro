@@ -183,7 +183,7 @@ pub(in crate::api) async fn refuse_new_parts(
         Ok(true) => Some(
             GenericResponse::builder()
                 .message(
-                    "this Word document is edited in Macro; use the Word document tools to change it",
+                    "this Word document is edited in Rox; use the Word document tools to change it",
                 )
                 .is_error(true)
                 .send(StatusCode::CONFLICT),
@@ -192,7 +192,7 @@ pub(in crate::api) async fn refuse_new_parts(
             tracing::error!(error = ?error, "unable to check for the document's room");
             Some(
                 GenericResponse::builder()
-                    .message("unable to check whether the document is edited in Macro")
+                    .message("unable to check whether the document is edited in Rox")
                     .is_error(true)
                     .send(StatusCode::INTERNAL_SERVER_ERROR),
             )

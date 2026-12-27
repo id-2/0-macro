@@ -465,7 +465,7 @@ where
         };
         if event.rox_call {
             if event.google_meet {
-                tracing::error!("booking link requested both a Macro call and Google Meet");
+                tracing::error!("booking link requested both a Rox call and Google Meet");
                 return Err(Error::CalendarRejected);
             }
             return self

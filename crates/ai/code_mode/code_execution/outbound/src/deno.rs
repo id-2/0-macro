@@ -212,7 +212,7 @@ impl<L: Launcher> DenoEnvironment<L> {
         // one: a failure here refuses those runs, never the environment.
         let module_egress = ModuleEgressPolicy::rox_hosts()
             .inspect_err(|error| {
-                tracing::error!(error = %error, "could not read Macro's service URLs; programs with a module are refused");
+                tracing::error!(error = %error, "could not read Rox's service URLs; programs with a module are refused");
             })
             .ok();
         // No overall timeout: a response may stream for as long as the run

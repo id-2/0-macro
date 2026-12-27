@@ -251,7 +251,7 @@ fn a_turn_without_documentation_records_nothing() {
 fn each_turn_extends_the_previous_turns_request_byte_for_byte() {
     let docs = SessionDocs::default();
     let session = AgentSessionId::new();
-    let catalog = "Use the real Macro SDK.\nAvailable entities:\n".to_owned();
+    let catalog = "Use the real Rox SDK.\nAvailable entities:\n".to_owned();
     let index = |name: &str| format!("\n## {name}\n{}", format!("{name}.get(id)\n").repeat(3000));
     let selections = [
         vec![index("documents")],

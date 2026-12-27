@@ -194,7 +194,7 @@ async fn a_managed_permissions_session_is_taught_the_sdk_language() {
     .await;
     let instructions = initialized["result"]["instructions"].as_str().unwrap();
     assert!(
-        instructions.contains("Macro's SDK language"),
+        instructions.contains("Rox's SDK language"),
         "{instructions}"
     );
     assert_no_typescript("initialize instructions", instructions);

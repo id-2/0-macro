@@ -82,7 +82,7 @@ pub fn validate_path(path: &str) -> Result<(), ArtifactError> {
         return Err(invalid("must have 1 to 512 characters"));
     }
     if path.starts_with(RESERVED_PREFIX) {
-        return Err(invalid("is reserved for Macro's runtime"));
+        return Err(invalid("is reserved for Rox's runtime"));
     }
     for segment in path.split('/') {
         if segment.is_empty() || segment == "." || segment == ".." {

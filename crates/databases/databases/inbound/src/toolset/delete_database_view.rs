@@ -21,7 +21,7 @@ use databases_core::ports::DatabasesService;
 #[schemars(
     title = "DeleteDatabaseView",
     description = "\
-Delete a saved table or board view of a Macro database by its id, from DescribeDatabase. \
+Delete a saved table or board view of a Rox database by its id, from DescribeDatabase. \
 Views are shared with everyone who can open the database, so deleting one needs edit access \
 and removes it for everyone. The table and its records stay; a board's hand-arranged card \
 order goes with it. Only do it when the user asked for that view to go."

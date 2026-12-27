@@ -498,7 +498,7 @@ async fn unsupported() -> Response {
         outcome: "unsupported_endpoint",
         retry_after_seconds: None,
         refusal: None,
-        message: "Macro's Anthropic gateway serves only /v1/messages and /v1/messages/count_tokens"
+        message: "Rox's Anthropic gateway serves only /v1/messages and /v1/messages/count_tokens"
             .into(),
     }
     .into_response()
@@ -642,7 +642,7 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         span.record("agent.harness", session.harness.as_str());
         let session_owner = session
             .owner_user()
-            .map_err(|_| Rejection::permission("this session's owner cannot spend Macro credits"))?
+            .map_err(|_| Rejection::permission("this session's owner cannot spend Rox credits"))?
             .clone();
         // R24: bill the verified turn initiator when the harness recorded
         // one for this turn (a collaborator driving someone else's session,
@@ -1381,7 +1381,7 @@ impl Rejection {
         retry_after_seconds: None,
         refusal: None,
         message: std::borrow::Cow::Borrowed(
-            "send the agent teammate's Macro API key as `Authorization: Bearer`",
+            "send the agent teammate's Rox API key as `Authorization: Bearer`",
         ),
     };
 
@@ -1392,7 +1392,7 @@ impl Rejection {
         retry_after_seconds: None,
         refusal: None,
         message: std::borrow::Cow::Borrowed(
-            "send the agent session's Macro token as `Authorization: Bearer`",
+            "send the agent session's Rox token as `Authorization: Bearer`",
         ),
     };
 
@@ -1416,7 +1416,7 @@ impl Rejection {
         retry_after_seconds: None,
         refusal: None,
         message: std::borrow::Cow::Borrowed(
-            "Macro's Anthropic gateway serves only sessions on a Macro computer",
+            "Rox's Anthropic gateway serves only sessions on a Rox computer",
         ),
     };
 
@@ -1428,7 +1428,7 @@ impl Rejection {
         retry_after_seconds: None,
         refusal: None,
         message: std::borrow::Cow::Borrowed(
-            "Macro's sandboxed coder serves only sessions owned by Macro staff",
+            "Rox's sandboxed coder serves only sessions owned by Rox staff",
         ),
     };
 
@@ -1450,7 +1450,7 @@ impl Rejection {
         outcome: "not_configured",
         retry_after_seconds: None,
         refusal: None,
-        message: std::borrow::Cow::Borrowed("Macro's Anthropic gateway has no API key configured"),
+        message: std::borrow::Cow::Borrowed("Rox's Anthropic gateway has no API key configured"),
     };
 
     /// Fails closed: a sponsored paid call could not be priced or reserved.
@@ -1599,7 +1599,7 @@ impl Rejection {
             retry_after_seconds: None,
             refusal: None,
             message: format!(
-                "model `{model}` is not available on Macro credits; use one of: {}",
+                "model `{model}` is not available on Rox credits; use one of: {}",
                 allowed.join(", ")
             )
             .into(),

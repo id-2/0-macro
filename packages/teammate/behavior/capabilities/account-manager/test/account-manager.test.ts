@@ -241,7 +241,7 @@ describe('accountManager capability: request & inspect', () => {
 
     await expect(
       requestAccountAccess(needs, { person: 'not-a-user' })
-    ).rejects.toThrow('Macro user id');
+    ).rejects.toThrow('Rox user id');
     await expect(
       accountAccessStatus(needs, { grantId: '   ' })
     ).rejects.toThrow('grantId: empty');
@@ -277,7 +277,7 @@ describe('accountManager capability: request & inspect', () => {
     ).rejects.toThrow('scopes: expected a non-empty list');
   });
 
-  test('is ready once Macro says the grant is active and this agent manages it, and forgets it once revoked', async () => {
+  test('is ready once Rox says the grant is active and this agent manages it, and forgets it once revoked', async () => {
     const { needs, grants } = makeHarness({
       initial: [baseGrant({ status: 'pending' })],
     });
@@ -472,7 +472,7 @@ describe('accountManager capability: you ask first', () => {
     ]);
   });
 
-  test('claim on an active grant is ready without calling Macro to change it', async () => {
+  test('claim on an active grant is ready without calling Rox to change it', async () => {
     const { needs, calls } = makeHarness({
       initial: [baseGrant({ status: 'active' })],
     });

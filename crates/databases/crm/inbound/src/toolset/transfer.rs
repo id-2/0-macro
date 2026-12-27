@@ -75,7 +75,7 @@ fn csv_input(csv: &Option<String>, document_id: Option<Uuid>) -> Result<CsvInput
         (None, Some(id)) => Ok(CsvInput::File(id)),
         _ => Err(ToolCallError {
             description: "Give exactly one of csv (the CSV text) or documentId (a CSV file in \
-                          Macro)."
+                          Rox)."
                 .to_owned(),
             internal_error: anyhow::anyhow!("csv input without exactly one source"),
         }),

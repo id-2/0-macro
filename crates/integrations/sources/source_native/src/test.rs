@@ -369,7 +369,7 @@ async fn the_link_serves_github_as_mcp_only() {
     let info = fixture.source.info();
     assert_eq!(info.id.as_str(), "native");
     assert_eq!(info.provider.key, "macro");
-    assert_eq!(info.provider.name, "Macro");
+    assert_eq!(info.provider.name, "Rox");
     assert!(!info.provider.third_party);
 
     let apps = fixture.source.apps().await.unwrap();

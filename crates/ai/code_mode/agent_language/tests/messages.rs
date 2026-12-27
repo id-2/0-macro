@@ -176,7 +176,7 @@ fn e_modulearg() {
             "      const text = await module.render(doc);",
             "                                       ^^^",
             "found: a Document passed to `module.render`",
-            "why:   the module has no Macro access; only plain data crosses",
+            "why:   the module has no Rox access; only plain data crosses",
         ],
     );
 }

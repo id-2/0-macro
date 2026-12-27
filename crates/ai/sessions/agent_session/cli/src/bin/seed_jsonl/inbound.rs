@@ -99,7 +99,7 @@ fn parse_recording_path(value: OsString) -> Result<PathBuf, &'static str> {
 
 fn parse_owner(value: &str) -> Result<RoxUserIdStr<'static>, &'static str> {
     RoxUserIdStr::try_from(value.to_owned())
-        .map_err(|_| "expected a Macro user ID (for example macro|dev@example.com)")
+        .map_err(|_| "expected a Rox user ID (for example macro|dev@example.com)")
 }
 
 /// Write a progress milestone to stderr/diagnostics.

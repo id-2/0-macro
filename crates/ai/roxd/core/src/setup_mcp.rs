@@ -55,12 +55,12 @@ Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this sessi
 
 const TOML_MACRO_RC_BODY: &str = "\
 # managed-by: macrod; do not edit
-description = \"Connect this live session to Macro remote control and return a clickable link\"
+description = \"Connect this live session to Rox remote control and return a clickable link\"
 prompt = \"\"\"
-Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this session up to Macro.
+Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this session up to Rox.
 - Pass a concise `title` summarizing what we are currently working on (and optional `{{args}}` if provided).
 - If the tool says this harness has no native transcript, also include a brief `summary` of our conversation so far.
-- Reply immediately with the clickable Macro session URL returned by the tool and a one-line note on whether remote steering is live or observe-only.
+- Reply immediately with the clickable Rox session URL returned by the tool and a one-line note on whether remote steering is live or observe-only.
 \"\"\"
 ";
 

@@ -770,7 +770,7 @@ async fn a_program_that_doesnt_type_check_fails_before_anyone_is_asked() {
             .error
             .as_deref()
             .unwrap()
-            .contains("doesn't type-check against the Macro SDK")
+            .contains("doesn't type-check against the Rox SDK")
     );
     assert_eq!(permission(&receipt), serde_json::Value::Null);
     assert_eq!(gated.holds.count(), 0);

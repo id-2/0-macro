@@ -129,7 +129,7 @@ pub const ID: SourceId = SourceId::new("native");
 /// What users are told provides a native connection: Macro itself.
 const PROVIDER: Provider = Provider {
     key: "macro",
-    name: "Macro",
+    name: "Rox",
     third_party: false,
 };
 

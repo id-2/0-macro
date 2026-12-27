@@ -366,8 +366,8 @@ impl Losses {
         if self.unreadable_deadlines > 0 {
             warnings.push(tasks(
                 self.unreadable_deadlines,
-                "had a deadline Macro could not read; it was left off.",
-                "had deadlines Macro could not read; they were left off.",
+                "had a deadline Rox could not read; it was left off.",
+                "had deadlines Rox could not read; they were left off.",
             ));
         }
         if self.timed_deadlines > 0 {

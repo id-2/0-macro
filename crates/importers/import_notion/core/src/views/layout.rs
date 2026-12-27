@@ -102,7 +102,7 @@ pub(super) fn translate(
                         losses,
                         ViewSetting::Grouping,
                         "configuration.group_by.sort",
-                        "Notion lane order is unavailable or has no equivalent; using Macro's default lane order",
+                        "Notion lane order is unavailable or has no equivalent; using Rox's default lane order",
                     );
                 }
                 if let Some(group) = group.and_then(Value::as_object) {
@@ -191,7 +191,7 @@ pub(super) fn translate(
                 losses,
                 ViewLossKind::Layout,
                 "type",
-                "Layout or configuration type has no Macro equivalent; using table",
+                "Layout or configuration type has no Rox equivalent; using table",
             );
             RequestedLayout::Table {
                 columns: properties,
@@ -245,7 +245,7 @@ fn properties(
                     losses,
                     ViewSetting::HiddenColumn,
                     &format!("{path}.visible"),
-                    "Macro table layouts cannot hide columns",
+                    "Rox table layouts cannot hide columns",
                 );
             }
             continue;
@@ -325,7 +325,7 @@ fn remaining(
                     setting_kind(key)
                 },
                 &format!("{path}.{key}"),
-                "Setting has no Macro equivalent",
+                "Setting has no Rox equivalent",
             );
         }
     }

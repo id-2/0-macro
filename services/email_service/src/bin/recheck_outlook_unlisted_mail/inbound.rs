@@ -23,7 +23,7 @@ pub(crate) const MAX_BATCH_SIZE: u16 = 1000;
 #[derive(Debug, Parser)]
 #[command(
     name = "recheck_outlook_unlisted_mail",
-    about = "Read again the Outlook mail stored in folders the folder catalog does not list, so mail deleted for good leaves Macro"
+    about = "Read again the Outlook mail stored in folders the folder catalog does not list, so mail deleted for good leaves Rox"
 )]
 pub(crate) struct Cli {
     /// Deployment whose primary RoxDB to use. `local` reads a loopback DATABASE_URL.

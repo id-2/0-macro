@@ -58,7 +58,7 @@ async fn server_instructions_describe_available_workflows() {
         .expect("server should provide MCP instructions");
 
     for expected_text in [
-        "Macro workspace",
+        "Rox workspace",
         "ContentSearch",
         "NameSearch",
         "ReadContent",

@@ -194,7 +194,7 @@ fn handle_initialize(id: Value, params: Value, server_version: &str) -> McpDispa
                 "name": "roxd",
                 "version": server_version
             },
-            "instructions": "Use rox_remote_connect when the user asks to hook up, connect, or link this live coding session to Macro or macrod, or invokes /macro-rc."
+            "instructions": "Use rox_remote_connect when the user asks to hook up, connect, or link this live coding session to Rox or macrod, or invokes /macro-rc."
         }),
     ))
 }
@@ -204,7 +204,7 @@ fn tools_list_result() -> Value {
         "tools": [
             {
                 "name": TOOL_REMOTE_CONNECT,
-                "description": "Connect this live coding agent session to Macro so the user can view, monitor, and steer it from Macro web, desktop, or mobile. Call this when the user asks to hook up, connect, or link this session to Macro or macrod, or runs /macro-rc. Returns a clickable Macro session URL.",
+                "description": "Connect this live coding agent session to Rox so the user can view, monitor, and steer it from Rox web, desktop, or mobile. Call this when the user asks to hook up, connect, or link this session to Rox or macrod, or runs /macro-rc. Returns a clickable Rox session URL.",
                 "inputSchema": {
                     "type": "object",
                     "additionalProperties": false,
@@ -231,7 +231,7 @@ fn tools_list_result() -> Value {
                         },
                         "bot_id": {
                             "type": "string",
-                            "description": "Optional Macro agent bot UUID to attach the session to (defaults to the machine's default personal bot)."
+                            "description": "Optional Rox agent bot UUID to attach the session to (defaults to the machine's default personal bot)."
                         },
                         "profile": {
                             "type": "string",
@@ -242,7 +242,7 @@ fn tools_list_result() -> Value {
             },
             {
                 "name": TOOL_REMOTE_STATUS,
-                "description": "Check whether this live session is currently connected to Macro and return its clickable link, steering mode, and local macrod daemon status.",
+                "description": "Check whether this live session is currently connected to Rox and return its clickable link, steering mode, and local macrod daemon status.",
                 "inputSchema": {
                     "type": "object",
                     "additionalProperties": false,
@@ -256,7 +256,7 @@ fn tools_list_result() -> Value {
             },
             {
                 "name": TOOL_REMOTE_DISCONNECT,
-                "description": "Disconnect this live session from Macro remote control (stops live streaming and remote steering while preserving history already in Macro).",
+                "description": "Disconnect this live session from Rox remote control (stops live streaming and remote steering while preserving history already in Rox).",
                 "inputSchema": {
                     "type": "object",
                     "additionalProperties": false,
@@ -277,7 +277,7 @@ fn prompts_list_result() -> Value {
         "prompts": [
             {
                 "name": PROMPT_MACRO_RC,
-                "description": "Connect this live session to Macro remote control and return a clickable link.",
+                "description": "Connect this live session to Rox remote control and return a clickable link.",
                 "arguments": [
                     {
                         "name": "title",
@@ -294,10 +294,10 @@ fn prompts_list_result() -> Value {
 #[must_use]
 pub fn rox_rc_prompt_body(title: Option<&str>) -> String {
     let mut body = String::from(
-        "Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this live session up to Macro.\n\
+        "Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this live session up to Rox.\n\
          - Pass a concise `title` summarizing what we are currently working on.\n\
          - If the tool reports `mcp_bridge` mode (no native transcript), also include a brief `summary` of our conversation so far.\n\
-         - Reply immediately with the clickable Macro session URL returned by the tool and a one-line note on whether remote steering is live (`bidirectional`) or `observe_only`.",
+         - Reply immediately with the clickable Rox session URL returned by the tool and a one-line note on whether remote steering is live (`bidirectional`) or `observe_only`.",
     );
     if let Some(title) = title.map(str::trim).filter(|text| !text.is_empty()) {
         body.push_str("\nRequested title: ");
@@ -343,7 +343,7 @@ fn handle_prompts_get(id: Value, params: Value) -> McpDispatch {
     McpDispatch::Respond(jsonrpc_result(
         id,
         json!({
-            "description": "Connect this live session to Macro remote control and return a clickable link.",
+            "description": "Connect this live session to Rox remote control and return a clickable link.",
             "messages": [
                 {
                     "role": "user",

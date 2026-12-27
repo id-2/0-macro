@@ -120,7 +120,7 @@ impl UserApiKeyAuthorizationRepo for FakeRepo {
 
 fn resolved_user() -> ResolvedApiKeyUser {
     ResolvedApiKeyUser {
-        rox_user_id: RoxUserIdStr::try_from(USER_ID.to_string()).expect("valid Macro user id"),
+        rox_user_id: RoxUserIdStr::try_from(USER_ID.to_string()).expect("valid Rox user id"),
         fusion_user_id: FUSION_USER_ID.to_string(),
         organization_id: Some(ORGANIZATION_ID),
         account_manager: None,
@@ -149,7 +149,7 @@ async fn a_manager_key_acts_as_the_managed_account_and_names_its_holder() {
     let credential = AccountManagerCredential {
         grant_id,
         manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com".to_string())
-            .expect("valid Macro user id"),
+            .expect("valid Rox user id"),
         via: AccountManagerVia::LegacyKey,
         scopes: crate::models::ScopeSet::ALL,
     };
@@ -199,7 +199,7 @@ fn manager(grant_id: Uuid, via: AccountManagerVia) -> AccountManagerCredential {
     AccountManagerCredential {
         grant_id,
         manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com".to_string())
-            .expect("valid Macro user id"),
+            .expect("valid Rox user id"),
         via,
         scopes: crate::models::ScopeSet::ALL,
     }

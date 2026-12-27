@@ -251,7 +251,7 @@ fn parse_line(
         .transpose()
         .map_err(|_| SeedError::Frame {
             line: line_number,
-            source: serde::de::Error::custom("user_id is not a Macro user id"),
+            source: serde::de::Error::custom("user_id is not a Rox user id"),
         })?;
     Ok(AgentSessionLog {
         agent_session_id: session,

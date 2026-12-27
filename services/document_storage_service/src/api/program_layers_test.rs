@@ -50,8 +50,8 @@ fn router(db: sqlx::PgPool) -> Router {
                     "items": [{
                         "type": "email",
                         "db_id": "m1",
-                        "subject": "Log into Macro - 482913",
-                        "from": {"email": "noreply@macro.local", "name": "Macro"},
+                        "subject": "Log into Rox - 482913",
+                        "from": {"email": "noreply@macro.local", "name": "Rox"},
                         "body_text": "Here is your temporary login code: 482913",
                     }],
                 }))

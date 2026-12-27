@@ -144,7 +144,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
                 account_manager: Some(AccountManagerCredential {
                     grant_id: Uuid::nil(),
                     manager_user_id: RoxUserIdStr::parse_from_str("macro|agent@example.com")
-                        .expect("valid Macro user id")
+                        .expect("valid Rox user id")
                         .into_owned(),
                     via: AccountManagerVia::LegacyKey,
                     scopes: rox_authorization_core::models::ScopeSet::ALL,
@@ -155,7 +155,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
                 account_manager: Some(AccountManagerCredential {
                     grant_id: Uuid::nil(),
                     manager_user_id: RoxUserIdStr::parse_from_str("macro|agent@example.com")
-                        .expect("valid Macro user id")
+                        .expect("valid Rox user id")
                         .into_owned(),
                     scopes: rox_authorization_core::models::ScopeSet::of(&[
                         rox_authorization_core::models::AccountManagerScope::Documents,
@@ -195,7 +195,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
             account_manager: Some(AccountManagerCredential {
                 grant_id,
                 manager_user_id: RoxUserIdStr::parse_from_str(AGENT_USER_ID)
-                    .expect("valid Macro user id")
+                    .expect("valid Rox user id")
                     .into_owned(),
                 via: AccountManagerVia::Delegated,
                 scopes,
@@ -1446,7 +1446,7 @@ fn refuse_account_manager_reads_the_credential_origin() {
     let manager = AccountManagerCredential {
         grant_id: Uuid::nil(),
         manager_user_id: RoxUserIdStr::parse_from_str("macro|agent@example.com")
-            .expect("valid Macro user id")
+            .expect("valid Rox user id")
             .into_owned(),
         via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
         scopes: rox_authorization_core::models::ScopeSet::ALL,
@@ -1458,7 +1458,7 @@ fn refuse_account_manager_reads_the_credential_origin() {
         routine_id: None,
         artifact_id: None,
         rox_user_id: RoxUserIdStr::parse_from_str(VALID_USER_ID)
-            .expect("valid Macro user id")
+            .expect("valid Rox user id")
             .into_owned(),
         user_context: user_context(VALID_USER_ID, None),
     };
@@ -2285,7 +2285,7 @@ fn rox_user_authentication(user_id: &str) -> RoxUserAuthentication {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        rox_user_id: RoxUserIdStr::try_from(user_id.to_owned()).expect("valid Macro user ID"),
+        rox_user_id: RoxUserIdStr::try_from(user_id.to_owned()).expect("valid Rox user ID"),
         user_context: user_context(user_id, None),
     }
 }
@@ -2612,7 +2612,7 @@ fn every_credential_origin_has_a_stable_kind() {
     let manager = AccountManagerCredential {
         grant_id: Uuid::nil(),
         manager_user_id: RoxUserIdStr::parse_from_str("macro|agent@example.com")
-            .expect("valid Macro user id")
+            .expect("valid Rox user id")
             .into_owned(),
         via: AccountManagerVia::Delegated,
         scopes: rox_authorization_core::models::ScopeSet::ALL,

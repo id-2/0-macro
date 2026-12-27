@@ -426,7 +426,7 @@ async fn own_sender_filter_keeps_its_debug_event_and_thread_identity() {
     assert_event(
         &output,
         tracing::Level::DEBUG,
-        "skipping new-email notification for a Macro system or sign-in sender",
+        "skipping new-email notification for a Rox system or sign-in sender",
         "send_notifications",
         [("thread_id", THREAD.to_string())],
     );

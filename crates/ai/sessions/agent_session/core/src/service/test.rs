@@ -2525,7 +2525,7 @@ async fn an_out_of_band_frame_folded_before_a_failure_keeps_the_turn_failed() {
     let notice = |status| agent_runtime_protocol_core::tool_approval::ToolApprovalNotice {
         approval_id: "a1".to_owned(),
         server_slug: "macro".to_owned(),
-        server_name: "Macro".to_owned(),
+        server_name: "Rox".to_owned(),
         tool_name: "WebSearch".to_owned(),
         arguments: serde_json::json!({}),
         requested_by: None,

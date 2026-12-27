@@ -1,11 +1,11 @@
 # The module
 
-`module` is optional, ordinary TypeScript for what the SDK language leaves out: libraries, templates, parsing, heavy text work. It runs apart from the program, with no Macro access, no credentials and no SDK, so nothing in it is checked against this agent's permissions.
+`module` is optional, ordinary TypeScript for what the SDK language leaves out: libraries, templates, parsing, heavy text work. It runs apart from the program, with no Rox access, no credentials and no SDK, so nothing in it is checked against this agent's permissions.
 
 - Export functions; the program calls each as `await module.<name>(...)`. A call is always a promise.
 - Only plain data crosses, both ways: strings, numbers, booleans, `null`, arrays and plain objects. Read what the module needs in the program first; never pass an SDK object or a function.
 - Import the preinstalled `handlebars`, or any npm package as `npm:<package>@<version>`.
-- It reaches only the public internet, never a Macro host. Do Macro work in the program.
+- It reaches only the public internet, never a Rox host. Do Rox work in the program.
 - It isn't type-checked. A syntax error in it fails the calls into it.
 
 `module`:

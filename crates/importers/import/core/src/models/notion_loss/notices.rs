@@ -185,7 +185,7 @@ impl ImportNotice {
                 "Database “{source}”: rows will be read during import; the row count is not yet available."
             ),
             ImportNoticeKind::FolderDepthLimit => format!(
-                "Page “{source}” is nested deeper than Macro folders go, so it and everything under it were filed in the folder of the page above it."
+                "Page “{source}” is nested deeper than Rox folders go, so it and everything under it were filed in the folder of the page above it."
             ),
         }
     }

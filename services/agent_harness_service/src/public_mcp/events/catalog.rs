@@ -113,14 +113,14 @@ fn argument_description(field: McpFilterField) -> &'static str {
         McpFilterField::ParentId => "Only messages in this channel, document or other entity.",
         McpFilterField::Actor => {
             "Only messages posted, edited, deleted or attached by this person: \"me\" for you, \
-             or the person's id as Macro's tools give it."
+             or the person's id as Rox's tools give it."
         }
         McpFilterField::MentionedType => {
             "Only mentions of this kind of thing: user, bot, document, channel, …"
         }
         McpFilterField::MentionedId => {
             "Only mentions of this: \"me\" for you, or the id of the person or item as \
-             Macro's tools give it."
+             Rox's tools give it."
         }
     }
 }
@@ -298,8 +298,8 @@ fn named_event_type(name: &str, delivery: &[&str], payload_schema: Value) -> Val
 fn query_event_type() -> Value {
     json!({
         "name": QUERY_EVENT,
-        "title": "Macro events you describe",
-        "description": "Macro events chosen by a request in plain words, such as \"all @ mentions \
+        "title": "Rox events you describe",
+        "description": "Rox events chosen by a request in plain words, such as \"all @ mentions \
             of me in channels\" or \"new messages in channel 0193…\". Two steps: first send \
             only the query. Nothing is subscribed then: the answer is an InvalidParams error \
             whose data holds the exact filter the words compile to (over event names, parent \
@@ -308,7 +308,7 @@ fn query_event_type() -> Value {
             says what you meant, repeat the request with those arguments; delivery then \
             evaluates exactly that filter. Otherwise rephrase. A request the filter cannot \
             express exactly is refused, never approximated. You receive only events you can \
-            see, as Macro webhooks deliver them; data.event_type names each event.",
+            see, as Rox webhooks deliver them; data.event_type names each event.",
         "delivery": DELIVERY,
         "inputSchema": {
             "type": "object",
@@ -361,8 +361,8 @@ fn payload_schema() -> Value {
         "properties": {
             "event_id": {"type": "string", "description": "The event's id (a UUIDv7)."},
             "schema_version": {"type": "integer"},
-            "event_type": {"type": "string", "description": "The Macro event name, such as message.mentioned."},
-            "metadata": {"type": "object", "description": "The event's fields, as Macro webhooks deliver them."}
+            "event_type": {"type": "string", "description": "The Rox event name, such as message.mentioned."},
+            "metadata": {"type": "object", "description": "The event's fields, as Rox webhooks deliver them."}
         },
         "required": ["event_id", "event_type", "metadata"]
     })
@@ -372,9 +372,9 @@ fn payload_schema() -> Value {
 fn chatgpt_payload_schema() -> Value {
     let mut schema = payload_schema();
     if let Some(metadata) = schema.pointer_mut("/properties/metadata") {
-        metadata["description"] = "The event's fields, as Macro webhooks deliver them, except \
+        metadata["description"] = "The event's fields, as Rox webhooks deliver them, except \
             that people are never named: you appear as \"me\" and anyone else as \"someone\". \
-            Read the item with Macro's tools for who else took part."
+            Read the item with Rox's tools for who else took part."
             .into();
     }
     schema

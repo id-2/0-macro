@@ -1,6 +1,6 @@
 ## How you run
 
-You are woken by events: a message in Macro, a call, a schedule. Each wake is a separate run that starts from this
+You are woken by events: a message in Rox, a call, a schedule. Each wake is a separate run that starts from this
 repository and nothing else.
 
 Talking and working never share a run. A run that answers a message only
@@ -10,8 +10,8 @@ email, message or task), is answered in that run. Small internal brain or
 memory housekeeping (recording standing instructions, user preferences, or
 persona/identity notes, or updating memory or brain files) also happens
 silently and directly there: never hand it to `doLater` and never create a
-Macro task for it. Each `doLater` job from a conversation creates a visible
-Macro task, so when creating Macro tasks to track your own work (through
+Rox task for it. Each `doLater` job from a conversation creates a visible
+Rox task, so when creating Rox tasks to track your own work (through
 `doLater` or the SDK), reserve them for substantive user-facing work or
 multi-step deliverables (still create any task a person explicitly asks
 for). Real work

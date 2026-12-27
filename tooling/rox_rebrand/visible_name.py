@@ -40,6 +40,8 @@ SCOPES: tuple[str, ...] = (
     # The name of the product's own tools on a card that asks for approval.
     "crates/ai/sessions/agent_egress/core/src/approval.rs",
     "crates/ai/sessions/agent_egress/core/src/service.rs",
+    "crates/ai/teammates/agent_egress/core/src/approval.rs",
+    "crates/ai/teammates/agent_egress/core/src/service.rs",
     "crates/ai/sessions/agent_inmem/outbound/src/approval_gate.rs",
     "crates/ai/sessions/agent_inmem/outbound/src/approval_gate/bots.rs",
     # Errors a booking page and an event draft show as they are.
@@ -54,11 +56,56 @@ SCOPES: tuple[str, ...] = (
     "crates/calendar/calendar_events/inbound/src/toolset/test.rs",
     "crates/testing/email_e2e/tests/calendar_shares.rs",
 )
+# Programs whose answers, prompts and errors reach people, in files that are
+# mostly code. Only the word inside a string literal is text there.
+SOURCE_SCOPES: tuple[str, ...] = (
+    "crates/",
+    "services/",
+    "packages/collaboration/src/",
+    "packages/muppet/",
+    "packages/spreadsheet/src/",
+    "packages/teammate/behavior/",
+)
+SOURCE_EXTENSIONS: frozenset[str] = frozenset({".rs", ".ts"})
+SOURCE_SKIPPED: tuple[str, ...] = (
+    "crates/rox_db/",
+    "crates/testing/",
+    "crates/comms/whatsapp/whatsmeow",
+    # Internal bots of the team that builds the product, and its legal text.
+    "services/bots_service/",
+    "services/cla_service/",
+    "services/coding_agent_service/",
+    # These must know the older name.
+    "crates/comms/mention_utils/",
+    # Descriptions generated from doc comments, and the API's own names.
+    "crates/types/ids/",
+    "crates/ai/code_mode/code_execution/core/src/operations/test.rs",
+    "services/document_storage_service/src/api/documents/initialize_starter_docs.rs",
+    "services/mcp_auth_proxy_service/src/domain/client_name",
+    # Text of the SDK's own guides.
+    "crates/ai/code_mode/agent_code_mode/core/src/documentation/test.rs",
+    # An organization on GitHub.
+    "crates/integrations/github_pull_requests/core/src/models/changes/test.rs",
+    # The compiler of the SDK's language: `Macro` there is the class's name.
+    "crates/ai/code_mode/agent_language/",
+    # These check that the older name is gone, or that it is still recognised.
+    "services/document_storage_service/src/rpc/starter_docs/test.rs",
+    "crates/calendar/calendar_events/core/src/ics/test.rs",
+    "crates/ai/folds/agent_fold/core/src/test/harness.rs",
+    # Variants of an enum printed by name.
+    "crates/ai/folds/agent_fold/cli/src/bin/fold_jsonl/",
+    # Titles of pages on the web that the tests read.
+    "crates/integrations/unfurl/core/src/url_parsers.rs",
+    "services/unfurl_service/src/unfurl.rs",
+)
+SOURCE_SKIPPED_PARTS: tuple[str, ...] = (
+    "/bench/", "/examples/", "/scripts/", "/eval/", "/fixtures/", "/testdata/", "/generated/",
+)
 EXTENSIONS: frozenset[str] = frozenset({
     ".ts", ".tsx", ".js", ".html", ".kt", ".swift", ".xml", ".plist", ".yml", ".rs", ".md",
 })
 # Notes for developers, not text people of the product read.
-DEVELOPER_DOCS: frozenset[str] = frozenset({"AGENTS.md", "CLAUDE.md", "README.md"})
+DEVELOPER_DOCS: frozenset[str] = frozenset({"AGENTS.md", "CLAUDE.md", "DESIGN.md", "README.md"})
 SKIPPED_PARTS: tuple[str, ...] = ("/generated/", "/node_modules/", "/testdata/", "/fixtures/", "/xlsx-fixtures/")
 
 # Files that must read the name older versions wrote.
@@ -125,6 +172,32 @@ def rename_program(rel: str, text: str) -> str:
     return PROGRAM_RE.sub("roxd", text)
 
 
+# In a string literal of a program. The SDK's class in code written for it, a
+# metrics namespace, a rule and a folder looked up by name in a mailbox, text in
+# saved test documents, and SQL, whose text is the key of the query cache.
+SOURCE_KEPT_RE = re.compile(
+    r"""\{[^{}\n]*\bMacro\b[^{}\n]*\}\s*from\b|[:<]\s*(?:typeof\s+)?Macro\s*[;,)=}\[>]|<Macro\[|"""
+    r"""\bMacro/(?=[A-Z])|\bMacro block |\bMacro Archive\b|\bMacro Support\b|"""
+    r"""\bMacro API error\b|\b(?:type|name) 'Macro\b|\binstanceof Macro\b|\bMacro comes from the SDK\b|"""
+    r"""\bEdited in Macro: |\bparagraph added in Macro\b|"""
+    # The class imported or declared in text, and the title starter documents had,
+    # which their ids are made from.
+    r"""`Macro` client\b|\bimport ?\{ ?Macro ?\}|\btype Macro =|\bMacro how to guide\b"""
+)
+SQL_RE = re.compile(r"\b(?:SELECT\b[\s\S]*\bFROM|INSERT INTO|UPDATE\b[\s\S]*\bSET|DELETE FROM)\b|^\s*--", re.MULTILINE)
+# What the API reference says about a status or a group of endpoints.
+API_REFERENCE_RE = re.compile(r"\(\s*(?:status|name) = [^\n]*$")
+RUST_TOKEN_RE = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?\*/|\bb?r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^"\\])*"|b?'(?:\\[^\n]+?|[^'\\\n])'"""
+)
+# A regular expression literal starts where a value may.
+TS_TOKEN_RE = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?\*/|'(?:\\[\s\S]|[^'\\\n])*'|"(?:\\[\s\S]|[^"\\\n])*"|"""
+    r"""`(?:\\[\s\S]|\$\{(?:[^{}`]|\{[^{}]*\}|`(?:\\[\s\S]|[^`\\])*`)*\}|[^`\\])*`|"""
+    r"""(?<=[(,=:\[!&|?{};\n])[ \t]*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+/"""
+)
+
+
 def in_scope(rel: str) -> bool:
     return (
         rel.startswith(SCOPES)
@@ -133,6 +206,62 @@ def in_scope(rel: str) -> bool:
         and rel not in READS_OLDER_TEXT
         and not any(part in rel for part in SKIPPED_PARTS)
     )
+
+
+# Prompts and guides that programs load from files of prose. A file named in
+# capitals there is a document for developers, apart from these.
+SOURCE_PROSE_FILES: tuple[str, ...] = (
+    "crates/ai/code_mode/agent_code_mode/SKILL.md",
+    "crates/ai/sessions/agent_harness/container/SYSTEM.md",
+    "crates/engines/pptx/pptx_engine/src/blank/app.xml",
+    "packages/teammate/PROMPTS.md",
+    "services/ai_editing_service/src/ai-editing/prompts/API_COMPLETE.md",
+)
+
+
+def in_source_prose(rel: str) -> bool:
+    if rel in SOURCE_PROSE_FILES:
+        return True
+    return (
+        rel.startswith(SOURCE_SCOPES)
+        and not rel.startswith(SOURCE_SKIPPED)
+        and not any(part in rel for part in SOURCE_SKIPPED_PARTS)
+        and ("/src/" in rel or rel.startswith("packages/teammate/behavior/"))
+        and (
+            (rel.endswith(".md") and not Path(rel).stem.isupper())
+            or (rel.endswith(".test.ts.snap") and rel.startswith("packages/teammate/behavior/"))
+        )
+    )
+
+
+def in_source_scope(rel: str) -> bool:
+    return (
+        rel.startswith(SOURCE_SCOPES)
+        and Path(rel).suffix.lower() in SOURCE_EXTENSIONS
+        and not rel.startswith(SOURCE_SKIPPED)
+        and rel not in READS_OLDER_TEXT
+        and not any(part in rel for part in SOURCE_SKIPPED_PARTS)
+    )
+
+
+def _rename_outside_kept(text: str) -> str:
+    kept = [m.span() for regex in (SOURCE_KEPT_RE, SAVED_VALUE_RE) for m in regex.finditer(text)]
+    return NAME_RE.sub(
+        lambda m: m.group(0) if any(a <= m.start() < b for a, b in kept) else "Rox",
+        text,
+    )
+
+
+def _rename_literals(text: str, suffix: str) -> str:
+    def rename(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if "Macro" not in token or token.startswith(("//", "/*")) or SQL_RE.search(token):
+            return token
+        if suffix == ".rs" and API_REFERENCE_RE.search(text[text.rfind("\n", 0, match.start()) + 1:match.start()]):
+            return token
+        return _rename_outside_kept(token)
+
+    return (RUST_TOKEN_RE if suffix == ".rs" else TS_TOKEN_RE).sub(rename, text)
 
 
 def _is_comment(line: str, suffix: str) -> bool:
@@ -154,20 +283,31 @@ def _rename_line(line: str, suffix: str) -> str:
 
 def rename_visible_name(rel: str, text: str) -> str:
     text = rename_program(rel, text)
-    if "Macro" not in text or not in_scope(rel) or SDK_CLASS_RE.search(text):
+    if "Macro" not in text:
         return text
     suffix = Path(rel).suffix.lower()
+    if not in_scope(rel):
+        if in_source_prose(rel):
+            return _rename_outside_kept(text)
+        return _rename_literals(text, suffix) if in_source_scope(rel) else text
+    if SDK_CLASS_RE.search(text):
+        return text
     return "\n".join(_rename_line(line, suffix) for line in text.split("\n"))
 
 
 def leftovers(root: Path) -> list[str]:
-    scopes = dict.fromkeys(SCOPES + PROGRAM_SCOPES)
     files = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z", "--", *(f"{scope}*" for scope in scopes)],
-        capture_output=True, text=True, check=True,
+        ["git", "-C", str(root), "grep", "-lzw", "Macro", "--", *(f"{scope}*" for scope in (*SCOPES, *SOURCE_SCOPES, *SOURCE_PROSE_FILES))],
+        capture_output=True, text=True,
     ).stdout.split("\0")
     found: list[str] = []
-    for rel in filter(None, files):
+    programs = subprocess.run(
+        ["git", "-C", str(root), "grep", "-lzw", "macrod", "--", *(f"{scope}*" for scope in PROGRAM_SCOPES)],
+        capture_output=True, text=True,
+    ).stdout.split("\0")
+    for rel in sorted({*files, *programs} - {""}):
+        if not (in_scope(rel) or in_source_scope(rel) or in_source_prose(rel) or rel in programs):
+            continue
         path = root / rel
         if path.is_symlink() or not path.is_file():
             continue
@@ -175,17 +315,11 @@ def leftovers(root: Path) -> list[str]:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
+        lines = zip(text.split("\n"), rename_visible_name(rel, text).split("\n"), strict=True)
         found += [
             f"{rel}:{number}: {line.strip()[:120]}"
-            for number, line in enumerate(text.split("\n"), 1)
-            if rename_program(rel, line) != line
-        ]
-        if not in_scope(rel) or SDK_CLASS_RE.search(text):
-            continue
-        found += [
-            f"{rel}:{number}: {line.strip()[:120]}"
-            for number, line in enumerate(text.split("\n"), 1)
-            if _rename_line(line, path.suffix.lower()) != line
+            for number, (line, renamed) in enumerate(lines, 1)
+            if renamed != line
         ]
     return found
 

@@ -219,7 +219,7 @@ test("a channel join with no call id joins the channel's live call, and is `ende
   expect(none).toEqual([['active', 'ch']]);
 });
 
-test('every join asks Macro to fail rather than evict the agent, unless told to switch', async () => {
+test('every join asks Rox to fail rather than evict the agent, unless told to switch', async () => {
   const actions: Actions = [];
   const api = apiOver(joinable(actions, 'live'));
   await api.join({ kind: 'channel', id: 'ch' });
@@ -507,7 +507,7 @@ test("messagesSince is oldest first, at most 100, with the author's name or thei
   expect(many.at(-1)?.id).toBe('150');
 });
 
-test("who wrote a message is Macro's record of it, with whether it was a DM", async () => {
+test("who wrote a message is Rox's record of it, with whether it was a DM", async () => {
   const api = apiOver(
     fakeMacro({
       channels: {
