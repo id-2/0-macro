@@ -6,6 +6,7 @@ import { externalChatApi } from '@app/features/external-chat/queries/production-
 import { externalChatContent } from '@app/features/external-view/hosted-content';
 import { t } from '@app/lib/i18n';
 import { URL_PARAMS as CHANNEL_PARAMS } from '@block-channel/constants';
+import { embeddedViewName } from '@block-md/block-view-link';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
   type BlockAlias,
@@ -45,12 +46,6 @@ import ArrowsOut from '@icon/system/regular/arrows-out-simple.svg';
 import EyeSlashDuo from '@icon/system/regular/eye-slash.svg';
 import TrashSimple from '@icon/system/regular/trash-simple.svg';
 import WarningIcon from '@icon/system/regular/warning.svg';
-import {
-  $convertMentionToCard,
-  $isDocumentMentionNode,
-  DocumentCardNode,
-  type DocumentMentionDecoratorProps,
-} from '@rox-one/lexical-core';
 import { useExternalChatDetailQuery } from '@queries/external-chats';
 import {
   type AccessiblePreviewItem,
@@ -64,6 +59,12 @@ import {
 import { useDatabaseDetailQuery } from '@queries/storage/databases';
 import { useFormDetailQuery } from '@queries/storage/forms';
 import { useSystemSkillsQuery } from '@queries/storage/system-skills';
+import {
+  $convertMentionToCard,
+  $isDocumentMentionNode,
+  DocumentCardNode,
+  type DocumentMentionDecoratorProps,
+} from '@rox-one/lexical-core';
 import { blockNameToItemType } from '@service-storage/client';
 import { createCallback } from '@solid-primitives/rootless';
 import { Button, cn, Skeleton, Tooltip } from '@ui';
@@ -1109,6 +1110,7 @@ function DocumentMentionInner(props: DocumentMentionProps) {
 
   const isEmbeddable = createMemo(() => {
     if (!ENABLE_BLOCK_IN_BLOCK) return false;
+    if (currentBlockName === 'md' && embeddedViewName(props)) return true;
     const blockName = verifyBlockName(props.blockName);
     return canNestBlock(resolveBlockAlias(blockName), currentBlockName);
   });

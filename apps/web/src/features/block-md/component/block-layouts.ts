@@ -28,7 +28,7 @@ export function dayValue(day: number) {
 /** The properties any row stores with the type, in first-seen order. */
 export function fieldsOfType(
   rows: readonly BlockViewRow[],
-  wanted: 'date' | 'number'
+  wanted: 'date' | 'number' | 'location'
 ) {
   const names = new Set<string>();
   for (const row of rows) {

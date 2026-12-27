@@ -209,6 +209,10 @@ export const mentionsAccessories = (
     if (comment?.trim()) {
       return { icon: 'message', note: 'Comment' };
     }
+
+    // The value is `<document id>/<view name>`.
+    const view = params[URL_PARAMS_MD.view]?.split('/').slice(1).join('/');
+    if (view) return { note: view };
   } else if (blockName === 'initiative') {
     if (params[COMMENT_LINK_PARAM]?.trim()) {
       return { icon: 'message', note: 'Comment' };

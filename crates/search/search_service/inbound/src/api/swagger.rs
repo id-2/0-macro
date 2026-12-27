@@ -75,7 +75,7 @@ use search_types::{MatchType, SearchHighlight, TermMatching};
 
                         // Blocks
                         search::blocks::BlockQueryRequest, search::blocks::BlockQueryResponse,
-                        search::blocks::BlockQueryItem, search::blocks::BlockFieldCondition,
+                        search::blocks::BlockQueryItem, search::blocks::BlockQueryCursor, search::blocks::BlockFieldCondition,
                         search::blocks::BlockFieldOp, search::blocks::BlockFieldValue,
 
                         // Unified

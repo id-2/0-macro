@@ -34,6 +34,10 @@ export function BlockOutline(props: {
   allowLinks: boolean;
   canEdit: boolean;
   scrollContainer: HTMLElement;
+  /** The saved view a link asked for. */
+  requestedView?: { name: string };
+  /** Whether the document's content has loaded. */
+  ready?: boolean;
   onClose: () => void;
 }) {
   const editor = props.editor;
@@ -182,6 +186,8 @@ export function BlockOutline(props: {
         canEdit={props.canEdit}
         documentId={props.documentId}
         allowLinks={props.allowLinks}
+        requestedView={props.requestedView}
+        ready={props.ready}
       >
         <Scroll
           scrollRef={(el) => {

@@ -15,7 +15,8 @@ export function pivotTable(
 ) {
   const rowValues = new Map<string, number>();
   const columnValues = new Map<string, number>();
-  const cells = new Map<string, number>();
+  // Values are free text, so a joined key could name two different cells.
+  const cells = new Map<string, Map<string, number>>();
   let total = 0;
   for (const row of rows) {
     let value = 1;
@@ -28,8 +29,9 @@ export function pivotTable(
     const c = columnBy ? blockField(row, columnBy) : '';
     rowValues.set(r, (rowValues.get(r) ?? 0) + value);
     columnValues.set(c, (columnValues.get(c) ?? 0) + value);
-    const cell = `${r}\u0000${c}`;
-    cells.set(cell, (cells.get(cell) ?? 0) + value);
+    const cellsOfRow = cells.get(r) ?? new Map<string, number>();
+    cellsOfRow.set(c, (cellsOfRow.get(c) ?? 0) + value);
+    cells.set(r, cellsOfRow);
     total += value;
   }
   return {
@@ -37,7 +39,25 @@ export function pivotTable(
     columns: [...columnValues.keys()],
     rowTotals: rowValues,
     columnTotals: columnValues,
-    cell: (row: string, column: string) => cells.get(`${row}\u0000${column}`),
+    cell: (row: string, column: string) => cells.get(row)?.get(column),
     total,
+  };
+}
+
+/** The part of an axis shown on a page. A page past the end, which a filter
+ * can leave behind, shows the last one. */
+export function pivotPage(
+  values: readonly string[],
+  page: number,
+  size: number
+) {
+  const last = Math.max(0, Math.ceil(values.length / size) - 1);
+  const current = Math.min(page, last);
+  const start = current * size;
+  return {
+    values: values.slice(start, start + size),
+    page: current,
+    last,
+    start,
   };
 }
