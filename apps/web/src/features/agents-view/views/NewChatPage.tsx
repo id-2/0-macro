@@ -1138,21 +1138,10 @@ export function NewChatPage(props: {
           { value: 'chat', label: agentsModeLabel('chat'), icon: ChatIcon },
           { value: 'code', label: agentsModeLabel('code'), icon: CodeIcon },
         ]}
-        {...(homeLayout()
-          ? {
-              variant: 'track' as const,
-              fullWidth: true,
-              class: ownMode.autoAvailable()
-                ? 'w-72 max-w-full touch:w-36'
-                : 'w-56 max-w-full touch:w-24',
-            }
-          : {
-              variant: 'grouped' as const,
-              touch: 'inset' as const,
-              size: isTouchDevice() ? ('composer' as const) : ('sm' as const),
-            })}
-        // Phones keep the icons; the name stays for assistive tech.
-        iconOnly={isTouchDevice()}
+        variant="choices-filled"
+        size="sm"
+        // A phone's row also holds the repository, which needs the width.
+        iconOnly={isTouchDevice() && coding()}
         value={mode()}
         onChange={setMode}
       />

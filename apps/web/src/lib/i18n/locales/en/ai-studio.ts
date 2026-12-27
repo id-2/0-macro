@@ -28,8 +28,7 @@ export default {
     'This repository is no longer accessible. New conversations will use auto-detect until you choose another repository or restore access.',
   repositoriesLoading: 'Loading repositories',
   repositoriesFailed: 'Could not load GitHub repositories.',
-  repositoriesNone:
-    'No repositories yet. Connect GitHub to choose one here.',
+  repositoriesNone: 'No repositories yet. Connect GitHub to choose one here.',
   connectGithub: 'Connect GitHub',
   setupLabel: 'Agent setup',
   setupLoading: 'Loading agent setup',
