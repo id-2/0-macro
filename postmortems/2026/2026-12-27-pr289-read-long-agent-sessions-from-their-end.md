@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 289
 title: "fix(extensions): read long agent sessions from their end"
 date: 2026-12-27
 area: "extensions"
@@ -15,7 +15,7 @@ source: written
 
 # fix(extensions): read long agent sessions from their end
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#289](https://github.com/id-2/0-macro/pull/289).
 
 ## Symptom
 
