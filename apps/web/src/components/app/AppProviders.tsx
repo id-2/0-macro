@@ -23,6 +23,7 @@ import { useSoupBackfills } from '@app/lib/queries/soup/backfill';
 import { MacOSNotificationUpdateRequiredError } from '@app/lib/tauri/notification';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { GlobalAppStateProvider } from '@components/app/GlobalAppState';
+import { useDesktopActivity } from '@components/app/useDesktopActivity';
 import { useDockBadge } from '@components/app/useDockBadge';
 import { useReactiveFavicon } from '@components/app/useReactiveFavicon';
 import { toast } from '@core/component/Toast/Toast';
@@ -117,6 +118,7 @@ function ConfiguredGlobalAppStateProvider(props: ParentProps) {
   useAccessRequestInvalidations();
   useReactiveFavicon(notificationSource);
   useDockBadge();
+  useDesktopActivity(() => (authenticated() ? userId() : undefined));
 
   const blockOrchestrator = createBlockOrchestrator();
   const userInfo = useUserInfo();

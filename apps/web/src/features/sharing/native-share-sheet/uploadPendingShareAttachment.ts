@@ -25,6 +25,7 @@ async function uploadDocument(file: PendingShareFile) {
   if (!staged) throw new Error('This shared document is unavailable');
   const result = await uploadFile(staged, chatRuleset, {
     hideProgressIndicator: true,
+    transferOwner: 'caller',
   });
   if (result.failed) throw result.error;
   const attachment = buildInputUploadedAttachment(staged, 'document', result);
@@ -44,6 +45,7 @@ export async function uploadPendingShareAttachment(options: {
     | undefined;
   isActive: () => boolean;
 }): Promise<PendingShareUploadResult> {
+  if (!options.isActive()) return 'skipped';
   const { file, tracker } = options;
   const kind = getAttachmentKindFromFile({
     name: file.name,
@@ -57,6 +59,9 @@ export async function uploadPendingShareAttachment(options: {
     return 'skipped';
   }
   const pendingId = `pending-share:${file.token}`;
+  if (tracker.attachments().some((item) => item.id === pendingId))
+    return 'skipped';
+  if (tracker.isFull()) return 'failed';
   tracker.addAttachment({
     id: pendingId,
     name: file.name,
@@ -64,14 +69,20 @@ export async function uploadPendingShareAttachment(options: {
     pending: true,
     previewSrc: kind === 'image' ? file.previewSrc : undefined,
   });
-  // Document transfers are already observed in the storage client.
-  const finish = kind === 'document' ? undefined : beginRoxTransfer('upload');
+  // The share owns the transfer until the draft accepts the uploaded chip.
+  const stillPending = () =>
+    options.isActive() &&
+    tracker.attachments().some((item) => item.id === pendingId && item.pending);
+  if (!stillPending()) return 'skipped';
+  const finish = beginRoxTransfer('upload');
+  let outcome: 'success' | 'error' | 'cancel' = 'cancel';
   try {
     let attachment: InputAttachmentData;
     if (kind === 'document') {
       attachment = await uploadDocument(file);
     } else {
       const result = await options.prepareMedia(file);
+      if (!stillPending()) return 'skipped';
       if (!options.uploadPendingShareFile)
         throw new Error('Missing native shared file uploader');
       await options.uploadPendingShareFile({
@@ -86,24 +97,23 @@ export async function uploadPendingShareAttachment(options: {
         previewSrc: file.previewSrc,
       };
     }
-    if (!options.isActive()) {
-      finish?.('cancel');
-      return 'failed';
-    }
+    if (!stillPending()) return 'skipped';
+    outcome = 'error';
     tracker.removeAttachment(pendingId);
     tracker.addAttachment({
       ...attachment,
       mimeType: file.mimeType,
       size: file.size,
     });
-    finish?.('success');
+    outcome = 'success';
     return 'uploaded';
   } catch (error) {
-    const active = options.isActive();
-    finish?.(active ? 'error' : 'cancel');
-    if (!active) return 'failed';
+    if (outcome === 'cancel' && !stillPending()) return 'skipped';
+    outcome = 'error';
     tracker.removeAttachment(pendingId);
     console.error('Failed to upload shared attachment', error);
     return 'failed';
+  } finally {
+    finish(outcome);
   }
 }

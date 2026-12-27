@@ -251,7 +251,21 @@ Desktop and mobile launchers use the resting R from
 [`../../public/rox-mark.svg`](../../public/rox-mark.svg). Keep the geometric
 path and stroke width in that source. Native launch screens show the same
 96-point or 96-dp tile on graphite as the first web frame. The web view
-owns motion after startup. A web-only update cannot change a launcher icon.
+owns in-window motion after startup. A web-only update cannot change a launcher icon.
+
+The native desktop status menu and macOS Dock use frames from the same mark.
+Run `bun tooling/rox_identity/desktop.ts --check` from the repository root
+to check the frame packs. Only aggregate counts from the signed-in main
+window cross the activity bridge. They cover sessions observed by that client.
+Hiding the window keeps the status active. Reloading or signing out clears
+the counts until the next report.
+
+Linux uses one frame per state because AppIndicator writes each frame to
+disk. The AppImage bundles Ayatana. If neither supported indicator library
+loads, the desktop starts without a tray. To verify the menu, start a
+download, check its count under Transfers, then reload the main window.
+The old count should disappear and the transfer action should stay disabled
+until the new document connects.
 
 Regenerate all native artwork from this directory with Node 24, Sharp and
 ImageMagick 7. Generated images are checked in. Release builds do not need

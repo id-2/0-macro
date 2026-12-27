@@ -8,14 +8,64 @@ import {
   tile,
 } from './motion';
 
+// Some embedded engines can composite a PNG, but lack SVG path drawing.
+// Reuse the installed artwork so that unread alerts survive that downgrade.
+function badgeOnly(link: HTMLLinkElement, ctx: CanvasRenderingContext2D) {
+  const src = link.href;
+  const type = link.type;
+  const image = new Image();
+  let loaded = false;
+  let color: string | undefined;
+  function paint() {
+    if (!color) {
+      link.type = type;
+      link.href = src;
+    } else if (loaded) {
+      ctx.clearRect(0, 0, 48, 48);
+      ctx.drawImage(image, 0, 0, 48, 48);
+      ctx.beginPath();
+      ctx.arc(40, 8, 6, 0, 2 * Math.PI);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = tile;
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.fillStyle = color;
+      ctx.fill();
+      link.type = 'image/png';
+      link.href = ctx.canvas.toDataURL();
+    }
+  }
+  image.onload = () => {
+    loaded = true;
+    paint();
+  };
+  image.src = src;
+  return {
+    setState(_state: MarkState) {
+      // The static tab only tracks unread notifications.
+    },
+    setBadge(next: string | undefined) {
+      color = next;
+      paint();
+    },
+    dispose() {
+      image.onload = null;
+      color = undefined;
+      paint();
+    },
+  };
+}
+
 /** Animate only the tab icon. Installed shortcuts and touch icons stay static. */
 export function attachFavicon(link: HTMLLinkElement) {
   const src = link.href;
   const originalType = link.type;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 48;
-  const ctx = typeof Path2D === 'function' ? canvas.getContext('2d') : null;
-  if (!ctx || !ctx.roundRect) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  if (typeof Path2D !== 'function' || !ctx.roundRect)
+    return badgeOnly(link, ctx);
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let timer: number | undefined;
   let state: MarkState = 'intro';

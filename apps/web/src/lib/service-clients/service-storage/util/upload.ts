@@ -85,6 +85,8 @@ export type UploadFileOptions = {
   projectId?: string;
   // hide the upload progress indicator toast
   hideProgressIndicator?: boolean;
+  // An enclosing attachment operation is already tracking this transfer.
+  transferOwner?: 'caller';
   // skip waiting for docx processing before returning success response (i.e. unzipping bom parts or pdf conversion)
   skipWaitForDocxProcessing?: boolean;
   // skip analytics tracking
@@ -105,24 +107,27 @@ export async function upload(
     ? undefined
     : trackUpload(name, getUploadFileSize(file));
   // Inline attachment chips suppress the toast, not the transfer itself.
-  const finish = beginRoxTransfer('upload');
+  const finish =
+    options?.transferOwner === 'caller'
+      ? undefined
+      : beginRoxTransfer('upload');
 
   try {
     const result = await uploadWithProgress(file, name, options, progress);
     if (result.type === 'folder') {
       // The server phase owns its own activity, including after a reload.
-      finish();
+      finish?.();
       fireAndForget(
         result.projectId.finally(() => progress?.done()),
         'file-upload'
       );
     } else {
-      finish('success');
+      finish?.('success');
       progress?.done();
     }
     return result;
   } catch (error) {
-    finish('error');
+    finish?.('error');
     progress?.done();
     throw error;
   }

@@ -8,6 +8,11 @@ const counts = { download: 0, upload: 0 };
 const events = new EventTarget();
 let result: TransferState = 'idle';
 
+/** Read-only snapshot for status surfaces that need both directions. */
+export function transferCounts() {
+  return { uploads: counts.upload, downloads: counts.download };
+}
+
 function current(): TransferState {
   if (counts.download) return 'download';
   if (counts.upload) return 'upload';

@@ -14,13 +14,11 @@ export function RoxMarkIcon(props: {
       class={props.class}
       style={props.style}
       aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
       stroke-width="3.74"
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      <path d={ROX_PATH} />
+      <path d={ROX_PATH} fill="none" stroke="currentColor" />
     </svg>
   );
 }
