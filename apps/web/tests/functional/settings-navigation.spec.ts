@@ -9,7 +9,14 @@ import type {
 
 const fixture = '/tests/functional/settings-navigation/index.html';
 
-async function openFixture(page: Page, width: number, height: number) {
+const hubTabsFixture = '/tests/functional/settings-navigation/hub-tabs.html';
+
+async function openFixture(
+  page: Page,
+  width: number,
+  height: number,
+  path = fixture
+) {
   await page.setViewportSize({ width, height });
   // The app defaults to Russian independently of the browser locale.
   await page.addInitScript(() => {
@@ -18,7 +25,7 @@ async function openFixture(page: Page, width: number, height: number) {
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('https://**', (route) => route.abort());
   await page.route('**/__macro_dev/**', (route) => route.abort());
-  await page.goto(fixture, { waitUntil: 'commit' });
+  await page.goto(path, { waitUntil: 'commit' });
 }
 
 test('closes the narrow navigation overlay and reveals the target when picking a search result', async ({
@@ -117,6 +124,26 @@ test('keeps docked navigation open on wide viewports when picking a search resul
   await expect(
     page.getByRole('button', { name: 'Hide navigation' })
   ).toBeVisible();
+});
+
+test('selects hub tabs by click and keyboard, with focus on the shown tab', async ({
+  page,
+}) => {
+  await openFixture(page, 390, 844, hubTabsFixture);
+  const section = page.locator('output');
+  const tab = (name: string) => page.getByRole('tab', { name });
+
+  await tab('Extensions').click();
+  await expect(section).toHaveText('extensions');
+  await page.keyboard.press('End');
+  await expect(section).toHaveText('bots');
+  await expect(tab('Webhook bots')).toBeFocused();
+  await expect(tab('Webhook bots')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('ArrowRight');
+  await expect(section).toHaveText('catalog');
+  await expect(tab('Catalog')).toBeFocused();
+  await expect(tab('Catalog')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('tab', { selected: true })).toHaveCount(1);
 });
 
 for (const width of [390, 1280]) {
