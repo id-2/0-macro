@@ -4327,3 +4327,45 @@ async fn call_share_permissions_cover_live_imported_and_missing_calls(
     );
     Ok(())
 }
+
+async fn rename_call(repo: &impl CallRepository, call_id: &Uuid, name: &str) -> anyhow::Result<()> {
+    repo.patch_call_record(
+        call_id,
+        &EditCallRecordRepoArgs {
+            actor_id: Some(USER_A.deref().copied()),
+            share_permission: None,
+            team_share: None,
+            live_share_with_team: None,
+            custom_name: Some(name.to_string()),
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+#[sqlx::test(
+    fixtures(path = "../../../fixtures", scripts("call_repo")),
+    migrator = "ROX_DB_MIGRATIONS"
+)]
+async fn patch_call_record_renames_an_imported_call(pool: Pool<Postgres>) -> anyhow::Result<()> {
+    let repo = repo(pool.clone());
+    let imported = Uuid::now_v7();
+    let other = Uuid::now_v7();
+    for id in [imported, other] {
+        sqlx::query!(
+            "INSERT INTO call_entities (id, user_id, title, created_via, share_permission_id) VALUES ($1, $2, 'Provider title', 'import', $3)",
+            id, USER_A.as_ref(), SP_ARCHIVED
+        ).execute(&pool).await?;
+    }
+
+    rename_call(&repo, &imported, "Q4 sync").await?;
+    let record = repo.get_call_record_by_call_id(&imported).await?.unwrap();
+    assert_eq!(record.custom_name.as_deref(), Some("Q4 sync"));
+    let untouched = repo.get_call_record_by_call_id(&other).await?.unwrap();
+    assert_eq!(untouched.custom_name.as_deref(), Some("Provider title"));
+
+    rename_call(&repo, &imported, "").await?;
+    let record = repo.get_call_record_by_call_id(&imported).await?.unwrap();
+    assert_eq!(record.custom_name, None);
+    Ok(())
+}
