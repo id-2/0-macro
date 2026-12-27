@@ -3,9 +3,10 @@ pr: 0
 title: "fix(extensions): let only team admins change a team's extension settings"
 date: 2026-12-25
 area: extensions
-crates: [document_storage_service]
+crates:
+  - "document_storage_service"
 paths:
-  - services/document_storage_service/src/extensions_runtime.rs
+  - "services/document_storage_service/src/extensions_runtime.rs"
 severity: user-facing
 source: written
 ---
