@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { sleep } from '@core/util/sleep';
 import { Telemetry } from '@rox-one/observability';
 import { err, ok, type Result } from 'neverthrow';
@@ -100,7 +101,7 @@ export function createConversation(
     return chat ? chatProvider(chat.provider).label : '';
   };
   const unknownSend = () =>
-    `Couldn't reach ${label()}. Check your connection and try again.`;
+    t('externalConversation.unreachableRetry', { provider: label() });
   const [target, setTarget] = createSignal<ConversationTarget>();
   const [pending, setPending] = createSignal<PendingPart[]>([]);
   const [initialRead, setInitialRead] = createSignal<string>();
@@ -292,7 +293,7 @@ export function createConversation(
   const submit = (draft: Draft): Result<Promise<void>, string> => {
     const group = source.chat.data;
     const senderId = userId();
-    if (!group || !senderId) return err('This chat is still loading.');
+    if (!group || !senderId) return err(t('externalConversation.stillLoading'));
     if (!group.canSend) return err(composerNote(group));
     const mentioned = composerMentions(
       draft.markdown,
@@ -303,11 +304,11 @@ export function createConversation(
     );
     const sentTarget = target();
     if (new TextEncoder().encode(text).length > group.limits.textBytes)
-      return err(`This message is too long for ${label()}.`);
+      return err(t('externalConversation.tooLong', { provider: label() }));
     if (sentTarget?.kind === 'edit') {
       if (draft.attachments.length > 0)
-        return err("Files can't be added while editing a message.");
-      if (!text) return err('Write the edited message, or delete it instead.');
+        return err(t('externalConversation.noFilesInEdit'));
+      if (!text) return err(t('externalConversation.emptyEdit'));
       if (
         !canChangeMessage(
           sentTarget.message,
@@ -317,13 +318,14 @@ export function createConversation(
           'edit'
         )
       )
-        return err('This message can no longer be edited.');
+        return err(t('externalConversation.editTooLate'));
     }
     const requests = partsOf(draft, text, mentioned.mentions, sentTarget);
     const names = new Map(
       group.members.map((member) => [member.id, member.name])
     );
-    if (requests.length === 0) return err('Write a message first.');
+    if (requests.length === 0)
+      return err(t('externalConversation.emptyMessage'));
     const draftFingerprint = fingerprint(draft, sentTarget);
     const key = draftKeys.get(draftFingerprint) ?? crypto.randomUUID();
     draftKeys.set(draftFingerprint, key);
@@ -389,7 +391,7 @@ export function createConversation(
       host.notify(
         result.error.kind === 'refused'
           ? result.error.reason
-          : `Couldn't reach ${label()}. Try again.`
+          : t('externalConversation.unreachable', { provider: label() })
       );
   };
 
@@ -435,7 +437,9 @@ export function createConversation(
     ): Promise<Result<{ uploadId: string }, string>> => {
       const group = source.chat.data;
       if (!group?.canSend)
-        return err(group ? composerNote(group) : 'This chat is still loading.');
+        return err(
+          group ? composerNote(group) : t('externalConversation.stillLoading')
+        );
       const problem = attachmentProblem(file, group.limits, label());
       if (problem) return err(problem);
       const result = await source.upload(file);
@@ -443,7 +447,7 @@ export function createConversation(
         return err(
           result.error.kind === 'refused'
             ? result.error.reason
-            : `Couldn't upload ${file.name}. Try again.`
+            : t('externalConversation.uploadFailed', { file: file.name })
         );
       if (result.value.audio) audioUploads.add(result.value.uploadId);
       return ok({ uploadId: result.value.uploadId });

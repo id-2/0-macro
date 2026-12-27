@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useNavigate } from '@app/lib/split-router';
 import { externalRoute } from '@app/routes/routes';
 import { SidePanel } from '@components/app/side-panel';
@@ -28,7 +29,9 @@ export function ExternalChat(props: {
     () => userId() ?? '',
     () => props.chatId
   );
-  useSplitDisplayName(() => source.chat.data?.name ?? 'Chat');
+  useSplitDisplayName(
+    () => source.chat.data?.name ?? t('externalConversation.chat')
+  );
   const share = useShareModal(() => {
     const chat = source.chat.data;
     if (!chat) return;
