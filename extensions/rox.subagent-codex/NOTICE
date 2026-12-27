@@ -10,7 +10,7 @@ path `packages/subagent/subagent-codex`.
 |---|---|---|
 | `crates/extension_packages/src/subagent_codex/wire.rs` | `src/wire.ts`, `src/run.ts` | Rewritten in Rust: JSON-RPC handshake (`initialize`, `initialized`, `thread/start { ephemeral: true }`, `turn/start`, `turn/completed`), answer priority (`final_answer` > `partial_answer` > `phase: null`, `commentary` excluded), fixed-fact diagnostic wording ported under MIT. |
 | `crates/extension_packages/src/subagent_codex/mod.rs`, `host.rs` | `src/index.ts`, `dsh-tool-subagent` | Rewritten in Rust over Rox `provider-cli` (`codex`) allowlist, `acting_session_id` lineage, environment secret stripping, double-gated `bypass-approvals-and-sandbox`, per-delegation cancel, `diagnose`, `on_disable`, `delete_data`. |
-| `apps/web/src/extensions/rox.subagent-codex/*` | `README.md` behaviour | Written in SolidJS for Rox `@macro-inc/extension-sdk`. |
+| `apps/web/src/extensions/rox.subagent-codex/*` | `README.md` behaviour | Written in SolidJS for Rox `@rox-one/extension-sdk`. |
 
 Not bundled or reused:
 - `@openai/codex` (Apache-2.0, ~282 MB unpacked): NOT bundled or redistributed; Rox runs the user's installed `codex` CLI through the `provider-cli` allowlist.

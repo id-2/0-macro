@@ -297,22 +297,22 @@ describe('AgentCreatorConversation dismissal', () => {
     ));
 
     const firstInput = screen.getByPlaceholderText(
-      'Macronaught'
+      'Roxnaught'
     ) as HTMLInputElement;
     fireEvent.input(firstInput, { target: { value: 'Temporary' } });
     expect(firstInput.value).toBe('Temporary');
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByPlaceholderText('Macronaught')).toBeNull();
+    expect(screen.queryByPlaceholderText('Roxnaught')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reopen creator' }));
     const reopenedInput = screen.getByPlaceholderText(
-      'Macronaught'
+      'Roxnaught'
     ) as HTMLInputElement;
     expect(reopenedInput.value).toBe('');
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByPlaceholderText('Macronaught')).toBeNull();
+    expect(screen.queryByPlaceholderText('Roxnaught')).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { Macro } from '@macro-inc/sdk';
+import { Macro } from '@rox-one/sdk';
 export async function main({ macro, session, execution, module }: CodeContext) {
   const task = macro.tasks.byId('t-1');
   const channel = macro.channels.byId('c-1');

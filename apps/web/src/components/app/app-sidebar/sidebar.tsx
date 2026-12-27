@@ -188,7 +188,8 @@ const SIDEBAR_LINKS = [
     href: LIST_VIEW_PATHS.tasks,
     search: tasksTabSearchUpdate('my-projects'),
     icon: getIconConfig('initiative').icon,
-    hotkey: 'p',
+    // `g p` is Extensions here.
+    hotkey: 'j',
     hotkeyToken: TOKENS.sidebar.goTo.projects,
   },
   {

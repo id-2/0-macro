@@ -202,6 +202,9 @@ describe('findNextAutoLinkMatch', () => {
     expect(findNextAutoLinkMatch('Visit example.org', 'common-tlds')?.url).toBe(
       'https://example.org'
     );
+    expect(
+      findNextAutoLinkMatch('Join app.rox.one/meet/abc now', 'common-tlds')?.url
+    ).toBe('https://app.rox.one/meet/abc');
   });
 
   it('does not match file-like non-curated TLDs in common-tlds mode', () => {

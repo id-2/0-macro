@@ -31,7 +31,7 @@ export function docsHref(href: string, slug = ''): string {
   if (href.startsWith('https://rox.one/video/tutorials/'))
     return href.slice('https://rox.one'.length);
   if (href.startsWith('/video/tutorials/')) return href;
-  if (/^https:\/\/docs\.macro\.com(?:\/|$)/.test(href)) {
+  if (/^https:\/\/docs\.rox\.one(?:\/|$)/.test(href)) {
     href = href.slice('https://docs.rox.one'.length) || '/';
   }
   const isFeature = FEATURE_PAGES.some(

@@ -221,7 +221,7 @@ jobs:
           # Write the manifest of the runtime in directory $1, packed with `digest`,
           # as source $2 to file $3.
           write_runtime_manifest() {
-            local modules="$1/node_modules/@macro-inc"
+            local modules="$1/node_modules/@rox-one"
             # shellcheck disable=SC2016 # the $names are jq's, not the shell's
             jq -nS --arg version "$2" --arg digest "$digest" \
               --slurpfile teammate "$modules/teammate/package.json" \
