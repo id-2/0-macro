@@ -105,6 +105,8 @@ class Site:
         if path.startswith("/files/"):
             self.download_cookies.append(request.headers.get("Cookie"))
             content = self.uploads[path.split("/")[-1]]
+            if "storage-refuses" in self.faults:
+                return reply(403, "<Error><Code>SignatureDoesNotMatch</Code></Error>", "application/xml")
             return reply(200, b"other" if "drive" in self.faults else content, "application/octet-stream")
 
         if path.startswith("/agent-harness/agent-sessions/0000") and "unrouted-agents" in self.faults:
@@ -518,6 +520,19 @@ class WritingTests(SiteCheckCase):
                 code, checks, _ = self.release("--write")
                 self.assertEqual((code, checks[name]["status"]), (1, "fail"))
                 self.assertEqual((self.site.documents, self.site.uploads), ({}, {}))
+
+    def test_a_write_that_failed_before_the_release_too_is_investigated(self) -> None:
+        self.site.faults = {"storage-refuses"}
+        code, checks, _ = self.run_check("before", "--write")
+        self.assertEqual((code, checks["drive file"]["status"]), (3, "fail"))
+        self.assertIn("SignatureDoesNotMatch", checks["drive file"]["detail"])
+        self.assertEqual((self.site.documents, self.site.uploads), ({}, {}))
+
+        baseline = str(self.report_path)
+        code, checks, _ = self.release("--write", "--baseline", baseline)
+        self.assertEqual((code, checks["drive file"]["knownBefore"]), (3, True))
+        self.site.faults = {"storage-refuses", "save"}
+        self.assertEqual(self.release("--write", "--baseline", baseline)[0], 1)
 
     def test_leftover_test_data_is_named(self) -> None:
         self.site.faults = {"cleanup"}

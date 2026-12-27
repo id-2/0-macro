@@ -88,9 +88,8 @@ rollback the older one. Pass the same `--owner-account` each time.
   while access still works, grant the account again so that the grant carries
   its account id ([runbook](../runbooks/rox-owner-admin.md)), then repeat the
   check. Do not edit the table by hand.
-- **No owner has a usable passkey:** do not release. Commands in the owner
-  console need one, so nobody could repair access there afterwards. For the
-  account in `ROX_OWNER_ACCOUNT_ID` only the passkey pinned by
+- **No owner has a usable passkey:** do not release until an owner has added
+  one to their account: commands in the owner console need it. For the account in `ROX_OWNER_ACCOUNT_ID` only the passkey pinned by
   `ROX_OWNER_PASSKEY_SHA256` counts, when that is set.
 - **Another account drops out:** decide whether it should, before the release.
 
@@ -113,7 +112,9 @@ The browser half is not optional: an app that crashes on start still answers
 every request correctly. Without its report, or with one about another version
 than the live one, the verdict is `INCOMPLETE`.
 
-These flags write to the test account, so use them only when that is agreed:
+These flags write to the test account, so use them only when that is agreed.
+Pass the same ones to `before`: a write that already failed there is then
+reported as known, instead of asking for a rollback.
 
 | Flag | What it leaves |
 | --- | --- |

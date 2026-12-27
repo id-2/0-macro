@@ -612,7 +612,10 @@ def compare_file(client: Client, document: str, content: bytes) -> str:
     require(isinstance(place, str) and urlsplit(place).scheme in ("https", "http"), "no download address")
     # The address carries its own permission, so the session stays out of this request.
     reply = client.send("GET", place)
-    require(reply.status == 200 and reply.body == content, f"the downloaded file differs (HTTP {reply.status})")
+    code = re.search(rb"<Code>(\w{1,60})</Code>", reply.body)
+    reason = f", {code[1].decode()}" if code else ""
+    require(reply.status == 200, f"the storage refused the download (HTTP {reply.status}{reason})")
+    require(reply.body == content, "the downloaded file differs")
     return "uploaded and downloaded unchanged"
 
 
@@ -793,15 +796,15 @@ def execute(arguments: argparse.Namespace) -> int:
     run.add("owner access", lambda: check_owner(config, arguments.owner_account, phase), rollback=False, condition=True)
     if phase != "before":
         run.add("browser", lambda: check_browser(arguments.browser_report, origin, served))
-        writes = ((arguments.write, "document create", lambda: run_writes(run, client)),
-                  (arguments.agent_run, "agent start", lambda: run_agent_check(run, client)),
-                  (arguments.sign_in_code, "sign-in code",
-                   lambda: run.add("sign-in code", lambda: request_code(client, str(user)))))
-        for wanted, name, start in writes:
-            if wanted and user:
-                start()
-            elif wanted:
-                run.results.append(Result(name, "blocked", "needs an accepted session", True))
+    writes = ((arguments.write, "document create", lambda: run_writes(run, client)),
+              (arguments.agent_run, "agent start", lambda: run_agent_check(run, client)),
+              (arguments.sign_in_code, "sign-in code",
+               lambda: run.add("sign-in code", lambda: request_code(client, str(user)))))
+    for wanted, name, start in writes:
+        if wanted and user:
+            start()
+        elif wanted:
+            run.results.append(Result(name, "blocked", "needs an accepted session", True))
 
     known = {item["name"] for item in (baseline or {}).get("checks", []) if item["status"] == "fail"}
     if phase != "before":
@@ -839,14 +842,14 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--session", type=Path, help="Playwright storage state of a signed-in test account (0600)")
         command.add_argument("--wait", type=float, default=120, help="seconds to let services start")
         command.add_argument("--owner-account", type=uuid.UUID, help="account that must stay an owner")
+        command.add_argument("--write", action="store_true", help="create, save and delete a test document and file")
+        command.add_argument("--agent-run", action="store_true", help="run one agent turn (costs money)")
+        command.add_argument("--sign-in-code", action="store_true", help="email a sign-in code to the session's account")
         if phase == "before":
             command.set_defaults(baseline=None)
             continue
         command.add_argument("--baseline", type=Path, required=phase == "rollback", help="report written by `before`")
         command.add_argument("--browser-report", type=Path)
-        command.add_argument("--write", action="store_true", help="create, save and delete a test document and file")
-        command.add_argument("--agent-run", action="store_true", help="run one agent turn (costs money)")
-        command.add_argument("--sign-in-code", action="store_true", help="email a sign-in code to the session's account")
         if phase == "release":
             command.add_argument("--expect", required=True, help="commit that must be live")
     try:
