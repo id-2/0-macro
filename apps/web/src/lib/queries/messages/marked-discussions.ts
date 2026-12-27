@@ -1,12 +1,12 @@
-import { applyThreadState } from '@queries/messages/sync';
-import { invalidateMessageTimeline } from '@queries/messages/timeline';
-import { $isCommentNode } from '@rox-one/lexical-core';
+import type { TraceContext } from '@rox-one/observability';
+import type { ThreadState } from '@service-storage/generated/schemas/threadState';
 import {
   entityMessagesClient,
   type MessageCursor,
   type MessageParent,
 } from '@service-storage/messages';
-import { $isElementNode, type LexicalNode } from 'lexical';
+import { applyThreadState } from './sync';
+import { invalidateMessageTimeline } from './timeline';
 
 /** A discussion on marked text, as the server knows it. */
 export type MarkedDiscussion = {
@@ -20,30 +20,27 @@ const documentParent = (id: string): MessageParent => ({
   id,
 });
 
-/** Ids of the saved comment marks in and under a node. */
-export function $commentMarkIds(node: LexicalNode): string[] {
-  if (!$isElementNode(node)) return [];
-  const own = $isCommentNode(node) && !node.getIsDraft() ? node.getIDs() : [];
-  return [...own, ...node.getChildren().flatMap($commentMarkIds)];
-}
-
 /**
  * The live discussions on these marks. Read from the server: the open
  * document may still be loading its comments.
  */
 export async function fetchDiscussionsOnMarks(
   documentId: string,
-  markIds: ReadonlySet<string>
+  markIds: ReadonlySet<string>,
+  span: TraceContext
 ): Promise<MarkedDiscussion[]> {
   const found: MarkedDiscussion[] = [];
   if (markIds.size === 0) return found;
   let cursor: MessageCursor | null | undefined;
   do {
-    const page = await entityMessagesClient.list(documentParent(documentId), {
+    const selection = {
       anchored: true,
       limit: 100,
       cursor: cursor ?? undefined,
-    });
+    };
+    const page = await span.run(() =>
+      entityMessagesClient.list(documentParent(documentId), selection)
+    );
     for (const { state } of page.items) {
       if (state.anchor?.type !== 'markdown' || state.deleted_at) continue;
       if (!markIds.has(state.anchor.mark_id)) continue;
@@ -66,20 +63,28 @@ export async function fetchDiscussionsOnMarks(
 export async function placeDiscussions(
   discussions: MarkedDiscussion[],
   documentId: string,
-  toDocumentId: string
+  toDocumentId: string,
+  span: TraceContext
 ): Promise<boolean> {
   const from = documentParent(documentId);
   const to = documentParent(toDocumentId);
   const place = ({ rootId, markId, markedText }: MarkedDiscussion) =>
-    entityMessagesClient.moveThread(from, rootId, {
-      document_id: toDocumentId,
-      mark_id: markId,
-      marked_text: markedText,
-    });
+    span.run(() =>
+      entityMessagesClient.moveThread(from, rootId, {
+        document_id: toDocumentId,
+        mark_id: markId,
+        marked_text: markedText,
+      })
+    );
   const results = await Promise.allSettled(
     discussions.map(async (discussion) => {
       // Repeating a move is safe, and its answer may have been lost.
-      const state = await place(discussion).catch(() => place(discussion));
+      let state: ThreadState;
+      try {
+        state = await place(discussion);
+      } catch {
+        state = await place(discussion);
+      }
       applyThreadState(
         from,
         documentId === toDocumentId

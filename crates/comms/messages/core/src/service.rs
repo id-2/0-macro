@@ -813,19 +813,19 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
         self.ensure_parent(&to).await?;
         let thread = match self.active_thread(&from, root_id).await {
             Err(MessageError::NotFound) if from != to => {
-                let there = self.active_thread(&to, root_id).await?;
-                let same_mark = matches!(
-                    there.anchor,
-                    Some(ThreadAnchor::Markdown { mark_id, .. }) if mark_id == input.mark_id
-                );
-                return if same_mark {
-                    Ok(there)
-                } else {
-                    Err(MessageError::NotFound)
-                };
+                return self.moved_thread(&to, root_id, input.mark_id).await;
             }
             thread => thread?,
         };
+        // Owning a document lets its owner delete every discussion in it, so
+        // moving one there must not hand out that right over other people's.
+        if from != to
+            && can_moderate(target.entity_permission())
+            && !can_moderate(access.entity_permission())
+            && thread.user_id != actor.as_ref()
+        {
+            return Err(MessageError::Forbidden);
+        }
         if !matches!(thread.anchor, None | Some(ThreadAnchor::Markdown { .. })) {
             return Err(MessageError::Invalid(
                 "only Markdown discussions can move with their text",
@@ -835,7 +835,13 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
             mark_id: input.mark_id,
             marked_text: input.marked_text.as_deref().and_then(marked_text_snapshot),
         };
-        let state = self.repo.move_thread(&from, &to, root_id, anchor).await?;
+        let state = match self.repo.move_thread(&from, &to, root_id, anchor).await {
+            // The same move, sent twice, waited for the first to finish.
+            Err(MessageError::NotFound) if from != to => {
+                return self.moved_thread(&to, root_id, input.mark_id).await;
+            }
+            state => state?,
+        };
         if from != to {
             // For whoever has the old document open, the discussion is gone.
             self.publish(MessageEvent {
@@ -861,6 +867,20 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
         })
         .await;
         Ok(state)
+    }
+
+    /// A discussion an earlier, identical move already placed on `mark_id`.
+    async fn moved_thread(
+        &self,
+        parent: &MessageParent,
+        root_id: Uuid,
+        mark_id: Uuid,
+    ) -> Result<ThreadState, MessageError> {
+        let thread = self.active_thread(parent, root_id).await?;
+        match thread.anchor {
+            Some(ThreadAnchor::Markdown { mark_id: there, .. }) if there == mark_id => Ok(thread),
+            _ => Err(MessageError::NotFound),
+        }
     }
 
     /// Explicitly delete a discussion, including all its replies.

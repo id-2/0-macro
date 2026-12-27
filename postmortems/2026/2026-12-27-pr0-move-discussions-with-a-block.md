@@ -9,8 +9,8 @@ crates:
   - "web"
   - "sdk"
 paths:
-  - "apps/web/src/features/block-md/component/block-discussions.ts"
   - "apps/web/src/features/block-md/component/block-move.ts"
+  - "apps/web/src/lib/queries/messages/marked-discussions.ts"
   - "apps/web/src/lib/queries/messages/sync.ts"
   - "crates/comms/messages/core/src/service.rs"
   - "crates/comms/messages/inbound/src/axum_router.rs"
@@ -46,6 +46,9 @@ always sets the anchor, because the detach runs in no fixed order with it. The
 editor reads the block's discussions before taking the block, moves them once
 the other document has accepted it, and puts them back on their text when the
 block comes back. A discussion that also marks text outside the block stays.
+So does another person's discussion when an editor moves the block to a
+document of their own: its owner may delete any discussion, and a move must not
+hand out that right.
 
 Notifications sent earlier, and copied comment links that name the old
 document, still open the old document.
@@ -57,7 +60,7 @@ Running the document acceptance scenarios in the app against a local stack.
 ## Prevention
 
 `thread_moves` tests in the messages service and repository, and
-`block-discussions.test.ts` over the whole move, including a failed one.
+`block-move-discussions.test.ts` over the whole move, including a failed one.
 
 ## Prior art
 

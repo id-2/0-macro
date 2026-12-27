@@ -2,6 +2,11 @@ import { loadMarkdownDocument } from '@app/features/block-md/queries/markdown-do
 import { $collectNestedGroup } from '@core/component/LexicalMarkdown/plugins/draggable-block/draggableBlockPlugin';
 import { isStateEmpty } from '@core/component/LexicalMarkdown/utils';
 import { $createListNode, $isListItemNode, $isListNode } from '@lexical/list';
+import {
+  fetchDiscussionsOnMarks,
+  type MarkedDiscussion,
+  placeDiscussions,
+} from '@queries/messages/marked-discussions';
 import { LoroManager } from '@rox-one/collaboration/collab/manager';
 import type {
   InitialSync,
@@ -10,6 +15,7 @@ import type {
 } from '@rox-one/collaboration/collab/source';
 import {
   $getId,
+  $isCommentNode,
   $updateAllNodeIds,
   type NodeIdMappings,
   NodeReplacements,
@@ -17,6 +23,7 @@ import {
   SupportedNodeTypes,
 } from '@rox-one/lexical-core';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { storageServiceClient } from '@service-storage/client';
 import {
   $getNodeByKey,
@@ -34,12 +41,6 @@ import {
   type SerializedLexicalNode,
 } from 'lexical';
 import type { ResultAsync } from 'neverthrow';
-import {
-  $commentMarkIds,
-  fetchDiscussionsOnMarks,
-  type MarkedDiscussion,
-  placeDiscussions,
-} from './block-discussions';
 
 /** A node with its children, ids and properties, as JSON. */
 function $serialize(node: LexicalNode): SerializedLexicalNode {
@@ -49,6 +50,13 @@ function $serialize(node: LexicalNode): SerializedLexicalNode {
     children: node.getChildren().map($serialize),
   };
   return json;
+}
+
+/** Ids of the saved comment marks in and under a node. */
+function $commentMarkIds(node: LexicalNode): string[] {
+  if (!$isElementNode(node)) return [];
+  const own = $isCommentNode(node) && !node.getIsDraft() ? node.getIDs() : [];
+  return [...own, ...node.getChildren().flatMap($commentMarkIds)];
 }
 
 /** The nodes a move takes: a top-level block, or a top-level list's item
@@ -363,6 +371,13 @@ export type MoveOutcome =
   /** Failed, and the block could not be put back: here is its text. */
   | { lost: string };
 
+type MoveOptions = {
+  editor: LexicalEditor;
+  documentId: string;
+  key: NodeKey;
+  toDocumentId: string;
+};
+
 /**
  * Move a block, with what is nested under it, to the end of another markdown
  * document, keeping its ids, properties and objects. The block leaves this
@@ -370,12 +385,25 @@ export type MoveOutcome =
  * lost, and comes back if the other document does not accept it. Its
  * permanent links and the discussions on its text follow it.
  */
-export async function moveBlockToDocument(options: {
-  editor: LexicalEditor;
-  documentId: string;
-  key: NodeKey;
-  toDocumentId: string;
-}): Promise<MoveOutcome> {
+export function moveBlockToDocument(
+  options: MoveOptions
+): Promise<MoveOutcome> {
+  return Telemetry.span('document.block.move', async (span) => {
+    span.setAttr('document.id', options.documentId);
+    span.setAttr('document.target_id', options.toDocumentId);
+    const outcome = await moveBlock(options, span);
+    span.setAttr(
+      'move.outcome',
+      typeof outcome === 'string' ? outcome : 'lost'
+    );
+    return outcome;
+  });
+}
+
+async function moveBlock(
+  options: MoveOptions,
+  span: Span
+): Promise<MoveOutcome> {
   const { editor, documentId, key, toDocumentId } = options;
   const movable = editor.getEditorState().read(() => {
     const node = $getNodeByKey(key);
@@ -384,7 +412,7 @@ export async function moveBlockToDocument(options: {
   if (!movable) return 'missing';
   let target: Awaited<ReturnType<typeof loadMarkdownDocument>>;
   try {
-    target = await loadMarkdownDocument(toDocumentId);
+    target = await loadMarkdownDocument(toDocumentId, span);
   } catch {
     return 'failed';
   }
@@ -397,7 +425,8 @@ export async function moveBlockToDocument(options: {
     });
     let discussions: MarkedDiscussion[];
     try {
-      discussions = await fetchDiscussionsOnMarks(documentId, marked);
+      discussions = await fetchDiscussionsOnMarks(documentId, marked, span);
+      span.setAttr('move.discussions', discussions.length);
     } catch {
       return 'failed';
     }
@@ -427,20 +456,22 @@ export async function moveBlockToDocument(options: {
         // back as a peer either.
         return { lost: serializedText(moved.block) };
       }
-      await placeDiscussions(discussions, documentId, documentId);
+      await placeDiscussions(discussions, documentId, documentId, span);
       return 'failed';
     }
     const pairs = new Map(placed.itemIds).set(moved.nodeId, placed.nodeId);
     const [discussionsMoved, results] = await Promise.all([
-      placeDiscussions(discussions, documentId, toDocumentId),
+      placeDiscussions(discussions, documentId, toDocumentId, span),
       Promise.all(
         [...pairs].map(([nodeId, toNodeId]) =>
-          storageServiceClient.moveDocumentObject({
-            documentId,
-            nodeId,
-            toDocumentId,
-            toNodeId,
-          })
+          span.run(() =>
+            storageServiceClient.moveDocumentObject({
+              documentId,
+              nodeId,
+              toDocumentId,
+              toNodeId,
+            })
+          )
         )
       ),
     ]);

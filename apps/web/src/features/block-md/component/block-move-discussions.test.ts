@@ -20,23 +20,32 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   moveThread: vi.fn(),
-  moveDocumentObject: vi.fn(),
-  applyThreadState: vi.fn(),
-  invalidateMessageTimeline: vi.fn(),
   pushUpdate: vi.fn(),
 }));
-vi.mock('@service-storage/messages', () => ({
-  entityMessagesClient: { list: mocks.list, moveThread: mocks.moveThread },
-}));
-vi.mock('@service-storage/client', () => ({
-  storageServiceClient: { moveDocumentObject: mocks.moveDocumentObject },
-}));
-vi.mock('@queries/messages/sync', () => ({
-  applyThreadState: mocks.applyThreadState,
-}));
-vi.mock('@queries/messages/timeline', () => ({
-  invalidateMessageTimeline: mocks.invalidateMessageTimeline,
-}));
+vi.mock('@core/util/fetchWithToken', async (importOriginal) => {
+  const { okAsync, errAsync } = await import('neverthrow');
+  return {
+    ...(await importOriginal<object>()),
+    fetchWithToken: async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      try {
+        if (path.includes('/objects/')) return okAsync({ object: null });
+        const thread = path.match(
+          /\/messages\/document\/from\/threads\/(.+)\/move$/
+        );
+        if (thread)
+          return okAsync(
+            await mocks.moveThread(thread[1], JSON.parse(String(init?.body)))
+          );
+        if (path.endsWith('/messages/document/from'))
+          return okAsync(await mocks.list());
+      } catch {
+        return errAsync([{ code: 'NETWORK_ERROR', message: 'offline' }]);
+      }
+      throw new Error(`Unexpected request: ${path}`);
+    },
+  };
+});
 vi.mock('@app/features/block-md/queries/markdown-document', () => ({
   loadMarkdownDocument: async (documentId: string) => {
     const empty = createLoroDoc();
@@ -50,9 +59,21 @@ vi.mock('@app/features/block-md/queries/markdown-document', () => ({
   },
 }));
 
+import { queryClient } from '@queries/client';
+import {
+  getMessageTimelineQueryKey,
+  type MessageTimelineData,
+} from '@queries/messages/timeline';
 import { moveBlockToDocument } from './block-move';
 
 const time = '2026-12-01T00:00:00Z';
+const threadState = (root_id: string) => ({
+  root_id,
+  user_id: 'macro|a@example.com',
+  created_at: time,
+  updated_at: time,
+  resolved: false,
+});
 const root = (rootId: string, markId: string | null) => ({
   state: {
     root_id: rootId,
@@ -113,16 +134,51 @@ const moveFirst = (editor: LexicalEditor) =>
     toDocumentId: 'to',
   });
 
-const from = { type: 'document', id: 'from' };
+const timeline = (id: string) =>
+  getMessageTimelineQueryKey({ type: 'document', id }, null);
+
+/** A cached conversation list, as an open document has. */
+function cacheTimeline(id: string, ...rootIds: string[]) {
+  queryClient.setQueryData<MessageTimelineData>(timeline(id), {
+    pageParams: [null],
+    pages: [
+      {
+        entries: rootIds.map((rootId) => ({
+          type: 'message' as const,
+          message: {
+            id: rootId,
+            parent: { type: 'document', id },
+            sender_id: 'macro|a@example.com',
+            content: 'Comment',
+            created_at: time,
+            updated_at: time,
+            mentions: [],
+            attachments: [],
+            reactions: [],
+            state: threadState(rootId),
+            thread: { reply_count: 0, latest_reply_at: null, preview: [] },
+          },
+        })),
+        next_cursor: null,
+        previous_cursor: null,
+      },
+    ],
+  });
+}
+
+const cachedState = (id: string) => {
+  const entry = queryClient.getQueryData<MessageTimelineData>(timeline(id))
+    ?.pages[0]?.entries[0];
+  return entry?.type === 'message' ? entry.message.state : undefined;
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
+  queryClient.clear();
   mocks.pushUpdate.mockResolvedValue(true);
-  mocks.moveDocumentObject.mockResolvedValue({ isOk: () => true });
-  mocks.moveThread.mockImplementation(async (_, rootId) => ({
-    root_id: rootId,
-    updated_at: time,
-  }));
+  mocks.moveThread.mockImplementation(async (rootId: string) =>
+    threadState(rootId)
+  );
 });
 
 describe('moving a block with discussions', () => {
@@ -133,24 +189,20 @@ describe('moving a block with discussions', () => {
         next_cursor: { id: 'next' },
       })
       .mockResolvedValueOnce({ items: [root('mine', 'mark-a')] });
+    cacheTimeline('from', 'mine');
+    cacheTimeline('to');
 
     const outcome = await moveFirst(documentWith('mark-a', 'mark-b'));
 
     expect(outcome).toBe('moved');
-    expect(mocks.moveThread).toHaveBeenCalledExactlyOnceWith(from, 'mine', {
+    expect(mocks.moveThread).toHaveBeenCalledExactlyOnceWith('mine', {
       document_id: 'to',
       mark_id: 'mark-a',
       marked_text: 'text of mark-a',
     });
     // The old document drops it at once and the new one reads it.
-    expect(mocks.applyThreadState).toHaveBeenCalledExactlyOnceWith(
-      from,
-      expect.objectContaining({ root_id: 'mine', deleted_at: time })
-    );
-    expect(mocks.invalidateMessageTimeline).toHaveBeenCalledWith({
-      type: 'document',
-      id: 'to',
-    });
+    expect(cachedState('from')?.deleted_at).toBe(time);
+    expect(queryClient.getQueryState(timeline('to'))?.isInvalidated).toBe(true);
   });
 
   it('leaves a discussion that also marks text outside the block', async () => {
@@ -165,6 +217,7 @@ describe('moving a block with discussions', () => {
   it('puts discussions back on the text when the block comes back', async () => {
     mocks.list.mockResolvedValue({ items: [root('mine', 'mark-a')] });
     mocks.pushUpdate.mockResolvedValue(false);
+    cacheTimeline('from', 'mine');
     const editor = documentWith('mark-a', 'mark-b');
     const before = textOf(editor);
 
@@ -173,11 +226,10 @@ describe('moving a block with discussions', () => {
     expect(outcome).toBe('failed');
     expect(textOf(editor)).toBe(before);
     expect(mocks.moveThread).toHaveBeenCalledExactlyOnceWith(
-      from,
       'mine',
       expect.objectContaining({ document_id: 'from', mark_id: 'mark-a' })
     );
-    expect(mocks.applyThreadState.mock.calls[0]![1].deleted_at).toBeUndefined();
+    expect(cachedState('from')?.deleted_at).toBeUndefined();
   });
 
   it('touches nothing when the discussions cannot be read', async () => {
@@ -194,12 +246,13 @@ describe('moving a block with discussions', () => {
   it('retries once, then says a discussion stayed', async () => {
     mocks.list.mockResolvedValue({ items: [root('mine', 'mark-a')] });
     mocks.moveThread.mockRejectedValue(new Error('offline'));
+    cacheTimeline('from', 'mine');
 
     expect(await moveFirst(documentWith('mark-a', 'mark-b'))).toBe(
       'discussion-failed'
     );
 
     expect(mocks.moveThread).toHaveBeenCalledTimes(2);
-    expect(mocks.applyThreadState).not.toHaveBeenCalled();
+    expect(cachedState('from')?.deleted_at).toBeUndefined();
   });
 });

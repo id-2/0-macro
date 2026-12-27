@@ -143,3 +143,35 @@ async fn discussions_on_pdf_annotations_do_not_move_with_text() {
         .await;
     assert!(matches!(result, Err(MessageError::Invalid(_))));
 }
+
+#[tokio::test]
+async fn moving_never_hands_out_the_right_to_delete_other_peoples_discussions() {
+    use AccessLevel::{Edit, Owner};
+    const AUTHOR: &str = "macro|author@example.com";
+    for (user, from, to, allowed) in [
+        // An editor would own the discussion in their own document.
+        (EDITOR, Edit, Owner, false),
+        // These could already delete it, or still cannot.
+        (AUTHOR, Edit, Owner, true),
+        (EDITOR, Owner, Owner, true),
+        (EDITOR, Edit, Edit, true),
+    ] {
+        let repo = fixture();
+        let events = Events::default();
+        let service = MessageService::new(repo.clone(), events.clone());
+        let result = service
+            .move_thread(
+                access(user, "doc", from),
+                access(user, "other", to),
+                repo.state.root_id,
+                to_other(2),
+            )
+            .await;
+        if allowed {
+            assert!(result.is_ok(), "{user} {from:?} {to:?}");
+        } else {
+            assert!(matches!(result, Err(MessageError::Forbidden)));
+            assert!(events.0.lock().unwrap().is_empty());
+        }
+    }
+}
