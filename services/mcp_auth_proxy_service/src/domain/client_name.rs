@@ -8,7 +8,7 @@
 mod test;
 
 use bot_id::{
-    ROX_AI_HANDLE, ROX_AI_NAME, ROX_CODER_NAME, ROX_NEW_HANDLE, ROX_SYSTEM_HANDLE, ROX_SYSTEM_NAME,
+    ROX_AI_HANDLE, ROX_AI_LEGACY_HANDLE, ROX_AI_NAME, ROX_CODER_NAME, ROX_NEW_HANDLE, ROX_SYSTEM_HANDLE, ROX_SYSTEM_NAME,
 };
 
 /// The longest name a client keeps.
@@ -26,6 +26,7 @@ const ALLOWED_PUNCTUATION: &[char] = &['-', '_', '.', ',', ':', '(', ')', '&', '
 const RESERVED_NAMES: &[&str] = &[
     ROX_AI_NAME,
     ROX_AI_HANDLE,
+    ROX_AI_LEGACY_HANDLE,
     ROX_NEW_HANDLE,
     ROX_CODER_NAME,
     ROX_SYSTEM_NAME,

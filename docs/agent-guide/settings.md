@@ -1141,7 +1141,7 @@ summary, and `Show` action, without an empty card beneath it. `Show` reveals the
 settings; `Hide` collapses them again and preserves the selected options.
 Under `Advanced`, `Answering a mention` chooses between `Coding agent` (a
 channel mention is answered with a magic chip that opens into the live session)
-and `Chat agent` (the agent replies in the thread, like `@macro`). It is the
+and `Chat agent` (the agent replies in the thread, like `@rox`). It is the
 agent's own setting and always saved: a new form starts from the selected runtime
 - Macro's in-memory runtime as chat, every other runtime as coding - and picking a
 different runtime resets it to that default, but only the saved choice counts.

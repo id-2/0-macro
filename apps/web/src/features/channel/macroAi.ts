@@ -25,11 +25,11 @@ export { isMacroNewId } from '@core/constant/macroNew';
  * The single synthetic [`IUser`] entry for Macro in the channel `@`-mention
  * typeahead. The mention rides the existing user-mention machinery and is
  * re-tagged as a bot mention at send time (see `authoredMentions`). `email` is set
- * to the display name so the typeahead shows just "Macro". The id uses the
+ * to the display name so the typeahead shows just "Rox". The id uses the
  * canonical `bot|<uuid>` principal form so persisted mention content matches
  * bot sender/participant ids.
  *
- * `@macro` opens an agent session.
+ * `@rox` opens an agent session.
  */
 export function macroMentionUser(): IUser {
   return {
