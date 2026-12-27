@@ -1,6 +1,7 @@
 import { Button } from '@ui/components/Button';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import type { OwnerReason } from './client';
+import { ReasonSelect } from './controls';
 import {
   type CommandDraft,
   CommandRunner,
@@ -11,12 +12,15 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
-
+import { PolicyBuilder } from './PolicyBuilder';
 import {
-  PolicyBuilder,
+  comparePolicies,
+  describeRule,
+  levelName,
   type PolicyDocument,
   type PolicyRule,
-} from './PolicyBuilder';
+} from './policy-rules';
+import { formatCount, OwnerNumber, OwnerSource, OwnerTime } from './present';
 
 type PolicyRead = {
   version?: number;
@@ -43,48 +47,132 @@ type PolicyRead = {
 
 function RulesTable(props: {
   rules: PolicyRule[] | undefined;
-  caption: string;
+  emptyLabel: string;
 }) {
   return (
     <Show
       when={(props.rules ?? []).length > 0}
-      fallback={<OwnerEmpty label={`Пусто: ${props.caption} — правил нет`} />}
+      fallback={<OwnerEmpty label={props.emptyLabel} />}
     >
-      <table class="owner-table">
-        <thead>
-          <tr>
-            <th>Правило</th>
-            <th>Уровень</th>
-            <th>Субъект</th>
-            <th>Эффект</th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={props.rules ?? []}>
-            {(rule) => (
-              <tr>
-                <td>
-                  <code>{rule.id ?? '—'}</code>
-                </td>
-                <td>{rule.level ?? <OwnerUnknown />}</td>
-                <td>{rule.account_id ?? rule.subject ?? <OwnerUnknown />}</td>
-                <td>
-                  {rule.access ??
-                    (typeof rule.effect === 'string'
-                      ? rule.effect
-                      : undefined) ??
-                    (rule.limits?.length ? (
-                      `Ограничений: ${rule.limits.length}`
-                    ) : (
-                      <OwnerUnknown note="Нет явного эффекта доступа" />
-                    ))}
-                </td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
+      <div class="owner-table-scroll">
+        <table class="owner-table">
+          <thead>
+            <tr>
+              <th>Правило</th>
+              <th>Уровень</th>
+              <th>К кому относится</th>
+              <th>Что задаёт</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.rules ?? []}>
+              {(rule) => (
+                <tr>
+                  <td>{rule.id ?? <OwnerUnknown label="без имени" />}</td>
+                  <td>
+                    {rule.level ? levelName(rule.level) : <OwnerUnknown />}
+                  </td>
+                  <td>{rule.account_id ?? rule.subject ?? <OwnerUnknown />}</td>
+                  <td>
+                    <RuleEffects rule={rule} />
+                  </td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </div>
     </Show>
+  );
+}
+
+function RuleEffects(props: { rule: PolicyRule }) {
+  return (
+    <For
+      each={describeRule(props.rule)}
+      fallback={<OwnerUnknown label="Эффект не указан" />}
+    >
+      {(effect) => <div>{effect}</div>}
+    </For>
+  );
+}
+
+/** Rule by rule difference between two versions of the policy. */
+function PolicyDifference(props: {
+  before: PolicyDocument;
+  after: PolicyDocument;
+  sameLabel: string;
+}) {
+  const difference = createMemo(() =>
+    comparePolicies(props.before, props.after)
+  );
+  const rows = createMemo(() => [
+    ...difference().added.map((rule) => ({
+      kind: 'Добавлено',
+      before: undefined,
+      after: rule,
+    })),
+    ...difference().changed.map(({ before, after }) => ({
+      kind: 'Изменено',
+      before,
+      after,
+    })),
+    ...difference().removed.map((rule) => ({
+      kind: 'Убрано',
+      before: rule,
+      after: undefined,
+    })),
+  ]);
+  return (
+    <>
+      <Show
+        when={rows().length > 0}
+        fallback={
+          <Show when={!difference().otherParts}>
+            <OwnerEmpty label={props.sameLabel} />
+          </Show>
+        }
+      >
+        <div class="owner-table-scroll">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Правило</th>
+                <th>Разница</th>
+                <th>Было</th>
+                <th>Станет</th>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={rows()}>
+                {(row) => (
+                  <tr>
+                    <td>{(row.after ?? row.before)?.id}</td>
+                    <td>{row.kind}</td>
+                    <td>
+                      <Show when={row.before} fallback="Правила нет">
+                        {(rule) => <RuleEffects rule={rule()} />}
+                      </Show>
+                    </td>
+                    <td>
+                      <Show when={row.after} fallback="Правила не будет">
+                        {(rule) => <RuleEffects rule={rule()} />}
+                      </Show>
+                    </td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </div>
+      </Show>
+      <Show when={difference().otherParts}>
+        <p class="owner-note">
+          Отличаются также модели, группы или часовой пояс. Их видно в режиме
+          JSON.
+        </p>
+      </Show>
+    </>
   );
 }
 
@@ -108,11 +196,11 @@ export function Limits() {
   const [draftText, setDraftText] = createSignal('');
   const [mode, setMode] = createSignal<'visual' | 'json'>('visual');
   const [base, setBase] = createSignal<{ version: number; revision: number }>();
-  let lastSaved = false;
+  const [saved, setSaved] = createSignal(false);
 
   const head = createMemo(() => result.data());
-  const liveRules = createMemo(() => head()?.live?.rules);
-  const draftRules = createMemo(() => head()?.draft?.rules);
+  const serverDraft = () => head()?.draft ?? undefined;
+  const unsaved = () => base() !== undefined && !saved();
 
   const version = createMemo(
     () => head()?.version ?? head()?.current_version ?? 0
@@ -145,9 +233,8 @@ export function Limits() {
     }
   });
   const editDocument = (value: string) => {
-    if (!base() || lastSaved)
-      setBase({ version: version(), revision: revision() });
-    lastSaved = false;
+    if (!unsaved()) setBase({ version: version(), revision: revision() });
+    setSaved(false);
     setDraftText(value);
   };
 
@@ -191,8 +278,8 @@ export function Limits() {
 
   const publishDraft = createMemo<CommandDraft>(() => ({
     label: 'Опубликовать черновик',
-    supported: head()?.draft !== null && head()?.draft !== undefined,
-    unsupportedReason: 'Черновика нет: публиковать нечего',
+    supported: serverDraft() !== undefined,
+    unsupportedReason: 'Сначала сохраните черновик: публиковать пока нечего',
     command: {
       command_id: '',
       reason: reason(),
@@ -209,8 +296,12 @@ export function Limits() {
   }));
 
   return (
-    <section aria-label="Правила" class="owner-section">
-      <h2>Правила</h2>
+    <section aria-label="Правила" class="owner-section owner-stack">
+      <h2>Правила доступа</h2>
+      <p class="owner-note">
+        Правила задают, какие модели доступны и какие пределы действуют для
+        тарифов, групп, людей и ключей.
+      </p>
       <Show
         when={!result.loading()}
         fallback={<OwnerLoading label="Загружаю правила…" />}
@@ -221,44 +312,60 @@ export function Limits() {
             <OwnerErrorView error={result.error()!} onRetry={result.refetch} />
           }
         >
-          <dl class="owner-kv">
-            <div>
-              <dt>Версия</dt>
-              <dd>{head()?.version ?? <OwnerUnknown />}</dd>
-            </div>
-            <div>
-              <dt>Текущая версия</dt>
-              <dd>{head()?.current_version ?? <OwnerUnknown />}</dd>
-            </div>
-            <div>
-              <dt>Ревизия</dt>
-              <dd>{head()?.revision ?? <OwnerUnknown />}</dd>
-            </div>
-          </dl>
+          <ol class="owner-steps" aria-label="Как изменить правила">
+            <li>
+              <strong>1. Правка</strong>
+              <span>
+                {unsaved()
+                  ? 'Есть несохранённые правки, они только в этом окне'
+                  : 'Несохранённых правок нет'}
+              </span>
+            </li>
+            <li>
+              <strong>2. Проверка и сохранение</strong>
+              <span>
+                <Show
+                  when={serverDraft()}
+                  fallback="Сохранённого черновика нет"
+                >
+                  Черновик сохранён на сервере
+                  <Show when={head()?.comparison}>
+                    {(comparison) => (
+                      <>
+                        . Затронет аккаунтов:{' '}
+                        <OwnerNumber value={comparison().affected_accounts} />,
+                        противоречий:{' '}
+                        <OwnerNumber value={comparison().conflicts} />
+                      </>
+                    )}
+                  </Show>
+                </Show>
+              </span>
+            </li>
+            <li>
+              <strong>3. Публикация</strong>
+              <span>
+                Действует версия {head()?.current_version ?? <OwnerUnknown />}
+                <OwnerSource value={`ревизия ${revision()}`} />
+              </span>
+            </li>
+          </ol>
           <h3>Действующие правила</h3>
-          <RulesTable rules={liveRules()} caption="действующие правила" />
-          <h3>Черновик</h3>
-          <Show
-            when={head()?.draft !== null && head()?.draft !== undefined}
-            fallback={<OwnerEmpty label="Пусто: черновика нет" />}
-          >
-            <RulesTable rules={draftRules()} caption="черновик" />
-            <Show when={head()?.comparison}>
-              {(comparison) => (
-                <dl class="owner-kv">
-                  <div>
-                    <dt>Затронуто учёток</dt>
-                    <dd>
-                      {comparison().affected_accounts ?? <OwnerUnknown />}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Конфликты</dt>
-                    <dd>{comparison().conflicts ?? <OwnerUnknown />}</dd>
-                  </div>
-                </dl>
-              )}
-            </Show>
+          <RulesTable
+            rules={head()?.live?.rules}
+            emptyLabel="Правил пока нет"
+          />
+          <Show when={serverDraft()}>
+            {(draft) => (
+              <>
+                <h3>Что изменит сохранённый черновик</h3>
+                <PolicyDifference
+                  before={head()?.live ?? {}}
+                  after={draft()}
+                  sameLabel="Черновик совпадает с действующими правилами"
+                />
+              </>
+            )}
           </Show>
           <h3>Изменить черновик</h3>
           <div
@@ -315,29 +422,43 @@ export function Limits() {
               )}
             </Show>
           </Show>
-          <div class="owner-form">
-            <label>
-              Основание
-              <select
-                aria-label="Основание команды"
-                value={reason()}
-                onChange={(event) =>
-                  setReason(event.currentTarget.value as OwnerReason)
-                }
-              >
-                <option value="policy_change">policy_change</option>
-                <option value="entitlement_change">entitlement_change</option>
-                <option value="security_review">security_review</option>
-                <option value="access_review">access_review</option>
-              </select>
-            </label>
+          <Show when={unsaved() && parsed()}>
+            {(edited) => (
+              <>
+                <h4>Ваши правки</h4>
+                <PolicyDifference
+                  before={originalDocument()}
+                  after={edited()}
+                  sameLabel="Правки ничего не меняют"
+                />
+              </>
+            )}
+          </Show>
+          <div class="owner-form owner-form-grid">
+            <ReasonSelect value={reason()} onChange={setReason} />
           </div>
+          <Show when={unsaved()}>
+            <div class="owner-row-actions">
+              <button
+                type="button"
+                class="owner-btn"
+                onClick={() => setBase(undefined)}
+              >
+                Отказаться от правок
+              </button>
+            </div>
+          </Show>
+          <Show when={!draftCommand()}>
+            <p class="owner-note">
+              Кнопка сохранения появится, когда вы что-нибудь измените.
+            </p>
+          </Show>
           <Show when={draftCommand()}>
             {(draft) => (
               <CommandRunner
                 draft={draft}
                 onApplied={() => {
-                  lastSaved = true;
+                  setSaved(true);
                   result.refetch();
                 }}
               />
@@ -352,32 +473,22 @@ export function Limits() {
           <h3>История версий</h3>
           <Show
             when={(head()?.history ?? []).length > 0}
-            fallback={<OwnerEmpty label="Пусто: истории версий нет" />}
+            fallback={<OwnerEmpty label="Опубликованных версий ещё нет" />}
           >
-            <table class="owner-table">
-              <thead>
-                <tr>
-                  <th>Версия</th>
-                  <th>Ревизия</th>
-                  <th>Опубликована</th>
-                  <th>Откат</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                <For each={head()?.history ?? []}>
-                  {(entry) => (
-                    <RollbackRow
-                      entry={entry}
-                      currentVersion={head()?.current_version ?? 0}
-                      revision={revision()}
-                      reason={reason()}
-                      onApplied={result.refetch}
-                    />
-                  )}
-                </For>
-              </tbody>
-            </table>
+            <div class="owner-stack">
+              <For each={head()?.history ?? []}>
+                {(entry) => (
+                  <VersionCard
+                    entry={entry}
+                    live={head()?.live ?? {}}
+                    currentVersion={head()?.current_version ?? 0}
+                    revision={revision()}
+                    reason={reason()}
+                    onApplied={result.refetch}
+                  />
+                )}
+              </For>
+            </div>
           </Show>
         </Show>
       </Show>
@@ -385,7 +496,8 @@ export function Limits() {
   );
 }
 
-function RollbackRow(props: {
+function VersionCard(props: {
+  live: PolicyDocument;
   entry: {
     version?: number;
     revision?: number;
@@ -421,15 +533,68 @@ function RollbackRow(props: {
       },
     },
   }));
+  const isCurrent = () => target() === props.currentVersion;
   return (
-    <tr>
-      <td>{props.entry.version ?? <OwnerUnknown />}</td>
-      <td>{props.entry.revision ?? <OwnerUnknown />}</td>
-      <td>{props.entry.published_at ?? <OwnerUnknown />}</td>
-      <td>{props.entry.rollback_of ?? '—'}</td>
-      <td>
-        <CommandRunner draft={draft} onApplied={props.onApplied} compact />
-      </td>
-    </tr>
+    <article class="owner-card owner-stack">
+      <div class="owner-card-head">
+        <h4>
+          Версия {props.entry.version ?? <OwnerUnknown />}
+          <Show when={isCurrent()}>
+            {' '}
+            <span class="owner-badge owner-badge-ok">Действует</span>
+          </Show>
+        </h4>
+        <span class="owner-note">
+          опубликована <OwnerTime value={props.entry.published_at} />
+          <Show when={props.entry.rollback_of}>
+            {(version) => <> · повторяет версию {formatCount(version())}</>}
+          </Show>
+        </span>
+      </div>
+      <Show when={target() > 0 && !isCurrent()}>
+        <VersionDifference version={target()} live={props.live} />
+      </Show>
+      <CommandRunner draft={draft} onApplied={props.onApplied} compact />
+    </article>
+  );
+}
+
+/** What returning to an older version would change. */
+function VersionDifference(props: { version: number; live: PolicyDocument }) {
+  const owner = useOwnerAdmin();
+  const [asked, setAsked] = createSignal(false);
+  const old = useOwnerQuery<PolicyRead>(
+    () => (asked() ? `policy:version:${props.version}` : undefined),
+    async (ctx) =>
+      (await owner.client().readDomain(ctx, owner.csrf() ?? '', 'policy', {
+        version: props.version,
+        limit: 1,
+      })) as PolicyRead
+  );
+  return (
+    <Show
+      when={asked()}
+      fallback={
+        <button type="button" class="owner-btn" onClick={() => setAsked(true)}>
+          Сравнить с действующей
+        </button>
+      }
+    >
+      <Show when={old.loading()}>
+        <OwnerLoading label={`Загружаю версию ${props.version}…`} />
+      </Show>
+      <Show when={old.error()}>
+        {(error) => <OwnerErrorView error={error()} onRetry={old.refetch} />}
+      </Show>
+      <Show when={old.data()?.live}>
+        {(policy) => (
+          <PolicyDifference
+            before={props.live}
+            after={policy()}
+            sameLabel="Правила этой версии совпадают с действующими"
+          />
+        )}
+      </Show>
+    </Show>
   );
 }
