@@ -24,7 +24,7 @@ pub enum RolloutAllowlistError {
     #[error("COMPUTERS_ROLLOUT_ALLOWLIST must not be set in production")]
     Production,
     /// An entry is not a Macro user id.
-    #[error("COMPUTERS_ROLLOUT_ALLOWLIST entry {0} is not a Macro user id")]
+    #[error("COMPUTERS_ROLLOUT_ALLOWLIST entry {0} is not a Rox user id")]
     InvalidEntry(usize),
 }
 

@@ -115,7 +115,7 @@ async fn fable_unmapped_people_are_reported_without_losing_mapped_people_or_doub
     let warnings = store.warnings.lock().unwrap();
     let people: Vec<_> = warnings
         .iter()
-        .filter(|line| line.contains("Owner") && line.contains("matched to Macro"))
+        .filter(|line| line.contains("Owner") && line.contains("matched to Rox"))
         .collect();
     assert_eq!(
         people.len(),
@@ -124,7 +124,7 @@ async fn fable_unmapped_people_are_reported_without_losing_mapped_people_or_doub
     );
     assert_eq!(
         people[0].as_str(),
-        "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Macro users and were omitted."
+        "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Rox users and were omitted."
     );
     assert!(
         warnings

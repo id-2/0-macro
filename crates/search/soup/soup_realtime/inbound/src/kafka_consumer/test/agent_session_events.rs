@@ -28,7 +28,7 @@ fn lifecycle_event(event_type: &str, extra: serde_json::Value) -> AgentSessionLi
             "session_id": SESSION_ID,
             "session_name": "Fix the flaky test",
             "bot_id": "019a0000-0000-7000-8000-00000000b07a",
-            "bot_name": "Macro",
+            "bot_name": "Rox",
             "owner_id": "macro|owner@example.com",
             "origin": null,
             "audience": ["macro|owner@example.com", "macro|prompter@example.com"],

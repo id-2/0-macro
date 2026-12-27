@@ -92,7 +92,7 @@ fn loaded_authorization(agent: &FakeAgent) -> String {
             }
             _ => None,
         })
-        .expect("the session was loaded with Macro's MCP servers")
+        .expect("the session was loaded with Rox's MCP servers")
 }
 
 /// Release the session's actor, then prompt it again: it binds on the same

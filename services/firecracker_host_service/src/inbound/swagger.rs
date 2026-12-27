@@ -5,7 +5,7 @@ use utoipa::OpenApi;
 /// Every route of [`super::axum_router`].
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "Firecracker host agent", description = "Macro computers on Firecracker hosts."),
+    info(title = "Firecracker host agent", description = "Rox computers on Firecracker hosts."),
     paths(
         super::axum_router::host,
         super::axum_router::set_host_limits,

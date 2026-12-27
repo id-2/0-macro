@@ -199,7 +199,7 @@ class CallActivity : Activity() {
             setPadding(dp(24), dp(24), dp(24), dp(24)); tag = "incoming-call"
         }
         layout.addView(content, FrameLayout.LayoutParams(-1, -1))
-        content.addView(label("Incoming Macro call", 14f, colors.muted).apply { gravity = Gravity.CENTER },
+        content.addView(label("Incoming Rox call", 14f, colors.muted).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, -2))
         val identity = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER

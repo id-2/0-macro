@@ -45,7 +45,7 @@ const before = [
   running,
   macro,
   // Chips and cards come from the SDK's typed helpers, never typed tags.
-  `## Mentioning Macro items\n\n${chips}`,
+  `## Mentioning Rox items\n\n${chips}`,
   callsGuidance,
   browserGuidance,
   captchaGuidance,

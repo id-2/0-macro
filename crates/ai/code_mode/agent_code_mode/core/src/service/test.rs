@@ -128,7 +128,7 @@ impl ProgramExecutor for Executor {
         if request.source.contains("TYPE_ERROR") {
             return Err(code_execution_core::ExecutionFailure::new(
                 code_execution_core::FailureCode::Compile,
-                "The program wasn't run: it doesn't type-check against the Macro SDK.",
+                "The program wasn't run: it doesn't type-check against the Rox SDK.",
             )
             .into());
         }
@@ -206,7 +206,7 @@ async fn a_program_with_type_errors_stops_before_credentials() {
         record
             .error
             .unwrap()
-            .contains("doesn't type-check against the Macro SDK")
+            .contains("doesn't type-check against the Rox SDK")
     );
 }
 

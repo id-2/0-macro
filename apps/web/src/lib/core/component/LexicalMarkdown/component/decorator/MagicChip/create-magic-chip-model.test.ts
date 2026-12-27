@@ -703,7 +703,7 @@ describe('createMagicChipModel', () => {
             approvalId: 'a1',
             turn: 0,
             serverSlug: 'macro',
-            serverName: 'Macro',
+            serverName: 'Rox',
             toolName: 'GetThread',
             requestedBy: 'macro|bob@rox.one',
           },

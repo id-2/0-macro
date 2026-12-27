@@ -83,13 +83,13 @@ fn value_people_and_unsupported_counts_agree_at_one_and_two() {
         (
             1,
             "1 value of option \"New\" in \"Status\" was omitted:",
-            "1 person assignment in database “Work”, property “Owner”, could not be matched to Macro users and was omitted.",
+            "1 person assignment in database “Work”, property “Owner”, could not be matched to Rox users and was omitted.",
             "1 unsupported warning entry could not be displayed;",
         ),
         (
             2,
             "2 values of option \"New\" in \"Status\" were omitted:",
-            "2 people assignments in database “Work”, property “Owner”, could not be matched to Macro users and were omitted.",
+            "2 people assignments in database “Work”, property “Owner”, could not be matched to Rox users and were omitted.",
             "2 unsupported warning entries could not be displayed;",
         ),
     ] {

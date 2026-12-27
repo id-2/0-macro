@@ -47,7 +47,7 @@ mod test;
 const EVENT_NAMESPACE: Uuid = Uuid::from_u128(0x6c1e_4f0a_93d2_4b7e_8a55_0f3c_2d19_7e41);
 
 /// Readable stand-in for message shapes Macro does not import.
-const UNSUPPORTED_TEXT: &str = "Sent something Macro can't show yet";
+const UNSUPPORTED_TEXT: &str = "Sent something Rox can't show yet";
 
 /// What a whatsmeow event means for the account.
 #[derive(Debug)]

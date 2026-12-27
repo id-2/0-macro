@@ -253,7 +253,7 @@ export const firstMessage = ({
   const where =
     channel === undefined
       ? ''
-      : ` in Macro channel ${channel} (to post there after the call: \`bin/agent postMessage '${JSON.stringify({ channelId: channel, text: '<text>' })}'\`)`;
+      : ` in Rox channel ${channel} (to post there after the call: \`bin/agent postMessage '${JSON.stringify({ channelId: channel, text: '<text>' })}'\`)`;
   const why =
     placed === undefined
       ? ''
@@ -701,9 +701,9 @@ const callTools = ({
     piTool({
       name: 'place_call',
       description:
-        'Ring someone in Macro, once you are off this call. Who asked comes from the room, not from you.',
+        'Ring someone in Rox, once you are off this call. Who asked comes from the room, not from you.',
       shape: {
-        target: z.string().describe('Their Macro id or email.'),
+        target: z.string().describe('Their Rox id or email.'),
         reason: z
           .string()
           .describe(

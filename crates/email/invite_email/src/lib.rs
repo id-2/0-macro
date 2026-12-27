@@ -128,9 +128,9 @@ impl NotificationExtEmail for InviteToMacro {
             .sender_name
             .as_deref()
             .or(self.sender_email.as_deref())
-            .unwrap_or("A Macro user");
+            .unwrap_or("A Rox user");
         EmailContent::new(
-            format!("{} has invited you to join Macro", sender),
+            format!("{} has invited you to join Rox", sender),
             self.render()
                 .expect("InviteToMacro template render failed in format_email"),
         )
@@ -236,7 +236,7 @@ impl NotificationExtEmail for ChannelInviteMetadata {
     fn format_email(&self) -> EmailContent {
         let sender = self.sender_display();
         let subject = if self.is_direct_message {
-            format!("{sender} sent you a message on Macro")
+            format!("{sender} sent you a message on Rox")
         } else {
             format!("{sender} has invited you to join #{}", self.channel_name)
         };
@@ -414,13 +414,13 @@ impl InviteToTeamMetadata {
                 "Pro is included: {team} covers your seat, so you get every AI model and agent at no cost to you."
             ),
             InviteePlan::Free => format!(
-                "Free to join: there's nothing to pay. Accept the invite to start working with {team} in Macro."
+                "Free to join: there's nothing to pay. Accept the invite to start working with {team} in Rox."
             ),
         };
         let url = self.invite_url();
 
         format!(
-            "{inviter} invited you to the {team} team on Macro. Macro brings your documents, \
+            "{inviter} invited you to the {team} team on Rox. Rox brings your documents, \
              tasks, and conversations together in one place.\n\n\
              {plan}\n\n\
              Accept the invite by signing in or signing up with this email address:\n\
@@ -447,7 +447,7 @@ impl NotificationExtEmail for InviteToTeamMetadata {
     fn format_email(&self) -> EmailContent {
         EmailContent {
             subject: format!(
-                "{}{} invited you to join {} on Macro",
+                "{}{} invited you to join {} on Rox",
                 if self.reminder { "Reminder: " } else { "" },
                 self.inviter(),
                 self.team_name

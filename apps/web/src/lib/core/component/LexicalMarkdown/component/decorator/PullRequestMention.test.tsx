@@ -307,7 +307,7 @@ describe('opening a pull request', () => {
     expect(mocks.openExternalUrl).not.toHaveBeenCalled();
   });
 
-  it('opens an agent-written URL mention in its PR view once Macro has synced it', () => {
+  it('opens an agent-written URL mention in its PR view once Rox has synced it', () => {
     setResolved(pullRequest);
     render(() => <PullRequestMention id="" url={url} key="node" theme={{}} />);
 
@@ -320,7 +320,7 @@ describe('opening a pull request', () => {
     expect(mocks.openExternalUrl).not.toHaveBeenCalled();
   });
 
-  it('opens a mention Macro has not synced on GitHub', () => {
+  it('opens a mention Rox has not synced on GitHub', () => {
     render(() => <PullRequestMention id="" url={url} key="node" theme={{}} />);
 
     fireEvent.click(screen.getByText('macro-inc/macro#7956'));

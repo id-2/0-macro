@@ -188,7 +188,7 @@ fn notion(error: &NotionError) -> Failure {
             "Notion authentication is unavailable. Reconnect Notion and retry this import",
         ),
         NotionError::ConnectionUnavailable => Failure::RunWide(
-            "Macro couldn't use the Notion connection. Reconnect Notion and retry this import",
+            "Rox couldn't use the Notion connection. Reconnect Notion and retry this import",
         ),
         NotionError::RateLimited { .. } | NotionError::Upstream { status: 429, .. } => {
             Failure::RunWide("Notion rate limited the request; retry this import")

@@ -35,7 +35,7 @@ for (const provider of PROVIDERS) {
     // When this fails, a file over the provider's limit cannot be sent at
     // all: the upload to Macro fails, the link is not put into the message,
     // or the recipient gets a link to nothing.
-    test('is uploaded to Macro and sent as a link the recipient can open', async ({
+    test('is uploaded to Rox and sent as a link the recipient can open', async ({
       page,
       mailbox,
     }) => {
