@@ -137,6 +137,7 @@ export function SettingsPage(props: {
               {props.description}
             </p>
           </Show>
+          <Show when={props.signpost}>{props.signpost}</Show>
         </div>
         <Show when={props.actions}>
           <div class="max-w-full shrink-0 pt-1">{props.actions}</div>
