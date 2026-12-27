@@ -387,6 +387,7 @@ impl From<ChangeError> for Failure {
             ChangeError::Invalid => Self::Invalid,
             ChangeError::Conflict => Self::Conflict,
             ChangeError::Forbidden => Self::Forbidden,
+            ChangeError::LastOwner => Self::LastOwner,
             ChangeError::Missing => Self::Missing,
             ChangeError::Database(error) => error.into(),
         }
@@ -1179,7 +1180,7 @@ async fn is_admitted_owner(
         r#"SELECT lower(COALESCE(u.email, '')) AS email,
                   lower(COALESCE(h.normalized, '')) AS handle
            FROM account_user_links l
-           JOIN rox_user u ON u.id = l.rox_user_id
+           JOIN rox_user u ON u.id = l.rox_user_id AND u.signup_confirmed
            LEFT JOIN handles h ON h.account_id = l.account_id AND h.state = 'active'
            WHERE l.account_id = $1"#,
     )
@@ -1187,23 +1188,28 @@ async fn is_admitted_owner(
     .fetch_all(&mut *conn)
     .await?;
 
-    let mut emails: Vec<String> = Vec::new();
+    // A handle's address counts only for the addresses deployment configures: a
+    // grant in the table follows the account it was linked to, so claiming a
+    // granted address later gives nothing.
+    let mut login_emails: Vec<String> = Vec::new();
+    let mut handle_emails: Vec<String> = Vec::new();
     for row in rows {
         use sqlx::Row;
         let email: String = row.try_get("email")?;
-        if !email.is_empty() && !emails.contains(&email) {
-            emails.push(email);
+        if !email.is_empty() {
+            login_emails.push(email);
         }
         let handle: String = row.try_get("handle")?;
         if !handle.is_empty() {
-            let rox_email = format!("{handle}@rox.one");
-            if !emails.contains(&rox_email) {
-                emails.push(rox_email);
-            }
+            handle_emails.push(format!("{handle}@rox.one"));
         }
     }
 
-    if emails.iter().any(|e| state.owner_emails.contains(e)) {
+    if login_emails
+        .iter()
+        .chain(&handle_emails)
+        .any(|e| state.owner_emails.contains(e))
+    {
         return Ok(true);
     }
 
@@ -1221,11 +1227,12 @@ async fn is_admitted_owner(
                 "SELECT EXISTS(
                     SELECT 1 FROM owner_platform_admins
                     WHERE revoked_at IS NULL
-                      AND (account_id = $1 OR lower(email) = ANY($2))
+                      AND (account_id = $1
+                           OR (account_id IS NULL AND lower(email) = ANY($2)))
                 )",
             )
             .bind(actor_id)
-            .bind(&emails)
+            .bind(&login_emails)
             .fetch_one(&mut *conn)
             .await?;
             if admitted {

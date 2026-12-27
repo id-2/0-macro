@@ -550,6 +550,14 @@ export function describeOwnerError(error: unknown): {
         retryable: true,
       };
     }
+    if (typed.code === 'last_owner') {
+      return {
+        message:
+          'Нельзя убрать последнего владельца. Сначала назначьте другого, который уже входил в Rox.',
+        code: 'last_owner',
+        retryable: false,
+      };
+    }
     if (typed.status === 401 || typed.status === 403) {
       return {
         message: 'Доступ владельца не подтверждён. Раздел закрыт.',
