@@ -1709,6 +1709,7 @@ export * from './textPos.ts';
 export * from './themeColor.ts';
 export * from './threadAnchor.ts';
 export * from './threadChannelShare.ts';
+export * from './threadMove.ts';
 export * from './threadOrigin.ts';
 export * from './threadPatch.ts';
 export * from './threadState.ts';

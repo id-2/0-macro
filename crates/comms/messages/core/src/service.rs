@@ -786,6 +786,131 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
         Ok(state)
     }
 
+    /// Move a document discussion to the document its marked text moved to.
+    ///
+    /// Removing the text detaches the discussion on its own, in no fixed order
+    /// with this call, so the anchor is always set and never read back. Moving
+    /// it again to where it already is succeeds, so a lost answer can be retried.
+    #[tracing::instrument(err, skip_all, fields(%root_id, to = tracing::field::Empty))]
+    pub async fn move_thread(
+        &self,
+        access: EntityAccessReceipt<MessageWrite>,
+        target: EntityAccessReceipt<MessageWrite>,
+        root_id: Uuid,
+        input: ThreadMove,
+    ) -> Result<ThreadState, MessageError> {
+        let from = parent_from_receipt(&access)?;
+        let to = parent_from_receipt(&target)?;
+        let actor = actor_from_receipt(&access, &from)?;
+        tracing::Span::current().record("to", to.entity_id());
+        if !matches!(
+            (&from, &to),
+            (MessageParent::Document(_), MessageParent::Document(_))
+        ) {
+            return Err(MessageError::Invalid(
+                "only document discussions can move with their text",
+            ));
+        }
+        for receipt in [&access, &target] {
+            if !receipt.entity_permission().satisfies::<EditAccessLevel>() {
+                return Err(MessageError::Forbidden);
+            }
+        }
+        let place = MovePlace::parse(&input)?;
+        self.ensure_parent(&from).await?;
+        self.ensure_parent(&to).await?;
+        let thread = match self.active_thread(&from, root_id).await {
+            Err(MessageError::NotFound) if from != to => {
+                return self.moved_thread(&to, root_id, &place).await;
+            }
+            thread => thread?,
+        };
+        // Owning a document lets its owner delete every discussion in it, so
+        // moving one there must not hand out that right over other people's.
+        if from != to
+            && can_moderate(target.entity_permission())
+            && !can_moderate(access.entity_permission())
+            && thread.user_id != actor.as_ref()
+        {
+            return Err(MessageError::Forbidden);
+        }
+        let anchor = match (&place, thread.anchor) {
+            (MovePlace::Mark(mark_id), None | Some(ThreadAnchor::Markdown { .. })) => {
+                ThreadAnchor::Markdown {
+                    mark_id: *mark_id,
+                    marked_text: input.marked_text.as_deref().and_then(marked_text_snapshot),
+                }
+            }
+            (MovePlace::Block(block_id), Some(ThreadAnchor::MarkdownBlock { block_type, .. })) => {
+                ThreadAnchor::MarkdownBlock {
+                    block_id: block_id.clone(),
+                    block_type,
+                }
+            }
+            _ => {
+                return Err(MessageError::Invalid(
+                    "a discussion moves with the Markdown text or block it is on",
+                ));
+            }
+        };
+        let state = match self.repo.move_thread(&from, &to, root_id, anchor).await {
+            // The same move, sent twice, waited for the first to finish.
+            Err(MessageError::NotFound) if from != to => {
+                return self.moved_thread(&to, root_id, &place).await;
+            }
+            state => state?,
+        };
+        if from != to {
+            // For whoever has the old document open, the discussion is gone.
+            self.publish(MessageEvent {
+                parent: from,
+                actor: actor.as_ref().to_owned(),
+                nonce: input.nonce.clone(),
+                change: MessageChange::ThreadUpdated {
+                    state: ThreadState {
+                        deleted_at: Some(state.updated_at),
+                        ..state.clone()
+                    },
+                },
+            })
+            .await;
+        }
+        self.publish(MessageEvent {
+            parent: to,
+            actor: actor.as_ref().to_owned(),
+            nonce: input.nonce,
+            change: MessageChange::ThreadUpdated {
+                state: state.clone(),
+            },
+        })
+        .await;
+        Ok(state)
+    }
+
+    /// A discussion an earlier, identical move already placed there.
+    async fn moved_thread(
+        &self,
+        parent: &MessageParent,
+        root_id: Uuid,
+        place: &MovePlace,
+    ) -> Result<ThreadState, MessageError> {
+        let thread = self.active_thread(parent, root_id).await?;
+        let there = match (&thread.anchor, place) {
+            (Some(ThreadAnchor::Markdown { mark_id, .. }), MovePlace::Mark(mark)) => {
+                mark_id == mark
+            }
+            (Some(ThreadAnchor::MarkdownBlock { block_id, .. }), MovePlace::Block(block)) => {
+                block_id == block
+            }
+            _ => false,
+        };
+        if there {
+            Ok(thread)
+        } else {
+            Err(MessageError::NotFound)
+        }
+    }
+
     /// Explicitly delete a discussion, including all its replies.
     #[tracing::instrument(err, skip(self, access))]
     pub async fn delete_thread(
@@ -1217,6 +1342,35 @@ fn actor_from_receipt<P: RequiredPermission>(
     ChannelSender::try_from(id.to_owned()).map_err(|_| MessageError::Forbidden)
 }
 
+/// Where a move puts a discussion.
+enum MovePlace {
+    /// On the text under this mark.
+    Mark(Uuid),
+    /// On this whole block.
+    Block(String),
+}
+
+impl MovePlace {
+    fn parse(input: &ThreadMove) -> Result<Self, MessageError> {
+        match (input.mark_id, &input.block_id) {
+            (Some(mark_id), None) => Ok(Self::Mark(mark_id)),
+            (None, Some(block_id)) if is_block_id(block_id) => Ok(Self::Block(block_id.clone())),
+            (None, Some(_)) => Err(MessageError::Invalid("invalid Markdown comment block ID")),
+            _ => Err(MessageError::Invalid(
+                "a discussion moves to either a mark or a block",
+            )),
+        }
+    }
+}
+
+/// A durable editor node identifier.
+fn is_block_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
 fn validate_post(parent: &MessageParent, input: &PostMessage) -> Result<(), MessageError> {
     if input.content.trim().is_empty() && input.attachments.is_empty() {
         return Err(MessageError::Invalid(
@@ -1231,11 +1385,7 @@ fn validate_post(parent: &MessageParent, input: &PostMessage) -> Result<(), Mess
         ));
     }
     if let Some(NewThreadAnchor::MarkdownBlock { block_id, .. }) = &input.anchor
-        && (block_id.is_empty()
-            || block_id.len() > 64
-            || !block_id
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')))
+        && !is_block_id(block_id)
     {
         return Err(MessageError::Invalid("invalid Markdown comment block ID"));
     }

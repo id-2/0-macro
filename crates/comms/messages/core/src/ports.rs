@@ -517,6 +517,15 @@ pub trait MessageRepository: Send + Sync + 'static {
         root_id: Uuid,
         patch: ThreadPatch,
     ) -> impl Future<Output = Result<ThreadState, MessageError>> + Send;
+    /// Move a live document discussion, with every message in it, to `to` and
+    /// anchor it there. `NotFound` when it is not live on `from`.
+    fn move_thread(
+        &self,
+        from: &MessageParent,
+        to: &MessageParent,
+        root_id: Uuid,
+        anchor: ThreadAnchor,
+    ) -> impl Future<Output = Result<ThreadState, MessageError>> + Send;
     /// Delete a discussion and clean up comment-only anchors, preserving standalone highlights.
     fn delete_thread(
         &self,

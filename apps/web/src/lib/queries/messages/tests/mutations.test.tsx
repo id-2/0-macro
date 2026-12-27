@@ -579,6 +579,21 @@ describe('thread resolution', () => {
     ).rejects.toThrow('offline');
     expect(cachedResolved()).toEqual({ timeline: false, thread: false });
   });
+
+  it('says nothing when a removed mark had no discussion left to detach', async () => {
+    mocks.patchThread.mockRejectedValue(
+      new ThrownResultError([{ code: 'NOT_FOUND', message: 'not found' }])
+    );
+    const mutation = setup();
+    await expect(
+      mutation.mutateAsync({
+        parent,
+        rootId: 'root',
+        patch: { detach_anchor: true },
+      })
+    ).rejects.toThrow();
+    expect(toast.failure).not.toHaveBeenCalled();
+  });
 });
 
 describe('sending', () => {
