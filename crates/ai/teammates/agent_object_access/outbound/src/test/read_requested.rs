@@ -34,16 +34,24 @@ struct Reads {
     tasks: PgAgentTasks,
 }
 
+/// For an agent whose person lets it only know that objects exist.
 async fn reads(pool: PgPool) -> Reads {
+    let reads = reads_without_levels(pool).await;
+    for kind in [ObjectKind::Document, ObjectKind::EmailMessage] {
+        let discover = AccessLevel::Discover;
+        reads.fixture.lower(kind, discover, false).await;
+    }
+    reads
+}
+
+/// For an agent nobody set a level for, as every agent starts.
+async fn reads_without_levels(pool: PgPool) -> Reads {
     person(&pool, "stranger@example.test").await;
     let fixture = fixture(pool.clone()).await;
     sqlx::raw_sql(include_str!("read_requested/seed.sql"))
         .execute(&pool)
         .await
         .unwrap();
-    for kind in [ObjectKind::Document, ObjectKind::EmailMessage] {
-        fixture.lower(kind, AccessLevel::Discover, false).await;
-    }
     Reads {
         contents: PgObjectContents {
             pool: pool.clone(),
@@ -195,6 +203,39 @@ async fn an_approval_ends_with_its_task_and_with_a_revoked_grant(pool: PgPool) {
     assert_eq!(grants.len(), 1);
     assert!(access.revoke(owner, grants[0].id).await.unwrap());
     assert!(access.grants(owner).await.unwrap().is_empty());
+    assert_eq!(
+        reads.read(request, TASK).await,
+        Err(AccessError::Refused(DenyReason::BelowLevel))
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn without_levels_only_the_approval_opens_an_object(pool: PgPool) {
+    let reads = reads_without_levels(pool).await;
+    let owner = &reads.fixture.owner;
+    let access = &reads.fixture.access;
+    let document = object(ObjectKind::Document, DOCUMENT);
+    let content = || reads.ask(document.clone(), AccessLevel::ReadContent, None);
+
+    let mut ask = content();
+    ask.external_model = false;
+    let request = reads.approved(ask).await;
+    assert_eq!(
+        reads.read(request, TASK).await,
+        Err(AccessError::Refused(DenyReason::ExternalModel))
+    );
+
+    let request = reads.approved(content()).await;
+    let opened = text("secret plan: caf\u{e9} at nine");
+    assert_eq!(reads.read(request, TASK).await, opened);
+    assert_eq!(
+        reads.read(request, CLOSED_TASK).await,
+        Err(AccessError::Refused(DenyReason::OutsideTask))
+    );
+
+    for grant in access.grants(owner).await.unwrap() {
+        assert!(access.revoke(owner, grant.id).await.unwrap());
+    }
     assert_eq!(
         reads.read(request, TASK).await,
         Err(AccessError::Refused(DenyReason::BelowLevel))

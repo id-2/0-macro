@@ -106,6 +106,10 @@ request's task. So an approval ends when its task is closed or reassigned. An
 agent with several open tasks can name any of them: what it cannot do is use
 an approval after that task, or for a task that is not its own.
 
+Only task grants open the read (`decide_approved`). The standing level has no
+say: the object may never have been shared with the agent, and an agent
+without a level holds all content, which would outlive the approval.
+
 `below_level`, `outside_task` and `external_model` are refusals (403) and are
 logged. `changed` (409) means the range was edited: ask again. `no_text` (422)
 means there is nothing to read as text: only Markdown, extracted PDF and DOCX
