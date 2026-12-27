@@ -285,6 +285,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "auth.redeemGtmInviteLink",
         "auth.joinTeamByInviteLink",
         "auth.toggleTeamNonAdminInvites",
+        // Its route refuses every program.
+        "auth.patchTeamMemberPlan",
         "auth.postProfilePictures",
         // Its route refuses a scoped session tools.
         "cognition.sendChatMessage",
@@ -366,6 +368,10 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.initUser",
         "email.patchSettings",
         "email.putDraftReplySettings",
+        // Mail imports: their routes take only the owner's own session.
+        "email.createMailImport",
+        "email.controlMailImport",
+        "email.uploadMailImportItem",
         // Owner-only folder preferences, like sync/settings above; no mail is sent.
         "email.updateImapMailboxSettings",
         "email.resyncLink",
@@ -392,6 +398,12 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "storage.setChannelSection",
         "storage.updateChannelSection",
         "scheduled-action.attachSuggestionDraft",
+        // Every extensions route refuses every program.
+        "storage.extensionsRevoke",
+        // Its route takes only a person's own session.
+        "agent-harness.continueAgentArchive",
+        // Keeps the person's old transcripts, for them alone to read.
+        "agent-harness.importAgentSessions",
         // Reads and inference sent as POST.
         "agent-harness.agentSessionsForPullRequest",
         "agent-harness.agentSessionsForPullRequests",
@@ -493,6 +505,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
             "harness",
             "/tool",
             "/web/",
+            "/members/",
+            "runtime-presets",
         ]
         .iter()
         .any(|word| text.contains(word))

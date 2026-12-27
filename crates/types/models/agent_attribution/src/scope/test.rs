@@ -220,6 +220,11 @@ fn a_run_that_sends_nothing_reaches_nobody() {
         ("POST", "/email/v1/email/links/imap/discover"),
         ("POST", "/call/record/01a1/recording/resume"),
         ("POST", "/cognition/email/send-confirmed"),
+        // What a team admin decides for the rest of the team.
+        ("POST", "/auth/team/members/01a1/disable"),
+        ("POST", "/auth/team/members/01a1/enable"),
+        ("PUT", "/auth/team/runtime-presets"),
+        ("DELETE", "/auth/team/runtime-presets"),
         // Booking changes the guest or host hears of.
         ("POST", "/calendar/scheduling/bookings/01a1/approve"),
         ("POST", "/calendar/scheduling/bookings/01a1/attendance"),
