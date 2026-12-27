@@ -1,5 +1,6 @@
 import { CommandState } from '@app/features/command/state';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { t } from '@app/lib/i18n';
 import { createHotkeyGroup, registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { HOTKEY_PRIORITY_HIGH } from '@core/hotkey/types';
@@ -28,7 +29,9 @@ export function useEmailListHotkeys(options: UseEmailListHotkeysOptions) {
     hotkey: 'cmd+k',
     hotkeyToken: TOKENS.global.commandMenu,
     description: () =>
-      CommandState.isOpen() ? 'Close command menu' : 'Open command menu',
+      CommandState.isOpen()
+        ? t('mailView.closeCommands')
+        : t('mailView.openCommands'),
     condition: () => options.enabled() && !CommandState.isOpen(),
     keyDownHandler: (event) => {
       event?.preventDefault();
@@ -55,7 +58,7 @@ export function useEmailListHotkeys(options: UseEmailListHotkeysOptions) {
     scopeId: options.scopeId,
     hotkey: 'escape',
     hotkeyToken: TOKENS.soup.dismiss,
-    description: 'Clear selection',
+    description: t('mailView.clearSelection'),
     condition: () => options.enabled() && options.selectedEntities().length > 0,
     keyDownHandler: () => {
       options.clearSelection();

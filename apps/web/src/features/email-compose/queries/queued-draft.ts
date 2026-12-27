@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   draftContactInput,
   type GraphqlSaveEmailDraftArgs,
@@ -25,9 +26,7 @@ export function queuedDraftSaveArgs({
   // is available independently of the viewer's user-info request.
   const newThreadOwnerId = isNewThread ? senderAccount?.rox_id : undefined;
   if (isNewThread && !newThreadOwnerId) {
-    throw new Error(
-      'Unable to save draft until the sending account is available.'
-    );
+    throw new Error(t('mailCompose.accountUnavailable'));
   }
   return {
     senderIsSignal: senderAccount?.draft_is_signal,

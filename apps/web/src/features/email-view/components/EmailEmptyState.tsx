@@ -14,7 +14,7 @@ import { queryReadyGate } from '@queries/gate';
 import type { Link } from '@service-email/generated/schemas/link';
 import type { MailboxIssue } from '@service-email/generated/schemas/mailboxIssue';
 import { EmptyStatePanel, FilteredHiddenBanner, Spinner } from '@ui';
-import { Match, Switch } from 'solid-js';
+import { Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import { canSearchEmailTab, EMAIL_TAB_LABELS } from '../constants';
 import {
@@ -131,6 +131,9 @@ export function EmailEmptyState(props: {
   const {
     state,
     parsedSearch,
+    setState,
+    closeSearchField,
+    inboxOptions,
     setInboxIds,
     setTab,
     filtersChanged,
@@ -176,6 +179,16 @@ export function EmailEmptyState(props: {
   const searchedView = () => {
     const scope = parsedSearch().scope;
     return scope ? emailSearchScopeLabel(scope) : undefined;
+  };
+  // The inboxes the list is narrowed to, when others could hold mail here.
+  const scopedInboxes = () => {
+    if (state.aliasFilter) return state.aliasFilter.emailAddress;
+    const selected = state.inboxIds;
+    if (!selected || selected.length >= inboxOptions().length) return;
+    return inboxOptions()
+      .filter((inbox) => selected.includes(inbox.id))
+      .map((inbox) => inbox.label)
+      .join(', ');
   };
   const kind = () =>
     emptyStateKind({
@@ -275,6 +288,13 @@ export function EmailEmptyState(props: {
                 ? t('emailEmpty.noResultsInDescription')
                 : t('emailEmpty.noResultsDescription')
             }
+            primaryAction={{
+              label: t('mailView.clearSearch'),
+              onClick: () => {
+                setState('search', '');
+                closeSearchField();
+              },
+            }}
             documentationUrl={`${DOCS_BASE}/product/search`}
           />
         )}
@@ -348,7 +368,26 @@ export function EmailEmptyState(props: {
             centered
             graphic={EmptyStateInboxTrayGraphic}
             title={copy().title}
-            description={copy().description}
+            description={
+              <>
+                {copy().description}
+                <Show when={scopedInboxes()}>
+                  {(inboxes) => (
+                    <span class="ph-no-capture mt-1 block">
+                      {t('mailView.onlyInbox', { inboxes: inboxes() })}
+                    </span>
+                  )}
+                </Show>
+              </>
+            }
+            secondaryAction={
+              scopedInboxes()
+                ? {
+                    label: t('emailEmpty.showAllInboxes'),
+                    onClick: () => setInboxIds(undefined),
+                  }
+                : undefined
+            }
             primaryAction={
               state.tab === 'focus'
                 ? {

@@ -1,7 +1,10 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import { createSignal, For, type JSX } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { CrmMobileTabs } from './crm-mobile-tabs';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@components/app/mobile/PillTabs', () => ({
   PillTabs: (props: { items: { value: string; label: JSX.Element }[] }) => (

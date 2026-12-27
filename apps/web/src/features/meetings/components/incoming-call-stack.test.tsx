@@ -1,9 +1,12 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { IncomingCallNotification } from './incoming-call-notification';
 import { IncomingCallStack } from './incoming-call-stack';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // jsdom lays nothing out; every card measures the same, as in the app.
 vi.mock('@solid-primitives/resize-observer', () => ({

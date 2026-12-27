@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   meetingConnectMetadata,
   meetingMayAskConsent,
   meetingMediaPath,
 } from './meeting-media-path';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('meeting media path', () => {
   it.each([

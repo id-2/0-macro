@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { BotAvatar } from '@channel/Bots/BotAvatar';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
@@ -14,21 +15,27 @@ function BotSettingsRow(props: { bot: Bot; onOpen: (botId: string) => void }) {
   const channelsQuery = useBotChannelsQuery(() => props.bot.id);
   const channels = () => channelsQuery.data ?? [];
   const ownerLabel = () =>
-    props.bot.owner?.type === 'team' ? 'Team' : 'Personal';
+    props.bot.owner?.type === 'team'
+      ? t('settingsBots.ownerTeam')
+      : t('settingsBots.ownerPersonal');
 
   const channelSummary = () => {
-    if (channels().length === 0) return 'Not in any channels yet';
-    if (channels().length === 1) {
-      return `In ${channels()[0]?.name ?? '1 channel'}`;
+    if (channels().length === 0) return t('settingsBots.noChannels');
+    const [first] = channels();
+    if (channels().length === 1 && first?.name) {
+      return t('settingsBots.inOneNamed', { name: first.name });
     }
-    return `In ${channels().length} channels`;
+    return t('settingsBots.inChannels', { count: channels().length });
   };
 
   const summary = () => (
     <Show
       when={!channelsQuery.isLoading}
       fallback={
-        <Skeleton.Root label="Loading channels" class="inline-flex">
+        <Skeleton.Root
+          label={t('settingsBots.loadingChannels')}
+          class="inline-flex"
+        >
           <Skeleton.Line size="xs" width={96} />
         </Skeleton.Root>
       }
@@ -76,24 +83,27 @@ export function BotSettingsList(props: {
 }) {
   return (
     <SettingsPage
-      title="Bots"
-      description="A bot is an account your program uses to read and send channel messages. Create a bot, add it to channels, then use its token with the Rox SDK to control it."
+      title={t('settingsBots.title')}
+      description={t('settingsBots.description')}
       actions={
         <Button variant="primary" size="sm" onClick={props.onCreate}>
           <PlusIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-          Create bot
+          {t('settingsBots.create')}
         </Button>
       }
     >
       <SettingsSection
-        title="Your bots"
-        description="Manage your bots, their channels, and access tokens."
+        title={t('settingsBots.yours')}
+        description={t('settingsBots.yoursDescription')}
       >
         <SettingsCard>
           <Show
             when={!props.loading}
             fallback={
-              <SettingsRowsSkeleton label="Loading bots" leading="avatar" />
+              <SettingsRowsSkeleton
+                label={t('settingsBots.loadingBots')}
+                leading="avatar"
+              />
             }
           >
             <Show
@@ -104,11 +114,10 @@ export function BotSettingsList(props: {
                     <BotIcon class="size-6" />
                   </div>
                   <div class="mt-3 text-sm font-medium text-ink">
-                    Create your first bot
+                    {t('settingsBots.firstTitle')}
                   </div>
                   <div class="mt-1 max-w-80 text-xs text-ink-muted">
-                    Give your program a name and profile in Rox. We’ll generate
-                    a token when you create the bot.
+                    {t('settingsBots.firstBody')}
                   </div>
                   <Button
                     class="mt-4"
@@ -117,7 +126,7 @@ export function BotSettingsList(props: {
                     onClick={props.onCreate}
                   >
                     <PlusIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-                    Create bot
+                    {t('settingsBots.create')}
                   </Button>
                 </div>
               }

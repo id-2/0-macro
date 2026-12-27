@@ -1,3 +1,4 @@
+import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
 import { DatePickerUI } from '@core/component/DatePicker/DatePickerUI';
 import { isModality } from '@core/mobile/inputModality';
 import { WEEKDAY_OPTIONS } from '@core/util/cron';
@@ -23,6 +24,7 @@ import {
   type Ref,
   Show,
 } from 'solid-js';
+import { formatDateTime } from '../core/routine-draft';
 import {
   type ScheduleTriggerDraft,
   triggerFrequencies,
@@ -38,7 +40,33 @@ function zoneLabel(zone: string) {
 /** A stored `HH:mm` time as people read it, e.g. "9:00 AM". */
 function clockTime(time: string) {
   const date = new Date(`2000-01-01T${time}`);
-  return Number.isFinite(date.getTime()) ? format(date, 'h:mm a') : time;
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleTimeString(formatLocale(), {
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : time;
+}
+
+type DayNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+const dayNumber = (value: string) => Number(value) as DayNumber;
+
+/** A day's button: one letter in English, and the usual two in Russian. */
+function weekdayLetter(day: DayNumber) {
+  const name = t(`routinesUi.day_${day}`);
+  return interfaceLanguage() === 'en' ? name[0] : name;
+}
+
+/** A date and time of a one-off run, with its year once it is chosen. */
+function shortDateTime(date: Date, year = false) {
+  return date.toLocaleString(formatLocale(), {
+    ...(year ? { year: 'numeric' } : {}),
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 /** A labelled field of a trigger panel. */
@@ -95,7 +123,7 @@ function RunOnceSettings(props: {
               onClick={() => setCalendar(false)}
             >
               <CaretLeftIcon class="size-3.5" />
-              Type a date instead
+              {t('routinesUi.typeADateInstead')}
             </Button>
             <div class="[&>div]:w-full [&>div]:p-0">
               <DatePickerUI
@@ -113,8 +141,8 @@ function RunOnceSettings(props: {
       >
         <Input
           ref={inputRef}
-          aria-label="Run once date"
-          placeholder="Tomorrow 9am, in 2 hours…"
+          aria-label={t('routinesUi.runOnceDate')}
+          placeholder={t('routinesUi.tomorrow9amIn2Hours')}
           value={search()}
           onInput={(e) => setSearch(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -124,7 +152,10 @@ function RunOnceSettings(props: {
             }
           }}
         />
-        <div class="-mx-1.5 grid gap-0.5" aria-label="Suggested dates">
+        <div
+          class="-mx-1.5 grid gap-0.5"
+          aria-label={t('routinesUi.suggestedDates')}
+        >
           <For each={options()}>
             {(option) => (
               <button
@@ -137,14 +168,14 @@ function RunOnceSettings(props: {
               >
                 <span>{option.displayText}</span>
                 <span class="text-xs text-ink-muted">
-                  {format(option.date, 'MMM d, h:mm a')}
+                  {shortDateTime(option.date)}
                 </span>
               </button>
             )}
           </For>
           <Show when={search() && !options().length}>
             <p class="px-2 py-1.5 text-xs text-ink-muted">
-              Try “tomorrow 9am”, or pick a date.
+              {t('routinesUi.tryTomorrow9amOrPickADate')}
             </p>
           </Show>
           <button
@@ -153,18 +184,20 @@ function RunOnceSettings(props: {
             onClick={() => setCalendar(true)}
           >
             <CalendarIcon class="size-4 shrink-0 text-ink-muted" />
-            Custom date and time…
+            {t('routinesUi.customDateAndTime')}
           </button>
         </div>
       </Show>
       <p role="status" class="text-xs leading-4 text-ink-muted">
         <Show
           when={selected()}
-          fallback={`Runs once, in ${zoneLabel(props.trigger.timezone)}`}
+          fallback={t('routinesUi.runsOnceInZone', {
+            zone: zoneLabel(props.trigger.timezone),
+          })}
         >
           {(date) => (
             <>
-              Run on {format(date(), 'MMM d, yyyy · h:mm a')} ·{' '}
+              {t('routinesUi.runOn')} {shortDateTime(date(), true)} ·{' '}
               {zoneLabel(props.trigger.timezone)}
             </>
           )}
@@ -202,11 +235,11 @@ function RecurringSettings(props: {
       when={choosingZone()}
       fallback={
         <div class="grid gap-3.5">
-          <Field label="Describe it">
+          <Field label={t('routinesUi.describeIt')}>
             <div class="relative">
               <Input
                 ref={inputRef}
-                aria-label="Describe schedule"
+                aria-label={t('routinesUi.describeSchedule')}
                 placeholder="every weekday at 9am"
                 value={words()}
                 onInput={(e) => describe(e.currentTarget.value)}
@@ -214,20 +247,20 @@ function RecurringSettings(props: {
               />
               <Show when={parsed()}>
                 <CheckIcon
-                  aria-label="Understood"
+                  aria-label={t('routinesUi.understood')}
                   class="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-success"
                 />
               </Show>
             </div>
             <Show when={words() && !parsed()}>
               <span class="text-xs text-ink-muted">
-                Try “every day at 9am”, or set it below.
+                {t('routinesUi.tryEveryDayAt9amOrSet')}
               </span>
             </Show>
           </Field>
-          <Field label="Repeat">
+          <Field label={t('routinesUi.repeat')}>
             <Tabs
-              aria-label="Repeat"
+              aria-label={t('routinesUi.repeat')}
               size="sm"
               options={triggerFrequencies
                 .filter((item) => item.value !== 'once')
@@ -243,11 +276,11 @@ function RecurringSettings(props: {
             />
           </Field>
           <Show when={props.trigger.frequency === 'week'}>
-            <Field label="On">
+            <Field label={t('routinesUi.on')}>
               <div
                 class="flex gap-1.5"
                 role="group"
-                aria-label="Days of the week"
+                aria-label={t('routinesUi.daysOfTheWeek')}
               >
                 <For each={WEEKDAY_OPTIONS}>
                   {(day) => (
@@ -260,7 +293,9 @@ function RecurringSettings(props: {
                       }
                       size="icon-sm"
                       class="text-xxs"
-                      aria-label={day.fullLabel}
+                      aria-label={t(
+                        `routinesUi.dayFull_${dayNumber(day.value)}`
+                      )}
                       aria-pressed={props.trigger.daysOfWeek.includes(
                         day.value
                       )}
@@ -276,7 +311,7 @@ function RecurringSettings(props: {
                         })
                       }
                     >
-                      {day.label[0]}
+                      {weekdayLetter(dayNumber(day.value))}
                     </Button>
                   )}
                 </For>
@@ -284,26 +319,26 @@ function RecurringSettings(props: {
             </Field>
           </Show>
           <Show when={props.trigger.frequency === 'custom'}>
-            <Field label="Cron expression">
+            <Field label={t('routinesUi.cronExpression')}>
               <Input
-                aria-label="Cron expression"
+                aria-label={t('routinesUi.cronExpression')}
                 value={props.trigger.cron}
                 onInput={(e) => props.onChange({ cron: e.currentTarget.value })}
                 class="font-mono"
               />
               <span class="text-xs leading-4 text-ink-muted">
-                Seconds, minutes, hours, day, month, weekday, optional year.
+                {t('routinesUi.secondsMinutesHoursDayMonthWeekdayOptional')}
               </span>
             </Field>
           </Show>
           <div class="grid grid-cols-2 gap-2.5">
             <Show when={props.trigger.frequency === 'month'}>
-              <Field label="Day of month" class="col-span-2">
+              <Field label={t('routinesUi.dayOfMonth')} class="col-span-2">
                 <Input
                   type="number"
                   min="1"
                   max="31"
-                  aria-label="Day of month"
+                  aria-label={t('routinesUi.dayOfMonth')}
                   value={props.trigger.dayOfMonth}
                   onInput={(e) =>
                     props.onChange({ dayOfMonth: e.currentTarget.value })
@@ -312,10 +347,10 @@ function RecurringSettings(props: {
               </Field>
             </Show>
             <Show when={hasTime()}>
-              <Field label="At">
+              <Field label={t('routinesUi.at')}>
                 <Input
-                  aria-label="Run time"
-                  placeholder="9:00 AM"
+                  aria-label={t('routinesUi.runTime')}
+                  placeholder={clockTime('09:00')}
                   value={timeText()}
                   onInput={(e) => {
                     const text = e.currentTarget.value;
@@ -331,14 +366,16 @@ function RecurringSettings(props: {
               </Field>
             </Show>
             <Field
-              label="Time zone"
+              label={t('routinesUi.timeZone')}
               class={hasTime() ? undefined : 'col-span-2'}
             >
               <Button
                 ref={zoneButton}
                 variant="outline"
                 size="md"
-                aria-label={`Time zone: ${zoneLabel(props.trigger.timezone)}`}
+                aria-label={t('routinesUi.timeZoneZone', {
+                  zone: zoneLabel(props.trigger.timezone),
+                })}
                 class="w-full justify-between"
                 onClick={() => setChoosingZone(true)}
               >
@@ -389,12 +426,12 @@ function TimezoneChoices(props: {
         onClick={props.onBack}
       >
         <CaretLeftIcon class="size-3.5" />
-        Back to schedule
+        {t('routinesUi.backToSchedule')}
       </Button>
       <Input
         ref={inputRef}
-        aria-label="Search time zones"
-        placeholder="Search time zones…"
+        aria-label={t('routinesUi.searchTimeZones')}
+        placeholder={t('routinesUi.searchTimeZones2')}
         value={search()}
         onInput={(e) => setSearch(e.currentTarget.value)}
         onKeyDown={(e) => {
@@ -404,7 +441,10 @@ function TimezoneChoices(props: {
           }
         }}
       />
-      <div class="-mx-1.5 max-h-56 overflow-y-auto" aria-label="Time zones">
+      <div
+        class="-mx-1.5 max-h-56 overflow-y-auto"
+        aria-label={t('routinesUi.timeZones')}
+      >
         <For each={options()}>
           {(zone) => (
             <button
@@ -421,7 +461,9 @@ function TimezoneChoices(props: {
           )}
         </For>
         <Show when={!options().length}>
-          <p class="p-2 text-xs text-ink-muted">No matching time zones</p>
+          <p class="p-2 text-xs text-ink-muted">
+            {t('routinesUi.noMatchingTimeZones')}
+          </p>
         </Show>
       </div>
     </div>
@@ -436,17 +478,17 @@ function formatMicroUsd(microUsd: number): string {
 function sponsorshipStatusLabel(status: SponsorshipView['status']): string {
   switch (status) {
     case 'confirmed':
-      return 'Confirmed';
+      return t('routinesUi.payConfirmed');
     case 'unconfirmed':
-      return 'Consent required';
+      return t('routinesUi.payRequired');
     case 'paused':
-      return 'Paused';
+      return t('routinesUi.payPaused');
     case 'revoked':
-      return 'Revoked';
+      return t('routinesUi.payRevoked');
     case 'superseded':
-      return 'Superseded';
+      return t('routinesUi.paySuperseded');
     case 'not_required':
-      return 'Not required';
+      return t('routinesUi.payNotRequired');
   }
 }
 
@@ -480,12 +522,12 @@ export function RoutineSponsorshipConsent(props: {
   const handleConfirm = () => {
     const parsedDollars = Number(ceilingUsd());
     if (!Number.isFinite(parsedDollars) || parsedDollars <= 0) {
-      setValidationError('Enter a positive spending ceiling in USD.');
+      setValidationError(t('routinesUi.payCeilingInvalid'));
       return;
     }
     const ceilingMicroUsd = Math.round(parsedDollars * 1_000_000);
     if (ceilingMicroUsd <= 0) {
-      setValidationError('Enter a positive spending ceiling in USD.');
+      setValidationError(t('routinesUi.payCeilingInvalid'));
       return;
     }
     const rawEndsAt = endsAtLocal().trim();
@@ -493,7 +535,7 @@ export function RoutineSponsorshipConsent(props: {
     if (rawEndsAt) {
       const parsedDate = new Date(rawEndsAt);
       if (Number.isNaN(parsedDate.getTime()) || parsedDate <= new Date()) {
-        setValidationError('Expiration date must be in the future.');
+        setValidationError(t('routinesUi.payDateInvalid'));
         return;
       }
       endsAt = parsedDate.toISOString();
@@ -506,25 +548,26 @@ export function RoutineSponsorshipConsent(props: {
     <section
       ref={props.ref}
       tabIndex={-1}
-      aria-label="Payment sponsorship consent"
+      aria-label={t('routinesUi.payConsent')}
       class="grid min-w-0 gap-3 rounded-xl border border-edge-muted bg-control/40 px-4 py-3 text-sm"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="grid min-w-0 gap-0.5">
           <span class="text-sm font-medium text-ink">
-            Background AI sponsorship:{' '}
-            <span>{props.view.jobName || 'Untitled routine'}</span>
+            {t('routinesUi.payTitle')}{' '}
+            <span>{props.view.jobName || t('routinesUi.payUntitled')}</span>
           </span>
           <span class="text-xs text-ink-muted">
-            Status: {sponsorshipStatusLabel(props.view.status)}
+            {t('routinesUi.payStatus')}{' '}
+            {sponsorshipStatusLabel(props.view.status)}
             {props.view.termsVersion !== undefined
-              ? ` · Terms v${props.view.termsVersion}`
+              ? ` · ${t('routinesUi.payTerms', { version: props.view.termsVersion })}`
               : ''}
-            {` · Membership gen ${props.view.membershipGeneration}`}
+            {` · ${t('routinesUi.payMembership', { generation: props.view.membershipGeneration })}`}
           </span>
         </div>
         <span class="rounded-md bg-ink/5 px-2 py-0.5 text-xs text-ink-muted">
-          Payer: {props.view.payerUserId}
+          {t('routinesUi.payPayer')} {props.view.payerUserId}
         </span>
       </div>
 
@@ -541,7 +584,7 @@ export function RoutineSponsorshipConsent(props: {
 
       <div class="grid gap-2 text-xs text-ink-muted">
         <div class="grid gap-1">
-          <span class="font-medium text-ink">Actions</span>
+          <span class="font-medium text-ink">{t('routinesUi.payActions')}</span>
           <ul class="grid gap-1">
             <For each={props.view.actions}>
               {(action) => (
@@ -550,7 +593,9 @@ export function RoutineSponsorshipConsent(props: {
                   <span>
                     {action.kind}
                     {action.target ? ` (${action.target})` : ''}
-                    {action.paid ? ' · Paid' : ' · Free'}
+                    {action.paid
+                      ? ` · ${t('routinesUi.payPaid')}`
+                      : ` · ${t('routinesUi.payFree')}`}
                   </span>
                 </li>
               )}
@@ -559,31 +604,35 @@ export function RoutineSponsorshipConsent(props: {
         </div>
 
         <div class="grid gap-0.5">
-          <span class="font-medium text-ink">Trigger conditions</span>
+          <span class="font-medium text-ink">
+            {t('routinesUi.payConditions')}
+          </span>
           <span>
             {props.view.triggerConditions.description}
             {props.view.triggerConditions.hasConditions
-              ? ' (AI condition check)'
+              ? ` (${t('routinesUi.payAiCheck')})`
               : ''}
           </span>
         </div>
 
         <div class="grid gap-0.5">
-          <span class="font-medium text-ink">Validity term</span>
+          <span class="font-medium text-ink">{t('routinesUi.payTerm')}</span>
           <span>
-            Starts {props.view.term.startsAt}
+            {t('routinesUi.payStarts', {
+              date: formatDateTime(props.view.term.startsAt),
+            })}
             {props.view.term.endsAt
-              ? ` · Ends ${props.view.term.endsAt}`
-              : ' · No expiration'}
+              ? ` · ${t('routinesUi.payEnds', { date: formatDateTime(props.view.term.endsAt) })}`
+              : ` · ${t('routinesUi.payNoEnd')}`}
           </span>
         </div>
       </div>
 
       <div class="grid gap-2 @[34rem]/routine:grid-cols-2">
         <label class="grid gap-1 text-xs text-ink-muted">
-          <span>Spending ceiling (USD)</span>
+          <span>{t('routinesUi.payCeiling')}</span>
           <Input
-            aria-label="Spending ceiling (USD)"
+            aria-label={t('routinesUi.payCeiling')}
             type="number"
             min="0.01"
             step="0.50"
@@ -592,9 +641,9 @@ export function RoutineSponsorshipConsent(props: {
           />
         </label>
         <label class="grid gap-1 text-xs text-ink-muted">
-          <span>Term end (optional)</span>
+          <span>{t('routinesUi.payTermEndOptional')}</span>
           <Input
-            aria-label="Term end"
+            aria-label={t('routinesUi.payTermEnd')}
             type="datetime-local"
             value={endsAtLocal()}
             onInput={(e) => setEndsAtLocal(e.currentTarget.value)}
@@ -613,8 +662,8 @@ export function RoutineSponsorshipConsent(props: {
       <div class="flex flex-wrap gap-2">
         <Button size="sm" disabled={props.pending} onClick={handleConfirm}>
           {props.view.termsVersion !== undefined
-            ? 'Re-confirm sponsorship'
-            : 'Confirm sponsorship'}
+            ? t('routinesUi.payReconfirm')
+            : t('routinesUi.payConfirm')}
         </Button>
         <Show
           when={
@@ -627,7 +676,7 @@ export function RoutineSponsorshipConsent(props: {
             disabled={props.pending}
             onClick={() => props.onRevoke({})}
           >
-            Revoke consent
+            {t('routinesUi.payRevoke')}
           </Button>
         </Show>
       </div>

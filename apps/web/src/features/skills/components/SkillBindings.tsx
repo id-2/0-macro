@@ -13,6 +13,7 @@ import { match } from 'ts-pattern';
 import {
   type BindingTarget,
   bindingTargetName,
+  isBindingIgnored,
   unboundTargets,
 } from '../core/skills-catalog';
 import { ChoiceSelect } from './ChoiceSelect';
@@ -20,7 +21,9 @@ import { ChoiceSelect } from './ChoiceSelect';
 /** A select cannot hold an empty value, so the newest version has a name. */
 const LATEST_REVISION = 'latest';
 
-const TARGET_KINDS: SkillBindingTargetKind[] = ['agent', 'routine', 'teammate'];
+/** What a pin works on. The server also stores teammate pins, but no teammate reads them. */
+const TARGET_KINDS = ['agent', 'routine'] as const;
+type OfferedKind = (typeof TARGET_KINDS)[number];
 
 /** Resolves to whether the binding was saved; the caller reports a failure. */
 export type AddSkillBinding = (params: {
@@ -45,19 +48,17 @@ function kindLabel(kind: SkillBindingTargetKind): string {
     .exhaustive();
 }
 
-function chooseLabel(kind: SkillBindingTargetKind): string {
+function chooseLabel(kind: OfferedKind): string {
   return match(kind)
     .with('agent', () => t('skills.bindingChooseAgent'))
     .with('routine', () => t('skills.bindingChooseRoutine'))
-    .with('teammate', () => t('skills.bindingChooseTeammate'))
     .exhaustive();
 }
 
-function noneLabel(kind: SkillBindingTargetKind): string {
+function noneLabel(kind: OfferedKind): string {
   return match(kind)
     .with('agent', () => t('skills.bindingNoneAgent'))
     .with('routine', () => t('skills.bindingNoneRoutine'))
-    .with('teammate', () => t('skills.bindingNoneTeammate'))
     .exhaustive();
 }
 
@@ -89,6 +90,7 @@ export function SkillBindings(props: {
                   !props.targets.loading &&
                   !props.targets.error
                 }
+                ignored={isBindingIgnored(binding, props.targets?.items ?? [])}
                 latestVersion={props.detail.latestRevisionNumber}
                 busy={props.busy}
                 onUpdate={() =>
@@ -120,6 +122,8 @@ function BindingRow(props: {
   name: string | undefined;
   /** The names are loaded, so a missing one means the item isn't in them. */
   named: boolean;
+  /** Nothing reads this pin. */
+  ignored: boolean;
   latestVersion: number;
   busy: boolean;
   onUpdate: () => Promise<boolean>;
@@ -149,8 +153,18 @@ function BindingRow(props: {
             .filter(Boolean)
             .join(' · ')}
         </p>
+        <Show when={props.ignored}>
+          <p class="text-[11px] leading-4 text-alert-ink">
+            {t('skills.bindingIgnored')}
+          </p>
+        </Show>
       </div>
-      <Show when={props.binding.pinnedRevisionNumber < props.latestVersion}>
+      <Show
+        when={
+          !props.ignored &&
+          props.binding.pinnedRevisionNumber < props.latestVersion
+        }
+      >
         <Button
           size="sm"
           variant="secondary"
@@ -181,7 +195,7 @@ function AddBindingForm(props: {
   targets?: BindingTargets;
   onAdd: AddSkillBinding;
 }) {
-  const [kind, setKind] = createSignal<SkillBindingTargetKind>('agent');
+  const [kind, setKind] = createSignal<OfferedKind>('agent');
   const [targetId, setTargetId] = createSignal('');
   const [revisionId, setRevisionId] = createSignal(LATEST_REVISION);
   const [byId, setById] = createSignal(false);

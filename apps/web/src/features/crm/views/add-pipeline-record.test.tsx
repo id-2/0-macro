@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -7,9 +8,19 @@ import {
 } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { DatabaseViewColumn } from '../../database/core/database-view';
 import { AddPipelineRecordDialog } from './add-pipeline-record';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const crm = vi.hoisted(() => ({
   createCompany: vi.fn(async (_input: { name: string; domain?: string }) => ({

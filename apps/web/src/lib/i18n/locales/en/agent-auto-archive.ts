@@ -1,7 +1,8 @@
 /** Auto-archive settings and an archived agent session's footer. */
 export default {
   title: 'Auto-archive',
-  description: 'A session you unarchive is never archived automatically again.',
+  description:
+    'An archived session leaves the list and stays in the archive, where you can bring it back. One you unarchive is never archived automatically again.',
   pullRequestsMerge: 'When its pull requests merge',
   pullRequestsMergeDescription:
     'Once every linked pull request is closed and at least one merged',

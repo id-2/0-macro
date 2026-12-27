@@ -136,10 +136,11 @@ export function availabilityOverlapSummary(
     .sort(
       (a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)
     );
-  const hours = new Intl.ListFormat('en', {
+  const hours = new Intl.ListFormat(formatLocale(), {
     style: 'long',
     type: 'conjunction',
   }).format(unique.map((window) => availabilityTimeLabel(window, format)));
-  const opposite = mode === 'available' ? 'unavailable' : 'available';
-  return `This selection overlaps ${opposite} hours (${hours}).`;
+  return mode === 'available'
+    ? t('schedulingExtra.conflictUnavailable', { hours })
+    : t('schedulingExtra.conflictAvailable', { hours });
 }

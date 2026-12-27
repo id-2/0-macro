@@ -1,185 +1,151 @@
+import { t } from '@app/lib/i18n';
 import ClockIcon from '@icon/system/regular/clock.svg';
-import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import VideoCameraIcon from '@icon/system/regular/video-camera.svg';
+import { Button, Skeleton } from '@ui';
 import { cn } from '@ui/utils/classname';
-import { Show } from 'solid-js';
+import { Match, Show, Switch } from 'solid-js';
 
+/** Only facts the calendar event carries; nothing here is assumed. */
 export type UpcomingMeeting = {
   id: string;
   title: string;
-  timeRange: string;
+  when: string;
   startsInMinutes?: number;
-  countdownLabel?: string;
-  attendeeCount: number;
-  attendeePreview?: string;
-  aiNotesEnabled: boolean;
-  channelName?: string;
+  /** People invited, when the event lists any. */
+  attendeeCount?: number;
+  /** Whether the event has a call link to open. */
+  joinable: boolean;
 };
 
-export type UpcomingMeetingCardProps = {
-  meeting?: UpcomingMeeting | null;
-  onJoin?: (meeting: UpcomingMeeting) => void;
-  onViewDetails?: (meeting: UpcomingMeeting) => void;
-  showEmptyState?: boolean;
-  class?: string;
-};
+const MINUTES_PER_DAY = 24 * 60;
 
-/**
- * Formats a concise Russian countdown label for an upcoming meeting.
- */
+/** How soon a meeting starts, e.g. "In 1 h 35 min". */
 export function formatCountdownLabel(startsInMinutes?: number): string {
-  if (startsInMinutes === undefined || startsInMinutes <= 0) {
-    return 'Сейчас';
+  const total = Math.round(startsInMinutes ?? 0);
+  if (total <= 0) return t('callsView.now');
+  if (total < 60) return t('callsView.inMinutes', { minutes: total });
+  if (total >= MINUTES_PER_DAY) {
+    return t('callsView.inDays', {
+      count: Math.round(total / MINUTES_PER_DAY),
+    });
   }
-  if (startsInMinutes < 60) {
-    return `Через ${Math.round(startsInMinutes)} мин`;
-  }
-  const hours = Math.floor(startsInMinutes / 60);
-  const mins = Math.round(startsInMinutes % 60);
-  return mins > 0 ? `Через ${hours} ч ${mins} мин` : `Через ${hours} ч`;
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return minutes > 0
+    ? t('callsView.inHoursMinutes', { hours, minutes })
+    : t('callsView.inHours', { hours });
 }
 
-function formatAttendeesLabel(count: number): string {
-  const abs = Math.abs(count) % 100;
-  const last = abs % 10;
-  if (abs > 10 && abs < 20) return `${count} участников`;
-  if (last > 1 && last < 5) return `${count} участника`;
-  if (last === 1) return `${count} участник`;
-  return `${count} участников`;
-}
-
-/**
- * Featured upcoming meeting card with countdown badge, metadata, AI notes status,
- * and a primary Join action button. Stacks cleanly on mobile viewports.
- */
-export function UpcomingMeetingCard(props: UpcomingMeetingCardProps) {
-  const countdown = () => {
-    const m = props.meeting;
-    if (!m) return '';
-    return m.countdownLabel ?? formatCountdownLabel(m.startsInMinutes);
-  };
-
+/** The next calendar meeting, with a way into its call or the calendar. */
+export function UpcomingMeetingCard(props: {
+  meeting: UpcomingMeeting | null;
+  loading?: boolean;
+  failed?: boolean;
+  onJoin: (meeting: UpcomingMeeting) => void;
+  onOpenCalendar: () => void;
+}) {
   return (
-    <Show
-      when={props.meeting}
-      fallback={
-        <Show when={props.showEmptyState !== false}>
-          <section
-            aria-label="Ближайшая встреча"
-            data-upcoming-meeting-empty=""
-            class={cn(
-              'flex h-full min-h-[168px] flex-col items-start justify-center gap-2 rounded-2xl border border-dashed border-edge-muted bg-panel/60 p-5',
-              props.class
-            )}
-          >
-            <span class="inline-flex size-9 items-center justify-center rounded-xl bg-ink/8 text-ink-muted">
-              <VideoCameraIcon class="size-4.5" />
-            </span>
-            <p class="text-sm font-semibold text-ink">
-              Ближайших встреч пока нет
-            </p>
-            <p class="text-xs text-ink-muted">
-              Создайте новую встречу или запланируйте звонок в календаре.
-            </p>
-          </section>
-        </Show>
-      }
+    <section
+      aria-label={t('callsView.nextMeeting')}
+      class="flex h-full min-h-42 flex-col justify-between gap-4 rounded-xl border border-edge-muted bg-panel p-4"
     >
-      {(meeting) => (
-        <section
-          aria-label="Ближайшая встреча"
-          data-upcoming-meeting-card={meeting().id}
-          class={cn(
-            'flex h-full min-h-[168px] flex-col justify-between gap-4 rounded-2xl border border-edge-muted bg-panel p-4 shadow-xs sm:p-5',
-            props.class
-          )}
-        >
-          <div class="flex flex-col gap-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span
-                data-upcoming-meeting-countdown=""
-                class={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
-                  (meeting().startsInMinutes ?? 0) <= 5
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-accent/12 text-accent'
-                )}
-              >
-                <span class="size-1.5 rounded-full bg-current" />
-                {countdown()}
-              </span>
-
-              <span
-                data-upcoming-meeting-ai-status={
-                  meeting().aiNotesEnabled ? 'enabled' : 'disabled'
-                }
-                class={cn(
-                  'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium',
-                  meeting().aiNotesEnabled
-                    ? 'bg-violet-500/12 text-violet-700 dark:text-violet-300'
-                    : 'bg-ink/8 text-ink-muted'
-                )}
-              >
-                <SparkleIcon class="size-3.5" />
-                {meeting().aiNotesEnabled
-                  ? 'AI-конспект включён'
-                  : 'AI-конспект выключен'}
-              </span>
-            </div>
-
-            <div class="min-w-0">
-              <h2 class="truncate text-lg font-semibold leading-snug text-ink sm:text-xl">
-                {meeting().title}
-              </h2>
-              <Show when={meeting().channelName}>
-                {(channel) => (
-                  <p class="mt-0.5 truncate text-xs text-ink-muted">
-                    {channel()}
-                  </p>
-                )}
-              </Show>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted sm:text-sm">
-              <span class="inline-flex items-center gap-1.5">
-                <ClockIcon class="size-4 shrink-0" />
-                <span>{meeting().timeRange}</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <UsersIcon class="size-4 shrink-0" />
-                <span>
-                  {formatAttendeesLabel(meeting().attendeeCount)}
-                  <Show when={meeting().attendeePreview}>
-                    {(preview) => ` · ${preview()}`}
+      <Switch>
+        <Match when={props.meeting}>
+          {(meeting) => (
+            <>
+              <div class="flex min-w-0 flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-medium text-ink-muted">
+                    {t('callsView.nextMeeting')}
+                  </span>
+                  <span
+                    data-upcoming-meeting-countdown=""
+                    class={cn(
+                      'rounded-full px-2.5 py-1 text-xs font-semibold',
+                      (meeting().startsInMinutes ?? 0) <= 5
+                        ? 'bg-success-bg text-success-ink'
+                        : 'bg-ink/8 text-ink'
+                    )}
+                  >
+                    {formatCountdownLabel(meeting().startsInMinutes)}
+                  </span>
+                </div>
+                <h2 class="line-clamp-2 text-base font-semibold text-ink wrap-break-word">
+                  {meeting().title}
+                </h2>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink-muted">
+                  <span class="inline-flex items-center gap-1.5">
+                    <ClockIcon class="size-4 shrink-0" />
+                    {meeting().when}
+                  </span>
+                  <Show when={meeting().attendeeCount}>
+                    {(count) => (
+                      <span class="inline-flex items-center gap-1.5">
+                        <UsersIcon class="size-4 shrink-0" />
+                        {t('callsView.attendees', { count: count() })}
+                      </span>
+                    )}
                   </Show>
-                </span>
-              </span>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <Show when={props.onViewDetails}>
-              <button
-                type="button"
-                onClick={() => props.onViewDetails?.(meeting())}
-                class="inline-flex h-9 items-center justify-center rounded-xl border border-edge-muted bg-transparent px-3.5 text-sm font-medium text-ink transition-colors hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                Подробнее
-              </button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-end gap-2">
+                <Show when={!meeting().joinable}>
+                  <span class="mr-auto text-xs text-ink-muted">
+                    {t('callsView.noLink')}
+                  </span>
+                </Show>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => props.onOpenCalendar()}
+                >
+                  {t('callsView.openCalendar')}
+                </Button>
+                <Show when={meeting().joinable}>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    aria-label={t('callsView.joinNamed', {
+                      title: meeting().title,
+                    })}
+                    onClick={() => props.onJoin(meeting())}
+                  >
+                    <VideoCameraIcon class="size-4" />
+                    {t('callsView.join')}
+                  </Button>
+                </Show>
+              </div>
+            </>
+          )}
+        </Match>
+        <Match when={props.loading}>
+          <Skeleton.List label={t('callsView.loadingMeetings')} count={3} />
+        </Match>
+        <Match when={true}>
+          <div class="flex flex-col gap-1.5">
+            <p class="text-sm font-semibold text-ink">
+              {props.failed
+                ? t('callsView.meetingsFailed')
+                : t('callsView.noMeetings')}
+            </p>
+            <Show when={!props.failed}>
+              <p class="text-sm text-ink-muted">
+                {t('callsView.noMeetingsDescription')}
+              </p>
             </Show>
-            <button
-              type="button"
-              data-upcoming-meeting-join=""
-              onClick={() => props.onJoin?.(meeting())}
-              class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:ml-auto sm:w-auto"
-            >
-              <VideoCameraIcon class="size-4" />
-              Войти
-            </button>
           </div>
-        </section>
-      )}
-    </Show>
+          <div class="flex justify-end">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => props.onOpenCalendar()}
+            >
+              {t('callsView.openCalendar')}
+            </Button>
+          </div>
+        </Match>
+      </Switch>
+    </section>
   );
 }

@@ -1,11 +1,14 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CellWrite } from '@core/database-sql/generated/types';
 import { createRoot } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DatabaseViewColumn } from '../../database/core/database-view';
 import type { PipelineTransfer } from '../context/pipelines';
 import { createCrmCsv } from '../core/export';
 import type { Pipeline } from '../core/pipeline';
 import { createCompanyImport } from './import-companies';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const file = (text: string, name = 'companies.csv') => ({
   name,

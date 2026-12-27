@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { UserProvider } from '@service-email/generated/schemas';
 import { subjectLimitChars } from './constants';
 
@@ -7,5 +8,5 @@ export function subjectLimitHint(
 ): string | undefined {
   const limit = subjectLimitChars(provider);
   if (limit === undefined || subject.length <= limit) return undefined;
-  return `Subject is ${subject.length} characters. Outlook allows ${limit}.`;
+  return t('mailCompose.subjectTooLong', { count: subject.length, limit });
 }

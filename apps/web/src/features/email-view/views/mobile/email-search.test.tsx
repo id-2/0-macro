@@ -1,11 +1,14 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createEmailSearchSuggestions } from '../../search/create-email-search-suggestions';
 import {
   EmailMobileSearchField,
   EmailMobileSearchSuggestions,
 } from './email-search';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(() => {
   cleanup();

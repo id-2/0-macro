@@ -2,9 +2,10 @@ vi.mock('@notifications/mark-row-seen', () => ({
   markRowNotificationsSeenOnOpen: vi.fn(),
 }));
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { createComponent, createRoot, createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   enter: undefined as ((event?: KeyboardEvent) => boolean) | undefined,
@@ -99,6 +100,8 @@ import type { SearchFacetVM } from './filters-bar/search/search-facets';
 import { SearchbarInput } from './filters-bar/soup-view-search-bar';
 import { SearchFurther } from './search-further';
 import { useSoupViewHotkeys } from './use-soup-view-hotkeys';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 let dispose: (() => void) | undefined;
 afterEach(() => {

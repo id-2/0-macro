@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import PhoneIcon from '@icon/system/regular/phone.svg';
 import { Avatar, Button, Tooltip } from '@ui';
 import { MEETING_INVITATION_RING_MS } from '../../core/meeting-invitations';
@@ -27,12 +28,12 @@ export function MobileIncomingCallCard(props: {
 
   return (
     <section
-      aria-label={`Incoming call: ${title()}`}
+      aria-label={t('meetings.incomingCallTitle', { title: title() })}
       class="pointer-events-auto relative overflow-hidden rounded-xl border border-edge-muted bg-menu p-4 text-ink glass [--color-surface:var(--color-menu)]"
     >
       <div
         role="progressbar"
-        aria-label="Time until incoming call dismisses"
+        aria-label={t('meetings.timeUntilDismiss')}
         aria-valuemin={0}
         aria-valuemax={MEETING_INVITATION_RING_MS / 1000}
         aria-valuenow={remainingSeconds()}
@@ -57,7 +58,7 @@ export function MobileIncomingCallCard(props: {
         </Avatar>
         <div class="min-w-0 flex-1" role="status">
           <div class="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent">
-            Incoming call
+            {t('meetings.incomingCall')}
             <span aria-hidden="true" class="tabular-nums text-ink-muted">
               0:{String(remainingSeconds()).padStart(2, '0')}
             </span>
@@ -77,20 +78,20 @@ export function MobileIncomingCallCard(props: {
           variant="danger"
           size="lg"
           class="flex-1"
-          aria-label={`Decline ${title()} call`}
+          aria-label={t('meetings.declineCall', { title: title() })}
           onClick={props.onDecline}
         >
-          Decline
+          {t('meetings.decline')}
         </Button>
         <Button
           variant="success"
           size="lg"
           class="flex-1"
-          aria-label={`Join ${title()} call`}
+          aria-label={t('meetings.joinTitledCall', { title: title() })}
           onClick={props.onJoin}
         >
           <PhoneIcon aria-hidden="true" class="size-4" />
-          Join
+          {t('meetings.join')}
         </Button>
       </div>
     </section>

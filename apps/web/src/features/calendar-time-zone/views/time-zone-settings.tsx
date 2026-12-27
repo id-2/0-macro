@@ -53,7 +53,10 @@ export function DesktopTimeZoneSettings(props: {
               )}
             </Match>
             <Match when={props.timeZone.pending}>
-              <Skeleton.Root label="Loading time zone" class="inline-flex">
+              <Skeleton.Root
+                label={t('calendarExtra.loadingTimeZone')}
+                class="inline-flex"
+              >
                 <Skeleton.Box radius="full" class="h-8 w-64" />
               </Skeleton.Root>
             </Match>

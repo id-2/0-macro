@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import type {
   RoutineStep,
   RoutineTask,
@@ -309,35 +310,38 @@ export function firstAgent(steps: StepDraft[]): AgentStepDraft | undefined {
 }
 
 export function validateSteps(steps: StepDraft[]): string | null {
-  if (!steps.length) return 'Add a step to tell this routine what to do.';
+  if (!steps.length) return t('routinesUi.addAStepToTellThisRoutine');
   if (steps.length > STEP_LIMITS.steps)
-    return `A routine can have at most ${STEP_LIMITS.steps} steps.`;
+    return t('routinesUi.aRoutineCanHaveAtMostMax', { max: STEP_LIMITS.steps });
   if (agentSteps(steps).length > 1)
-    return 'A routine can hand off to one Ask AI step. Remove the others.';
+    return t('routinesUi.aRoutineCanHandOffToOne');
   const outputs = new Set<string>();
   for (const step of steps) {
     const error = match(step)
       .returnType<string | null>()
       .with({ kind: 'agent' }, (step) => {
-        if (!step.instructions.trim()) return 'Tell the agent what to do.';
+        if (!step.instructions.trim())
+          return t('routinesUi.tellTheAgentWhatToDo');
         if ([...step.instructions].length > STEP_LIMITS.instructions)
-          return `Keep the agent’s instructions under ${STEP_LIMITS.instructions.toLocaleString('en-US')} characters.`;
+          return t('routinesUi.keepTheAgentSInstructionsUnderMax', {
+            max: STEP_LIMITS.instructions.toLocaleString(formatLocale()),
+          });
         return routineTargetSchema.safeParse(step.target).success
           ? null
-          : 'Choose a valid model or agent.';
+          : t('routinesUi.chooseAValidModelOrAgent');
       })
       .with({ kind: 'code' }, (step) => {
         const title = step.title.trim();
         if (!title || [...title].length > STEP_LIMITS.codeTitle)
-          return 'Give each code step a short title.';
+          return t('routinesUi.giveEachCodeStepAShortTitle');
         const bytes = new TextEncoder().encode(step.source).length;
         if (!step.source.trim() || bytes > STEP_LIMITS.sourceBytes)
-          return 'A code step’s code is empty or too long. Ask AI to rewrite it.';
+          return t('routinesUi.aCodeStepSCodeIsEmpty');
         if (step.problems?.length)
-          return `“${title}” doesn’t type-check yet. Draft the routine again or remove that step.`;
+          return t('routinesUi.titleDoesnTTypeCheckYetDraft', { title });
         if (step.output) {
           if (outputs.has(step.output))
-            return 'Two steps name their output the same. Remove one and add it again.';
+            return t('routinesUi.twoStepsNameTheirOutputTheSame');
           outputs.add(step.output);
         }
         return null;

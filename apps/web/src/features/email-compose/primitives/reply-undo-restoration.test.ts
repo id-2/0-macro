@@ -1,13 +1,16 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import 'fake-indexeddb/auto';
 import { createLocalDraftStore } from '@queries/email/local-draft-store';
 import { $getRoot } from 'lexical';
 import { createSignal } from 'solid-js';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import type { EmailDraftRestoration } from '../context/compose-capabilities';
 import type { LocalDraft } from '../core/local-draft';
 import { createComposeContext } from '../tests/capabilities';
 import { mountReplyComposer } from '../tests/reply';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 it('adopts the new local generation when the Undo callback overtakes a restoration read', async () => {
   const store = createLocalDraftStore(crypto.randomUUID());

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { reloadApp } from '@app/observability/reload';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import {
@@ -244,11 +245,12 @@ function LoadedEmailComposeView(
   const statusTooltip = () => {
     const schedule = ctxValue.schedule.state();
     if (schedule.type === 'scheduled')
-      return `Scheduled for ${schedule.confirmedTime.toLocaleString()}. Use the send-time control to propose an update or cancel.`;
-    if (statusLabel() === 'sent') return 'This email has been sent.';
-    if (statusLabel() === 'missing')
-      return 'This draft is no longer available.';
-    return 'This is a draft email.';
+      return t('mailCompose.scheduledUseControl', {
+        time: schedule.confirmedTime.toLocaleString(),
+      });
+    if (statusLabel() === 'sent') return t('mailCompose.sentAlready');
+    if (statusLabel() === 'missing') return t('mailCompose.draftGone');
+    return t('mailCompose.isDraft');
   };
 
   if (composeContext.presentation.isMobile()) {
@@ -302,7 +304,11 @@ function LoadedEmailComposeView(
         <SplitHeaderLeft>
           <StaticSplitLabel
             class="ph-no-capture"
-            label={ctxValue.subject() || previewName?.() || 'Draft email'}
+            label={
+              ctxValue.subject() ||
+              previewName?.() ||
+              t('mailCompose.draftEmail')
+            }
             iconType="email"
             badges={[
               <SplitHeaderBadge
@@ -440,12 +446,12 @@ function PendingCompose(props: {
           <SplitHeaderLeft>
             <StaticSplitLabel
               class="ph-no-capture"
-              label={props.subject || 'Draft email'}
+              label={props.subject || t('mailCompose.draftEmail')}
               iconType="email"
               badges={[
                 <SplitHeaderBadge
                   text="draft"
-                  tooltip="This is a draft email."
+                  tooltip={t('mailCompose.isDraft')}
                 />,
               ]}
             />
@@ -461,7 +467,7 @@ function PendingCompose(props: {
                 enabled={props.presentation.scheduleEnabled}
               />
             }
-            sendLabel="Send"
+            sendLabel={t('mailCompose.send')}
             sendDisabled
             sending={false}
             onSend={() => {}}
@@ -489,7 +495,7 @@ function PendingCompose(props: {
  */
 function ComposeDraftSkeleton() {
   return (
-    <Skeleton.Root label="Loading draft">
+    <Skeleton.Root label={t('mailCompose.draftLoading')}>
       <div class="flex flex-col gap-6">
         <div class="flex flex-col">
           <div class="flex flex-col touch:gap-2">

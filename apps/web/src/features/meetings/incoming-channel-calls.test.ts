@@ -1,7 +1,10 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { waitFor } from '@solidjs/testing-library';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createIncomingChannelCalls } from './incoming-channel-calls';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   joinChannelCall: vi.fn(),

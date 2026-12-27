@@ -206,6 +206,7 @@ import { saveDocumentHandlerResponse } from './generated/zod';
 import type { ItemType } from './itemType';
 import { createKbClient } from './kb';
 import { createSkillsClient } from './skills';
+import { createSupportClient } from './support';
 
 export type { HistoryItemType, ItemType } from './itemType';
 
@@ -2845,6 +2846,7 @@ export const storageServiceClient = {
     },
   },
 
+  support: createSupportClient(dssFetch),
   channelLabels: createChannelLabelsClient(dssFetch, '/channel-labels'),
   kb: createKbClient(dssFetch),
   skills: createSkillsClient(dssFetch),

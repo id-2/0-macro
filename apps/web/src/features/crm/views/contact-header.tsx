@@ -33,8 +33,8 @@ function TitleEditor(props: { contact: CrmContactResponse }) {
       // Nameless contacts display their email; committing it unchanged
       // is a no-op rather than a save.
       value={props.contact.name ?? props.contact.email ?? ''}
-      placeholder="Contact"
-      ariaLabel="Contact name"
+      placeholder={t('crmExtra.contact')}
+      ariaLabel={t('crmExtra.contactName')}
       class="w-full text-2xl"
       onRename={(name) =>
         renameMutation.mutate({
@@ -99,7 +99,7 @@ export function ContactHeader(props: {
           <Show
             when={props.contact}
             fallback={
-              <Skeleton.Root label="Loading contact">
+              <Skeleton.Root label={t('crmExtra.loadingContact')}>
                 <Skeleton.Line size="title" width={192} />
               </Skeleton.Root>
             }
@@ -135,7 +135,10 @@ export function ContactHeader(props: {
       <Show
         when={props.contact}
         fallback={
-          <Skeleton.Root label="Loading contact details" class="flex gap-2">
+          <Skeleton.Root
+            label={t('crmExtra.loadingContactDetails')}
+            class="flex gap-2"
+          >
             <Skeleton.Box radius="full" class="h-7 w-32" />
             <Skeleton.Box radius="full" class="h-7 w-24" />
             <Skeleton.Box radius="full" class="h-7 w-28" />
@@ -146,7 +149,7 @@ export function ContactHeader(props: {
           <>
             <div
               class="flex flex-wrap items-center gap-2"
-              aria-label="Contact details"
+              aria-label={t('crmExtra.contactDetails')}
             >
               <ContactEmailField contact={contact()} surface="header" />
               <ContactCompanyField
@@ -169,7 +172,7 @@ export function ContactHeader(props: {
             <Tooltip label={formatDateAndTime(contact().lastInteraction)}>
               <span class="inline-flex items-center gap-1 self-start text-xs text-ink-muted">
                 <ClockIcon class="size-3" />
-                Last interacted{' '}
+                {t('crmExtra.lastInteracted')}{' '}
                 {formatRelativeTimestamp(contact().lastInteraction)}
               </span>
             </Tooltip>

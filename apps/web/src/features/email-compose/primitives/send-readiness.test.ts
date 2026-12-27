@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DraftIdentity } from './draft-session';
 import type { DraftFormAttachment } from './email-form-state';
 import {
@@ -6,6 +7,8 @@ import {
   sendRefusalAfterSave,
   sendRefusalBeforeSave,
 } from './send-readiness';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const server: DraftIdentity = { kind: 'server', draftId: 's-1', queued: false };
 const handle: DraftIdentity = { kind: 'handle', draftId: 'h-1', queued: false };

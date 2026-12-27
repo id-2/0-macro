@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -5,74 +6,77 @@ import {
   useSetCodingPreferencesMutation,
 } from '@queries/agents/coding-preferences';
 import type { CodingPreferencesBody } from '@service-agent-harness/client';
-import { ToggleSwitch } from '@ui';
-import { Skeleton } from '@ui/components/Skeleton';
-import { Show } from 'solid-js';
+import { match } from 'ts-pattern';
 import { DefaultRepository } from '../DefaultRepository';
-import { SettingsCard, SettingsRow, SettingsSection } from '../primitives';
+import { SettingsCard, SettingsSection } from '../primitives';
+import { PreferenceSwitchRow } from './preference-switch-row';
 
 /** Defaults for the user's new coding sessions: repository, tasks, and pull requests. */
 export function CodingPreferencesSetting() {
   const preferences = useCodingPreferencesQuery();
   const setPreferences = useSetCodingPreferencesMutation();
+  const saved = (preference: keyof CodingPreferencesBody) =>
+    preferences.isPending ? undefined : preferences.data?.[preference];
 
-  const toggle = async (
-    current: CodingPreferencesBody,
+  const save = async (
     preference: keyof CodingPreferencesBody,
     enabled: boolean
   ) => {
+    if (preferences.isPending || !preferences.data) return;
     try {
-      await setPreferences.mutateAsync({ ...current, [preference]: enabled });
+      await setPreferences.mutateAsync({
+        ...preferences.data,
+        [preference]: enabled,
+      });
     } catch {
-      toast.failure('Could not update coding preferences');
+      toast.failure(t('aiStudio.updateFailed'));
     }
   };
 
   const PreferenceRow = (props: {
     preference: keyof CodingPreferencesBody;
     label: string;
-    description: string;
+    on: string;
+    off: string;
+    /** What it decides, while whether it is on isn't known. */
+    about: string;
   }) => (
-    <SettingsRow label={props.label} description={props.description}>
-      <Show
-        when={!preferences.isPending}
-        fallback={
-          <Skeleton.Root label="Loading setting">
-            <Skeleton.Box radius="full" class="h-5 w-9" />
-          </Skeleton.Root>
-        }
-      >
-        <ToggleSwitch
-          size="md"
-          label={props.label}
-          labelClass="sr-only"
-          checked={preferences.isSuccess && preferences.data[props.preference]}
-          disabled={!preferences.isSuccess}
-          onChange={(enabled) => {
-            if (!preferences.isSuccess) return;
-            fireAndForget(
-              toggle(preferences.data, props.preference, enabled),
-              'coding-preferences'
-            );
-          }}
-        />
-      </Show>
-    </SettingsRow>
+    <PreferenceSwitchRow
+      label={props.label}
+      description={match(saved(props.preference))
+        .with(true, () => props.on)
+        .with(false, () => props.off)
+        .with(undefined, () => props.about)
+        .exhaustive()}
+      value={saved(props.preference)}
+      loading={preferences.isPending}
+      onRetry={() => fireAndForget(preferences.refetch(), 'coding-preferences')}
+      onChange={(enabled) =>
+        fireAndForget(save(props.preference, enabled), 'coding-preferences')
+      }
+    />
   );
 
   return (
-    <SettingsSection title="Coding sessions">
-      <SettingsCard>
+    <SettingsSection
+      title={t('aiStudio.codingTitle')}
+      description={t('aiStudio.codingDescription')}
+    >
+      <SettingsCard class="@container">
         <DefaultRepository />
         <PreferenceRow
           preference="createTasks"
-          label="Create tasks"
-          description="Link each coding session to a Rox task"
+          label={t('aiStudio.createTasks')}
+          on={t('aiStudio.createTasksOn')}
+          off={t('aiStudio.createTasksOff')}
+          about={t('aiStudio.createTasksAbout')}
         />
         <PreferenceRow
           preference="openPullRequests"
-          label="Open pull requests"
-          description="Deliver coding work as a pull request"
+          label={t('aiStudio.openPullRequests')}
+          on={t('aiStudio.openPullRequestsOn')}
+          off={t('aiStudio.openPullRequestsOff')}
+          about={t('aiStudio.openPullRequestsAbout')}
         />
       </SettingsCard>
     </SettingsSection>

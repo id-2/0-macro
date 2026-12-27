@@ -33,7 +33,8 @@ export type OwnerDomain =
   | 'supply'
   | 'allocations'
   | 'team_limits'
-  | 'admins';
+  | 'admins'
+  | 'feed';
 
 export type TeamLimitSpec = {
   max_members?: number | null;

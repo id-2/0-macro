@@ -225,11 +225,19 @@ const incomingMessage = {
 };
 
 /** Real client, queries and production adapter; the network is mocked here. */
-async function mount(page: Page, state: LinkedServer, query = '') {
+async function mount(
+  page: Page,
+  state: LinkedServer,
+  query = '',
+  language: 'en' | 'ru' = 'en'
+) {
   const origin = test.info().project.use.baseURL;
   const unexpected: string[] = [];
   page.on('pageerror', (error) => unexpected.push(error.message));
-  await page.addInitScript(() => localStorage.setItem('macro:login', 'true'));
+  await page.addInitScript((language) => {
+    localStorage.setItem('macro:login', 'true');
+    localStorage.setItem('interface-language-v1', language);
+  }, language);
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -636,6 +644,124 @@ async function mount(page: Page, state: LinkedServer, query = '') {
     `${origin}/tests/functional/whatsapp-linked/index.html${query}`
   );
   return unexpected;
+}
+
+const CONNECTED: WhatsAppAccount = {
+  id: 'account-1',
+  userId: USER_ID,
+  authorizationGeneration: 4,
+  identityJid: phoneJid('14155550142:3'),
+  state: 'connected',
+};
+
+test('explains the connection before making it, and connects from the keyboard', async ({
+  page,
+}) => {
+  const state = server();
+  await mount(page, state);
+  const facts = page.getByRole('region', {
+    name: 'What to know before connecting',
+  });
+  await expect(facts.getByText('Access and permissions')).toBeVisible();
+  await expect(facts.getByText('If you disconnect')).toBeVisible();
+  await expect(page.getByText('Not connected')).toBeVisible();
+  expect(state.connects).toBe(0);
+
+  const connect = page.getByRole('button', { name: 'Connect' });
+  await page.keyboard.press('Tab');
+  await expect(connect).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('never calls an account it could not read disconnected', async ({
+  page,
+}) => {
+  const state = server();
+  await mount(page, state);
+  let fails = true;
+  await page.route('**/whatsapp/account', (route) =>
+    fails ? route.fulfill({ status: 403, json: {} }) : route.fallback()
+  );
+  await page.reload();
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText('Not connected')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Connect' })).toHaveCount(0);
+  fails = false;
+  await retry.click();
+  await expect(page.getByRole('button', { name: 'Connect' })).toBeVisible();
+});
+
+test('tells a connected account without chosen chats from an unconnected one', async ({
+  page,
+}) => {
+  const state = server();
+  state.account = CONNECTED;
+  for (const chat of state.chats) chat.added = null;
+  await mount(page, state);
+  const none = page.getByText('WhatsApp is connected, but no chats are chosen');
+  await expect(none).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Add to Rox: Launch War Room' })
+    .click();
+  await expect(none).toHaveCount(0);
+});
+
+test('shows what the connection does again, and returns the focus', async ({
+  page,
+}) => {
+  const state = server();
+  state.account = CONNECTED;
+  await mount(page, state);
+  const options = page.getByRole('button', {
+    name: 'WhatsApp account options',
+  });
+  await options.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'About this connection' }).click();
+  const about = page.getByRole('dialog', { name: 'WhatsApp' });
+  await expect(about.getByText('If you disconnect')).toBeVisible();
+  await expect(about.getByRole('button', { name: /^Connect/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(about).toHaveCount(0);
+  await expect(options).toBeFocused();
+});
+
+for (const width of [390, 1280]) {
+  for (const linked of [false, true]) {
+    test(`shows the Russian ${linked ? 'chat list' : 'connect page'} whole at ${width}px`, async ({
+      page,
+    }) => {
+      const state = server();
+      if (linked) state.account = CONNECTED;
+      for (const chat of state.chats) chat.added = null;
+      await page.setViewportSize({ width, height: 900 });
+      await mount(page, state, '', 'ru');
+      await expect(
+        page.getByRole('button', {
+          name: linked ? 'Параметры аккаунта WhatsApp' : 'Подключить',
+        })
+      ).toBeVisible();
+      const main = page.getByRole('main');
+      expect(
+        await main.evaluate(
+          (element) => element.scrollWidth - element.clientWidth
+        )
+      ).toBeLessThanOrEqual(0);
+      const cut = await main.evaluate((element) =>
+        [
+          ...element.querySelectorAll<HTMLElement>(
+            'button, p, dd, dt, h2, [data-whatsapp-chat] .ph-no-capture'
+          ),
+        ]
+          .filter((item) => item.scrollWidth > item.clientWidth + 1)
+          .filter((item) => getComputedStyle(item).overflow !== 'visible')
+          .map((item) => item.textContent)
+      );
+      expect(cut).toEqual([]);
+    });
+  }
 }
 
 test('links WhatsApp by QR, then adds a shareable WhatsApp chat', async ({

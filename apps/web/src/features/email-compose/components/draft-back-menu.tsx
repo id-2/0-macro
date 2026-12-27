@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 
 /** Shared leave-composer choices; callers keep the editor open if saving fails. */
@@ -23,20 +24,20 @@ export function DraftBackMenu(props: {
     >
       <MobileDrawer.Portal mount={props.mount}>
         <MobileDrawer.Overlay />
-        <MobileDrawer.Content aria-label="Draft options">
+        <MobileDrawer.Content aria-label={t('mailCompose.draftOptions')}>
           <MobileDrawer.Handle />
           <MobileDrawer.Section class="mb-3">
             <MobileDrawer.Item
               class="justify-center font-medium text-failure"
               onClick={props.onDelete}
             >
-              Delete Draft
+              {t('mailCompose.deleteDraft')}
             </MobileDrawer.Item>
             <MobileDrawer.Item
               class="justify-center font-medium"
               onClick={props.onSave}
             >
-              Save Draft
+              {t('mailCompose.saveDraft')}
             </MobileDrawer.Item>
           </MobileDrawer.Section>
         </MobileDrawer.Content>

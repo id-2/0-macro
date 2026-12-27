@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   EmailSendCancellationPending,
   EmailSendCancellationTooLate,
@@ -5,9 +6,11 @@ import {
   type EmailSendIntent,
 } from '@queries/email/send-queue';
 import { createRoot } from 'solid-js';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { endUndoSend } from './primitives/undo-send-claim';
 import { runQueuedUndoSend } from './undo-send';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
