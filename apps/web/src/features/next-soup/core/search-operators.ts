@@ -1636,3 +1636,34 @@ export function searchOperatorSpans(
   }
   return spans;
 }
+
+/**
+ * `text` without its operators, and without an `OR` that joined one, as typed
+ * otherwise; undefined when it has none.
+ */
+export function textWithoutOperators(
+  text: string,
+  bindings: readonly SearchOperatorBinding[] = [],
+  known?: SearchOperatorKnownNames
+): string | undefined {
+  const spans = searchOperatorSpans(text, bindings, undefined, known);
+  if (spans.length === 0) return undefined;
+  const isOrToken = (token: string) => isOr(token.trim());
+  const left: string[] = [];
+  let from = 0;
+  for (const { start, end } of spans) {
+    left.push(text.slice(from, start));
+    from = end;
+  }
+  left.push(text.slice(from));
+  return left
+    .map((part, index) => {
+      const words = part.trim().split(/(\s+)/);
+      if (index > 0 && isOrToken(words[0])) words.splice(0, 2);
+      if (index < left.length - 1 && isOrToken(words.at(-1) ?? ''))
+        words.splice(-2);
+      return words.join('');
+    })
+    .filter(Boolean)
+    .join(' ');
+}

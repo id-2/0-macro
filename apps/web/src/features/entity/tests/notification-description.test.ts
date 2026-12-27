@@ -1,10 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { GITHUB_EVENT_TYPES } from '@notifications/github-event-types';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  countOfType,
   getActionVerb,
   getGithubSenderAvatarUrl,
   getGithubSenderLogin,
-  getTypeNoun,
   getUniqueGithubLogins,
   getUniqueSenderIds,
   isGithubNotificationType,
@@ -21,6 +22,10 @@ const githubNotification = (
       content: { senderGithubLogin: login, senderGithubAvatarUrl: avatarUrl },
     },
   }) as unknown as Notification;
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
 
 describe('notification-description helpers', () => {
   describe('getUniqueSenderIds', () => {
@@ -235,137 +240,143 @@ describe('notification-description helpers', () => {
     });
   });
 
-  describe('getTypeNoun', () => {
+  describe('countOfType', () => {
     describe('channel_message_reply', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('channel_message_reply', 1)).toBe('reply');
+        expect(countOfType('channel_message_reply', 1)).toBe('1 reply');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('channel_message_reply', 2)).toBe('replies');
-        expect(getTypeNoun('channel_message_reply', 10)).toBe('replies');
+        expect(countOfType('channel_message_reply', 2)).toBe('2 replies');
+        expect(countOfType('channel_message_reply', 10)).toBe('10 replies');
       });
     });
 
     describe('channel_message_reaction', () => {
       it('pluralizes reactions', () => {
-        expect(getTypeNoun('channel_message_reaction', 1)).toBe('reaction');
-        expect(getTypeNoun('channel_message_reaction', 2)).toBe('reactions');
+        expect(countOfType('channel_message_reaction', 1)).toBe('1 reaction');
+        expect(countOfType('channel_message_reaction', 2)).toBe('2 reactions');
       });
     });
 
     describe('channel_message_send', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('channel_message_send', 1)).toBe('message');
+        expect(countOfType('channel_message_send', 1)).toBe('1 message');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('channel_message_send', 2)).toBe('messages');
-        expect(getTypeNoun('channel_message_send', 5)).toBe('messages');
+        expect(countOfType('channel_message_send', 2)).toBe('2 messages');
+        expect(countOfType('channel_message_send', 5)).toBe('5 messages');
       });
     });
 
     describe('channel_mention', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('channel_mention', 1)).toBe('mention');
+        expect(countOfType('channel_mention', 1)).toBe('1 mention');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('channel_mention', 3)).toBe('mentions');
+        expect(countOfType('channel_mention', 3)).toBe('3 mentions');
       });
     });
 
     describe('document_mention', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('document_mention', 1)).toBe('document shared');
+        expect(countOfType('document_mention', 1)).toBe('1 document shared');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('document_mention', 4)).toBe('documents shared');
+        expect(countOfType('document_mention', 4)).toBe('4 documents shared');
       });
     });
 
     describe('mentioned_in_document_comment', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('mentioned_in_document_comment', 1)).toBe('mention');
+        expect(countOfType('mentioned_in_document_comment', 1)).toBe(
+          '1 mention'
+        );
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('mentioned_in_document_comment', 2)).toBe(
-          'mentions'
+        expect(countOfType('mentioned_in_document_comment', 2)).toBe(
+          '2 mentions'
         );
       });
     });
 
     describe('channel_invite', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('channel_invite', 1)).toBe('invite');
+        expect(countOfType('channel_invite', 1)).toBe('1 invite');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('channel_invite', 3)).toBe('invites');
+        expect(countOfType('channel_invite', 3)).toBe('3 invites');
       });
     });
 
     describe('invite_to_team', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('invite_to_team', 1)).toBe('invite');
+        expect(countOfType('invite_to_team', 1)).toBe('1 invite');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('invite_to_team', 2)).toBe('invites');
+        expect(countOfType('invite_to_team', 2)).toBe('2 invites');
       });
     });
 
     describe('task_assigned', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('task_assigned', 1)).toBe('task');
+        expect(countOfType('task_assigned', 1)).toBe('1 task');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('task_assigned', 5)).toBe('tasks');
+        expect(countOfType('task_assigned', 5)).toBe('5 tasks');
       });
     });
 
     describe('new_email', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('new_email', 1)).toBe('email');
+        expect(countOfType('new_email', 1)).toBe('1 email');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('new_email', 2)).toBe('emails');
+        expect(countOfType('new_email', 2)).toBe('2 emails');
       });
     });
 
     describe('github_pr_status_changed', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('github_pr_status_changed', 1)).toBe('pull request');
+        expect(countOfType('github_pr_status_changed', 1)).toBe(
+          '1 pull request'
+        );
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('github_pr_status_changed', 2)).toBe(
-          'pull requests'
+        expect(countOfType('github_pr_status_changed', 2)).toBe(
+          '2 pull requests'
         );
       });
     });
 
     describe('github_pr_check_run', () => {
       it('returns singular for count of 1', () => {
-        expect(getTypeNoun('github_pr_check_run', 1)).toBe('check');
+        expect(countOfType('github_pr_check_run', 1)).toBe('1 check');
       });
 
       it('returns plural for count greater than 1', () => {
-        expect(getTypeNoun('github_pr_check_run', 2)).toBe('checks');
+        expect(countOfType('github_pr_check_run', 2)).toBe('2 checks');
       });
     });
 
     describe('edge cases', () => {
       it('handles count of 0 as plural', () => {
-        expect(getTypeNoun('channel_message_send', 0)).toBe('messages');
+        expect(countOfType('channel_message_send', 0)).toBe('0 messages');
       });
 
       it('handles large counts', () => {
-        expect(getTypeNoun('channel_message_reply', 1000)).toBe('replies');
+        expect(countOfType('channel_message_reply', 1000)).toBe(
+          '1,000 replies'
+        );
       });
     });
   });

@@ -1,5 +1,6 @@
-import type { Span } from '@rox-one/observability';
+import { agentRunOutcome } from '@notifications/notification-metadata';
 import type { UnifiedNotification } from '@notifications/types';
+import type { Span } from '@rox-one/observability';
 import { createSignal } from 'solid-js';
 import { match } from 'ts-pattern';
 import type {
@@ -57,12 +58,21 @@ export const decisionRequest = (
         request?.requestId === action.targetId && decides(request, action.kind)
     );
 
-/** The row's actions this build can carry out, in button order. */
-export const rowButtons = (row: NotificationInboxRow): InboxRowAction[] =>
-  row.actions.filter(
+/**
+ * The row's actions this build can carry out, in button order. The server
+ * offers nothing for an agent's run that failed, so its session is offered
+ * here: it holds the error, and its composer goes on from there.
+ */
+export const rowButtons = (row: NotificationInboxRow): InboxRowAction[] => {
+  const actions = row.actions.filter(
     (action) =>
       !isDecisionAction(action) || decisionRequest(row, action) !== undefined
   );
+  const latest = row.content.notifications[0];
+  return actions.length === 0 && latest && agentRunOutcome(latest) === 'failed'
+    ? [{ kind: 'continue' }]
+    : actions;
+};
 
 /** Record the ids a request is searched by. */
 const traceRequest = (span: Span, request: InboxRequest) =>
@@ -84,7 +94,7 @@ export type InboxRowActionNotices = {
 };
 
 /**
- * Runs a row's buttons. Open and Answer open the row, Review opens the pull
+ * Runs a row's buttons. Open, Continue and Answer open the row, Review opens the pull
  * request. A decision runs one at a time per row, then completes the row,
  * which the decision resolved; a failed decision leaves the row as it was.
  */
@@ -157,7 +167,9 @@ export function createRowActions(options: {
   const run = async (row: NotificationInboxRow, action: InboxRowAction) => {
     if (isDecisionAction(action)) return decide(row, action);
     match(action)
-      .with({ kind: 'open' }, { kind: 'answer' }, () => options.open(row))
+      .with({ kind: 'open' }, { kind: 'continue' }, { kind: 'answer' }, () =>
+        options.open(row)
+      )
       .with({ kind: 'review' }, ({ url }) => options.review(row, url))
       .exhaustive();
   };

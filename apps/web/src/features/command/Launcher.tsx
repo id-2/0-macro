@@ -50,10 +50,10 @@ import ChatIcon from '@icon/system/regular/chat.svg';
 import MagnifyingGlassIcon from '@icon/system/regular/magnifying-glass.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { Dialog } from '@kobalte/core/dialog';
-import { getMarkdownGoldenBytes } from '@rox-one/lexical-core/markdown-golden';
-import { type Span, Telemetry } from '@rox-one/observability';
 import { createDatabase } from '@queries/storage/databases';
 import { createForm } from '@queries/storage/forms';
+import { getMarkdownGoldenBytes } from '@rox-one/lexical-core/markdown-golden';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { makePersisted } from '@solid-primitives/storage';
 import { useNavigate } from '@solidjs/router';
 import {
@@ -92,6 +92,7 @@ import {
 import { createCallCommand } from './create-call-command';
 import { MobileCreateSheet } from './mobile/MobileCreateSheet';
 import type { CreatableBlock, CreatableName, OpenCreatedItem } from './types';
+import { useNewAgentCommand } from './use-new-agent-command';
 
 const LAUNCHER_FRECENCY_STORE = 'launcher-frecency-v1';
 const LAUNCHER_SEARCH_MODE_STORE = 'launcher-search-mode-v1';
@@ -638,7 +639,19 @@ const createBlocks = (
     get launcherHint() {
       return t('create.agentHint');
     },
-    keywords: ['new', 'make', 'add', 'agent', 'code', 'coder', 'session'],
+    get actionLabel() {
+      return t('create.agentAction');
+    },
+    keywords: [
+      'new',
+      'make',
+      'add',
+      'agent',
+      'chat',
+      'code',
+      'coder',
+      'session',
+    ],
     blockName: 'agent',
     hotkeyToken: TOKENS.create.agent,
     altHotkeyToken: TOKENS.create.agentNewSplit,
@@ -1029,6 +1042,7 @@ export function useCreateCommands(): CreatableBlock[] {
       navigate,
       close: () => setCreateMenuOpen(false, false),
     }),
+    useNewAgentCommand(() => setCreateMenuOpen(false, false)),
   ];
 }
 
