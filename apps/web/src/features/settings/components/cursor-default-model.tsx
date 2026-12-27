@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ModelCatalogPicker } from '@core/component/AI/component/input/ModelCatalogPicker';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -45,7 +46,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
       ...data.models,
       {
         id: saved,
-        name: `${saved} (saved, unavailable)`,
+        name: t('modelPicker.savedUnavailable', { name: saved }),
         description: undefined,
         group: undefined,
       },
@@ -91,7 +92,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
     } catch (error) {
       toast.failure(
         (error instanceof ThrownResultError && error.message) ||
-          'Failed to set your default model'
+          t('modelPicker.setFailed')
       );
     }
   };
@@ -104,7 +105,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
     } catch (error) {
       toast.failure(
         (error instanceof ThrownResultError && error.message) ||
-          'Failed to set your default effort'
+          t('modelPicker.setEffortFailed')
       );
     }
   };
@@ -113,7 +114,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
     <Show
       when={!cursorModels.isPending}
       fallback={
-        <Skeleton.Root label="Loading models">
+        <Skeleton.Root label={t('modelPicker.loading')}>
           <Skeleton.Box radius="full" class="h-9 w-full" />
         </Skeleton.Root>
       }
@@ -122,7 +123,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
         when={!cursorModels.isError}
         fallback={
           <div class="flex items-center gap-2">
-            <p class="text-xs text-negative">Could not load Cursor models.</p>
+            <p class="text-xs text-negative">{t('modelPicker.cursorFailed')}</p>
             <Button
               type="button"
               variant="secondary"
@@ -131,7 +132,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
                 fireAndForget(cursorModels.refetch(), 'cursor-connect')
               }
             >
-              Retry
+              {t('modelPicker.retry')}
             </Button>
           </div>
         }
@@ -140,7 +141,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
           when={modelData()?.status === 'available'}
           fallback={
             <p class="text-xs text-ink-muted">
-              Cursor does not support model selection.
+              {t('modelPicker.cursorUnsupported')}
             </p>
           }
         >
@@ -153,7 +154,7 @@ export function CursorDefaultModel(props: { triggerClass?: string }) {
                   fireAndForget(changeModel(id), 'cursor-connect')
                 }
                 disabled={setDefaultModel.isPending}
-                ariaLabel="Default model"
+                ariaLabel={t('modelPicker.defaultModel')}
                 triggerClass={
                   props.triggerClass ??
                   'h-9 w-full justify-between text-base [&>span]:flex-1'

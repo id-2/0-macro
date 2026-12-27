@@ -1,4 +1,5 @@
 import { usePosthog } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { createSearchParams } from '@app/lib/split-router';
 import {
   RedirectSplit,
@@ -35,7 +36,7 @@ export const ActivityRouteView = withAuth(() => {
           when={posthog.flagsLoaded()}
           fallback={
             <div class="flex size-full min-h-0 flex-col pt-12">
-              <ActivityFeedSkeleton label="Loading activity" count={8} />
+              <ActivityFeedSkeleton label={t('activity.loading')} count={8} />
             </div>
           }
         >

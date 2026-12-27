@@ -1,4 +1,5 @@
 import { dateBucket } from '@app/features/soup/collection/date-buckets';
+import { type TranslationKey, t } from '@app/lib/i18n';
 import { collapseRuns, type FeedEntry } from './collapse-runs';
 import type { ActivityEvent } from './event';
 
@@ -7,6 +8,21 @@ export type FeedGroup = {
   label: string;
   entries: FeedEntry[];
 };
+
+/** The shared buckets carry English labels, so the heading goes by key. */
+const DAY_HEADINGS: Record<string, TranslationKey> = {
+  today: 'activity.day_today',
+  yesterday: 'activity.day_yesterday',
+  'last-7-days': 'activity.day_last7Days',
+  'earlier-this-month': 'activity.day_earlierThisMonth',
+  'last-month': 'activity.day_lastMonth',
+  older: 'activity.day_older',
+};
+
+function dayHeading(bucket: { key: string; label: string }): string {
+  const key = DAY_HEADINGS[bucket.key];
+  return key ? t(key) : bucket.label;
+}
 
 /**
  * Bucket newest-first events by day, then fold each day's consecutive
@@ -25,7 +41,11 @@ export function groupEventsByDay(events: ActivityEvent[]): FeedGroup[] {
     if (last?.key === bucket.key) {
       last.events.push(event);
     } else {
-      buckets.push({ ...bucket, events: [event] });
+      buckets.push({
+        key: bucket.key,
+        label: dayHeading(bucket),
+        events: [event],
+      });
     }
   }
   return buckets.map(({ key, label, events }) => ({

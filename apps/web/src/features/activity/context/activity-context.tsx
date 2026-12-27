@@ -1,4 +1,5 @@
 import { EntityIcon as CoreEntityIcon } from '@core/component/EntityIcon';
+import { useChannelName } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
 import { tryRoxId, useDisplayName } from '@core/user';
 import { useAllProperties } from '@property/editor/hooks/useAllProperties';
@@ -33,6 +34,10 @@ export type EntityDisplay = {
   name: Accessor<string>;
   icon: Accessor<JSX.Element>;
   isLoading: Accessor<boolean>;
+  /** Whether the item could be read; absent when the source cannot tell. */
+  isAvailable?: Accessor<boolean>;
+  /** Whether the lookup itself failed, so nothing is known about the item. */
+  loadFailed?: Accessor<boolean>;
   blockOrFileType: Accessor<string | null>;
   linkParams: Accessor<Record<string, string> | undefined>;
 };
@@ -131,7 +136,7 @@ function appActivityContext(): ActivityContext {
         return databaseEntityDisplay(entityId, databasesQuery);
       }
       if (type === 'FORM') return formEntityDisplay(entityId);
-      return usePropertyEntityDisplay(entityId, () => type);
+      return propertyEntityDisplay(entityId, type);
     },
     propertyDefinition: (propertyId) => {
       const definitions = useAllProperties();
@@ -143,16 +148,51 @@ function appActivityContext(): ActivityContext {
   };
 }
 
+/** Kinds whose name comes from a preview that says whether it could be read. */
+const PREVIEWED_KINDS = new Set<ActivityDisplayEntityType>([
+  'DOCUMENT',
+  'PROJECT',
+  'CHAT',
+  'THREAD',
+  'COMPANY',
+  'CONTACT',
+]);
+
+function propertyEntityDisplay(
+  entityId: Accessor<string>,
+  type: Exclude<ActivityDisplayEntityType, 'DATABASE' | 'FORM'>
+): EntityDisplay {
+  const display = usePropertyEntityDisplay(entityId, () => type);
+  if (type === 'INITIATIVE') {
+    return {
+      ...display,
+      isAvailable: () => display.nativeProjectId() !== undefined,
+    };
+  }
+  if (type === 'CHANNEL') {
+    const channelName = useChannelName(entityId());
+    return {
+      ...display,
+      name: () => channelName() ?? '',
+      isAvailable: () => display.hasPreviewAccess() || Boolean(channelName()),
+    };
+  }
+  return PREVIEWED_KINDS.has(type)
+    ? { ...display, isAvailable: display.hasPreviewAccess }
+    : display;
+}
+
 /** A form's name from its own detail, which any respondent can read. */
 function formEntityDisplay(entityId: Accessor<string>): EntityDisplay {
   const detail = useFormDetailQuery(entityId);
   return {
     name: () => {
       if (detail.isPending) return '';
-      return detail.isSuccess ? detail.data.form.name : 'Form unavailable';
+      return detail.isSuccess ? detail.data.form.name : '';
     },
     icon: () => <CoreEntityIcon targetType="form" size="xs" />,
     isLoading: () => detail.isPending,
+    isAvailable: () => !detail.isPending && detail.isSuccess,
     blockOrFileType: () => 'form',
     linkParams: () => undefined,
   };
@@ -165,18 +205,18 @@ function databaseEntityDisplay(
   databasesQuery: () => DatabasesQuery | undefined
 ): EntityDisplay {
   const isLoading = () => databasesQuery()?.isPending ?? true;
+  const listed = () => {
+    const list = databasesQuery();
+    if (!list || list.isPending || !list.isSuccess) return undefined;
+    const id = entityId();
+    return list.data.find((entry) => entry.database.id === id);
+  };
   return {
-    name: () => {
-      const list = databasesQuery();
-      if (!list || list.isPending) return '';
-      const id = entityId();
-      const listed = list.isSuccess
-        ? list.data.find((entry) => entry.database.id === id)
-        : undefined;
-      return listed?.database.name ?? 'Database unavailable';
-    },
+    name: () => listed()?.database.name ?? '',
     icon: () => <CoreEntityIcon targetType="database" size="xs" />,
     isLoading,
+    isAvailable: () => listed() !== undefined,
+    loadFailed: () => databasesQuery()?.isError === true,
     blockOrFileType: () => 'database',
     linkParams: () => undefined,
   };
