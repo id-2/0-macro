@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 43
 title: "fix(agent-approvals): enforce expiry at decision time"
 date: 2026-12-28
 area: "agent-approvals"
@@ -18,7 +18,7 @@ source: written
 
 # fix(agent-approvals): enforce expiry at decision time
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#43](https://github.com/rox-one/rox/pull/43).
 
 ## Symptom
 
