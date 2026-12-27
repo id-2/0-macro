@@ -16,6 +16,7 @@ export function ComposerGreeting(props: {
     >
       <span class="grid size-9 shrink-0" aria-hidden="true">
         <RoxMark
+          state={props.wireframe ? 'idle' : 'intro'}
           class="size-9"
           style={{ opacity: props.wireframe ? 0.72 : 1 }}
         />

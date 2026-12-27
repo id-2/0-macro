@@ -424,10 +424,9 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     const tagline = findTagline();
     expect(tagline.getAttribute('translate')).toBe('no');
 
-    // R-02: RoxMark cover image inside rounded tile
-    const mark = document.querySelector<HTMLImageElement>('img.rox-mark-cover');
-    expect(mark).toBeTruthy();
-    expect(mark?.getAttribute('src')).toContain('rox-mark.png');
+    // R-02: The decorative entry animation must not be announced over the heading.
+    const mark = document.querySelector('svg.rox-mark-cover');
+    expect(mark?.closest('[aria-hidden="true"]')).toBeTruthy();
 
     // R-09: Forced light Lapis wrapper
     expect(
@@ -483,14 +482,14 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     ).toBeTruthy();
   });
 
-  it('keeps the boot-shell loading mark wired to a valid Vite-rewritten icon URL', () => {
+  it('paints the boot mark inline and resolves installed artwork from the Vite base', () => {
     const html = readFileSync(
       resolve(__dirname, '../../../../index.html'),
       'utf8'
     );
     expect(html).not.toContain('src="%ASSETS_PATH%/rox-mark.png"');
-    expect(html).toContain('data:image/png;base64,');
-    expect(html).toContain('/app/rox-mark.png');
+    expect(html).toContain('<svg class="bs-mark"');
+    expect(html).toContain('%BASE_URL%rox-mark.png');
   });
 
   it('wires Kinetic Type word spans and hides the top-right notifications toggle', () => {

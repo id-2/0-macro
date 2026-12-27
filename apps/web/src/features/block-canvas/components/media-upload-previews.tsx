@@ -1,5 +1,6 @@
+import { RoxMark } from '@core/component/RoxMark';
 import { type Camera, type Point, worldToScreen } from '@rox-one/graphics';
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import type { LocalMediaPreview } from '../core/assets';
 import { CanvasMediaContent } from './media-content';
 
@@ -12,6 +13,11 @@ export function MediaUploadPreviews(props: {
       {(preview) => {
         const point = () => worldToScreen(props.camera, preview.point);
         const source = preview.media.geometry.source;
+        const shortestSide = () =>
+          Math.min(
+            preview.media.geometry.width,
+            preview.media.geometry.height
+          ) * props.camera.scale;
         return (
           <div
             data-canvas-upload-preview
@@ -31,6 +37,13 @@ export function MediaUploadPreviews(props: {
               playing={false}
               onStop={() => {}}
             />
+            <Show when={shortestSide() >= 32}>
+              <RoxMark
+                state="upload"
+                size={20}
+                class="absolute top-1 right-1"
+              />
+            </Show>
           </div>
         );
       }}

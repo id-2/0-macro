@@ -8,6 +8,7 @@ import {
 } from '@channel/Input/utils/file-helpers';
 import { toast } from '@core/component/Toast/Toast';
 import { createNativeStagedUploadFile } from '@core/mobile/nativeStagedUpload';
+import { beginRoxTransfer } from '@core/util/rox-activity';
 import { chatRuleset, uploadFile } from '@core/util/upload';
 import type {
   PendingShareFile,
@@ -63,6 +64,8 @@ export async function uploadPendingShareAttachment(options: {
     pending: true,
     previewSrc: kind === 'image' ? file.previewSrc : undefined,
   });
+  // Document transfers are already observed in the storage client.
+  const finish = kind === 'document' ? undefined : beginRoxTransfer('upload');
   try {
     let attachment: InputAttachmentData;
     if (kind === 'document') {
@@ -83,16 +86,22 @@ export async function uploadPendingShareAttachment(options: {
         previewSrc: file.previewSrc,
       };
     }
-    if (!options.isActive()) return 'failed';
+    if (!options.isActive()) {
+      finish?.('cancel');
+      return 'failed';
+    }
     tracker.removeAttachment(pendingId);
     tracker.addAttachment({
       ...attachment,
       mimeType: file.mimeType,
       size: file.size,
     });
+    finish?.('success');
     return 'uploaded';
   } catch (error) {
-    if (!options.isActive()) return 'failed';
+    const active = options.isActive();
+    finish?.(active ? 'error' : 'cancel');
+    if (!active) return 'failed';
     tracker.removeAttachment(pendingId);
     console.error('Failed to upload shared attachment', error);
     return 'failed';

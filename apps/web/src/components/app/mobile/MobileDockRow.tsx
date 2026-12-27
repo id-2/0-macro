@@ -283,6 +283,7 @@ function MobileNavigationDockRow(props: { vertical?: boolean }) {
                   ? (button.iconActive ?? button.icon)
                   : button.icon
               }
+              sectionId={button.id}
               ariaLabel={button.label}
               active={activeView() === button.id}
               unread={unread.has(button.id)}
@@ -302,6 +303,7 @@ function MobileNavigationDockRow(props: { vertical?: boolean }) {
       </MobileDockIsland>
       <MobileDockIsland class="shrink-0">
         <MobileDockButton
+          sectionId="search"
           icon={SearchIcon}
           ariaLabel={t('nav.search')}
           onClick={() => {

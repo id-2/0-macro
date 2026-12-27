@@ -19,9 +19,10 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { NativeRequestTooLargeError } from '@core/util/platformFetch';
 import { holdAutomaticReload } from '@core/util/reloadForNewerBuild';
 import type { ResultError } from '@core/util/result';
-import { Telemetry } from '@rox-one/observability';
+import { beginRoxTransfer } from '@core/util/rox-activity';
 import { cachedUserId } from '@queries/auth/cached-user-id';
 import { waitForDocumentContentReady } from '@queries/storage/document-location';
+import { Telemetry } from '@rox-one/observability';
 import {
   DOCUMENT_NAME_TOO_LONG_CODE,
   storageServiceClient,
@@ -103,20 +104,25 @@ export async function upload(
   const progress = options?.hideProgressIndicator
     ? undefined
     : trackUpload(name, getUploadFileSize(file));
+  // Inline attachment chips suppress the toast, not the transfer itself.
+  const finish = beginRoxTransfer('upload');
 
   try {
     const result = await uploadWithProgress(file, name, options, progress);
     if (result.type === 'folder') {
-      // The server keeps unpacking the folder after the zip is sent.
+      // The server phase owns its own activity, including after a reload.
+      finish();
       fireAndForget(
         result.projectId.finally(() => progress?.done()),
         'file-upload'
       );
     } else {
+      finish('success');
       progress?.done();
     }
     return result;
   } catch (error) {
+    finish('error');
     progress?.done();
     throw error;
   }
@@ -433,6 +439,8 @@ async function settleFolderUpload(
   followedFolderUploads.add(requestId);
   // A reload resumes the folder, but an automatic one would still interrupt it.
   const releaseReloadHold = holdAutomaticReload();
+  const finish = beginRoxTransfer('upload');
+  let status: 'success' | 'error' | 'cancel' = 'error';
   try {
     const outcome = await Telemetry.span(
       'folder_upload.server',
@@ -452,6 +460,8 @@ async function settleFolderUpload(
       }
     );
     if (follow.userId) forgetPendingFolderUpload(follow.userId, requestId);
+    if (outcome.status === 'completed') status = 'success';
+    else if (outcome.status === 'unknown') status = 'cancel';
     return match(outcome)
       .with({ status: 'completed' }, ({ projectId }) => {
         toast.success(`Uploaded ${name}`);
@@ -476,6 +486,7 @@ async function settleFolderUpload(
       })
       .exhaustive(() => undefined);
   } finally {
+    finish(status);
     releaseReloadHold();
   }
 }
