@@ -623,6 +623,7 @@
       };
 
       tauriBundlerSource = pkgs.cargo-tauri.src;
+      tauriTraySoname = "libayatana-appindicator3.so.1";
       tauriAppRunSource = pkgs.fetchurl {
         url = "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64";
         hash = "sha256-8wFApDoKWeRtshve/fdJuenyxpRukq+rus+YuK5z+08=";
@@ -766,6 +767,7 @@
               "--executable", "${pkgs.webkitgtk_4_1}/libexec/webkit2gtk-4.1/WebKitNetworkProcess",
               "--executable", "${pkgs.webkitgtk_4_1}/libexec/webkit2gtk-4.1/WebKitGPUProcess",
               "--library", "${pkgs.webkitgtk_4_1}/lib/webkit2gtk-4.1/injected-bundle/libwebkit2gtkinjectedbundle.so",
+              "--library", "${lib.getLib pkgs.libayatana-appindicator}/lib/${tauriTraySoname}",
               "--library", "${appimageGioModulePath}/libgiognutls.so",
               "--library", "${appimageGioModulePath}/libgiognomeproxy.so",
               "--library", "${appimageGioModulePath}/libgiolibproxy.so",
@@ -849,6 +851,11 @@
             install -m0755 ${tauriPortableLibproxy}/lib/libproxy/libpxbackend-1.0.so "$appdir/usr/lib/libpxbackend-1.0.so"
             export PATH="${lib.makeBinPath [ pkgs.patchelf ]}:$PATH"
             ${pkgs.python3}/bin/python3 ${./appimage/relocate.py} "$appdir"
+            # The tray opens this soname with dlopen, even on hosts without Ayatana.
+            if [ ! -f "$appdir/usr/lib/${tauriTraySoname}" ]; then
+              echo "AppImage is missing the tray library ${tauriTraySoname}" >&2
+              exit 1
+            fi
           fi
           exec @plugin@ "''${args[@]}"
           EOF

@@ -29,7 +29,31 @@ struct Controller {
     inputs: watch::Sender<Inputs>,
 }
 
+// libappindicator-sys 0.9 panics if dlopen fails, before Tauri can return
+// an error. Try the same sonames in order and keep the handle until the
+// tray has acquired its own reference. The desktop works without a tray.
+#[cfg(target_os = "linux")]
+fn load_indicator() -> Option<libloading::Library> {
+    [
+        "libayatana-appindicator3.so.1",
+        "libappindicator3.so.1",
+        "libayatana-appindicator3.so",
+        "libappindicator3.so",
+    ]
+    .into_iter()
+    .find_map(|name| {
+        // SAFETY: Only load the same system GTK libraries as tray-icon,
+        // on the GTK thread during setup. No symbol pointers escape.
+        unsafe { libloading::Library::new(name) }.ok()
+    })
+}
+
 pub(crate) fn install(app: &AppHandle<AppRuntime>) {
+    #[cfg(target_os = "linux")]
+    let Some(_indicator) = load_indicator() else {
+        tracing::warn!("AppIndicator unavailable, starting without a system tray");
+        return;
+    };
     let mut initial = Inputs::default();
     // Before first paint respect the native setting on macOS. On Windows
     // wait for the webview to report the user's OS preference.
