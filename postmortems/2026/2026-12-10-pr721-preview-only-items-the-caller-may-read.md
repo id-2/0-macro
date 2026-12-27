@@ -8,7 +8,7 @@ crates:
   - "entity_access_inbound"
   - "document_storage_service"
   - "agent_harness_service"
-  - "macro_db_client"
+  - "rox_db_client"
   - "folder_core"
   - "folder_inbound"
   - "folder_outbound"
@@ -28,8 +28,8 @@ paths:
   - "crates/entities/access/entity_access/inbound/src/lib.rs"
   - "crates/entities/access/entity_access/inbound/src/preview.rs"
   - "crates/entities/access/entity_access/inbound/src/preview/test.rs"
-  - "crates/macro_db/macro_db_client/src/chat/preview.rs"
-  - "crates/macro_db/macro_db_client/src/chat/preview/test.rs"
+  - "crates/rox_db/rox_db_client/src/chat/preview.rs"
+  - "crates/rox_db/rox_db_client/src/chat/preview/test.rs"
   - "crates/projects/folder/core/src/ports.rs"
   - "crates/projects/folder/core/src/service.rs"
   - "crates/projects/folder/core/src/service/tests.rs"
@@ -57,7 +57,8 @@ source: written
 
 # fix(access): preview only items the caller may read
 
-[#721](https://github.com/macro-inc/macro-internal/pull/721).
+Upstream change #721, commit c8ba26d505. `block-related.ts`, which exists only here,
+now also asks for document names in batches of 100.
 
 ## Symptom
 
