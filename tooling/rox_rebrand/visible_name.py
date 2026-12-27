@@ -82,9 +82,12 @@ SOURCE_SKIPPED: tuple[str, ...] = (
     "crates/ai/code_mode/code_execution/core/src/operations/test.rs",
     "services/document_storage_service/src/api/documents/initialize_starter_docs.rs",
     "services/mcp_auth_proxy_service/src/domain/client_name",
+    # Text of the SDK's own guides.
+    "crates/ai/code_mode/agent_code_mode/core/src/documentation/test.rs",
     # An organization on GitHub.
     "crates/integrations/github_pull_requests/core/src/models/changes/test.rs",
     # Titles of pages on the web that the tests read.
+    "crates/integrations/unfurl/core/src/url_parsers.rs",
     "services/unfurl_service/src/unfurl.rs",
 )
 SOURCE_SKIPPED_PARTS: tuple[str, ...] = (
@@ -125,12 +128,13 @@ SAVED_VALUE_RE = re.compile(
     r"""(?<!name: ['"])Macro (?:Light\b|Dark\b|\$\{mode )|join\("Macro"\)|Macro Support x |(?<=LABEL: &str = ")Join Macro call|PRODID:-//Macro//"""
 )
 # In a string literal of a program. The SDK's class in code written for it, a
-# metrics namespace, a rule and a folder looked up by name in a mailbox, and
-# SQL, whose text is the key of the query cache.
+# metrics namespace, a rule and a folder looked up by name in a mailbox, text in
+# saved test documents, and SQL, whose text is the key of the query cache.
 SOURCE_KEPT_RE = re.compile(
-    r"""\{[^{}\n]*\bMacro\b[^{}\n]*\}\s*from\b|[:<(]\s*(?:typeof\s+)?Macro\s*[;,)=}\[>]|<Macro\[|"""
+    r"""\{[^{}\n]*\bMacro\b[^{}\n]*\}\s*from\b|[:<]\s*(?:typeof\s+)?Macro\s*[;,)=}\[>]|<Macro\[|"""
     r"""\bMacro/(?=[A-Z])|\bMacro block |\bMacro Archive\b|\bMacro Support\b|"""
-    r"""\bMacro API error\b|\b(?:type|name) 'Macro\b|\binstanceof Macro\b"""
+    r"""\bMacro API error\b|\b(?:type|name) 'Macro\b|\binstanceof Macro\b|\bMacro comes from the SDK\b|"""
+    r"""\bEdited in Macro: |\bparagraph added in Macro\b"""
 )
 SQL_RE = re.compile(r"\b(?:SELECT\b[\s\S]*\bFROM|INSERT INTO|UPDATE\b[\s\S]*\bSET|DELETE FROM)\b|^\s*--", re.MULTILINE)
 # What the API reference says about a status or a group of endpoints.
