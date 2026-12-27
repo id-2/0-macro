@@ -4,6 +4,7 @@
  * The header's pull request metadata is a button when the host opens pull
  * requests in Macro, as other Macro items are, and a GitHub link otherwise.
  */
+import '@app/lib/i18n/vitest.setup';
 
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';

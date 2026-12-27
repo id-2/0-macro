@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { NOOP_SPAN, type Span } from '@rox-one/observability';
 import type { EntityType } from '@service-properties/generated/schemas/entityType';
 import {
