@@ -149,18 +149,20 @@ pub struct ExecutorCapabilities {
 }
 
 impl ExecutorCapabilities {
-    /// Capabilities enabled by default on a standard v0.1 `roxd` build
-    /// (Contract §17.1-§17.5 plus `ssh-env`; `browser` and `desktop-cua` stay opt-in).
+    /// Capabilities a standard `roxd` build serves: the leases, files and Git
+    /// worktrees it has a working adapter for. The daemon advertises exactly
+    /// this set and refuses the rest, so add a capability here only together
+    /// with an adapter that does the work on the machine.
     #[must_use]
     pub const fn default_roxd() -> Self {
         Self {
             leases: true,
             files: true,
-            terminal: true,
+            terminal: false,
             worktree: true,
-            provider_cli: true,
+            provider_cli: false,
             browser: false,
-            ssh_env: true,
+            ssh_env: false,
             desktop_cua: false,
         }
     }
