@@ -106,6 +106,7 @@ import extExternalTaskboard from './en/extExternalTaskboard';
 import extensionHost from './en/extension-host';
 import extensions from './en/extensions';
 import externalChat from './en/external-chat';
+import externalConversation from './en/external-conversation';
 import extFactory from './en/extFactory';
 import extFonts from './en/extFonts';
 import extForage from './en/extForage';
@@ -270,6 +271,7 @@ export default {
   connectorImport,
   channelsUi,
   externalChat,
+  externalConversation,
   feed,
   feedCategories,
   changesView,
