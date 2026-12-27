@@ -227,6 +227,6 @@ async fn built_in_rox_calendar_allows_rox_call_and_rejects_video_meeting_on_prim
     invalid.event_types[0].google_meet = true;
     assert!(matches!(
         service.save("admin", None, invalid).await,
-        Err(Error::Invalid(message)) if message.contains("admin@rox.one")
+        Err(Error::InvalidSetting(SettingsRule::VideoMeetings))
     ));
 }
