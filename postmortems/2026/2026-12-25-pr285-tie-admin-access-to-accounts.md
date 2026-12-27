@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 285
 title: "fix(auth): tie admin access to accounts and keep an owner who can sign in"
 date: 2026-12-25
 area: "auth"
@@ -14,7 +14,7 @@ source: written
 
 # fix(auth): tie admin access to accounts and keep an owner who can sign in
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#285](https://github.com/id-2/0-macro/pull/285).
 
 ## Symptom
 
