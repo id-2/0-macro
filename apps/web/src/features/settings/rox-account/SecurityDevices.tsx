@@ -9,7 +9,6 @@ import {
   SettingsSection,
 } from '../primitives';
 import {
-  ScopeOwnershipNotice,
   useAccountScope,
   useScopedDraft,
   useScopedQuery,
@@ -153,7 +152,6 @@ export function SecurityDevices() {
     <SettingsPage
       title={t('roxAccount.securityTitle')}
       description={t('roxAccount.securityDescription')}
-      signpost={<ScopeOwnershipNotice />}
     >
       <Show when={query.loading()}>
         <div role="status" class="text-sm text-ink-muted">

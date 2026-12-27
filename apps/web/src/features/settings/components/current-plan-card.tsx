@@ -1,4 +1,5 @@
 import { PLAN_BY_TIER, type PlanTier } from '@app/features/paywall/plans';
+import { t } from '@app/lib/i18n';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import CreditCardIcon from '@icon/system/regular/credit-card.svg';
 import { Skeleton } from '@ui/components/Skeleton';
@@ -24,7 +25,7 @@ export function CurrentPlanCard(props: {
             <Show
               when={props.tier}
               fallback={
-                <Skeleton.Root label="Loading plan">
+                <Skeleton.Root label={t('settingsAccount.planLoading')}>
                   <Skeleton.Line size="base" width={96} />
                 </Skeleton.Root>
               }
@@ -32,7 +33,7 @@ export function CurrentPlanCard(props: {
               {(tier) => `${PLAN_BY_TIER[tier()].name} plan`}
             </Show>
           }
-          description="See your plan and billing details"
+          description={t('settingsAccount.planOpen')}
         >
           <CaretRightIcon class="size-4 text-ink-extra-muted" />
         </IntegrationRow>

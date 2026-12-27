@@ -190,6 +190,7 @@ import runtimeSharing from './en/runtime-sharing';
 import scheduling from './en/scheduling';
 import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
+import settingsAccount from './en/settings-account';
 import settingsAgents from './en/settings-agents';
 import settingsBilling from './en/settings-billing';
 import settingsDownloads from './en/settings-downloads';
@@ -347,6 +348,7 @@ export default {
   mobile,
   myBots,
   nav,
+  settingsAccount,
   syncedBlock,
   notificationsInbox,
   passwords,
