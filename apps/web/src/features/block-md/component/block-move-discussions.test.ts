@@ -20,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  moveLink: vi.fn(),
   moveThread: vi.fn(),
   pushUpdate: vi.fn(),
 }));
@@ -30,7 +31,7 @@ vi.mock('@core/util/fetchWithToken', async (importOriginal) => {
     fetchWithToken: async (url: string, init?: RequestInit) => {
       const path = new URL(url).pathname;
       try {
-        if (path.includes('/objects/')) return okAsync({ object: null });
+        if (path.includes('/objects/')) return okAsync(await mocks.moveLink());
         const thread = path.match(
           /\/messages\/document\/from\/threads\/(.+)\/move$/
         );
@@ -60,6 +61,7 @@ vi.mock('@app/features/block-md/queries/markdown-document', () => ({
   },
 }));
 
+import { hasAutomaticReloadHolds } from '@core/util/reloadForNewerBuild';
 import { queryClient } from '@queries/client';
 import {
   getMessageTimelineQueryKey,
@@ -185,6 +187,7 @@ const cachedState = (id: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   queryClient.clear();
+  mocks.moveLink.mockResolvedValue({ object: null });
   mocks.pushUpdate.mockResolvedValue(true);
   mocks.moveThread.mockImplementation(async (rootId: string) =>
     threadState(rootId)
@@ -315,5 +318,50 @@ describe('moving a block with discussions', () => {
 
     expect(mocks.moveThread).toHaveBeenCalledTimes(2);
     expect(cachedState('from')?.deleted_at).toBeUndefined();
+  });
+});
+
+describe('finishing a move', () => {
+  beforeEach(() => mocks.list.mockResolvedValue({ items: [] }));
+
+  const leavingAsks = () => {
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    return leave.defaultPrevented;
+  };
+
+  it.each([true, false])(
+    'keeps the page while the block is in no document (accepted: %s)',
+    async (accepted) => {
+      const during: boolean[] = [];
+      mocks.pushUpdate.mockImplementation(async () => {
+        during.push(leavingAsks(), hasAutomaticReloadHolds());
+        return accepted;
+      });
+
+      await moveFirst(documentWith('mark-a', 'mark-b'));
+
+      expect(during).toEqual([true, true]);
+      expect(leavingAsks()).toBe(false);
+      expect(hasAutomaticReloadHolds()).toBe(false);
+    }
+  );
+
+  it('repeats a permanent link update that failed once', async () => {
+    mocks.moveLink.mockRejectedValueOnce(new Error('offline'));
+
+    expect(await moveFirst(documentWith('mark-a', 'mark-b'))).toBe('moved');
+
+    expect(mocks.moveLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a permanent link stayed after the second failure', async () => {
+    mocks.moveLink.mockRejectedValue(new Error('offline'));
+
+    expect(await moveFirst(documentWith('mark-a', 'mark-b'))).toBe(
+      'link-failed'
+    );
+
+    expect(mocks.moveLink).toHaveBeenCalledTimes(2);
   });
 });
