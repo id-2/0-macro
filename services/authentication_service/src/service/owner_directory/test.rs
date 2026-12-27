@@ -885,3 +885,65 @@ async fn exact_company_evidence_and_profile_transitions_are_not_team_membership(
         Err(ChangeError::Invalid)
     ));
 }
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn a_backfilled_account_keeps_the_persons_registration_date(db: PgPool) {
+    let mut tx = db.begin().await.unwrap();
+    let id = account(&mut tx, "early@example.org").await;
+    let registered = database_time(Utc::now() - Duration::days(400)).unwrap();
+    sqlx::query(r#"UPDATE "User" SET "createdAt" = $1 WHERE email = 'early@example.org'"#)
+        .bind(registered)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+    let page = read(&mut tx, json!({"account_id": id})).await.unwrap();
+    let person = &page["items"][0];
+
+    assert_eq!(person["registered_at"], json!(registered));
+    assert_ne!(person["created_at"], person["registered_at"]);
+    // Never seen is an answer of its own, not a date and not an error.
+    assert_eq!(person["last_seen_at"], Value::Null);
+    assert_eq!(person["connected"], json!(false));
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn activity_counts_signins_and_hides_device_identifiers(db: PgPool) {
+    let mut tx = db.begin().await.unwrap();
+    let id = account(&mut tx, "phone@example.org").await;
+    let query = json!({"view": "activity", "account_id": id, "window_hours": 24});
+
+    let empty = read(&mut tx, query.clone()).await.unwrap();
+    assert_eq!(empty["signins"], json!({"unknown": "not_recorded"}));
+
+    sqlx::query(
+        "INSERT INTO owner_reporting_events (event_id, kind, occurred_at, account_id, source)
+         VALUES ('e1', 'signin.success', now(), $1, 'passkey_assert'),
+                ('e2', 'signin.success', now() - interval '3 days', $1, 'passkey_assert'),
+                ('e3', 'signin.refused', now(), $1, 'passkey_assert')",
+    )
+    .bind(id)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO notification_user_device_registration
+             (id, user_id, device_token, device_endpoint, device_type)
+         VALUES ($1, 'macro|phone@example.org', 'secret-token', 'secret-endpoint', 'ios')",
+    )
+    .bind(Uuid::now_v7())
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    let found = read(&mut tx, query).await.unwrap();
+
+    assert_eq!(found["signins"]["count"], json!(1));
+    assert_eq!(found["signins"]["refused"], json!(1));
+    assert_eq!(found["devices"][0]["kind"], json!("ios"));
+    assert!(!found.to_string().contains("secret"));
+    assert!(matches!(
+        read(&mut tx, json!({"view": "activity"})).await,
+        Err(ChangeError::Invalid)
+    ));
+}

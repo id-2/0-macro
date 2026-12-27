@@ -9,12 +9,15 @@ use user_quota::storage_quota::{
 use uuid::Uuid;
 
 use super::ChangeError;
+use crate::service::owner_directory;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {
     team_id: Option<Uuid>,
     account_id: Option<Uuid>,
+    /// Part of a team's name, or its whole id. Lists teams only.
+    search: Option<String>,
     limit: Option<i64>,
     offset: Option<i64>,
 }
@@ -30,10 +33,16 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     let query = Query::deserialize(query).map_err(|_| ChangeError::Invalid)?;
     let limit = query.limit.unwrap_or(25);
     let offset = query.offset.unwrap_or(0);
+    let search = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     if !(1..=100).contains(&limit)
         || offset < 0
         || offset.checked_add(limit).is_none()
-        || (query.team_id.is_some() && query.account_id.is_some())
+        || (query.team_id.is_some() && (query.account_id.is_some() || search.is_some()))
+        || search.is_some_and(|s| s.len() > 320 || s.chars().any(char::is_control))
     {
         return Err(ChangeError::Invalid);
     }
@@ -45,12 +54,13 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
                     'membership_conflict',t.membership_conflict,
                     'member_count',(SELECT count(*) FROM team_user m WHERE m.team_id=t.id)) AS "team!"
                FROM owner_workspace_state t
-               WHERE $1::uuid IS NULL OR EXISTS (SELECT 1 FROM owner_team_membership_history h
+               WHERE ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM owner_team_membership_history h
                     WHERE h.team_id=t.id AND h.account_id=$1)
                   OR EXISTS (SELECT 1 FROM owner_team_membership_conflicts c
-                    WHERE c.team_id=t.id AND c.account_id=$1)
+                    WHERE c.team_id=t.id AND c.account_id=$1))
+                 AND ($4::text IS NULL OR t.id::text=lower($4) OR strpos(lower(t.name),lower($4))>0)
                ORDER BY t.archived_at NULLS FIRST,t.id DESC LIMIT $2 OFFSET $3"#,
-            query.account_id,limit+1,offset
+            query.account_id,limit+1,offset,search
         ).fetch_all(conn).await?;
         let next = (teams.len() > limit as usize).then_some(offset + limit);
         teams.truncate(limit as usize);
@@ -127,6 +137,16 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
         }
     }
     data["next_offset"] = json!(next_offset);
+    let mut people: Vec<Uuid> = ["members", "applications"]
+        .iter()
+        .flat_map(|list| data[*list].as_array().into_iter().flatten())
+        .map(|item| &item["account_id"])
+        .chain([&data["owner_account_id"]])
+        .filter_map(|id| id.as_str()?.parse().ok())
+        .collect();
+    people.sort_unstable();
+    people.dedup();
+    data["people"] = owner_directory::names(conn, &people).await?;
     data["drive"] = match team_summary_in_tx(conn, team).await {
         Ok(summary) => {
             let mut drive = json!(summary);

@@ -236,6 +236,10 @@ async fn ownership_is_explicit_and_archive_frees_members_without_reviving_old_ac
     let details = read(&mut db, json!({"team_id":team})).await.unwrap();
     assert_eq!(details["owner_account_id"], json!(member));
     assert_eq!(details["name"], "New studio");
+    // Every listed member comes with a name, so the page need not show an id.
+    for id in [owner, member] {
+        assert!(details["people"].get(id.to_string()).is_some());
+    }
     assert!(!details.to_string().contains("@example.com"));
     assert_eq!(
         sqlx::query_scalar!(
@@ -277,6 +281,25 @@ async fn ownership_is_explicit_and_archive_frees_members_without_reviving_old_ac
             .await
             .unwrap()["teams"][0]["team_id"],
         json!(second)
+    );
+    for (search, found) in [
+        ("NEW stud", vec![team]),
+        (second.to_string().as_str(), vec![second]),
+        ("no such team", vec![]),
+    ] {
+        let page = read(&mut db, json!({"search":search})).await.unwrap();
+        let ids: Vec<_> = page["teams"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|team| team["team_id"].clone())
+            .collect();
+        assert_eq!(json!(ids), json!(found), "search {search}");
+    }
+    assert!(
+        read(&mut db, json!({"team_id":team,"search":"new"}))
+            .await
+            .is_err()
     );
     assert!(read(&mut db, json!({"limit":0})).await.is_err());
     assert!(
