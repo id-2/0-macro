@@ -4,7 +4,7 @@ use crate::herdr::acp_agent::TuiAgent;
 use crate::herdr::{HcBinMissing, HerdrSession};
 
 /// A coding agent's own TUI, one herdr tab per session, driven over ACP by
-/// `macrod herdr-acp`. Offered only when macrod itself runs inside herdr.
+/// `roxd herdr-acp`. Offered only when macrod itself runs inside herdr.
 pub(super) struct HerdrTui(pub(super) TuiAgent);
 
 impl AgentPreset for HerdrTui {

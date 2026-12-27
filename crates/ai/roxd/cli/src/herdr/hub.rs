@@ -467,7 +467,7 @@ fn restrict_to_owner(socket: &Path) -> std::io::Result<()> {
     std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))
 }
 
-/// `macrod herdr-pane --socket …`, before the session argument.
+/// `roxd herdr-pane --socket …`, before the session argument.
 fn pane_command(socket: &Path) -> Vec<String> {
     let exe = std::env::current_exe()
         .map(|exe| exe.to_string_lossy().into_owned())

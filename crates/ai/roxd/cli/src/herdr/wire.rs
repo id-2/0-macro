@@ -1,4 +1,4 @@
-//! The local protocol between macrod and a `macrod herdr-pane` window:
+//! The local protocol between macrod and a `roxd herdr-pane` window:
 //! newline-delimited JSON over a Unix socket only this user can open.
 
 use agent_client_protocol::schema::v1::{PermissionOption, RequestId};

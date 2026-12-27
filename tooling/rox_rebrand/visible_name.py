@@ -87,6 +87,40 @@ SAVED_VALUE_RE = re.compile(
 )
 THEME_NAME_RE = re.compile(r"(\bname: ')Macro(-Gruvbox')")
 
+# The agent program on a person's computer is built as `roxd`, so every command
+# line, path to the executable and sentence about it has to say so. Its config
+# folder, service, log and release file names stay `macrod`: installed copies
+# look for them.
+PROGRAM_SCOPES: tuple[str, ...] = (
+    "crates/ai/roxd/",
+    "apps/web/scripts/",
+    "apps/web/src/",
+    "apps/web/tauri/",
+    "docs/agent-guide/",
+    "nix/",
+    "tooling/xtask/crates/xtask_workflows/src/",
+    ".github/workflows/",
+)
+PROGRAM_RE = re.compile(
+    r"macrod(?=\.exe\b)"
+    r"|(?<=binaries/)macrod\b|(?<=\}/bin/)macrod\b"
+    r"|(?<=\$install_dir/)macrod\b"
+    r"|(?<![\w./\\~$%{}<@:-])macrod(?= --[a-z]"
+    r"| (?:detect-agents|enroll|herdr-acp|herdr-pane|inspect|mcp|pair|profiles|service-unit|service|setup-mcp)\b(?!-))"
+    r"|(?<=[Rr]un `)macrod(?=`)|(?<=start `)macrod(?=`)"
+    r"|(?<=\")macrod(?=: )"
+    r"|\bmacrod(?= (?:is paired but|auto-started|config at|runs in a herdr|runs without telemetry"
+    r"|is running, but|is already running|is running with|stopped; this|exited with an error))"
+)
+
+
+def rename_program(rel: str, text: str) -> str:
+    if "macrod" not in text or not rel.startswith(PROGRAM_SCOPES):
+        return text
+    if any(part in rel for part in SKIPPED_PARTS):
+        return text
+    return PROGRAM_RE.sub("roxd", text)
+
 
 def in_scope(rel: str) -> bool:
     return (
@@ -116,6 +150,7 @@ def _rename_line(line: str, suffix: str) -> str:
 
 
 def rename_visible_name(rel: str, text: str) -> str:
+    text = rename_program(rel, text)
     if "Macro" not in text or not in_scope(rel) or SDK_CLASS_RE.search(text):
         return text
     suffix = Path(rel).suffix.lower()
@@ -123,12 +158,13 @@ def rename_visible_name(rel: str, text: str) -> str:
 
 
 def leftovers(root: Path) -> list[str]:
+    scopes = dict.fromkeys(SCOPES + PROGRAM_SCOPES)
     files = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z", "--", *(f"{scope}*" for scope in SCOPES)],
+        ["git", "-C", str(root), "ls-files", "-z", "--", *(f"{scope}*" for scope in scopes)],
         capture_output=True, text=True, check=True,
     ).stdout.split("\0")
     found: list[str] = []
-    for rel in filter(in_scope, files):
+    for rel in filter(None, files):
         path = root / rel
         if path.is_symlink() or not path.is_file():
             continue
@@ -136,7 +172,12 @@ def leftovers(root: Path) -> list[str]:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        if SDK_CLASS_RE.search(text):
+        found += [
+            f"{rel}:{number}: {line.strip()[:120]}"
+            for number, line in enumerate(text.split("\n"), 1)
+            if rename_program(rel, line) != line
+        ]
+        if not in_scope(rel) or SDK_CLASS_RE.search(text):
             continue
         found += [
             f"{rel}:{number}: {line.strip()[:120]}"

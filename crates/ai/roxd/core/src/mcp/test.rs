@@ -334,7 +334,7 @@ fn process_ancestry_classifies_all_supported_harnesses_and_skips_macrod() {
         ProcessSample {
             pid: 99,
             name: "sh".to_owned(),
-            cmdline: vec!["sh".to_owned(), "-c".to_owned(), "macrod mcp".to_owned()],
+            cmdline: vec!["sh".to_owned(), "-c".to_owned(), "roxd mcp".to_owned()],
         },
         ProcessSample {
             pid: 42,

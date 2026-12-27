@@ -15,7 +15,7 @@ mod test;
 pub(crate) type Child = (u32, String);
 
 /// Pids of the helpers this process started for itself that have not exited:
-/// the browser opener runs as `macrod --open-url` until the browser has
+/// the browser opener runs as `roxd --open-url` until the browser has
 /// started. Named like this process, a helper could otherwise be taken for a
 /// harness that is this program too (a native herdr agent), or for the only
 /// child.

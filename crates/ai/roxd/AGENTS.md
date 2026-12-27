@@ -31,14 +31,14 @@ a terminal panel. See `docs/architecture/macro-computers.md`.
   (`/etc` is read-only on guest). macrod runs only on a person's computer
   (agents run `teammates_admin guest`).
 - Bump `FORMAT_VERSION` in `cli/src/handoff.rs` when `HandoffState` changes.
-- Updates wait for idle; only tagged release builds update, never `macrod service`.
+- Updates wait for idle; only tagged release builds update, never `roxd service`.
 - Codex never gets a sandbox mode; `cli/src/guard.rs` vets every Macro frame.
 - `cli/src/herdr/` is `#[cfg(unix)]`. Route herdr calls through `HerdrCli`,
   add capabilities to both backends in `cli/src/herdr/cli/`, and find `hc` via
   `HC_BIN`, never `PATH`.
 - `AcpMux` (`cli/src/acp_mux.rs` + `macrod_core::mux`) routes `adopted:<uuid>`
   sessions; `NativeSessionId`/`AdoptedSessionId` reject traversal by type.
-- `macrod mcp` (`cli/src/mcp_server/` + `macrod_core::mcp`) speaks MCP over
+- `roxd mcp` (`cli/src/mcp_server/` + `macrod_core::mcp`) speaks MCP over
   stdio to owner-only local IPC (`~/.macrod/run/<profile>.sock`, `0700`/`0600`
   + peer UID; owner-only Named Pipe on Windows); `[mcp] auto_start` defaults on.
 - Spawn bare commands through `launchable` for Windows `.cmd` shims; kill the

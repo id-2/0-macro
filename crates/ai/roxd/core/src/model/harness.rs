@@ -66,7 +66,7 @@ impl fmt::Display for HarnessKind {
     }
 }
 
-/// Subset of [`HarnessKind`] that `macrod herdr-acp` can launch as a managed
+/// Subset of [`HarnessKind`] that `roxd herdr-acp` can launch as a managed
 /// interactive TUI inside Herdr.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum NativeTuiKind {

@@ -1,6 +1,6 @@
 //! The daemon's one input: `macrod.toml`, this machine's local config - the
 //! harness it runs, its workspace, native Herdr defaults, and the pairing
-//! credential. The TUI and `macrod service` share one file per runtime:
+//! credential. The TUI and `roxd service` share one file per runtime:
 //! `~/.macrod/macrod.toml`, or a named profile beside it (see
 //! [`crate::profiles`]). See `config.example.toml` at the crate root.
 //!
@@ -61,10 +61,10 @@ pub struct Config {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct McpSettings {
-    /// Automatically start `macrod service --ignore-stdin-eof` in the background
+    /// Automatically start `roxd service --ignore-stdin-eof` in the background
     /// when a paired config exists but the daemon is stopped. On by default.
     pub auto_start: bool,
-    /// Automatically configure detected coding harnesses (`macrod setup-mcp`)
+    /// Automatically configure detected coding harnesses (`roxd setup-mcp`)
     /// after pairing completes. On by default; skipped on hosted Macro computers.
     pub auto_configure: bool,
 }
@@ -330,7 +330,7 @@ pub struct ConfigLock {
 #[derive(Debug, thiserror::Error)]
 pub enum LockError {
     /// Another process holds the lock.
-    #[error("another macrod is already running with {}", path.display())]
+    #[error("another roxd is already running with {}", path.display())]
     Held {
         /// The config being served.
         path: PathBuf,

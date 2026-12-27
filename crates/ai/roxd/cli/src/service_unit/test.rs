@@ -57,7 +57,7 @@ fn cli_subcommands_validate_and_parse_setup_mcp_and_service_unit_flags() {
     };
     assert_eq!(action_profile.unwrap().as_str(), "work");
 
-    // Profile before subcommand also parses (`macrod service-unit --profile work status`).
+    // Profile before subcommand also parses (`roxd service-unit --profile work status`).
     let su_prefix = Args::try_parse_from(["roxd", "service-unit", "--profile", "work", "status"])
         .expect("service-unit --profile before action parses");
     let Some(Command::ServiceUnit { action, profile }) = su_prefix.command else {

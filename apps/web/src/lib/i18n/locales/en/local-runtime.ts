@@ -43,7 +43,7 @@ export default {
   thisComputer: 'This computer',
   thisComputerChecking: 'Checking this computer',
   thisComputerDescription:
-    'The desktop app includes macrod, so there is nothing to download and no pairing code to enter. Set up finds your agent, starts macrod, and connects this computer to your account.',
+    'The desktop app includes roxd, so there is nothing to download and no pairing code to enter. Set up finds your agent, starts roxd, and connects this computer to your account.',
   connectOtherMachine: 'Connect a different machine',
   setUpThisComputer: 'Set up this computer instead',
   promptTitle: 'Run agents on this computer',
@@ -55,7 +55,7 @@ export default {
     'Its Rox tools are refused until it restarts. While it is still busy, your message reaches it as it is.',
   agentSetupTitle: 'Set up with your agent',
   agentSetupDescription:
-    'Paste this prompt into Claude Code, Codex, Cursor, Windsurf, OpenCode, Antigravity, or Gemini CLI to install macrod, pair this machine, and connect your session.',
+    'Paste this prompt into Claude Code, Codex, Cursor, Windsurf, OpenCode, Antigravity, or Gemini CLI to install roxd, pair this machine, and connect your session.',
   copyPrompt: 'Copy prompt',
   promptCopied: 'Prompt copied',
   copyPromptFailed: 'Could not copy prompt',

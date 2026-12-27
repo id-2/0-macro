@@ -1,4 +1,4 @@
-//! Cross-platform OS background service unit manager (`macrod service-unit`):
+//! Cross-platform OS background service unit manager (`roxd service-unit`):
 //! - macOS: `launchd` LaunchAgent (`~/Library/LaunchAgents/com.macro.macrod[.profile].plist`)
 //! - Linux: `systemd --user` (`~/.config/systemd/user/macrod[-profile].service`)
 //! - Windows: Scheduled Task (`Macrod[-profile]`) via `schtasks` + Task Scheduler XML.
@@ -17,7 +17,7 @@ use crate::profiles::ProfileName;
 #[cfg(test)]
 mod test;
 
-/// Action for `macrod service-unit <install | uninstall | status>`.
+/// Action for `roxd service-unit <install | uninstall | status>`.
 #[derive(Debug, Clone, clap::Subcommand)]
 pub(crate) enum ServiceUnitAction {
     /// Install and enable the OS background service unit for `macrod`.
@@ -40,7 +40,7 @@ pub(crate) enum ServiceUnitAction {
     },
 }
 
-/// CLI entry point for `macrod service-unit`.
+/// CLI entry point for `roxd service-unit`.
 pub(crate) fn run(
     action: ServiceUnitAction,
     parent_profile: Option<ProfileName>,
@@ -174,12 +174,12 @@ fn run_platform(kind: ActionKind, profile: Option<&ServiceProfile>) -> rootcause
             // installs do not spawn an immediately exiting background daemon.
             if !config_is_paired_for_profile(&macrod_home, profile) {
                 let pair_cmd = match profile {
-                    Some(profile) => format!("macrod --profile {profile}"),
+                    Some(profile) => format!("roxd --profile {profile}"),
                     None => "roxd".to_owned(),
                 };
                 return Ok(format!(
                     "Wrote macOS LaunchAgent at {}, but this profile is not paired yet.\n\
-                     Pair first with `{pair_cmd}`, then run `macrod service-unit install` to load it immediately.\n",
+                     Pair first with `{pair_cmd}`, then run `roxd service-unit install` to load it immediately.\n",
                     plist_path.display()
                 ));
             }

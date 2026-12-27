@@ -4,7 +4,7 @@
 //! herdr 0.9 pane (`HERDR_ENV=1`) or a herdr-core terminal shown by the herdr
 //! app (`HC_TERMINAL_ID`; see [`cli`]). Every ACP session it serves opens its
 //! own tab in macrod's workspace or space, rooted at the directory macrod was started
-//! from. The tab runs `macrod herdr-pane`, a live terminal view of the session
+//! from. The tab runs `roxd herdr-pane`, a live terminal view of the session
 //! fed from the harness's ACP wire, from which the session can be prompted,
 //! interrupted, and have its permission requests answered. herdr's sidebar
 //! shows each session as an agent that is working, blocked, or done.
@@ -12,7 +12,7 @@
 //! The harness still runs under macrod and every session still belongs to
 //! Macro: windows steer through the same control API the web app uses.
 //!
-//! With `macrod herdr-acp` as the harness, the window instead hosts the real
+//! With `roxd herdr-acp` as the harness, the window instead hosts the real
 //! Claude Code or Codex TUI, driven over ACP by that adapter (see
 //! [`acp_agent`]).
 
@@ -34,13 +34,13 @@ pub(crate) use hub::Hub;
 
 use crate::config::Harness;
 
-/// Whether the harness is `macrod herdr-acp`, which opens its own herdr
+/// Whether the harness is `roxd herdr-acp`, which opens its own herdr
 /// windows for real agent TUIs, so no session needs a viewer window.
 pub(crate) fn drives_herdr(harness: &Harness) -> bool {
     harness.args.first().map(String::as_str) == Some(acp_agent::SUBCOMMAND)
 }
 
-/// The TUI a `macrod herdr-acp` harness runs, if the harness is one.
+/// The TUI a `roxd herdr-acp` harness runs, if the harness is one.
 pub(crate) fn herdr_agent(harness: &Harness) -> Option<acp_agent::TuiAgent> {
     if !drives_herdr(harness) {
         return None;
@@ -86,7 +86,7 @@ mod environment {
 /// before herdr-core set `HC_BIN` keeps lacking it until it is restarted.
 #[derive(Debug, Clone, Copy, thiserror::Error)]
 #[error(
-    "macrod runs in a herdr-core terminal (HC_TERMINAL_ID is set) but HC_BIN, the path of \
+    "roxd runs in a herdr-core terminal (HC_TERMINAL_ID is set) but HC_BIN, the path of \
      herdr-core's `hc`, is not set; update herdr-core, then restart this terminal in herdr \
      (a terminal that was already running keeps the environment it started with)"
 )]

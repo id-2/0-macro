@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from apply import rewrite_text_content, run_engine
+import visible_name
 
 
 class RoxRebrandTests(unittest.TestCase):
@@ -535,6 +536,27 @@ checksum = "unchanged-third-party-checksum"
                 with self.subTest(rel):
                     self.assertEqual((root / rel).read_text(encoding="utf-8"), after)
             self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
+    def test_the_computer_program_is_called_roxd(self):
+        rel = "crates/ai/roxd/install/install.sh"
+        for before, after in (
+            ('"$install_dir/macrod" setup-mcp', '"$install_dir/roxd" setup-mcp'),
+            ("macrod.exe", "roxd.exe"),
+            ("binaries/macrod", "binaries/roxd"),
+            ("run `macrod service-unit install`", "run `roxd service-unit install`"),
+            ("macrod --version", "roxd --version"),
+            # Installed copies look for these, so they keep their names.
+            ("~/.macrod/macrod.toml", "~/.macrod/macrod.toml"),
+            ("macrod-install.sh", "macrod-install.sh"),
+            ("macrod-core.exe", "macrod-core.exe"),
+            ("macrod.service", "macrod.service"),
+            ("com.macro.macrod", "com.macro.macrod"),
+        ):
+            with self.subTest(before):
+                self.assertEqual(visible_name.rename_program(rel, before), after)
+        self.assertEqual(
+            visible_name.rename_program("docs/plans/old.md", "macrod.exe"), "macrod.exe"
+        )
 
     def test_the_harness_value_the_service_accepts_stays(self):
         text = '"enum": ["in-memory", "cursor", "macrod"]'

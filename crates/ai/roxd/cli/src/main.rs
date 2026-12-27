@@ -82,11 +82,11 @@ struct Args {
     #[arg(long, hide = true)]
     open_url: Option<String>,
     /// Config file for the control panel; defaults to `~/.macrod/macrod.toml`,
-    /// the one `macrod service` also uses.
+    /// the one `roxd service` also uses.
     #[arg(long, conflicts_with = "profile")]
     config: Option<PathBuf>,
     /// Serve the named profile, `~/.macrod/profiles/<name>.toml`: another
-    /// machine on this computer. `macrod profiles` lists them.
+    /// machine on this computer. `roxd profiles` lists them.
     #[arg(long)]
     profile: Option<ProfileName>,
     #[command(subcommand)]
@@ -162,7 +162,7 @@ enum Command {
         /// `file:<path>`.
         #[arg(long)]
         from: enroll::EnrollmentSource,
-        /// The config `macrod service` runs from; takes its directory's owner.
+        /// The config `roxd service` runs from; takes its directory's owner.
         #[arg(long)]
         config: std::path::PathBuf,
         /// Workspace for a newly created config.
@@ -229,7 +229,7 @@ enum Command {
 enum ConfigSelectionError {
     /// Another macrod serves the default config and no new profile was chosen.
     #[error(
-        "another macrod is already running with {}; run `macrod --profile {suggestion}` to start \
+        "another roxd is already running with {}; run `roxd --profile {suggestion}` to start \
          another machine on this computer",
         path.display()
     )]
@@ -275,7 +275,7 @@ fn select_tui_config(
         .map_err(|report| ConfigSelectionError::Other(report.into_dynamic()))?;
     if let Some(adopted) = profiles::adopt_folder_config(&folder, &home)? {
         let announcement = adopted.announcement();
-        eprintln!("macrod: {announcement}");
+        eprintln!("roxd: {announcement}");
         tracing::info!(
             from = %adopted.from.display(),
             to = %adopted.selection.path.display(),
@@ -330,7 +330,7 @@ async fn main() -> ExitCode {
     // means somebody already did this.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
-    // The installed `macrod.exe` on Windows only starts the newest version.
+    // The installed `roxd.exe` on Windows only starts the newest version.
     #[cfg(windows)]
     if let Some(code) = update::versions::run_as_launcher() {
         std::process::exit(code);
@@ -369,7 +369,7 @@ async fn main() -> ExitCode {
                 Err(error) => {
                     // stderr below still has it when stdout is gone too.
                     let _ = service::emit_fatal(&error);
-                    eprintln!("macrod service: {error:?}");
+                    eprintln!("roxd service: {error:?}");
                     1
                 }
             };
@@ -403,7 +403,7 @@ async fn main() -> ExitCode {
             {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("macrod enroll: {error:?}");
+                    eprintln!("roxd enroll: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -424,7 +424,7 @@ async fn main() -> ExitCode {
                     ExitCode::SUCCESS
                 }
                 Err(error) => {
-                    eprintln!("macrod profiles: {error:?}");
+                    eprintln!("roxd profiles: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -437,7 +437,7 @@ async fn main() -> ExitCode {
             return match mcp_server::run(mcp_server::McpOptions { profile }).await {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("macrod mcp: {error:?}");
+                    eprintln!("roxd mcp: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -458,7 +458,7 @@ async fn main() -> ExitCode {
             }) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("macrod setup-mcp: {error:?}");
+                    eprintln!("roxd setup-mcp: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -467,7 +467,7 @@ async fn main() -> ExitCode {
             return match service_unit::run(action, profile) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("macrod service-unit: {error:?}");
+                    eprintln!("roxd service-unit: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -479,7 +479,7 @@ async fn main() -> ExitCode {
                     ExitCode::SUCCESS
                 }
                 Err(error) => {
-                    eprintln!("macrod inspect: {error:?}");
+                    eprintln!("roxd inspect: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -489,7 +489,7 @@ async fn main() -> ExitCode {
             return match tui::run_herdr_pane(&socket, &session).await {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("macrod herdr-pane: {error:?}");
+                    eprintln!("roxd herdr-pane: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -519,7 +519,7 @@ async fn main() -> ExitCode {
             {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("macrod herdr-acp: {error:?}");
+                    eprintln!("roxd herdr-acp: {error:?}");
                     ExitCode::FAILURE
                 }
             };
@@ -536,7 +536,7 @@ async fn main() -> ExitCode {
     let (selection, _lock) = match select_tui_config(args.config, args.profile) {
         Ok(selected) => selected,
         Err(error) => {
-            eprintln!("macrod: {error}");
+            eprintln!("roxd: {error}");
             return ExitCode::FAILURE;
         }
     };
@@ -594,9 +594,9 @@ async fn main() -> ExitCode {
             #[cfg(not(unix))]
             Ok(Some(never)) => match never {},
             Err(error) => {
-                tracing::error!(error = ?error, "macrod exited with an error");
+                tracing::error!(error = ?error, "roxd exited with an error");
                 // The terminal is restored by now, so the error shows there too.
-                eprintln!("macrod exited with an error: {error:?}");
+                eprintln!("roxd exited with an error: {error:?}");
                 return ExitCode::FAILURE;
             }
         }
