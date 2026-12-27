@@ -930,6 +930,7 @@ where
                         action_id: id,
                         chat_id: resource.as_ref().and_then(ExecutionResource::chat_id),
                         resource,
+                        run_id: Some(token.as_uuid()),
                     }));
                 }
                 // Eligibility re-check only; the gateway reserves the hold for

@@ -1,9 +1,10 @@
 import { formatRecordingTime } from '@app/features/dictation/core/voice-memo';
 import { t } from '@app/lib/i18n';
+import { RoxMark } from '@core/component/RoxMark';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PauseIcon from '@icon/system/fill/pause-fill.svg?component-solid';
 import PlayIcon from '@icon/system/fill/play-fill.svg?component-solid';
-import { Button, cn, Slider, Spinner } from '@ui';
+import { Button, cn, Slider } from '@ui';
 import { createSignal, type JSX, Show } from 'solid-js';
 
 /**
@@ -67,8 +68,10 @@ export function VoiceMemoPlayer(props: {
         when={props.src}
         fallback={
           <span class="flex size-8 shrink-0 items-center justify-center text-ink-muted">
-            <Spinner
-              size="sm"
+            <RoxMark
+              monochrome
+              state="upload"
+              size={16}
               label={t('channelComposer.voiceMemoUploading')}
             />
           </span>

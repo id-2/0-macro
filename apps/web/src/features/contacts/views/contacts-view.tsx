@@ -178,7 +178,7 @@ export function ContactsView(props: ContactsViewProps) {
       class="flex h-full min-h-0 w-full flex-col bg-surface text-ink"
       data-testid="contacts-view"
     >
-      <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
+      <header class="flex flex-wrap items-center justify-between gap-3 border-b border-edge-muted px-6 py-4">
         <div class="flex items-center gap-2.5">
           <h1 class="text-base font-semibold tracking-tight">Contacts</h1>
           <span
@@ -196,11 +196,11 @@ export function ContactsView(props: ContactsViewProps) {
             placeholder="Search by name or email..."
             value={query()}
             onInput={(event) => setQuery(event.currentTarget.value)}
-            class="h-8 w-64 rounded-md border border-line bg-surface-subtle px-3 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
+            class="h-8 w-64 rounded-md border border-edge-muted bg-surface-subtle px-3 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
           />
 
           <div
-            class="inline-flex rounded-md border border-line bg-surface-subtle p-0.5 text-xs"
+            class="inline-flex rounded-md border border-edge-muted bg-surface-subtle p-0.5 text-xs"
             role="tablist"
             aria-label="Contact filters"
           >
@@ -238,7 +238,7 @@ export function ContactsView(props: ContactsViewProps) {
       <Show when={addingOpen()}>
         <form
           onSubmit={(event) => void handleAddContact(event)}
-          class="flex flex-wrap items-end gap-3 border-b border-line bg-surface-subtle/50 px-6 py-3"
+          class="flex flex-wrap items-end gap-3 border-b border-edge-muted bg-surface-subtle/50 px-6 py-3"
           data-testid="add-contact-form"
         >
           <label class="flex flex-col gap-1 text-xs text-ink-muted">
@@ -252,7 +252,7 @@ export function ContactsView(props: ContactsViewProps) {
                 setDraftEmail(event.currentTarget.value);
                 if (formError()) setFormError(null);
               }}
-              class="h-8 w-64 rounded-md border border-line bg-surface px-2.5 text-sm text-ink focus:border-ink focus:outline-none"
+              class="h-8 w-64 rounded-md border border-edge-muted bg-surface px-2.5 text-sm text-ink focus:border-ink focus:outline-none"
             />
           </label>
 
@@ -264,7 +264,7 @@ export function ContactsView(props: ContactsViewProps) {
               placeholder="Alex Rivera"
               value={draftName()}
               onInput={(event) => setDraftName(event.currentTarget.value)}
-              class="h-8 w-52 rounded-md border border-line bg-surface px-2.5 text-sm text-ink focus:border-ink focus:outline-none"
+              class="h-8 w-52 rounded-md border border-edge-muted bg-surface px-2.5 text-sm text-ink focus:border-ink focus:outline-none"
             />
           </label>
 
@@ -309,7 +309,7 @@ export function ContactsView(props: ContactsViewProps) {
                 <button
                   type="button"
                   onClick={() => void loadSavedContacts()}
-                  class="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink"
+                  class="rounded-md border border-edge-muted px-3 py-1.5 text-xs font-medium text-ink"
                 >
                   Retry
                 </button>
@@ -357,9 +357,9 @@ export function ContactsView(props: ContactsViewProps) {
             >
               <aside
                 aria-label="Contact list"
-                class="w-80 shrink-0 overflow-y-auto border-r border-line"
+                class="w-80 shrink-0 overflow-y-auto border-r border-edge-muted"
               >
-                <ul class="divide-y divide-line">
+                <ul class="divide-y divide-edge-muted">
                   <For each={visibleEntries()}>
                     {(entry) => {
                       const isActive = () =>
@@ -426,18 +426,18 @@ export function ContactsView(props: ContactsViewProps) {
 
                       <div class="flex flex-wrap gap-2">
                         <Show when={active().isSaved}>
-                          <span class="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-muted">
+                          <span class="rounded-full border border-edge-muted px-2.5 py-0.5 text-xs text-ink-muted">
                             Saved contact
                           </span>
                         </Show>
                         <Show when={active().isTeammate}>
-                          <span class="rounded-full border border-line px-2.5 py-0.5 text-xs text-ink-muted">
+                          <span class="rounded-full border border-edge-muted px-2.5 py-0.5 text-xs text-ink-muted">
                             Teammate
                           </span>
                         </Show>
                       </div>
 
-                      <dl class="space-y-3 rounded-lg border border-line p-4 text-xs">
+                      <dl class="space-y-3 rounded-lg border border-edge-muted p-4 text-xs">
                         <div class="flex justify-between gap-4">
                           <dt class="text-ink-muted">Email</dt>
                           <dd class="font-medium text-ink">{active().email}</dd>
@@ -454,7 +454,7 @@ export function ContactsView(props: ContactsViewProps) {
                         <button
                           type="button"
                           onClick={() => void handleCopyEmail(active())}
-                          class="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle"
+                          class="rounded-md border border-edge-muted px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle"
                         >
                           {copiedUserId() === active().userId
                             ? 'Copied'
@@ -496,7 +496,7 @@ export function ContactsView(props: ContactsViewProps) {
                                   }
                                 });
                             }}
-                            class="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle"
+                            class="rounded-md border border-edge-muted px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle"
                           >
                             Save to contacts
                           </button>

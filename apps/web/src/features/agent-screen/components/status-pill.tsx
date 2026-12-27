@@ -86,7 +86,7 @@ export function StatusPill(props: {
       )}
     >
       {content().busy ? (
-        <Spinner class="size-3" decorative />
+        <Spinner motion="sync" class="size-3" decorative />
       ) : (
         <span class="size-1.5 rounded-full bg-current" />
       )}

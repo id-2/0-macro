@@ -31,24 +31,29 @@ function StarredRow(props: ResolvedFavorite) {
 
   return (
     <div
-      class="group/star-row flex h-11 min-w-0 items-center gap-3 px-4 text-sm transition-colors hover:bg-hover/60"
+      class="group/star-row flex h-11 min-w-0 items-center gap-3 px-4 text-sm transition-colors hover:bg-hover/60 has-[[data-open-item]:focus-visible]:outline-2 has-[[data-open-item]:focus-visible]:-outline-offset-2 has-[[data-open-item]:focus-visible]:outline-accent/70"
       onClick={(event) =>
         actions.openFavorite(props.favorite, props.name(), event)
       }
     >
       <FavoriteIcon favorite={props.favorite} class="size-5 shrink-0" />
       <Tooltip label={props.name()} class="min-w-0 flex-1">
-        <span class="min-w-0 flex-1 truncate font-medium text-ink">
+        {/* The row's own click opens it; this gives the keyboard the same. */}
+        <button
+          type="button"
+          data-open-item
+          class="min-w-0 flex-1 truncate text-left font-medium text-ink outline-none"
+        >
           {props.name()}
-        </span>
+        </button>
       </Tooltip>
       <span class="hidden w-28 shrink-0 text-xs text-ink-muted sm:block">
         {driveKindLabel(kind())}
       </span>
       <Button
         variant="ghost"
-        size="icon-xs"
-        aria-label={t('drive.unstar')}
+        size="icon-sm"
+        aria-label={t('drive.unstarNamed', { name: props.name() })}
         tooltip={t('drive.unstar')}
         onClick={(event) => {
           event.stopPropagation();
@@ -58,7 +63,7 @@ function StarredRow(props: ResolvedFavorite) {
           );
         }}
       >
-        <StarFillIcon class="size-3.5 text-warning" aria-hidden="true" />
+        <StarFillIcon class="size-4 text-warning" aria-hidden="true" />
       </Button>
     </div>
   );
@@ -78,7 +83,7 @@ function StarredGridCard(props: ResolvedFavorite) {
 
   return (
     <div
-      class="group/star-card relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-edge-muted bg-panel transition-colors hover:border-edge"
+      class="group/star-card relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-edge-muted bg-panel transition-colors hover:border-edge has-[[data-open-item]:focus-visible]:outline-2 has-[[data-open-item]:focus-visible]:outline-offset-2 has-[[data-open-item]:focus-visible]:outline-accent/70"
       onClick={(event) =>
         actions.openFavorite(props.favorite, props.name(), event)
       }
@@ -89,8 +94,8 @@ function StarredGridCard(props: ResolvedFavorite) {
         </div>
         <Button
           variant="ghost"
-          size="icon-xs"
-          aria-label={t('drive.unstar')}
+          size="icon-sm"
+          aria-label={t('drive.unstarNamed', { name: props.name() })}
           tooltip={t('drive.unstar')}
           class="absolute top-2 right-2 bg-surface/85"
           onClick={(event) => {
@@ -101,14 +106,18 @@ function StarredGridCard(props: ResolvedFavorite) {
             );
           }}
         >
-          <StarFillIcon class="size-3.5 text-warning" aria-hidden="true" />
+          <StarFillIcon class="size-4 text-warning" aria-hidden="true" />
         </Button>
       </div>
       <div class="flex flex-col gap-1 p-3">
         <Tooltip label={props.name()} class="min-w-0 max-w-full">
-          <div class="line-clamp-2 min-h-[2.25rem] text-sm leading-snug font-medium text-ink">
+          <button
+            type="button"
+            data-open-item
+            class="line-clamp-2 min-h-[2.25rem] text-left text-sm leading-snug font-medium text-ink outline-none"
+          >
             {props.name()}
-          </div>
+          </button>
         </Tooltip>
         <span class="text-[11px] text-ink-muted">{driveKindLabel(kind())}</span>
       </div>

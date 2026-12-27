@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT root_id FROM comms_message_threads\n               WHERE root_id = $1 AND parent_entity_type = $2 AND parent_entity_id = $3\n                   AND deleted_at IS NULL FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "root_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5a105940d41c18d47c8c92d379c9aaa825658303b63fea10b8cccbd2d5e132b5"
+}

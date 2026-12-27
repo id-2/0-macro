@@ -208,7 +208,7 @@ async fn a_confirmed_plan_does_what_running_the_routine_directly_does() {
     let direct = host(Ok(json!({ "unpaid": 7341 })));
     let routine = two_steps();
 
-    confirmed
+    let started = confirmed
         .executor
         .execute_confirmed(routine.clone(), Uuid::from_u128(1))
         .await
@@ -231,7 +231,10 @@ async fn a_confirmed_plan_does_what_running_the_routine_directly_does() {
     assert_eq!(steps, recorded_steps(&direct.executor));
     let records = confirmed.executor.repo.records.lock().unwrap();
     assert!(records[0].is_success);
-    // The agent's session, where its answer is, is reached from history.
+    // The agent's session, where its answer is, is reached from history: the
+    // start is answered before it exists, and names the record instead.
+    assert!(started.resource.is_none());
+    assert_eq!(started.run_id, records[0].id);
     assert!(records[0].resource_id.is_some());
     assert_eq!(records[0].result["run"]["started_by"]["kind"], "manual");
 }

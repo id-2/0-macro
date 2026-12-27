@@ -1,4 +1,5 @@
-import { ProgressRing, Surface } from '@ui';
+import { RoxMark } from '@core/component/RoxMark';
+import { Surface } from '@ui';
 import { Show } from 'solid-js';
 import { uploadProgress } from './uploadProgress';
 
@@ -21,7 +22,12 @@ export function UploadProgressIndicator() {
             aria-valuenow={percent()}
             class="pointer-events-auto flex size-auto max-w-xs items-center gap-2 rounded-full glass bg-toast px-3 py-1.5 text-sm text-ink"
           >
-            <ProgressRing fraction={progress().fraction} />
+            <RoxMark
+              state="upload"
+              size={20}
+              progress={progress().fraction ?? undefined}
+              class="shrink-0"
+            />
             <span class="min-w-0 truncate font-medium">{progress().label}</span>
             <Show when={percent() !== undefined}>
               <span class="shrink-0 tabular-nums text-ink-muted">

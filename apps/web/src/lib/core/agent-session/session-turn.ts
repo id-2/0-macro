@@ -13,7 +13,8 @@ import type { TurnState } from '@service-agent-fold/generated/types';
 /** How long a stray log frame keeps a list row interested in following. */
 export const SESSION_ACTIVITY_WINDOW_MS = 120_000;
 
-type Listener = (sessionId: string) => void;
+// Only fold changes carry a turn. Raw log activity is not a lifecycle event.
+type Listener = (sessionId: string, turn?: TurnState) => void;
 
 const listeners = new Set<Listener>();
 const turns = new Map<string, TurnState>();
@@ -40,7 +41,7 @@ export function workingSessionIds(): string[] {
 export function publishSessionTurn(sessionId: string, turn: TurnState): void {
   if (turns.get(sessionId) === turn) return;
   turns.set(sessionId, turn);
-  notify(sessionId);
+  notify(sessionId, turn);
 }
 
 /**
@@ -66,8 +67,8 @@ export function subscribeSessionTurns(listener: Listener): () => void {
   };
 }
 
-function notify(sessionId: string): void {
-  for (const listener of listeners) listener(sessionId);
+function notify(sessionId: string, turn?: TurnState): void {
+  for (const listener of listeners) listener(sessionId, turn);
 }
 
 /** Drop published state between tests. */

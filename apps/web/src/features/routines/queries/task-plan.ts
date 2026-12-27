@@ -7,7 +7,7 @@ import type { InProgressExecution } from '@service-scheduled-action/generated/sc
 import type { ConfirmAnswer } from '../core/plan-confirmation';
 import type { PreviewAnswer, PreviewFailure } from '../core/task-plan';
 import { unanswered } from './compose-routine';
-import { runRefusalMessage } from './run-refusal';
+import { runRefusalMessage, sponsorshipRefusalMessage } from './run-refusal';
 import { getExecutionResource } from './run-resource';
 
 function previewFailure(errors: ResultError<string>[]): PreviewFailure {
@@ -60,7 +60,9 @@ export function confirmFailure(error: unknown): ConfirmAnswer {
   const codes = error.errors.map(({ code }) => code);
   if (codes.includes('CONFLICT')) return { kind: 'conflict' };
   const message =
-    runRefusalMessage(error) ?? error.errors.find(isAiUsageLimitError)?.message;
+    runRefusalMessage(error) ??
+    sponsorshipRefusalMessage(error) ??
+    error.errors.find(isAiUsageLimitError)?.message;
   if (message) return { kind: 'refused', message };
   // Anything else may have come after the run started. Confirming again is
   // safe: the same confirmation starts no second run.
@@ -79,7 +81,12 @@ export async function confirmPlan(
     let answer: ConfirmAnswer;
     try {
       const execution = await span.run(() => send(Telemetry.captureContext()));
-      answer = { kind: 'started', resource: getExecutionResource(execution) };
+      answer = {
+        kind: 'started',
+        runId: execution.run_id ?? undefined,
+        resource: getExecutionResource(execution),
+      };
+      if (execution.run_id) span.setAttr('routine.run_id', execution.run_id);
     } catch (error) {
       answer = confirmFailure(error);
       span.error('Routine plan confirmation did not start a run');

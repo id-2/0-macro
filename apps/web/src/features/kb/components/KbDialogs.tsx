@@ -2,23 +2,26 @@ import { useSchedulesQuery } from '@app/features/routines/queries/schedules';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
+import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import type { InboxState } from '@service-storage/generated/schemas/inboxState';
-import { Button, Dialog, Input } from '@ui';
+import { Button, cn, Dialog, Input } from '@ui';
 import {
   createEffect,
   createMemo,
   createSignal,
+  createUniqueId,
   For,
   Match,
   Show,
   Switch,
 } from 'solid-js';
+import { match } from 'ts-pattern';
 import { useKb } from '../context/KbContext';
 import { parseCommaList } from '../core/file-capture';
 import {
-  detectCaptureSourceKind,
+  captureScenario,
   type UrlCaptureSourceKind,
 } from '../core/source-capture';
 import {
@@ -110,6 +113,8 @@ export function KbDialogs() {
       setSgState(pred?.inboxState ?? '');
     }
   });
+
+  const captureFormatLabelId = createUniqueId();
 
   const close = () => kb.setDialog({ kind: 'closed' });
 
@@ -206,6 +211,33 @@ export function KbDialogs() {
     }
   };
 
+  const scenario = () =>
+    captureScenario({
+      telegram: capFormat() === 'telegram',
+      url: capUrl(),
+      content: capContent(),
+    });
+
+  /** What pressing Capture will do with what is typed so far. */
+  const scenarioHint = () =>
+    match(scenario().kind)
+      .with('empty', () => t('kb.dialogCaptureHintEmpty'))
+      .with('fetch', () => t('kb.dialogCaptureSourceUrlHint'))
+      .with('invalidUrl', () => t('kb.sourceCaptureInvalidUrl'))
+      .with('noteWithSource', () => t('kb.dialogCaptureHintNoteWithSource'))
+      .with('note', () => t('kb.dialogCaptureHintNote'))
+      .with('telegram', 'telegramEmpty', () =>
+        t('kb.dialogCaptureHintTelegram')
+      )
+      .exhaustive();
+
+  const canCapture = () =>
+    match(scenario().kind)
+      .with('empty', () => capTitle().trim().length > 0)
+      .with('telegramEmpty', 'invalidUrl', () => false)
+      .with('fetch', 'note', 'noteWithSource', 'telegram', () => true)
+      .exhaustive();
+
   const submitCapture = async () => {
     if (submitting()) return;
     const activeDialog = kb.dialog();
@@ -213,23 +245,26 @@ export function KbDialogs() {
     const body = capContent();
     const url = capUrl().trim();
     const tags = parseCommaList(capTags());
-    if (format === 'telegram') {
-      if (!body.trim()) return;
+    const current = scenario();
+    if (current.kind === 'telegramEmpty') return;
+    if (current.kind === 'telegram') {
       await submitSourceCapture(
         { kind: 'telegram_export', payload: body },
         tags
       );
       return;
     }
-    if (url && !body.trim()) {
-      const kind = detectCaptureSourceKind(url);
-      if (!kind) {
-        toast.failure(t('kb.sourceCaptureInvalidUrl'));
-        return;
-      }
-      await submitSourceCapture({ kind, url }, tags);
+    if (current.kind === 'invalidUrl') {
+      toast.failure(t('kb.sourceCaptureInvalidUrl'));
       return;
     }
+    if (current.kind === 'fetch') {
+      await submitSourceCapture({ kind: current.source, url }, tags);
+      return;
+    }
+    if (current.kind === 'empty' && !capTitle().trim()) return;
+    // Handled above; this narrows `format` to a file type.
+    if (format === 'telegram') return;
     setSubmitting(true);
     try {
       const created = await createRecord.mutateAsync({
@@ -342,8 +377,15 @@ export function KbDialogs() {
       onOpenChange={(open) => {
         if (!open) close();
       }}
+      // The phone drawer sets its own width and scrolls its own body.
+      class={isMobile() ? undefined : 'w-128'}
     >
-      <div class="w-full max-w-lg rounded-xl border border-edge bg-surface p-5 shadow-lg">
+      <div
+        class={cn(
+          'p-5',
+          !isMobile() && 'max-h-[min(80dvh,48rem)] overflow-y-auto'
+        )}
+      >
         <Switch>
           <Match when={kb.dialog().kind === 'new-database'}>
             <form
@@ -353,9 +395,9 @@ export function KbDialogs() {
                 fireAndForget(submitCreateDatabase(), 'kb');
               }}
             >
-              <h2 class="text-sm font-semibold text-ink">
+              <Dialog.Title class="text-sm font-semibold text-ink">
                 {t('kb.dialogCreateDatabaseTitle')}
-              </h2>
+              </Dialog.Title>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogDatabaseNameLabel')}
                 <Input
@@ -403,14 +445,14 @@ export function KbDialogs() {
                 );
               }}
             >
-              <h2 class="text-sm font-semibold text-ink">
+              <Dialog.Title class="text-sm font-semibold text-ink">
                 {(() => {
                   const current = kb.dialog();
                   return current.kind === 'new-group' && current.parentGroupId
                     ? t('kb.dialogCreateSubgroupTitle')
                     : t('kb.dialogCreateGroupTitle');
                 })()}
-              </h2>
+              </Dialog.Title>
               <Show
                 when={(() => {
                   const current = kb.dialog();
@@ -463,26 +505,38 @@ export function KbDialogs() {
                 fireAndForget(submitCapture(), 'kb');
               }}
             >
-              <h2 class="text-sm font-semibold text-ink">
+              <Dialog.Title class="text-sm font-semibold text-ink">
                 {t('kb.dialogCaptureTitle')}
-              </h2>
+              </Dialog.Title>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogCaptureTitleLabel')}
                 <Input
                   class="mt-1"
                   value={capTitle()}
+                  disabled={capFormat() === 'telegram'}
                   placeholder={t('kb.dialogCaptureTitlePlaceholder')}
                   data-testid="kb-dialog-capture-title"
                   onInput={(e) => setCapTitle(e.currentTarget.value)}
                 />
               </label>
-              <div class="flex flex-wrap gap-1.5">
+              <div
+                role="group"
+                aria-labelledby={captureFormatLabelId}
+                class="flex flex-wrap items-center gap-1.5"
+              >
+                <span
+                  id={captureFormatLabelId}
+                  class="w-full text-xs text-ink-muted"
+                >
+                  {t('kb.dialogCaptureFileTypeLabel')}
+                </span>
                 <For each={['md', 'html', 'eml', 'txt'] as const}>
                   {(fmt) => (
                     <Button
                       type="button"
                       size="xs"
                       variant={capFormat() === fmt ? 'primary' : 'secondary'}
+                      aria-pressed={capFormat() === fmt}
                       onClick={() => setCapFormat(fmt)}
                     >
                       {fmt.toUpperCase()}
@@ -493,6 +547,7 @@ export function KbDialogs() {
                   type="button"
                   size="xs"
                   variant={capFormat() === 'telegram' ? 'primary' : 'secondary'}
+                  aria-pressed={capFormat() === 'telegram'}
                   data-testid="kb-dialog-capture-format-telegram"
                   onClick={() => setCapFormat('telegram')}
                 >
@@ -504,13 +559,12 @@ export function KbDialogs() {
                 <Input
                   class="mt-1"
                   value={capUrl()}
+                  disabled={capFormat() === 'telegram'}
+                  inputmode="url"
                   placeholder={t('kb.dialogCaptureSourceUrlPlaceholder')}
                   data-testid="kb-dialog-capture-url"
                   onInput={(e) => setCapUrl(e.currentTarget.value)}
                 />
-                <span class="mt-1 block text-ink-muted">
-                  {t('kb.dialogCaptureSourceUrlHint')}
-                </span>
               </label>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogCaptureContentLabel')}
@@ -520,9 +574,21 @@ export function KbDialogs() {
                   placeholder={t('kb.dialogCaptureContentPlaceholder')}
                   data-testid="kb-dialog-capture-content"
                   onInput={(e) => setCapContent(e.currentTarget.value)}
-                  class="mt-1 w-full rounded-md border border-edge bg-surface px-2.5 py-2 text-xs text-ink outline-none focus:ring-2 focus:ring-accent"
+                  class="mt-1 block w-full rounded-md border border-edge bg-surface px-2.5 py-2 text-xs text-ink outline-none focus:ring-2 focus:ring-accent"
                 />
               </label>
+              <p
+                role="status"
+                data-testid="kb-dialog-capture-hint"
+                class={cn(
+                  'rounded-md bg-hover px-2.5 py-2 text-xs',
+                  scenario().kind === 'invalidUrl'
+                    ? 'text-failure-ink'
+                    : 'text-ink-muted'
+                )}
+              >
+                {scenarioHint()}
+              </p>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogCaptureTagsLabel')}
                 <Input
@@ -538,7 +604,7 @@ export function KbDialogs() {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={submitting()}
+                  disabled={submitting() || !canCapture()}
                   data-testid="kb-dialog-capture-submit"
                 >
                   {t('kb.actionCapture')}
@@ -560,11 +626,11 @@ export function KbDialogs() {
                 fireAndForget(submitSmartGroup(), 'kb');
               }}
             >
-              <h2 class="text-sm font-semibold text-ink">
+              <Dialog.Title class="text-sm font-semibold text-ink">
                 {kb.dialog().kind === 'edit-smart-group'
                   ? t('kb.dialogSmartGroupEditTitle')
                   : t('kb.dialogSmartGroupCreateTitle')}
-              </h2>
+              </Dialog.Title>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogSmartGroupNameLabel')}
                 <Input

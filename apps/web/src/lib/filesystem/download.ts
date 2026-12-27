@@ -1,6 +1,7 @@
 import { toast } from '@core/component/Toast/Toast';
 import { exportAndroidFileWithProgress } from '@core/mobile/exportAndroidFileWithProgress';
 import { isPlatform } from '@core/util/platform';
+import { beginRoxTransfer } from '@core/util/rox-activity';
 
 /**
  * Hands a Blob to the platform's save flow. Browsers download immediately;
@@ -10,16 +11,24 @@ import { isPlatform } from '@core/util/platform';
  */
 export async function downloadFile(
   blob: Blob,
-  name: string
+  name: string,
+  options?: { trackedByController: boolean }
 ): Promise<{ saved: boolean }> {
+  // Standalone exports bypass the file viewer's download controller.
+  const finish = options?.trackedByController
+    ? undefined
+    : beginRoxTransfer('download');
   try {
     if (isPlatform('android')) {
       const { canceled } = await exportAndroidFileWithProgress(blob, name);
+      finish?.(canceled ? 'cancel' : 'success');
       return { saved: !canceled };
     }
     downloadWithAnchor(blob, name);
+    finish?.('success');
     return { saved: true };
   } catch (error) {
+    finish?.('error');
     console.error('Unable to save file', error);
     toast.failure('Unable to save file');
     return { saved: false };

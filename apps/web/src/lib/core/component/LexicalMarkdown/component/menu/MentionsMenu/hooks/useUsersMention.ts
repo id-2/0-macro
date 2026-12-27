@@ -1,3 +1,5 @@
+import { ROX_AGENT_HANDLE } from '@core/constant/macroAgent';
+import { isMacroNewId } from '@core/constant/macroNew';
 import { type UserItem, useQuickAccess } from '@core/context/quickAccess';
 import { UNANSWERED_SEARCH_LIMIT_MS } from '@core/context/quickAccess/projected-list';
 import { useEmail, useUserId } from '@core/context/user';
@@ -196,10 +198,23 @@ export function useUsersMention(
           lastInteraction:
             quickAccess.interactionForUser(user.id) ?? user.lastInteraction,
         },
-        searchText: `${user.name || user.email} | ${user.email}`,
+        searchText: isMacroNewId(user.id)
+          ? `${user.name || user.email} | ${ROX_AGENT_HANDLE}`
+          : `${user.name || user.email} | ${user.email}`,
       };
     });
   });
+
+  // The agent answers to its handle as well as its name. The row ranks by the
+  // one being typed.
+  const rankedName = (item: UserItem) => {
+    const name = item.data.name || item.data.email;
+    if (!isMacroNewId(item.id)) return name;
+    const term = searchTerm().trim().toLowerCase();
+    const typesHandle =
+      ROX_AGENT_HANDLE.includes(term) && !name.toLowerCase().startsWith(term);
+    return typesHandle ? ROX_AGENT_HANDLE : name;
+  };
 
   const userSearch = () => {
     const baseConfig = FreshSearchPresets.baseUserSearch<UserItem>(
@@ -210,7 +225,7 @@ export function useUsersMention(
     return createFreshSearch<UserItem>({
       config: { ...baseConfig, ...NAME_MATCH_RANKING },
       getName: (item) => item.searchText,
-      getDisplayName: (item) => item.data.name || item.data.email,
+      getDisplayName: rankedName,
       isPersonItem: (item) => !isBotMentionUser(item),
       getTimestamp: (item) => ({
         lastInteraction: item.timestamps.lastInteraction,

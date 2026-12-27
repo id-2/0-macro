@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   clearPendingConnectApp,
   requestConnectApp,
@@ -86,7 +87,9 @@ vi.mock('./integration-items', async (importOriginal) => {
   const item = (name: string, Actions: () => JSX.Element) => ({
     id: name.toLowerCase(),
     name,
-    icon: null,
+    kind: 'native' as const,
+    icon: () => null,
+    facts: [],
     description: `${name} description`,
     categories: ['Agent tools'],
     get status() {
@@ -113,6 +116,7 @@ vi.mock('./integration-items', async (importOriginal) => {
   };
 });
 vi.mock('./catalog-rows', () => ({
+  CatalogProgress: () => null,
   CatalogRows: () => <p>Integration catalog</p>,
 }));
 vi.mock('./ai-provider', () => ({
@@ -213,6 +217,7 @@ const CUSTOM_SERVER = connector(
 );
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.clearAllMocks();
   clearPendingConnectApp();
   mocks.connectors = [];
@@ -473,9 +478,7 @@ describe('unified Integrations page', () => {
       return found;
     };
     expect(row('My issues').textContent).toContain('mcp.linear.app/mcp');
-    expect(row('My issues').textContent).toContain('Custom MCP');
     expect(row('My issues').textContent).toContain('Sign in required');
-    expect(row('Notion').textContent).toContain('Custom MCP');
     // A held connection that no longer counts says so.
     expect(row('Stripe').textContent).toContain('Not connected');
   });
@@ -524,7 +527,7 @@ describe('unified Integrations page', () => {
     expect(
       screen.queryByRole('button', { name: 'Sign in to Team tools' })
     ).toBeNull();
-    const more = screen.getByRole('button', { name: 'More' });
+    const more = screen.getByRole('button', { name: 'More actions' });
     fireEvent.keyDown(more, { key: 'Enter' });
     const signIn = await screen.findByRole('menuitem', { name: 'Sign in' });
     fireEvent.keyDown(signIn, { key: 'Enter' });
@@ -591,6 +594,24 @@ describe('unified Integrations page', () => {
     expect(
       screen.queryByRole('button', { name: 'Set up Rox in AI apps' })
     ).toBeNull();
+  });
+
+  it('narrows the list by how an integration works and whether it is connected', () => {
+    mocks.connectors = [CUSTOM_SERVER];
+    render(() => (
+      <IntegrationsView
+        onOpenEmailSettings={() => {}}
+        onOpenMacroMcp={() => {}}
+      />
+    ));
+    fireEvent.click(screen.getByRole('radio', { name: 'Built in' }));
+    expect(screen.queryByText('Team tools')).toBeNull();
+    expect(screen.getByText('GitHub')).toBeTruthy();
+    expect(screen.queryByText('Integration catalog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Connected' }));
+    expect(screen.getByText('Team tools')).toBeTruthy();
+    expect(screen.queryByText('GitHub')).toBeNull();
   });
 
   it('returns from provider details to the list', () => {

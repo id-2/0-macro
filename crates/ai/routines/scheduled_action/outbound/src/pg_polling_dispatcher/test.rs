@@ -169,6 +169,7 @@ impl ScheduledActionExecutor for RecordingExecutor {
             action_id: action.id.expect("test action should have an id"),
             chat_id: None,
             resource: None,
+            run_id: None,
         })
     }
 }
@@ -197,6 +198,7 @@ impl ScheduledActionExecutor for GatedExecutor {
             action_id: action.id.expect("test action should have an id"),
             chat_id: None,
             resource: None,
+            run_id: None,
         })
     }
 }

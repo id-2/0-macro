@@ -1759,7 +1759,9 @@ and **Last run**, with **Compose with agent** at the right end of that line.
 The owner of a routine that is off, with one code step followed by one **Ask
 AI** step, then sees a **Plan** panel. **Review plan** shows exactly what would
 run, with **Show code**; **Confirm and run once** runs that version one time
-and leaves the routine off. The panel then follows the run to its result, with
+and leaves the routine off. While a paid routine's **Payment sponsorship
+consent** isn't confirmed, no run starts: the panel says so, and **Go to
+payment consent** jumps to that card. The panel then follows the run to its result, with
 **Open the run**, **All runs** and **Review again**. If the routine changed
 since the plan was shown, it has to be reviewed again. Below are labelled sections, each on a raised surface:
 **Trigger** (with **Next run** at its right) holds the trigger sentences above;
