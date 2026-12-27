@@ -9814,14 +9814,16 @@ export const getUserInfo = async (
 };
 
 /**
- * Neither the FusionAuth user nor the profile/account rows are deleted here:
+ * The platform's last administrator is refused with `last_admin` and stays
+signed in. Once the closure is recorded the call succeeds: work that could
+not be ended is repeated in the background until it is.
+
+Neither the FusionAuth user nor the profile/account rows are deleted here:
 deletion is deferred to erasure at/after the 30-day restore deadline.
-Success is returned only after closure and key revocation are recorded.
  * @summary Closes the caller's account: records the closure in PostgreSQL (status
-`closed` + access generation bump), revokes personal inference keys in
-OmniRoute Core, and stops scheduled actions and sessions through the
-existing deletion gateway. Cookies are cleared and the FusionAuth session
-is logged out.
+`closed` + access generation bump), then revokes its personal inference keys
+in OmniRoute Core and ends its scheduled actions and agent sessions. Cookies
+are cleared and the FusionAuth session is logged out.
  */
 export type deleteUserResponse200 = {
   data: GenericSuccessResponse;
@@ -9831,6 +9833,11 @@ export type deleteUserResponse200 = {
 export type deleteUserResponse401 = {
   data: ErrorResponse;
   status: 401;
+};
+
+export type deleteUserResponse409 = {
+  data: HandleErrorResponse;
+  status: 409;
 };
 
 export type deleteUserResponse500 = {
@@ -9843,6 +9850,7 @@ export type deleteUserResponseSuccess = deleteUserResponse200 & {
 };
 export type deleteUserResponseError = (
   | deleteUserResponse401
+  | deleteUserResponse409
   | deleteUserResponse500
 ) & {
   headers: Headers;
