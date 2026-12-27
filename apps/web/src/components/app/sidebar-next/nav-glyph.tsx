@@ -1,6 +1,7 @@
 import { cn } from '@ui';
 import { type Component, For, type JSX, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { SectionMotion } from '../SectionMotion';
 import { getRuneGlyph, type RuneGlyphPath } from './rune-glyphs';
 import type { SidebarIconSet } from './use-sidebar-prefs';
 
@@ -76,43 +77,45 @@ export const NavGlyph = (props: {
           : undefined
       }
     >
-      <Show
-        when={runeEntry()}
-        fallback={
-          <Show
-            when={props.iconActive}
-            fallback={<Dynamic component={props.icon} class="size-full" />}
-          >
-            {(iconActive) => (
-              <>
-                <Dynamic
-                  component={props.icon}
-                  aria-hidden="true"
-                  class={cn(SWAP, props.filled ? 'opacity-0' : 'opacity-100')}
-                />
-                <Dynamic
-                  component={iconActive()}
-                  aria-hidden="true"
-                  class={cn(SWAP, props.filled ? 'opacity-100' : 'opacity-0')}
-                />
-              </>
-            )}
-          </Show>
-        }
-      >
-        {(entry) => (
-          <>
-            <RunePathsSvg
-              paths={entry().normal}
-              class={cn(SWAP, props.filled ? 'opacity-0' : 'opacity-100')}
-            />
-            <RunePathsSvg
-              paths={entry().fill}
-              class={cn(SWAP, props.filled ? 'opacity-100' : 'opacity-0')}
-            />
-          </>
-        )}
-      </Show>
+      <SectionMotion id={props.itemId}>
+        <Show
+          when={runeEntry()}
+          fallback={
+            <Show
+              when={props.iconActive}
+              fallback={<Dynamic component={props.icon} class="size-full" />}
+            >
+              {(iconActive) => (
+                <>
+                  <Dynamic
+                    component={props.icon}
+                    aria-hidden="true"
+                    class={cn(SWAP, props.filled ? 'opacity-0' : 'opacity-100')}
+                  />
+                  <Dynamic
+                    component={iconActive()}
+                    aria-hidden="true"
+                    class={cn(SWAP, props.filled ? 'opacity-100' : 'opacity-0')}
+                  />
+                </>
+              )}
+            </Show>
+          }
+        >
+          {(entry) => (
+            <>
+              <RunePathsSvg
+                paths={entry().normal}
+                class={cn(SWAP, props.filled ? 'opacity-0' : 'opacity-100')}
+              />
+              <RunePathsSvg
+                paths={entry().fill}
+                class={cn(SWAP, props.filled ? 'opacity-100' : 'opacity-0')}
+              />
+            </>
+          )}
+        </Show>
+      </SectionMotion>
     </div>
   );
 };

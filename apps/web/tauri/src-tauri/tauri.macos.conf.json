@@ -28,9 +28,6 @@
       "icons/macos/Rox.icns"
     ],
     "macOS": {
-      "files": {
-        "Resources/Assets.car": "icons/macos/Assets.car"
-      },
       "infoPlist": "icons/macos/Info.plist"
     }
   }

@@ -1,6 +1,6 @@
-import { createUniqueId, For, onCleanup, onMount } from 'solid-js';
-import { ROX_MARK_PATHS } from './RoxMarkIcon';
+import { createUniqueId, onCleanup, onMount } from 'solid-js';
 import { createOrthoPerspectiveTransform } from './orthoPerspective';
+import { ROX_PATH } from './RoxMarkIcon';
 
 const BOB_KEYFRAMES: Keyframe[] = [
   { transform: 'translateY(4px)', easing: 'ease-in-out' },
@@ -171,7 +171,15 @@ export function Supermodule(props: {
             class="supermodule-macro-logo"
             transform={FRONT_CAP_MACRO_TRANSFORM}
           >
-            <For each={ROX_MARK_PATHS}>{(path) => <path d={path} />}</For>
+            <path
+              d={ROX_PATH}
+              transform="translate(31 0) scale(5)"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3.74"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            />
           </g>
         </g>
       </g>

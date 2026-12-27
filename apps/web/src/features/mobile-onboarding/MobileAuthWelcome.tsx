@@ -22,7 +22,7 @@ export function MobileAuthWelcome() {
       <div class="w-full max-w-105">
         <Surface depth={1}>
           <div class="flex flex-col items-center gap-2 py-10">
-            <RoxMark class="size-20" />
+            <RoxMark state="intro" class="size-20" />
             <div class="text-lg font-medium">Welcome to Rox</div>
           </div>
           <div class="flex flex-col gap-3 px-8 pb-8">

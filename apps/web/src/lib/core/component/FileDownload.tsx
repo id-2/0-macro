@@ -1,3 +1,4 @@
+import { RoxMark } from '@core/component/RoxMark';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import type { FileDownloadController } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -5,7 +6,6 @@ import ShareIcon from '@icon/share.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, ButtonGroup, Dropdown } from '@ui';
-import { Spinner } from '@ui/components/Spinner';
 import { createSignal, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { useHoldParentHoverCardOpen } from './HoverCard';
@@ -17,11 +17,15 @@ export function FileDownloadButton(props: {
 }) {
   const [menuOpen, setMenuOpen] = createSignal(false);
   useHoldParentHoverCardOpen(() => menuOpen() || props.download.busy());
-  const preparing = () => {
+  const fraction = () => {
     const { loaded, total } = props.download.progress();
-    return total > 0
-      ? `Preparing ${Math.min(100, Math.round((loaded / total) * 100))}%`
-      : 'Preparing…';
+    return total > 0 ? Math.min(1, loaded / total) : undefined;
+  };
+  const preparing = () => {
+    const progress = fraction();
+    return progress === undefined
+      ? 'Preparing…'
+      : `Preparing ${Math.round(progress * 100)}%`;
   };
   const saveLabel = () =>
     props.download.phase() === 'error'
@@ -41,10 +45,16 @@ export function FileDownloadButton(props: {
   };
   const icon = () => (
     <Show
-      when={props.download.busy()}
+      when={props.download.busy() || props.download.phase() === 'error'}
       fallback={<DownloadIcon class="size-4 shrink-0 touch:size-6" />}
     >
-      <Spinner decorative class="size-4 shrink-0 touch:size-6" />
+      <RoxMark
+        monochrome
+        state={props.download.busy() ? 'download' : 'error'}
+        progress={props.download.busy() ? fraction() : undefined}
+        size={16}
+        class="size-4 shrink-0 touch:size-6"
+      />
     </Show>
   );
 
