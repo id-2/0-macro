@@ -450,12 +450,12 @@ where
             .await?;
         let Some(computer_id) = harness.computer_id else {
             return Err(ComputerRouteError::BadRequest(
-                "this runtime is not a Macro computer".to_owned(),
+                "this runtime is not a Rox computer".to_owned(),
             ));
         };
         if harness.team_agent_user_id.is_some() {
             return Err(ComputerRouteError::BadRequest(
-                "an agent teammate runs on Macro's model access, with no Claude sign-in".to_owned(),
+                "an agent teammate runs on Rox's model access, with no Claude sign-in".to_owned(),
             ));
         }
         self.fleet_attachment.require_attached()?;
@@ -473,7 +473,7 @@ pub enum ComputerRouteError {
     #[error("you cannot do that on this computer")]
     Forbidden,
     /// The per-user computer rollout is off or unavailable.
-    #[error("Macro computers are not enabled for this user")]
+    #[error("Rox computers are not enabled for this user")]
     RolloutDisabled,
     /// Hosted computers have no fleet attached in this environment.
     #[error(transparent)]

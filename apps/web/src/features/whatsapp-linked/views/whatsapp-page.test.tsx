@@ -524,7 +524,7 @@ describe('connected', () => {
     });
     mount(fake);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add to Rox' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add to Rox/ }));
     await waitFor(() =>
       expect(fake.capabilities.add).toHaveBeenCalledWith(
         expect.objectContaining({ jid: '120363003@g.us', kind: 'group' })
@@ -553,7 +553,7 @@ describe('connected', () => {
         .closest('li') as HTMLElement
     );
     expect(row.getByText('Direct chat')).toBeTruthy();
-    fireEvent.click(row.getByRole('button', { name: 'Add to Rox' }));
+    fireEvent.click(row.getByRole('button', { name: /^Add to Rox/ }));
     await waitFor(() =>
       expect(fake.capabilities.add).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -635,7 +635,7 @@ describe('connected', () => {
     );
     expect(design.getByText('Community group')).toBeTruthy();
     expect(launchList.getByText('Announcement group')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Add to Rox' })).toHaveLength(
+    expect(screen.getAllByRole('button', { name: /^Add to Rox/ })).toHaveLength(
       5
     );
 
@@ -674,14 +674,14 @@ describe('connected', () => {
     );
     mount(fake);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add to Rox' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add to Rox/ }));
     const row = within(
       screen.getByText('Launch War Room').closest('li') as HTMLElement
     );
     expect((await row.findByRole('alert')).textContent).toBe(
       'Your WhatsApp is disconnected. Reconnect it, then add the chat.'
     );
-    expect(row.getByRole('button', { name: 'Add to Rox' })).toBeTruthy();
+    expect(row.getByRole('button', { name: /^Add to Rox/ })).toBeTruthy();
   });
 });
 
@@ -748,7 +748,7 @@ describe('passkey', () => {
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
-  it('hands a browser pairing to Macro desktop by id and keeps it alive on close', async () => {
+  it('hands a browser pairing to Rox desktop by id and keeps it alive on close', async () => {
     const fake = createFakeWhatsApp({ account: null });
     mount(fake);
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));

@@ -1,9 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type {
   CheckSummary,
   DraftJobProgress,
 } from '@service-scheduled-action/generated/schemas';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { draftActivity, draftMilestones } from './draft-progress';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const check = (ok: boolean, problems = 0, steps = 2): CheckSummary => ({
   checks: 1,

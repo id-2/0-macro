@@ -96,7 +96,7 @@ impl TryFrom<ComputerRow> for Computer {
                 .map_err(|_| invalid_row("state must satisfy lifecycle field rules"))?,
             harness_id: row.harness_id.map(HarnessId::new_from_uuid),
             created_by: RoxUserIdStr::try_from(row.created_by)
-                .map_err(|_| invalid_row("created_by must be a valid Macro user identifier"))?,
+                .map_err(|_| invalid_row("created_by must be a valid Rox user identifier"))?,
             created_at: row.created_at,
             enrolled_at: row.enrolled_at,
             hibernated_at: row.hibernated_at,
@@ -132,7 +132,7 @@ impl TryFrom<ReservationRow> for Reservation {
             catalog_entry: CatalogEntryId::try_new(row.catalog_entry)
                 .map_err(|_| invalid_row("catalog_entry must be a versioned catalog identifier"))?,
             created_by: RoxUserIdStr::try_from(row.created_by)
-                .map_err(|_| invalid_row("created_by must be a valid Macro user identifier"))?,
+                .map_err(|_| invalid_row("created_by must be a valid Rox user identifier"))?,
             provision_traceparent: row.provision_traceparent,
             expires_at: row.expires_at,
             created_at: row.created_at,
@@ -140,7 +140,7 @@ impl TryFrom<ReservationRow> for Reservation {
                 .agent_user_id
                 .map(RoxUserIdStr::try_from)
                 .transpose()
-                .map_err(|_| invalid_row("agent_user_id must be a valid Macro user identifier"))?,
+                .map_err(|_| invalid_row("agent_user_id must be a valid Rox user identifier"))?,
         })
     }
 }

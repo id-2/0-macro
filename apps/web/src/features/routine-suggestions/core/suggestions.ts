@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type {
   ActionConfiguration,
   RoutineSuggestion,
@@ -54,7 +55,10 @@ export type SuggestionItem = {
    * saved; catalog picks can be enabled in one click.
    */
   reviewFirst: boolean;
-  /** The routine it saves, switched on and pointing back at the suggestion. */
+  /**
+   * The routine it saves, pointing back at the suggestion. It is switched on,
+   * for the card's Turn on; opened for review, it starts switched off.
+   */
   draft: ScheduleDraft;
 };
 
@@ -193,7 +197,7 @@ export function suggestionItem(
     chain: {
       trigger: first ? describeTrigger(first) : '',
       // A code step by its title; a lone Ask AI routine has no steps.
-      action: step?.kind === 'code' ? step.title : 'Ask AI',
+      action: step?.kind === 'code' ? step.title : t('routinesUi.askAiChip'),
       actionAi: step?.kind !== 'code',
     },
     needsPersonalTags: false,

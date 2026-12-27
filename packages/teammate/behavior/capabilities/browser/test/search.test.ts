@@ -3,7 +3,7 @@ import type { Macro } from '@rox-one/sdk';
 import type { Trace } from '../../../agent/trace.ts';
 import { searchWeb } from '../index.ts';
 
-test("searchWeb asks Macro's search service, capped, and records only the result count", async () => {
+test("searchWeb asks Rox's search service, capped, and records only the result count", async () => {
   const asked: { query: string; maxResults: number | undefined }[] = [];
   const macro = {
     web: {

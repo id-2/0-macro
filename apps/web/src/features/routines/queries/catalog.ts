@@ -3,6 +3,8 @@ import { throwOnErr } from '@core/util/result';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { CatalogEntry } from '@service-scheduled-action/generated/schemas';
 import { queryOptions, useQuery } from '@tanstack/solid-query';
+import { createMemo } from 'solid-js';
+import { localizeCatalogEntry } from '../core/catalog-text';
 import type { RoutineTemplate } from '../core/routine-templates';
 import { scheduledActionKeys } from './keys';
 import { parseRoutineTriggers } from './routine-trigger-mapping';
@@ -30,13 +32,16 @@ export function routineCatalogQueryOptions(timezone: string) {
 
 /**
  * Macro's catalog routines, with schedules in this browser's zone, or
- * undefined until they first load; kept through a failed refetch (FE-48).
+ * undefined until they first load; kept through a failed refetch (FE-48). Read
+ * in the interface's language, which can change while the app is open.
  */
 export function useLoadedRoutineCatalog(): () => RoutineTemplate[] | undefined {
   const query = useQuery(() =>
     routineCatalogQueryOptions(getDefaultTimezone())
   );
-  return () => (query.isPending ? undefined : (query.data ?? []));
+  return createMemo(() =>
+    query.isPending ? undefined : (query.data ?? []).map(localizeCatalogEntry)
+  );
 }
 
 /**

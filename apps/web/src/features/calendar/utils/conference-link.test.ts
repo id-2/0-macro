@@ -9,10 +9,7 @@ import { conferenceJoinUrl } from './conference-link';
 describe('conferenceJoinUrl', () => {
   it('selects the calendar account for a bare Google Meet URL', () => {
     expect(
-      conferenceJoinUrl(
-        'https://meet.google.com/abc-defg-hij',
-        'work@rox.one'
-      )
+      conferenceJoinUrl('https://meet.google.com/abc-defg-hij', 'work@rox.one')
     ).toBe('https://meet.google.com/abc-defg-hij?authuser=work%40rox.one');
   });
 
@@ -121,7 +118,7 @@ describe('structured calendar calls', () => {
     expect(
       getCalendarCall({
         description:
-          '<p>Join Macro call: https://rox.one/meet/abcdefghijklmnop</p>',
+          '<p>Join Rox call: https://rox.one/meet/abcdefghijklmnop</p>',
       })
     ).toEqual({
       kind: 'macro',

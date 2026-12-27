@@ -352,6 +352,8 @@ export function ReviewsSidebar(props: {
   onActiveAgentsChange: (tools: string[]) => void;
   onOpenReview: (id: string, newSplit: boolean) => void;
   activeForeignEntityId?: string;
+  /** The list itself asks to connect GitHub, so the sidebar doesn't too. */
+  connectShown?: boolean;
 }) {
   return (
     <ViewSidebar.Root
@@ -430,7 +432,9 @@ export function ReviewsSidebar(props: {
           activeLabels={props.activeLabels}
           onActiveLabelsChange={props.onActiveLabelsChange}
         />
-        <RepositoriesPromotion class="mt-auto" />
+        <Show when={!props.connectShown}>
+          <RepositoriesPromotion class="mt-auto" />
+        </Show>
       </ViewSidebar.Content>
     </ViewSidebar.Root>
   );

@@ -5,9 +5,9 @@ import {
   useCreatableEnabled,
   useCreateAction,
 } from '@app/features/command/Launcher';
+import { t } from '@app/lib/i18n';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
 import { useAddInboxFlow, useEmailLinksStatus } from '@core/email-link';
-import { TOKENS } from '@core/hotkey/tokens';
 import { fireAndForget } from '@core/util/fireAndForget';
 import EmptyStateAiGraphic from '@design/empty-state-ai.svg';
 import EmptyStateCallsGraphic from '@design/empty-state-calls.svg';
@@ -23,10 +23,10 @@ import EmptyStateRoutinesGraphic from '@design/empty-state-routines.svg';
 import EmptyStateTasksGraphic from '@design/empty-state-tasks.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { EmptyStatePanel, FilteredHiddenBanner } from '@ui';
-import { getNormalizedKeyString } from '@ui/components/Hotkey';
-import { type Component, type JSXElement, Match, Show, Switch } from 'solid-js';
+import { type Component, type JSXElement, Match, Switch } from 'solid-js';
 import { FolderDropZone } from './FolderDropZone';
-import { SearchEmptyState } from './search-empty-state';
+import { SearchEmptyState, SearchFilteredState } from './search-empty-state';
+import { SearchStartState } from './search-start-state';
 import { useSoupView } from './soup-view-context';
 
 type FallbackContent = {
@@ -90,9 +90,6 @@ export function EmptyState(props: {
   const soup = useSoupView();
   const isCreatableEnabled = useCreatableEnabled();
 
-  const commandMenuKey = () =>
-    getNormalizedKeyString({ token: TOKENS.global.commandMenu });
-
   const onConnectEmail = () => {
     fireAndForget(startAddInbox(), 'add-inbox');
   };
@@ -100,7 +97,10 @@ export function EmptyState(props: {
   return (
     <Switch>
       <Match when={props.search && props.listView === 'search'}>
-        <SearchEmptyState />
+        <SearchEmptyState
+          filtered={props.hasRefinementsFromBase}
+          onClearFilters={props.onClearFilters}
+        />
       </Match>
 
       <Match when={props.search}>
@@ -109,20 +109,27 @@ export function EmptyState(props: {
           graphic={EmptyStateNoSearchMatchGraphic}
           title={
             soup.searchText().trim().length > 0
-              ? `No results for "${soup.searchText()}"`
-              : 'No results'
+              ? t('searchResults.noResultsFor', {
+                  query: soup.searchText().trim(),
+                })
+              : t('searchResults.noResults')
           }
-          description="Search across messages, documents, tasks, and more. Try a different query or broaden your filters."
+          description={t('searchResults.noResultsHint')}
           documentationUrl={`${DOCS_BASE}/product/search`}
+          documentationLabel={t('searchResults.documentation')}
         />
+      </Match>
+
+      <Match when={props.listView === 'search' && props.hasRefinementsFromBase}>
+        <SearchFilteredState onClearFilters={props.onClearFilters} />
       </Match>
 
       <Match when={props.hasRefinementsFromBase}>
         <EmptyStatePanel
           centered
           graphic={EmptyStateNoFilterMatchGraphic}
-          title="No items matching the filters"
-          description="Try adjusting or clearing your filters to see more results."
+          title={t('searchResults.noFilterMatches')}
+          description={t('searchResults.noFilterMatchesAdjust')}
         >
           {props.onClearFilters && (
             <FilteredHiddenBanner
@@ -300,30 +307,7 @@ export function EmptyState(props: {
       </Match>
 
       <Match when={props.listView === 'search'}>
-        <EmptyStatePanel
-          centered
-          graphic={EmptyStateNoSearchMatchGraphic}
-          title="No items to show"
-          description={
-            <>
-              Search across messages, documents, tasks, and more.
-              {/* The rail opens Search directly, so point to the command menu here. */}
-              <Show when={commandMenuKey()}>
-                {(key) => (
-                  <>
-                    <br />
-                    Press{' '}
-                    <kbd class="rounded border border-edge-muted bg-inset px-1 font-sans text-xs text-ink">
-                      {key()}
-                    </kbd>{' '}
-                    to jump to anything or run a command.
-                  </>
-                )}
-              </Show>
-            </>
-          }
-          documentationUrl={`${DOCS_BASE}/product/search`}
-        />
+        <SearchStartState />
       </Match>
 
       <Match when={true}>

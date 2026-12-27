@@ -299,8 +299,8 @@ class ShareViewController: UIViewController {
         } else {
             showMessage(
                 NSLocalizedString(
-                    "Saved. Open Macro to finish sharing.",
-                    comment: "Share extension: iOS did not open Macro; the share waits in the app"
+                    "Saved. Open Rox to finish sharing.",
+                    comment: "Share extension: iOS did not open Rox; the share waits in the app"
                 )
             )
         }
@@ -363,7 +363,7 @@ class ShareViewController: UIViewController {
     private func showCouldNotRead() {
         showMessage(
             NSLocalizedString(
-                "Macro couldn't read this item.",
+                "Rox couldn't read this item.",
                 comment: "Share extension: nothing could be saved from the shared item"
             )
         )

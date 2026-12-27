@@ -31,7 +31,7 @@ const recording = () => {
   return { spans, trace };
 };
 
-test("a call's voice is the one Macro committed since the checkout's last pull: fetched, then read on the remote's main", async () => {
+test("a call's voice is the one Rox committed since the checkout's last pull: fetched, then read on the remote's main", async () => {
   const { spans, trace } = recording();
   const asked: string[][] = [];
   const read = await readVoiceFile({

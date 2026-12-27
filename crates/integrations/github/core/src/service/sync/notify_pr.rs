@@ -253,7 +253,7 @@ impl<
             if rox_ids.is_empty() {
                 tracing::trace!(
                     participant_github_user_id=%github_user_id,
-                    "GitHub PR participant has no Macro user mapping"
+                    "GitHub PR participant has no Rox user mapping"
                 );
                 continue;
             }
@@ -268,7 +268,7 @@ impl<
                             error=?error,
                             rox_id=%rox_id,
                             participant_github_user_id=%github_user_id,
-                            "GitHub PR participant mapping is not a valid Macro user ID"
+                            "GitHub PR participant mapping is not a valid Rox user ID"
                         );
                     }
                 }
@@ -341,7 +341,7 @@ impl<
                         error=?error,
                         rox_id=%rox_id,
                         sender_github_user_id=%github_user_id,
-                        "GitHub PR notification sender mapping is not a valid Macro user ID"
+                        "GitHub PR notification sender mapping is not a valid Rox user ID"
                     );
                 }
             }

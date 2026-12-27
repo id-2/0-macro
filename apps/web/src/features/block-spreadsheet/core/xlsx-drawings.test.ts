@@ -275,7 +275,7 @@ describe('Excel drawings', () => {
     expect(again.images).toEqual(imported.images);
   });
 
-  it('writes charts Macro describes when the imported part cannot be kept', async () => {
+  it('writes charts Rox describes when the imported part cannot be kept', async () => {
     const imported = await decodeXlsx(fixture());
     const withoutSources = {
       ...imported,

@@ -1081,7 +1081,7 @@ async fn hydrogen_runs_on_the_shared_key_and_neon_needs_the_gemini_4_catalog() {
     assert_eq!(body["error"]["code"], 400);
     assert_eq!(
         body["error"]["message"],
-        "model `gemini-4-neon` is not available on Macro credits; use one of: gemini-4-hydrogen"
+        "model `gemini-4-neon` is not available on Rox credits; use one of: gemini-4-hydrogen"
     );
     assert_eq!(rig.seen.lock().unwrap().len(), 1);
 }

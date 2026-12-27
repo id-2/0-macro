@@ -1,8 +1,9 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   PROPERTY_OPTION_IDS,
   SYSTEM_PROPERTY_IDS,
 } from '@property/identifiers';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   eventTriggerLabel,
   newScheduleTrigger,
@@ -16,6 +17,9 @@ import {
   parseRoutineTriggers,
   serializeTriggers,
 } from './routine-trigger-mapping';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 // Conversion must preserve independently authored schedules and API expressions.
 describe('routine trigger mapping', () => {
@@ -32,7 +36,7 @@ describe('routine trigger mapping', () => {
     }
   );
 
-  it('round trips multiple schedules with different time zones and Macro events', () => {
+  it('round trips multiple schedules with different time zones and Rox events', () => {
     const configuration = {
       type: 'multiple' as const,
       triggers: [
@@ -223,7 +227,7 @@ describe('trigger conditions', () => {
 });
 
 describe('completed routine classification', () => {
-  it('recognizes exhausted multiple and custom schedules, but not Macro events', async () => {
+  it('recognizes exhausted multiple and custom schedules, but not Rox events', async () => {
     const { hasOnlyScheduledTriggers } = await import(
       '../core/routine-triggers'
     );
@@ -245,9 +249,12 @@ describe('completed routine classification', () => {
 });
 
 describe('GitHub triggers', () => {
-  const workflowFailed = routineEvents.find(
-    (event) => event.label === 'Workflow failed'
-  )!;
+  let workflowFailed: (typeof routineEvents)[number];
+  beforeAll(() => {
+    workflowFailed = routineEvents.find(
+      (event) => event.label === 'Workflow failed'
+    )!;
+  });
 
   it('sends a GitHub preset as its selector and typed payload tests', () => {
     const trigger = {

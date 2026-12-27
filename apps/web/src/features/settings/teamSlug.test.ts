@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildTeamTaskAutolinkTargetUrl,
   getTeamSlugError,
@@ -8,6 +9,9 @@ import {
   TEAM_SLUG_MAX_LENGTH,
   TEAM_SLUG_NORMALIZED_REGEX,
 } from './teamSlug.ts';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('team slug validation', function () {
   it('uses an explicit allowed-input regex for backend-accepted characters', function () {
@@ -39,8 +43,8 @@ describe('team slug validation', function () {
   });
 
   it('rejects empty and separator-only input', function () {
-    expect(getTeamSlugError('')).toBe('team slug cannot be empty');
-    expect(getTeamSlugError('  -__\t\n\f\r')).toBe('team slug cannot be empty');
+    expect(getTeamSlugError('')).toBe('Team slug cannot be empty');
+    expect(getTeamSlugError('  -__\t\n\f\r')).toBe('Team slug cannot be empty');
   });
 
   it('rejects digits', function () {
@@ -71,7 +75,7 @@ describe('team slug validation', function () {
     expect(getTeamSlugError(rawLongSlug)).toBeUndefined();
 
     expect(getTeamSlugError('AAAAA_BBBBB_CCCCC_DDD')).toBe(
-      `team slug cannot be longer than ${TEAM_SLUG_MAX_LENGTH} characters`
+      `Team slug cannot be longer than ${TEAM_SLUG_MAX_LENGTH} characters`
     );
   });
 });

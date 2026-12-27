@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { IS_MAC } from '@core/constant/isMac';
 import { isEditableInput } from '@core/util/isEditableInput';
 import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
@@ -404,7 +405,7 @@ function StepMenu(
         ref={trigger}
         variant="ghost"
         size="icon-sm"
-        aria-label="Step actions"
+        aria-label={t('routinesUi.stepActions')}
         class={cn(
           'not-touch:opacity-0 not-touch:group-hover/step:opacity-100 not-touch:group-focus-within/step:opacity-100 not-touch:popup-open:opacity-100',
           props.open && 'not-touch:opacity-100'
@@ -434,14 +435,16 @@ function StepMenu(
                   }}
                 >
                   <PencilIcon class="size-4" />
-                  Edit
+                  {t('routinesUi.edit')}
                 </Dropdown.Item>
               )}
             </Show>
             <Show when={props.showCode !== undefined}>
               <Dropdown.Item onSelect={() => props.onShowCode(!props.showCode)}>
                 <CodeIcon class="size-4" />
-                {props.showCode ? 'Hide code' : 'Show code'}
+                {props.showCode
+                  ? t('routinesUi.hideCode')
+                  : t('routinesUi.showCode')}
               </Dropdown.Item>
             </Show>
           </Dropdown.Group>
@@ -452,12 +455,12 @@ function StepMenu(
             onSelect={() => props.onMove(-1)}
           >
             <ArrowUpIcon class="size-4" />
-            Move up
+            {t('routinesUi.moveUp')}
             <MenuShortcut>{ALT}↑</MenuShortcut>
           </Dropdown.Item>
           <Dropdown.Item disabled={props.last} onSelect={() => props.onMove(1)}>
             <ArrowDownIcon class="size-4" />
-            Move down
+            {t('routinesUi.moveDown')}
             <MenuShortcut>{ALT}↓</MenuShortcut>
           </Dropdown.Item>
           {/* A routine runs at most one Ask AI step. */}
@@ -466,7 +469,7 @@ function StepMenu(
             onSelect={() => props.onDuplicate(copyStep(props.step))}
           >
             <CopyIcon class="size-4" />
-            Duplicate
+            {t('routinesUi.duplicate')}
           </Dropdown.Item>
         </Dropdown.Group>
         <Dropdown.Group>
@@ -476,7 +479,7 @@ function StepMenu(
             onSelect={props.onRemove}
           >
             <TrashIcon class="size-4" />
-            Delete step
+            {t('routinesUi.deleteStep')}
           </Dropdown.Item>
         </Dropdown.Group>
       </Dropdown.Content>
@@ -540,7 +543,7 @@ function AgentBody(props: {
   const missing = () => steps.missingAgents().includes(props.step.id);
   return (
     <div class="grid min-w-0 gap-3">
-      <Field label="Who">
+      <Field label={t('routinesUi.who')}>
         {/* A new routine from a template still needs its agent picked. */}
         <div
           class={cn(
@@ -556,7 +559,7 @@ function AgentBody(props: {
           />
         </div>
       </Field>
-      <Field label="Instructions">
+      <Field label={t('routinesUi.instructions')}>
         <div class="min-w-0 rounded-xl border border-edge-frame bg-control px-3 py-2 focus-within:ring-2 focus-within:ring-edge-muted">
           <steps.slots.PromptEditor
             initialValue={props.step.instructions}
@@ -567,10 +570,7 @@ function AgentBody(props: {
             }
           />
         </div>
-        <StepNote>
-          Type @ to add context. It also sees what triggered the run and what
-          earlier steps did.
-        </StepNote>
+        <StepNote>{t('routinesUi.typeToAddContextItAlsoSees')}</StepNote>
       </Field>
       <Show when={steps.slots.ExtensionTools}>
         {(ExtensionTools) => (

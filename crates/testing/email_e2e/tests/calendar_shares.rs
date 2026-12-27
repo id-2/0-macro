@@ -509,7 +509,7 @@ const CALL_URL: &str = "https://rox.one/app/meet/join/0123456789abcdef0123456789
 /// A Google event with a Macro call attached, as Macro writes it.
 fn event_with_call(title: &str) -> email_e2e::gmail_emulator::NewEvent {
     let description = format!(
-        "<p>Bring the budget draft</p>\n<p>Join Macro call: <a href=\"{CALL_URL}\">{CALL_URL}</a></p>"
+        "<p>Bring the budget draft</p>\n<p>Join Rox call: <a href=\"{CALL_URL}\">{CALL_URL}</a></p>"
     );
     events::google_with(
         title,
@@ -869,7 +869,7 @@ async fn outlook_a_forwarded_event_is_refused_for_an_outlook_calendar() -> Resul
     let shown = calendar.occurrences().await?;
     assert!(
         !json!(shown).to_string().contains("Offsite"),
-        "Macro's calendar shows the event: {shown:?}"
+        "Rox's calendar shows the event: {shown:?}"
     );
 
     stack.finish().await

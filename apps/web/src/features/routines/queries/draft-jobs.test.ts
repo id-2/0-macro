@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { resetQueryAccountSession } from '@queries/auth/account-scope';
 import { authKeys } from '@queries/auth/keys';
@@ -6,7 +7,15 @@ import type { DraftJob } from '@service-scheduled-action/generated/schemas';
 import { QueryClientProvider, QueryObserver } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
 import { createComponent, createRoot } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { RETRY_DELAY_MS } from './compose-routine';
 import {
   discardDraftJob,
@@ -17,6 +26,9 @@ import {
 } from './draft-jobs';
 import { applyDraftUpdate } from './draft-jobs-sync';
 import { scheduledActionKeys } from './keys';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const client = vi.hoisted(() => ({
   startRoutineDraftJob: vi.fn(),

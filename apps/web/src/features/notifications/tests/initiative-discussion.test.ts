@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, expect, it } from 'vitest';
 import {
   getNotificationAction,
   getNotificationContent,
@@ -31,6 +32,10 @@ function notification(
     },
   } as UnifiedNotification;
 }
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+
 it('keeps project discussions grouped by parent and thread', () => {
   const groups = stackNotifications([
     notification('1', 'a', 'thread'),

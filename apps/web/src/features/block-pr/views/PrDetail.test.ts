@@ -1482,7 +1482,7 @@ describe('PR semantic pill layout', () => {
 
 describe('PR lifecycle actions', () => {
   it.each(['author-ready', 'draft', 'closed'] as const)(
-    'routes available %s lifecycle actions and Ask Macro through the title drawer',
+    'routes available %s lifecycle actions and Ask Rox through the title drawer',
     async (scenario) => {
       const page = createSamplePrPage(scenario).page();
       if (!page) throw new Error('Missing sample page');

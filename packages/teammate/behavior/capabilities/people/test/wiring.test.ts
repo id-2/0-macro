@@ -220,7 +220,7 @@ test('the port shows private things only when the agent is alone with them', asy
   expect(await people.cards(['bot|1', who.me], 'reply')).toBe('');
 });
 
-test("remembering and forgetting act for the message's author by Macro's record, nobody else", async () => {
+test("remembering and forgetting act for the message's author by Rox's record, nobody else", async () => {
   const { keeping, store } = kept();
   const seed = (id: string, fact: string) =>
     store.update(id, '', (person) => ({
@@ -290,7 +290,7 @@ test("a card is words; only the report, for the owner's terminal, has numbers", 
   ).toBeNull();
 });
 
-test('only a Macro id names a person', async () => {
+test('only a Rox id names a person', async () => {
   const { keeping, store } = kept();
   await store.update(ada, 'Ada', (person) => ({
     ...person,

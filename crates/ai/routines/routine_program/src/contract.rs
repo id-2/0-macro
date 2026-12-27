@@ -28,7 +28,7 @@ pub const STEP_CONTEXT: &str = r#"import type { Macro } from '@rox-one/sdk';
 declare global {
   /** What a routine code step's `main` receives. */
   interface RoutineStepContext<Steps, Knobs, Inputs = {}, SubRoutines = {}> {
-    /** Macro's SDK, acting as the routine's owner. */
+    /** Rox's SDK, acting as the routine's owner. */
     macro: Macro;
     /** This run. */
     run: RoutineRunInfo;

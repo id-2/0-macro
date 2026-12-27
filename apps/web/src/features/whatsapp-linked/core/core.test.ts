@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountStatus, phoneFromJid } from './account';
 import { pairingStep, secondsLeft } from './pairing';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('pairingStep', () => {
   it('shows the QR only once the server has one', () => {

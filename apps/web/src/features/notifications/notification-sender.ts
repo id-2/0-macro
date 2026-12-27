@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { match } from 'ts-pattern';
 import { joinedMemberName } from './team-member-joined';
 import type { UnifiedNotification } from './types';
@@ -27,7 +28,7 @@ const senderContent = (
     .content;
 
 /** Who a notification reads as being from when nothing names its sender. */
-export const UNKNOWN_SENDER_NAME = 'Someone';
+export const unknownSenderName = () => t('notificationText.someone');
 
 /**
  * The sender name carried in the notification metadata, for notifications
@@ -44,7 +45,7 @@ export function getNotificationSenderFallbackName(
 
   return match(notification.notification_metadata.tag)
     .with('new_email', () => content?.sender ?? undefined)
-    .with('ai_response', () => 'Rox agent')
+    .with('ai_response', () => t('notificationText.roxAgent'))
     .with('routine_run_finished', () => content?.routineName)
     .with('agent_sign_in_expiry', () => content?.computerName)
     .with('computer_setup', () => content?.agent?.name ?? content?.computerName)

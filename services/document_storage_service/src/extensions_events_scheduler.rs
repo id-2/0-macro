@@ -2270,7 +2270,7 @@ mod tests {
         let activity = SessionActivity {
             session_id: "sess-1".to_owned(),
             project_id: "proj-1".to_owned(),
-            project_name: "Macro".to_owned(),
+            project_name: "Rox".to_owned(),
             title: "Wave 0".to_owned(),
             executor_id: "rox-inmem".to_owned(),
             executor_health: ExecutorHealth::Connected,

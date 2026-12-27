@@ -29,7 +29,7 @@ export const SECTION_QUICK_META: Record<SectionQuickId, SectionQuickMeta> = {
   agents: {
     id: 'agents',
     label: 'Агенты',
-    description: 'Создание агента',
+    description: 'Новый агент, готовые инструкции и запуски',
   },
   crm: {
     id: 'crm',
@@ -102,6 +102,22 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
       tone: 'accent',
       actionKey: 'new-agent',
     },
+    {
+      id: 'agents-prompts',
+      title: 'Библиотека промптов',
+      description: 'Готовые инструкции для агентов в разделе «Навыки»',
+      icon: 'book-open',
+      tone: 'warning',
+      actionKey: 'open-prompts',
+    },
+    {
+      id: 'agents-logs',
+      title: 'Журнал запусков',
+      description: 'Когда запускались автоматизации и чем всё закончилось',
+      icon: 'pulse',
+      tone: 'neutral',
+      actionKey: 'open-logs',
+    },
   ],
   crm: [
     {
@@ -143,7 +159,7 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
     {
       id: 'passwords-shared',
       title: 'Общие доступы',
-      description: 'Пароли, выданные команде по проектам',
+      description: 'Записи, открытые команде или выбранным людям',
       icon: 'users',
       tone: 'neutral',
       actionKey: 'filter-shared',

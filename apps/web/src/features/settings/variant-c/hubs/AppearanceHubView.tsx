@@ -1,10 +1,13 @@
 import { t } from '@app/lib/i18n';
+import { SECTION_QUICK_ORDER } from '@components/app/section-quick-bar/section-quick-registry';
+import { SIDEBAR_NEXT_NAV_ITEMS } from '@components/app/sidebar-next/nav-items';
 import {
   enableRoxOverhaulNav,
   enableRoxOverhaulSectionQuickBar,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { themes } from '@theme/signals/themeSignals';
 import { Match, Show, Switch } from 'solid-js';
 import { NextMeetingCountdownSetting } from '../../../calendar/components/next-meeting-countdown-setting';
 import { Appearance } from '../../Appearance';
@@ -36,6 +39,11 @@ export function AppearanceHubView(props: AppearanceHubViewProps) {
         tabs={tabs()}
         active={props.subTab}
         onSelect={props.onSubTabChange}
+        counts={{
+          themes: themes().length,
+          navigation: SIDEBAR_NEXT_NAV_ITEMS.length,
+          quickbars: SECTION_QUICK_ORDER.length,
+        }}
       />
       <div class="min-h-0 flex-1 overflow-hidden">
         <Switch fallback={<Appearance section="themes" />}>

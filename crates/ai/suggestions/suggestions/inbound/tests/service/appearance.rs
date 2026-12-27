@@ -73,7 +73,7 @@ async fn a_suggestions_icon_is_one_of_macros_never_an_emoji(pool: PgPool) {
     let refused = h.suggest(session, unknown).await;
     assert!(!refused.ok);
     assert!(
-        refused.problems[0].contains("not a Macro icon") && refused.problems[0].contains("receipt"),
+        refused.problems[0].contains("not a Rox icon") && refused.problems[0].contains("receipt"),
         "{:?}",
         refused.problems
     );

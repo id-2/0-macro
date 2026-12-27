@@ -88,10 +88,8 @@ describe('offered import providers', () => {
     expect(handoff.instructions).not.toContain('CreateImportEntity');
   });
 
-  it("runs Macro's Drive importer once its flag is on", () => {
-    const reviewed = drive(
-      (flag) => flag.key === enableGoogleDriveImport.key
-    );
+  it("runs Rox's Drive importer once its flag is on", () => {
+    const reviewed = drive((flag) => flag.key === enableGoogleDriveImport.key);
     expect(reviewed.ledger).toBe('google_drive');
     const handoff = agentImportHandoff(files, reviewed);
     expect(handoff.input).toBe('Import my Google Drive into Rox.');

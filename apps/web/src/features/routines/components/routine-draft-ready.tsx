@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CheckIcon from '@icon/system/regular/check.svg';
 import { Button, Card } from '@ui';
 
@@ -15,22 +16,22 @@ export function RoutineDraftReady(props: {
       variant="filled"
       depth={3}
       role="group"
-      aria-label="Routine draft ready"
+      aria-label={t('routinesUi.routineDraftReady')}
       class="flex-row flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3"
     >
       <CheckIcon class="size-4 shrink-0 text-success" />
       <div class="min-w-48 flex-1">
         <div class="truncate text-sm font-medium text-ink">
-          Your draft is ready: {props.name}
+          {t('routinesUi.yourDraftIsReady')} {props.name}
         </div>
         <div class="truncate text-xs text-ink-muted">{props.request}</div>
       </div>
       <div class="ml-auto flex items-center gap-2">
         <Button size="md" variant="ghost" onClick={() => props.onDiscard()}>
-          Discard
+          {t('routinesUi.discard')}
         </Button>
         <Button size="md" variant="primary" onClick={() => props.onReview()}>
-          Review
+          {t('routinesUi.review')}
         </Button>
       </div>
     </Card>

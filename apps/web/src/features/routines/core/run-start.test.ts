@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { HistoryRun } from './history';
 import { describeRunStart, runItem, runStartLine } from './run-start';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const person = (id: string) => (id === 'macro|me' ? 'you' : 'Dana');
 const time = (iso: string) => iso.slice(11, 16);

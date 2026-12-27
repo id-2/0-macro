@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { SplitManager } from '@components/app/split-layout/layoutManager';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PlatformNotificationState } from '../components/PlatformNotificationProvider';
 import { openNotification } from '../notification-navigation';
 import type { PlatformNotificationHandle } from '../notification-platform';
@@ -122,7 +123,7 @@ function createAgentSettledNotification(): UnifiedNotification {
         sessionId: '01a00000-0000-7000-8000-00000000000a',
         sessionName: 'Fix the flaky test',
         botId: '01a00000-0000-7000-8000-0000000000b7',
-        botName: 'Macro Coder',
+        botName: 'Rox Coder',
         channelId: 'entity-1',
         threadId: '01a00000-0000-7000-8000-000000000002',
         turn: 3,
@@ -166,6 +167,10 @@ function createNotificationHandle(): PlatformNotificationHandle {
     close: vi.fn(),
   };
 }
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
 
 describe('maybeHandlePlatformNotification', () => {
   it('formats a sender-less reminder without actor or document resolution', async () => {
@@ -297,14 +302,14 @@ describe('maybeHandlePlatformNotification', () => {
         title: 'Someone <General>',
         notificationId: 'notification-1',
         options: expect.objectContaining({
-          body: 'invited you to',
+          body: 'invited you',
         }),
       })
     );
     expect(handle.onClick).toHaveBeenCalledOnce();
   });
 
-  it('silences the system alert when Macro plays its own sound', async () => {
+  it('silences the system alert when Rox plays its own sound', async () => {
     const showNotification = vi.fn<
       PlatformNotificationState['showNotification']
     >(async () => createNotificationHandle());
@@ -374,7 +379,7 @@ describe('maybeHandlePlatformNotification', () => {
 
     expect(showNotification).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Macro Coder <Fix the flaky test>',
+        title: 'Rox Coder <Fix the flaky test>',
         options: expect.objectContaining({ body: 'Done.' }),
       })
     );

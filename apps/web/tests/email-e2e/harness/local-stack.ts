@@ -378,7 +378,7 @@ export class LocalStack implements EmailStack {
       if (subscriptions.some(({ mailbox }) => mailbox === address)) return;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    throw new Error(`Macro never subscribed to ${address}`);
+    throw new Error(`Rox never subscribed to ${address}`);
   }
 
   private async synced(user: SignedInUser, linkId: string): Promise<void> {
@@ -443,7 +443,7 @@ export class LocalStack implements EmailStack {
   }
 
   failNextServiceRequest(): never {
-    return needsOwnStack('A failing Macro service');
+    return needsOwnStack('A failing Rox service');
   }
 
   refuseQueueSends(): never {

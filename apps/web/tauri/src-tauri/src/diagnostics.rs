@@ -264,7 +264,7 @@ pub fn setup<R: tauri::Runtime>(app: &tauri::App<R>, mut diagnostics: Diagnostic
         tracing::info!(recording_id = %id, instance_id = %diagnostics.identity.instance_id,
             "Desktop memory recording started");
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.set_title(&format!("Macro — Recording {}", &id[..8]));
+            let _ = window.set_title(&format!("Rox — Recording {}", &id[..8]));
         }
     }
     app.manage(diagnostics);

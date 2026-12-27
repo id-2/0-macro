@@ -33,7 +33,7 @@ impl Default for Agents {
             (ALPHA, "Alpha", Users::Caller),
             (BETA, "Beta", Users::Caller),
             (OTHERS, "Others' agent", Users::Other),
-            (bot_id::ROX_NEW_BOT_ID, "Macro", Users::Anyone),
+            (bot_id::ROX_NEW_BOT_ID, "Rox", Users::Anyone),
         ])
     }
 }

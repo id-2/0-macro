@@ -1,0 +1,40 @@
+export default {
+  title: 'API Keys',
+  createKey: 'Create key',
+  yourKeys: 'Your keys',
+  loading: 'Loading API keys',
+  loadFailed: 'Couldn’t load API keys.',
+  createFirst: 'Create your first API key',
+  createFirstText:
+    'Use a key to call Rox on your behalf. The full secret is shown only at creation.',
+  createFailed: 'Failed to create API key',
+  deleteTitle: 'Delete API key',
+  deleteKey: 'Delete key',
+  deleted: 'API key deleted',
+  deleteFailed: 'Failed to delete API key',
+  created: 'API key created',
+  newKey: 'New API key',
+  close: 'Close',
+  name: 'Name',
+  namePlaceholder: 'e.g. CI, local scripts',
+  nameHint: 'A label so you can tell keys apart later.',
+  cancel: 'Cancel',
+  creating: 'Creating…',
+  apiKey: 'API key',
+  shownOnce: 'Shown only once',
+  done: 'Done',
+  limit: 'You can have at most {{max}} API keys',
+  keysDescription:
+    'Up to {{max}} keys. Anyone with a key can act as you, so treat them like passwords.',
+  description:
+    'Authenticate as yourself from scripts and integrations. Send the key in the {{header}} header. The secret is shown only once when you create a key.',
+  deleteText:
+    'Delete {{name}}? This cannot be undone. Anything using this key will stop working.',
+  createdAt: 'Created {{time}}',
+  deleteNamed: 'Delete {{name}}',
+  storeText:
+    'Store this key somewhere secure before closing. Send it as {{header}}.',
+  retry: 'Retry',
+  nameEmpty: 'API key name must not be empty',
+  nameTooLong: 'API key name must be at most {{max}} characters',
+};

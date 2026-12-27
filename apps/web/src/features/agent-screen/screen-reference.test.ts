@@ -23,7 +23,7 @@ describe('parseScreenReference', () => {
     ).toEqual({ harnessId });
   });
 
-  it('leaves a Macro host this app doesn’t serve a plain link', () => {
+  it('leaves a Rox host this app doesn’t serve a plain link', () => {
     // As every app link here: only this origin (and the platform's own
     // aliases) open in the app.
     expect(

@@ -22,6 +22,8 @@ export type ConnectionSubject =
     }
   | { kind: 'github'; username: string | undefined }
   | { kind: 'granola' }
+  /** The viewer's own WhatsApp, linked as a device. */
+  | { kind: 'whatsapp' }
   /** An app agents use through MCP. */
   | { kind: 'app'; name: string }
   /** An MCP server the user added by URL. */
@@ -106,6 +108,19 @@ export function connectionFacts(subject: ConnectionSubject): ConnectionFact[] {
       {
         id: 'disconnect' as const,
         text: t('settingsIntegrations.granolaDisconnect'),
+      },
+    ])
+    .with({ kind: 'whatsapp' }, () => [
+      { id: 'owner' as const, text: t('settingsIntegrations.whatsappOwner') },
+      { id: 'access' as const, text: t('settingsIntegrations.whatsappAccess') },
+      { id: 'sync' as const, text: t('settingsIntegrations.whatsappSync') },
+      {
+        id: 'history' as const,
+        text: t('settingsIntegrations.whatsappHistory'),
+      },
+      {
+        id: 'disconnect' as const,
+        text: t('settingsIntegrations.whatsappDisconnect'),
       },
     ])
     .with({ kind: 'app' }, ({ name }) => [
