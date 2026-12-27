@@ -1547,3 +1547,66 @@ async fn only_a_rules_creator_decides_what_a_scheduled_rule_does_as_them(pool: P
     .await
     .expect("the creator changes it");
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_rule_run_reaches_every_record_of_a_large_database(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    let svc = KbServiceImpl::with_adapters(
+        PgKbRepo::new(pool.clone()),
+        kb_core::ports::InMemoryKbBlobStore::new(),
+        kb_core::ports::NoopKbEmbedder,
+        kb_core::ports::InMemoryKbRoutineRunner::default(),
+    );
+    let boot = svc.bootstrap(ALICE).await.expect("bootstrap");
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id: boot.default_database_id,
+                name: "Tag invoices".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Manual,
+                schedule_interval_minutes: None,
+                filter_query: "invoice".into(),
+                actions: vec![KbSmartRuleAction::AddTags {
+                    tags: vec!["paid".into()],
+                }],
+            },
+        )
+        .await
+        .expect("create rule");
+
+    // More records than the 500 a run once stopped at; only the newest match.
+    sqlx::query(
+        r#"
+        WITH docs AS (
+            INSERT INTO "Document" (id, name, owner, "fileType")
+            SELECT gen_random_uuid()::text, 'note ' || n, $1, 'md'
+            FROM generate_series(1, 601) n
+            RETURNING id, name
+        )
+        INSERT INTO kb_record_meta (document_id, kb_database_id, extracted_text, created_at)
+        SELECT id, $2,
+               CASE WHEN split_part(name, ' ', 2)::int > 599 THEN 'invoice' ELSE 'other' END,
+               NOW() + make_interval(secs => split_part(name, ' ', 2)::int)
+        FROM docs
+        "#,
+    )
+    .bind(ALICE)
+    .bind(boot.default_database_id)
+    .execute(&pool)
+    .await
+    .expect("insert records");
+
+    let run = svc.run_smart_rule(ALICE, rule.id).await.expect("first run");
+    assert_eq!(run.matched_count, 2);
+    assert_eq!(run.modified_record_ids.len(), 2);
+
+    // The tags of the first run are seen, so a second one changes nothing.
+    let again = svc
+        .run_smart_rule(ALICE, rule.id)
+        .await
+        .expect("second run");
+    assert_eq!(again.matched_count, 2);
+    assert!(again.modified_record_ids.is_empty());
+}

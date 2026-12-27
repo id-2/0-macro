@@ -14,7 +14,7 @@ use super::access::{
     check_document_edit_tx, check_document_owner_tx, check_project_edit_tx, map_sqlx_error,
 };
 use super::replicants::add_replicant_tx;
-use super::tags::{apply_tags_tx, fetch_document_tags_tx};
+use super::tags::{apply_tags_tx, fetch_document_tags_tx, fetch_tag_names_tx};
 use kb_core::{
     classify::{SmartRuleEvalCandidate, record_matches_smart_rule_filter},
     models::{
@@ -40,6 +40,9 @@ struct SmartRuleRow {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
+
+/// Records a rule run handles in one transaction.
+pub(super) const RULE_RUN_PAGE: usize = 200;
 
 fn map_rule_row(row: SmartRuleRow) -> Result<KbSmartRule, KbError> {
     let trigger_kind = KbSmartRuleTrigger::parse(&row.trigger_kind)?;
@@ -806,6 +809,51 @@ impl PgKbRepo {
 
         let rule = map_rule_row(rule_row)?;
 
+        let record_ids = sqlx::query_scalar!(
+            "SELECT document_id FROM kb_record_meta WHERE kb_database_id = $1 ORDER BY created_at, document_id",
+            rule.database_id,
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+        tx.commit().await.map_err(anyhow::Error::from)?;
+
+        let mut run = KbSmartRuleRunResult {
+            rule,
+            matched_count: 0,
+            modified_record_ids: Vec::new(),
+            started_routine_ids: Vec::new(),
+            failed_routine_ids: Vec::new(),
+        };
+        for page in record_ids.chunks(RULE_RUN_PAGE) {
+            self.run_smart_rule_page(user_id, &root_project_id, page, &mut run)
+                .await?;
+        }
+        Ok(run)
+    }
+
+    /// Run the rule over `page` in one transaction and add the outcome to `run`.
+    /// The caller's access is read again, because earlier pages took time.
+    #[tracing::instrument(name = "kb.smart_rule.run_page", skip_all, err, fields(rule_id = %run.rule.id, records = page.len()))]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
+    async fn run_smart_rule_page(
+        &self,
+        user_id: &str,
+        root_project_id: &str,
+        page: &[String],
+        run: &mut KbSmartRuleRunResult,
+    ) -> Result<(), KbError> {
+        let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        team_share::acquire_guard(&mut tx)
+            .await
+            .map_err(map_sqlx_error)?;
+        if !check_project_edit_tx(&mut tx, user_id, root_project_id).await? {
+            return Err(KbError::NotFound);
+        }
+
         let records = sqlx::query_as::<_, EvalRecordRow>(
             r#"
             WITH caller_sources AS (
@@ -827,6 +875,7 @@ impl PgKbRepo {
             FROM kb_record_meta rm
             JOIN "Document" d ON d.id = rm.document_id AND d."deletedAt" IS NULL
             WHERE rm.kb_database_id = $2
+              AND rm.document_id = ANY($3)
               AND (
                   d.owner = $1
                   OR EXISTS (
@@ -854,24 +903,21 @@ impl PgKbRepo {
                   )
               )
             ORDER BY rm.created_at ASC, d.id ASC
-            LIMIT 500
             "#,
         )
         .bind(user_id)
-        .bind(rule.database_id)
+        .bind(run.rule.database_id)
+        .bind(page)
         .fetch_all(&mut *tx)
         .await
         .map_err(anyhow::Error::from)?;
 
-        let mut matched_count = 0_i64;
-        let mut modified_record_ids = Vec::new();
+        let mut tags = fetch_tag_names_tx(&mut tx, user_id, page).await?;
+        let mut matched = 0_i64;
+        let mut modified = Vec::new();
 
         for mut rec in records {
-            let mut tag_names: Vec<String> = fetch_document_tags_tx(&mut tx, user_id, &rec.id)
-                .await?
-                .into_iter()
-                .map(|t| t.name)
-                .collect();
+            let mut tag_names = tags.remove(&rec.id).unwrap_or_default();
             let inbox_state = InboxState::parse(&rec.inbox_state)?;
             let matches = {
                 let candidate = SmartRuleEvalCandidate {
@@ -882,33 +928,29 @@ impl PgKbRepo {
                     source_url: rec.source_url.as_deref(),
                     tag_names: &tag_names,
                 };
-                record_matches_smart_rule_filter(&rule.filter_query, &candidate)
+                record_matches_smart_rule_filter(&run.rule.filter_query, &candidate)
             };
             if matches {
-                matched_count += 1;
+                matched += 1;
                 if apply_rule_actions_tx(
                     &mut tx,
                     user_id,
-                    rule.database_id,
+                    run.rule.database_id,
                     &mut rec,
                     &mut tag_names,
-                    &rule.actions,
+                    &run.rule.actions,
                 )
                 .await?
                 {
-                    modified_record_ids.push(rec.id);
+                    modified.push(rec.id);
                 }
             }
         }
 
         tx.commit().await.map_err(anyhow::Error::from)?;
 
-        Ok(KbSmartRuleRunResult {
-            rule,
-            matched_count,
-            modified_record_ids,
-            started_routine_ids: Vec::new(),
-            failed_routine_ids: Vec::new(),
-        })
+        run.matched_count += matched;
+        run.modified_record_ids.append(&mut modified);
+        Ok(())
     }
 }
